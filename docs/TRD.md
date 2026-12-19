@@ -88,7 +88,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 |---|---|---|
 | Database | MongoDB, one node, database `techlearn`; to be upgraded to 9.0 (DEP-8) | `mongo:7` |
 | Cache, pub/sub, locks, rate-limit counters, refresh-token blocklist | Redis | `redis:7-alpine` |
-| Events between services | Kafka with ZooKeeper; topics created automatically | `confluentinc/cp-kafka:7.6.0`, `zookeeper:3.9.5` |
+| Events between services | Kafka with ZooKeeper; topics created automatically | `confluentinc/cp-kafka:7.9.11`, `zookeeper:3.9.6` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
 | Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, request bodies up to 2 GB | `nginx:1.27-alpine` |
 | API gateway | Kong, DB-less (`kong/kong.yml`): routes by path and applies Redis-backed rate limits. It does not check tokens | `kong:3.9` |

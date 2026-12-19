@@ -9,12 +9,18 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+Images `0.3.0` · [#15], [#17], [#18], [#19], [#20], [#23], [#60], [#61], [#62], [#63] · API and events: contract 0.2.0
+
+**Release notes.** The builder has a Details panel for a tutorial's title, web address, track, difficulty, tags and description, and the "New tutorial" buttons open the tutorial they create. Carousels, flashcard decks, image hotspots, comparison tables and annotated code can be saved, and ordinary YouTube and Vimeo links work. Once a tutorial is submitted, only editors and admins can change its details and fonts. HTML embeds can no longer load anything from other sites. Pages load faster, search can be filtered by track and tag, and several security problems are fixed.
+
 ### Upgrade
 
 - **Before the deploy, check the published HTML embeds.** One that loads a library, font or picture from another site, or calls another site, stops working. Upload its pictures to TechLearn and paste its library into the block.
-- user-svc creates three database indexes as it starts, on `tutorials` and `progress`. Nothing needs to be run by hand.
-- The server's checkout predates the deploy script, so run this release's copy the first time, from `/opt/techlearn`: `git fetch -q --tags`, then `bash <(git show vX.Y.Z:scripts/deploy/deploy.sh) X.Y.Z --check`, then the same without `--check` (deployment.md, section 6.3).
-- MongoDB, Redis, Kong, Kafka, ZooKeeper and Mosquitto restart once, on the images they already run: their names now carry a digest. Expect about a minute of downtime.
+- During the deploy, user-svc creates three database indexes as it starts, on `tutorials` and `progress`. Nothing needs to be run by hand.
+- The server's checkout predates the deploy script, so run this release's copy the first time, from `/opt/techlearn`. The repository has moved, so first point the checkout at it: `git remote set-url origin https://github.com/tajay59/techlearn-app.git`. Then `git fetch -q --tags`, then `bash <(git show v0.3.0:scripts/deploy/deploy.sh) 0.3.0 --check`, then the same without `--check` (deployment.md, section 6.3).
+- During the deploy, MongoDB, Redis, Kong, Kafka, ZooKeeper and Mosquitto restart once. Kafka (7.6.0 → 7.9.11), ZooKeeper (3.9.5 → 3.9.6) and Redis (7.4.8 → 7.4.12) move to new images and keep their data; the others keep the images they run, now named by digest. Kafka may stop once and restart by itself, and the script then tries again. Expect one to two minutes of downtime.
 
 ### Added
 
@@ -38,8 +44,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - The home page's tracks and figures are kept for 5 minutes and search results for 1 minute. Search counts up to 1,000 results ("1,000+ results") and lists no more than that. (P1-25)
 - In a flashcard deck, the arrow keys and Space work only while the deck has focus, so Space scrolls the page again.
 - Production runs only version tags. A release is a pull request titled `chore(release): vX.Y.Z` that moves this section under the new version. Its merge commit is tagged and deployed, and the server's `TECHLEARN_TAG` holds the version (`0.3.0`) instead of a `sha-` tag. The server checks out the tag instead of pulling `main`. (deployment.md, "Release")
+- The code moved to a public repository, `tajay59/techlearn-app`, starting from this release. Links here to earlier versions and to the pull requests of 0.3.0 and before lead to the private archive.
 - The tag run stops if `CHANGELOG.md` has no entry for its version, and its summary shows the deploy command. The run after a merge to `main` no longer shows it, because that commit isn't a release.
 - The upstream images (Kong, MongoDB, Redis, Kafka, ZooKeeper, Mosquitto) are pinned by digest in `docker-compose.yml`, so development, CI and production run the same builds, and pulling them on the shared server never moves a tag that other projects there use. Dependabot proposes new digests weekly. (deployment.md, section 10)
+- Kafka 7.6.0 → 7.9.11, ZooKeeper 3.9.5 → 3.9.6 and a newer Redis 7.4 ([#61]). The web app is served by nginx 1.31 (was 1.29) ([#62]).
+- Frontend libraries: `pinia` 2 → 4 ([#17]), `@vitejs/plugin-vue` 5 → 6 ([#18]), `@types/node` 20 → 26 ([#19]), `vue-router` 4 → 5 ([#20]), and `pdfjs-dist` 5 → 6 ([#60]).
 
 ### Fixed
 
@@ -231,7 +240,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tajay59/techlearn-app/tree/v0.3.0
 [0.2.1]: https://github.com/tajay59/techlearn/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/tajay59/techlearn/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/tajay59/techlearn/compare/v0.1.0...v0.1.1
@@ -249,5 +259,15 @@ Defaults chosen while writing, which can be changed:
 [#12]: https://github.com/tajay59/techlearn/pull/12
 [#13]: https://github.com/tajay59/techlearn/pull/13
 [#14]: https://github.com/tajay59/techlearn/pull/14
+[#15]: https://github.com/tajay59/techlearn/pull/15
 [#16]: https://github.com/tajay59/techlearn/pull/16
+[#17]: https://github.com/tajay59/techlearn/pull/17
+[#18]: https://github.com/tajay59/techlearn/pull/18
+[#19]: https://github.com/tajay59/techlearn/pull/19
+[#20]: https://github.com/tajay59/techlearn/pull/20
 [#22]: https://github.com/tajay59/techlearn/pull/22
+[#23]: https://github.com/tajay59/techlearn/pull/23
+[#60]: https://github.com/tajay59/techlearn/pull/60
+[#61]: https://github.com/tajay59/techlearn/pull/61
+[#62]: https://github.com/tajay59/techlearn/pull/62
+[#63]: https://github.com/tajay59/techlearn/pull/63
