@@ -1,0 +1,443 @@
+# Supplement for docs/api/asset-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Asset Service API
+description: |
+  Uploads (images, videos, PDFs), the media library, trash, tags, where a file is
+  used, video processing, and serving files at `/media/{asset_id}`. Routes are
+  under `/api/v1/assets`, except `/media`.
+
+  Asset IDs are UUIDs. Identical uploads share one stored file (content hash);
+  each upload still gets its own ID. Files are served publicly by ID: anyone with
+  the link can fetch a file that isn't in the trash, whatever tutorial uses it
+  (the Data Schema's decision D-13).
+
+operations:
+  GET /api/v1/assets/workers/status:
+    summary: Video jobs being processed
+    roles: [editor, admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkerStatus'}
+
+  GET /api/v1/assets/usage:
+    summary: Storage used, against the platform quota
+    roles: [admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/StorageUsage'}
+
+  GET /api/v1/assets/trash:
+    summary: Files in the trash
+    description: The 200 most recently deleted. Purged for good after 7 days.
+    roles: [admin]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/Asset'}
+
+  GET /api/v1/assets/tags:
+    summary: Every tag in use
+    roles: [editor, admin]
+    responses:
+      "200":
+        schema:
+          type: object
+          properties:
+            tags: {type: array, items: {type: string}}
+
+  GET /api/v1/assets:
+    summary: The media library
+    description: |
+      Editors and admins see every file; others see their own uploads. Paged by
+      cursor: pass back `next_cursor` (a time when sorted by upload date, an
+      offset for other sorts) until it is null. `total` counts every match.
+    roles: [signed-in]
+    errors: [400]
+    app_rate_limit: 120 a minute per user
+    parameters:
+      cursor: {description: '`next_cursor` from the previous page.'}
+      type:
+        description: 'Only this kind of file: `image`, `video`, `pdf`.'
+      q: {description: "Full-text search on the file's name, alt text and tags."}
+      sort:
+        description: 'Default `newest`: `newest`, `oldest`, `largest`, `smallest`, `name`.'
+      tag: {description: Only files with this tag.}
+      purpose:
+        description: 'Only files with this purpose: `general`, `product`, `tutorial`.'
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/AssetPage'}
+
+  POST /api/v1/assets:
+    summary: Upload a file
+    description: |
+      `multipart/form-data` with one `file`. The type is read from the content,
+      not the name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM,
+      PDF. Images are optimised to WebP with a thumbnail before the answer;
+      videos are queued for processing (`status: pending`, then `asset.ready` or
+      `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
+      upload identical to a stored file isn't stored again
+      (`deduplicated: true`). Publishes `asset.uploaded`.
+    roles: [author, editor, admin]
+    errors: [413, 415, 507]
+    app_rate_limit: 20 a minute per user
+    responses:
+      "202":
+        schema: {$ref: '#/components/schemas/UploadResult'}
+
+  GET /api/v1/assets/{asset_id}/serve:
+    summary: Fetch a file (signed in)
+    description: |
+      The same file as `/media/{asset_id}`, for the uploader, editors and admins.
+      The SPA uses `/media`.
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404, 415]
+    parameters:
+      variant:
+        description: |
+          `optimized` (default): the WebP of an image, the processed MP4 of a
+          video. `original`: an image's upload. `thumbnail`: a video's still.
+          Other values mean `optimized`.
+    responses:
+      "200": MediaFile
+      "304": MediaNotModified
+      "301": MediaRedirectCdn
+      "302": MediaRedirectSigned
+
+  POST /api/v1/assets/{asset_id}/retry-transcode:
+    summary: Process a failed video again
+    description: Only a video whose processing failed (else 400).
+    roles: [editor, admin]
+    errors: [400, 404]
+    responses:
+      "202":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  POST /api/v1/assets/{asset_id}/events/token:
+    summary: Get a token for the progress stream
+    description: |
+      A one-time token, valid for 30 seconds, for
+      `GET /api/v1/assets/{asset_id}/events?token=...`. The SPA doesn't use the
+      stream; it polls `.../status` (finding API-16).
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [token]
+          properties:
+            token: {type: string}
+
+  GET /api/v1/assets/{asset_id}/events:
+    summary: Video progress as server-sent events
+    description: |
+      Authenticated by the `token` query parameter from `.../events/token`, not a
+      Bearer token; using it consumes it. Each event is `data: <JSON>` with
+      `status` and `progress`; the stream ends after `ready` or `failed`. If the
+      video is already finished, one event and the end.
+    roles: [signed-in]
+    auth: none
+    access: The holder of a token issued for this file.
+    errors: [404]
+    parameters:
+      token: {description: "From `POST .../events/token`; works once, for 30 seconds."}
+    responses:
+      "200":
+        description: An event stream.
+        schema:
+          type: string
+          description: |
+            `data: {"status": "processing" | "ready" | "failed", "progress": 0-100 | null, "error"?: string}`
+        media: text/event-stream
+      "401":
+        description: Unknown, used or expired token.
+        schema: {$ref: '#/components/schemas/Error'}
+      "403":
+        description: The token was issued for another file.
+        schema: {$ref: '#/components/schemas/Error'}
+
+  GET /api/v1/assets/{asset_id}/status:
+    summary: Video processing status
+    description: The SPA polls this after uploading a video. Any signed-in user may read any file's status (finding API-27).
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/AssetStatus'}
+
+  POST /api/v1/assets/{asset_id}/ref:
+    summary: Record that a tutorial block uses a file
+    description: |
+      Called by the builder when a file is picked. Nothing checks the caller's
+      role, that the file or tutorial exists, or that the caller may edit the
+      tutorial (finding API-15). The tutorial ID is stored as text, so the lookup
+      in `.../refs` finds nothing (DATA-3).
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  GET /api/v1/assets/{asset_id}/refs:
+    summary: Tutorials that use a file
+    roles: [editor, admin]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [refs]
+          properties:
+            refs:
+              type: array
+              items: {$ref: '#/components/schemas/AssetRef'}
+
+  POST /api/v1/assets/{asset_id}/restore:
+    summary: Take a file out of the trash
+    roles: [admin]
+    errors: [400, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  DELETE /api/v1/assets/{asset_id}/permanent:
+    summary: Delete a trashed file for good
+    description: |
+      Only from the trash (else 400). Removes the record and its references, and
+      the stored files unless another upload shares them (DATA-1).
+    roles: [admin]
+    errors: [400, 404]
+
+  PATCH /api/v1/assets/{asset_id}:
+    summary: Change a file's name, alt text, focal point or purpose
+    description: '`purpose` must be `general`, `product` or `tutorial` (else 422).'
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  GET /api/v1/assets/{asset_id}:
+    summary: One file's record
+    roles: [signed-in]
+    access: The uploader, or an editor or admin. Not for files in the trash.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Asset'}
+
+  DELETE /api/v1/assets/{asset_id}:
+    summary: Move a file to the trash
+    description: |
+      Refused with 409, listing the tutorials, while a tutorial uses the file,
+      unless `force=true`. The list is usually empty because of DATA-3.
+    roles: [editor, admin]
+    errors: [404]
+    parameters:
+      force: {description: Trash it even if tutorials use it.}
+    responses:
+      "409":
+        description: Tutorials use the file. `detail` is an object (finding API-4).
+        schema: {$ref: '#/components/schemas/AssetInUse'}
+
+  POST /api/v1/assets/{asset_id}/tags:
+    summary: Add a tag
+    description: Stored in lower case.
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  DELETE /api/v1/assets/{asset_id}/tags/{tag}:
+    summary: Remove a tag
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  POST /api/v1/assets/bulk-delete:
+    summary: Move up to 200 files to the trash
+    description: Doesn't check whether tutorials use them, unlike the single delete (finding API-26).
+    roles: [editor, admin]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [deleted]
+          properties:
+            deleted: {type: integer, description: Files moved to the trash.}
+
+  GET /api/v1/health:
+    summary: Health of asset-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or Redis is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+  GET /media/{asset_id}:
+    summary: Fetch a file
+    description: |
+      Public, no sign-in: any file not in the trash. `Cache-Control: public,
+      max-age=31536000, immutable` and `ETag`, so browsers and a CDN keep it for a
+      year. With S3 storage the answer is a redirect: 301 to the CDN, or 302 to a
+      link signed for an hour.
+    roles: [anyone]
+    errors: [404, 415]
+    parameters:
+      variant:
+        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`.'
+    responses:
+      "200": MediaFile
+      "304": MediaNotModified
+      "301": MediaRedirectCdn
+      "302": MediaRedirectSigned
+
+responses:
+  MediaFile:
+    description: The file. `Cache-Control` and `ETag` are set; the type follows the variant.
+    headers:
+      Cache-Control:
+        description: '`public, max-age=31536000, immutable`'
+        schema: {type: string}
+      ETag:
+        description: The asset ID in quotes.
+        schema: {type: string}
+    content:
+      image/webp: {schema: {type: string, format: binary}}
+      image/jpeg: {schema: {type: string, format: binary}}
+      image/png: {schema: {type: string, format: binary}}
+      image/gif: {schema: {type: string, format: binary}}
+      video/mp4: {schema: {type: string, format: binary}}
+      application/pdf: {schema: {type: string, format: binary}}
+  MediaNotModified:
+    description: '`If-None-Match` matched the `ETag`.'
+  MediaRedirectCdn:
+    description: S3 storage with a CDN. `Location` is the CDN address of the file.
+    headers:
+      Location: {schema: {type: string, format: uri}}
+  MediaRedirectSigned:
+    description: S3 storage without a CDN. `Location` is a link signed for one hour.
+    headers:
+      Location: {schema: {type: string, format: uri}}
+
+schemas:
+  Ok:
+    type: object
+    properties:
+      ok: {type: boolean, const: true}
+  WorkerStatus:
+    type: object
+    properties:
+      total: {type: integer, description: Worker slots (4).}
+      active: {type: integer}
+      jobs:
+        type: array
+        items:
+          type: object
+          properties:
+            asset_id: {type: string}
+            progress: {type: [number, 'null']}
+  StorageUsage:
+    type: object
+    required: [used_bytes, quota_bytes, quota_gb]
+    properties:
+      used_bytes: {type: integer}
+      quota_bytes: {type: integer}
+      quota_gb: {type: number}
+  Asset:
+    type: object
+    required: [id, original_name, mime_type, asset_type, size_bytes, public_url, uploaded_by, uploaded_at]
+    properties:
+      id: {type: string, format: uuid}
+      filename: {type: string}
+      original_name: {type: string}
+      mime_type: {type: string}
+      asset_type: {type: string, enum: [image, video, pdf]}
+      size_bytes: {type: integer}
+      optimized_size_bytes: {type: [integer, 'null']}
+      storage_path: {type: string, description: Server-side location; meaningless to clients.}
+      thumbnail_path: {type: [string, 'null']}
+      optimized_path: {type: [string, 'null']}
+      transcoded_path: {type: [string, 'null']}
+      transcode_status: {type: string, enum: [n_a, pending, processing, ready, failed]}
+      transcode_progress: {type: [number, 'null']}
+      transcode_codec: {type: [string, 'null']}
+      error_message: {type: [string, 'null']}
+      embed_url: {type: 'null', description: Unused (DATA-16).}
+      public_url: {type: string, description: '`/media/{id}`, or the CDN address.'}
+      uploaded_by: {type: string}
+      uploaded_at: {type: string, format: date-time}
+      deleted_at: {type: [string, 'null'], format: date-time}
+      deleted_by: {type: [string, 'null']}
+      tags: {type: array, items: {type: string}}
+      alt_text: {type: string}
+      focal_x: {type: number}
+      focal_y: {type: number}
+      purpose: {type: string, enum: [general, product, tutorial]}
+      content_hash: {type: string, description: SHA-256 of the upload.}
+      image_width: {type: [integer, 'null']}
+      image_height: {type: [integer, 'null']}
+      ref_count: {type: integer, description: 'In lists and `GET /{id}` only.'}
+  AssetPage:
+    type: object
+    required: [items, next_cursor, total]
+    properties:
+      items:
+        type: array
+        items: {$ref: '#/components/schemas/Asset'}
+      next_cursor: {type: [string, 'null']}
+      total: {type: integer}
+  UploadResult:
+    type: object
+    required: [asset_id, public_url, status]
+    properties:
+      asset_id: {type: string, format: uuid}
+      public_url: {type: string}
+      status: {type: string, enum: [n_a, pending, processing, ready, failed]}
+      deduplicated: {type: boolean, description: Only when the content was already stored.}
+  AssetStatus:
+    type: object
+    properties:
+      id: {type: string}
+      transcode_status: {type: [string, 'null']}
+      transcode_progress: {type: [number, 'null']}
+      transcode_codec: {type: [string, 'null']}
+      error_message: {type: [string, 'null']}
+  AssetRef:
+    type: object
+    properties:
+      tutorial_id: {type: string}
+      title: {type: string}
+      slug: {type: string}
+      status: {type: string}
+      block_id: {type: string}
+      field: {type: string}
+  AssetInUse:
+    type: object
+    required: [detail]
+    properties:
+      detail:
+        type: object
+        properties:
+          message: {type: string}
+          tutorials:
+            type: array
+            items:
+              type: object
+              properties:
+                id: {type: string}
+                title: {type: string}

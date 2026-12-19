@@ -1,0 +1,1513 @@
+# TechLearn: Data Schema
+
+| | |
+|---|---|
+| **Product** | TechLearn: interactive engineering tutorials ([PRD](PRD.md)) |
+| **Owner** | tajay59 |
+| **Document status** | Draft 3, 2026-12-16, brought up to date with `07cb12e`. Records the product owner's decisions of 2026-12-15 and 2026-12-16, and the defaults chosen while writing (section 16). No questions of its own remain open. Decision D-10 was refined the same day by the Security and Threat Model (SD-13: consent first) |
+| **Describes** | `main` at `07cb12e` (2026-12-16: PR #16, which fixed most of the TAD's risks). First written from `791b6b7`. Written from the code; the production database was not inspected |
+| **Related** | TAD section 8 · ADRs [0003](adr/0003-one-shared-mongodb-database.md), [0006](adr/0006-page-content-as-json-page-tree.md), [0008](adr/0008-versions-as-snapshots-publish-by-pointer.md), [0009](adr/0009-publish-the-reviewed-version.md), [0015](adr/0015-pluggable-file-storage.md), [0026](adr/0026-3d-viewer-and-map-blocks.md), [0027](adr/0027-separate-durable-and-cache-redis.md) · [PRD](PRD.md) · [TRD](TRD.md) · Security and Threat Model · [CLAUDE.md](../CLAUDE.md) · [EngSpec v2](../TechLearn_EngSpec_v2_final.md) §13, §15, §18 · Documentation index |
+
+This document defines where TechLearn's data lives, the shape of every record, how records relate, who may read and change them, and how long they are kept. It is for backend developers, whoever looks after the database, and security reviewers.
+
+It is the single source of truth for the data model. [ADR-0003](adr/0003-one-shared-mongodb-database.md) makes it the record of which service owns each collection and which other services read or write it. A pull request that changes a collection's shape, or adds an access by another service, updates this document in the same pull request.
+
+It describes the data **as built**, from the code, and marks what is **planned**. Where the code differs from EngSpec §13, the code is described, and section 13.8 lists the differences. Problems found while writing it have IDs (`DATA-1` …) and are listed in section 15, with what `07cb12e` fixed. Problems already recorded in the TAD keep their `RISK-n` IDs.
+
+---
+
+## 1. Contents
+
+2. [At a glance](#2-at-a-glance)
+3. [Conventions](#3-conventions)
+4. [Where data lives](#4-where-data-lives)
+5. [Collections](#5-collections)
+6. [The page tree](#6-the-page-tree)
+7. [Redis keys](#7-redis-keys)
+8. [Files](#8-files)
+9. [Browser storage](#9-browser-storage)
+10. [Relationships](#10-relationships)
+11. [Access rules](#11-access-rules)
+12. [Status models](#12-status-models)
+13. [Data rules](#13-data-rules)
+14. [Size and growth](#14-size-and-growth)
+15. [Findings](#15-findings)
+16. [Decisions and questions](#16-decisions-and-questions)
+17. [Traceability](#17-traceability)
+
+---
+
+## 2. At a glance
+
+- **One MongoDB database, `techlearn`**, on a single node, shared by all services ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Each service signs in as its own MongoDB user, with read and write access to that database only. 16 collections hold data today; two of them, `event_outbox` and `event_dead_letters`, only when events fail. `analytics_events` has indexes but nothing writes to it yet. Six more collections are planned: `audit_log`, `poll_votes`, `series`, `series_versions`, `series_follows` and `user_badges`.
+- **Tutorial content is a JSON page tree**, stored whole in every saved version ([ADR-0006](adr/0006-page-content-as-json-page-tree.md), [ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md)). Readers get the version the tutorial points at (`published_version_id`).
+- **Two Redis instances hold short-lived data** ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)). The durable one keeps what must not vanish before it expires: editing locks, sign-up and password-reset codes, the refresh-token blocklist, socket tickets and the video job queue. The cache keeps what can be lost: caches, Kong's rate-limit counters, live MQTT values and pub/sub.
+- **Uploaded files** live on two Docker volumes, or in an S3/R2 bucket. They are named by the asset's UUID, and uploads with the same content share one set of files.
+- **The browser keeps** unsaved builder work (IndexedDB), reading progress and the shop cart (localStorage), the refresh token (an httponly cookie) and the access token (memory).
+- **MongoDB and the files are backed up every night**, encrypted, and the newest 7 copies are kept, on the same server for now ([scripts/backup/](../scripts/backup/README.md)). Copies off the server (TRD AVL-2) are still to do.
+
+The most serious open findings:
+- **DATA-1:** purging one copy of a duplicated upload deletes the files that the other copy still uses.
+- **DATA-22:** events that fail are kept whole, one-time codes and invitation links included, and nothing expires them.
+- **DATA-3, DATA-4:** the "where is this file used" check doesn't work, and references are stored as two different types, so lookups between them silently find nothing.
+
+`07cb12e` fixed DATA-2 (one rate-limit counter for every visitor) and DATA-14, and part of six others (section 15).
+
+What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
+
+| Area | Today | Decided |
+|---|---|---|
+| Versions | Every save is kept for ever | Versions that were labelled, reviewed, approved or published are kept for ever, plus the 50 newest others per tutorial |
+| Deleting an account | The user document is removed and the person's tutorials are archived; everything else is left behind | Personal data is erased. A minimal record keeps bylines, and tutorials and uploads stay as they are |
+| Deleting a tutorial | Allowed in any status; versions, progress and the rest are orphaned | Archived tutorials only, and everything linked to the tutorial goes with it |
+| Audit | Notifications double as the audit log | `audit_log`: workflow transitions and admin actions, with who and when |
+| Retention | Nothing expires except analytics events and the trash | Notifications 12 months, e-mail logs 90 days (no codes), audit log 2 years, analytics events 2 years |
+| Schema checks | Only each service's Pydantic models | MongoDB `$jsonSchema` validators: they warn for one release, then they reject |
+| Series | Not built | `series` and `series_versions` in tutorial-svc, reviewed like tutorials |
+| Polls | Votes aren't stored | `poll_votes`: one vote per learner per poll, and the first vote is final |
+| Parts lists | Products list tutorial slugs | A `parts_list` block in the page tree |
+| Anonymous readers | Not counted | A random visitor ID in localStorage, stored only after the reader consents and never linked to an IP address; without consent, visits are counted instead (D-10, SD-13) |
+| Shop prices | A floating-point number with no currency | Whole cents, in one store currency set in platform settings |
+| Progress kept on the device | Copied to an account one tutorial at a time, when that tutorial is opened | Copied when an account is created, offered when signing in, then cleared from the device |
+
+---
+
+## 3. Conventions
+
+### 3.1 Notation
+
+Field tables have four columns:
+- **Field.** Sub-document fields are dotted (`workflow.approved_by`); array items use `[]` (`quiz_results[].score`).
+- **Type.** BSON types: `ObjectId`, `string`, `int`, `double`, `bool`, `date` (a UTC datetime), `object`, `array`. `uuid` means a UUID v4 stored as a string. Enumerations list their values.
+- **Req.** ✓ always present (it may be `null` where the type allows); ○ optional, may be missing; **P** planned, not built.
+- **Notes.** Rules, defaults, and who writes the field.
+
+### 3.2 Identifiers and references
+
+- `_id` is an `ObjectId` everywhere except three collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`) and `storage_files` (the file's stored path).
+- APIs return `_id` as a string named `id`.
+- **Rule from now on** (default C-1, section 16.2): a reference has the same BSON type as the `_id` it points to. It is named `<thing>_id`, or `<verb>_by` when it points to a user (`uploaded_by`, `approved_by`). Today about half the references to users and tutorials are strings (DATA-4); the field tables mark them.
+
+### 3.3 Times
+
+Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB are the exceptions: the editing lock's `since` (an ISO 8601 string in Redis), WebSocket and Kafka payloads, and browser storage.
+
+### 3.4 Names
+
+- MongoDB fields are snake_case.
+- Page-tree props mix camelCase and snake_case for historical reasons; the migrations have renamed props in both directions (section 6.6). New props use snake_case, as most recent blocks already do (default C-13).
+
+### 3.5 Ownership and change rules
+
+- **Each collection has one owner** ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Only the owner service changes a collection's shape. Section 5.2 lists every access by another service.
+- **Changes are additive** (TRD AVL-4), so the previous release still runs after a deploy. Add fields and collections freely. To rename a field: add the new one, fill it from the old one, stop reading the old one, and remove it in a later release.
+- **Schema checks** (decision D-8). Each owner service applies a MongoDB `$jsonSchema` validator to its collections, written from the field tables in this document:
+  - `validationLevel: "moderate"`, so documents that already break the rules can still be updated.
+  - `validationAction: "warn"` for one release (mismatches are only logged), then `"error"` (mismatched writes fail).
+  - Validators don't check the page tree's `props` and `style`. `page_tree.py` and the frontend types check those.
+- **The owner service creates its collection's indexes at startup.** `create_index` does nothing when the index already exists, so this is safe in every worker.
+  - Today `user-svc` also creates indexes on eight collections it doesn't own, `event_outbox` and `event_dead_letters` among them, and [scripts/create-indexes.js](../scripts/create-indexes.js) repeats them by hand. Default C-5: each owner creates its own indexes, and the script is deleted.
+  - Changing an existing index's options, for example making it partial, needs a one-off migration (section 13.7), not startup code.
+
+---
+
+## 4. Where data lives
+
+| Store | Holds | Location | Durability | Backed up |
+|---|---|---|---|---|
+| MongoDB 7, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
+| Redis 7, durable (`redis`) | Locks, codes, the refresh-token blocklist, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
+| Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
+| Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
+| Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
+| Container logs | Service logs, including recipients' e-mail addresses (`notif-svc` logs each send) | Docker's log files, 5 × 10 MB per container | Rotated | No |
+
+---
+
+## 5. Collections
+
+### 5.1 Overview
+
+| Collection | Owner | `_id` | Holds | Status | Section |
+|---|---|---|---|---|---|
+| `users` | user-svc | ObjectId | Accounts, roles, builder preferences | Live | 5.3 |
+| `tutorials` | tutorial-svc | ObjectId | Tutorial metadata, status, pointers to versions, search text | Live | 5.4 |
+| `versions` | tutorial-svc | ObjectId | One page-tree snapshot per save | Live | 5.5 |
+| `tracks` | tutorial-svc | ObjectId | The tracks shown on the home page | Live | 5.6 |
+| `progress` | tutorial-svc | ObjectId | One per learner and tutorial: reading, quizzes, flashcards, procedures | Live | 5.7 |
+| `notifications` | tutorial-svc | ObjectId | In-app notifications, one per recipient | Live | 5.8 |
+| `assets` | asset-svc | uuid | Uploaded files' metadata and processing state | Live | 5.9 |
+| `asset_refs` | asset-svc | ObjectId | Which tutorial blocks use a file | Live; to be retired | 5.10 |
+| `storage_files` | asset-svc | string | Counts of how many uploads share a file | Built but never filled; to be retired | 5.11 |
+| `platform_settings` | settings-svc | `"platform"` | Site settings, theme, banners | Live | 5.12 |
+| `font_pairings` | settings-svc | ObjectId | Font pairs and their scores | Live | 5.13 |
+| `mqtt_brokers` | mqtt-svc | ObjectId | External brokers and their credentials | Live | 5.14 |
+| `shop_products` | shop-svc | ObjectId | The hardware catalogue | Live | 5.15 |
+| `email_logs` | notif-svc | ObjectId | One per attempt to send an e-mail | Live | 5.16 |
+| `event_outbox` | Every service that publishes events | ObjectId | Events waiting for Kafka | Live; empty while Kafka is healthy | 5.22 |
+| `event_dead_letters` | Every service that consumes events | ObjectId | Events whose handler kept failing | Live | 5.22 |
+| `analytics_events` | analytics-svc (planned) | ObjectId | Reading events | Indexes only | 5.17 |
+| `audit_log` | tutorial-svc | ObjectId | Who did what, and when | Planned (D-3) | 5.18 |
+| `poll_votes` | tutorial-svc | ObjectId | One vote per learner per poll | Planned (D-7) | 5.19 |
+| `series`, `series_versions` | tutorial-svc | ObjectId | Series pages and their snapshots | Planned (D-6) | 5.20 |
+| `series_follows`, `user_badges` | tutorial-svc | ObjectId | Followed series; badges for finished series | Planned | 5.21 |
+
+### 5.2 Access by services that don't own the collection
+
+As built:
+
+| Service | Reads | Writes |
+|---|---|---|
+| auth-svc | `users`; `platform_settings.open_registration` | `users`: inserts at sign-up; `hashed_password` and `updated_at` on password reset; `last_login` at sign-in; on an accepted invitation, the password, `is_active`, `invite_status`, `activated_at`, `last_login` and `full_name`, removing the invitation fields |
+| tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify | None |
+| search-svc | `versions` (the published version); `tutorials` (search) | `tutorials.search_text` |
+| asset-svc | `tutorials`: titles for "where used" | None |
+| user-svc | None | Indexes only, on `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
+| Every service | `event_outbox`: each producer sends any queued event, whichever service queued it | `event_outbox` (producers, and asset-svc's Celery worker); `event_dead_letters` (consumers) |
+| `scripts/seed-admin.py` | `users` | `users`: inserts the first admin |
+
+Added by this document:
+
+| Service | Reads | Writes |
+|---|---|---|
+| asset-svc | `versions.asset_ids`, `shop_products.image_ids`, `platform_settings.banners`: whether a file is in use (C-6) | None |
+| shop-svc | `tutorials.published_parts`, `slug`, `title`, `status`: which tutorials use a product (D-9) | None |
+| search-svc | `series.listing` for series in results (PRD SER-4) | `tutorials.search_text` (unchanged) |
+| user-svc, settings-svc, mqtt-svc, asset-svc, shop-svc | None | `audit_log`: inserts only, for their own admin actions (C-7) |
+
+### 5.3 `users`
+
+Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets and sign-in times.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `username` | string | ✓ | Unique. At sign-up: 2–50 characters, letters, digits, `_` and `-`. No rule for accounts an admin creates. Invitations use the part of the e-mail address before `@`, with a random suffix (`-1a2b`) if that is taken |
+| `email` | string | ✓ | Unique. Validated as an address; stored with the case it was typed in (DATA-13) |
+| `hashed_password` | string | ✓ | bcrypt, cost 12 (`$2b$12$…`). An empty string until an invited person accepts the invitation; sign-in treats an empty hash as a wrong password. Planned: Argon2id (`$argon2id$v=19$m=65536,t=3,p=4$…`), replacing each bcrypt hash at the user's next sign-in (TRD SEC-2), so both formats exist for a while |
+| `full_name` | string | ✓ | The display name, used for bylines and lock holders. Sign-up copies the username into it |
+| `role` | enum | ✓ | `admin`, `author`, `editor`, `viewer`, `student`. Sign-up and the API's default give `student`. Planned (PRD ACC-9): `student` is removed, existing students become `viewer`, and sign-up gives `viewer` |
+| `is_active` | bool | ✓ | When `false`, the person can't sign in, refresh a session or reset a password. Invited accounts start `false` and become `true` when the invitation is accepted |
+| `invite_status` | enum | ○ | On invited accounts: `pending`, then `active` once accepted. The API reports `active` when the field is missing. `disabled` is in the model but never written |
+| `invite_token_hash` | string | ○ | SHA-256 (hex) of the random token in the invitation link; the token itself is never stored. Inviting the same address again replaces it, which voids the old link. Removed on acceptance; never returned by the API |
+| `invite_expires_at` | date | ○ | 7 days after the invitation (`INVITE_VALID_DAYS`). Removed on acceptance |
+| `activated_at` | date | ○ | When the invitation was accepted |
+| `created_at` | date | ✓ | |
+| `last_login` | date or null | ✓ | Set after each successful sign-in |
+| `updated_at` | date | ○ | Written only by password reset and the seed script |
+| `editor_prefs` | object | ○ | The builder's panel state, written by the user: `collapsed_sections` (`"<block type>.<section>": bool`), `pinned_fields` (`"<block type>": [field paths]`), `extra` (free-form) |
+| `preferences` | object | ○ | `{}`, written only by `scripts/seed-admin.py`; unused (DATA-16) |
+| `mfa.totp_secret_enc` | string | P | An admin's authenticator-app secret (TRD SEC-9), encrypted with Fernet under its own key, `MFA_ENCRYPTION_KEY`, which only auth-svc holds (C-8) |
+| `mfa.enrolled_at` | date | P | |
+| `mfa.last_step` | int | P | The last 30-second step accepted, so a code can't be used twice |
+| `mfa.recovery_codes[]` | object | P | 10 codes, each with `hash` (Argon2id) and `used_at` (date or null) |
+| `deleted_at` | date | P | Set on the minimal record kept after an account is deleted (D-2, section 13.3) |
+
+```js
+{
+  _id: ObjectId("6760a1f2c3d4e5f601234567"),
+  username: "ada_l",
+  email: "ada@example.org",
+  hashed_password: "$2b$12$…",
+  full_name: "Ada Lovelace",
+  role: "author",
+  is_active: true,
+  created_at: ISODate("2026-12-15T10:02:11Z"),
+  last_login: ISODate("2026-12-15T14:40:03Z"),
+  editor_prefs: {
+    collapsed_sections: { "hero.typography": true },
+    pinned_fields: { hero: ["typography.color"] },
+    extra: {}
+  }
+}
+```
+
+| Index | Options | Created by | Used for |
+|---|---|---|---|
+| `{email: 1}` | unique | user-svc | Sign-in; checks at sign-up |
+| `{username: 1}` | unique | user-svc | Checks at sign-up |
+| `{role: 1}` | | user-svc | Finding every editor and admin to notify |
+| `{invite_token_hash: 1}` | sparse | user-svc | Finding an invitation from its link |
+| Planned: `{email: 1}` and `{username: 1}` as partial unique indexes (`partialFilterExpression: {email: {$type: "string"}}`) | unique, partial | user-svc, by migration | A deleted account's record has no e-mail address or username. A plain unique index treats a missing value as `null`, so it would allow only one such record (C-4) |
+
+Notes:
+- Size: about 1 KB a document. Year one: about 500 learners (PRD M-5) and a few staff.
+- A pending sign-up waits in Redis until its code is confirmed (section 7). Only then is the document inserted.
+- Users can't change their own name or e-mail address. `PUT /users/{id}` is for admins only, and the only write a user can make to their own record is `editor_prefs`. PRD ACC-6 ("edit my profile") is marked Live, so the profile page should be checked against it.
+
+### 5.4 `tutorials`
+
+One document per tutorial. The page content is in `versions`; this document holds the metadata, the status and pointers to versions.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `slug` | string | ✓ | Unique. Made from the title at creation (`python-slugify`), with `-1`, `-2` … added on a clash. No route changes it, so links by slug (the shop, banners) stay valid. Since PR #60 it can change until the first publication and is fixed from then on, even after an unpublish |
+| `title` | string | ✓ | |
+| `subtitle` | string | ✓ | Default `""` |
+| `description` | string | ✓ | Default `""` |
+| `category` | string | ✓ | The **name** of a track: free text, may be `""`. Tracks find their tutorials by matching it (DATA-5). Planned: replaced by `track_id` (C-2) |
+| `tags` | array of string | ✓ | |
+| `author_id` | string | ✓ | `users._id` stored as a string (DATA-4). Planned: ObjectId |
+| `status` | enum | ✓ | `draft`, `in_review`, `approved`, `published`, `archived` (section 12.1) |
+| `current_version_id` | null | ✓ | Always null; nothing sets it (DATA-16) |
+| `published_version_id` | ObjectId or null | ✓ | → `versions`: what readers and search see. Publish sets it to the approved version, and push-live to the version the editor names ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Unpublish and archive don't clear it |
+| `published_at` | date or null | ✓ | Set by publish. Push-live doesn't change it, and unpublish doesn't clear it |
+| `search_text` | string | ✓ | Text that search-svc extracts from the published version (section 6.3); `""` while there is none. Left out of the public by-slug response |
+| `created_at`, `updated_at` | date | ✓ | `updated_at` changes on metadata edits, saves and status changes, but not on restore |
+| `metadata.difficulty` | string | ○ | `beginner`, `intermediate` or `advanced` by convention; not checked |
+| `metadata.read_time_minutes` | int | ○ | |
+| `metadata.seo_title`, `metadata.seo_description` | string | ○ | EngSpec's `og_image_asset_id` isn't built |
+| `theme.heading_font`, `theme.body_font` | string or null | ○ | Fonts for this tutorial only (PRD BLD-5) |
+| `workflow.submitted_at`, `workflow.submitted_by` | date; string | ○ | The latest submission |
+| `workflow.review_version_id`, `workflow.review_version_number` | ObjectId; int | ○ | The version under review: the latest save at submission ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Removed by request changes and unpublish |
+| `workflow.changes_requested_at`, `workflow.changes_requested_by` | date; string | ○ | The latest request for changes |
+| `workflow.approved_at`, `workflow.approved_by` | date; string | ○ | The latest approval |
+| `workflow.approved_version_id`, `workflow.approved_version_number` | ObjectId; int | ○ | Copied from the review pin at approval. Removed by submit, request changes and unpublish |
+| `workflow.published_by` | string | ○ | Who last published |
+| `workflow.pushed_live_at`, `workflow.pushed_live_by` | date; string | ○ | The latest push live |
+| `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
+| `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
+| `track_id` | ObjectId or null | P | → `tracks` (C-2) |
+| `series_id` | ObjectId or null | P | → `series`. A tutorial is in at most one series (PRD SER-7, C-10) |
+| `published_parts[]` | object | P | `product_id` (ObjectId) and `quantity` (int): the `parts_list` items of the published version, summed per product. tutorial-svc writes it whenever `published_version_id` changes (D-9, C-11) |
+
+```js
+{
+  _id: ObjectId("6760b0a1c3d4e5f601234570"),
+  slug: "wiring-the-bme280",
+  title: "Wiring the BME280",
+  subtitle: "Temperature, humidity and pressure over I²C",
+  description: "Connect a BME280 to an ESP32 and stream readings over MQTT.",
+  category: "IoT",
+  tags: ["i2c", "esp32", "mqtt"],
+  author_id: "6760a1f2c3d4e5f601234567",
+  status: "published",
+  current_version_id: null,
+  published_version_id: ObjectId("6760b7c4c3d4e5f601234599"),
+  published_at: ISODate("2026-12-15T16:00:00Z"),
+  search_text: "Wiring the BME280 Connect the sensor …",
+  created_at: ISODate("2026-12-15T11:00:00Z"),
+  updated_at: ISODate("2026-12-15T16:00:00Z"),
+  metadata: { difficulty: "beginner", read_time_minutes: 20 },
+  workflow: {
+    submitted_at: ISODate("2026-12-15T14:00:00Z"), submitted_by: "6760a1f2c3d4e5f601234567",
+    review_version_id: ObjectId("6760b7c4c3d4e5f601234599"), review_version_number: 7,
+    approved_at: ISODate("2026-12-15T15:10:00Z"), approved_by: "6760a1f2c3d4e5f601234568",
+    approved_version_id: ObjectId("6760b7c4c3d4e5f601234599"), approved_version_number: 7,
+    published_by: "6760a1f2c3d4e5f601234569"
+  },
+  interactivity_rules: []
+}
+```
+
+| Index | Options | Created by | Used for |
+|---|---|---|---|
+| `{slug: 1}` | unique | user-svc | Reader URLs, links |
+| `{status: 1}` | | user-svc | Published lists |
+| `{author_id: 1}` | | user-svc | An author's tutorials |
+| `{tags: 1}` | | user-svc | Tag filters |
+| `{category: 1}` | | user-svc | Track filters |
+| `{status: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
+| `full_text_search` | text: `title` (weight 10), `tags` (5), `subtitle` (3), `description` (2), `search_text` (1) | user-svc | search-svc |
+| Planned: `{status: 1, published_at: -1}` | | tutorial-svc | The published list sorts by date (DATA-12) |
+| Planned: `{track_id: 1}`, `{series_id: 1}`, `{"published_parts.product_id": 1}` | | tutorial-svc | Tracks, series, the shop's "used in" |
+
+Each `workflow` field keeps only the latest event of its kind; `audit_log` will keep the history (section 5.18).
+
+Size: 2–5 KB, plus `search_text` (up to tens of KB for a long tutorial). Year one: 50 published (PRD M-1) plus drafts. At scale: 10,000 (TRD CAP-2).
+
+### 5.5 `versions`
+
+One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md)).
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `tutorial_id` | ObjectId | ✓ | → `tutorials` |
+| `version_number` | int | ✓ | 1, 2, 3 … per tutorial: the highest so far plus one, read and then inserted. Nothing makes it unique (DATA-21) |
+| `created_at` | date | ✓ | |
+| `created_by` | string | ✓ | `users._id` as a string (DATA-4) |
+| `label` | string or null | ✓ | The name given when saving. A restore writes `Restored from v{n}` |
+| `type` | enum | ✓ | `manual` for every save from the builder. `autosave` only when a client leaves out `_save_type`, which the builder never does. EngSpec's `published` is never written, although the builder's version panel has a style for it |
+| `page_tree` | object | ✓ | Section 6 |
+| `diff_summary` | string | ✓ | `""`, except after a restore |
+| `pinned_by` | array of enum | P | `label`, `review`, `approved`, `published`: the reasons the version is kept for ever. A reason is added when it first applies and never removed, so earlier reviewed and published versions stay too. Today the prune spares only the versions the tutorial currently points at (D-1, section 13.2) |
+| `asset_ids` | array of uuid | P | Every asset the page tree refers to, by ID or by `/media/` URL. tutorial-svc works it out on save (C-6) |
+
+| Index | Options | Created by | Used for |
+|---|---|---|---|
+| `{tutorial_id: 1, version_number: -1}` | Planned: unique (DATA-21) | user-svc | The latest version; history |
+| `{tutorial_id: 1, type: 1}` | | user-svc | Pruning |
+| Planned: `{asset_ids: 1}` | | tutorial-svc | Whether a file is in use |
+
+- **Retention today:** after an `autosave`, autosaves beyond the 50 newest are deleted, except the versions the tutorial points at (published, under review, approved). Manual saves are kept for ever. Since every builder save is manual, nothing is ever deleted and versions grow with every save (DATA-6).
+- **Retention decided:** section 13.2.
+- **Size:** a page tree is 20–100 KB (EngSpec §15.3 assumes 100 KB).
+- **Readers:** tutorial-svc (the builder, history, compare, publishing, the reader route) and search-svc (the published version).
+
+### 5.6 `tracks`
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `name` | string | ✓ | Shown on the home page. Today it is also the link to tutorials (`tutorials.category`, DATA-5) |
+| `slug` | string | ✓ | Unique |
+| `color` | string | ✓ | Hex colour; default `#1f8a5b` |
+| `description` | string | ✓ | |
+| `order` | int | ✓ | Sort order |
+| `created_at`, `updated_at` | date | ✓ | |
+
+- Index: `{slug: 1}`, unique, created by tutorial-svc.
+- Six tracks (Vue, IoT, Security, Pedagogy, Writing, Platform) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15).
+- The API adds `tutorial_count`. It counts published tutorials whose `category` matches the track's name, case-insensitively, with one query per track (DATA-5).
+
+### 5.7 `progress`
+
+One document per signed-in learner and tutorial.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `user_id` | ObjectId | ✓ | → `users` |
+| `tutorial_id` | ObjectId | ✓ | → `tutorials` |
+| `read_percentage` | double | ✓ | 0–100, sent by the browser |
+| `last_block_id` | string | ○ | The block at the last reading position |
+| `time_spent_seconds` | int | ○ | A running total, sent by the browser |
+| `started_at` | date | ✓ | |
+| `last_accessed` | date | ✓ | |
+| `completed` | bool | ✓ | True if the last write reported 100 %; a later, lower value sets it back to false |
+| `completed_at` | date or null | ○ | Set each time 100 % is reported; never cleared |
+| `quiz_results[]` | object | ○ | One per quiz block: `quiz_block_id`, `score`, `max_score`, `passed`, `attempts`, `last_attempt`. The browser reports the score and whether it passed (DATA-17) |
+| `flashcard_results[]` | object | ○ | One per flashcard block: `block_id`, `known` and `learning` (lists of card IDs), `updated_at` |
+| `procedure_results[]` | object | ○ | One per procedure block: `block_id`, `checked` (step IDs), `updated_at` |
+
+- **Indexes:** `{user_id: 1, tutorial_id: 1}` unique, `{tutorial_id: 1}`, and `{last_accessed: 1, user_id: 1, time_spent_seconds: 1}` for the home page's figures (PR #60), all created by user-svc.
+- **Writers:** only tutorial-svc, on behalf of the signed-in learner. Every write is an upsert, so the document appears with the first progress, quiz, flashcard or procedure write.
+- **Readers:**
+  - the learner (resume, profile);
+  - admin analytics (`/tutorials/admin/analytics`);
+  - the public home-page figures (`/tutorials/public/stats`: learners active in the last 7 days, reading hours in the last 30).
+- **Progress kept on the device** (D-12). Today a signed-in reader's device progress is merged one tutorial at a time, when they open that tutorial. Decided:
+  - When a reader creates an account, everything in `techlearn_progress` (section 9) is copied into `progress`.
+  - When they sign in to an existing account, they are asked first ("Add the reading progress on this device to your account?"), because on a shared computer it may be someone else's.
+  - When copying, the higher `read_percentage` and the longer `time_spent_seconds` win. The device copy is then cleared.
+- **Series:** series progress (PRD SER-11) and badges (SER-12) are worked out from `completed`; they need no new field.
+- **Size:** about 1 KB. Year one: about 2,500 documents (500 learners × 5 tutorials).
+
+### 5.8 `notifications`
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `user_id` | string | ✓ | The recipient (DATA-4) |
+| `event` | enum | ✓ | `submitted`, `approved`, `published`, `unpublished`, `transcode_ready`, `transcode_failed` |
+| `message` | string | ✓ | The text, with the tutorial's title at the time |
+| `tutorial_id` | string or null | ✓ | (DATA-4) |
+| `read` | bool | ✓ | |
+| `created_at` | date | ✓ | |
+
+- **Written by** tutorial-svc's Kafka consumer, one document per recipient:
+
+  | Event | Recipients |
+  |---|---|
+  | `submitted` | Every active editor and admin |
+  | `approved` | Every active admin |
+  | `published`, `unpublished` | The author |
+  | `transcode_ready`, `transcode_failed` | The uploader |
+
+- The same message is also sent live through Redis pub/sub, on `notifications:{user_id}` or once on `notifications:role:{role}`, with a `type` (`workflow` or `asset`) that isn't stored.
+- Kafka delivers events at least once, so a notification is occasionally stored twice.
+- **Planned events:** `changes_requested` (PRD NTF-4), `lock_released` (NTF-5), `series_tutorial_published` (SER-13).
+- **Indexes:** none today (DATA-12). Planned: `{user_id: 1, created_at: -1}`, and a TTL index on `created_at` of 365 days (D-4).
+- The admin audit page reads this collection today. It moves to `audit_log` (D-3).
+
+### 5.9 `assets`
+
+Uploaded files: their metadata and processing state. The files themselves are described in section 8.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | uuid | ✓ | Also the file names' stem and the public URL |
+| `filename` | string | ✓ | `{id}` plus the original name's extension |
+| `original_name` | string | ✓ | The uploaded file's name, cleaned; editable (up to 255 characters) |
+| `mime_type` | string | ✓ | Detected from the content (libmagic), not the name |
+| `asset_type` | enum | ✓ | `image`, `video`, `pdf`. Planned: `model` for GLB files ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md)) |
+| `size_bytes` | int | ✓ | The upload's size; counted against the quota |
+| `optimized_size_bytes` | int or null | ✓ | Images: the size of the WebP copy |
+| `storage_path` | string | ✓ | The original file. With the local backend, a stored reference is an absolute path inside the container; with S3/R2 it is the object key (section 8) |
+| `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
+| `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
+| `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
+| `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
+| `transcode_progress` | int or null | ✓ | 0–100 while processing |
+| `transcode_codec` | string or null | ✓ | `h264` once processing starts |
+| `error_message` | string or null | ✓ | FFmpeg's error, on failure |
+| `embed_url` | null | ✓ | Always null (DATA-16) |
+| `public_url` | string | ✓ | `/media/{id}`, or `{CDN_BASE_URL}/{id}` if a CDN was configured at upload time. Because it is stored, it goes stale if the CDN changes (DATA-16) |
+| `uploaded_by` | string | ✓ | (DATA-4) |
+| `uploaded_at` | date | ✓ | |
+| `deleted_at`, `deleted_by` | date and string, or null | ✓ | Set when the asset is moved to the trash (section 8.4) |
+| `tags` | array of string | ✓ | Lower case, 1–64 characters each |
+| `alt_text` | string | ✓ | Up to 500 characters |
+| `content_hash` | string | ✓ | SHA-256 of the upload, in hex; used for de-duplication |
+| `image_width`, `image_height` | int or null | ✓ | The optimised image's size |
+| `focal_x`, `focal_y` | double | ○ | 0–1: the point to keep when an image is cropped |
+| `purpose` | enum | ○ | `general`, `product`, `tutorial` |
+
+- **Indexes created by asset-svc:**
+  - text on `original_name`;
+  - `{content_hash: 1, deleted_at: 1}`;
+  - `{deleted_at: 1, asset_type: 1, uploaded_at: -1}`;
+  - `{deleted_at: 1, purpose: 1, uploaded_at: -1}`;
+  - `{deleted_at: 1, tags: 1, uploaded_at: -1}`;
+  - `{uploaded_by: 1, deleted_at: 1, uploaded_at: -1}`;
+  - `{deleted_at: -1}`.
+- **Indexes created by user-svc:** four more, mostly covered by the compound ones above: `uploaded_by`, `asset_type`, `uploaded_at` (descending), `transcode_status` (DATA-12).
+- **Who uploads:** authors, editors and admins.
+- **Quotas:** the sum of `size_bytes` over assets that aren't in the trash, cached for 60 seconds. All uploads together are held to `STORAGE_QUOTA_GB` (100 GB by default), and each uploader other than an admin to `STORAGE_QUOTA_PER_USER_GB` (20 GB). A de-duplicated copy counts again, although it takes no extra space (DATA-21).
+- **Size:** about 1 KB a document. Year one: hundreds to a few thousand.
+
+### 5.10 `asset_refs` (to be retired)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `asset_id` | uuid | ✓ | → `assets` |
+| `tutorial_id` | string | ✓ | Compared with `tutorials._id`, which is an ObjectId, so it never matches (DATA-3) |
+| `block_id` | string | ✓ | |
+| `field` | string | ✓ | Always `""` from the builder |
+
+- **Indexes:** `{asset_id: 1}`, and `{asset_id: 1, tutorial_id: 1, block_id: 1}` unique.
+- **Written** when an author picks a file in the asset picker (`POST /assets/{id}/ref`, which any signed-in user may call). Removed only when the asset is purged.
+- **Retired** once `versions.asset_ids` exists (C-6).
+
+### 5.11 `storage_files` (to be retired)
+
+- **Fields:** `_id` (string: the file's stored reference) and `ref_count` (int).
+- **Meant to** count how many asset documents share a file, so that the file is deleted only with the last of them.
+- **In practice never filled.** The counting functions are synchronous, and asset-svc calls them with its asynchronous database client, so the count is never written and the collection is empty (DATA-1).
+- **Retired with the fix:** the holders of a file are counted by querying `assets` instead (C-6).
+
+### 5.12 `platform_settings`
+
+A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `theme.brand_primary`, `.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg` | string | ✓ | Colours; not checked |
+| `theme.font_family` | string | ✓ | Default `Inter` |
+| `theme.border_radius` | string | ✓ | A CSS length; default `8px` |
+| `theme.code_theme` | string | ✓ | Default `tomorrow` |
+| `video_max_upload_mb` | int | ✓ | Greater than 0. Saved but not used: asset-svc checks its own `VIDEO_MAX_UPLOAD_MB` setting instead (PRD MED-3) |
+| `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
+| `site_name` | string | ✓ | 1–200 characters |
+| `site_description` | string | ✓ | Up to 500 characters |
+| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`. `href` and `media_url` must start with `http://`, `https://` or `/` |
+| `updated_at` | date | ✓ | |
+| `updated_by` | string or null | ✓ | (DATA-4) |
+| `map_tiles.url`, `map_tiles.attribution` | string | P | The tile source for the map block ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md), TAD TQ-1) |
+| `store_currency` | string | P | The shop's one currency, as an ISO 4217 code (for example `USD`). Every price is in it (D-11) |
+
+- **Seeding:** at startup, with a fixed `_id`, so workers starting together create only one document.
+  - The seeded banners are placeholders that link to tutorials and products that don't exist.
+  - At each start, banner `media_url`s in the old `/assets/…` form are rewritten to `/media/{id}`.
+- **Caches:** the theme and banners are cached in Redis (`cache:theme` for 1 hour, `cache:banners` for 5 minutes).
+
+### 5.13 `font_pairings`
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `font_a`, `font_b` | string | ✓ | Stored in alphabetical order; must be different |
+| `score` | int | ✓ | 0–100 |
+
+- **Index:** `{font_a: 1, font_b: 1}`, unique.
+- **Seeding:** about 100 pairs are seeded when the collection is empty. Seeding is safe when two workers start at once.
+- **Access:** anyone can read; admins write.
+
+### 5.14 `mqtt_brokers`
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `name` | string | ✓ | |
+| `type` | enum | ✓ | `external` (the default) or `internal`. An `internal` broker can't be deleted, but the code never creates one, and the subscriber connects only to active `external` brokers |
+| `url` | string | ✓ | `mqtt://host:port`, or `mqtts://host:port` for TLS; checked when saved |
+| `username` | string or null | ✓ | |
+| `password_encrypted` | string or null | ✓ | Encrypted with Fernet under `FERNET_KEY`; never returned by the API (TRD SEC-5). Changing the key makes every stored password unreadable |
+| `qos_default` | int | ✓ | 0–2 by convention; not checked |
+| `reconnect_delay_ms` | int | ✓ | |
+| `bridge_enabled` | bool | ✓ | Saved by the admin page; nothing uses it (DATA-16) |
+| `active` | bool | ✓ | The subscriber connects to active brokers; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
+| `created_by` | ObjectId | ✓ | |
+| `created_at` | date | ✓ | There is no `updated_at` |
+
+- **Index:** `{active: 1}`, created by user-svc.
+- **Device credentials** for the internal broker ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)) will live in Mosquitto, not in this collection.
+
+### 5.15 `shop_products`
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `sku` | string | ✓ | Unique; 3–64 characters: letters, digits, `-`, `_` |
+| `category` | enum | ✓ | `mcu`, `sensors`, `pcbs`, `cables`, `tools` |
+| `name` | string | ✓ | 1–200 characters |
+| `description` | string | ✓ | Up to 2,000 characters |
+| `tags` | array of string | ✓ | Up to 20 |
+| `price` | double | ✓ | 0–100,000, with no currency. Replaced by `price_minor` (D-11) |
+| `price_minor` | int | P | The price in whole minor units (cents): 12.99 is stored as `1299`. Its currency is `platform_settings.store_currency`, and orders will copy both (D-11) |
+| `stock` | enum | ✓ | `in_stock`, `low`, `backorder` |
+| `stock_count` | int or null | ✓ | 0–100,000 |
+| `badge` | enum or null | ✓ | `staff_pick`, `best_seller`, `new`, `bundle_savings`, `workshop_favourite` |
+| `bundle_savings` | int or null | ✓ | The amount saved, in the price's units. Planned: in minor units, like `price_minor` |
+| `tutorial_paths` | array of string | ✓ | Slugs of the tutorials that use the product, up to 20, typed in by an admin. Replaced by `tutorials.published_parts` (D-9) |
+| `image_ids` | array of uuid | ✓ | Up to 20; → `assets` |
+| `is_active` | bool | ✓ | Deleting a product sets this to false; inactive products are hidden |
+| `created_at`, `updated_at` | date | ✓ | |
+
+- **Indexes created by shop-svc:**
+  - `{sku: 1}` unique; `{badge: 1}`; `{is_active: 1}`;
+  - `{category: 1, stock: 1, sku: 1}`, `{category: 1, stock: 1, price: 1}`, `{category: 1, stock: 1, name: 1}`;
+  - text index `products_text_search`: `name` (weight 10), `sku` (8), `tags` (4), `description` (1).
+- **Seeding:** 20 products when the collection is empty (safe when two workers start at once).
+- **The planned store** (PRD SHOP-6) will add carts and orders. They will be designed once PRD Q-3 (the payment provider and taxes) is answered. How prices are stored is already decided (D-11): money is always a whole number of minor units, never a floating-point number.
+
+### 5.16 `email_logs`
+
+One document per attempt to send an e-mail. Since `07cb12e` it no longer stores the event itself.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `topic` | string | ✓ | `email.otp`, `email.user_created`, `email.user_invited` |
+| `to` | string | ✓ | The recipient |
+| `status` | enum | ✓ | `pending`, `sent`, `error` |
+| `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_created`, `user_invited` |
+| `sent_at` | date or null | ✓ | |
+| `error` | string or null | ✓ | |
+| `created_at` | date | ✓ | |
+| `payload` | object | ○ | Only in documents written before `07cb12e`: the whole event, one-time codes included (DATA-9) |
+
+- **Retries:** a failed send is tried four times in all, and each attempt writes a new document. An e-mail that never goes out leaves four `error` documents, and its event then goes to `event_dead_letters` (section 5.22).
+- **Decided (D-4):** keep 90 days; type, recipient and status only. Still to do: the TTL index, writing `type` when the document is created, and removing `payload` from old documents (section 13.7).
+- **Indexes:** none today. Planned:
+  - a TTL index on `created_at` of 90 days (7,776,000 seconds);
+  - `{to: 1}`, to erase an address when an account is deleted (section 13.3).
+
+### 5.17 `analytics_events` (planned)
+
+- **Today:** user-svc already creates `{tutorial_id: 1, timestamp: -1}` and a TTL index on `timestamp` of 63,072,000 seconds (2 years). Nothing writes to the collection.
+- **Design:** the fields follow EngSpec §13.8, with the decision on anonymous readers (D-10). The list of events becomes final when analytics-svc is designed (TAD TQ-6).
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | P | |
+| `tutorial_id` | ObjectId | P | |
+| `series_id` | ObjectId or null | P | |
+| `user_id` | ObjectId or null | P | Signed-in readers only |
+| `visitor_id` | uuid | P | A random ID kept in the reader's localStorage (`techlearn_visitor_id`), only after the reader consents (D-10, refined by Security SD-13). It counts unique readers per month (PRD M-4). Without consent the field is absent and the event counts as a visit, so M-4 is undercounted |
+| `session_id` | uuid | P | New for each visit (sessionStorage) |
+| `event_type` | enum | P | EngSpec's `view`, `scroll`, `quiz_attempt`, `poll_response`, `component_click`, `exit`; plus `part_click` for clicks through to the shop (PRD SHOP-5, M-9) |
+| `timestamp` | date | P | |
+| `data` | object | P | As the event needs: `read_percentage`, `component_id`, `quiz_score`, `time_on_page_seconds`, `product_id` |
+
+No IP address or user-agent string is stored (C-12).
+
+### 5.18 `audit_log` (planned, decision D-3)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | P | |
+| `at` | date | P | |
+| `actor_id` | ObjectId or null | P | Null for the system, for example the nightly purge |
+| `actor_role` | string | P | The actor's role at the time |
+| `action` | string | P | See below |
+| `target_type` | enum | P | `tutorial`, `series`, `user`, `settings`, `track`, `font_pairing`, `broker`, `lock`, `asset`, `product` |
+| `target_id` | string | P | The target's `_id` as a string, because targets use different ID types |
+| `details` | object | ○ | For example `from_status`, `to_status`, `version_id`, `role_from`, `role_to`, `changed_fields` (field names only, never a secret's value) |
+
+Actions:
+- **Workflow**, for tutorials and series: `tutorial.submit`, `tutorial.request_changes`, `tutorial.approve`, `tutorial.publish`, `tutorial.push_live`, `tutorial.unpublish`, `tutorial.archive`, `tutorial.delete`, and the same names under `series.`.
+- **Users:** `user.create`, `user.invite`, `user.role_change`, `user.activate`, `user.deactivate`, `user.delete`.
+- **Platform:** `settings.update`, `theme.update`, `banners.update`; also, under default C-7, `track.*`, `font_pairing.*` and `product.*` for create, update and delete.
+- **Live data:** `broker.create`, `broker.update`, `broker.delete`. A password change is recorded as a changed field, never with the value.
+- **Operations:** `lock.force_release`, `asset.purge` (both a manual delete for good and the nightly purge).
+
+How it is written:
+- Written directly by the service that performs the action, after its own write succeeds. Entries are only ever inserted (C-7).
+- The owner is tutorial-svc, which serves the admin audit page.
+
+Indexes:
+- a TTL index on `at` of 2 years;
+- `{target_type: 1, target_id: 1, at: -1}`;
+- `{action: 1, at: -1}`;
+- `{actor_id: 1, at: -1}`.
+
+It replaces `notifications` as the source for PRD PUB-7, and gives metric M-2 the time of every status change.
+
+### 5.19 `poll_votes` (planned, decision D-7)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | P | |
+| `tutorial_id` | ObjectId | P | |
+| `block_id` | string | P | The poll block |
+| `user_id` | ObjectId | P | |
+| `option_ids` | array of string | P | One option, unless the poll allows several |
+| `created_at` | date | P | |
+
+- **The first vote is final.** A unique index on `{tutorial_id, block_id, user_id}` refuses a second vote (409), and the viewer's "Vote again" button is removed.
+- **Totals:** counted per option with an aggregation on that index, and cached in Redis for 30 seconds.
+- **Who sees the totals** depends on the poll's `results_visibility` (section 6.6, schema 1.9).
+- If the author later removes an option, its votes are not shown.
+- Only signed-in learners vote (PRD LRN-5).
+
+### 5.20 `series` and `series_versions` (planned, decision D-6)
+
+Series are stored the way tutorials are. A `series` document holds the identity, status and pointers. Each save of the series page is a snapshot in `series_versions`, and readers get the published snapshot ([ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md), [ADR-0009](adr/0009-publish-the-reviewed-version.md)). The owner is tutorial-svc; this answers TAD question TQ-5.
+
+`series`:
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | P | |
+| `slug` | string | P | Unique; never changes |
+| `author_id` | ObjectId | P | |
+| `status` | enum | P | The same five values as tutorials |
+| `published_version_id` | ObjectId or null | P | → `series_versions` |
+| `published_at` | date or null | P | |
+| `workflow` | object | P | `submitted_at`, `submitted_by`, `review_version_id`, `approved_at`, `approved_by`, `approved_version_id` |
+| `listing` | object or null | P | A copy of the published snapshot's `title`, `summary`, `cover_asset_id`, `difficulty` and `track_id`, and the number of tutorials. Written only when the published version changes; used for lists and search (PRD SER-4) |
+| `created_at`, `updated_at` | date | P | |
+
+Indexes: `{slug: 1}` unique; `{status: 1, published_at: -1}`; `{"listing.track_id": 1}`; a text index on `listing.title` and `listing.summary`.
+
+`series_versions`:
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | P | |
+| `series_id` | ObjectId | P | → `series` |
+| `version_number` | int | P | Unique per series |
+| `created_at`, `created_by` | date; ObjectId | P | |
+| `label` | string or null | P | |
+| `pinned_by` | array of enum | P | As in `versions` |
+| `content.title`, `content.summary`, `content.what_you_build` | string | P | |
+| `content.cover_asset_id` | uuid | P | |
+| `content.difficulty` | string | P | |
+| `content.track_id` | ObjectId | P | |
+| `content.items[]` | object | P | In order: `tutorial_id` and `title`. The title is copied when the snapshot is saved, so a "coming soon" entry shows only reviewed text (PRD SER-5) |
+
+- **Total time** (PRD SER-1) is added up from the tutorials' `metadata.read_time_minutes` when the page is shown; it isn't stored.
+- **Membership:** `tutorials.series_id` is the only record of which series a tutorial is in.
+  - Adding a tutorial sets it only if it is empty (a conditional update), so a tutorial can't join two series (SER-7).
+  - The order of the tutorials, and what readers see, come from the published snapshot.
+- **Saving** uses an optimistic check, not an editing lock: the save names the version it started from, and is refused (409) if another save came first. Series pages are small forms (C-10).
+- **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4).
+
+### 5.21 `series_follows` and `user_badges` (planned)
+
+`series_follows` (PRD SER-13):
+- Fields: `user_id`, `series_id`, `created_at`.
+- Indexes: `{user_id: 1, series_id: 1}` unique; `{series_id: 1}`, to find who to notify.
+
+`user_badges` (PRD SER-12):
+- Fields: `user_id`, `series_id`, `series_title` (copied when the badge is earned), `tutorial_count` (the number of published tutorials in the series at that moment), `earned_at`.
+- Index: `{user_id: 1, series_id: 1}` unique.
+- A badge is kept when tutorials are added to the series later, and when the series is deleted.
+
+### 5.22 `event_outbox` and `event_dead_letters`
+
+Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through its copies of `kafka/producer.py` and `kafka/runner.py`; user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
+
+`event_outbox` holds an event that Kafka didn't accept within 5 seconds.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `topic` | string | ✓ | |
+| `payload` | object | ✓ | The whole event |
+| `created_at` | date | ✓ | |
+| `next_attempt_at` | date | ✓ | When it may next be sent. Taking an entry moves it 60 seconds ahead (a lease), so two workers never send it at once |
+| `attempts` | int | ✓ | |
+
+- Written by any service's `publish()`, and by asset-svc's Celery worker.
+- Every 15 seconds, each worker of each service sends the due entries, oldest first, whichever service wrote them, and deletes each one once Kafka has it. An entry can be sent twice if a worker stops in between.
+- Index: `{next_attempt_at: 1, created_at: 1}`.
+- Normally empty. It grows only while Kafka is down, and nothing expires its entries.
+
+`event_dead_letters` holds an event whose handler still failed after three retries, 1, 5 and 15 seconds apart.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | ✓ | |
+| `group_id` | string | ✓ | The consuming service: `notif-svc`, `search-svc` or `tutorial-svc` |
+| `topic`, `partition`, `offset` | string; int; int | ✓ | Where the event was in Kafka |
+| `payload` | object | ✓ | The whole event |
+| `error` | string | ✓ | The last error |
+| `failed_at` | date | ✓ | |
+
+- Index: `{failed_at: -1}`.
+- Kept for ever, and nothing sends them again. Recommended: a TTL index of 30 days, and no code or link kept for `email.*` topics (DATA-22).
+
+---
+
+## 6. The page tree
+
+A tutorial's content: blocks on a 12-column grid, stored as JSON in `versions.page_tree` ([ADR-0006](adr/0006-page-content-as-json-page-tree.md)).
+
+### 6.1 Shape
+
+```json
+{
+  "schema_version": "1.8",
+  "canvas_max_width": "1200px",
+  "layout": [
+    {
+      "id": "b_k3x9",
+      "type": "heading",
+      "grid": { "x": 0, "y": 0, "w": 12, "h": 1 },
+      "display_order": 0,
+      "visible": true,
+      "style": { "color": "#202124" },
+      "props": { "text": "Wiring the BME280", "level": "h2" },
+      "children": []
+    },
+    {
+      "id": "b_t71q",
+      "type": "tabs",
+      "grid": { "x": 0, "y": 1, "w": 12, "h": 6 },
+      "display_order": 1,
+      "visible": true,
+      "props": {
+        "tabs": [
+          { "id": "tab_a", "label": "ESP32", "align": "start", "blockIds": ["b_c001"] },
+          { "id": "tab_b", "label": "Pico W", "align": "start", "blockIds": [] }
+        ],
+        "default_tab": 0
+      },
+      "children": [
+        {
+          "id": "b_c001", "type": "code_block",
+          "grid": { "x": 0, "y": 0, "w": 12, "h": 4 },
+          "display_order": 0, "visible": true,
+          "props": { "language": "cpp", "code": "Wire.begin();" },
+          "children": []
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `schema_version` | string | ✓ | Currently `"1.8"` (section 6.6). The server accepts any string. For a tutorial with no saved version, it returns `"1.0"` |
+| `canvas_max_width` | string | ○ | A CSS length |
+| `layout` | array of block | ✓ | The top-level blocks |
+
+The server stores any other top-level keys as they arrive. It reads the save request's `_save_type` and `_label` and removes them before storing.
+
+### 6.2 Block
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `id` | string | ✓ | Not empty. Unique within the tree by convention, but not checked. Learners' records refer to it (section 6.4) |
+| `type` | string | ✓ | One of `KNOWN_BLOCK_TYPES` in `services/tutorial-svc/models/page_tree.py` (section 6.3) |
+| `grid.x`, `grid.y` | int | ✓ | 0 or more: column and row on the 12-column grid |
+| `grid.w` | int | ✓ | 1–12 |
+| `grid.h` | int | ✓ | 1 or more |
+| `display_order` | int | ✓ | 0 or more. The reading order, used when a phone shows the grid as one column |
+| `visible` | bool | ○ | Default true |
+| `style` | object or null | ○ | Overrides for this block: about 45 CSS properties as strings (`BlockStyle` in `frontend/src/types/tutorial.ts`), covering size, font, colour, background, borders and radii, padding, margin and flex layout. Stored as sent |
+| `props` | object | ○ | Depends on the type (section 6.3). Default `{}`. Stored as sent; every prop is optional |
+| `children` | array of block | ○ | Default `[]`. Used by `tabs` and `accordion`, which assign each child to a tab or item through `blockIds` |
+
+### 6.3 Block types
+
+The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, `textConfig.ts`).
+- **Backend:** ✗ means the backend doesn't accept the type, so saving a tree that contains it fails with 422 (PRD BLK-1). P means planned.
+- **Searched:** the props that search-svc indexes (`TEXT_BEARING_PROPS` in `services/search-svc/kafka/extract.py`). It walks child blocks too.
+
+| Type | Backend | Main props | Searched |
+|---|---|---|---|
+| **Content** | | | |
+| `hero` | ✓ | `title`, `subtitle`; a badge (`badgeText` and its styling); a call to action (`cta_label`, `cta_url`, `cta_newTab`); a background (`bgType`: solid, gradient, image or video; `bgImage`, `bgVideoAssetId`, `bgVideoPosterAssetId`, gradient stops); a side image (`sideImageAssetId` and its placement); `titleConfig` and `subtitleConfig` (text configuration, `textConfig.ts`); about 60 layout and border props | `title`, `subtitle` |
+| `section_heading` | ✓ | `number`, `text`, `level` (h2–h4) | No |
+| `heading` | ✓ | `text`, `level` (h1–h6), `alignment` | `text` |
+| `paragraph` | ✓ | `text`, `alignment` | `text` |
+| `callout` | ✓ | `variant` (note, info, warning, danger, success, tip), `header`, `body` | No |
+| `note` | ✓ | `variant`, `badge`, `subtitle`, `body` | No |
+| `image` | ✓ | `src`, `alt`, `caption`, `width`, `height`, `fit`, `rounded` | No |
+| `video` | ✓ | `sourceType` (external or asset), `embedUrl`, `assetSrc`, `caption`, `autoplay`, `controls`, `loop`, `muted` | No |
+| `table` | ✓ | `caption`; `columns[]` (`key`, `label`, `width`, `align`, `sortable`); `rows[]` (objects keyed by column); display options | No |
+| `pdf_viewer` | ✓ | `assetId`, `src`, `initialPage`, `height`, `fillContainer`, `zoom`, `showToolbar`, `allowDownload`, `caption` | No |
+| `download` | ✓ | `assetId`, `src`, `label`, `description`, `filename`, `sizeHint` | No |
+| `carousel` | ✗ | `slides[]` (`id`, `assetId`, `src`, `alt`, `caption`, `overlayEnabled`, `authorName`, `authorSubtitle`, `avatarAssetId`); `direction`, `carouselHeight`; arrows, dots and a progress bar; `cycle`, `interval` | No |
+| `button` | ✓ | `label`, `action_type` (url, download or scroll), `url`, `new_tab`, `variant`, `color`, `size`, `rounded`, `icon_start`, `icon_end`, `block`, `alignment`, `elevation` | No |
+| **Technical** | | | |
+| `code_block` | ✓ | `language`, `theme`, `code`, `filename`, `highlightLines`, `lineHeight`, `fontSize`, `lineNumbers`, `showCopy`, `wrap` | `code` |
+| `annotated_code` | ✗ | `code`, `language`, `filename`, `theme`, `line_numbers`; `annotations[]` (`id`, `line_start`, `line_end`, `label`, `description`, `color`); `annotation_style`, `line_height` | No |
+| `mermaid` | ✓ | `diagram_source`, `caption`, `theme` | No |
+| `math_equation` | ✓ | `latex_source`, `display_mode`, `caption` | No |
+| `html_embed` | ✓ | `html`, `css`, `js`, `height`. Always runs in a sandboxed frame (`allow-scripts`); a `sandbox` prop saved by older builders is ignored | No |
+| `serial_monitor` | ✓ | `lines[]` (`id`, `text`, `delay_ms`, `color`); `baud_rate`; typing delays; `typewriter`, `cursor_style`, `loop`, `auto_play`, `show_toolbar`, `height`, `theme`, `font_size` | No |
+| `comparison_table` | ✗ | `title`, `title_text_config`; `columns[]` (`id`, `label`, `subtitle`, `image_asset_id`, `badge`, `badge_color`); `rows[]` (`id`, `label`, `unit`, and `cells[]` of `value` and `highlight`); display options | No |
+| `image_hotspot` | ✗ | `asset_id`, `src`, `alt`; `pins[]` (`id`; `x` and `y` as a percentage of the image; `label`, `description`, `color`, `image_asset_id`); `pin_style`, `tooltip_side`, `tooltip_text_config` | No |
+| **Interactive** | | | |
+| `quiz` | ✓ | `title`, `pass_score`, `show_answers`, `retry`, `randomise`; `questions[]` (`id`, `question_text`, `type` (single or multiple), `options[]` of `id`, `text` and `correct`, `explanation`) | `questions`: each question's string values, IDs included; option texts are missed |
+| `poll` | ✓ | `question`, `options` (strings), `multiple`, `show_results_after`. Planned in 1.9: `options[]` of `id` and `text`; `results_visibility` | No |
+| `flashcard_deck` | ✗ | `cards[]` (`id`, `front`, `back`, `hint`, `tag`); `title`, `shuffle`, `show_progress`, `show_tags` | No |
+| `procedure` | ✓ | `title`; `steps[]` (`id`, `title`, `body`, `callout_type`, `callout_text`, `image_asset_id`, `image_caption`); numbering and connector styling; `allow_check_off`, `require_in_order`, `show_progress`, `persist_progress` | No |
+| `tabs` | ✓ | `tabs[]` (`id`, `label`, `align`, `blockIds`); `default_tab`, `tab_style`, `min_height` | No |
+| `accordion` | ✓ | `items[]` (`id`, `title`, `align`, `blockIds`); `multiple`, `default_open` | No |
+| `timeline` | ✓ | `events[]` (`id`, `title`, `body`, `opposite`, dot styling, `icon`); `direction`, `side`, `align`, `density`; line and card styling | `events`: every string value, colours and icon names included |
+| **Live data** | | | |
+| `mqtt_chart` | ✓ | `brokerId`, `topic`, `chartType`, `qos`, `windowSeconds`, `yLabel`, `title`; `thresholds[]` (`value`, `color`, `label`) | No |
+| `mqtt_value` | ✓ | `brokerId`, `topic`, `label`, `unit`, `decimals`, `thresholds[]` | No |
+| `mqtt_gauge` | ✓ | `brokerId`, `topic`, `label`, `unit`, `min`, `max`, `decimals`, `colorLow`, `colorMid`, `colorHigh` | No |
+| `sensor_feed` | ✓ | `brokerId`, `topics`, `displayMode`, `maxMessages`, `showTimestamps` | No |
+| **Simulations** | | | |
+| `sim_electronics`, `sim_physics`, `sim_embedded`, `sim_signal`, `sim_weather`, `sim_control` | ✓ | `type`, `src` (the frame's URL, https only), `title`, `height`, `allowFullscreen`. The frame is sandboxed (`allow-scripts allow-forms`) | No |
+| **Planned** | | | |
+| `parts_list` | P | `title`; `items[]` (`id`, `product_id`, `quantity` of 1 or more, `note`); `show_prices` (D-9) | No |
+| 3D viewer (name to be set) | P | A GLB asset ID, camera, auto-rotation, background, hotspots ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md)) | No |
+| Map (name to be set) | P | The initial centre and zoom; markers with popups ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md)) | No |
+
+Search leaves out callouts, notes, section headings, tables and most other text (PRD READ-4).
+
+### 6.4 References from inside a page tree
+
+| To | Props | Checked? |
+|---|---|---|
+| Assets | By ID: `assetId`, `asset_id`, `image_asset_id`, `avatarAssetId`, `bgVideoAssetId`, `bgVideoPosterAssetId`, `sideImageAssetId`. By URL (`/media/{id}`, a CDN URL, or any outside URL): `src`, `assetSrc`, `bgImage` | No. Planned: gathered into `versions.asset_ids` on save (C-6) |
+| Brokers | `brokerId`, with `topic` or `topics`; → `mqtt_brokers._id` | No. A deleted broker leaves blocks that show nothing |
+| Products | `parts_list.items[].product_id`; → `shop_products._id` (planned) | Planned: checked on save |
+| Other blocks | `tabs[].blockIds` and `items[].blockIds`; → `children[].id` | No |
+| Learners' records | `progress.quiz_results[].quiz_block_id`; `flashcard_results[].block_id` and card IDs; `procedure_results[].block_id` and step IDs; `last_block_id`; planned, `poll_votes.block_id` and option IDs | No. A block that is deleted and added again gets a new ID, which detaches learners' results |
+| Outside sites | `video.embedUrl` (YouTube, Vimeo), simulation `src`, `button.url`, `hero.cta_url`, `html_embed` | No |
+
+### 6.5 Validation on save
+
+`PUT /tutorials/{id}/page-tree` checks the body with `page_tree.py`:
+- the shape of each block, including child blocks;
+- the grid ranges;
+- that block IDs aren't empty;
+- that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
+
+It doesn't check `props` or `style`. The only limit on size is MongoDB's 16 MB per document. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+
+### 6.6 Schema versions and migrations
+
+**How migrations run.** When the builder loads a tree (from the server or from IndexedDB), `frontend/src/utils/blockMigrations.ts` upgrades it, and the next save stores it at the current version. Each step changes a prop only if the old prop is there and the new one isn't. The exception is 1.5 → 1.6, which rebuilds every accordion item and empties its `blockIds`.
+
+| From → to | Changes |
+|---|---|
+| 1.0 → 1.1 | `image`: `asset_id` → `src`. `video`: `source_type` → `sourceType`, `embed_url` → `embedUrl`. `code_block`: `line_numbers` → `lineNumbers`, `copy_button` → `showCopy`, `highlight_lines` → `highlightLines`, `line_height` → `lineHeight`. `math_equation`: `latex` → `latex_source`; `displayMode` or `display` → `display_mode`. `mermaid`: `diagram` → `diagram_source`. MQTT blocks: `broker_id` → `brokerId`, `chart_type` → `chartType`, `window_seconds` → `windowSeconds`, `decimal_places` → `decimals`, `display_mode` → `displayMode` |
+| 1.1 → 1.2 | `quiz`: `passScore` → `pass_score`, `showAnswers` → `show_answers`, `allowRetry` → `retry` |
+| 1.2 → 1.3 | `hero`: the flat `titleStyle` and `subtitleStyle` become `titleConfig` and `subtitleConfig` (text configuration) |
+| 1.3 → 1.4 | `poll`: `showResults` → `show_results_after` |
+| 1.4 → 1.5 | `tabs`: `tab_labels` → `tabs[]` (`id`, `label`, `align`, `blockIds`); `defaultTab` → `default_tab`; `tabStyle` → `tab_style`; `children_map` dropped |
+| 1.5 → 1.6 | `accordion`: items become `{id, title, align, blockIds: []}`, and the old text bodies are dropped; `defaultOpen` → `default_open` (emptied); `flush` dropped |
+| 1.6 → 1.7 | `timeline`: `layout` → `side`; `connectorStyle` and `showDots` dropped; event `color` → `dot_color`, `date` → `opposite`, `description` → `body` |
+| 1.7 → 1.8 | `button`: `actionType` → `action_type`, `newTab` → `new_tab`, `icon` → `icon_start`; `style` → `variant` and `color`; sizes `sm`, `md`, `lg` → `small`, `default`, `large` |
+| Planned: 1.8 → 1.9 | `poll`: `options` become `{id, text}` objects, so votes survive edits; `show_results_after: true` → `results_visibility: "voters"` and `false` → `"nobody"`; the third value, `"everyone"`, is new (PRD LRN-6, C-9) |
+
+Gaps (DATA-10):
+- Migrations upgrade only the top-level `layout`, never `children`.
+- The viewer doesn't migrate: readers get the stored tree exactly as it was saved.
+- The server doesn't know the current version.
+- A tree with an unknown version runs every step, including the one that empties accordions.
+
+---
+
+## 7. Redis keys
+
+Since `07cb12e` there are two Redis instances ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)):
+- **Durable** (`redis`): never evicts, and writes an append-only file every second. When it is full, writes fail.
+- **Cache** (`redis-cache`): evicts the least recently used keys when full, and keeps nothing across a restart.
+
+Which instance each service uses:
+- auth-svc, and asset-svc with its Celery worker: durable only.
+- tutorial-svc: durable for locks and socket tickets, cache for everything else.
+- settings-svc, shop-svc, mqtt-svc and Kong: cache only.
+- user-svc, search-svc and notif-svc: none.
+
+| Key | Instance | Owner | Value | Expires |
+|---|---|---|---|---|
+| `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |
+| `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`. Opens `/ws/notifications` once | 30 s |
+| `blocklist:{refresh token}` | Durable | auth-svc | `"1"`; the whole token is in the key (DATA-18) | The rest of the token's life, up to 7 days |
+| `login_rl:{ip}` | Durable | auth-svc | Counter; refuses after 5 a minute | 60 s |
+| `login_fail:{user_id}` | Durable | auth-svc | Counter; locks the account at 10 | 900 s |
+| `reg_pending:{email}` | Durable | auth-svc | JSON: `username`, `email`, `hashed_password` | 300 s |
+| `reg_otp:{email}`, `reg_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 300 s |
+| `pwd_otp:{email}`, `pwd_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 900 s |
+| `pwd_reset_tkn:{token}` | Durable | auth-svc | The e-mail address | 600 s |
+| `assets:quota:used_bytes`, `assets:quota:user:{user_id}` | Durable | asset-svc | Bytes in use: everyone's; one uploader's | 60 s |
+| `rl:{path}:{user_id}` | Durable | asset-svc | Counter per signed-in user: 20 uploads or 120 list requests a minute | 60 s |
+| `sse_token:{uuid}` | Durable | asset-svc | `{user_id}:{role}:{asset_id}`; usable once | 30 s |
+| `celery` (a list), `celery-task-meta-{task_id}`, `_kombu.*`, `unacked*` | Durable | asset-svc and its worker | The video job queue; task results | Results 24 h |
+| `tutorials:published:{md5}`, `tutorials:categories` | Cache | tutorial-svc | Cached published lists; category counts | 60 s; 300 s |
+| `cache:theme`, `cache:banners` | Cache | settings-svc | Cached theme; banners | 3600 s; 300 s |
+| `shop:products:{hash}`, `shop:categories`, `shop:warehouse` | Cache | shop-svc | Cached lists and counts | 60 s, 60 s, 30 s |
+| `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
+| `mqtt:tail` | Cache | mqtt-svc | A list of the 200 latest message envelopes | None |
+| `mqtt:subscriber:leader` | Cache | mqtt-svc | Which worker runs the MQTT subscriber; renewed while that worker lives | 30 s |
+| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected` or `invalid_url`; counters | 120–300 s; 24 h; 60 s |
+| `mqtt:bridge:{id}:tls_version` | Cache | mqtt-svc | Read by the admin page, never written (DATA-16) | None |
+| Kong rate-limiting counters | Cache | Kong | Per route, client address and window | The window |
+| Planned: `poll:totals:{tutorial_id}:{block_id}` | Cache | tutorial-svc | Cached vote counts | 30 s |
+| Planned: the second step of an admin's sign-in (TRD SEC-9) | Durable | auth-svc | Pending sign-in, attempts | About 300 s |
+
+`07cb12e` removed `mqtt:dedup:*`, which a single subscriber no longer needs, and the `mqtt:internal:*` keys that the admin page read but nothing wrote.
+
+| Pub/sub channel | Instance | Publisher | Message |
+|---|---|---|---|
+| `notifications:{user_id}` | Cache | tutorial-svc | JSON: `type`, `event`, `tutorial_id`, `message`, `created_at` |
+| `notifications:role:{role}` | Cache | tutorial-svc | The same, for every signed-in user with that role |
+| `ws:hub:keepalive` | Cache | tutorial-svc | Nothing: each worker subscribes to it so that its one subscription is never empty |
+| `mqtt:{broker_id}:{topic}` | Cache | mqtt-svc | JSON: `broker_id`, `topic`, `value`, `ts` |
+| `asset:{asset_id}:progress` | Durable | Celery worker | JSON: `status`, `progress`, and `error` on failure |
+
+Client addresses in keys: since `07cb12e`, nginx takes the visitor's address from the edge proxy's `X-Forwarded-For`, and Kong trusts nginx's `X-Real-IP`. Per-IP keys and counters therefore hold each visitor's own address (DATA-2).
+
+Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
+
+---
+
+## 8. Files
+
+### 8.1 Layout
+
+With the local backend (the default), files are on two volumes mounted in asset-svc and its Celery worker and scheduler:
+
+| File | Path inside the containers |
+|---|---|
+| Image, original | `/var/techlearn/assets/images/originals/{id}{ext}` |
+| Image, optimised | `/var/techlearn/assets/images/optimized/{id}.webp`: at most 1920 × 1920, quality 85, metadata removed |
+| Image, thumbnail | `/var/techlearn/assets/images/thumbnails/{id}.webp`: at most 200 × 200 |
+| PDF | `/var/techlearn/assets/pdfs/originals/{id}{ext}` |
+| PDF, thumbnail | `/var/techlearn/assets/pdfs/thumbnails/{id}.webp` |
+| Video, original | `/var/techlearn/videos/videos/originals/{id}{ext}`. The key's `videos/` prefix is repeated under the volume's mount point |
+| Video, transcoded | `/var/techlearn/videos/transcoded/{id}.mp4` |
+| Video, thumbnail | `/var/techlearn/videos/thumbnails/{id}.jpg` |
+
+- **Volumes:** `/var/techlearn/assets` is the `techlearn_assets` volume, and `/var/techlearn/videos` is `techlearn_videos`.
+- **S3/R2:** the backend stores object keys without the mount point (`images/originals/{id}{ext}`, `videos/transcoded/{id}.mp4`, …).
+- **Moving to R2** ([ADR-0015](adr/0015-pluggable-file-storage.md)) means copying the files and rewriting the four path fields in `assets`. The documents store absolute local paths, so this is a data migration.
+
+### 8.2 Serving
+
+- **`GET /media/{id}`**, for everyone:
+  - No sign-in is needed. Any asset that isn't in the trash is served, whether or not a published tutorial uses it.
+  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID.
+  - `?variant=`:
+    - images: `optimized` (the default) or `original`;
+    - videos: the transcoded file (or the original until it exists), or `thumbnail`;
+    - PDFs: the original.
+- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins.
+- **Decided** (D-13): `/media/{id}` stays public for every file not in the trash, including files that only unpublished tutorials use. The IDs are random UUIDs and can't be guessed, so only someone who has the link can fetch a file. To be revisited if private or paid content is ever added.
+
+### 8.3 De-duplication
+
+1. Each upload is hashed (SHA-256).
+2. If an asset that isn't in the trash has the same hash, no file is stored. Instead, a new asset document is created that points at the same four files and copies the original's processing state at that moment. The two uploaders can be different people.
+3. Because the shared files' holders are never counted (`storage_files`, DATA-1), deleting either document for good can delete files the other still uses.
+
+The fix (C-6): before deleting a file, look for any other asset document, live or in the trash, that holds the same path.
+
+### 8.4 Trash and purge
+
+- **Move to the trash** (editors and admins): sets `deleted_at` and `deleted_by`.
+  - It is refused with 409 if `asset_refs` says the file is in use, unless `force=true` is given.
+  - A bulk move to the trash, for up to 200 assets, skips that check.
+- **Restore** (admins): clears `deleted_at` and `deleted_by`.
+- **Delete for good** (admins, from the trash only): removes the document, its `asset_refs` and its files. It fails partway through today (DATA-1).
+- **Nightly purge** (Celery beat at 03:00 UTC): does the same for every asset trashed more than 7 days ago.
+- **Every 15 minutes:** videos still `pending` 15 minutes after upload are queued again.
+
+---
+
+## 9. Browser storage
+
+| Name | Kind | Holds | Written | Cleared |
+|---|---|---|---|---|
+| `builder_idb`, store `builder_sessions` (key `tutorialId`) | IndexedDB, version 1 | `tutorialId`, `pageTree`, `undoStack` and `redoStack` (up to 50 trees each), `savedAt`, and `syncedAt` (null while there are unsaved changes) | On every change in the builder | When the author discards recovered work. Otherwise kept, and not tied to a user (DATA-19). Up to about 10 MB per tutorial |
+| `techlearn_progress` | localStorage | `{"<tutorial id>": {read_percentage, last_block_id, time_spent_seconds, last_accessed}}` | Every 15 seconds while reading, and on leaving a tutorial, for everyone | Never by the app; not tied to a user (DATA-19). Decided: cleared once copied to an account (D-12, section 5.7) |
+| `techlearn_shop_cart` | localStorage | `{"<sku>": quantity}`. An empty cart starts with two sample items | On every change | Never by the app |
+| `techlearn_visitor_id` (planned) | localStorage | A random UUID (D-10) | After the reader consents (SD-13) | When the reader clears the site's data or withdraws consent; replaced with a new ID after 13 months |
+| `techlearn_consent` (planned) | localStorage | The reader's choice about the visitor ID (`granted` or `denied`) and the date it was made (SD-13) | When the reader chooses | When the reader clears the site's data or changes the choice |
+| `techlearn_session_id` (planned) | sessionStorage | A random UUID per visit | First page of a visit | When the tab closes |
+| `refresh_token` | Cookie: httponly, `Secure`, `SameSite=Strict` | The refresh JWT | Sign-in, sign-up, each refresh | Sign-out; expires after 7 days |
+| Access token | Memory (Pinia) | The access JWT | Sign-in and each refresh | Page reload |
+
+---
+
+## 10. Relationships
+
+As built:
+
+```mermaid
+erDiagram
+  users ||--o{ tutorials : "author_id (string)"
+  users ||--o{ progress : "user_id"
+  users ||--o{ notifications : "user_id (string)"
+  users ||--o{ assets : "uploaded_by (string)"
+  users ||--o{ mqtt_brokers : "created_by"
+  tracks ||--o{ tutorials : "category = tracks.name"
+  tutorials ||--o{ versions : "tutorial_id"
+  tutorials |o--o| versions : "published_version_id"
+  tutorials |o--o| versions : "workflow review and approved pins"
+  tutorials ||--o{ progress : "tutorial_id"
+  tutorials ||--o{ notifications : "tutorial_id (string)"
+  tutorials ||--o{ asset_refs : "tutorial_id (string, never matches)"
+  assets ||--o{ asset_refs : "asset_id"
+  versions }o--o{ assets : "IDs and URLs in props"
+  versions }o--o{ mqtt_brokers : "brokerId in props"
+  shop_products }o--o{ tutorials : "tutorial_paths = slug"
+  shop_products }o--o{ assets : "image_ids"
+```
+
+Planned:
+
+```mermaid
+erDiagram
+  tracks ||--o{ tutorials : "track_id"
+  series ||--o{ series_versions : "series_id"
+  series |o--o{ tutorials : "tutorials.series_id"
+  series ||--o{ series_follows : "series_id"
+  series ||--o{ user_badges : "series_id"
+  users ||--o{ series_follows : "user_id"
+  users ||--o{ user_badges : "user_id"
+  users ||--o{ poll_votes : "user_id"
+  tutorials ||--o{ poll_votes : "tutorial_id"
+  users |o--o{ audit_log : "actor_id"
+  tutorials ||--o{ analytics_events : "tutorial_id"
+  tutorials }o--o{ shop_products : "published_parts.product_id"
+  versions }o--o{ assets : "asset_ids"
+```
+
+What happens to each reference when its target goes:
+
+| Reference | Type today | When the target is deleted, today | Decided |
+|---|---|---|---|
+| `tutorials.author_id` → `users` | string | The tutorials are archived | The minimal record stays; tutorials are unchanged (D-2) |
+| `tutorials.category` → `tracks.name` | name | The link silently breaks, also on rename | `track_id`; deleting a track clears it on its tutorials (C-2) |
+| `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
+| `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Left pointing at nothing | Point at the minimal record (D-2) |
+| `versions.tutorial_id` → `tutorials` | ObjectId | Orphaned | Deleted with the tutorial (D-5) |
+| `progress.user_id`, `progress.tutorial_id` | ObjectId | Orphaned | Deleted with either (D-2, D-5) |
+| `notifications.user_id`, `notifications.tutorial_id` | string | Orphaned | Deleted with either |
+| `asset_refs` → `assets`, `tutorials` | uuid; string | Deleted with the asset; orphaned with the tutorial | Retired (C-6) |
+| Page-tree props → `assets` | ID or URL | The purge breaks the block | A file stays in use while any kept version, product or banner uses it (C-6) |
+| Page-tree `brokerId` → `mqtt_brokers` | string | The block shows nothing | Unchanged |
+| `shop_products.tutorial_paths` → `tutorials.slug` | slug | Dangling | Replaced by `tutorials.published_parts` (D-9) |
+| `shop_products.image_ids`, banner `media_url` → `assets` | uuid; URL | Broken image | Count as uses (C-6) |
+| `mqtt_brokers.created_by`, `platform_settings.updated_by` → `users` | ObjectId; string | Left pointing at nothing | Point at the minimal record |
+
+---
+
+## 11. Access rules
+
+What each role can do with each kind of data, as built at `07cb12e`. "Own" means records the person created or that belong to them.
+
+| Data | Anonymous | `viewer`, `student` | `author` | `editor` | `admin` |
+|---|---|---|---|---|---|
+| Published tutorials and their published page trees | Read | Read | Read | Read | Read |
+| Tracks, theme, banners, font pairings, search, the shop catalogue, home-page figures | Read | Read | Read | Read | Read |
+| Create a tutorial | No | No | Yes | Yes | Yes |
+| Tutorial metadata and theme, in any status | No | No | Own: read, edit | All: read, edit | All: read, edit |
+| List every tutorial | No | No | No | Yes | Yes |
+| The latest (draft) page tree | No | No | Own | Any | Any |
+| Take the editing lock; save; restore | No | No | Own | Any | Any |
+| Versions: list, read, compare | No | No | Own | All | All |
+| Submit for review | No | No | Own | No (DATA-20) | No (DATA-20) |
+| Request changes, approve, push live | No | No | No | Yes | Yes |
+| Publish, unpublish, archive, delete | No | No | No | No | Yes |
+| Tracks: create, edit / delete | No | No | No | Yes / no | Yes / yes |
+| Progress, quiz, flashcard and procedure results | In the browser only | Own | Own | Own | Own |
+| Analytics across learners | No | No | No | Read | Read |
+| Notifications | No | Own | Own | Own | Own; all of them through the audit page |
+| Who holds an editing lock | No | Read | Read | Read | Read; list all; force release |
+| Users | No | Own (`/me`, builder preferences) | Own | Own | All: read, create, invite, edit, delete |
+| Asset metadata: list, read, serve with sign-in | No | Own | Own | All | All |
+| Upload a file | No | No | Up to 20 GB | Up to 20 GB | Yes |
+| Rename a file; alt text; tags | No | Own | Own | All | All |
+| Move to the trash; retry a video | No | No | No | Yes | Yes |
+| Restore; delete for good; usage; the trash list | No | No | No | No | Yes |
+| Files at `/media/{id}` | Any file not in the trash, published or not (D-13) | Same | Same | Same | Same |
+| Brokers | No | List, without passwords | List | List | Create, edit, delete, test |
+| Live MQTT values (`/mqtt/latest`, `/ws/mqtt`) | Every topic of every broker | Same | Same | Same | Same |
+| MQTT admin views (topics, the message tail, connection state) | No | No | No | No | Read |
+| Platform settings, in full | No | No | No | No | Read, edit |
+| Shop products | Read | Read | Read | Read | Create, edit, delete |
+| E-mail logs | Not reachable through any API: database only | | | | |
+
+Notes:
+- **Never sent to a browser:** `hashed_password`, `invite_token_hash`, `password_encrypted` and, when built, `mfa`.
+- **Sent to anyone, although nobody needs it:** quiz answers (`options[].correct`), which are in the published page tree (DATA-17). Since `07cb12e` the public by-slug route leaves out `search_text` and `workflow`.
+- **Planned rules:**
+  - Poll totals follow each poll's `results_visibility`.
+  - Series follow the tutorial rules.
+  - Only admins read `audit_log`.
+  - A user can delete their own account after entering their password again (PRD ACC-7).
+
+---
+
+## 12. Status models
+
+### 12.1 Tutorial
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : create (author, editor, admin)
+  draft --> in_review : submit (author)
+  in_review --> draft : request changes (editor, admin)
+  in_review --> approved : approve (editor, admin)
+  approved --> published : publish (admin)
+  published --> published : push live (editor, admin)
+  published --> draft : unpublish (admin)
+  draft --> archived : archive (admin)
+  in_review --> archived : archive
+  approved --> archived : archive
+  published --> archived : archive
+  archived --> [*] : delete (admin; decided, archived only)
+```
+
+| Transition | Fields written (since `07cb12e`) | Still planned |
+|---|---|---|
+| submit (the tutorial's author only) | `status`, `updated_at`, `workflow.submitted_at`, `submitted_by`, and the review pin (`review_version_id`, `review_version_number`: the latest save). Removes the approved pin. Refused when nothing has been saved | `pinned_by: review` on the version (D-1) |
+| request changes | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
+| approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
+| publish | `status`, `updated_at`, `published_version_id` = the approved pin, `published_at`, `workflow.published_by`. Refused without an approved version | `pinned_by: published`; `published_parts` |
+| push live | `published_version_id` = the version named in the request, which must belong to the tutorial; `updated_at`, `workflow.pushed_live_at`, `pushed_live_by` | `pinned_by: published`; `published_parts` |
+| unpublish | `status`, `updated_at`. Removes the review and approved pins; keeps `published_version_id` and `published_at` | |
+| archive | `status`, `updated_at`, `workflow.archived_at`, `archived_by` | |
+| every transition | Applied only if the status is still the one read: of two transitions at the same moment, one gets 409 | An `audit_log` entry (D-3) |
+
+Saving is allowed in every status and never moves a pin.
+
+An archived tutorial keeps its `published_version_id`. Readers can't reach it, because every public query asks for `status: "published"`.
+
+### 12.2 Asset processing and the trash
+
+```mermaid
+stateDiagram-v2
+  [*] --> n_a : image or PDF uploaded
+  [*] --> pending : video uploaded
+  pending --> pending : queued again after 15 minutes
+  pending --> processing : the worker starts
+  processing --> ready : FFmpeg succeeds
+  processing --> failed : FFmpeg fails, or 3 retries are used up
+  failed --> pending : retry (editor, admin)
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> live
+  live --> trashed : move to the trash (editor, admin)
+  trashed --> live : restore (admin)
+  trashed --> [*] : delete for good (admin), or nightly after 7 days
+```
+
+### 12.3 Account
+
+| State | Fields | Can sign in |
+|---|---|---|
+| Active | `is_active: true` | Yes |
+| Invited | `is_active: false`, `invite_status: "pending"`, `hashed_password: ""`, `invite_token_hash`, `invite_expires_at` | No. The person opens the link in the invitation (it works once, for 7 days) and sets a password; the account becomes active and they are signed in. Inviting the address again sends a new link and voids the old one |
+| Deactivated | `is_active: false` | No |
+| Deleted | Today: the document is removed. Decided: a minimal record with `deleted_at` (section 13.3) | No |
+
+### 12.4 Others
+
+- **E-mail log:** `pending` → `sent` or `error`.
+- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`.
+- **Series** (planned): the same states and transitions as tutorials.
+
+---
+
+## 13. Data rules
+
+### 13.1 Retention
+
+Decided on 2026-12-15 (D-1, D-4):
+
+| Data | Kept | How |
+|---|---|---|
+| `versions`, `series_versions` | Pinned versions for ever; the 50 newest unpinned versions per tutorial or series | A nightly job (section 13.2) |
+| `progress`, `poll_votes`, `series_follows`, `user_badges` | While the account exists. Progress and votes also go when their tutorial is deleted | Deleted with the account (13.3) or the tutorial (13.4) |
+| `notifications` | 12 months | TTL index on `created_at`, 31,536,000 s |
+| `email_logs` | 90 days; type, recipient and status only | TTL index on `created_at`, 7,776,000 s (planned). `payload` isn't stored since `07cb12e` |
+| `event_outbox` | Until Kafka takes the event; nothing expires an entry | Deleted once sent |
+| `event_dead_letters` | For ever today. Recommended: 30 days (DATA-22) | Planned: TTL index on `failed_at`, 2,592,000 s |
+| `audit_log` | 2 years | TTL index on `at`, 63,072,000 s |
+| `analytics_events` | 2 years | TTL index on `timestamp` (already exists) |
+| Assets in the trash | 7 days | Nightly purge (section 8.4) |
+| A deleted account's minimal record | For ever | Section 13.3 |
+| Kafka topics | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
+| Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
+| Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
+| Container logs | 5 × 10 MB per container | Docker log rotation |
+| Backups | Today: the newest 7 nightly copies of MongoDB and the files (not Redis), on the server (`scripts/backup/`). Planned off-server copies (TRD AVL-2): 7 daily, 4 weekly, 6 monthly | Erased data stays in backups for 7 days today, and up to 6 months once off-server copies exist; the Privacy Policy must say so |
+
+### 13.2 Version retention
+
+Decided (D-1).
+
+**Pins.** A version gets a reason in `pinned_by` when the reason first applies, and never loses it:
+
+| Pin | When |
+|---|---|
+| `label` | Saved with a label, including restores, which are labelled `Restored from v{n}` |
+| `review` | Submitted for review |
+| `approved` | Approved |
+| `published` | Became `published_version_id`, through publish or push live |
+
+**Pruning.**
+- Every night, for each tutorial and each series, keep the 50 newest versions without a pin, and delete the other unpinned versions.
+- The latest version is the working draft, and it is always among the 50 newest.
+- tutorial-svc has no scheduler. Applying the same rule after each save, where `_prune_autosaves` runs today, keeps the same promise without one.
+
+**Effects.**
+- A file used only by pruned versions stops counting as in use (C-6).
+- Storage per tutorial is at most (pinned versions + 50) × the tree's size.
+
+**Migration.**
+- Existing versions with a label get `label`.
+- Each tutorial's current `published_version_id` gets `published`.
+- Each tutorial's current review and approved pins get `review` and `approved`.
+- Tutorials that were in review or approved before `07cb12e` have no pins, so approve and publish refuse them until the author submits again ([ADR-0009](adr/0009-publish-the-reviewed-version.md)).
+
+### 13.3 Deleting an account
+
+Decided (D-2): personal data is erased, and content stays.
+
+**Who can delete.** An admin (PRD ADM-1), or the person themself after entering their password again (ACC-7, planned).
+
+| Data | Action |
+|---|---|
+| `users` | Keep `_id`, `full_name` and `created_at`. Set `deleted_at` and `is_active: false`. Remove `email`, `username`, `hashed_password`, `role`, `last_login`, `invite_status`, `editor_prefs`, `preferences` and `mfa`. Needs the partial unique indexes (C-4) |
+| `progress`, `notifications`, `poll_votes`, `series_follows`, `user_badges` | Delete the person's documents |
+| `email_logs` | Delete the documents sent to the address |
+| `event_outbox`, `event_dead_letters` | Delete entries whose payload holds the person's address or ID |
+| `analytics_events` | Remove `user_id`; the events stay, unlinked |
+| `audit_log` | Kept; `actor_id` points at the minimal record |
+| `tutorials`, `versions`, `series`, `assets` | Unchanged. Bylines show the name kept on the minimal record (PRD PLT-7) |
+| Redis | Delete `login_fail:{id}` and release any lock the person holds. Refresh tokens stop working, because a refresh needs an active user |
+| Backups | The data stays until the backups rotate: 7 days today, up to 6 months once off-server copies exist |
+
+**How.**
+1. user-svc writes the minimal record and publishes `user.deleted`.
+2. Each owner removes its own data when it receives the event:
+   - tutorial-svc: progress, notifications, votes, follows, badges, locks;
+   - notif-svc: e-mail logs;
+   - analytics-svc: analytics events.
+3. tutorial-svc's handler stops archiving the person's tutorials.
+
+The handlers must be safe to run twice, because Kafka delivers events at least once and a deletion may need to be repeated.
+
+### 13.4 Deleting a tutorial
+
+Decided (D-5): only an admin can delete a tutorial, and only an archived one.
+
+tutorial-svc removes:
+- the tutorial;
+- its `versions`;
+- learners' `progress` for it;
+- `notifications` about it;
+- its `poll_votes`;
+- its editing lock;
+- `tutorials.series_id` (it goes with the document). The series' saved snapshots keep the old `tutorial_id`, and the series editor shows it as removed until the author saves a new version.
+
+Then:
+- tutorial-svc writes an `audit_log` entry and publishes `tutorial.deleted`.
+- asset-svc deletes the tutorial's `asset_refs` while that collection still exists. After C-6, the file uses go with the versions.
+- `analytics_events` stay until they expire, so site totals stay right.
+- The slug can be used again.
+
+### 13.5 Files
+
+- A file is deleted only when no asset document, live or in the trash, still holds its path (C-6, DATA-1).
+- A file stays in use while any kept version, product or banner refers to it; moving it to the trash is refused unless forced.
+- Deleting an asset for good, by hand or in the nightly purge, writes an `audit_log` entry.
+
+### 13.6 Startup and seeding
+
+Startup code runs in every uvicorn worker, so it must be safe when two workers race:
+- **`platform_settings`:** inserted with a fixed `_id`; the worker that loses the race ignores the duplicate-key error.
+- **`font_pairings` and `shop_products`:** `insert_many(ordered=False)` into an empty collection; only duplicate-key errors (11000) are ignored.
+- **`tracks`:** upsert by `slug` with `$setOnInsert`. This is safe, but it brings back deleted default tracks (DATA-15). It should seed only an empty collection.
+- **Indexes:** `create_index` is idempotent.
+- **Validators** (D-8): applied with `collMod`, which is also idempotent.
+
+### 13.7 Migrations
+
+**Process** (default C-14):
+- Each data migration is a script in `scripts/migrations/NNNN-short-name.py`.
+- Scripts are idempotent and run by hand, before or after a deploy as the script says.
+- Each script records itself in a `schema_migrations` collection (`_id`: the script's name; `applied_at`).
+- Changes stay additive, so the previous release still runs (TRD AVL-4).
+- Take a backup first, once backups exist.
+
+**Planned migrations, in a workable order:**
+1. Fix DATA-1 before anything else; no data change is needed.
+2. Convert string references to ObjectId (DATA-4, C-1). Production has little data, so this is cheap now.
+3. Lower-case e-mail addresses, after checking for clashes (DATA-13, C-3). Then replace the `users` unique indexes with partial ones (C-4).
+4. `student` → `viewer` (PRD ACC-9).
+5. Fill `tutorials.track_id` from `category` by matching track names (C-2).
+6. Fill `versions.pinned_by` and `versions.asset_ids` (D-1, C-6). Then retire `asset_refs` and `storage_files`.
+7. `email_logs`: remove `payload` from documents written before `07cb12e`. Add the TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22).
+8. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
+9. Page tree 1.9 (C-9), with the DATA-10 fixes.
+10. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
+11. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
+
+### 13.8 Change history
+
+How the built schema differs from EngSpec §13:
+
+| Area | EngSpec v2 | As built |
+|---|---|---|
+| `users` | Fixed fields | Adds `editor_prefs` and `invite_status`; the default role is `student` |
+| `tutorials` | `author_id` an ObjectId; `current_version_id` kept current; `metadata.og_image_asset_id`; full `workflow` with review notes | `author_id` a string; `current_version_id` always null; no OG image; `workflow` keeps only the latest event of each kind, plus the version pins; adds `theme` |
+| `versions` | `autosave` (20 kept), `manual`, `published` | Every builder save is `manual`; the cap of 50 autosaves never applies; `published` is never written |
+| `assets` | ObjectId `_id`; `width`, `height`; type `other` | UUID `_id`; `image_width`, `image_height`; no `other`; adds de-duplication, the trash, `public_url`, focal point, `purpose`, transcoding progress |
+| Files | Served by nginx at `/assets/` and `/videos/` | Served by asset-svc at `/media/{id}` |
+| Locks | 30-minute expiry; force release audited | 10-minute expiry; no audit |
+| New collections | None | `tracks`, `notifications`, `asset_refs`, `storage_files`, `font_pairings`, `shop_products`, `email_logs`, `event_outbox`, `event_dead_letters` |
+| `platform_settings` | ObjectId `_id` | `_id: "platform"`; adds `banners` |
+| `progress` | Quiz results | Adds flashcard and procedure results |
+| `analytics_events` | Written by the API | Indexes only |
+
+| Date | Change |
+|---|---|
+| Before 2026-12-15 | Page-tree schema 1.0 to 1.8 (section 6.6) |
+| 2026-12-15 | This document; ten decisions of the product owner (section 16) |
+| 2026-12-16 | The open questions answered: decisions D-11 to D-13 (section 16) |
+| 2026-12-16 | `07cb12e` (PR #16): `event_outbox` and `event_dead_letters`; invitation fields on `users`; the workflow's version pins and actor fields on `tutorials`; `email_logs` without `payload`; two Redis instances; one MongoDB user per service; `html_embed` loses its `sandbox` prop. This document updated to match |
+
+---
+
+## 14. Size and growth
+
+Estimates. They use the year-one targets (PRD M-1: 50 published tutorials; M-5: 500 learner accounts; M-4: 1,000 readers a month) and TRD CAP-2 and CAP-3 for scale. Sizes are before MongoDB's compression.
+
+| Data | Unit | Year one | At 10,000 tutorials | Grows with |
+|---|---|---|---|---|
+| `users` | About 1 KB | About 550 documents, under 1 MB | Tens of MB | Sign-ups |
+| `tutorials` | 2–5 KB, plus up to about 50 KB of `search_text` | About 80 documents, under 5 MB | Up to about 0.5 GB | Tutorials |
+| `versions` | 20–100 KB a tree | Up to 60 trees per tutorial under D-1, so up to about 0.5 GB | About 20–60 GB | Saves, capped by D-1 |
+| `progress` | About 1 KB | About 2,500 documents, 3 MB | Learners × tutorials started | Learners |
+| `notifications` | About 0.3 KB | A few thousand | Capped at 12 months | Workflow events × editors and admins |
+| `assets` (metadata) | About 1 KB | Hundreds to a few thousand | Tens of MB | Uploads |
+| Files | | About 10 GB of video and 100 MB of images (TRD CAP-3) | About 2 TB, mostly video (EngSpec §15.3) | Video uploads |
+| `analytics_events` | About 0.3 KB | 100,000–500,000 a month; at most about 3.5 GB at the 2-year cap | Grows with readers, not tutorials | Readers |
+| `email_logs` | About 0.3 KB | Hundreds at a time (90-day cap) | Same | Sign-ups and resets |
+| `event_outbox`, `event_dead_letters` | About 1 KB | Empty while Kafka and the consumers are healthy | Same | Kafka outages; failing handlers |
+| `audit_log` | About 0.5 KB | Under 10,000 a year | Same | Admin and workflow activity |
+| Redis | | Under 10 MB in use | Grows with live topics and caches | |
+| IndexedDB, per author | Up to about 10 MB per tutorial open in the builder | | | Undo history |
+
+---
+
+## 15. Findings
+
+Found while writing this document by reading the code at `791b6b7`, then checked again at `07cb12e`, which fixed some of them. DATA-22 is new in `07cb12e`. Severity uses the TAD's scale:
+
+| Severity | Meaning |
+|---|---|
+| **High** | Can expose data, let someone act beyond their role, lose data, or break a Must requirement in production now |
+| **Medium** | Will cause failures or exposure under foreseeable conditions, or slows every change |
+| **Low** | Clean-up, or a small effect |
+
+The findings are kept in the owner's internal documents, not in this repository.
+
+---
+
+## 16. Decisions and questions
+
+### 16.1 Decided by the product owner
+
+D-1 to D-10 were decided on 2026-12-15. D-11 to D-13 were decided on 2026-12-16, answering the questions this document had left open.
+
+| ID | Question | Decision | Section |
+|---|---|---|---|
+| D-1 | How long are saved versions kept? | Versions with a label, and any version that was ever under review, approved or published, are kept for ever. Of the others, the 50 newest per tutorial are kept, and older ones are deleted nightly | 5.5, 13.2 |
+| D-2 | What does deleting an account do? | Personal data is erased. A minimal record (ID, display name, deletion date) keeps bylines and history. Tutorials and uploads stay as they are, instead of the person's tutorials being archived | 13.3 |
+| D-3 | What does the audit log record? | Every workflow transition, plus admin actions: role changes, activation and deactivation, invitations, deletions, settings and theme changes, broker changes, force-released locks and files deleted for good | 5.18 |
+| D-4 | How long is operational and personal data kept? | E-mail logs 90 days (type, recipient and status only); notifications 12 months; audit log 2 years; analytics events 2 years; progress while the account exists; the trash 7 days | 13.1 |
+| D-5 | What does deleting a tutorial do? | Only archived tutorials can be deleted. Deleting one also removes its versions, progress, notifications and asset references, and the audit log records it | 13.4 |
+| D-6 | How are series stored, and by which service? | A `series` collection and `series_versions` snapshots, with the same workflow and pinned-version publishing as tutorials, in tutorial-svc. This closes TAD TQ-5 | 5.20 |
+| D-7 | Can a learner change their poll vote? | No: the first vote is final | 5.19 |
+| D-8 | Should MongoDB check document shapes? | Yes: `$jsonSchema` validators written from this document, at level `moderate`. They warn for one release, then reject | 3.5 |
+| D-9 | Where does a tutorial's parts list live? | A `parts_list` block in the page tree, reviewed and versioned with the content. The shop's "used in" links are worked out from published page trees | 5.4, 6.3 |
+| D-10 | How are anonymous readers counted? | A random visitor ID kept in localStorage, never linked to an IP address, and disclosed in the Privacy Policy. **Refined 2026-12-16** by Security SD-13: the ID is stored only after the reader consents; without consent, visits are counted instead of readers | 5.17, 9 |
+| D-11 | How are prices stored? (was DQ-1) | As a whole number of minor units (cents) in `price_minor`, in one store currency set in platform settings (`store_currency`, an ISO 4217 code). Orders will copy the currency. The payment provider and taxes (PRD Q-3) are still open | 5.12, 5.15, 13.7 |
+| D-12 | Is reading progress kept on the device copied to an account? (was DQ-2) | Yes. A new account takes it automatically. Signing in to an existing account asks first, because on a shared computer the progress may be someone else's. The higher percentage wins, and the device copy is then cleared | 5.7, 9 |
+| D-13 | Do files used only by unpublished tutorials stay reachable by link? (was DQ-3) | Yes: `/media/{id}` stays public, because the IDs can't be guessed. To be recorded in the Security model, and revisited if private or paid content is added | 8.2, 11 |
+
+### 16.2 Defaults chosen while writing
+
+These follow from the code, the decisions above or common practice. Any of them can be changed.
+
+| ID | Default | Why | Section |
+|---|---|---|---|
+| C-1 | A reference has the same BSON type as the `_id` it points to | Ends silent misses (DATA-3, DATA-4) | 3.2 |
+| C-2 | `tutorials.track_id` replaces `category`. Deleting a track clears it on its tutorials | Renaming a track stops breaking links (DATA-5) | 5.4 |
+| C-3 | E-mail addresses are lower-cased on write and lookup | DATA-13 | 5.3 |
+| C-4 | The unique indexes on `users.email` and `users.username` become partial | Many deleted accounts' records can exist without either field (D-2) | 5.3 |
+| C-5 | Each owner service creates its own indexes and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |
+| C-6 | A file's uses are worked out from `versions.asset_ids`, `shop_products.image_ids` and banner `media_url`s. `asset_refs` and `storage_files` are retired. A file is deleted only when no asset document holds it | DATA-1, DATA-3; uses stay correct without bookkeeping in the browser | 5.5, 8.3, 13.5 |
+| C-7 | `audit_log` is written directly by the service that acts (inserts only) and owned by tutorial-svc. It also covers tracks, font pairings and shop products | An audit entry must exist exactly when the action happened; events can arrive twice or end up as dead letters | 5.18 |
+| C-8 | Admins' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |
+| C-9 | Page-tree schema 1.9 gives poll options stable IDs and adds `results_visibility` | Votes must survive edits to a poll (D-7); PRD LRN-6 | 6.6 |
+| C-10 | Series membership is `tutorials.series_id`. Series saves use an optimistic check, not a lock | Enforces one series per tutorial (SER-7); series pages are small forms | 5.20 |
+| C-11 | `tutorials.published_parts` is worked out by tutorial-svc from the published version | The shop and series pages read parts without opening page trees (D-9) | 5.4 |
+| C-12 | `analytics_events` stores no IP address or user-agent string | The least personal data that meets M-4 (D-10) | 5.17 |
+| C-13 | New page-tree props are snake_case | Matches the database and most recent blocks | 3.4 |
+| C-14 | Data migrations are idempotent scripts in `scripts/migrations/`, run by hand and recorded in `schema_migrations` | Deploys are manual ([ADR-0019](adr/0019-manual-deploys.md)); a script must never run twice by accident | 13.7 |
+
+### 16.3 Open
+
+None of this document's own questions are open: DQ-1 to DQ-3 became D-11 to D-13. Two questions in other documents still affect it:
+- TAD question TQ-6 (how analytics events reach analytics-svc) affects section 5.17.
+- PRD question Q-3 (the store's payment provider and taxes) affects the store's carts and orders, which aren't designed yet (section 5.15).
+
+---
+
+## 17. Traceability
+
+| Requirement | Section |
+|---|---|
+| PRD ACC-1 to ACC-5, ACC-8 | 5.3, 7, 12.3 |
+| PRD ACC-7, PLT-5 | 13.3 |
+| PRD ACC-9; TRD SEC-2, SEC-9 | 5.3, 13.7 |
+| PRD READ-4 | 5.4, 6.3 |
+| PRD LRN-1 to LRN-4, LRN-7 | 5.7, 9 |
+| PRD LRN-6 | 5.19, 6.6 |
+| PRD BLD-7, BLD-8 | 5.5, 9, 13.2 |
+| PRD BLD-9, ADM-5 | 7, 11 |
+| PRD BLD-12 | 5.4 |
+| PRD BLK-1, BLK-2 | 6.3, 6.5 |
+| PRD MED-1 to MED-6 | 5.9, 8 |
+| PRD PUB-1 to PUB-7; metric M-2 | 5.18, 12.1 |
+| PRD NTF-1 to NTF-6 | 5.8 |
+| PRD LIVE-1 to LIVE-5; TRD SEC-5 | 5.14, 7 |
+| PRD SHOP-1 to SHOP-4; SHOP-3, SER-14 | 5.15, 5.4, 6.3 |
+| PRD SHOP-6, Q-3 | 5.12, 5.15 |
+| PRD SER-1 to SER-13 | 5.20, 5.21 |
+| PRD ADM-1 to ADM-6; metric M-4 | 5.3, 5.12, 5.17 |
+| PRD PLT-7 | 13.3 |
+| TRD AVL-2, AVL-4 | 4, 13.1, 13.7 |
+| TRD CAP-2, CAP-3 | 14 |
+| TRD SEC-1, SEC-3 | 7, DATA-2 |
+| [ADR-0003](adr/0003-one-shared-mongodb-database.md) | 3.5, 5.2 |
+| [ADR-0009](adr/0009-publish-the-reviewed-version.md) | 5.4, 12.1, 13.2 |
+| [ADR-0015](adr/0015-pluggable-file-storage.md) | 8.1 |
+| [ADR-0027](adr/0027-separate-durable-and-cache-redis.md) | 7 |

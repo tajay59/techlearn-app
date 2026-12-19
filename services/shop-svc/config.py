@@ -1,0 +1,23 @@
+from pydantic_settings import BaseSettings
+from pydantic import Field
+
+
+class Settings(BaseSettings):
+    mongo_uri: str = "mongodb://mongodb:27017"
+    mongo_db_name: str = "techlearn"
+    redis_url: str = "redis://redis:6379"
+    kafka_bootstrap_servers: str = "kafka:9092"
+    secret_key: str = Field(min_length=32)  # required: an empty key would let anyone sign tokens
+    service_port: int = 8010
+
+    # Warehouse display config (override via env)
+    same_day_cutoff: str = "16:00 CET"
+    lab_status: str = "open"
+    lab_engineers: int = 4
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+
+settings = Settings()

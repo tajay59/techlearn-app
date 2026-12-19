@@ -1,0 +1,129 @@
+# Supplement for docs/api/settings-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Settings Service API
+description: |
+  Platform settings (one document), the global theme, the home page's banner
+  slides, and font pairings for the builder. Prefixes `/api/v1/settings` and
+  `/api/v1/font-pairings`.
+
+operations:
+  GET /api/v1/settings/theme:
+    summary: The global theme
+    description: |
+      Colours, font and radius the SPA turns into CSS custom properties at start.
+      The built-in default when none is saved. Cached for an hour, cleared when
+      settings are saved.
+    roles: [anyone]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/ThemeUpdate'}
+
+  GET /api/v1/settings:
+    summary: All platform settings
+    roles: [admin]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PlatformSettings'}
+
+  PUT /api/v1/settings:
+    summary: Change platform settings
+    description: |
+      Only the fields sent change; theme fields are merged one by one. An empty
+      body is a 422. Publishes `settings.theme_updated` when the theme changes.
+      `video_max_upload_mb` is stored and shown, but uploads are limited by
+      asset-svc's own `VIDEO_MAX_UPLOAD_MB` (finding API-9).
+    roles: [admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/SettingsUpdated'}
+
+  GET /api/v1/settings/banners:
+    summary: The home page's five banner slides
+    description: Cached for 5 minutes, cleared when they are saved.
+    roles: [anyone]
+    errors: [404]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/BannerSlide'}
+
+  PUT /api/v1/settings/banners:
+    summary: Replace the banner slides
+    description: Exactly five slides (else 422). Publishes `settings.banners_updated`.
+    roles: [admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/SettingsUpdated'}
+
+  GET /api/v1/font-pairings:
+    summary: Font pairings and their scores
+    roles: [anyone]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/FontPairing'}
+
+  POST /api/v1/font-pairings:
+    summary: Add a font pairing
+    description: The two fonts are stored in alphabetical order; the same font twice is a 422.
+    roles: [admin]
+    errors: [409]
+    responses:
+      "201":
+        schema: {$ref: '#/components/schemas/FontPairing'}
+
+  PATCH /api/v1/font-pairings/{pairing_id}:
+    summary: Change a pairing's score
+    description: An ID that isn't an ObjectId is a 422 here.
+    roles: [admin]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/FontPairing'}
+
+  DELETE /api/v1/font-pairings/{pairing_id}:
+    summary: Delete a font pairing
+    roles: [admin]
+    errors: [404]
+
+  GET /api/v1/health:
+    summary: Health of settings-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or Redis is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  PlatformSettings:
+    type: object
+    description: The settings document as stored, without `_id`.
+    properties:
+      site_name: {type: string}
+      site_description: {type: string}
+      open_registration: {type: boolean, description: "When false, sign-up answers 403."}
+      video_max_upload_mb: {type: integer, description: Has no effect (finding API-9).}
+      theme: {$ref: '#/components/schemas/ThemeUpdate'}
+      banners:
+        type: array
+        items: {$ref: '#/components/schemas/BannerSlide'}
+      updated_at: {type: string, format: date-time}
+      updated_by: {type: string}
+    additionalProperties: true
+  SettingsUpdated:
+    type: object
+    properties:
+      updated: {type: boolean, const: true}
+  FontPairing:
+    type: object
+    required: [id, font_a, font_b, score]
+    properties:
+      id: {type: string}
+      font_a: {type: string}
+      font_b: {type: string}
+      score: {type: integer, minimum: 0, maximum: 100}

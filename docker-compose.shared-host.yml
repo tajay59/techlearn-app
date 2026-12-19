@@ -1,0 +1,122 @@
+# ---------------------------------------------------------------------------
+# TechLearn — shared-host profile (a server shared with other projects)
+#
+# A third layer on top of docker-compose.yml + docker-compose.prod.yml, for a
+# server TechLearn shares with other projects. Selected in the server's .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.shared-host.yml
+#
+# What it changes:
+#   - nginx does not take :80/:443 (the server's edge nginx owns them and
+#     terminates TLS). It listens only on the Docker bridge gateway, which the
+#     edge container reaches as host.docker.internal; nothing public.
+#   - slim runtime: 1 uvicorn worker per service, 1 Kong worker, small JVM
+#     heaps, small Mongo cache, Celery concurrency 1.
+#   - a memory limit on every container, and every container inside
+#     techlearn.slice, whose MemoryMax caps TechLearn as a whole so it can't
+#     push the other projects into OOM (slice setup: docs/deployment.md).
+# ---------------------------------------------------------------------------
+
+x-shared: &shared
+  cgroup_parent: techlearn.slice
+
+x-one-worker: &one-worker
+  UVICORN_WORKERS: "1"
+
+services:
+
+  nginx:
+    <<: *shared
+    ports: !override
+      - "${EDGE_BIND:-172.19.0.1:8490}:80"
+    mem_limit: 64m
+
+  kong:
+    <<: *shared
+    environment:
+      KONG_NGINX_WORKER_PROCESSES: "1"
+    mem_limit: 256m
+
+  auth-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  user-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  tutorial-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  asset-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 320m          # Pillow image processing
+
+  asset-celery-worker:
+    <<: *shared
+    command: celery -A celery_app worker --loglevel=info --concurrency=1
+    mem_limit: 512m          # FFmpeg transcoding
+
+  asset-celery-beat:
+    <<: *shared
+    mem_limit: 128m
+
+  settings-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  search-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  mqtt-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  shop-svc:
+    <<: *shared
+    environment: *one-worker
+    mem_limit: 160m
+
+  notif-svc:
+    <<: *shared
+    mem_limit: 128m          # already a single worker
+
+  mongodb:
+    <<: *shared
+    command: --wiredTigerCacheSizeGB 0.25
+    mem_limit: 512m
+
+  redis:
+    <<: *shared
+    command: redis-server --maxmemory 32mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
+    mem_limit: 64m
+
+  redis-cache:
+    <<: *shared
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    mem_limit: 96m
+
+  zookeeper:
+    <<: *shared
+    environment:
+      ZK_SERVER_HEAP: "128"
+    mem_limit: 256m
+
+  kafka:
+    <<: *shared
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms256m"
+    mem_limit: 512m
+
+  mosquitto:
+    <<: *shared
+    mem_limit: 32m

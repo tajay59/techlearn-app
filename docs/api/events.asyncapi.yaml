@@ -1,0 +1,2066 @@
+# TechLearn event specification. Written by hand and checked against the code at
+# 07cb12e; unlike the OpenAPI files it is not generated. Change it in the same pull
+# request as the code it describes. Validated with the official AsyncAPI parser
+# (@asyncapi/parser 3.6.6): no errors, warnings or hints.
+# Conventions, findings and decisions are in docs/api/README.md.
+asyncapi: 3.1.0
+id: urn:techlearn:events
+info:
+  title: TechLearn Events and Real-Time API
+  version: 0.1.0
+  description: |
+    Everything TechLearn sends that is not a plain HTTP request and response: Kafka
+    events between services, Redis pub/sub channels, the two WebSockets, the video
+    progress stream (server-sent events) and MQTT.
+
+    **Contract version** 0.1.0 describes the code as built at `07cb12e`, as the
+    OpenAPI files in this folder do. The conventions, findings (`API-n`), decisions
+    (`A-n`) and the change policy are in [README.md](README.md).
+
+    ## Transports
+
+    | Transport | Where | Who uses it |
+    |---|---|---|
+    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (20 topics) |
+    | Redis pub/sub | `redis-cache` and `redis`, internal | Live messages on their way to browsers |
+    | WebSocket | `/ws/notifications`, `/ws/mqtt` | Browsers: in-app notifications and live MQTT values |
+    | Server-sent events | `/api/v1/assets/{asset_id}/events` | Browsers: video transcoding progress |
+    | MQTT | External brokers that admins register; internal Mosquitto | mqtt-svc reads devices' values |
+
+    ## Kafka delivery
+
+    - **Format.** The message value is a flat UTF-8 JSON object. There is no key, no
+      header and no envelope: the payload is the whole message. Consumers must ignore
+      fields they don't know, so fields can be added without breaking them.
+    - **Topics.** One broker, one partition and one replica per topic. Topics are
+      created when first used (`KAFKA_AUTO_CREATE_TOPICS_ENABLE`), and keep Kafka's
+      default retention of 7 days. auth-svc and user-svc create the `email.*`
+      topics at start with a shorter retention, and set it on topics that already
+      exist (TAD RISK-11).
+    - **Sending.** A service sends an event only after its database write has
+      succeeded, and waits up to 5 seconds for Kafka's acknowledgement. If Kafka
+      doesn't take it, the event goes into the `event_outbox` collection, and the
+      service's producer resends queued events, oldest first, every 15 seconds,
+      leasing each one for 60 seconds. If MongoDB fails too, the event is lost and
+      only logged. An event is also lost if the process dies between the database
+      write and the send.
+    - **Receiving.** Each consuming service has one consumer group, named after it,
+      that starts at the earliest retained offset. The offset is committed only after
+      the handler has finished. A handler that fails is retried after 1, 5 and 15
+      seconds; after that the message is kept in `event_dead_letters` and the
+      consumer moves on. A message that isn't valid JSON is logged and skipped
+      (finding API-24).
+    - **Guarantee.** At least once, from the moment the send starts: a timed-out
+      send that Kafka did store is sent again from the outbox, and a crash before the
+      commit delivers the message again. Consumers don't detect repeats today, so a
+      repeat stores a second notification or sends a second e-mail (API-19).
+    - **Order.** In order within a topic, except that an event resent from the
+      outbox arrives after events sent later. There is no order across topics.
+
+    ## Changes planned for contract 1.0.0 (decision A-3, 2026-12-16)
+
+    Every Kafka event gains three fields beside its existing ones, and a key:
+
+    - `event_id`: a UUID, the same on every resend. Consumers remember the IDs they
+      have handled and drop repeats.
+    - `occurred_at`: when the change happened, in UTC (RFC 3339 with an offset).
+    - `schema_version`: an integer, 1 for the payloads below. A change that isn't
+      additive raises it.
+    - The message key is the entity's ID (`tutorial_id`, `asset_id`, `user_id`,
+      `product_id`; the e-mail address for `email.*`), so that a future second
+      partition keeps each entity's events in order.
+
+    The shape is in `components/schemas/EventMetadata`. Payloads stay flat.
+
+    ## Extensions
+
+    `x-source` names the code behind an operation. `x-consumer-group` names the Kafka
+    consumer group. `x-status` marks what is planned or never actually sent. Finding
+    numbers (`API-n`) refer to the README; `DATA-n` and `D-n` refer to
+    [the Data Schema](../DATA_SCHEMA.md); `RISK-n` and `ADR-n` refer to
+    [the TAD](../TAD.md).
+  externalDocs:
+    description: Conventions, findings and decisions
+    url: https://github.com/tajay59/techlearn/blob/main/docs/api/README.md
+  tags:
+    - name: kafka
+      description: Events between services
+    - name: redis
+      description: Pub/sub on the way to browsers
+    - name: websocket
+      description: Browser WebSockets
+    - name: sse
+      description: Server-sent events
+    - name: mqtt
+      description: Device values
+
+defaultContentType: application/json
+
+servers:
+  kafka:
+    host: kafka:9092
+    protocol: kafka
+    protocolVersion: '3.6'
+    description: |
+      Confluent Platform 7.6 (Kafka 3.6) with ZooKeeper, one broker, plain text on
+      the internal Docker network. Not reachable from outside.
+    tags:
+      - name: kafka
+  redisCache:
+    host: redis-cache:6379
+    protocol: redis
+    description: |
+      The cache Redis. Carries the notification and MQTT channels that tutorial-svc
+      fans out to WebSockets, and the latest MQTT values (`mqtt:latest:{broker_id}:{topic}`,
+      1 hour). Internal only.
+    tags:
+      - name: redis
+  redisDurable:
+    host: redis:6379
+    protocol: redis
+    description: |
+      The durable Redis (sessions, rate limits, Celery). Carries the video progress
+      channel. Internal only.
+    tags:
+      - name: redis
+  browser:
+    host: tutorials.yanacreations.com
+    protocol: wss
+    description: |
+      The public site. nginx sends `/ws/notifications` and `/ws/mqtt` straight to
+      tutorial-svc, not through Kong, so Kong's rate limits don't apply. In
+      development use `ws://localhost:5173` (Vite proxies `/ws/`).
+    tags:
+      - name: websocket
+  browserHttps:
+    host: tutorials.yanacreations.com
+    protocol: https
+    pathname: /api/v1
+    description: |
+      The public API, through nginx and Kong, for the server-sent events stream.
+    tags:
+      - name: sse
+  externalBroker:
+    host: '{host}:{port}'
+    protocol: mqtt
+    protocolVersion: 3.1.1
+    description: |
+      A broker that an admin registered in mqtt-svc (`mqtt_brokers`). Its URL must
+      be `mqtt://` or `mqtts://` (TLS). The username and password are stored
+      encrypted with `FERNET_KEY`. Only the broker with an active connection is read.
+    variables:
+      host:
+        description: The broker's host name, from its registered URL.
+      port:
+        description: The broker's port, from its registered URL.
+        default: '1883'
+        examples:
+          - '1883'
+          - '8883'
+    tags:
+      - name: mqtt
+  internalMosquitto:
+    host: mosquitto:1883
+    protocol: mqtt
+    description: |
+      The internal Mosquitto broker, also reachable over WebSocket at
+      `wss://tutorials.yanacreations.com/ws/mqtt-broker/` (nginx strips the prefix
+      and forwards to port 9001). **Closed:** `allow_anonymous false` and no password
+      file, so no client can connect (ADR-0013, step 1). Nothing in TechLearn
+      publishes or subscribes here today.
+
+      ADR-0013 step 2 plans device credentials: each device gets a username and may
+      only publish, to `devices/{username}/#`. That design belongs to the release that
+      builds it; this file will describe it then.
+    tags:
+      - name: mqtt
+
+channels:
+
+  # ---------------------------------------------------------------- Kafka: tutorials
+  tutorialSaved:
+    address: tutorial.saved
+    title: tutorial.saved
+    description: A tutorial was created or its page tree was saved.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      tutorialSaved:
+        $ref: '#/components/messages/TutorialSaved'
+    bindings:
+      kafka:
+        topic: tutorial.saved
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  tutorialSubmitted:
+    address: tutorial.submitted
+    title: tutorial.submitted
+    description: An author submitted a tutorial for review.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      tutorialSubmitted:
+        $ref: '#/components/messages/TutorialSubmitted'
+    bindings:
+      kafka:
+        topic: tutorial.submitted
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  tutorialApproved:
+    address: tutorial.approved
+    title: tutorial.approved
+    description: An editor or admin approved the version under review.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      tutorialApproved:
+        $ref: '#/components/messages/TutorialApproved'
+    bindings:
+      kafka:
+        topic: tutorial.approved
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  tutorialPublished:
+    address: tutorial.published
+    title: tutorial.published
+    description: An admin published a tutorial, or pushed a newer approved version live.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      tutorialPublished:
+        $ref: '#/components/messages/TutorialPublished'
+    bindings:
+      kafka:
+        topic: tutorial.published
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  tutorialUnpublished:
+    address: tutorial.unpublished
+    title: tutorial.unpublished
+    description: An admin unpublished a tutorial; it went back to draft.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      tutorialUnpublished:
+        $ref: '#/components/messages/TutorialUnpublished'
+    bindings:
+      kafka:
+        topic: tutorial.unpublished
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Kafka: assets
+  assetUploaded:
+    address: asset.uploaded
+    title: asset.uploaded
+    description: A file was uploaded, or an upload matched a file already stored.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      assetUploaded:
+        $ref: '#/components/messages/AssetUploaded'
+    bindings:
+      kafka:
+        topic: asset.uploaded
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  assetReady:
+    address: asset.ready
+    title: asset.ready
+    description: A video finished transcoding.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      assetReady:
+        $ref: '#/components/messages/AssetReady'
+    bindings:
+      kafka:
+        topic: asset.ready
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  assetFailed:
+    address: asset.failed
+    title: asset.failed
+    description: FFmpeg could not transcode a video.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      assetFailed:
+        $ref: '#/components/messages/AssetFailed'
+    bindings:
+      kafka:
+        topic: asset.failed
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Kafka: users
+  userCreated:
+    address: user.created
+    title: user.created
+    description: An account was created, by sign-up or by an admin.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      userCreated:
+        $ref: '#/components/messages/UserCreated'
+    bindings:
+      kafka:
+        topic: user.created
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  userInvited:
+    address: user.invited
+    title: user.invited
+    description: An admin invited someone who had no account yet.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      userInvited:
+        $ref: '#/components/messages/UserInvited'
+    bindings:
+      kafka:
+        topic: user.invited
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  userUpdated:
+    address: user.updated
+    title: user.updated
+    description: An admin changed an account's name, role or active flag.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      userUpdated:
+        $ref: '#/components/messages/UserUpdated'
+    bindings:
+      kafka:
+        topic: user.updated
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  userDeleted:
+    address: user.deleted
+    title: user.deleted
+    description: An admin deleted an account.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      userDeleted:
+        $ref: '#/components/messages/UserDeleted'
+    bindings:
+      kafka:
+        topic: user.deleted
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Kafka: e-mail
+  emailOtp:
+    address: email.otp
+    title: email.otp
+    description: |
+      A one-time code to e-mail, for sign-up or a password reset. Kept for 1 hour:
+      codes expire within 15 minutes (TAD RISK-11).
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      emailOtp:
+        $ref: '#/components/messages/EmailOtp'
+    bindings:
+      kafka:
+        topic: email.otp
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 3600000
+        bindingVersion: 0.5.0
+  emailUserCreated:
+    address: email.user_created
+    title: email.user_created
+    description: A welcome e-mail for an account an admin created. Kept for 1 day.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      emailUserCreated:
+        $ref: '#/components/messages/EmailUserCreated'
+    bindings:
+      kafka:
+        topic: email.user_created
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 86400000
+        bindingVersion: 0.5.0
+  emailUserInvited:
+    address: email.user_invited
+    title: email.user_invited
+    description: |
+      An invitation e-mail. Sent for a new invitation and for a re-sent one. Kept for
+      1 day, because it carries the invitation token.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      emailUserInvited:
+        $ref: '#/components/messages/EmailUserInvited'
+    bindings:
+      kafka:
+        topic: email.user_invited
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 86400000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Kafka: settings
+  settingsThemeUpdated:
+    address: settings.theme_updated
+    title: settings.theme_updated
+    description: An admin saved the global theme.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      settingsThemeUpdated:
+        $ref: '#/components/messages/SettingsThemeUpdated'
+    bindings:
+      kafka:
+        topic: settings.theme_updated
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  settingsBannersUpdated:
+    address: settings.banners_updated
+    title: settings.banners_updated
+    description: An admin saved the home-page banner slides.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      settingsBannersUpdated:
+        $ref: '#/components/messages/SettingsBannersUpdated'
+    bindings:
+      kafka:
+        topic: settings.banners_updated
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Kafka: shop
+  shopProductCreated:
+    address: shop.product_created
+    title: shop.product_created
+    description: An admin added a product. Never sent today (API-1).
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      shopProductCreated:
+        $ref: '#/components/messages/ShopProductCreated'
+    bindings:
+      kafka:
+        topic: shop.product_created
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  shopProductUpdated:
+    address: shop.product_updated
+    title: shop.product_updated
+    description: An admin changed a product. Never sent today (API-1).
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      shopProductUpdated:
+        $ref: '#/components/messages/ShopProductUpdated'
+    bindings:
+      kafka:
+        topic: shop.product_updated
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+  shopProductDeleted:
+    address: shop.product_deleted
+    title: shop.product_deleted
+    description: An admin deleted a product. Never sent today (API-1).
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      shopProductDeleted:
+        $ref: '#/components/messages/ShopProductDeleted'
+    bindings:
+      kafka:
+        topic: shop.product_deleted
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 604800000
+        bindingVersion: 0.5.0
+
+  # ---------------------------------------------------------------- Redis pub/sub
+  redisUserNotifications:
+    address: notifications:{user_id}
+    title: notifications:{user_id}
+    description: |
+      In-app notifications for one person. tutorial-svc's Kafka consumer publishes
+      here, and also stores the notification in `notifications`.
+    servers:
+      - $ref: '#/servers/redisCache'
+    parameters:
+      user_id:
+        $ref: '#/components/parameters/userId'
+    messages:
+      notification:
+        $ref: '#/components/messages/Notification'
+  redisRoleNotifications:
+    address: notifications:role:{role}
+    title: notifications:role:{role}
+    description: |
+      In-app notifications for everyone with a role (submissions go to `editor` and
+      `admin`, approvals to `admin`). tutorial-svc also stores one copy per person
+      with that role.
+    servers:
+      - $ref: '#/servers/redisCache'
+    parameters:
+      role:
+        $ref: '#/components/parameters/role'
+    messages:
+      notification:
+        $ref: '#/components/messages/Notification'
+  redisMqttValues:
+    address: mqtt:{broker_id}:{topic}
+    title: mqtt:{broker_id}:{topic}
+    description: |
+      Every value mqtt-svc receives from an external broker, one channel per broker
+      and MQTT topic. mqtt-svc also keeps the latest value in
+      `mqtt:latest:{broker_id}:{topic}` (1 hour) and the last 200 messages in the
+      list `mqtt:tail`.
+    servers:
+      - $ref: '#/servers/redisCache'
+    parameters:
+      broker_id:
+        $ref: '#/components/parameters/brokerId'
+      topic:
+        $ref: '#/components/parameters/mqttTopic'
+    messages:
+      mqttValue:
+        $ref: '#/components/messages/MqttValue'
+  redisAssetProgress:
+    address: asset:{asset_id}:progress
+    title: asset:{asset_id}:progress
+    description: Transcoding progress for one video, from the Celery worker.
+    servers:
+      - $ref: '#/servers/redisDurable'
+    parameters:
+      asset_id:
+        $ref: '#/components/parameters/assetId'
+    messages:
+      assetProgress:
+        $ref: '#/components/messages/AssetProgress'
+
+  # ---------------------------------------------------------------- WebSockets
+  wsNotifications:
+    address: /ws/notifications
+    title: /ws/notifications
+    description: |
+      In-app notifications for the signed-in person: their own and their role's.
+
+      **Opening it.** Get a ticket with `POST /api/v1/notifications/ws-ticket` (signed
+      in), then open `/ws/notifications?ticket=…` within 30 seconds. A ticket works
+      once. The SPA does this instead of putting the access token in the URL, because
+      URLs end up in access logs.
+
+      **Origin.** A browser's `Origin` header must be one of `WS_ALLOWED_ORIGINS`. A
+      request with no `Origin` header (not a browser) is allowed.
+
+      **Close codes.** `4000` origin not allowed; `4001` no ticket; `4003` unknown,
+      expired or used ticket. Any other close is a network or server event, such as
+      a deploy. The SPA opens the socket when someone signs in or loads a page while
+      signed in, and doesn't reopen it after a close (API-25).
+
+      **Messages.** The server sends JSON text frames; the client sends nothing, and
+      anything it sends is ignored. Each socket has a queue of 100 messages; when a
+      slow client lets it fill, the oldest are dropped. Notifications sent while the
+      socket was closed are not replayed: read them with `GET /api/v1/notifications`.
+      A message carries no notification ID, so a client can't mark it read until it
+      has loaded the stored copy (API-25).
+    servers:
+      - $ref: '#/servers/browser'
+    messages:
+      notification:
+        $ref: '#/components/messages/Notification'
+    bindings:
+      ws:
+        method: GET
+        query:
+          type: object
+          required:
+            - ticket
+          properties:
+            ticket:
+              type: string
+              description: The single-use ticket from `POST /api/v1/notifications/ws-ticket`.
+        bindingVersion: 0.1.0
+  wsMqtt:
+    address: /ws/mqtt
+    title: /ws/mqtt
+    description: |
+      Live values of one MQTT topic on one external broker, for the live-data blocks
+      in tutorials. **Public:** no sign-in, because the topics an author puts in a
+      tutorial are readable by its readers (see API-23). One exact topic per socket;
+      MQTT wildcards (`+`, `#`) are not supported.
+
+      The first message is the latest cached value, if mqtt-svc has one from the
+      last hour (`cached: true`, `ts: null`); after that every new value as it
+      arrives. The same origin check, queue of 100 and close code `4000` as
+      `/ws/notifications` apply. The client sends nothing.
+    servers:
+      - $ref: '#/servers/browser'
+    messages:
+      mqttCachedValue:
+        $ref: '#/components/messages/MqttCachedValue'
+      mqttValue:
+        $ref: '#/components/messages/MqttValue'
+    bindings:
+      ws:
+        method: GET
+        query:
+          type: object
+          required:
+            - broker_id
+            - topic
+          properties:
+            broker_id:
+              type: string
+              description: The broker's ID in `mqtt_brokers` (an ObjectId).
+            topic:
+              type: string
+              description: The exact MQTT topic, URL-encoded.
+        bindingVersion: 0.1.0
+
+  # ---------------------------------------------------------------- Server-sent events
+  sseAssetProgress:
+    address: /assets/{asset_id}/events
+    title: GET /api/v1/assets/{asset_id}/events
+    description: |
+      Transcoding progress for one video, as server-sent events (`text/event-stream`).
+      Each event is a single `data:` line holding one `AssetProgress` object; there
+      are no event names or IDs.
+
+      **Opening it.** A browser's `EventSource` can't send an `Authorization` header,
+      so first get a token with `POST /api/v1/assets/{asset_id}/events/token` (signed
+      in; the uploader, an editor or an admin). The token lasts 30 seconds, works
+      once and only for that asset. An unknown or used token gives `401`, a token for
+      another asset `403`, an unknown asset `404`.
+
+      If the video is already `ready`, `failed` or needs no transcoding (`n_a`), the
+      stream sends one event with that status and ends. Otherwise it relays the
+      worker's progress until a `ready` or `failed` event, then ends. A task that
+      crashes sends no final event, so the stream stays open until the client closes
+      it (API-20). The SPA doesn't use this stream today; it polls
+      `GET /api/v1/assets/{asset_id}/status` (API-16).
+    servers:
+      - $ref: '#/servers/browserHttps'
+    parameters:
+      asset_id:
+        $ref: '#/components/parameters/assetId'
+    messages:
+      assetProgress:
+        $ref: '#/components/messages/AssetProgress'
+
+  # ---------------------------------------------------------------- MQTT
+  externalMqttTopic:
+    address: '{topic}'
+    title: Any topic on an external broker
+    description: |
+      mqtt-svc subscribes to `#` (every topic) on each active external broker. The
+      payload is passed on as text: decoded as UTF-8, with invalid bytes replaced.
+      TechLearn adds no topic convention for external brokers: the topics are the
+      devices' own, and authors type them into live-data blocks.
+    servers:
+      - $ref: '#/servers/externalBroker'
+    parameters:
+      topic:
+        $ref: '#/components/parameters/mqttTopic'
+    messages:
+      externalMqttPayload:
+        $ref: '#/components/messages/ExternalMqttPayload'
+
+operations:
+
+  # ================================================================ Kafka producers
+  sendTutorialSaved:
+    action: send
+    channel:
+      $ref: '#/channels/tutorialSaved'
+    title: tutorial-svc sends tutorial.saved
+    description: |
+      Sent when a tutorial is created and after every page-tree save. `author_id` is
+      the person who saved, who may not be the tutorial's author.
+    tags:
+      - name: kafka
+    x-source:
+      - services/tutorial-svc/routers/tutorials.py:create_tutorial
+      - services/tutorial-svc/routers/pages.py:save_page_tree
+  sendTutorialSubmitted:
+    action: send
+    channel:
+      $ref: '#/channels/tutorialSubmitted'
+    title: tutorial-svc sends tutorial.submitted
+    tags:
+      - name: kafka
+    x-source: services/tutorial-svc/routers/publishing.py:submit
+  sendTutorialApproved:
+    action: send
+    channel:
+      $ref: '#/channels/tutorialApproved'
+    title: tutorial-svc sends tutorial.approved
+    tags:
+      - name: kafka
+    x-source: services/tutorial-svc/routers/publishing.py:approve
+  sendTutorialPublished:
+    action: send
+    channel:
+      $ref: '#/channels/tutorialPublished'
+    title: tutorial-svc sends tutorial.published
+    description: Sent by publish and by push-live (a newer approved version replaces the live one).
+    tags:
+      - name: kafka
+    x-source:
+      - services/tutorial-svc/routers/publishing.py:publish_tutorial
+      - services/tutorial-svc/routers/publishing.py:push_live
+  sendTutorialUnpublished:
+    action: send
+    channel:
+      $ref: '#/channels/tutorialUnpublished'
+    title: tutorial-svc sends tutorial.unpublished
+    tags:
+      - name: kafka
+    x-source: services/tutorial-svc/routers/publishing.py:unpublish
+  sendAssetUploaded:
+    action: send
+    channel:
+      $ref: '#/channels/assetUploaded'
+    title: asset-svc sends asset.uploaded
+    description: No service consumes it (API-16).
+    tags:
+      - name: kafka
+    x-source: services/asset-svc/routers/assets.py:upload_asset
+  sendAssetReady:
+    action: send
+    channel:
+      $ref: '#/channels/assetReady'
+    title: The transcoding worker sends asset.ready
+    description: |
+      Sent by the Celery worker (asset-svc image), which opens its own producer for
+      each event and falls back to `event_outbox`; asset-svc's producer then sends
+      it. After `POST /api/v1/assets/{asset_id}/retry-transcode`, `uploaded_by` is
+      empty and nobody is notified (API-21).
+    tags:
+      - name: kafka
+    x-source: services/asset-svc/workers/transcode_task.py:transcode_video
+  sendAssetFailed:
+    action: send
+    channel:
+      $ref: '#/channels/assetFailed'
+    title: The transcoding worker sends asset.failed
+    description: |
+      Sent only when FFmpeg reports a failure. When the task itself crashes and its
+      3 retries are used up, the asset is marked failed but this event is not sent
+      (API-20).
+    tags:
+      - name: kafka
+    x-source: services/asset-svc/workers/transcode_task.py:transcode_video
+  sendUserCreated:
+    action: send
+    channel:
+      $ref: '#/channels/userCreated'
+    title: auth-svc and user-svc send user.created
+    description: |
+      auth-svc sends it when a sign-up is verified (role `student`); user-svc when
+      an admin creates an account. No service consumes it, and it carries an e-mail
+      address with 7-day retention (API-22).
+    tags:
+      - name: kafka
+    x-source:
+      - services/auth-svc/routers/register.py:verify_register
+      - services/user-svc/routers/users.py:create_user
+  sendUserInvited:
+    action: send
+    channel:
+      $ref: '#/channels/userInvited'
+    title: user-svc sends user.invited
+    description: |
+      Sent only for a first invitation, which creates the account; a re-sent
+      invitation sends `email.user_invited` alone. No service consumes it (API-22).
+    tags:
+      - name: kafka
+    x-source: services/user-svc/routers/users.py:invite_user
+  sendUserUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/userUpdated'
+    title: user-svc sends user.updated
+    description: No service consumes it (API-16).
+    tags:
+      - name: kafka
+    x-source: services/user-svc/routers/users.py:update_user
+  sendUserDeleted:
+    action: send
+    channel:
+      $ref: '#/channels/userDeleted'
+    title: user-svc sends user.deleted
+    tags:
+      - name: kafka
+    x-source: services/user-svc/routers/users.py:delete_user
+  sendEmailOtp:
+    action: send
+    channel:
+      $ref: '#/channels/emailOtp'
+    title: auth-svc sends email.otp
+    description: Sent for a sign-up (`type` = `registration`) and for a password reset (no `type`).
+    tags:
+      - name: kafka
+    x-source:
+      - services/auth-svc/routers/register.py:pre_register
+      - services/auth-svc/routers/password_reset.py:forgot_password
+  sendEmailUserCreated:
+    action: send
+    channel:
+      $ref: '#/channels/emailUserCreated'
+    title: user-svc sends email.user_created
+    tags:
+      - name: kafka
+    x-source: services/user-svc/routers/users.py:create_user
+  sendEmailUserInvited:
+    action: send
+    channel:
+      $ref: '#/channels/emailUserInvited'
+    title: user-svc sends email.user_invited
+    tags:
+      - name: kafka
+    x-source: services/user-svc/routers/users.py:invite_user
+  sendSettingsThemeUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/settingsThemeUpdated'
+    title: settings-svc sends settings.theme_updated
+    description: No service consumes it (API-16); the SPA reads the theme at boot.
+    tags:
+      - name: kafka
+    x-source: services/settings-svc/routers/settings.py:update_settings
+  sendSettingsBannersUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/settingsBannersUpdated'
+    title: settings-svc sends settings.banners_updated
+    description: No service consumes it (API-16).
+    tags:
+      - name: kafka
+    x-source: services/settings-svc/routers/settings.py:update_banners
+  sendShopProductCreated:
+    action: send
+    channel:
+      $ref: '#/channels/shopProductCreated'
+    title: shop-svc would send shop.product_created
+    description: |
+      Written to be sent after the product is saved, but the request hangs while
+      clearing the list cache first, so it is never sent (API-1). No service would
+      consume it (API-16).
+    tags:
+      - name: kafka
+    x-status: never sent (API-1)
+    x-source: services/shop-svc/routers/products.py:create_product
+  sendShopProductUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/shopProductUpdated'
+    title: shop-svc would send shop.product_updated
+    description: Never sent (API-1); no consumer (API-16).
+    tags:
+      - name: kafka
+    x-status: never sent (API-1)
+    x-source: services/shop-svc/routers/products.py:update_product
+  sendShopProductDeleted:
+    action: send
+    channel:
+      $ref: '#/channels/shopProductDeleted'
+    title: shop-svc would send shop.product_deleted
+    description: Never sent (API-1); no consumer (API-16).
+    tags:
+      - name: kafka
+    x-status: never sent (API-1)
+    x-source: services/shop-svc/routers/products.py:delete_product
+
+  # ================================================================ Kafka consumers
+  searchReceivesTutorialSaved:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialSaved'
+    title: search-svc indexes a saved tutorial
+    description: Rebuilds the tutorial's `search_text` from its page tree (`kafka/extract.py`).
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - search-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: search-svc
+    x-source: services/search-svc/kafka/consumer.py
+  searchReceivesTutorialPublished:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialPublished'
+    title: search-svc indexes a published tutorial
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - search-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: search-svc
+    x-source: services/search-svc/kafka/consumer.py
+  tutorialReceivesUserDeleted:
+    action: receive
+    channel:
+      $ref: '#/channels/userDeleted'
+    title: tutorial-svc archives the deleted person's tutorials
+    description: |
+      Sets every tutorial whose author was deleted to `archived`, which takes the
+      published ones away from readers. Decision D-2 replaces this: personal data is
+      erased and the content stays (DATA-7).
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_user_deleted
+  tutorialReceivesSubmitted:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialSubmitted'
+    title: tutorial-svc notifies editors and admins of a submission
+    description: Publishes to `notifications:role:editor` and `notifications:role:admin`, and stores one notification per editor and admin.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_submitted
+  tutorialReceivesApproved:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialApproved'
+    title: tutorial-svc notifies admins of an approval
+    description: Publishes to `notifications:role:admin` and stores one notification per admin.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_approved
+  tutorialReceivesPublished:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialPublished'
+    title: tutorial-svc notifies the author of publication
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_published
+  tutorialReceivesUnpublished:
+    action: receive
+    channel:
+      $ref: '#/channels/tutorialUnpublished'
+    title: tutorial-svc notifies the author that the tutorial was unpublished
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_unpublished
+  tutorialReceivesAssetReady:
+    action: receive
+    channel:
+      $ref: '#/channels/assetReady'
+    title: tutorial-svc notifies the uploader that a video is ready
+    description: Skipped when `uploaded_by` is empty (API-21).
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_asset_ready
+  tutorialReceivesAssetFailed:
+    action: receive
+    channel:
+      $ref: '#/channels/assetFailed'
+    title: tutorial-svc notifies the uploader that a video failed
+    description: Skipped when `uploaded_by` is empty (API-21).
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - tutorial-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: tutorial-svc
+    x-source: services/tutorial-svc/kafka/consumer.py:_handle_asset_failed
+  notifReceivesEmailOtp:
+    action: receive
+    channel:
+      $ref: '#/channels/emailOtp'
+    title: notif-svc e-mails the code
+    description: |
+      Sends the sign-up or password-reset e-mail over SMTP and logs the send in
+      `email_logs` (topic, recipient, status; never the code). Each attempt,
+      retries included, adds its own log entry.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/handlers.py:handle_otp
+  notifReceivesEmailUserCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/emailUserCreated'
+    title: notif-svc sends the welcome e-mail
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/handlers.py:handle_user_created
+  notifReceivesEmailUserInvited:
+    action: receive
+    channel:
+      $ref: '#/channels/emailUserInvited'
+    title: notif-svc sends the invitation e-mail
+    description: The e-mail links to `/accept-invite?token={invite_token}` on the public site.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/handlers.py:handle_user_invited
+
+  # ================================================================ Redis pub/sub
+  publishUserNotification:
+    action: send
+    channel:
+      $ref: '#/channels/redisUserNotifications'
+    title: tutorial-svc publishes a personal notification
+    tags:
+      - name: redis
+    x-source: services/tutorial-svc/websockets/hub.py:send_to_user
+  publishRoleNotification:
+    action: send
+    channel:
+      $ref: '#/channels/redisRoleNotifications'
+    title: tutorial-svc publishes a notification for a role
+    tags:
+      - name: redis
+    x-source: services/tutorial-svc/websockets/hub.py:send_to_role
+  publishMqttValue:
+    action: send
+    channel:
+      $ref: '#/channels/redisMqttValues'
+    title: mqtt-svc publishes each value it receives
+    description: |
+      Only the leader worker publishes: the one holding `mqtt:subscriber:leader`
+      (30-second lease, checked every 10 seconds). Values are not de-duplicated.
+    tags:
+      - name: redis
+    x-source: services/mqtt-svc/services/subscriber.py:_handle_message
+  publishAssetProgress:
+    action: send
+    channel:
+      $ref: '#/channels/redisAssetProgress'
+    title: The transcoding worker publishes progress
+    tags:
+      - name: redis
+    x-source: services/asset-svc/workers/transcode_task.py:_publish_progress
+
+  # ================================================================ Browsers
+  pushNotifications:
+    action: send
+    channel:
+      $ref: '#/channels/wsNotifications'
+    title: tutorial-svc pushes notifications to the browser
+    description: Relays `notifications:{user_id}` and `notifications:role:{role}` for the ticket's user and role.
+    tags:
+      - name: websocket
+    x-source: services/tutorial-svc/websockets/notifications.py
+  pushMqttValues:
+    action: send
+    channel:
+      $ref: '#/channels/wsMqtt'
+    title: tutorial-svc pushes live MQTT values to the browser
+    description: Relays `mqtt:{broker_id}:{topic}`, starting with the cached value.
+    tags:
+      - name: websocket
+    x-source: services/tutorial-svc/websockets/mqtt_ws.py
+  streamAssetProgress:
+    action: send
+    channel:
+      $ref: '#/channels/sseAssetProgress'
+    title: asset-svc streams transcoding progress
+    tags:
+      - name: sse
+    bindings:
+      http:
+        method: GET
+        query:
+          type: object
+          required:
+            - token
+          properties:
+            token:
+              type: string
+              description: The single-use token from `POST /api/v1/assets/{asset_id}/events/token`.
+        bindingVersion: 0.3.0
+    x-source: services/asset-svc/routers/assets.py:stream_asset_events
+
+  # ================================================================ MQTT
+  readExternalBrokers:
+    action: receive
+    channel:
+      $ref: '#/channels/externalMqttTopic'
+    title: mqtt-svc reads every topic of each active broker
+    description: |
+      The leader worker connects to each active broker (TLS for `mqtts://`) and
+      subscribes to `#` with the broker's `qos_default`. It reconnects with back-off
+      and records the connection state in `mqtt:bridge:{broker_id}:state`. A change
+      to an active broker's URL, credentials or QoS takes effect only after the
+      broker is deactivated and reactivated, or mqtt-svc restarts (API-18).
+    tags:
+      - name: mqtt
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+    x-source: services/mqtt-svc/services/subscriber.py:_subscribe
+
+components:
+
+  parameters:
+    userId:
+      description: The person's ID in `users` (an ObjectId as 24 hex digits).
+    role:
+      description: A role name.
+      enum:
+        - admin
+        - editor
+        - author
+        - viewer
+        - student
+    brokerId:
+      description: The broker's ID in `mqtt_brokers` (an ObjectId as 24 hex digits).
+    mqttTopic:
+      description: An exact MQTT topic, which may contain `/`.
+    assetId:
+      description: The asset's ID in `assets` (a UUID).
+
+  schemas:
+    ObjectId:
+      type: string
+      pattern: '^[0-9a-f]{24}$'
+      description: A MongoDB ObjectId as 24 lower-case hex digits.
+      examples:
+        - 675f9a1c2b3e4d5f6a7b8c9d
+    Uuid:
+      type: string
+      format: uuid
+      examples:
+        - 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
+    Role:
+      type: string
+      enum:
+        - admin
+        - editor
+        - author
+        - viewer
+        - student
+    EventMetadata:
+      type: object
+      x-status: planned for contract 1.0.0 (decision A-3)
+      description: |
+        Fields that every Kafka event gains in contract 1.0.0, beside its existing
+        ones. Not sent today.
+      required:
+        - event_id
+        - occurred_at
+        - schema_version
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          description: Unique per event and the same on every resend; consumers drop IDs they have handled.
+        occurred_at:
+          type: string
+          format: date-time
+          description: When the change happened, in UTC, with an offset.
+        schema_version:
+          type: integer
+          minimum: 1
+          description: The payload's version. Additive changes keep it; any other change raises it.
+    NoKey:
+      type: 'null'
+      description: |
+        Messages have no key today. From contract 1.0.0 the key is the entity's ID
+        (decision A-3).
+
+  messages:
+
+    # ------------------------------------------------------------ tutorials
+    TutorialSaved:
+      name: tutorial.saved
+      title: Tutorial saved
+      payload:
+        type: object
+        required:
+          - tutorial_id
+          - author_id
+        properties:
+          tutorial_id:
+            $ref: '#/components/schemas/ObjectId'
+          author_id:
+            allOf:
+              - $ref: '#/components/schemas/ObjectId'
+            description: The person who saved (not necessarily the author).
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: saved
+          payload:
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+            author_id: 675f99e02b3e4d5f6a7b8c01
+    TutorialSubmitted:
+      name: tutorial.submitted
+      title: Tutorial submitted for review
+      payload:
+        type: object
+        required:
+          - tutorial_id
+          - author_id
+          - version_id
+        properties:
+          tutorial_id:
+            $ref: '#/components/schemas/ObjectId'
+          author_id:
+            allOf:
+              - $ref: '#/components/schemas/ObjectId'
+            description: The author who submitted.
+          version_id:
+            allOf:
+              - $ref: '#/components/schemas/ObjectId'
+            description: The saved version now under review.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: submitted
+          payload:
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+            author_id: 675f99e02b3e4d5f6a7b8c01
+            version_id: 675fa0122b3e4d5f6a7b8d10
+    TutorialApproved:
+      name: tutorial.approved
+      title: Tutorial approved
+      payload:
+        type: object
+        required:
+          - tutorial_id
+          - approved_by
+          - version_id
+        properties:
+          tutorial_id:
+            $ref: '#/components/schemas/ObjectId'
+          approved_by:
+            allOf:
+              - $ref: '#/components/schemas/ObjectId'
+            description: The editor or admin who approved.
+          version_id:
+            allOf:
+              - $ref: '#/components/schemas/ObjectId'
+            description: The approved version.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: approved
+          payload:
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+            approved_by: 675f99e02b3e4d5f6a7b8c02
+            version_id: 675fa0122b3e4d5f6a7b8d10
+    TutorialPublished:
+      name: tutorial.published
+      title: Tutorial published
+      payload:
+        type: object
+        required:
+          - tutorial_id
+          - slug
+        properties:
+          tutorial_id:
+            $ref: '#/components/schemas/ObjectId'
+          slug:
+            type: string
+            description: The tutorial's URL name.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: published
+          payload:
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+            slug: esp32-temperature-logger
+    TutorialUnpublished:
+      name: tutorial.unpublished
+      title: Tutorial unpublished
+      payload:
+        type: object
+        required:
+          - tutorial_id
+        properties:
+          tutorial_id:
+            $ref: '#/components/schemas/ObjectId'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: unpublished
+          payload:
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+
+    # ------------------------------------------------------------ assets
+    AssetUploaded:
+      name: asset.uploaded
+      title: File uploaded
+      payload:
+        type: object
+        required:
+          - asset_id
+          - asset_type
+          - uploaded_by
+        properties:
+          asset_id:
+            $ref: '#/components/schemas/Uuid'
+          asset_type:
+            type: string
+            enum:
+              - image
+              - video
+              - pdf
+          uploaded_by:
+            $ref: '#/components/schemas/ObjectId'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: uploaded
+          payload:
+            asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
+            asset_type: video
+            uploaded_by: 675f99e02b3e4d5f6a7b8c01
+    AssetReady:
+      name: asset.ready
+      title: Video ready
+      payload:
+        type: object
+        required:
+          - asset_id
+          - uploaded_by
+          - transcoded_path
+        properties:
+          asset_id:
+            $ref: '#/components/schemas/Uuid'
+          uploaded_by:
+            type: string
+            description: The uploader's ID, or empty after a retried transcode (API-21).
+          transcoded_path:
+            type: string
+            description: The storage reference of the transcoded file.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: ready
+          payload:
+            asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
+            uploaded_by: 675f99e02b3e4d5f6a7b8c01
+            transcoded_path: videos/transcoded/3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34.mp4
+    AssetFailed:
+      name: asset.failed
+      title: Video failed
+      payload:
+        type: object
+        required:
+          - asset_id
+          - uploaded_by
+          - error
+        properties:
+          asset_id:
+            $ref: '#/components/schemas/Uuid'
+          uploaded_by:
+            type: string
+            description: The uploader's ID, or empty after a retried transcode (API-21).
+          error:
+            type: string
+            description: FFmpeg's error text.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: failed
+          payload:
+            asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
+            uploaded_by: 675f99e02b3e4d5f6a7b8c01
+            error: 'ffmpeg exited with code 1: Invalid data found when processing input'
+
+    # ------------------------------------------------------------ users
+    UserCreated:
+      name: user.created
+      title: Account created
+      payload:
+        type: object
+        required:
+          - user_id
+          - username
+          - role
+          - email
+        properties:
+          user_id:
+            $ref: '#/components/schemas/ObjectId'
+          username:
+            type: string
+          role:
+            $ref: '#/components/schemas/Role'
+          email:
+            type: string
+            format: email
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: signUp
+          payload:
+            user_id: 675f99e02b3e4d5f6a7b8c03
+            username: ada
+            role: student
+            email: learner@example.com
+    UserInvited:
+      name: user.invited
+      title: Person invited
+      payload:
+        type: object
+        required:
+          - user_id
+          - email
+          - role
+        properties:
+          user_id:
+            $ref: '#/components/schemas/ObjectId'
+          email:
+            type: string
+            format: email
+          role:
+            $ref: '#/components/schemas/Role'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: invited
+          payload:
+            user_id: 675f99e02b3e4d5f6a7b8c04
+            email: instructor@example.com
+            role: author
+    UserUpdated:
+      name: user.updated
+      title: Account changed
+      payload:
+        type: object
+        required:
+          - user_id
+          - changes
+        properties:
+          user_id:
+            $ref: '#/components/schemas/ObjectId'
+          changes:
+            type: object
+            description: Only the fields the admin changed.
+            properties:
+              full_name:
+                type: string
+              role:
+                $ref: '#/components/schemas/Role'
+              is_active:
+                type: boolean
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: deactivated
+          payload:
+            user_id: 675f99e02b3e4d5f6a7b8c03
+            changes:
+              is_active: false
+    UserDeleted:
+      name: user.deleted
+      title: Account deleted
+      payload:
+        type: object
+        required:
+          - user_id
+        properties:
+          user_id:
+            $ref: '#/components/schemas/ObjectId'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: deleted
+          payload:
+            user_id: 675f99e02b3e4d5f6a7b8c03
+
+    # ------------------------------------------------------------ e-mail
+    EmailOtp:
+      name: email.otp
+      title: One-time code to e-mail
+      payload:
+        type: object
+        required:
+          - email
+          - otp
+        properties:
+          email:
+            type: string
+            format: email
+          otp:
+            type: string
+            pattern: '^[0-9]{8}$'
+            description: The 8-digit code. Secret; never logged.
+          type:
+            type: string
+            enum:
+              - registration
+            description: '`registration` for a sign-up; absent for a password reset.'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: signUp
+          payload:
+            email: learner@example.com
+            otp: '04839127'
+            type: registration
+        - name: passwordReset
+          payload:
+            email: learner@example.com
+            otp: '55120398'
+    EmailUserCreated:
+      name: email.user_created
+      title: Welcome e-mail
+      payload:
+        type: object
+        required:
+          - email
+          - username
+          - full_name
+          - role
+        properties:
+          email:
+            type: string
+            format: email
+          username:
+            type: string
+          full_name:
+            type: string
+          role:
+            $ref: '#/components/schemas/Role'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: created
+          payload:
+            email: editor@example.com
+            username: grace
+            full_name: Grace Hopper
+            role: editor
+    EmailUserInvited:
+      name: email.user_invited
+      title: Invitation e-mail
+      payload:
+        type: object
+        required:
+          - email
+          - full_name
+          - role
+          - invite_token
+          - valid_days
+        properties:
+          email:
+            type: string
+            format: email
+          full_name:
+            type: string
+          role:
+            $ref: '#/components/schemas/Role'
+          invite_token:
+            type: string
+            description: |
+              The invitation token. Secret: only its hash is stored in `users`, and
+              the topic keeps it for 1 day.
+          valid_days:
+            type: integer
+            description: How many days the invitation stays valid (`INVITE_VALID_DAYS`).
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: invited
+          payload:
+            email: instructor@example.com
+            full_name: Alan Turing
+            role: author
+            invite_token: example-invite-token-from-the-link
+            valid_days: 7
+
+    # ------------------------------------------------------------ settings
+    SettingsThemeUpdated:
+      name: settings.theme_updated
+      title: Theme saved
+      payload:
+        type: object
+        required:
+          - theme
+        properties:
+          theme:
+            type: object
+            description: |
+              The theme fields the admin sent, without empty ones: the `ThemeUpdate`
+              schema in [settings-svc.openapi.yaml](settings-svc.openapi.yaml). Only
+              these fields changed; the rest of the stored theme is unchanged.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: saved
+          payload:
+            theme:
+              brand_primary: '#1E6FD9'
+    SettingsBannersUpdated:
+      name: settings.banners_updated
+      title: Banner slides saved
+      payload:
+        type: object
+        required:
+          - count
+        properties:
+          count:
+            type: integer
+            minimum: 0
+            description: How many slides were saved.
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: saved
+          payload:
+            count: 3
+
+    # ------------------------------------------------------------ shop
+    ShopProductCreated:
+      name: shop.product_created
+      title: Product added
+      payload:
+        type: object
+        required:
+          - product_id
+          - sku
+        properties:
+          product_id:
+            $ref: '#/components/schemas/ObjectId'
+          sku:
+            type: string
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: added
+          payload:
+            product_id: 675fb1002b3e4d5f6a7b8e01
+            sku: ESP32-DEVKIT-V1
+    ShopProductUpdated:
+      name: shop.product_updated
+      title: Product changed
+      payload:
+        type: object
+        required:
+          - product_id
+        properties:
+          product_id:
+            $ref: '#/components/schemas/ObjectId'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: changed
+          payload:
+            product_id: 675fb1002b3e4d5f6a7b8e01
+    ShopProductDeleted:
+      name: shop.product_deleted
+      title: Product deleted
+      payload:
+        type: object
+        required:
+          - product_id
+        properties:
+          product_id:
+            $ref: '#/components/schemas/ObjectId'
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: deleted
+          payload:
+            product_id: 675fb1002b3e4d5f6a7b8e01
+
+    # ------------------------------------------------------------ real time
+    Notification:
+      name: notification
+      title: In-app notification
+      summary: The same object travels on Redis and over `/ws/notifications`.
+      payload:
+        type: object
+        required:
+          - type
+          - event
+          - tutorial_id
+          - message
+          - created_at
+        properties:
+          type:
+            type: string
+            enum:
+              - workflow
+              - asset
+          event:
+            type: string
+            enum:
+              - submitted
+              - approved
+              - published
+              - unpublished
+              - transcode_ready
+              - transcode_failed
+          tutorial_id:
+            oneOf:
+              - $ref: '#/components/schemas/ObjectId'
+              - type: 'null'
+            description: The tutorial concerned; `null` for video events.
+          message:
+            type: string
+            description: A sentence to show as it is, in English.
+          created_at:
+            type: string
+            format: date-time
+            description: When tutorial-svc created the notification, in UTC with an offset.
+      examples:
+        - name: submitted
+          payload:
+            type: workflow
+            event: submitted
+            tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
+            message: '"ESP32 temperature logger" has been submitted for review.'
+            created_at: '2026-12-16T14:02:11.482913+00:00'
+        - name: videoReady
+          payload:
+            type: asset
+            event: transcode_ready
+            tutorial_id: null
+            message: Your video has finished processing and is ready to use.
+            created_at: '2026-12-16T14:05:40.117201+00:00'
+    MqttValue:
+      name: mqttValue
+      title: Live MQTT value
+      payload:
+        type: object
+        required:
+          - broker_id
+          - topic
+          - value
+          - ts
+        properties:
+          broker_id:
+            $ref: '#/components/schemas/ObjectId'
+          topic:
+            type: string
+          value:
+            type: string
+            description: The MQTT payload as text (UTF-8, invalid bytes replaced). JSON values arrive as a JSON string to parse.
+          ts:
+            type: string
+            format: date-time
+            description: When mqtt-svc received it, in UTC with an offset.
+      examples:
+        - name: temperature
+          payload:
+            broker_id: 675fc2002b3e4d5f6a7b8f01
+            topic: lab/bench1/temperature
+            value: '23.6'
+            ts: '2026-12-16T14:07:03.551208+00:00'
+    MqttCachedValue:
+      name: mqttCachedValue
+      title: Latest cached MQTT value
+      summary: The first message on `/ws/mqtt`, when a value from the last hour is cached.
+      payload:
+        type: object
+        required:
+          - broker_id
+          - topic
+          - value
+          - ts
+          - cached
+        properties:
+          broker_id:
+            type: string
+            description: The broker ID from the query string, as given.
+          topic:
+            type: string
+          value:
+            type: string
+          ts:
+            type: 'null'
+            description: Not kept with the cached value.
+          cached:
+            type: boolean
+            const: true
+      examples:
+        - name: cached
+          payload:
+            broker_id: 675fc2002b3e4d5f6a7b8f01
+            topic: lab/bench1/temperature
+            value: '23.5'
+            ts: null
+            cached: true
+    AssetProgress:
+      name: assetProgress
+      title: Transcoding progress
+      payload:
+        type: object
+        required:
+          - status
+          - progress
+        properties:
+          status:
+            type: string
+            enum:
+              - processing
+              - ready
+              - failed
+              - n_a
+            description: '`n_a` (no transcoding needed) appears only as the single event of a finished stream.'
+          progress:
+            type:
+              - integer
+              - 'null'
+            minimum: 0
+            maximum: 100
+            description: Per cent done; `null` once failed.
+          error:
+            type: string
+            description: FFmpeg's error text, with `failed` only.
+      examples:
+        - name: processing
+          payload:
+            status: processing
+            progress: 42
+        - name: ready
+          payload:
+            status: ready
+            progress: 100
+    ExternalMqttPayload:
+      name: externalMqttPayload
+      title: A device's MQTT message
+      contentType: text/plain
+      payload:
+        type: string
+        description: Whatever the device publishes; TechLearn treats it as text.
+      examples:
+        - name: number
+          payload: '23.6'

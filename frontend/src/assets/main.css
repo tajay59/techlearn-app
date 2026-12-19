@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* ── Design tokens ─────────────────────────────────────────────────────────── */
+:root {
+  /* Brand — overrideable by admin theme page at runtime */
+  --brand-primary:   #1f8a5b;
+  --brand-radius:    6px;
+  --brand-font:      'Geist', system-ui, sans-serif;
+
+  /* Mainline palette */
+  --b-surface:   #f8f9fb;
+  --b-surface-2: #eef0f4;
+  --b-card:      #ffffff;
+  --b-ink:       #0e1116;
+  --b-ink-2:     #2b323d;
+  --b-muted:     #5b6573;
+  --b-faint:     #9aa1ac;
+  --b-border:    #e4e7ed;
+  --b-border-2:  #d3d7df;
+
+  --font-display: 'Inter Tight', var(--brand-font);
+  --font-sans:    var(--brand-font);
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+
+  /* Legacy aliases kept for other pages that still use them */
+  --brand-secondary:  #34a853;
+  --brand-accent:     #fbbc04;
+  --background:       var(--b-surface);
+  --surface:          var(--b-surface);
+  --text-primary:     var(--b-ink);
+  --text-secondary:   var(--b-muted);
+  --font-family:      var(--font-sans);
+  --border-radius:    var(--brand-radius);
+  --hero-bg:          #1a1a2e;
+  --code-theme:       'tomorrow';
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--b-surface);
+  color: var(--b-ink);
+}
+
+/* ── Tutorial canvas theme fonts ───────────────────────────────────────────── */
+/* Applied when --tutorial-heading-font / --tutorial-body-font are set on the  */
+/* .tutorial-canvas wrapper. Inline block styles (fontFamily explicit) win via  */
+/* specificity. Inherit blocks cascade through.                                 */
+.tutorial-canvas {
+  font-family: var(--tutorial-body-font, inherit);
+}
+.tutorial-canvas h1,
+.tutorial-canvas h2,
+.tutorial-canvas h3,
+.tutorial-canvas h4,
+.tutorial-canvas h5,
+.tutorial-canvas h6 {
+  font-family: var(--tutorial-heading-font, inherit);
+}
+
+/* ── Utility classes used across multiple pages ────────────────────────────── */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--b-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+.display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-feature-settings: "ss01", "cv11";
+}
+

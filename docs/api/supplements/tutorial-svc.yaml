@@ -1,0 +1,809 @@
+# Supplement for docs/api/tutorial-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Tutorial Service API
+description: |
+  Tutorials and their metadata, page trees and versions, the editing lock, the
+  review and publishing workflow, tracks, learners' progress and in-app
+  notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
+  `/api/v1/notifications` and `/api/v1/tracks`. It also serves both WebSockets,
+  `/ws/notifications` and `/ws/mqtt`, described in
+  [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
+  by Kong.
+
+  **Who may edit a tutorial** (`utils/access.py`): its author if their role is
+  `author`, and any editor or admin. That rule covers the draft page tree, saving,
+  versions, restoring and the lock.
+
+  Tutorial, version and notification IDs that aren't valid ObjectIds answer 404.
+  Progress and track IDs that aren't answer 500 (finding API-6).
+
+operations:
+  # ── Tutorials ────────────────────────────────────────────────────────────
+  GET /api/v1/tutorials:
+    summary: List tutorials (admin view)
+    description: |
+      The first 200 tutorials in storage order, with their workflow, optionally of
+      one status. No paging or sorting (finding API-8).
+    roles: [editor, admin]
+    parameters:
+      status:
+        description: 'Only tutorials in this status: `draft`, `in_review`, `approved`, `published`, `archived`.'
+
+  POST /api/v1/tutorials:
+    summary: Create a tutorial
+    description: |
+      Creates a draft owned by the caller, with a slug made from the title, and
+      publishes `tutorial.saved`. `category` must be an existing track's name.
+    roles: [author, editor, admin]
+
+  GET /api/v1/tutorials/public/stats:
+    summary: Figures for the home page
+    description: |
+      Published tutorials, their distinct authors, learners active in the last 7
+      days and reading hours in the last 30. Cached for 5 minutes. 503 when the
+      database is busy.
+    roles: [anyone]
+    errors: [503]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PublicStats'}
+
+  GET /api/v1/tutorials/categories:
+    summary: Categories of published tutorials, with counts
+    description: Cached for 5 minutes, cleared on publish, unpublish and archive.
+    roles: [anyone]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/CategoryCount'}
+
+  GET /api/v1/tutorials/published:
+    summary: Published tutorials, newest first
+    description: |
+      Paged. Cached for 60 seconds per combination of filters and page. A cached
+      answer writes times as `2026-12-16 04:01:28` and a fresh one as
+      `2026-12-16T04:01:28` (finding API-2).
+    roles: [anyone]
+    parameters:
+      category: {description: Exact category name.}
+      tags: {description: 'Comma-separated; a tutorial matches if it has any of them.'}
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PublishedPage'}
+
+  GET /api/v1/tutorials/admin/analytics:
+    summary: Reading analytics
+    description: |
+      Per-tutorial rows (the 50 with most readers, over all time), totals, key
+      figures for the last `days` days, and learners per day.
+    roles: [editor, admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Analytics'}
+
+  GET /api/v1/tutorials/by-slug/{slug}:
+    summary: A published tutorial's details, by slug
+    description: |
+      For readers. Only published tutorials; others answer 404. Leaves out
+      `search_text` and `workflow`. The content is at `.../page-tree`.
+    roles: [anyone]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PublicTutorial'}
+
+  GET /api/v1/tutorials/{tutorial_id}:
+    summary: A tutorial's details (author view)
+    roles: [signed-in]
+    access: The tutorial's author (whatever their role), or an editor or admin.
+    errors: [403, 404]
+
+  PUT /api/v1/tutorials/{tutorial_id}:
+    summary: Change a tutorial's details
+    description: |
+      Title, subtitle, description, slug, category, tags, metadata. Only the
+      fields sent change; `null` clears one, except the title and the slug, and
+      `metadata` is merged. The author can change them while the tutorial is a
+      draft; editors and admins can in every status, and on a published tutorial
+      readers see it at once. The slug is fixed from the first publication on.
+      409 when the slug is taken or fixed, or the status changed meanwhile.
+    roles: [signed-in]
+    access: The tutorial's author (whatever their role) while it is a draft, or an editor or admin.
+    errors: [403, 404, 409]
+
+  DELETE /api/v1/tutorials/{tutorial_id}:
+    summary: Delete a tutorial
+    description: |
+      Deletes the tutorial document only, in any status (DATA-8; the Data Schema's
+      decision D-5 allows it only for archived tutorials, with everything linked).
+    roles: [admin]
+    errors: [404]
+
+  PATCH /api/v1/tutorials/{tutorial_id}/theme:
+    summary: Set a tutorial's fonts
+    description: |
+      Follows the rule for the details: the author while the tutorial is a draft,
+      editors and admins in every status. 409 when the status changed meanwhile.
+    roles: [signed-in]
+    access: The tutorial's author (whatever their role) while it is a draft, or an editor or admin.
+    errors: [403, 404, 409]
+
+  # ── Page tree ────────────────────────────────────────────────────────────
+  GET /api/v1/tutorials/by-slug/{slug}/page-tree:
+    summary: A published tutorial's content
+    description: |
+      The page tree of the published version (ADR-0009): exactly what was
+      approved, or what an editor pushed live. Not the latest draft.
+    roles: [anyone]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PageTreeIn'}
+
+  GET /api/v1/tutorials/{tutorial_id}/page-tree:
+    summary: The latest saved draft
+    description: |
+      The page tree of the newest version, or an empty tree if none is saved. An
+      author can't read it while someone else holds the lock (423); editors and
+      admins can.
+    roles: [signed-in]
+    access: Whoever may edit the tutorial.
+    errors: [403, 404, 423]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/PageTreeIn'}
+
+  PUT /api/v1/tutorials/{tutorial_id}/page-tree:
+    summary: Save the page tree as a new version
+    description: |
+      Needs the editing lock. Validated against the block types the server knows
+      (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
+      address, property name, element name or block ID. Two extra fields in the
+      body set the version: `_save_type` (`manual` or `autosave`, default
+      `autosave`; the builder sends `manual`) and `_label`. Saving is allowed in
+      every status and never changes the versions pinned for review or
+      publishing. Publishes `tutorial.saved`.
+    roles: [signed-in]
+    access: Whoever may edit the tutorial, holding its lock.
+    errors: [403, 404, 423]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/SaveResult'}
+
+  # ── Versions ─────────────────────────────────────────────────────────────
+  GET /api/v1/tutorials/{tutorial_id}/versions:
+    summary: The 50 newest versions
+    description: Without their page trees. No paging (finding API-8).
+    roles: [signed-in]
+    access: Whoever may edit the tutorial.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/VersionSummary'}
+
+  GET /api/v1/tutorials/{tutorial_id}/versions/compare:
+    summary: Compare two versions block by block
+    roles: [signed-in]
+    access: Whoever may edit the tutorial.
+    errors: [403, 404]
+    parameters:
+      v1: {description: The older version's ID.}
+      v2: {description: The newer version's ID.}
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/VersionCompare'}
+
+  GET /api/v1/tutorials/{tutorial_id}/versions/{version_id}:
+    summary: One version, with its page tree
+    roles: [signed-in]
+    access: Whoever may edit the tutorial.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Version'}
+
+  POST /api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore:
+    summary: Restore a version
+    description: |
+      Saves a copy of that version's page tree as a new `manual` version labelled
+      "Restored from vN". Needs the editing lock. Publishes nothing. 422 when the
+      old version holds an unsafe address, property name, element name or block ID.
+    roles: [signed-in]
+    access: Whoever may edit the tutorial, holding its lock.
+    errors: [403, 404, 423]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/RestoreResult'}
+
+  # ── Workflow ─────────────────────────────────────────────────────────────
+  POST /api/v1/tutorials/{tutorial_id}/submit:
+    summary: Submit for review
+    description: |
+      `draft` → `in_review`. Pins the newest saved version for review and
+      publishes `tutorial.submitted`. A tutorial in the wrong status, or with no
+      saved version, answers 422 (finding API-29); one changed by someone else
+      meanwhile, 409.
+    roles: [author]
+    access: Only the tutorial's author, and only with the `author` role (DATA-20).
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/request-changes:
+    summary: Send back to the author
+    description: |
+      `in_review` → `draft`. Clears the pinned versions. Publishes nothing, so the
+      author isn't told (PRD NTF-4).
+    roles: [editor, admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/approve:
+    summary: Approve
+    description: |
+      `in_review` → `approved`. The version under review becomes the approved
+      version. Publishes `tutorial.approved`. An editor may approve their own
+      tutorial.
+    roles: [editor, admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/publish:
+    summary: Publish
+    description: |
+      `approved` → `published`. Readers get the approved version, not later saves.
+      Clears the published-list caches and publishes `tutorial.published`.
+    roles: [admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/unpublish:
+    summary: Unpublish
+    description: |
+      `published` → `draft`. Clears the pinned versions and the caches, and
+      publishes `tutorial.unpublished`.
+    roles: [admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/push-live:
+    summary: Publish a newer version without a new review
+    description: |
+      Only for a published tutorial (else 422, finding API-29). Readers get the named version, the
+      one the editor previewed (PRD PUB-5). Publishes `tutorial.published`.
+    roles: [editor, admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/archive:
+    summary: Archive
+    description: |
+      Any status → `archived`. Publishes nothing, so the author isn't told.
+    roles: [admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  # ── Editing lock ─────────────────────────────────────────────────────────
+  GET /api/v1/tutorials/{tutorial_id}/lock:
+    summary: Who holds the editing lock
+    description: Any signed-in user may ask, about any tutorial.
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/LockStatus'}
+
+  POST /api/v1/tutorials/{tutorial_id}/lock/acquire:
+    summary: Take the editing lock
+    description: |
+      One editor at a time. The lock lasts 10 minutes unless renewed by the
+      heartbeat (the builder sends one every 5 minutes). If someone holds it, 423
+      names them. The builder releases and retakes a lock it already holds.
+    roles: [signed-in]
+    access: Whoever may edit the tutorial.
+    errors: [403, 404, 423]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/LockAcquired'}
+
+  PUT /api/v1/tutorials/{tutorial_id}/lock/heartbeat:
+    summary: Keep the editing lock
+    description: Renews the lock for 10 minutes. 404 if it expired, 403 if someone else holds it.
+    roles: [signed-in]
+    access: The lock's holder.
+    errors: [403, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/LockExtended'}
+
+  DELETE /api/v1/tutorials/{tutorial_id}/lock/release:
+    summary: Release the editing lock
+    description: 204 also when there is no lock.
+    roles: [signed-in]
+    access: The lock's holder.
+    errors: [403]
+
+  DELETE /api/v1/tutorials/admin/locks/{tutorial_id}:
+    summary: Force-release a lock
+    description: Unrecorded (DATA-11; the audit log of decision D-3 will record it).
+    roles: [admin]
+
+  GET /api/v1/tutorials/admin/locks:
+    summary: All editing locks held now
+    roles: [admin]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/LockEntry'}
+
+  # ── Progress ─────────────────────────────────────────────────────────────
+  GET /api/v1/progress:
+    summary: The caller's progress in every tutorial
+    description: Up to 200 records, in storage order.
+    roles: [signed-in]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/Progress'}
+
+  GET /api/v1/progress/resume:
+    summary: Where to resume reading
+    description: |
+      The most recently read tutorial that isn't completed. `null` (with 200) when
+      there is none; the code's docstring says 204, but it isn't (finding API-10).
+    roles: [signed-in]
+    responses:
+      "200":
+        schema:
+          oneOf:
+            - {$ref: '#/components/schemas/Resume'}
+            - {type: 'null'}
+
+  GET /api/v1/progress/{tutorial_id}:
+    summary: The caller's progress in one tutorial
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Progress'}
+
+  PUT /api/v1/progress/{tutorial_id}:
+    summary: Record reading progress
+    description: |
+      Creates the record if needed. 100 % marks the tutorial completed; a lower
+      value later marks it not completed again. `time_spent_seconds` replaces the
+      stored value. Any tutorial ID is accepted, published or not (DATA-17).
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Updated'}
+
+  POST /api/v1/progress/{tutorial_id}/quiz:
+    summary: Record a quiz result
+    description: |
+      The browser marks the quiz and sends the score; the server stores it as sent
+      (DATA-17). Each attempt replaces the last and adds one to `attempts`.
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/QuizRecorded'}
+
+  GET /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
+    summary: Flashcards known and still being learned
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/FlashcardProgress'}
+
+  POST /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
+    summary: Mark a flashcard known or still being learned
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Recorded'}
+
+  GET /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
+    summary: Steps ticked in a procedure block
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/ProcedureProgress'}
+
+  POST /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
+    summary: Tick or untick a procedure step
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Recorded'}
+
+  # ── Notifications ────────────────────────────────────────────────────────
+  GET /api/v1/notifications:
+    summary: The caller's 50 newest notifications
+    roles: [signed-in]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+
+  PUT /api/v1/notifications/{notification_id}/read:
+    summary: Mark a notification read
+    description: |
+      `{"ok": true}` also when the notification isn't the caller's. A malformed ID
+      is a 404, which is what the SPA gets for notifications that arrived over the
+      WebSocket, since those carry no ID (finding API-25).
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  PUT /api/v1/notifications/read-all:
+    summary: Mark all the caller's notifications read
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Ok'}
+
+  GET /api/v1/notifications/admin/audit:
+    summary: Workflow history (from everyone's notifications)
+    description: |
+      The newest stored notifications of all users, optionally of one event. Not
+      an audit log: no actor, one record per recipient, and only some events
+      (DATA-11; decision D-3 adds `audit_log`).
+    roles: [admin]
+    parameters:
+      limit: {description: 'At most 500.'}
+      event:
+        description: 'Only this event: `submitted`, `approved`, `published`, `unpublished`, `transcode_ready`, `transcode_failed`.'
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+
+  POST /api/v1/notifications/ws-ticket:
+    summary: Get a ticket for the notifications WebSocket
+    description: |
+      A single-use ticket, valid for 30 seconds, to open
+      `/ws/notifications?ticket=...` (browsers can't send headers on a WebSocket,
+      and a token in the URL would be logged).
+    roles: [signed-in]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WsTicket'}
+
+  # ── Tracks ───────────────────────────────────────────────────────────────
+  GET /api/v1/tracks:
+    summary: Learning tracks, in display order
+    description: |
+      Each with the number of published tutorials whose category equals the
+      track's name, ignoring case (DATA-5). Cached for 5 minutes. 503 when the
+      database is busy.
+    roles: [anyone]
+    errors: [503]
+
+  POST /api/v1/tracks:
+    summary: Create a track
+    roles: [editor, admin]
+    errors: [409]
+
+  PUT /api/v1/tracks/{track_id}:
+    summary: Change a track
+    description: |
+      `tutorial_count` is missing from the answer when counting takes too long.
+    roles: [editor, admin]
+    errors: [404]
+
+  DELETE /api/v1/tracks/{track_id}:
+    summary: Delete a track
+    description: A default track comes back at the next restart (DATA-15).
+    roles: [admin]
+    errors: [404]
+
+  GET /api/v1/health:
+    summary: Health of tutorial-svc (the public health check)
+    description: |
+      The only health check Kong routes: `GET /api/v1/health` from outside always
+      reaches tutorial-svc. It checks MongoDB and both Redis instances, so it
+      covers the core path for the external uptime check (TRD OPS-1).
+    roles: [anyone]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or a Redis instance is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  PublicStats:
+    type: object
+    required: [tutorial_count, active_learners, reading_hours, author_count]
+    properties:
+      tutorial_count: {type: integer}
+      active_learners: {type: integer, description: Signed-in learners active in the last 7 days.}
+      reading_hours: {type: integer, description: Hours read in the last 30 days.}
+      author_count: {type: integer}
+  CategoryCount:
+    type: object
+    required: [category, count]
+    properties:
+      category: {type: string}
+      count: {type: integer}
+  PageMeta:
+    type: object
+    required: [total, page, per_page, pages]
+    properties:
+      total: {type: integer}
+      page: {type: integer}
+      per_page: {type: integer}
+      pages: {type: integer, description: At least 1.}
+  PublishedPage:
+    type: object
+    required: [data, meta]
+    properties:
+      data:
+        type: array
+        items: {$ref: '#/components/schemas/TutorialListItem'}
+      meta: {$ref: '#/components/schemas/PageMeta'}
+  TutorialListItem:
+    description: |
+      A tutorial as in `TutorialResponse`, without `workflow`, `search_text`,
+      `blocks` and `interactivity_rules`, with `author_name`.
+    allOf:
+      - {$ref: '#/components/schemas/TutorialResponse'}
+  PublicTutorial:
+    description: |
+      A published tutorial as stored, without `search_text` and `workflow`. Same
+      fields as `TutorialResponse` (no `author_name`), plus any stored extras such
+      as `interactivity_rules` and `current_version_id`.
+    allOf:
+      - {$ref: '#/components/schemas/TutorialResponse'}
+  Analytics:
+    type: object
+    required: [tutorials, totals, kpis, daily_series]
+    properties:
+      tutorials:
+        type: array
+        items:
+          type: object
+          properties:
+            tutorial_id: {type: [string, 'null']}
+            code: {type: string, description: 'Rank label, TUT-001 upwards.'}
+            title: {type: string}
+            slug: {type: [string, 'null']}
+            status: {type: [string, 'null']}
+            track: {type: [string, 'null'], description: The category in capitals.}
+            readers: {type: integer}
+            avg_read_pct: {type: number}
+            completed_count: {type: integer}
+            total_time_secs: {type: integer}
+            last_activity: {type: [string, 'null'], format: date-time}
+      totals:
+        type: object
+        properties:
+          unique_readers: {type: integer}
+          completed: {type: integer}
+      kpis:
+        type: object
+        properties:
+          active_learners: {type: integer}
+          avg_read_pct: {type: number}
+          completion_rate: {type: number, description: Per cent.}
+          total_hours: {type: number}
+      daily_series:
+        type: array
+        items:
+          type: object
+          properties:
+            date: {type: string, format: date}
+            learners: {type: integer}
+  SaveResult:
+    type: object
+    required: [saved, version_number, version_id]
+    properties:
+      saved: {type: boolean, const: true}
+      version_number: {type: integer}
+      version_id: {type: string}
+  VersionSummary:
+    type: object
+    required: [id, tutorial_id, version_number, created_at, created_by, type]
+    properties:
+      id: {type: string}
+      tutorial_id: {type: string}
+      version_number: {type: integer}
+      created_at: {type: string, format: date-time}
+      created_by: {type: string, description: User ID.}
+      label: {type: [string, 'null']}
+      type: {type: string, enum: [manual, autosave]}
+      diff_summary: {type: string}
+  Version:
+    allOf:
+      - {$ref: '#/components/schemas/VersionSummary'}
+      - type: object
+        required: [page_tree]
+        properties:
+          page_tree: {$ref: '#/components/schemas/PageTreeIn'}
+  VersionCompare:
+    type: object
+    required: [from_version, to_version, changes, stats]
+    properties:
+      from_version: {$ref: '#/components/schemas/VersionRef'}
+      to_version: {$ref: '#/components/schemas/VersionRef'}
+      changes:
+        type: array
+        items:
+          type: object
+          required: [op, block_id, type, summary]
+          properties:
+            op: {type: string, enum: [add, remove, modify]}
+            block_id: {type: string}
+            type: {type: string, description: Block type.}
+            summary: {type: string}
+      stats:
+        type: object
+        properties:
+          added: {type: integer}
+          removed: {type: integer}
+          modified: {type: integer}
+  VersionRef:
+    type: object
+    properties:
+      id: {type: string}
+      version_number: {type: integer}
+      type: {type: string}
+      label: {type: [string, 'null']}
+      created_at: {type: string, format: date-time}
+  RestoreResult:
+    type: object
+    required: [restored, new_version_number, version_id]
+    properties:
+      restored: {type: boolean, const: true}
+      new_version_number: {type: integer}
+      version_id: {type: string}
+  WorkflowState:
+    type: object
+    required: [status]
+    properties:
+      status: {type: string, enum: [draft, in_review, approved, published, archived]}
+      review_version_id: {type: [string, 'null']}
+      approved_version_id: {type: [string, 'null']}
+      published_version_id: {type: [string, 'null']}
+  LockStatus:
+    type: object
+    required: [locked]
+    properties:
+      locked: {type: boolean}
+      locked_by: {type: string, description: Display name. Only when locked.}
+      since: {type: string, format: date-time, description: Only when locked.}
+  LockAcquired:
+    type: object
+    properties:
+      locked: {type: boolean, const: true}
+  LockExtended:
+    type: object
+    properties:
+      extended: {type: boolean, const: true}
+  LockEntry:
+    type: object
+    properties:
+      tutorial_id: {type: string}
+      locked_by_id: {type: string}
+      locked_by_name: {type: string}
+      since: {type: string, format: date-time}
+  Progress:
+    type: object
+    required: [id, user_id, tutorial_id]
+    properties:
+      id: {type: string}
+      user_id: {type: string}
+      tutorial_id: {type: string}
+      read_percentage: {type: number}
+      last_block_id: {type: [string, 'null']}
+      time_spent_seconds: {type: integer}
+      completed: {type: boolean}
+      completed_at: {type: [string, 'null'], format: date-time}
+      started_at: {type: string, format: date-time}
+      last_accessed: {type: string, format: date-time}
+      quiz_results:
+        type: array
+        items:
+          type: object
+          properties:
+            quiz_block_id: {type: string}
+            score: {type: integer}
+            max_score: {type: integer}
+            passed: {type: boolean}
+            attempts: {type: integer}
+            last_attempt: {type: string, format: date-time}
+      flashcard_results:
+        type: array
+        items:
+          type: object
+          properties:
+            block_id: {type: string}
+            known: {type: array, items: {type: string}}
+            learning: {type: array, items: {type: string}}
+            updated_at: {type: string, format: date-time}
+      procedure_results:
+        type: array
+        items:
+          type: object
+          properties:
+            block_id: {type: string}
+            checked: {type: array, items: {type: string}}
+            updated_at: {type: string, format: date-time}
+  Resume:
+    type: object
+    properties:
+      tutorial_id: {type: [string, 'null']}
+      slug: {type: [string, 'null']}
+      title: {type: [string, 'null']}
+      category: {type: [string, 'null']}
+      read_percentage: {type: number}
+      last_block_id: {type: [string, 'null']}
+      last_accessed: {type: [string, 'null'], format: date-time}
+  Updated:
+    type: object
+    properties:
+      updated: {type: boolean}
+  Recorded:
+    type: object
+    properties:
+      recorded: {type: boolean, const: true}
+  QuizRecorded:
+    type: object
+    properties:
+      recorded: {type: boolean, const: true}
+      passed: {type: boolean}
+  FlashcardProgress:
+    type: object
+    properties:
+      known: {type: array, items: {type: string}, description: Card IDs.}
+      learning: {type: array, items: {type: string}, description: Card IDs.}
+  ProcedureProgress:
+    type: object
+    properties:
+      checked: {type: array, items: {type: string}, description: Step IDs.}
+  Notification:
+    type: object
+    required: [id, user_id, message, read, created_at]
+    properties:
+      id: {type: string}
+      user_id: {type: string}
+      message: {type: string}
+      event:
+        type: [string, 'null']
+        enum: [submitted, approved, published, unpublished, transcode_ready, transcode_failed, null]
+      tutorial_id: {type: [string, 'null']}
+      read: {type: boolean}
+      created_at: {type: string, format: date-time}
+  Ok:
+    type: object
+    properties:
+      ok: {type: boolean, const: true}
+  WsTicket:
+    type: object
+    required: [ticket, expires_in]
+    properties:
+      ticket: {type: string}
+      expires_in: {type: integer, description: Seconds (30).}

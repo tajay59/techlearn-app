@@ -1,0 +1,36 @@
+FROM python:3.15-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ffmpeg libmagic1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Dependencies come from uv.lock, installed by a pinned uv (ADR-0022).
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-cache
+
+COPY . .
+
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
+# Starts as root only to hand the upload volumes to the app user, then drops
+# to it (docker-entrypoint.sh, TAD RISK-21). Celery worker and beat use this
+# image too.
+RUN chmod 0755 /app/docker-entrypoint.sh
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+
+
+# Container health = the service's own /api/v1/health (503 when Mongo/Redis are down).
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health' % os.environ.get('SERVICE_PORT', '8004'), timeout=4)"]
+
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${SERVICE_PORT:-8004} --workers ${UVICORN_WORKERS:-2}"]

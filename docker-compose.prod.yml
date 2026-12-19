@@ -1,0 +1,107 @@
+# ---------------------------------------------------------------------------
+# TechLearn — production overrides (tutorials.yanacreations.com)
+#
+# Layer on top of docker-compose.yml to run the images GitHub Actions
+# published to GHCR instead of building from source:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build --wait
+#
+# IMAGE_REGISTRY and TECHLEARN_TAG come from .env. In production pin
+# TECHLEARN_TAG to an immutable sha-<commit> tag; rolling back is changing
+# it to an earlier one and running the two commands again.
+#
+# CI uses this same file with `build` to test exactly what ships.
+# Needs Docker Compose >= 2.24 (for the !reset tag).
+# ---------------------------------------------------------------------------
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+
+  nginx:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY in .env}/techlearn-frontend:${TECHLEARN_TAG:?set TECHLEARN_TAG in .env}
+    build:
+      context: ./frontend
+      additional_contexts:
+        nginx: ./nginx
+    # SPA and nginx.conf are baked into the image; no host mounts.
+    volumes: !reset []
+    logging: *default-logging
+
+  kong:
+    # 8000 is published in dev for the Vite proxy only; nginx reaches Kong
+    # over the internal network.
+    ports: !reset []
+    logging: *default-logging
+
+  auth-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-auth-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  user-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-user-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  tutorial-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-tutorial-svc:${TECHLEARN_TAG}
+    # Dev bind-mounts the source tree for live edits; production runs the image as built.
+    volumes: !reset []
+    logging: *default-logging
+
+  asset-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-asset-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  asset-celery-worker:
+    image: ${IMAGE_REGISTRY}/techlearn-asset-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  asset-celery-beat:
+    image: ${IMAGE_REGISTRY}/techlearn-asset-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  settings-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-settings-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  search-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-search-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  mqtt-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-mqtt-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  shop-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-shop-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  notif-svc:
+    image: ${IMAGE_REGISTRY}/techlearn-notif-svc:${TECHLEARN_TAG}
+    logging: *default-logging
+
+  # Datastores: never publish to the host in production (Redis has no password).
+  mongodb:
+    ports: !reset []
+    logging: *default-logging
+
+  redis:
+    ports: !reset []
+    logging: *default-logging
+
+  redis-cache:
+    logging: *default-logging
+
+  zookeeper:
+    logging: *default-logging
+
+  kafka:
+    logging: *default-logging
+
+  mosquitto:
+    logging: *default-logging

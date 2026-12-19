@@ -1,0 +1,263 @@
+# Test cases: authoring in the builder
+
+Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [blocks.md](blocks.md). The format, the seed and the meaning of *Run* and *Today* are in the [test plan](../README.md#4-the-case-catalogue). Checked against `main` at `c6ca915`.
+
+## BLD-1 Create a tutorial
+
+### TC-BLD-01 Create a tutorial from the Dashboard
+
+*Proves* BLD-1 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. As the seed author, open `/dashboard` and choose New tutorial.
+2. Enter a title, a track and a description; create.
+
+**Expected:** The builder opens at `/builder/<id>` with the new tutorial loaded, status draft, and the author holding its editing lock. The Dashboard lists it afterwards with its title and status. Its web address is made from the title.
+
+### TC-BLD-02 Create a tutorial from the other "New tutorial" links
+
+*Proves* BLD-1 · *Run* auto, J-4 · *As* author, admin · *Today* pass since PR #60
+
+1. As the seed author, choose New tutorial on the home page (or Learn; as an admin, Admin › Tutorials). Enter a title and description; create.
+2. Add a block and choose Save. Reload the page.
+
+**Expected:** The builder loads the new tutorial with its lock, and the block is still there after the reload.
+
+### TC-BLD-03 Set difficulty, tags and the web address
+
+*Proves* BLD-1 · *Run* auto, J-4 · *As* author · *Today* pass since PR #60
+
+1. As the seed author, open a draft in the builder and set its difficulty, two tags and its web address; change its title, track and description.
+2. Open it as a reader after publishing.
+
+**Expected:** Each field can be set and changed, and the reader sees them: the difficulty and tags on cards and in search filters, the new address working.
+
+### TC-BLD-04 Two tutorials with the same title
+
+*Proves* BLD-1 · *Run* auto, API tests · *As* author · *Today* pass
+
+1. Create two tutorials with the same title.
+
+**Expected:** Both are created, with different web addresses; each address opens its own tutorial once published.
+
+## BLD-2 Blocks on a page grid
+
+### TC-BLD-05 Drag a block onto the page
+
+*Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. In the builder, drag a paragraph from the palette onto an empty part of the page grid, and another below it.
+
+**Expected:** Each block appears where it was dropped, at its default size, and is selected with its settings drawer open.
+
+### TC-BLD-06 Resize and move blocks
+
+*Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. Resize the first paragraph to half the width (6 of 12 columns) and place an image beside it.
+2. Move the second paragraph above the first. Save, then preview.
+
+**Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
+
+### TC-BLD-07 Remove and hide blocks
+
+*Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. Delete one block. Hide another (switch off its visibility). Save and preview.
+
+**Expected:** The deleted block is gone. The hidden block stays in the builder, marked hidden, and isn't shown in the preview or to readers.
+
+## BLD-3 Settings without code
+
+### TC-BLD-08 Every block is set up through its settings panel
+
+*Proves* BLD-3 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. For each block type in the palette, add it and change its main settings in the drawer's Component tab (the per-block steps are in [blocks.md](blocks.md)).
+
+**Expected:** Every setting is a form control (text field, list, switch, colour picker, file picker); no setting asks for code except the HTML embed's and code block's own content. Each change shows on the page at once.
+
+## BLD-4 Block styles
+
+### TC-BLD-09 Style a block
+
+*Proves* BLD-4 · *Run* auto, J-10 · *As* author · *Today* pass
+
+1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. In the Component tab, set the text colour and font.
+2. Save, preview, and view it as a reader after publishing.
+
+**Expected:** The block shows each change in the builder, the preview and the reader page alike. Other blocks are unchanged.
+
+### TC-BLD-10 The site theme is the default
+
+*Proves* BLD-4, ADM-2 · *Run* auto, J-10 · *As* author, admin · *Today* pass
+
+1. Add a block and change nothing in its style.
+2. As an admin, change the brand colour in Admin › Theme.
+3. Reload the tutorial.
+4. Clear the overrides set in TC-BLD-09.
+
+**Expected:** The unstyled block follows the theme and shows the new brand colour after step 3. A block with its own colour keeps it. After step 4 the block follows the theme again.
+
+## BLD-5 A tutorial's own theme
+
+### TC-BLD-11 Give one tutorial its own fonts
+
+*Proves* BLD-5 · *Run* auto, J-10 · *As* author · *Today* pass, with PUB-4 gap
+
+1. In the builder, open Fonts and choose a heading and body font pairing.
+2. Open another tutorial as a reader.
+
+**Expected:** The tutorial's headings and text use the chosen fonts in the builder, the preview and the reader page; other tutorials keep the site's fonts. On a published tutorial the change reaches readers at once, without review (TC-PUB-11).
+
+## BLD-6 Undo and redo
+
+### TC-BLD-12 Undo and redo with buttons and keys
+
+*Proves* BLD-6 · *Run* auto, J-9 · *As* author · *Today* pass
+
+1. Add a block, move it, and change its text.
+2. Choose Undo three times, then Redo twice.
+3. Repeat with `Ctrl`+`Z`, `Ctrl`+`Shift`+`Z` and `Ctrl`+`Y` (`⌘` on a Mac), with the focus on the page grid.
+4. Type in a text field and press `Ctrl`+`Z`.
+
+**Expected:** Each Undo reverses one change in turn and each Redo reapplies it. In step 4 the shortcut undoes the typing in the field only, not a builder change. Up to 50 steps can be undone.
+
+## BLD-7 Saving and recovery
+
+### TC-BLD-13 Save makes a new version
+
+*Proves* BLD-7, BLD-8 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. Change a block and choose Save. Reload the page.
+
+**Expected:** "Saving…" then "Saved"; a new version appears at the top of Versions; the change is there after the reload.
+
+### TC-BLD-14 Name a version when saving
+
+*Proves* BLD-7 · *Run* auto, J-8 · *As* author · *Today* fail (TPF-2)
+
+1. Save with a name such as "Before restructuring".
+2. Open Versions.
+
+**Expected:** The version shows its name. Named versions are kept for good (Data Schema D-1). Today Save never sends a name and nothing else can set one (TPF-2).
+
+### TC-BLD-15 Unsaved changes are visible
+
+*Proves* BLD-7 · *Run* auto, J-9 · *As* author · *Today* fail (FLOW-9)
+
+1. Save, then change a block.
+2. Try to leave the builder.
+
+**Expected:** After step 1 the indicator says "Unsaved changes". Step 2 warns that there are unsaved changes kept only on this device. Today the indicator shows nothing and there is no warning (FLOW-9; decided by APD F-7).
+
+### TC-BLD-16 A failed save is reported
+
+*Proves* BLD-7 · *Run* auto, J-9 · *As* author · *Today* fail (FLOW-9)
+
+1. Change a block, take the browser offline, and choose Save.
+
+**Expected:** An error says the save failed and the changes are still on this device; going back online and saving works. Today nothing is shown (FLOW-9, FLOW-15).
+
+### TC-BLD-17 Get unsaved work back after a crash
+
+*Proves* BLD-7 · *Run* auto, J-9 · *As* author · *Today* pass
+
+1. Change a block and don't save. Close the tab (in the test, close the page without unload handlers).
+2. Open the same tutorial in the builder in the same browser. Choose Recover.
+3. Repeat, choosing Discard.
+
+**Expected:** Step 2 shows "Unsaved local changes found" with when they were made; Recover brings back the change, marked unsaved; Save sends it to the server. Discard loads the last saved version and the local copy is gone.
+
+### TC-BLD-18 Recovery is per browser
+
+*Proves* BLD-7 · *Run* manual · *As* author · *Today* pass
+
+1. Make an unsaved change in one browser; open the tutorial in another browser or device.
+
+**Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so.
+
+## BLD-8 Version history
+
+### TC-BLD-19 Compare two versions
+
+*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
+
+1. Save three versions: add a block, change a block, delete a block.
+2. In Versions, choose Compare and pick the first and the last.
+
+**Expected:** The comparison shows the numbers of blocks added, removed and changed, and which blocks they are.
+
+### TC-BLD-20 Restore an earlier version
+
+*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
+
+1. In Versions, restore the first of the three versions.
+
+**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed.
+
+## BLD-9 Editing locks
+
+### TC-BLD-21 A second editor sees who holds the lock
+
+*Proves* BLD-9 · *Run* auto, J-7 · *As* author, editor · *Today* pass
+
+1. As the seed author, open a draft in the builder.
+2. As the seed editor, in another browser, open the same tutorial in the builder.
+
+**Expected:** The editor sees "Tutorial is locked: currently being edited by *author*, since *time*" with Back to Dashboard, and can't change anything.
+
+### TC-BLD-22 The lock lasts while the builder is open
+
+*Proves* BLD-9 · *Run* auto, API tests (clock control) · *As* author · *Today* pass
+
+1. Keep the builder open for more than 10 minutes without editing.
+2. As the editor, try to open it.
+
+**Expected:** The author still holds the lock (it is renewed every 5 minutes); the editor still sees the locked screen.
+
+### TC-BLD-23 Leaving the builder releases the lock
+
+*Proves* BLD-9 · *Run* auto, J-7 · *As* author, editor · *Today* pass
+
+1. As the author, leave the builder (go to the Dashboard); open it again and close the tab.
+2. Each time, as the editor, open the tutorial.
+
+**Expected:** Both times the editor gets the lock straight away.
+
+### TC-BLD-24 A lock left behind expires after 10 minutes
+
+*Proves* BLD-9 · *Run* auto, API tests (clock control) · *As* author, editor · *Today* pass
+
+1. Take the lock and stop renewing it without releasing it (the browser is killed).
+2. As the editor, try before and after 10 minutes.
+
+**Expected:** Before 10 minutes the editor sees the locked screen; after, the editor gets the lock.
+
+## BLD-10 Preview
+
+### TC-BLD-25 Preview on a computer and a phone
+
+*Proves* BLD-10 · *Run* auto, J-4 · *As* author · *Today* pass
+
+1. In the builder, choose Preview, then switch to the mobile preview.
+
+**Expected:** The preview matches what readers will see on a computer and on a phone, with the builder's handles and outlines gone; hidden blocks aren't shown. Closing the preview returns to editing with nothing changed.
+
+## BLD-11 Accessibility warnings
+
+### TC-BLD-26 Poor text contrast is flagged
+
+*Proves* BLD-11 · *Run* auto, J-10 · *As* author · *Today* pass, for title blocks only
+
+1. On a heading, set light grey text on a white background.
+2. Do the same on a callout.
+
+**Expected:** Each panel warns that the contrast fails WCAG AA and shows the ratio; choosing a darker colour clears the warning. Today only the hero, section heading, heading and paragraph panels check contrast (Design Brief DES-10; decided by DD-6).
+
+### TC-BLD-27 Missing alt text and skipped heading levels are flagged
+
+*Proves* BLD-11 · *Run* auto, J-10 · *As* author · *Today* not built (BLD-11 partial)
+
+1. Add an image with no alt text. Add a level-4 heading straight after a level-2.
+
+**Expected:** The builder warns about both, and the editor sees the warnings in review. Today neither is checked.

@@ -1,0 +1,13 @@
+# Installed to /etc/systemd/system/ (see scripts/backup/README.md).
+[Unit]
+Description=TechLearn nightly backup (MongoDB, media, .env), encrypted with age
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/techlearn-backup/backup.env
+ExecStart=/opt/techlearn/scripts/backup/techlearn-backup.sh
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true

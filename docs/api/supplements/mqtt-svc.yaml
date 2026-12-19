@@ -1,0 +1,194 @@
+# Supplement for docs/api/mqtt-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn MQTT Service API
+description: |
+  External MQTT brokers (admin), their connection state, the topics and messages
+  seen, and the latest value of a topic. Prefix `/api/v1/mqtt`. The live stream to
+  readers is the `/ws/mqtt` WebSocket in tutorial-svc, described with the
+  subscriber's Redis channels in [events.asyncapi.yaml](events.asyncapi.yaml).
+
+  Broker passwords are encrypted with `FERNET_KEY` and never returned. A
+  `broker_id` that isn't a valid ObjectId answers 500 (finding API-6).
+
+operations:
+  GET /api/v1/mqtt/brokers:
+    summary: List brokers
+    description: |
+      Every broker, oldest first, without passwords. Any signed-in user may call
+      it, students included, and sees each broker's address and username
+      (finding API-7). The SPA calls it only from the admin page.
+    roles: [signed-in]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/Broker'}
+
+  POST /api/v1/mqtt/brokers:
+    summary: Add a broker
+    description: |
+      The URL must be `mqtt://host[:port]` or `mqtts://host[:port]` (TLS, with the
+      broker's certificate checked against the system CAs); anything else is a
+      422. The subscriber picks up an active broker within 10 seconds.
+    roles: [admin]
+    responses:
+      "201":
+        schema: {$ref: '#/components/schemas/Broker'}
+
+  PUT /api/v1/mqtt/brokers/{broker_id}:
+    summary: Change a broker
+    description: |
+      Only the fields sent change. A new password replaces the stored one.
+      Switching `active` takes effect within 10 seconds, but a new address,
+      username, password or QoS for an active broker doesn't: the subscriber keeps
+      the old connection until the broker is switched off and on, or mqtt-svc
+      restarts (finding API-18).
+    roles: [admin]
+    errors: [400, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Broker'}
+
+  DELETE /api/v1/mqtt/brokers/{broker_id}:
+    summary: Delete a broker
+    description: A broker of type `internal` can't be deleted (400).
+    roles: [admin]
+    errors: [400, 404]
+
+  POST /api/v1/mqtt/brokers/{broker_id}/test:
+    summary: Try connecting to a broker
+    description: |
+      Connects with the stored credentials, waiting at most 5 seconds. A failure
+      is a 200 with `status: error`, not an error status.
+    roles: [admin]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/BrokerTest'}
+
+  GET /api/v1/mqtt/brokers/internal/stats:
+    summary: The internal broker's figures
+    description: |
+      Fixed values saying the internal Mosquitto broker is closed: anonymous
+      access is off and device credentials don't exist yet (ADR-0013).
+    roles: [admin]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/InternalBrokerStats'}
+
+  GET /api/v1/mqtt/brokers/bridges/state:
+    summary: Connection state of each external broker
+    roles: [admin]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/BridgeState'}
+
+  GET /api/v1/mqtt/brokers/topics:
+    summary: The 20 topics with the most cached values
+    description: Reads Redis with `KEYS`, which scans every key in the instance.
+    roles: [admin]
+    responses:
+      "200":
+        schema:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: {type: string}
+              count: {type: integer, description: Brokers that have a cached value for it.}
+
+  GET /api/v1/mqtt/brokers/payload-tail:
+    summary: The newest messages from all brokers
+    description: Up to `limit` (at most 100) of the last 200 messages kept.
+    roles: [admin]
+    responses:
+      "200":
+        schema:
+          type: array
+          items: {$ref: '#/components/schemas/MqttMessage'}
+
+  GET /api/v1/mqtt/latest:
+    summary: The latest value of a topic
+    description: |
+      Public. The value cached for an hour after each message. 404 when there is
+      none. The SPA doesn't use it: `/ws/mqtt` sends the cached value first.
+    roles: [anyone]
+    errors: [404]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [broker_id, topic, value]
+          properties:
+            broker_id: {type: string}
+            topic: {type: string}
+            value: {type: string, description: The payload as text.}
+
+  GET /api/v1/health:
+    summary: Health of mqtt-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or Redis is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  Broker:
+    type: object
+    required: [id, name, type, url, active]
+    properties:
+      id: {type: string}
+      name: {type: string}
+      type: {type: string, enum: [external, internal]}
+      url: {type: string, examples: ['mqtts://broker.example.org:8883']}
+      username: {type: [string, 'null']}
+      qos_default: {type: integer, enum: [0, 1, 2]}
+      reconnect_delay_ms: {type: integer}
+      bridge_enabled: {type: boolean, description: Stored; nothing reads it.}
+      active: {type: boolean, description: Only active brokers are subscribed to.}
+      created_by: {type: [string, 'null']}
+      created_at: {type: string, format: date-time}
+  BrokerTest:
+    type: object
+    required: [status, message]
+    properties:
+      status: {type: string, enum: [ok, error]}
+      message: {type: string}
+  InternalBrokerStats:
+    type: object
+    properties:
+      status: {type: string, const: closed}
+      message: {type: string}
+      active_clients: {type: integer}
+      topic_count: {type: integer}
+      throughput_pm: {type: number}
+      drop_rate: {type: number}
+      uptime_secs: {type: 'null'}
+      broker_version: {type: 'null'}
+      sparkline: {type: array, items: {type: integer}}
+      healthy: {type: boolean}
+      uptime_pct: {type: 'null'}
+  BridgeState:
+    type: object
+    properties:
+      id: {type: string}
+      name: {type: string}
+      url: {type: string}
+      bridge_enabled: {type: boolean}
+      active: {type: boolean}
+      state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url]}
+      tls_version: {type: [string, 'null']}
+      topics: {type: integer, description: Messages counted in the last day.}
+      throughput_pm: {type: number, description: Messages in the current minute.}
+  MqttMessage:
+    type: object
+    required: [broker_id, topic, value, ts]
+    properties:
+      broker_id: {type: string}
+      topic: {type: string}
+      value: {type: string, description: The payload decoded as UTF-8.}
+      ts: {type: string, format: date-time, description: "When mqtt-svc received it (UTC, with offset)."}

@@ -1,0 +1,100 @@
+# Environment
+.env
+.env.*
+!.env.example
+*.env.local
+
+# Claude Code permissions name local folders
+/.claude/settings.json
+
+# Internal documents: kept on the owner's PC in private/, never committed
+/private/
+/reports/
+/docs/SECURITY.md
+/docs/TAD.md
+/docs/INFRASTRUCTURE.md
+/docs/deployment.md
+/docs/ROADMAP.md
+/Docker cmds
+/LICENSE
+
+# Private keys and credentials, wherever they are. Never commit one; a key that
+# was ever pushed must be replaced, not only deleted.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+*.kdbx
+*.age
+id_rsa*
+id_ed25519*
+id_ecdsa*
+age-key*
+age-identity*
+secrets/
+credentials.json
+service-account*.json
+.netrc
+.vault-pass*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Pre-downloaded wheels (local offline-build cache only; CI installs from PyPI).
+# The .gitkeep keeps the folder so `COPY wheels/` in the Dockerfiles still works.
+services/*/wheels/*
+!services/*/wheels/.gitkeep
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# SSL certs (generate locally, never commit)
+nginx/ssl/*.pem
+nginx/ssl/*.key
+nginx/ssl/*.crt
+
+# Mosquitto passwords (contains credentials)
+mosquitto/passwd
+
+# Local media and third-party reference material (not used at runtime)
+videos/
+*.mp4
+/localhost_5173_.png
+/vuetifyjs.com_*.png
+/Vuetify + TailwindCSS*.pdf
+
+# Claude Code per-user settings
+.claude/settings.local.json
+
+# Load test artifacts
+scripts/baseline_results.json
+scripts/node_modules/
+
+# Claude Code: taste-skill is installed per machine (39 MB of assets), not committed.
+# See .claude/skills/THIRD_PARTY_NOTICES.md. .taste-skill/ is its runtime state.
+.claude/skills/design-taste-frontend/
+.taste-skill/

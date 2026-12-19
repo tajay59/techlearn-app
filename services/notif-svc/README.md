@@ -1,0 +1,40 @@
+# notif-svc
+
+Sends account e-mails (sign-up codes, new accounts, invitations) over SMTP with fastapi-mail ([ADR-0017](../../docs/adr/0017-account-email-through-notif-svc.md)). Part of [TechLearn](../../README.md).
+
+| | |
+|---|---|
+| **Port** | 8008, inside the Docker network only |
+| **Routes** | None through Kong; only `GET /api/v1/health` inside the network |
+| **Owns** | [`email_logs`](../../docs/DATA_SCHEMA.md#516-email_logs): the type, recipient and outcome of each send, never its content |
+| **Redis** | None |
+| **Kafka** | Consumes `email.otp`, `email.user_created`, `email.user_invited` |
+| **Documents** | TAD · [OpenAPI](../../docs/api/notif-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
+
+## Worth knowing
+
+- **Always one uvicorn worker**, so each e-mail event is handled once.
+- It connects with STARTTLS, a username and password, and certificate checks, always. To receive e-mails on a local stack, put a real SMTP account in `.env` ([root README](../../README.md#e-mail-on-a-local-stack)).
+- Links in e-mails start with `PUBLIC_BASE_URL`.
+- It logs with the standard library's logging, as plain text, not yet structlog ([CONTRIBUTING, CON-4](../../docs/CONTRIBUTING.md#15-findings)).
+
+## Run and test
+
+```sh
+docker compose up -d --build notif-svc      # rebuild and restart after a change (nothing reloads on its own)
+docker compose logs -f notif-svc
+docker compose exec notif-svc python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8008/api/v1/health').read().decode())"
+
+cd services/notif-svc
+uv sync --frozen                                   # installs exactly what uv.lock pins
+uv run --frozen python -m pytest ../../tests/service_smoke -q
+```
+
+Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../docs/TEST_STRATEGY.md#41-unit-and-api-tests-in-the-services)); CI runs them when the folder exists. Dependencies are listed in `pyproject.toml`; after changing them, run `uv lock` here and commit both files.
+
+## Before changing it
+
+- `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` are copied into every service. A fix to one goes into every copy, in the same pull request ([CONTRIBUTING, section 5.8](../../docs/CONTRIBUTING.md#58-code-copied-into-every-service)).
+- A new path prefix needs a route in `kong/kong.yml`, with all its HTTP methods ([section 5.3](../../docs/CONTRIBUTING.md#53-routes-and-the-api)).
+- A change to a route, event or collection updates its document in the same pull request ([section 9](../../docs/CONTRIBUTING.md#9-documentation-in-every-pull-request)).
+- The Python rules are in [CONTRIBUTING, section 5](../../docs/CONTRIBUTING.md#5-python-standards).

@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { videoEmbed } from '@/utils/safeUrl'
+
+const props = defineProps<{
+  sourceType?: string
+  embedUrl?: string
+  assetId?: string
+  posterAssetId?: string
+  controls?: boolean
+  autoplay?: boolean
+  loop?: boolean
+  muted?: boolean
+  aspectRatio?: string
+  videoHeight?: string
+  videoBorderRadius?: string
+  caption?: string
+  credits?: string
+  bgOverride?: string
+  wrapperPadding?: string
+  wrapperPaddingTop?: string
+  wrapperPaddingRight?: string
+  wrapperPaddingBottom?: string
+  wrapperPaddingLeft?: string
+  wrapperMargin?: string
+  wrapperMarginTop?: string
+  wrapperMarginRight?: string
+  wrapperMarginBottom?: string
+  wrapperMarginLeft?: string
+  borderWidth?: string
+  borderStyle?: string
+  borderColor?: string
+  borderRadius?: string
+}>()
+
+const isEmbed = computed(() =>
+  props.sourceType === 'embed' || props.sourceType === 'external'
+)
+const isAsset = computed(() =>
+  props.sourceType === 'asset' || props.sourceType === 'local'
+)
+// Only YouTube's no-cookie player and Vimeo's player are framed, at an
+// address rebuilt from the video's ID (Security model TH-61).
+const playerUrl = computed(() => (isEmbed.value ? videoEmbed(props.embedUrl) : undefined))
+const isYoutube = computed(() => !!playerUrl.value?.startsWith('https://www.youtube-nocookie.com/'))
+const isVimeo = computed(() => !!playerUrl.value?.startsWith('https://player.vimeo.com/'))
+const isUnsupported = computed(() => isEmbed.value && !!props.embedUrl?.trim() && !playerUrl.value)
+
+// The players need their own scripts and storage; they run on their own
+// origin, never TechLearn's (ADR-0010 is about author code).
+const PLAYER_SANDBOX = 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'
+
+const ASPECT_MAP: Record<string, string> = {
+  '16:9': '16/9',
+  '4:3':  '4/3',
+  '9:16': '9/16',
+  '1:1':  '1/1',
+}
+
+const videoWrapperStyle = computed(() => {
+  const s: Record<string, string> = { width: '100%', overflow: 'hidden', backgroundColor: '#000' }
+  if (props.videoBorderRadius) s.borderRadius = props.videoBorderRadius
+  const ar = props.aspectRatio ?? '16:9'
+  if (ar === 'custom') {
+    s.height = props.videoHeight || '360px'
+  } else {
+    s.aspectRatio = ASPECT_MAP[ar] ?? '16/9'
+  }
+  return s
+})
+
+const outerStyle = computed(() => {
+  const s: Record<string, string> = {}
+  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
+  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
+  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
+  return s
+})
+
+const shellStyle = computed(() => {
+  const s: Record<string, string> = {}
+  if (props.bgOverride) s.backgroundColor = props.bgOverride
+  if (props.borderWidth) {
+    s.borderWidth = props.borderWidth
+    s.borderStyle = props.borderStyle || 'solid'
+    if (props.borderColor) s.borderColor = props.borderColor
+  }
+  if (props.borderRadius) s.borderRadius = props.borderRadius
+  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
+  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
+  return s
+})
+</script>
+
+<template>
+  <div :style="outerStyle">
+    <div :style="shellStyle">
+
+      <!-- Video player -->
+      <div :style="videoWrapperStyle">
+
+        <!-- YouTube iframe -->
+        <iframe
+          v-if="isYoutube"
+          :src="playerUrl"
+          :sandbox="PLAYER_SANDBOX"
+          referrerpolicy="strict-origin-when-cross-origin"
+          class="w-full h-full"
+          style="border:0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+        />
+
+        <!-- Vimeo iframe -->
+        <iframe
+          v-else-if="isVimeo"
+          :src="playerUrl"
+          :sandbox="PLAYER_SANDBOX"
+          referrerpolicy="strict-origin-when-cross-origin"
+          class="w-full h-full"
+          style="border:0"
+          allow="autoplay; fullscreen; picture-in-picture"
+          allowfullscreen
+        />
+
+        <!-- Any other address isn't framed -->
+        <div
+          v-else-if="isUnsupported"
+          class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
+        >
+          <AppIcon icon="videocam_off" class="text-5xl text-gray-600" />
+          <span class="text-xs text-gray-400">This video can't be shown: only YouTube and Vimeo videos can be embedded.</span>
+        </div>
+
+        <!-- Self-hosted asset video -->
+        <video
+          v-else-if="isAsset && assetId"
+          :src="`/media/${assetId}`"
+          :poster="posterAssetId ? `/media/${posterAssetId}` : undefined"
+          :controls="controls !== false"
+          :autoplay="autoplay"
+          :loop="loop"
+          :muted="autoplay || muted"
+          class="w-full h-full object-contain"
+        />
+
+        <!-- Empty state -->
+        <div
+          v-else
+          class="w-full h-full flex flex-col items-center justify-center gap-2"
+        >
+          <AppIcon icon="play_circle" class="text-5xl text-gray-600" />
+          <span class="text-xs text-gray-400">No video source set</span>
+        </div>
+
+      </div>
+
+      <!-- Caption -->
+      <p v-if="caption" class="text-center text-sm text-gray-400 mt-2 px-2">{{ caption }}</p>
+
+      <!-- Credits -->
+      <p v-if="credits" class="text-[11px] text-gray-400 italic mt-1 px-2 text-right">{{ credits }}</p>
+
+    </div>
+  </div>
+</template>

@@ -1,0 +1,11 @@
+# Installed to /etc/systemd/system/ (see scripts/backup/README.md).
+[Unit]
+Description=Run the TechLearn backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

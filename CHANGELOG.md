@@ -1,0 +1,253 @@
+# Changelog
+
+Every release of TechLearn that has reached production, newest first, and the changes waiting for the next one. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Version numbers follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), with the rules in [Versions](#versions) at the end of this file.
+
+- **Release notes.** Each release opens with a short paragraph for authors, editors and admins, saying what changed for them. When a release changes something people will notice, an admin can post that paragraph as a site banner.
+- **The lists** below the paragraph are for developers and for whoever deploys. *Upgrade* says what to do on the server for that release; the other headings are Keep a Changelog's.
+- **A release** is a git tag `vX.Y.Z`. Its images are `ghcr.io/tajay59/techlearn-<name>:X.Y.Z`: the `sha-<commit>` images that CI built and tested, re-tagged. The server's `TECHLEARN_TAG` names the release it runs. How to make one: deployment.md, "Release".
+- **The API and the events** have their own contract version. Changes to the contract are also listed in [docs/api/CHANGELOG.md](docs/api/CHANGELOG.md).
+
+## [Unreleased]
+
+### Upgrade
+
+- **Before the deploy, check the published HTML embeds.** One that loads a library, font or picture from another site, or calls another site, stops working. Upload its pictures to TechLearn and paste its library into the block.
+- user-svc creates three database indexes as it starts, on `tutorials` and `progress`. Nothing needs to be run by hand.
+- The server's checkout predates the deploy script, so run this release's copy the first time, from `/opt/techlearn`: `git fetch -q --tags`, then `bash <(git show vX.Y.Z:scripts/deploy/deploy.sh) X.Y.Z --check`, then the same without `--check` (deployment.md, section 6.3).
+- MongoDB, Redis, Kong, Kafka, ZooKeeper and Mosquitto restart once, on the images they already run: their names now carry a digest. Expect about a minute of downtime.
+
+### Added
+
+- **A Details panel in the builder** for a tutorial's title, web address, track, difficulty, tags and description. The web address can change until the tutorial is first published, and is fixed from then on. (BLD-1, TPF-1)
+- The builder warns while an author types an address that won't be accepted, and when an HTML embed seems to need another site. A save that is refused now says why.
+- Search results show the difficulty, and the search page's track and tag filters appear. Its text search also covers the words in carousels, flashcard decks, image hotspots, comparison tables, annotated code and quiz options. (P1-1, P1-25)
+- The first unit tests, in tutorial-svc, search-svc and shop-svc; CI runs them. One checks that the server accepts every block type the builder offers.
+- This changelog, back-filled with the four releases since launch. Those releases are now tagged `v0.1.0` to `v0.2.1`.
+- `scripts/deploy/deploy.sh`, which deploys a version on the server and goes back with `--rollback`. Before it changes anything it checks the release, downloads its images and takes a backup; it logs every run to `/var/log/techlearn-deploy.log` and keeps the images of the last three versions. `--check` runs the checks only. (deployment.md, sections 6 and 8)
+- The deployment run book: when to deploy and how readers are told, the checks before and after, when to roll back, and *Upgrade* steps. (deployment.md)
+
+### Changed
+
+- **Authors can change a tutorial's details and fonts only while it is a draft.** After that editors and admins can, and on a published tutorial their change is live at once. (PUB-4)
+- A new tutorial's track is chosen from the tracks admins manage, instead of typed. Older tutorials keep the track they have until someone changes it.
+- Videos can be embedded from YouTube and Vimeo only, and an ordinary watch or share link now works. Any other video address shows "This video can't be shown". (MED-4)
+- HTML embeds run without network access: pictures, sound and video come only from TechLearn's own media. (SD-3)
+- In Mermaid diagrams, HTML in labels (such as `<br/>`) is shown as text or removed, and click actions do nothing.
+- Live-data charts, gauges and values are drawn with Apache ECharts instead of Highcharts, which needs a paid licence, and ApexCharts. Each chart has a one-line summary in words. (DD-10)
+- Every script comes from TechLearn itself instead of public CDNs, and diagrams, charts and PDFs download their library only when a page has one. The code every tutorial page loads falls from 3.7 MB to 0.6 MB. (RISK-31)
+- The home page's tracks and figures are kept for 5 minutes and search results for 1 minute. Search counts up to 1,000 results ("1,000+ results") and lists no more than that. (P1-25)
+- In a flashcard deck, the arrow keys and Space work only while the deck has focus, so Space scrolls the page again.
+- Production runs only version tags. A release is a pull request titled `chore(release): vX.Y.Z` that moves this section under the new version. Its merge commit is tagged and deployed, and the server's `TECHLEARN_TAG` holds the version (`0.3.0`) instead of a `sha-` tag. The server checks out the tag instead of pulling `main`. (deployment.md, "Release")
+- The tag run stops if `CHANGELOG.md` has no entry for its version, and its summary shows the deploy command. The run after a merge to `main` no longer shows it, because that commit isn't a release.
+- The upstream images (Kong, MongoDB, Redis, Kafka, ZooKeeper, Mosquitto) are pinned by digest in `docker-compose.yml`, so development, CI and production run the same builds, and pulling them on the shared server never moves a tag that other projects there use. Dependabot proposes new digests weekly. (deployment.md, section 10)
+
+### Fixed
+
+- With many tutorials, a few searches or page views a second could use up the server's memory and stop the database. On a copy of the shared server with 10,000 tutorials, 500 readers at once now get their pages in 9 ms (p95) without errors; before, 29% of their requests failed. (PSR-1 to PSR-4)
+- Pages with a carousel, flashcard deck, image hotspot, comparison table or annotated code block can be saved, and a learner's flashcard progress is kept. (BLK-1)
+- "New tutorial" on Home, Learn and Admin › Tutorials opens the builder on the new tutorial. Before, the page was empty and Save saved nothing while saying "Saved". (FLOW-3)
+- Adding, editing or removing a shop product no longer hangs for a minute, and the shop shows the change at once. (API-1, RISK-39)
+- Charts made in the builder show their data, and values and gauges keep the number of decimals the author chose.
+- Renaming a track to a name such as "C++" no longer fails. (API-28)
+
+### Security
+
+- Several security fixes. Their details are added here once this version runs in production.
+
+## [0.2.1] - 2026-12-16
+
+Images `sha-c6ca915` · [#22] · API and events: contract 0.1.0
+
+**Release notes.** Images and videos that were uploaded twice no longer break when one of the copies is deleted for good. Nothing else changes for readers, authors or editors.
+
+### Fixed
+
+- Deleting one of two identical uploads for good also deleted the files the other copy still used. The remaining copy's images and videos broke 7 days after the duplicate went to the trash, and deleting it for good by hand returned 500. Now a file is deleted only when no other asset, live or in the trash, uses it, and `storage_files` is no longer used. (DATA-1, RISK-36)
+
+### Security
+
+- Queued events (`event_outbox`) and dead letters (`event_dead_letters`) no longer keep one-time codes and invitation tokens for ever. A queued e-mail event expires when Kafka would have dropped it: after 1 hour for codes, and after 1 day for invitation and account e-mails. Dead letters lose their secret fields and expire after 30 days. At startup, user-svc turns the existing `failed_at` index into a TTL index. (DATA-22, RISK-35)
+
+## [0.2.0] - 2026-12-16
+
+Images `sha-07cb12e` · [#16] · API and events: contract 0.1.0
+
+**Release notes.** Readers and search now see exactly the version an editor approved, even if the author has saved changes since then, and editors review the submitted version on a page of its own. Invited instructors set their password from the link in their invitation e-mail. The home page shows its tracks again, publishing no longer hangs, and closing the builder frees the tutorial straight away. Only authors, editors and admins can upload now, with a quota of 20 GB each.
+
+### Upgrade
+
+- Add these to the server's `.env` before `up`: nine `MONGO_PASSWORD_<SERVICE>_SVC` values (one per service) and `PUBLIC_BASE_URL`. `SECRET_KEY` must be at least 32 characters long, or the services refuse to start.
+- Run `mongo/init/10-service-users.js` once on the existing MongoDB volume (deployment.md, "MongoDB users").
+- A second Redis container, `redis-cache`, starts. The existing `redis` becomes the durable one (`noeviction`, append-only file).
+- After the deploy, install the nightly backup timer ([scripts/backup/README.md](scripts/backup/README.md)).
+
+### Added
+
+- `/review/{id}`, where editors review the version that was submitted, and a "Request changes" action in the admin tutorial list. (RISK-5)
+- `/accept-invite`, where an invited person sets a password and is signed in. (RISK-24)
+- An upload quota for each user, 20 GB by default. (RISK-27)
+- Nightly encrypted backups of MongoDB, the media volumes and `.env`, kept on the server (the last 7). There is no copy off the server yet. (RISK-23)
+- Kong routes for `/api/v1/health` (for a check from outside) and `/api/v1/auth/invite/`, and POST on notifications. (RISK-18)
+- `pyproject.toml` and `uv.lock` in every service. Images install with `uv sync --frozen`, and Dependabot watches the lock files. (RISK-22, ADR-0022)
+- The stack smoke test now also checks Kong's routes, the security headers, per-client rate limits, Mosquitto, non-root processes, the per-service MongoDB users, and the whole review workflow end to end (`scripts/ci/workflow_check.py`).
+
+### Changed
+
+- Approve, publish and push-live act on a pinned version. Submitting pins the version under review, and readers and search see only the published version. Authors may keep saving during a review, but those saves need a new review. Push-live publishes the version named in its request. (RISK-5, RISK-6 search part, ADR-0009)
+- Two Redis instances: the durable `redis` holds locks, codes, the token blocklist, socket tickets and the video queue; `redis-cache` holds caches, rate limits, pub/sub and MQTT values. (RISK-13, ADR-0027)
+- If Kafka doesn't accept an event within 5 seconds, the event waits in `event_outbox` and is sent later, so a saved change no longer returns 500. Consumers commit after handling an event, retry three times, then write it to `event_dead_letters`. (RISK-14)
+- mqtt-svc runs one MQTT subscriber per service, chosen through a Redis leader key, so messages no longer arrive twice. (RISK-15)
+- The notification hub holds one Redis subscription per worker instead of one per open socket. (RISK-16)
+- Tutorial reads are limited to 600 a minute per client address, and page-tree saves are counted per address instead of per token. (RISK-17, RISK-34)
+- The home page loads its parts separately, so one failed call no longer leaves it blank. (RISK-1)
+
+### Removed
+
+- Kong's custom entrypoint, which substituted `SECRET_KEY` and printed it, along with `kafka/create-topics.sh`, `auth-svc/utils/email.py`, user-svc's empty consumer and the placeholder broker figures. (RISK-26)
+- The author's switch that turned off the sandbox for `html_embed` blocks. (RISK-7)
+
+### Fixed
+
+- Publish, unpublish and push-live never returned, because a Redis cursor loop never ended.
+- Kong had no route for `/api/v1/tracks`, so the home page showed no tutorials once any existed, and admins couldn't manage tracks. (RISK-1)
+- Editing an asset's name, alt text, focal point or purpose failed, because Kong didn't allow PATCH on assets. (RISK-2)
+- Invited people got an inactive account with no password and couldn't sign in without an admin's help. (RISK-24)
+- Closing the builder now releases the lock at once instead of after 10 minutes. (RISK-25)
+- `versions/compare` was shadowed by `versions/{id}`. Pruning old autosaves could delete pinned versions. Signing in to an account with no password returned 500. A track name was used as a raw regular expression.
+
+### Security
+
+- Only the tutorial's author, an editor or an admin can take its lock, read its draft, save it or restore a version. Before, any signed-in user could. (RISK-3, RISK-4)
+- `html_embed` blocks always run in `sandbox="allow-scripts"`. Simulations run with `allow-scripts allow-forms` and must be served over https from another site. (RISK-7, ADR-0010)
+- nginx and Kong take the client's real address from the proxy chain. Before, all users shared one set of per-address limits, so a few failed sign-ins from anyone blocked sign-in for everyone. (RISK-17, RISK-32)
+- The web app sends security headers: it can be framed only by TechLearn itself, plus `object-src 'none'`, `base-uri`, `form-action`, nosniff, referrer and permissions policies, and HSTS. The script policy only reports for now. (RISK-30)
+- Services accept only access tokens, not refresh tokens. (RISK-8)
+- WebSocket and media URLs no longer carry the access token. `/ws/notifications` takes a single-use ticket that lasts 30 seconds, and `/ws/mqtt` needs no token. (RISK-12)
+- Mosquitto refuses anonymous clients, and `mqtts://` brokers are reached over TLS with certificate checks. (RISK-9, RISK-10, ADR-0013 step 1)
+- Only authors, editors and admins can upload, and the upload limits are keyed on the verified user instead of a request header. (RISK-27, RISK-33)
+- Every image runs as uid 10001. Each container gets only its own variables, and each service signs in to MongoDB as its own user instead of as root. (RISK-21, RISK-29)
+- `email_logs` keeps only the type, recipient and status, and the `email.otp` topic keeps messages for 1 hour instead of 7 days. (RISK-11)
+
+## [0.1.1] - 2026-12-16
+
+Images `sha-791b6b7` · [#2], [#3], [#4], [#6], [#7], [#8], [#9], [#10], [#11], [#12], [#13], [#14]
+
+**Release notes.** Nothing changes for readers, authors or admins. The site now copes when its containers restart in a different order, and the software underneath it is updated.
+
+### Changed
+
+- Service images run on Python 3.15 (was 3.11). The web app is built with Node 26 (was 22) and served by nginx 1.29 (was 1.27). ([#2])
+- Frontend libraries: `@sentry/vue` 8 → 11 ([#4]), `@vueuse/core` 11 → 15 ([#6]), and `vue-tsc` 2 → 3 with the type fixes it needed ([#7]). Also 17 minor and patch updates, among them Vue 3.5.47, Vuetify 4.4, Vite 8.4, axios 1.22 and KaTeX 0.19 ([#3]).
+- CI runs the service tests and the frontend build on the Python and Node versions the images use, read from the Dockerfiles. ([#14])
+- Dependabot no longer proposes PrimeVue 5 or PrimeIcons 8, which need a commercial licence. ([#11])
+
+### Fixed
+
+- nginx crash-looped when it started before `tutorial-svc` or Mosquitto, and it returned 502 after an upstream container was recreated. It now looks up each upstream when a request arrives, and CI checks the nginx configuration. ([#13])
+- `scripts/seed-admin.py` couldn't reach MongoDB from the server, and the admin it created got a server error after signing in. The script now runs inside the stack and asks for the admin's full name. ([#9])
+
+### Added
+
+- `CLAUDE.md` and the documentation index ([#12]), the deploy commands for the shared server ([#8]), and reviewed Claude Code skills in `.claude/` ([#10]).
+
+## [0.1.0] - 2026-12-15
+
+Images `sha-ff50eb7` · [#1], on top of the code as it stood on 2026-12-15
+
+**Release notes.** TechLearn is live at https://tutorials.yanacreations.com. Anyone can read published tutorials and browse the parts shop without an account. Signing up with a code sent by e-mail adds quizzes, polls and saved progress. Authors build tutorials in a drag-and-drop builder, editors review them, and admins publish them and run the site.
+
+### Added
+
+The first release. The [PRD](docs/PRD.md), section 6, says what each kind of user can do, requirement by requirement. In short:
+
+- **Reading:** published tutorials without an account; a home page with featured tutorials and banners; tracks, difficulty and tags; search; pages that fold into one column on a phone.
+- **Accounts and learning:** sign-up with a one-time code sent by e-mail, sign-in, password reset and account lockout. Progress is kept on the device, or in the account when signed in. Quizzes and polls.
+- **Authoring:** a drag-and-drop builder on a 12-column grid with 33 block types (text, media, code, diagrams, maths, quizzes, live data, simulations). It has per-block styling, undo and redo, crash recovery, saved versions, and one editor at a time per tutorial.
+- **Review and publishing:** draft → in review → approved → published, with request changes, unpublish and archive, and in-app notifications along the way.
+- **Media:** uploads with image optimisation and video conversion in the background, stored on the server or in S3-compatible storage.
+- **Live data:** charts, values, gauges and feeds from external MQTT brokers that admins register.
+- **Shop:** a catalogue of the hardware the tutorials use.
+- **Administration:** users and roles, invitations, the theme, fonts, banners and settings.
+- **Operations:** CI on every pull request; images built once, smoke-tested and published to GHCR; Compose layers for production and for the shared server, with memory limits; health checks on every container; deploys by hand only.
+
+### Known problems
+
+Found after the release, from the TAD risk register:
+
+- The tracks API had no gateway route, so the home page showed no tutorials once any existed. Fixed in 0.2.0.
+- Publishing, unpublishing and push-live never returned. Fixed in 0.2.0.
+- Any signed-in user could lock, read or save any tutorial, and saves made during a review could be published without being reviewed. Fixed in 0.2.0.
+- Invited instructors couldn't sign in without an admin's help. Fixed in 0.2.0.
+- The built-in MQTT broker accepted anyone, and all users shared one set of per-address rate limits. Fixed in 0.2.0.
+- nginx could crash-loop at start, and the seeded admin got a server error after signing in. Fixed in 0.1.1.
+
+---
+
+## About this file
+
+### Versions
+
+The version names a release of the whole product: the images, the Compose files and the configuration they expect.
+
+| Part | Goes up when |
+|---|---|
+| **MAJOR** | The API contract's major version goes up (a new `/api/v2`), or an upgrade can't be undone by going back to the previous tag (for example, a data change that isn't additive), or a feature people use is removed |
+| **MINOR** | Something is added or changed that people notice, or the upgrade needs a step on the server (a new setting, a one-off script) that going back to the previous tag still undoes. *Upgrade* says what to do |
+| **PATCH** | Fixes, security fixes, dependency updates with no visible change, and documentation |
+
+Before 1.0.0 the major number stays at 0. A change that would raise the major or the minor number raises the minor, and fixes raise the patch. Version 1.0.0 is tagged at the end of roadmap phase 1, together with API contract 1.0.0 (Roadmap RD-5).
+
+### Keeping it up to date
+
+- **Every pull request** adds its changes under *Unreleased*, in the same pull request. Write them for the people the change affects; don't copy the commit title. Only changes no reader would notice (a typo, a comment) are left out, and their pull request gets the label `no-changelog`. Dependabot's pull requests are summarised in the release pull request instead ([Contribution guide](docs/CONTRIBUTING.md) section 4.4).
+- **Every release** is a pull request titled `chore(release): vX.Y.Z`. It moves *Unreleased* under `## [X.Y.Z] - <date>`, adds the release-notes paragraph, the images line and any *Upgrade* steps, and chooses the number from the table above. Its merge commit is tagged `vX.Y.Z` and deployed the same day (deployment.md, "Release").
+- **One line per change.** Start with what changed for the reader. Put the IDs from the other documents (`RISK-`, `DATA-`, `API-`, PRD requirements) in brackets at the end, and link the pull request when an entry covers several.
+- **Open problems aren't listed here.** They are in the TAD risk register, the findings of the other documents and the Roadmap.
+
+### Decisions of 2026-12-17
+
+The product owner made these decisions while this file was started.
+
+| ID | Topic | Decision |
+|---|---|---|
+| CL-1 | Start | **Start now, back-filled from the 2026-12-15 launch**, with one entry per production deploy. This replaces the roadmap's "starts at v1.0.0" |
+| CL-2 | Names | **Every production deploy is a version tag.** The four deploys before this file were tagged afterwards: `v0.1.0` on `ff50eb7`, `v0.1.1` on `791b6b7`, `v0.2.0` on `07cb12e` and `v0.2.1` on `c6ca915` |
+| CL-3 | Numbering | **Strict semantic versioning, before and after 1.0.0.** A phase's end gets no version number of its own (amends roadmap RD-5 and RC-6) |
+| CL-4 | What counts as major | **A rollback that doesn't work, a new API major, or a removed feature**, as in the table above. New settings and one-off steps are minor, with *Upgrade* notes |
+| CL-5 | Release notes | **A paragraph that opens each entry**, for authors, editors and admins. For notable releases it can also go up as a site banner |
+| CL-6 | Upkeep | **Each pull request adds its own lines** under *Unreleased*. A CI check that a code change touches `CHANGELOG.md` joins roadmap item P1-24 |
+| CL-7 | Release flow | **First the release pull request, then the tag.** The tagged commit holds its own entry, and only tagged commits are deployed. Each release costs one pull-request CI run and one release run |
+| CL-8 | Server tag | **`TECHLEARN_TAG` holds the version** (`0.3.0`, without the `v`), starting with the next deploy. A rollback goes back to the previous version |
+| CL-9 | Full manual test pass | **The release that ends a roadmap phase, and any major release**, run every manual test case and both test phones. Other releases run the cases for the areas they touched. Before this, the test plan tied the full pass to "tagged releases" (Test Plans TPD-6, TPD-8) |
+
+Defaults chosen while writing, which can be changed:
+
+| ID | Default |
+|---|---|
+| CLD-1 | Keep a Changelog's headings, plus *Upgrade* for steps on the server and *Known problems* for the launch entry only |
+| CLD-2 | An entry's date is the deploy date, in UTC |
+| CLD-3 | The server checks out the release's tag (`git checkout --detach vX.Y.Z`) instead of pulling `main`, so the Compose, Kong and MongoDB configuration on the server matches the images |
+| CLD-4 | Tags are annotated (`git tag -a vX.Y.Z -m "TechLearn X.Y.Z"`), and the tag run checks for the changelog entry before it re-tags any image |
+| CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
+| CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
+
+[Unreleased]: https://github.com/tajay59/techlearn/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/tajay59/techlearn/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/tajay59/techlearn/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/tajay59/techlearn/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/tajay59/techlearn/tree/v0.1.0
+[#1]: https://github.com/tajay59/techlearn/pull/1
+[#2]: https://github.com/tajay59/techlearn/pull/2
+[#3]: https://github.com/tajay59/techlearn/pull/3
+[#4]: https://github.com/tajay59/techlearn/pull/4
+[#6]: https://github.com/tajay59/techlearn/pull/6
+[#7]: https://github.com/tajay59/techlearn/pull/7
+[#8]: https://github.com/tajay59/techlearn/pull/8
+[#9]: https://github.com/tajay59/techlearn/pull/9
+[#10]: https://github.com/tajay59/techlearn/pull/10
+[#11]: https://github.com/tajay59/techlearn/pull/11
+[#12]: https://github.com/tajay59/techlearn/pull/12
+[#13]: https://github.com/tajay59/techlearn/pull/13
+[#14]: https://github.com/tajay59/techlearn/pull/14
+[#16]: https://github.com/tajay59/techlearn/pull/16
+[#22]: https://github.com/tajay59/techlearn/pull/22

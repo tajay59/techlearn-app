@@ -1,0 +1,66 @@
+TEXT_BEARING_PROPS = {
+    "hero":       ["title", "subtitle"],
+    "heading":    ["text"],
+    "paragraph":  ["text"],
+    "code_block": ["code"],
+    "quiz":       ["questions"],
+    "timeline":   ["events"],
+    # Accepted on save since roadmap P1-1.
+    "carousel":         ["slides"],
+    "flashcard_deck":   ["title", "cards"],
+    "image_hotspot":    ["alt", "pins"],
+    "comparison_table": ["title", "columns", "rows"],
+    "annotated_code":   ["filename", "code", "annotations"],
+}
+
+
+def extract_text(page_tree: dict) -> str:
+    parts = []
+    for block in page_tree.get("layout", []):
+        _extract_block(block, parts)
+    return " ".join(parts)
+
+
+def _extract_block(block: dict, parts: list):
+    btype = block.get("type", "")
+    props = block.get("props", {})
+    fields = TEXT_BEARING_PROPS.get(btype, [])
+
+    for field in fields:
+        val = props.get(field)
+        if isinstance(val, str):
+            parts.append(val)
+        elif isinstance(val, list):
+            _extract_list(val, parts, depth=0)
+
+    for child in block.get("children", []):
+        _extract_block(child, parts)
+
+
+# Keys in list items that hold identifiers, addresses, kinds or styling, never
+# words a reader would search for: "id", "image_asset_id", "assetId",
+# "blockIds", "embed_url", "callout_type", "badge_color", "dot_size", ...
+_NON_TEXT_KEYS = {"icon", "highlight"}
+_NON_TEXT_ENDINGS = ("id", "ids", "src", "href", "url", "urls", "type", "color", "colour", "size")
+
+
+def _is_text_key(key: str) -> bool:
+    k = key.lower()
+    return k not in _NON_TEXT_KEYS and not k.endswith(_NON_TEXT_ENDINGS)
+
+
+def _extract_list(items: list, parts: list, depth: int):
+    """Strings in a list, and the text values of its items. Goes one level
+    further, for lists inside items such as a quiz question's options or a
+    comparison row's cells."""
+    for item in items:
+        if isinstance(item, str):
+            parts.append(item)
+        elif isinstance(item, dict):
+            for key, v in item.items():
+                if not _is_text_key(key):
+                    continue
+                if isinstance(v, str):
+                    parts.append(v)
+                elif isinstance(v, list) and depth == 0:
+                    _extract_list(v, parts, depth=1)

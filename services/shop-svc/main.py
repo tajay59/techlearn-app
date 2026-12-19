@@ -1,0 +1,68 @@
+import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from db import mongodb, redis
+from kafka import producer
+from routers import products as products_router
+from services.seeder import ensure_indexes, seed_products
+from config import settings
+
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not settings.secret_key:
+        raise RuntimeError("SECRET_KEY is not set — refusing to start shop-svc with an empty signing key")
+    await mongodb.connect()
+    await redis.connect()
+    await producer.start()
+    await ensure_indexes()
+    await seed_products()
+    yield
+    await producer.stop()
+    await redis.disconnect()
+    await mongodb.disconnect()
+
+
+app = FastAPI(title="TechLearn Shop Service", lifespan=lifespan, redirect_slashes=False)
+app.add_middleware(SecurityHeadersMiddleware)
+
+app.include_router(products_router.router, prefix="/api/v1/shop", tags=["shop"])
+
+
+@app.get("/api/v1/health")
+async def health():
+    checks: dict[str, str] = {}
+    try:
+        await mongodb.client.admin.command("ping")
+        checks["mongodb"] = "ok"
+    except Exception:
+        checks["mongodb"] = "error"
+    try:
+        await redis.get_redis().ping()
+        checks["redis"] = "ok"
+    except Exception:
+        checks["redis"] = "error"
+    all_ok = all(v == "ok" for v in checks.values())
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        status_code=200 if all_ok else 503,
+        content={"service": "shop-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+    )

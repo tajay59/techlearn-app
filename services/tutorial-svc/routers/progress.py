@@ -1,0 +1,428 @@
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from typing import Optional
+from bson import ObjectId
+from datetime import datetime, timezone
+from db.mongodb import get_db
+from utils.auth import get_current_user
+
+router = APIRouter()
+
+
+class ProgressUpdate(BaseModel):
+    read_percentage: float = Field(0.0, ge=0.0, le=100.0)
+    last_block_id: Optional[str] = None
+    time_spent_seconds: Optional[int] = Field(None, ge=0)
+
+
+class QuizSubmission(BaseModel):
+    quiz_block_id: str
+    score: int = Field(..., ge=0)
+    max_score: int = Field(..., ge=1)
+    passed: bool
+
+
+class FlashcardUpdate(BaseModel):
+    card_id: str
+    known: bool = False
+
+
+class ProcedureUpdate(BaseModel):
+    step_id: str
+    checked: bool = False
+
+
+def _serialize(doc: dict) -> dict:
+    doc["id"] = str(doc.pop("_id"))
+    doc["user_id"] = str(doc["user_id"])
+    doc["tutorial_id"] = str(doc["tutorial_id"])
+    return doc
+
+
+@router.get("")
+async def list_progress(
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    docs = await db.progress.find({"user_id": ObjectId(user_id)}).to_list(length=200)
+    return [_serialize(d) for d in docs]
+
+
+@router.get("/resume")
+async def get_resume(
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """
+    Returns the most-recently-accessed in-progress tutorial for the current user,
+    with enough data to render the homepage resume strip.
+    Returns 204 if the user has no progress at all.
+    """
+    user_id, _ = current_user
+    doc = await db.progress.find_one(
+        {"user_id": ObjectId(user_id), "completed": False},
+        sort=[("last_accessed", -1)],
+    )
+    if not doc:
+        return None
+
+    tut_id = doc.get("tutorial_id")
+    tutorial = None
+    if tut_id:
+        tutorial = await db.tutorials.find_one(
+            {"_id": tut_id},
+            {"title": 1, "slug": 1, "category": 1},
+        )
+
+    return {
+        "tutorial_id":    str(tut_id) if tut_id else None,
+        "slug":           tutorial.get("slug") if tutorial else None,
+        "title":          tutorial.get("title") if tutorial else None,
+        "category":       tutorial.get("category") if tutorial else None,
+        "read_percentage": round(doc.get("read_percentage", 0), 1),
+        "last_block_id":  doc.get("last_block_id"),
+        "last_accessed":  doc["last_accessed"].isoformat() if doc.get("last_accessed") else None,
+    }
+
+
+@router.get("/{tutorial_id}")
+async def get_progress(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+    })
+    if not doc:
+        raise HTTPException(status_code=404)
+    return _serialize(doc)
+
+
+@router.put("/{tutorial_id}")
+async def upsert_progress(
+    tutorial_id: str,
+    body: ProgressUpdate,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    now = datetime.now(timezone.utc)
+    read_pct = body.read_percentage
+
+    update_fields = {
+        "read_percentage": read_pct,
+        "last_accessed": now,
+        "completed": read_pct >= 100,
+    }
+    if body.last_block_id is not None:
+        update_fields["last_block_id"] = body.last_block_id
+    if body.time_spent_seconds is not None:
+        update_fields["time_spent_seconds"] = body.time_spent_seconds
+    if read_pct >= 100:
+        update_fields["completed_at"] = now
+
+    result = await db.progress.update_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        },
+        {
+            "$set": update_fields,
+            "$setOnInsert": {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+                "started_at": now,
+                "quiz_results": [],
+            },
+        },
+        upsert=True,
+    )
+    return {"updated": result.modified_count > 0 or result.upserted_id is not None}
+
+
+@router.post("/{tutorial_id}/quiz")
+async def submit_quiz(
+    tutorial_id: str,
+    body: QuizSubmission,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    now = datetime.now(timezone.utc)
+
+    await db.progress.update_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        },
+        {
+            "$setOnInsert": {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+                "read_percentage": 0,
+                "started_at": now,
+                "last_accessed": now,
+                "completed": False,
+                "completed_at": None,
+                "time_spent_seconds": 0,
+            },
+        },
+        upsert=True,
+    )
+
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+        "quiz_results.quiz_block_id": body.quiz_block_id,
+    })
+
+    if doc:
+        await db.progress.update_one(
+            {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+                "quiz_results.quiz_block_id": body.quiz_block_id,
+            },
+            {
+                "$set": {
+                    "quiz_results.$.score": body.score,
+                    "quiz_results.$.max_score": body.max_score,
+                    "quiz_results.$.passed": body.passed,
+                    "quiz_results.$.last_attempt": now,
+                },
+                "$inc": {"quiz_results.$.attempts": 1},
+            },
+        )
+    else:
+        await db.progress.update_one(
+            {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+            },
+            {
+                "$push": {
+                    "quiz_results": {
+                        "quiz_block_id": body.quiz_block_id,
+                        "score": body.score,
+                        "max_score": body.max_score,
+                        "passed": body.passed,
+                        "attempts": 1,
+                        "last_attempt": now,
+                    }
+                }
+            },
+        )
+
+    return {"recorded": True, "passed": body.passed}
+
+
+@router.get("/{tutorial_id}/flashcards/{block_id}/progress")
+async def get_flashcard_progress(
+    tutorial_id: str,
+    block_id: str,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+    })
+    if not doc:
+        raise HTTPException(status_code=404)
+    flashcard_data = {}
+    for entry in doc.get("flashcard_results", []):
+        if entry.get("block_id") == block_id:
+            flashcard_data = entry
+            break
+    return {
+        "known":    flashcard_data.get("known", []),
+        "learning": flashcard_data.get("learning", []),
+    }
+
+
+@router.post("/{tutorial_id}/flashcards/{block_id}/progress")
+async def save_flashcard_progress(
+    tutorial_id: str,
+    block_id: str,
+    body: FlashcardUpdate,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    now = datetime.now(timezone.utc)
+
+    await db.progress.update_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        },
+        {
+            "$setOnInsert": {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+                "read_percentage": 0,
+                "started_at": now,
+                "last_accessed": now,
+                "completed": False,
+                "completed_at": None,
+                "time_spent_seconds": 0,
+            },
+        },
+        upsert=True,
+    )
+
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+        "flashcard_results.block_id": block_id,
+    })
+
+    if doc:
+        if body.known:
+            await db.progress.update_one(
+                {
+                    "user_id": ObjectId(user_id),
+                    "tutorial_id": ObjectId(tutorial_id),
+                    "flashcard_results.block_id": block_id,
+                },
+                {
+                    "$addToSet": {"flashcard_results.$.known": body.card_id},
+                    "$pull":     {"flashcard_results.$.learning": body.card_id},
+                    "$set":      {"flashcard_results.$.updated_at": now},
+                },
+            )
+        else:
+            await db.progress.update_one(
+                {
+                    "user_id": ObjectId(user_id),
+                    "tutorial_id": ObjectId(tutorial_id),
+                    "flashcard_results.block_id": block_id,
+                },
+                {
+                    "$addToSet": {"flashcard_results.$.learning": body.card_id},
+                    "$pull":     {"flashcard_results.$.known": body.card_id},
+                    "$set":      {"flashcard_results.$.updated_at": now},
+                },
+            )
+    else:
+        entry = {
+            "block_id":   block_id,
+            "known":      [body.card_id] if body.known else [],
+            "learning":   [] if body.known else [body.card_id],
+            "updated_at": now,
+        }
+        await db.progress.update_one(
+            {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+            },
+            {"$push": {"flashcard_results": entry}},
+        )
+
+    return {"recorded": True}
+
+
+@router.get("/{tutorial_id}/procedure/{block_id}/progress")
+async def get_procedure_progress(
+    tutorial_id: str,
+    block_id: str,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+    })
+    if not doc:
+        raise HTTPException(status_code=404)
+    procedure_data = {}
+    for entry in doc.get("procedure_results", []):
+        if entry.get("block_id") == block_id:
+            procedure_data = entry
+            break
+    return {"checked": procedure_data.get("checked", [])}
+
+
+@router.post("/{tutorial_id}/procedure/{block_id}/progress")
+async def save_procedure_progress(
+    tutorial_id: str,
+    block_id: str,
+    body: ProcedureUpdate,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    user_id, _ = current_user
+    now = datetime.now(timezone.utc)
+
+    await db.progress.update_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        },
+        {
+            "$setOnInsert": {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+                "read_percentage": 0,
+                "started_at": now,
+                "last_accessed": now,
+                "completed": False,
+                "completed_at": None,
+                "time_spent_seconds": 0,
+            },
+        },
+        upsert=True,
+    )
+
+    doc = await db.progress.find_one({
+        "user_id": ObjectId(user_id),
+        "tutorial_id": ObjectId(tutorial_id),
+        "procedure_results.block_id": block_id,
+    })
+
+    if doc:
+        if body.checked:
+            await db.progress.update_one(
+                {
+                    "user_id": ObjectId(user_id),
+                    "tutorial_id": ObjectId(tutorial_id),
+                    "procedure_results.block_id": block_id,
+                },
+                {
+                    "$addToSet": {"procedure_results.$.checked": body.step_id},
+                    "$set":      {"procedure_results.$.updated_at": now},
+                },
+            )
+        else:
+            await db.progress.update_one(
+                {
+                    "user_id": ObjectId(user_id),
+                    "tutorial_id": ObjectId(tutorial_id),
+                    "procedure_results.block_id": block_id,
+                },
+                {
+                    "$pull": {"procedure_results.$.checked": body.step_id},
+                    "$set":  {"procedure_results.$.updated_at": now},
+                },
+            )
+    else:
+        entry = {
+            "block_id":   block_id,
+            "checked":    [body.step_id] if body.checked else [],
+            "updated_at": now,
+        }
+        await db.progress.update_one(
+            {
+                "user_id": ObjectId(user_id),
+                "tutorial_id": ObjectId(tutorial_id),
+            },
+            {"$push": {"procedure_results": entry}},
+        )
+
+    return {"recorded": True}

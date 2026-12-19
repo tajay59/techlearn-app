@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# Boot the full production stack (docker-compose.yml + docker-compose.prod.yml)
+# and check it end to end.
+#
+#   scripts/ci/stack-smoke-test.sh build   # build images from this checkout (PRs, local)
+#   scripts/ci/stack-smoke-test.sh pull    # pull $IMAGE_REGISTRY/techlearn-*:$TECHLEARN_TAG (release)
+#
+# Writes a throwaway .env with random secrets and removes the stack, its
+# volumes and that .env on exit. Refuses to run where a .env already exists
+# (outside CI), so it can never clobber real configuration: run it from a
+# clean checkout, e.g. `git worktree add ../techlearn-smoke && cd ../techlearn-smoke`.
+#
+# KEEP_STACK=1 leaves the stack running afterwards for debugging.
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+MODE="${1:-}"
+if [[ "$MODE" != "build" && "$MODE" != "pull" ]]; then
+  echo "usage: $0 build|pull" >&2
+  exit 2
+fi
+
+cd "$(dirname "$0")/../.."
+
+export IMAGE_REGISTRY="${IMAGE_REGISTRY:-local}"
+export TECHLEARN_TAG="${TECHLEARN_TAG:-smoke}"
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
+BASE_URL="http://localhost"
+CREATED_ENV=0
+
+log()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+fail() { printf '\033[31mFAIL:\033[0m %s\n' "$*" >&2; exit 1; }
+pass() { printf '\033[32mok\033[0m   %s\n' "$*"; }
+
+cleanup() {
+  local status=$?
+  if [[ $status -ne 0 ]]; then
+    echo "::group::docker compose ps"
+    "${COMPOSE[@]}" ps -a || true
+    echo "::endgroup::"
+    echo "::group::docker compose logs (last 150 lines per service)"
+    "${COMPOSE[@]}" logs --no-color --tail=150 || true
+    echo "::endgroup::"
+  fi
+  if [[ "${KEEP_STACK:-0}" != "1" ]]; then
+    "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+    [[ $CREATED_ENV == 1 ]] && rm -f .env
+  fi
+  exit $status
+}
+trap cleanup EXIT
+
+# --- throwaway .env --------------------------------------------------------
+if [[ -f .env && "${CI:-}" != "true" ]]; then
+  echo "Refusing to overwrite the existing .env; run from a clean checkout." >&2
+  trap - EXIT
+  exit 2
+fi
+
+log "Writing throwaway .env"
+cp .env.example .env
+CREATED_ENV=1
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=" .env; then
+    sed -i "s|^${key}=.*|${key}=${value}|" .env
+  else
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+}
+MONGO_PW="$(openssl rand -hex 24)"
+set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
+set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
+set_env SECRET_KEY          "$(openssl rand -hex 32)"
+set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
+set_env MONGO_ROOT_USERNAME "smoke_admin"
+set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
+set_env MONGO_URI           "mongodb://smoke_admin:${MONGO_PW}@mongodb:27017"
+for svc in AUTH USER TUTORIAL ASSET SETTINGS SEARCH MQTT NOTIF SHOP; do
+  set_env "MONGO_PASSWORD_${svc}_SVC" "$(openssl rand -hex 24)"
+done
+
+"${COMPOSE[@]}" config --quiet || fail "compose configuration is invalid"
+pass "compose configuration is valid"
+
+# --- images ---------------------------------------------------------------
+if [[ "$MODE" == "build" ]]; then
+  log "Building images (${IMAGE_REGISTRY}/techlearn-*:${TECHLEARN_TAG})"
+  "${COMPOSE[@]}" build
+else
+  log "Pulling images (${IMAGE_REGISTRY}/techlearn-*:${TECHLEARN_TAG})"
+  "${COMPOSE[@]}" pull --quiet
+fi
+
+# --- start and wait for every healthcheck ---------------------------------
+log "Starting stack and waiting for all containers to be healthy"
+"${COMPOSE[@]}" up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT:-420}"
+pass "all containers healthy"
+
+# --- end-to-end checks ----------------------------------------------------
+log "End-to-end checks"
+
+http_code()    { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+content_type() { curl -s -o /dev/null -w '%{content_type}' "$@"; }
+
+[[ "$(curl -fsS "$BASE_URL/healthz")" == "ok" ]] || fail "nginx /healthz"
+pass "nginx /healthz"
+
+curl -fsS "$BASE_URL/" | grep -q '<div id="app"' || fail "SPA index.html not served at /"
+pass "SPA served at /"
+
+curl -fsS "$BASE_URL/tutorial/some-slug" | grep -q '<div id="app"' || fail "SPA history fallback"
+pass "SPA history-mode fallback"
+
+theme_code="$(http_code "$BASE_URL/api/v1/settings/theme")"
+[[ "$theme_code" == "200" ]] || fail "GET /api/v1/settings/theme returned $theme_code (nginx -> kong -> settings-svc -> mongo)"
+pass "API reachable end to end (settings theme: 200)"
+
+# /media/ must reach asset-svc, not fall through to the SPA or the static rule.
+media_ct="$(content_type "$BASE_URL/media/does-not-exist")"
+[[ "$media_ct" != text/html* ]] || fail "/media/ is answered by nginx ($media_ct), not proxied to asset-svc"
+pass "/media/ proxied to the API ($media_ct)"
+
+# API paths ending in a static extension must still reach the API.
+api_png_ct="$(content_type "$BASE_URL/api/v1/assets/does-not-exist.png")"
+[[ "$api_png_ct" != text/html* ]] || fail "/api/...png is answered by nginx's static rule ($api_png_ct)"
+pass "/api/ wins over the static-asset rule ($api_png_ct)"
+
+# Security headers on the SPA (TAD RISK-30).
+headers="$(curl -fsS -D - -o /dev/null "$BASE_URL/")"
+for h in "content-security-policy: frame-ancestors 'self'" "x-frame-options: SAMEORIGIN" \
+         "x-content-type-options: nosniff" "referrer-policy:" "permissions-policy:" \
+         "content-security-policy-report-only:"; do
+  grep -qi "^$h" <<<"$headers" || fail "header missing on /: $h"
+done
+pass "security headers on /"
+
+# Only the site's own scripts run (TH-16), and HTML embeds get their own policy
+# without network access (SD-3).
+grep -i '^content-security-policy:' <<<"$headers" | grep -q "script-src 'self' 'wasm-unsafe-eval';" || fail "script policy not enforced on /"
+embed="$(curl -fsS -D - "$BASE_URL/embed-frame.html")"
+grep -i '^content-security-policy:' <<<"$embed" | grep -q "default-src 'none'.*sandbox allow-scripts" || fail "embed frame policy"
+grep -q 'techlearn:embed-ready' <<<"$embed" || fail "embed frame page not served"
+pass "script policy and embed frame"
+
+# Kong counts each client separately, by the address the proxy chain reports
+# (X-Forwarded-For from the edge), not nginx's own address (TAD RISK-17).
+remaining() {
+  curl -s -o /dev/null -D - -H "X-Forwarded-For: $1" "$BASE_URL/api/v1/tutorials/published" \
+    | tr -d '\r' | awk -F': ' 'tolower($1) == "x-ratelimit-remaining-minute" {print $2}'
+}
+a1="$(remaining 203.0.113.7)"; a2="$(remaining 203.0.113.7)"; b1="$(remaining 198.51.100.9)"
+[[ -n "$a1" && "$a2" -lt "$a1" && "$b1" -gt "$a2" ]] \
+  || fail "rate limits don't count clients separately (A: $a1 then $a2, B: $b1)"
+pass "rate limits count each client separately (A: $a1 then $a2, B: $b1)"
+
+# Mosquitto refuses anonymous clients (ADR-0013 step 1, TAD RISK-9).
+mqtt_out="$("${COMPOSE[@]}" exec -T mosquitto mosquitto_sub -h localhost -p 1883 -t '#' -C 1 -W 5 2>&1 || true)"
+grep -qi "not authori" <<<"$mqtt_out" || fail "Mosquitto accepted an anonymous client or didn't answer: $mqtt_out"
+pass "Mosquitto refuses anonymous clients"
+
+# Services run as a non-root user (TAD RISK-21) and sign in to MongoDB as
+# their own user, not root (RISK-29).
+for svc in auth-svc user-svc tutorial-svc asset-svc asset-celery-worker settings-svc search-svc mqtt-svc shop-svc notif-svc; do
+  # The main process (PID 1), not `exec`: asset images start as root only to
+  # fix volume ownership, then drop to the app user.
+  uid="$("${COMPOSE[@]}" exec -T "$svc" sh -c 'awk "/^Uid:/ {print \$2}" /proc/1/status')"
+  [[ -n "$uid" && "$uid" != "0" ]] || fail "$svc runs as root (uid '$uid')"
+  "${COMPOSE[@]}" exec -T "$svc" sh -c 'case "$MONGO_URI" in *smoke_admin*) exit 1;; *_svc:*) exit 0;; *) exit 1;; esac' \
+    || fail "$svc does not use its own MongoDB user"
+done
+pass "services run as non-root and use their own MongoDB users"
+
+# Access rules and the review workflow, end to end (ADR-0009).
+log "Workflow checks"
+"${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
+python3 scripts/ci/workflow_check.py "$BASE_URL"
+
+# Only nginx may publish ports to the host in production.
+exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"
+[[ -z "$exposed" ]] || fail "services publishing host ports in production: $exposed"
+pass "only nginx publishes host ports"
+
+log "Smoke test passed"

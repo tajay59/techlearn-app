@@ -1,0 +1,17 @@
+# Ruff — Python lint gate for CI.
+# Deliberately conservative: only rules that catch real bugs
+# (syntax errors, undefined names, unused code, blocking calls in async code).
+# Widen the rule set gradually; every rule added here must stay at zero findings.
+target-version = "py311"
+extend-exclude = ["env", "**/wheels", "frontend", "designpages"]
+
+[lint]
+select = [
+  "E9",     # syntax / IO errors
+  "F",      # pyflakes: undefined names, unused imports/variables, redefinitions
+  "ASYNC",  # blocking calls (sleep, open, requests) inside async functions
+]
+
+[lint.per-file-ignores]
+# Interactive one-off CLI: blocking on input() inside its asyncio.run() is intended.
+"scripts/seed-admin.py" = ["ASYNC250"]

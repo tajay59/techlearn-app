@@ -1,0 +1,44 @@
+@import "tailwindcss/theme" layer(tailwind-theme);
+@import "tailwindcss/preflight" layer(tailwind-reset);
+@import "tailwindcss/utilities" layer(tailwind-utilities);
+
+/* Wire dark:/light: to Vuetify's theme classes */
+@custom-variant light (&:where(.v-theme--light, .v-theme--light *));
+@custom-variant dark (&:where(.v-theme--dark, .v-theme--dark *));
+
+@theme {
+  /* Reset Tailwind breakpoints and align to Vuetify defaults */
+  --breakpoint-*: initial;
+  --breakpoint-xs: 0px;
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 960px;
+  --breakpoint-lg: 1280px;
+  --breakpoint-xl: 1920px;
+  --breakpoint-xxl: 2560px;
+
+  /* Design-system palette — mirrors CSS vars defined in main.css.
+     Generates bg-b-*, text-b-*, border-b-* utilities automatically. */
+  --color-b-surface:  var(--b-surface);
+  --color-b-surface2: var(--b-surface-2);
+  --color-b-card:     var(--b-card);
+  --color-b-ink:      var(--b-ink);
+  --color-b-ink2:     var(--b-ink-2);
+  --color-b-muted:    var(--b-muted);
+  --color-b-faint:    var(--b-faint);
+  --color-b-border:   var(--b-border);
+  --color-b-border2:  var(--b-border-2);
+
+  /* Border radius — generates rounded-brand */
+  --radius-brand: var(--brand-radius);
+}
+
+/* Content container width */
+@utility max-w-content { max-width: 1280px; }
+
+/* Elevation utilities mapped to Tailwind shadow tokens */
+@utility elevation-0 { box-shadow: none }
+@utility elevation-1 { box-shadow: var(--shadow-xs) }
+@utility elevation-2 { box-shadow: var(--shadow-sm) }
+@utility elevation-3 { box-shadow: var(--shadow-md) }
+@utility elevation-4 { box-shadow: var(--shadow-xl) }
+@utility elevation-5 { box-shadow: var(--shadow-2xl) }

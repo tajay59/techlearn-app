@@ -1,0 +1,33 @@
+"""Who may work on a tutorial (TAD section 9.3).
+
+Editing (taking the lock, reading the draft page tree, saving, restoring a
+version, seeing versions) is for the tutorial's author, if they have the
+`author` role, and for any editor or admin. Before this check, any signed-in
+user could do it (TAD RISK-3, RISK-4).
+"""
+from bson import ObjectId
+from fastapi import HTTPException
+
+EDITOR_ROLES = {"editor", "admin"}
+
+
+def oid(value: str) -> ObjectId:
+    """Parse an id from the URL; an id that can't exist is a 404, not a 500."""
+    if not ObjectId.is_valid(value):
+        raise HTTPException(status_code=404)
+    return ObjectId(value)
+
+
+def can_edit(tutorial: dict, user_id: str, role: str) -> bool:
+    if role in EDITOR_ROLES:
+        return True
+    return role == "author" and str(tutorial.get("author_id")) == user_id
+
+
+async def get_editable_tutorial(db, tutorial_id: str, user_id: str, role: str) -> dict:
+    tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)})
+    if not tutorial:
+        raise HTTPException(status_code=404)
+    if not can_edit(tutorial, user_id, role):
+        raise HTTPException(status_code=403, detail="You can't edit this tutorial")
+    return tutorial

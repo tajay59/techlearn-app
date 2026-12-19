@@ -1,0 +1,342 @@
+_format_version: "3.0"
+_transform: true
+
+# ---------------------------------------------------------------------------
+# TechLearn — Kong DB-less declarative config
+#
+# Auth strategy:
+#   Kong is a pure proxy — it does NOT validate JWTs.
+#   Each FastAPI service decodes the Bearer token itself using SECRET_KEY
+#   and extracts sub/role from the claims directly.
+#
+# Path note: Kong 3.x issues 307 redirects for bare prefix paths. All paths
+# use the ~ regex prefix to avoid this behaviour.
+#
+# Every API prefix a service serves needs a route here, with every HTTP method
+# it uses; otherwise Kong answers 404 "no Route matched" while the service
+# itself works. scripts/ci/stack-smoke-test.sh checks each prefix.
+#
+# Rate-limit counters live in redis-cache (allkeys-lru): losing one only resets
+# a window, so they stay out of the durable Redis (ADR-0027).
+# ---------------------------------------------------------------------------
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # auth-svc
+  # ---------------------------------------------------------------------------
+  - name: auth-service
+    url: http://auth-svc:8001
+    routes:
+      
+      # Tighter rate-limit on login only — 10 attempts/min/IP at the gateway.
+      # The app layer (Redis in auth-svc) adds a second 5/min/IP check.
+      - name: auth-login-route
+        paths:
+          - "~/api/v1/auth/login$"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many login attempts. Please wait and try again."
+
+      # Registration pre-check — rate-limited to slow email enumeration via 409 responses
+      - name: auth-register-pre-route
+        paths:
+          - "~/api/v1/auth/register/pre$"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 5
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many registration attempts."
+
+      # Forgot-password — 5/min/IP to prevent email-flood abuse
+      - name: auth-forgot-password-route
+        paths:
+          - "~/api/v1/auth/forgot-password$"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 5
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many requests. Please wait before trying again."
+
+      # Verify OTP — 10/min/IP (mirrors app-layer attempt limit)
+      - name: auth-verify-otp-route
+        paths:
+          - "~/api/v1/auth/verify-otp$"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many attempts. Please wait before trying again."
+
+      # Reset password — 10/min/IP to prevent timing probes against reset tokens
+      - name: auth-reset-password-route
+        paths:
+          - "~/api/v1/auth/reset-password$"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many attempts. Please wait before trying again."
+
+      # Invitation check and accept — 10/min/IP against token guessing
+      - name: auth-invite-route
+        paths:
+          - "~/api/v1/auth/invite/"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many attempts. Please wait before trying again."
+
+      - name: auth-routes
+        paths:
+          - "~/api/v1/auth"
+        methods: ["GET", "POST"]
+        strip_path: false
+
+
+
+  # ---------------------------------------------------------------------------
+  # user-svc
+  # ---------------------------------------------------------------------------
+  - name: user-service
+    url: http://user-svc:8002
+    routes:
+      - name: user-routes
+        paths: ["~/api/v1/users"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # tutorial-svc
+  # ---------------------------------------------------------------------------
+  - name: tutorial-service
+    url: http://tutorial-svc:8003
+    routes:
+      # Read routes, counted per client IP (the real one: nginx and Kong both
+      # trust the proxy chain's X-Forwarded-For). A class behind one school
+      # address shares 600 reads a minute (TAD RISK-17). Not keyed by token:
+      # that would put access tokens into Redis key names.
+      - name: tutorial-read-routes
+        paths: ["~/api/v1/tutorials"]
+        methods: ["GET"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 600
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many requests."
+
+      # Page-tree saves, per client IP, to prevent version-collection DoS
+      - name: tutorial-page-tree-route
+        paths: ["~/api/v1/tutorials/[^/]+/page-tree$"]
+        methods: ["PUT"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 60
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many saves. Please wait before saving again."
+
+      # Authenticated write routes — no rate limiting needed (auth is the gate)
+      - name: tutorial-write-routes
+        paths: ["~/api/v1/tutorials"]
+        methods: ["POST", "PUT", "PATCH", "DELETE"]
+        strip_path: false
+
+      # Learning tracks: public reads (home page), editor/admin writes
+      - name: track-routes
+        paths: ["~/api/v1/tracks"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+
+      # Health of the core path (nginx -> Kong -> tutorial-svc -> MongoDB, Redis),
+      # for the external uptime check (TRD OPS-1). Other services' health
+      # endpoints stay internal.
+      - name: health-route
+        paths: ["~/api/v1/health$"]
+        methods: ["GET"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # asset-svc
+  # ---------------------------------------------------------------------------
+  - name: asset-service
+    url: http://asset-svc:8004
+    routes:
+      - name: asset-routes
+        paths: ["~/api/v1/assets"]
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE"]
+        strip_path: false
+      - name: media-routes
+        paths: ["~/media"]
+        methods: ["GET"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # settings-svc
+  # ---------------------------------------------------------------------------
+  - name: settings-service
+    url: http://settings-svc:8005
+    routes:
+      - name: settings-routes
+        paths: ["~/api/v1/settings"]
+        methods: ["GET", "PUT"]
+        strip_path: false
+      - name: font-pairings-routes
+        paths: ["~/api/v1/font-pairings"]
+        methods: ["GET", "POST", "PATCH", "DELETE"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # tutorial-svc — notifications + progress + versions (extra prefixes)
+  # ---------------------------------------------------------------------------
+  - name: notification-service
+    url: http://tutorial-svc:8003
+    routes:
+      - name: notification-routes
+        paths: ["~/api/v1/notifications"]
+        methods: ["GET", "PUT", "POST"]
+        strip_path: false
+
+  - name: progress-service
+    url: http://tutorial-svc:8003
+    routes:
+      - name: progress-routes
+        paths: ["~/api/v1/progress"]
+        methods: ["GET", "PUT", "POST"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # search-svc
+  # ---------------------------------------------------------------------------
+  - name: search-service
+    url: http://search-svc:8006
+    routes:
+      - name: search-routes
+        paths: ["~/api/v1/search"]
+        methods: ["GET"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # mqtt-svc
+  # ---------------------------------------------------------------------------
+  - name: mqtt-service
+    url: http://mqtt-svc:8007
+    routes:
+      - name: mqtt-routes
+        paths: ["~/api/v1/mqtt"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+
+  # ---------------------------------------------------------------------------
+  # shop-svc — internal hardware catalog
+  # ---------------------------------------------------------------------------
+  - name: shop-service
+    url: http://shop-svc:8010
+    routes:
+      # Public read routes — moderate rate limit (catalogue browsing)
+      - name: shop-read-routes
+        paths: ["~/api/v1/shop"]
+        methods: ["GET"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 120
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many requests."
+
+      # Admin write routes — tighter limit (create / update / delete)
+      - name: shop-write-routes
+        paths: ["~/api/v1/shop"]
+        methods: ["POST", "PUT", "DELETE"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many write requests."

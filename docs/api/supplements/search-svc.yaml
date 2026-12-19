@@ -1,0 +1,71 @@
+# Supplement for docs/api/search-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Search Service API
+description: |
+  Full-text search over published tutorials. search-svc keeps each tutorial's
+  `search_text` up to date from the `tutorial.saved` and `tutorial.published`
+  events, using the published version's content.
+
+operations:
+  GET /api/v1/search:
+    summary: Search published tutorials
+    description: |
+      With `q`, sorted by relevance (MongoDB text search over title, subtitle,
+      description, tags and `search_text`); without it, newest first. `meta`
+      has no `pages`, unlike the published list (finding API-8). Counting stops
+      at 1,000 matches: `meta.total_capped` is then true, and pages past that
+      are empty. 503 when too many searches run at once.
+    roles: [anyone]
+    errors: [503]
+    parameters:
+      q: {description: Words to search for.}
+      category: {description: Exact category name.}
+      tags: {description: 'Comma-separated; a tutorial matches if it has any of them.'}
+      difficulty:
+        description: "The tutorial's `metadata.difficulty`, such as `beginner`, `intermediate` or `advanced`."
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/SearchPage'}
+
+  GET /api/v1/health:
+    summary: Health of search-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  SearchPage:
+    type: object
+    required: [data, meta]
+    properties:
+      data:
+        type: array
+        items:
+          type: object
+          required: [id, slug, title]
+          properties:
+            id: {type: string}
+            slug: {type: string}
+            title: {type: string}
+            subtitle: {type: string}
+            description: {type: string}
+            category: {type: string}
+            tags: {type: array, items: {type: string}}
+            published_at: {type: [string, 'null'], format: date-time}
+            metadata:
+              type: object
+              properties:
+                difficulty: {type: [string, 'null']}
+            score: {type: number, description: Relevance. Only when `q` is given.}
+      meta:
+        type: object
+        required: [total, total_capped, page, per_page]
+        properties:
+          total: {type: integer, maximum: 1000}
+          total_capped: {type: boolean, description: "The count stopped at 1,000."}
+          page: {type: integer}
+          per_page: {type: integer}

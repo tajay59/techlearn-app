@@ -1,0 +1,193 @@
+"""Turns workflow and video events into in-app notifications, and archives a
+deleted user's tutorials. Runs through kafka/runner.py (retries, dead letters,
+starts without waiting for Kafka).
+
+Handlers can see an event twice (at-least-once delivery), so a notification
+may occasionally be stored twice; nothing else here is affected by repeats.
+"""
+import asyncio
+from datetime import datetime, timezone
+
+from bson import ObjectId
+
+from db.mongodb import get_db
+from kafka.runner import start_consumer
+from websockets.hub import send_to_role, send_to_user
+
+TOPICS = [
+    "user.deleted",
+    "tutorial.submitted",
+    "tutorial.approved",
+    "tutorial.published",
+    "tutorial.unpublished",
+    "asset.ready",
+    "asset.failed",
+]
+
+_task: asyncio.Task | None = None
+
+
+async def start():
+    global _task
+    _task = start_consumer(TOPICS, "tutorial-svc", _dispatch)
+
+
+async def stop():
+    if _task:
+        _task.cancel()
+
+
+async def _dispatch(topic: str, payload: dict) -> None:
+    handler = _HANDLERS.get(topic)
+    if handler:
+        await handler(payload)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _tutorial(tutorial_id: str, projection: dict) -> dict | None:
+    if not tutorial_id or not ObjectId.is_valid(tutorial_id):
+        return None
+    return await get_db().tutorials.find_one({"_id": ObjectId(tutorial_id)}, projection)
+
+
+async def _handle_user_deleted(payload: dict):
+    await get_db().tutorials.update_many(
+        {"author_id": payload["user_id"]},
+        {"$set": {"status": "archived"}},
+    )
+
+
+async def _notify_roles(roles: list[str], notification: dict) -> None:
+    for role in roles:
+        await send_to_role(role, notification)
+    await _store_notification_for_roles(roles, notification)
+
+
+async def _notify_user(user_id: str, notification: dict) -> None:
+    await send_to_user(user_id, notification)
+    await _store_notification(user_id, notification)
+
+
+async def _handle_submitted(payload: dict):
+    """Author submitted → notify all editors and admins."""
+    tutorial_id = payload.get("tutorial_id", "")
+    tutorial = await _tutorial(tutorial_id, {"title": 1})
+    title = tutorial["title"] if tutorial else "A tutorial"
+    await _notify_roles(["editor", "admin"], {
+        "type": "workflow",
+        "event": "submitted",
+        "tutorial_id": tutorial_id,
+        "message": f'"{title}" has been submitted for review.',
+        "created_at": _now(),
+    })
+
+
+async def _handle_approved(payload: dict):
+    """Editor approved → notify all admins."""
+    tutorial_id = payload.get("tutorial_id", "")
+    tutorial = await _tutorial(tutorial_id, {"title": 1})
+    title = tutorial["title"] if tutorial else "A tutorial"
+    await _notify_roles(["admin"], {
+        "type": "workflow",
+        "event": "approved",
+        "tutorial_id": tutorial_id,
+        "message": f'"{title}" has been approved and is ready to publish.',
+        "created_at": _now(),
+    })
+
+
+async def _handle_published(payload: dict):
+    """Published or pushed live → notify the tutorial's author."""
+    tutorial_id = payload.get("tutorial_id", "")
+    tutorial = await _tutorial(tutorial_id, {"title": 1, "author_id": 1})
+    if not tutorial:
+        return
+    await _notify_user(str(tutorial["author_id"]), {
+        "type": "workflow",
+        "event": "published",
+        "tutorial_id": tutorial_id,
+        "message": f'"{tutorial["title"]}" has been published!',
+        "created_at": _now(),
+    })
+
+
+async def _handle_unpublished(payload: dict):
+    """Admin unpublished → notify the tutorial's author."""
+    tutorial_id = payload.get("tutorial_id", "")
+    tutorial = await _tutorial(tutorial_id, {"title": 1, "author_id": 1})
+    if not tutorial:
+        return
+    await _notify_user(str(tutorial["author_id"]), {
+        "type": "workflow",
+        "event": "unpublished",
+        "tutorial_id": tutorial_id,
+        "message": f'"{tutorial["title"]}" has been unpublished.',
+        "created_at": _now(),
+    })
+
+
+async def _handle_asset_ready(payload: dict):
+    """Video transcoding complete → notify the uploader."""
+    user_id = payload.get("uploaded_by")
+    if user_id:
+        await _notify_user(user_id, {
+            "type": "asset",
+            "event": "transcode_ready",
+            "tutorial_id": None,
+            "message": "Your video has finished processing and is ready to use.",
+            "created_at": _now(),
+        })
+
+
+async def _handle_asset_failed(payload: dict):
+    """Video transcoding failed → notify the uploader."""
+    user_id = payload.get("uploaded_by")
+    if user_id:
+        await _notify_user(user_id, {
+            "type": "asset",
+            "event": "transcode_failed",
+            "tutorial_id": None,
+            "message": "Video processing failed. Please try uploading again.",
+            "created_at": _now(),
+        })
+
+
+async def _store_notification(user_id: str, payload: dict):
+    await get_db().notifications.insert_one({
+        "user_id": user_id,
+        "message": payload["message"],
+        "event": payload.get("event"),
+        "tutorial_id": payload.get("tutorial_id"),
+        "read": False,
+        "created_at": datetime.now(timezone.utc),
+    })
+
+
+async def _store_notification_for_roles(roles: list[str], payload: dict):
+    db = get_db()
+    users = await db.users.find({"role": {"$in": roles}, "is_active": True}, {"_id": 1}).to_list(length=None)
+    if not users:
+        return
+    now = datetime.now(timezone.utc)
+    await db.notifications.insert_many([{
+        "user_id": str(u["_id"]),
+        "message": payload["message"],
+        "event": payload.get("event"),
+        "tutorial_id": payload.get("tutorial_id"),
+        "read": False,
+        "created_at": now,
+    } for u in users])
+
+
+_HANDLERS = {
+    "user.deleted": _handle_user_deleted,
+    "tutorial.submitted": _handle_submitted,
+    "tutorial.approved": _handle_approved,
+    "tutorial.published": _handle_published,
+    "tutorial.unpublished": _handle_unpublished,
+    "asset.ready": _handle_asset_ready,
+    "asset.failed": _handle_asset_failed,
+}

@@ -1,0 +1,205 @@
+# Supplement for docs/api/auth-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Auth Service API
+description: |
+  Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
+  reset; accepting an invitation. Every route is under `/api/v1/auth`.
+
+  The access token comes back in the body and lives only in the SPA's memory. The
+  refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
+  SameSite=Strict`, 7 days).
+
+operations:
+  POST /api/v1/auth/login:
+    summary: Sign in
+    description: |
+      OAuth2 password form: `username` is the e-mail address. Returns an access
+      token and sets the `refresh_token` cookie. Only active accounts can sign in.
+      An unknown e-mail and a wrong password give the same 401, in the same time.
+    roles: [anyone]
+    errors: [401]
+    app_rate_limit: >-
+      5 attempts a minute per client IP; 10 failed attempts lock the account for
+      15 minutes (429, with Retry-After)
+    responses:
+      "200":
+        description: Signed in. The `refresh_token` cookie is set.
+        headers:
+          Set-Cookie:
+            description: '`refresh_token=<JWT>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
+            schema: {type: string}
+
+  POST /api/v1/auth/refresh:
+    summary: Get a new access token
+    description: |
+      Exchanges the `refresh_token` cookie for a new access token and a new cookie.
+      The old refresh token is blocked for the rest of its life. The role in the new
+      token is read from the database, so role changes take effect here.
+    roles: [signed-in]
+    auth: refresh-cookie
+    access: Needs a valid, unblocked refresh token of an active account.
+    responses:
+      "200":
+        description: A new access token; the `refresh_token` cookie is replaced.
+        headers:
+          Set-Cookie:
+            description: The new refresh token, as for sign-in.
+            schema: {type: string}
+
+  POST /api/v1/auth/logout:
+    summary: Sign out
+    description: |
+      Blocks the refresh token in the cookie, if there is one, and deletes the
+      cookie. Always answers 204. Access tokens already issued stay valid until they
+      expire.
+    roles: [anyone]
+    responses:
+      "204":
+        description: Signed out; the cookie is deleted.
+
+  GET /api/v1/auth/me:
+    summary: The signed-in user (auth-svc copy)
+    description: |
+      Reads the account from the database. `GET /api/v1/users/me` in user-svc
+      returns nearly the same (finding API-11).
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/AuthMe'}
+
+  POST /api/v1/auth/forgot-password:
+    summary: Ask for a password-reset code
+    description: |
+      If the e-mail belongs to an active account, stores an 8-digit code for 15
+      minutes and publishes `email.otp`, which notif-svc e-mails. Always 202 with
+      the same text, so the answer doesn't reveal whether the address is registered.
+    roles: [anyone]
+    responses:
+      "202":
+        schema: {$ref: '#/components/schemas/Detail'}
+        example: {detail: If that email is registered you will receive a code shortly}
+
+  POST /api/v1/auth/verify-otp:
+    summary: Check a password-reset code
+    description: |
+      On success, deletes the code and returns a `reset_token` valid for 10 minutes,
+      to be sent to `reset-password`.
+    roles: [anyone]
+    errors: [400]
+    app_rate_limit: 10 tries per e-mail address while a code is valid (15 minutes)
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/ResetToken'}
+
+  POST /api/v1/auth/reset-password:
+    summary: Set a new password
+    description: |
+      Uses the `reset_token` from `verify-otp`. Sessions already signed in stay
+      signed in (finding API-13).
+    roles: [anyone]
+    errors: [400, 404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Detail'}
+        example: {detail: Password updated successfully}
+
+  POST /api/v1/auth/register/pre:
+    summary: Start signing up
+    description: |
+      Checks that open registration is on and that the e-mail and username are
+      free, keeps the details for 5 minutes and publishes `email.otp` with an
+      8-digit code. Calling it again within the 5 minutes sends a new code.
+      The 409 tells the caller that an address is registered; Kong's limit of 5 a
+      minute slows that down.
+    roles: [anyone]
+    errors: [403, 409]
+    responses:
+      "202":
+        schema: {$ref: '#/components/schemas/RegistrationStarted'}
+
+  POST /api/v1/auth/register/verify:
+    summary: Finish signing up
+    description: |
+      Checks the code, creates a `student` account, publishes `user.created`,
+      returns an access token and sets the `refresh_token` cookie.
+    roles: [anyone]
+    errors: [400, 409]
+    app_rate_limit: 10 tries per e-mail address while the sign-up is pending (5 minutes)
+    responses:
+      "201":
+        schema: {$ref: '#/components/schemas/TokenResponse'}
+        headers:
+          Set-Cookie:
+            description: The refresh token, as for sign-in.
+            schema: {type: string}
+
+  POST /api/v1/auth/invite/check:
+    summary: Check an invitation link
+    description: |
+      The token is the one in the invitation e-mail's link. POST, so the token
+      doesn't appear in server logs.
+    roles: [anyone]
+    errors: [400]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/InviteDetails'}
+
+  POST /api/v1/auth/invite/accept:
+    summary: Accept an invitation
+    description: |
+      Sets the password (and optionally the name), activates the account, returns
+      an access token and sets the `refresh_token` cookie. The token works once.
+    roles: [anyone]
+    errors: [400]
+    responses:
+      "200":
+        headers:
+          Set-Cookie:
+            description: The refresh token, as for sign-in.
+            schema: {type: string}
+
+  GET /api/v1/health:
+    summary: Health of auth-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or Redis is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  AuthMe:
+    type: object
+    required: [id, username, email, full_name, role, is_active, created_at]
+    properties:
+      id: {type: string, description: ObjectId}
+      username: {type: string}
+      email: {type: string, format: email}
+      full_name: {type: string}
+      role: {$ref: '#/components/schemas/Role'}
+      is_active: {type: boolean}
+      created_at: {type: string, format: date-time}
+      last_login: {type: [string, 'null'], format: date-time}
+  Role:
+    type: string
+    enum: [admin, author, editor, viewer, student]
+  ResetToken:
+    type: object
+    required: [reset_token]
+    properties:
+      reset_token: {type: string, description: "Valid for 10 minutes, once."}
+  RegistrationStarted:
+    type: object
+    required: [detail, ttl]
+    properties:
+      detail: {type: string, const: emailSent}
+      ttl: {type: integer, description: Seconds the code stays valid (300).}
+  InviteDetails:
+    type: object
+    required: [email, full_name, role]
+    properties:
+      email: {type: string, format: email}
+      full_name: {type: string}
+      role: {$ref: '#/components/schemas/Role'}

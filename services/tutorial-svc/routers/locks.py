@@ -1,0 +1,119 @@
+import json
+from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timezone
+from bson import ObjectId
+from db.redis import get_redis
+from db.mongodb import get_db
+from utils.access import get_editable_tutorial, oid
+from utils.auth import get_current_user
+
+router = APIRouter()
+
+LOCK_PREFIX = "lock:tutorial:"
+LOCK_TTL = 600  # 10 minutes — heartbeat fires every 5 min, giving 2 full cycles before expiry
+
+
+@router.get("/{tutorial_id}/lock")
+async def check_lock(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+):
+    oid(tutorial_id)
+    raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
+    if not raw:
+        return {"locked": False}
+    lock = json.loads(raw)
+    return {"locked": True, "locked_by": lock["locked_by_name"], "since": lock["since"]}
+
+
+@router.post("/{tutorial_id}/lock/acquire")
+async def acquire_lock(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+    db=Depends(get_db),
+):
+    user_id, role = current_user
+    # Only the author, an editor or an admin may take the lock (TAD RISK-3).
+    await get_editable_tutorial(db, tutorial_id, user_id, role)
+    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"full_name": 1, "username": 1}) if ObjectId.is_valid(user_id) else None
+    display_name = (user or {}).get("full_name") or (user or {}).get("username") or user_id
+    lock_data = json.dumps({
+        "locked_by_id": user_id,
+        "locked_by_name": display_name,
+        "since": datetime.now(timezone.utc).isoformat(),
+    })
+    acquired = await redis.set(f"{LOCK_PREFIX}{tutorial_id}", lock_data, nx=True, ex=LOCK_TTL)
+    if not acquired:
+        raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
+        lock = json.loads(raw)
+        raise HTTPException(status_code=423, detail={
+            "locked_by": lock.get("locked_by_name") or lock.get("locked_by") or "another user",
+            "locked_by_id": lock.get("locked_by_id"),
+            "since": lock.get("since"),
+        })
+    return {"locked": True}
+
+
+@router.put("/{tutorial_id}/lock/heartbeat")
+async def heartbeat(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+):
+    user_id, _ = current_user
+    raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
+    if not raw:
+        raise HTTPException(status_code=404, detail="Lock not found")
+    lock = json.loads(raw)
+    if lock.get("locked_by_id") != user_id:
+        raise HTTPException(status_code=403, detail="You do not hold this lock")
+    await redis.expire(f"{LOCK_PREFIX}{tutorial_id}", LOCK_TTL)
+    return {"extended": True}
+
+
+@router.delete("/{tutorial_id}/lock/release", status_code=204)
+async def release_lock(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+):
+    user_id, _ = current_user
+    raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
+    if not raw:
+        return
+    lock = json.loads(raw)
+    if lock.get("locked_by_id") != user_id:
+        raise HTTPException(status_code=403, detail="You do not hold this lock")
+    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+
+
+@router.delete("/admin/locks/{tutorial_id}", status_code=204)
+async def force_release_lock(
+    tutorial_id: str,
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+):
+    _, role = current_user
+    if role != "admin":
+        raise HTTPException(status_code=403)
+    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+
+
+@router.get("/admin/locks")
+async def list_locks(
+    current_user: tuple = Depends(get_current_user),
+    redis=Depends(get_redis),
+):
+    _, role = current_user
+    if role != "admin":
+        raise HTTPException(status_code=403)
+    locks = []
+    async for key in redis.scan_iter(f"{LOCK_PREFIX}*"):
+        raw = await redis.get(key)
+        if raw:
+            lock = json.loads(raw)
+            lock["tutorial_id"] = key.replace(LOCK_PREFIX, "")
+            locks.append(lock)
+    return locks

@@ -1,0 +1,66 @@
+import logging
+from contextlib import asynccontextmanager
+import structlog
+from fastapi import FastAPI
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from db import mongodb
+from db.indexes import create_indexes
+from kafka import producer
+from routers import users
+
+structlog.configure(
+    processors=[
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.stdlib.add_log_level,
+        structlog.processors.JSONRenderer(),
+    ]
+)
+
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await mongodb.connect()
+    await create_indexes()
+    await producer.start()
+    yield
+    await producer.stop()
+    await mongodb.disconnect()
+
+
+app = FastAPI(title="TechLearn User Service", lifespan=lifespan, redirect_slashes=False)
+app.add_middleware(SecurityHeadersMiddleware)
+
+app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
+
+
+@app.get("/api/v1/health")
+async def health():
+    checks: dict[str, str] = {}
+    try:
+        await mongodb.client.admin.command("ping")
+        checks["mongodb"] = "ok"
+    except Exception:
+        checks["mongodb"] = "error"
+    all_ok = all(v == "ok" for v in checks.values())
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        status_code=200 if all_ok else 503,
+        content={"service": "user-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+    )

@@ -1,0 +1,225 @@
+# ---------------------------------------------------------------------------
+# Release — publishes images to GHCR. Nothing is deployed automatically.
+#
+# Push to main:
+#   1. checks       the CI checks (lint, tests, type-check, secret scan)
+#   2. publish      build each image ONCE, push as  :sha-<commit>
+#   3. stack-smoke  pull exactly those images, boot the prod stack, test it
+#   4. promote      point  :main  at the tested images (re-tag, no rebuild)
+#
+# Push a tag vX.Y.Z (on a release commit that already went through main):
+#   check that CHANGELOG.md has the version's entry, then re-tag that
+#   commit's tested :sha-<commit> images as  :X.Y.Z  and  :latest
+#
+# Only version tags are deployed: set TECHLEARN_TAG=X.Y.Z in the server's .env
+# and pull (see "Release" and "Deploy" in docs/deployment.md).
+# ---------------------------------------------------------------------------
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+# Never cancel a publish halfway; queue instead.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Release metadata
+    runs-on: ubuntu-latest
+    outputs:
+      registry: ${{ steps.meta.outputs.registry }}
+      sha-tag: ${{ steps.meta.outputs.sha_tag }}
+      images: ${{ steps.meta.outputs.images }}
+    steps:
+      - id: meta
+        run: |
+          {
+            echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+            echo "sha_tag=sha-${GITHUB_SHA::7}"
+            # Single source of truth for the image list (images are named techlearn-<name>).
+            echo 'images=["frontend","auth-svc","user-svc","tutorial-svc","asset-svc","settings-svc","search-svc","shop-svc","mqtt-svc","notif-svc"]'
+          } >> "$GITHUB_OUTPUT"
+
+  # ── main ────────────────────────────────────────────────────────────────
+
+  checks:
+    name: Checks
+    if: github.ref_type == 'branch'
+    uses: ./.github/workflows/ci.yml
+    with:
+      stack-smoke: false   # the published images are smoke-tested below instead
+
+  publish:
+    name: Publish ${{ matrix.image }}
+    if: github.ref_type == 'branch'
+    needs: [meta, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        image: ${{ fromJSON(needs.meta.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: labels
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ needs.meta.outputs.registry }}/techlearn-${{ matrix.image }}
+          tags: type=raw,value=${{ needs.meta.outputs.sha-tag }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.image == 'frontend' && 'frontend' || format('services/{0}', matrix.image) }}
+          build-contexts: ${{ matrix.image == 'frontend' && 'nginx=./nginx' || '' }}
+          push: true
+          tags: ${{ steps.labels.outputs.tags }}
+          labels: ${{ steps.labels.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  stack-smoke:
+    name: Stack smoke test (published images)
+    if: github.ref_type == 'branch'
+    needs: [meta, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the pushed images, boot the production stack, run end-to-end checks
+        run: scripts/ci/stack-smoke-test.sh pull
+        env:
+          IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
+          TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}
+
+  promote:
+    name: Promote to :main
+    if: github.ref_type == 'branch'
+    needs: [meta, stack-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-tag tested images as :main
+        env:
+          REGISTRY: ${{ needs.meta.outputs.registry }}
+          SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
+          IMAGES: ${{ needs.meta.outputs.images }}
+        run: |
+          for img in $(jq -r '.[]' <<<"$IMAGES"); do
+            docker buildx imagetools create \
+              -t "$REGISTRY/techlearn-$img:main" \
+              "$REGISTRY/techlearn-$img:$SHA_TAG"
+          done
+      - name: Summary
+        env:
+          SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### Built \`$SHA_TAG\`
+          Images passed the stack smoke test and are tagged \`:$SHA_TAG\` and \`:main\`. Nothing is deployed.
+
+          Production runs only version tags (docs/deployment.md, "Release"). If this commit is a release
+          pull request (\`chore(release): vX.Y.Z\`), tag it. The tag run checks CHANGELOG.md and shows the
+          deploy commands:
+          \`\`\`sh
+          git fetch origin && git tag -a vX.Y.Z $COMMIT -m "TechLearn X.Y.Z" && git push origin vX.Y.Z
+          \`\`\`
+          Otherwise its changes wait under *Unreleased* in CHANGELOG.md for the next release.
+          EOF
+
+  # ── tags ────────────────────────────────────────────────────────────────
+
+  release-version:
+    name: Tag images ${{ github.ref_name }}
+    if: github.ref_type == 'tag'
+    needs: meta
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read      # CHANGELOG.md
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+      - name: Check that CHANGELOG.md has this version's entry
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          version="${VERSION#v}"
+          if ! grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version] - YYYY-MM-DD' entry. Merge the release pull request (chore(release): $VERSION) first, then tag its merge commit."
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-tag this commit's tested images
+        env:
+          REGISTRY: ${{ needs.meta.outputs.registry }}
+          SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
+          IMAGES: ${{ needs.meta.outputs.images }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          version="${VERSION#v}"
+          for img in $(jq -r '.[]' <<<"$IMAGES"); do
+            src="$REGISTRY/techlearn-$img:$SHA_TAG"
+            if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
+              echo "::error::$src not found. Tag a commit whose main release has finished."
+              exit 1
+            fi
+            docker buildx imagetools create -t "$REGISTRY/techlearn-$img:$version" -t "$REGISTRY/techlearn-$img:latest" "$src"
+          done
+      - name: Summary
+        env:
+          SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          version="${VERSION#v}"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### Released \`$version\` (from \`$SHA_TAG\`)
+          The tested images are tagged \`:$version\` and \`:latest\`. Release notes: CHANGELOG.md, \`## [$version]\`.
+
+          Deploy by hand on the production server (docs/deployment.md, sections 5 to 7). The check shows
+          the entry's *Upgrade* steps and downloads the images; nothing restarts until the second command.
+          \`\`\`sh
+          cd /opt/techlearn
+          scripts/deploy/deploy.sh $version --check
+          scripts/deploy/deploy.sh $version
+          \`\`\`
+          If the server's checkout predates the script, run this release's copy:
+          \`git fetch -q --tags && bash <(git show $VERSION:scripts/deploy/deploy.sh) $version\` (docs/deployment.md, section 6.3).
+          EOF

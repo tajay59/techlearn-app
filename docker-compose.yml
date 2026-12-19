@@ -1,0 +1,594 @@
+# ---------------------------------------------------------------------------
+# TechLearn — Docker Compose (development; the base for every layer)
+#
+# Each service gets only the variables it needs (TAD RISK-29): nothing reads
+# the whole .env. Values come from .env through ${...} below.
+#
+# Two Redis instances (ADR-0027):
+#   redis        durable: locks, codes, refresh blocklist, socket tickets,
+#                the video queue. noeviction + append-only file.
+#   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
+#
+# Each service signs in to MongoDB as its own user (mongo/init/), with
+# readWrite on the TechLearn database only.
+#
+# Upstream images (Kong, MongoDB, Redis, Kafka, ZooKeeper, Mosquitto) are
+# pinned by digest. Development, CI and production then run the same bytes,
+# and pulling them on the shared server never moves a tag such as mongo:7 that
+# other projects there use. Dependabot proposes new digests (major versions
+# are planned work: TRD DEP-6, DEP-8); see docs/deployment.md.
+# ---------------------------------------------------------------------------
+
+x-common-env: &common-env
+  MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+x-asset-env: &asset-env
+  <<: *common-env
+  MONGO_URI: mongodb://asset_svc:${MONGO_PASSWORD_ASSET_SVC:?set MONGO_PASSWORD_ASSET_SVC in .env}@mongodb:27017/?authSource=admin
+  REDIS_URL: redis://redis:6379
+  SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+  ASSETS_PATH: /var/techlearn/assets
+  VIDEOS_PATH: /var/techlearn/videos
+  VIDEO_MAX_UPLOAD_MB: ${VIDEO_MAX_UPLOAD_MB:-500}
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  CDN_BASE_URL: ${CDN_BASE_URL:-}
+  STORAGE_QUOTA_GB: ${STORAGE_QUOTA_GB:-100}
+  STORAGE_QUOTA_PER_USER_GB: ${STORAGE_QUOTA_PER_USER_GB:-20}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+
+networks:
+  techlearn:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  redis_data:
+  techlearn_assets:
+  techlearn_videos:
+  mosquitto_data:
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # nginx — static file server only (Vue SPA dist)
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.31-alpine
+    container_name: techlearn-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - kong
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Kong — API gateway (DB-less, declarative config)
+  # ---------------------------------------------------------------------------
+  kong:
+    image: kong:3.9@sha256:7512bfa30d96709a9dede46c723b2c57b6fa61f4cbb797adf20f531d3e0266dc
+    container_name: techlearn-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      # Only nginx reaches Kong in production. Take the client address nginx
+      # resolved (X-Real-IP) when the request comes from a private address,
+      # so per-IP rate limits count real clients, not nginx.
+      KONG_TRUSTED_IPS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
+      KONG_REAL_IP_HEADER: X-Real-IP
+      KONG_REAL_IP_RECURSIVE: "off"
+    volumes:
+      - ./kong/kong.yml:/kong/kong.yml:ro
+    depends_on:
+      redis-cache:
+        condition: service_healthy
+    ports:
+      - "8000:8000"   # expose Kong proxy to host for Vite dev server
+    expose:
+      - "8001"   # admin API (internal only)
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # auth-svc — login, refresh, logout, /me
+  # ---------------------------------------------------------------------------
+  auth-svc:
+    build:
+      context: ./services/auth-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-auth-svc
+    expose:
+      - "8001"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8001"
+      MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
+      REDIS_URL: redis://redis:6379
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # user-svc — user CRUD, role management
+  # ---------------------------------------------------------------------------
+  user-svc:
+    build:
+      context: ./services/user-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-user-svc
+    expose:
+      - "8002"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8002"
+      MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # tutorial-svc — tutorial CRUD, page tree, versions, locks, publishing
+  # ---------------------------------------------------------------------------
+  tutorial-svc:
+    build:
+      context: ./services/tutorial-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-tutorial-svc
+    volumes:
+      - ./services/tutorial-svc:/app
+    expose:
+      - "8003"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8003"
+      MONGO_URI: mongodb://tutorial_svc:${MONGO_PASSWORD_TUTORIAL_SVC:?set MONGO_PASSWORD_TUTORIAL_SVC in .env}@mongodb:27017/?authSource=admin
+      REDIS_URL: redis://redis:6379
+      REDIS_CACHE_URL: redis://redis-cache:6379
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # asset-svc — file upload, Pillow optimisation, FFmpeg transcoding
+  #
+  # Cloudflare R2 / S3 storage (set in .env to switch from local filesystem):
+  #   STORAGE_BACKEND=s3
+  #   S3_BUCKET=your-r2-bucket-name
+  #   S3_REGION=auto
+  #   S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+  #   AWS_ACCESS_KEY_ID=<r2-access-key-id>
+  #   AWS_SECRET_ACCESS_KEY=<r2-secret-access-key>
+  #   CDN_BASE_URL=https://cdn.yourdomain.com
+  # ---------------------------------------------------------------------------
+  asset-svc:
+    build:
+      context: ./services/asset-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-asset-svc
+    expose:
+      - "8004"
+    environment:
+      <<: *asset-env
+      SERVICE_PORT: "8004"
+    volumes:
+      - techlearn_assets:/var/techlearn/assets
+      - techlearn_videos:/var/techlearn/videos
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # asset-celery-worker — Celery video transcoding workers
+  # ---------------------------------------------------------------------------
+  asset-celery-worker:
+    build:
+      context: ./services/asset-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-asset-celery-worker
+    command: celery -A celery_app worker --loglevel=info --concurrency=4
+    # The image's HTTP healthcheck is for asset-svc; a worker has no web server.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    environment: *asset-env
+    volumes:
+      - techlearn_assets:/var/techlearn/assets
+      - techlearn_videos:/var/techlearn/videos
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # asset-celery-beat — Celery beat scheduler (trash purge, etc.)
+  # ---------------------------------------------------------------------------
+  asset-celery-beat:
+    build:
+      context: ./services/asset-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-asset-celery-beat
+    command: celery -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    healthcheck:
+      disable: true   # no cheap liveness probe for beat; the image's HTTP check doesn't apply
+    environment: *asset-env
+    volumes:
+      - techlearn_assets:/var/techlearn/assets
+      - techlearn_videos:/var/techlearn/videos
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # settings-svc — platform settings, global theme
+  # ---------------------------------------------------------------------------
+  settings-svc:
+    build:
+      context: ./services/settings-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-settings-svc
+    expose:
+      - "8005"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8005"
+      MONGO_URI: mongodb://settings_svc:${MONGO_PASSWORD_SETTINGS_SVC:?set MONGO_PASSWORD_SETTINGS_SVC in .env}@mongodb:27017/?authSource=admin
+      REDIS_URL: redis://redis-cache:6379
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      SITE_NAME: ${SITE_NAME:-TechLearn}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-Interactive Engineering Tutorials}
+      VIDEO_MAX_UPLOAD_MB: ${VIDEO_MAX_UPLOAD_MB:-500}
+      OPEN_REGISTRATION: ${OPEN_REGISTRATION:-true}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # search-svc — full-text search, consumes tutorial.saved from Kafka
+  # ---------------------------------------------------------------------------
+  search-svc:
+    build:
+      context: ./services/search-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-search-svc
+    expose:
+      - "8006"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8006"
+      MONGO_URI: mongodb://search_svc:${MONGO_PASSWORD_SEARCH_SVC:?set MONGO_PASSWORD_SEARCH_SVC in .env}@mongodb:27017/?authSource=admin
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # mqtt-svc — broker management, aiomqtt subscriber, Redis pub/sub fan-out
+  # ---------------------------------------------------------------------------
+  mqtt-svc:
+    build:
+      context: ./services/mqtt-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-mqtt-svc
+    expose:
+      - "8007"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8007"
+      MONGO_URI: mongodb://mqtt_svc:${MONGO_PASSWORD_MQTT_SVC:?set MONGO_PASSWORD_MQTT_SVC in .env}@mongodb:27017/?authSource=admin
+      REDIS_URL: redis://redis-cache:6379
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
+      MQTT_INTERNAL_URL: mqtt://mosquitto:1883
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # shop-svc — internal hardware catalog (products CRUD + warehouse stats)
+  # ---------------------------------------------------------------------------
+  shop-svc:
+    build:
+      context: ./services/shop-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-shop-svc
+    expose:
+      - "8010"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8010"
+      MONGO_URI: mongodb://shop_svc:${MONGO_PASSWORD_SHOP_SVC:?set MONGO_PASSWORD_SHOP_SVC in .env}@mongodb:27017/?authSource=admin
+      REDIS_URL: redis://redis-cache:6379
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # notif-svc — Kafka email consumer (FastMail)
+  # ---------------------------------------------------------------------------
+  notif-svc:
+    build:
+      context: ./services/notif-svc
+      dockerfile: Dockerfile
+    container_name: techlearn-notif-svc
+    expose:
+      - "8008"
+    environment:
+      <<: *common-env
+      SERVICE_PORT: "8008"
+      MONGO_URI: mongodb://notif_svc:${MONGO_PASSWORD_NOTIF_SVC:?set MONGO_PASSWORD_NOTIF_SVC in .env}@mongodb:27017/?authSource=admin
+      MAIL_SERVER: ${MAIL_SERVER:-localhost}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-noreply@example.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-TechLearn}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5173}
+    depends_on:
+      # Wait for healthy, not just started: notif-svc's Kafka consumer exits
+      # at startup if the broker isn't accepting connections yet.
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # analytics-svc — event ingestion, progress tracking (Phase 5)
+  # ---------------------------------------------------------------------------
+  # analytics-svc:
+  #   build:
+  #     context: ./services/analytics-svc
+  #     dockerfile: Dockerfile
+  #   container_name: techlearn-analytics-svc
+  #   expose:
+  #     - "8009"
+  #   env_file: .env
+  #   environment:
+  #     SERVICE_PORT: "8009"
+  #   depends_on:
+  #     - mongodb
+  #     - kafka
+  #   networks:
+  #     - techlearn
+  #   restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # MongoDB
+  # ---------------------------------------------------------------------------
+  mongodb:
+    image: mongo:7@sha256:f2b40853c0f796b105e672e04045d2b3e127bd54782dfe7e9b08aebbd9f602ce
+    container_name: techlearn-mongodb
+    expose:
+      - "27017"
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
+      # One user per service (mongo/init/10-service-users.js)
+      MONGO_PASSWORD_AUTH_SVC: ${MONGO_PASSWORD_AUTH_SVC}
+      MONGO_PASSWORD_USER_SVC: ${MONGO_PASSWORD_USER_SVC}
+      MONGO_PASSWORD_TUTORIAL_SVC: ${MONGO_PASSWORD_TUTORIAL_SVC}
+      MONGO_PASSWORD_ASSET_SVC: ${MONGO_PASSWORD_ASSET_SVC}
+      MONGO_PASSWORD_SETTINGS_SVC: ${MONGO_PASSWORD_SETTINGS_SVC}
+      MONGO_PASSWORD_SEARCH_SVC: ${MONGO_PASSWORD_SEARCH_SVC}
+      MONGO_PASSWORD_MQTT_SVC: ${MONGO_PASSWORD_MQTT_SVC}
+      MONGO_PASSWORD_NOTIF_SVC: ${MONGO_PASSWORD_NOTIF_SVC}
+      MONGO_PASSWORD_SHOP_SVC: ${MONGO_PASSWORD_SHOP_SVC}
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo/init:/docker-entrypoint-initdb.d:ro
+    command: --wiredTigerCacheSizeGB 1
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "${MONGO_ROOT_USERNAME}", "-p", "${MONGO_ROOT_PASSWORD}", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Redis, durable (ADR-0027): data that must not vanish. Never evicts; a full
+  # instance refuses writes instead. Append-only file, fsync every second.
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: techlearn-redis
+    expose:
+      - "6379"
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_data:/data
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Redis, cache (ADR-0027): anything here can be lost. Evicts least recently
+  # used keys when full; no persistence.
+  # ---------------------------------------------------------------------------
+  redis-cache:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: techlearn-redis-cache
+    expose:
+      - "6379"
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Zookeeper (required by Kafka)
+  # ---------------------------------------------------------------------------
+  zookeeper:
+    image: zookeeper:3.9.6@sha256:bbf678337a9242fcb6e49e51193855078ec515251cf11fe0bcfabae6a10e040a
+    container_name: techlearn-zookeeper
+    expose:
+      - "2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # ---------------------------------------------------------------------------
+  # Kafka
+  # ---------------------------------------------------------------------------
+  kafka:
+    image: confluentinc/cp-kafka:7.9.11@sha256:f7a89f291c0e151783240d3a87f1469b0cdbffd32a18330d5a0ecd3efb120305
+    container_name: techlearn-kafka
+    expose:
+      - "9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    networks:
+      - techlearn
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+
+  # ---------------------------------------------------------------------------
+  # Mosquitto — internal MQTT broker. No anonymous access (ADR-0013 step 1):
+  # it accepts no clients until device credentials are built.
+  # ---------------------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    container_name: techlearn-mosquitto
+    expose:
+      - "1883"
+      - "9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - techlearn
+    restart: unless-stopped

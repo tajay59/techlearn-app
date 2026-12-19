@@ -1,0 +1,78 @@
+# Changelog: TechLearn API and Event Contract
+
+Every change to the contract in this folder: the HTTP API (`*.openapi.yaml`) and the events (`events.asyncapi.yaml`). One version covers all files. Versions follow semantic versioning, and the change policy is in [README.md](README.md), section 10. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+Each entry says what changed for a client, and what a client must do about it.
+
+## [Unreleased]
+
+### 0.2.0 (on `main`, ships with the next release)
+
+As built by [PR #60](https://github.com/tajay59/techlearn/pull/60). 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+#### Added
+
+- `GET /api/v1/search`: `meta.total_capped` is `true` when the count stopped at 1,000. Pages past that are empty. Each result carries `metadata.difficulty`.
+- `PUT /api/v1/tutorials/{tutorial_id}` takes `slug`. `null` clears a field, except the title and the address. `metadata` fields that aren't sent are kept.
+
+#### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}` answers `403` to an author once the tutorial has been submitted, `409` for an address that is taken or can no longer change, and when the status changed meanwhile, and `422` for an unknown track, a bad difficulty, address or tag, or a text that is too long.
+- `PATCH /api/v1/tutorials/{tutorial_id}/theme` follows the same rule: `403` to an author after submission, `409` when the status changed meanwhile.
+- `POST /api/v1/tutorials` has the same limits, accepts only an existing track as `category`, and keeps the `metadata` it is sent. (API-14)
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` for a block with an unsafe address, a property name or element name that could run as script, or an ID that isn't 1 to 64 letters, digits, `-` and `_`. Saving also refuses annotated code with more than 100 annotations, lines outside 1 to 5,000 or a colour that isn't `#rrggbb`.
+- `PUT …/page-tree` accepts five more block types: `carousel`, `flashcard_deck`, `image_hotspot`, `comparison_table` and `annotated_code`.
+- `GET /api/v1/search`, `GET /api/v1/tracks` and `GET /api/v1/tutorials/public/stats` can answer `503` when the database is busy. Try again in a moment.
+- `GET /api/v1/search` refuses `per_page` below 1 with `422`. (API-17)
+
+#### Fixed
+
+- Creating, changing or deleting a shop product answers at once. (API-1)
+- `PUT /api/v1/tracks/{track_id}` no longer fails for names such as "C++". `tutorial_count` may be missing from its answer when counting takes too long. (API-28)
+
+### 1.0.0 (planned)
+
+The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
+
+#### Changed
+
+- **Errors** are RFC 9457 problem details (`application/problem+json`) from every service and from Kong, with the problem types in README section 5.4. `detail` is always a sentence. Clients act on `type`. (A-2; API-3, API-4)
+- **A workflow action in the wrong state** answers `409` with type `invalid-transition`, not `422`. (A-8; API-29)
+- **Timestamps** are RFC 3339 in UTC with the offset everywhere, including cached responses. (C-4; API-2)
+- **Lists** all take `page` and `per_page` (default 20, max 100) and answer `{data: [...], meta: {total, page, per_page, pages}}`. The shop's `items`, `page_size` and the asset library's `items` move into that shape; the asset library keeps its cursor in `meta.next_cursor`. Lists that had no paging (users, all tutorials, versions, progress, notifications, trash, MQTT brokers) get it. (A-6; API-8, API-17)
+- **Malformed IDs** answer `404` in every service. (API-6)
+
+#### Added
+
+- **Event metadata.** Every Kafka event gains `event_id`, `occurred_at` and `schema_version` (1), and a message key: the entity's ID. Consumers drop events they have already handled. (A-3; API-19)
+
+#### Removed
+
+The proposal of README section 11, to be confirmed route by route in the release (A-7):
+
+- `POST /api/v1/users` and the `email.user_created` topic. Use the invitation instead. (API-12)
+- `GET /api/v1/users/me`. Use `GET /api/v1/auth/me`. (API-11)
+- `GET /api/v1/tutorials/categories`. Use the tracks.
+- `GET /api/v1/assets/{asset_id}/serve`. Use `/media/{asset_id}`.
+- `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
+- The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
+- The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.1.0] - 2026-12-16
+
+The first specification. It describes the API and events as built at `07cb12e` and promises nothing beyond them: until 1.0.0 the SPA and the services ship together, and any release may change the contract.
+
+### Added
+
+- OpenAPI 3.1 for the nine services: 127 operations, generated from the code plus reviewed supplements (A-1), with roles, access rules, rate limits from `kong/kong.yml` and error responses.
+- [ENDPOINTS.md](ENDPOINTS.md), the list of every operation.
+- AsyncAPI 3.1 for 20 Kafka topics, 4 Redis channel patterns, the two WebSockets, the video progress stream and MQTT.
+- The conventions, the change policy and 29 findings in [README.md](README.md).
+
+### Known problems
+
+The findings in README section 12. The ones a client meets most:
+
+- Creating, changing or deleting a shop product never finishes (`504` after 60 seconds), although the change is saved. (API-1)
+- Times have no time-zone offset. (API-2)
+- Error bodies come in three shapes. (API-3)

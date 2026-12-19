@@ -1,0 +1,18 @@
+# Supplement for docs/api/notif-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Notification Service API
+description: |
+  notif-svc has no API of its own. It consumes the `email.*` Kafka topics, sends
+  each e-mail over SMTP and logs the send in `email_logs`; see
+  [events.asyncapi.yaml](events.asyncapi.yaml). Only its health check is HTTP.
+
+operations:
+  GET /api/v1/health:
+    summary: Health of notif-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}

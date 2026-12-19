@@ -1,0 +1,89 @@
+# Supplement for docs/api/user-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn User Service API
+description: |
+  Accounts and roles (admin only), invitations, the signed-in user's own record
+  and builder preferences. Every route is under `/api/v1/users`.
+
+  A `user_id` that isn't a valid ObjectId answers 500, not 404 (finding API-6).
+
+operations:
+  GET /api/v1/users:
+    summary: List accounts
+    description: |
+      The first 200 accounts, in storage order. No paging, search or filter
+      (finding API-8).
+    roles: [admin]
+
+  POST /api/v1/users:
+    summary: Create an account
+    description: |
+      Creates an active account with the given password and publishes
+      `user.created` and `email.user_created` (the welcome e-mail). The password has
+      no length check here, unlike sign-up (finding API-12).
+    roles: [admin]
+    errors: [409]
+
+  POST /api/v1/users/invite:
+    summary: Invite someone
+    description: |
+      Creates an inactive account with no password and an invitation valid for
+      `INVITE_VALID_DAYS` (7), and publishes `user.invited` and
+      `email.user_invited` with the link's token. Inviting an address whose
+      invitation is still pending sends a new link, voids the old one and updates
+      the name and role. The username is the part of the e-mail before `@`, with a
+      suffix if it is taken.
+    roles: [admin]
+    errors: [409]
+
+  GET /api/v1/users/me:
+    summary: The signed-in user
+    roles: [signed-in]
+    errors: [404]
+
+  GET /api/v1/users/me/editor-prefs:
+    summary: The signed-in user's builder preferences
+    description: Defaults (empty maps) when none are saved.
+    roles: [signed-in]
+    errors: [404]
+
+  PUT /api/v1/users/me/editor-prefs:
+    summary: Save the signed-in user's builder preferences
+    description: Replaces all three maps.
+    roles: [signed-in]
+    errors: [404]
+
+  GET /api/v1/users/{user_id}:
+    summary: One account
+    roles: [signed-in]
+    access: An admin, or the account's own user.
+    errors: [403, 404]
+
+  PUT /api/v1/users/{user_id}:
+    summary: Change an account's name, role or active flag
+    description: |
+      Publishes `user.updated` with the fields changed. Deactivating an account
+      doesn't end its sessions: its access token works until it expires, at most
+      60 minutes, and refreshing then fails.
+    roles: [admin]
+    errors: [404]
+
+  DELETE /api/v1/users/{user_id}:
+    summary: Delete an account
+    description: |
+      Deletes the account record and publishes `user.deleted`, on which
+      tutorial-svc archives all of that user's tutorials. The Data Schema's
+      decision D-2 replaces this with erasing personal data and keeping the content
+      (DATA-7).
+    roles: [admin]
+    errors: [404]
+
+  GET /api/v1/health:
+    summary: Health of user-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}

@@ -1,0 +1,37 @@
+# Holds a local stack to the shared production server's limits, for the load tests
+# (load/README.md). A fourth layer, on top of the three the server uses:
+#
+#   EDGE_BIND=127.0.0.1:80 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f docker-compose.shared-host.yml -f <path>/load/compose.shared-server.yml up -d --no-build --wait
+#
+# docker-compose.shared-host.yml already sets 1 worker per service, the memory limit
+# of every container and the parent cgroup techlearn.slice. This layer adds what the
+# server's hardware sets: every container shares the same 4 CPUs (the server has
+# 4 vCPU), so nginx, Kafka and the services see 4 CPUs, as they do there. The
+# slice's own 1,800 MiB ceiling is set by hand after start (load/README.md, step 3).
+#
+# Never on the production server: it is for a local copy only.
+
+x-four-cpus: &four-cpus
+  cpuset: "0-3"
+
+services:
+  nginx: *four-cpus
+  kong: *four-cpus
+  auth-svc: *four-cpus
+  user-svc: *four-cpus
+  tutorial-svc: *four-cpus
+  asset-svc: *four-cpus
+  asset-celery-worker: *four-cpus
+  asset-celery-beat: *four-cpus
+  settings-svc: *four-cpus
+  search-svc: *four-cpus
+  mqtt-svc: *four-cpus
+  shop-svc: *four-cpus
+  notif-svc: *four-cpus
+  mongodb: *four-cpus
+  redis: *four-cpus
+  redis-cache: *four-cpus
+  zookeeper: *four-cpus
+  kafka: *four-cpus
+  mosquitto: *four-cpus

@@ -1,0 +1,65 @@
+# Weekly, grouped update PRs — each one goes through CI like any other change.
+version: 2
+updates:
+  # Python: each service's uv.lock (ADR-0022)
+  - package-ecosystem: uv
+    directories:
+      - /services/*
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # PrimeVue 5+ and PrimeIcons 8+ are no longer MIT: they ship under the
+      # commercial PrimeUI License and need a licence key. Stay on the MIT
+      # majors (primevue 4, primeicons 7) until PrimeVue is replaced with Vuetify.
+      - dependency-name: "primevue"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@primevue/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "primeicons"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directories:
+      - /frontend
+      - /services/*
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  # Upstream images in docker-compose.yml, pinned by digest: new digests for the
+  # same tag, and minor versions. Major versions are planned work (TRD DEP-6
+  # Kafka without ZooKeeper, DEP-8 MongoDB 8 then 9), not weekly updates.
+  # They ship in a release like any change (docs/deployment.md).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      upstream-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -1,0 +1,106 @@
+# Supplement for docs/api/shop-svc.openapi.yaml. See docs/api/README.md, section 3.
+title: TechLearn Shop Service API
+description: |
+  The hardware catalogue: products, category counts and warehouse figures.
+  Prefix `/api/v1/shop`. Reading is public; changes are for admins. Prices are
+  floats with no currency today; the Data Schema's decision D-11 moves them to
+  whole cents in one store currency.
+
+  **Every product change hangs** (finding API-1): create, update and delete save
+  the change, then never answer, and the request ends in a gateway timeout.
+
+operations:
+  GET /api/v1/shop/products:
+    summary: Products, paged
+    description: |
+      Active products only. Cached for 60 seconds per combination of filters and
+      page. Paging uses `page_size` and returns `items`, unlike the tutorial lists
+      (`per_page`, `data`; finding API-8).
+    roles: [anyone]
+    parameters:
+      category: {description: 'A category key, or `all`.'}
+      stock:
+        description: 'Only this stock state: `in_stock`, `low`, `backorder`.'
+      in_stock_only: {description: In stock or low.}
+      used_in_tutorial: {description: Only products that list a tutorial.}
+      has_bundle: {description: 'Only products with the `bundle_savings` badge.'}
+      q: {description: Full-text search.}
+      sort:
+        description: '`featured` (by category, then SKU; the default, also for unknown values), `price_asc`, `price_desc` or `name`.'
+
+  GET /api/v1/shop/categories:
+    summary: Number of active products per category
+    description: Cached for 60 seconds.
+    roles: [anyone]
+    responses:
+      "200":
+        schema:
+          type: object
+          required: [all]
+          properties:
+            all: {type: integer}
+          additionalProperties: {type: integer}
+          description: '`all`, then one count per category key present.'
+
+  GET /api/v1/shop/warehouse:
+    summary: Figures for the shop's banner
+    description: |
+      Counts by stock state, plus three values from the service's environment
+      (`SAME_DAY_CUTOFF`, `LAB_STATUS`, `LAB_ENGINEERS`). Cached for 30 seconds.
+    roles: [anyone]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WarehouseStats'}
+
+  GET /api/v1/shop/products/{product_id}:
+    summary: One active product
+    description: An ID that isn't an ObjectId is a 400 here.
+    roles: [anyone]
+    errors: [400, 404]
+
+  POST /api/v1/shop/products:
+    summary: Add a product
+    description: |
+      Publishes `shop.product_created`. Hangs after saving (finding API-1).
+    roles: [admin]
+    errors: [409]
+
+  PUT /api/v1/shop/products/{product_id}:
+    summary: Change a product
+    description: |
+      Only the fields sent change. Publishes `shop.product_updated`. Hangs after
+      saving (finding API-1).
+    roles: [admin]
+    errors: [400, 404, 409]
+
+  DELETE /api/v1/shop/products/{product_id}:
+    summary: Withdraw a product
+    description: |
+      Marks it inactive; the record stays. Publishes `shop.product_deleted`. Hangs
+      after saving (finding API-1).
+    roles: [admin]
+    errors: [400, 404]
+
+  GET /api/v1/health:
+    summary: Health of shop-svc
+    roles: [anyone]
+    internal: true
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Health'}
+      "503":
+        description: MongoDB or Redis is unreachable.
+        schema: {$ref: '#/components/schemas/Health'}
+
+schemas:
+  WarehouseStats:
+    type: object
+    properties:
+      skus: {type: integer}
+      in_stock: {type: integer}
+      low: {type: integer}
+      backorder: {type: integer}
+      categories: {type: integer}
+      same_day_cutoff: {type: string}
+      lab_status: {type: string}
+      lab_engineers: {type: integer}
