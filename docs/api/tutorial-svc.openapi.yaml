@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn Tutorial Service API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Tutorials and their metadata, page trees and versions, the editing lock, the
     review and publishing workflow, tracks, learners' progress and in-app
@@ -21,7 +21,7 @@ info:
     Tutorial, version and notification IDs that aren't valid ObjectIds answer 404.
     Progress and track IDs that aren't answer 500 (finding API-6).
 
-    **Contract version** 0.1.0 describes the code as built at `07cb12e`. Conventions,
+    **Contract version** 0.2.0 describes the code as released in 0.3.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).

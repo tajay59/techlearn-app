@@ -6,30 +6,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
-### 0.2.0 (on `main`, ships with the next release)
-
-As built by [PR #60](https://github.com/tajay59/techlearn/pull/60). 0.x makes no compatibility promise: the SPA in the same release already follows these.
-
-#### Added
-
-- `GET /api/v1/search`: `meta.total_capped` is `true` when the count stopped at 1,000. Pages past that are empty. Each result carries `metadata.difficulty`.
-- `PUT /api/v1/tutorials/{tutorial_id}` takes `slug`. `null` clears a field, except the title and the address. `metadata` fields that aren't sent are kept.
-
-#### Changed
-
-- `PUT /api/v1/tutorials/{tutorial_id}` answers `403` to an author once the tutorial has been submitted, `409` for an address that is taken or can no longer change, and when the status changed meanwhile, and `422` for an unknown track, a bad difficulty, address or tag, or a text that is too long.
-- `PATCH /api/v1/tutorials/{tutorial_id}/theme` follows the same rule: `403` to an author after submission, `409` when the status changed meanwhile.
-- `POST /api/v1/tutorials` has the same limits, accepts only an existing track as `category`, and keeps the `metadata` it is sent. (API-14)
-- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` for a block with an unsafe address, a property name or element name that could run as script, or an ID that isn't 1 to 64 letters, digits, `-` and `_`. Saving also refuses annotated code with more than 100 annotations, lines outside 1 to 5,000 or a colour that isn't `#rrggbb`.
-- `PUT …/page-tree` accepts five more block types: `carousel`, `flashcard_deck`, `image_hotspot`, `comparison_table` and `annotated_code`.
-- `GET /api/v1/search`, `GET /api/v1/tracks` and `GET /api/v1/tutorials/public/stats` can answer `503` when the database is busy. Try again in a moment.
-- `GET /api/v1/search` refuses `per_page` below 1 with `422`. (API-17)
-
-#### Fixed
-
-- Creating, changing or deleting a shop product answers at once. (API-1)
-- `PUT /api/v1/tracks/{track_id}` no longer fails for names such as "C++". `tutorial_count` may be missing from its answer when counting takes too long. (API-28)
-
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
@@ -57,6 +33,30 @@ The proposal of README section 11, to be confirmed route by route in the release
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.2.0] - 2026-12-20
+
+Ships with TechLearn 0.3.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- `GET /api/v1/search`: `meta.total_capped` is `true` when the count stopped at 1,000. Pages past that are empty. Each result carries `metadata.difficulty`.
+- `PUT /api/v1/tutorials/{tutorial_id}` takes `slug`. `null` clears a field, except the title and the address. `metadata` fields that aren't sent are kept.
+
+### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}` answers `403` to an author once the tutorial has been submitted, `409` for an address that is taken or can no longer change, and when the status changed meanwhile, and `422` for an unknown track, a bad difficulty, address or tag, or a text that is too long.
+- `PATCH /api/v1/tutorials/{tutorial_id}/theme` follows the same rule: `403` to an author after submission, `409` when the status changed meanwhile.
+- `POST /api/v1/tutorials` has the same limits, accepts only an existing track as `category`, and keeps the `metadata` it is sent. (API-14)
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` for a block with an unsafe address, a property name or element name that could run as script, or an ID that isn't 1 to 64 letters, digits, `-` and `_`. Saving also refuses annotated code with more than 100 annotations, lines outside 1 to 5,000 or a colour that isn't `#rrggbb`.
+- `PUT …/page-tree` accepts five more block types: `carousel`, `flashcard_deck`, `image_hotspot`, `comparison_table` and `annotated_code`.
+- `GET /api/v1/search`, `GET /api/v1/tracks` and `GET /api/v1/tutorials/public/stats` can answer `503` when the database is busy. Try again in a moment.
+- `GET /api/v1/search` refuses `per_page` below 1 with `422`. (API-17)
+
+### Fixed
+
+- Creating, changing or deleting a shop product answers at once. (API-1)
+- `PUT /api/v1/tracks/{track_id}` no longer fails for names such as "C++". `tutorial_count` may be missing from its answer when counting takes too long. (API-28)
 
 ## [0.1.0] - 2026-12-16
 
