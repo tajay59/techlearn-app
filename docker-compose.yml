@@ -76,7 +76,7 @@ services:
   # Kong — API gateway (DB-less, declarative config)
   # ---------------------------------------------------------------------------
   kong:
-    image: kong:3.9@sha256:7512bfa30d96709a9dede46c723b2c57b6fa61f4cbb797adf20f531d3e0266dc
+    image: kong:3.9@sha256:f39e2df1b00f104c8c430f423e6753b669a901da7bb420803524dafdf6594683
     container_name: techlearn-kong
     environment:
       KONG_DATABASE: "off"
@@ -453,7 +453,7 @@ services:
   # MongoDB
   # ---------------------------------------------------------------------------
   mongodb:
-    image: mongo:7@sha256:f2b40853c0f796b105e672e04045d2b3e127bd54782dfe7e9b08aebbd9f602ce
+    image: mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     container_name: techlearn-mongodb
     expose:
       - "27017"
