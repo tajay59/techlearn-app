@@ -9,7 +9,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-19
+## [0.3.0] - 2026-12-20
 
 Images `0.3.0` · [#15], [#17], [#18], [#19], [#20], [#23], [#60], [#61], [#62], [#63] · API and events: contract 0.2.0
 

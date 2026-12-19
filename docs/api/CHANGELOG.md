@@ -34,7 +34,7 @@ The proposal of README section 11, to be confirmed route by route in the release
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
 
-## [0.2.0] - 2026-12-19
+## [0.2.0] - 2026-12-20
 
 Ships with TechLearn 0.3.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
 
