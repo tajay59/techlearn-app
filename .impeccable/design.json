@@ -1,0 +1,417 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T15:10:39+00:00",
+  "title": "Design System: TechLearn",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "primary",
+        "displayName": "Drafting Navy",
+        "canonical": "#133250",
+        "tonalRamp": [
+          "oklch(15.0% 0.0393 250.1)",
+          "oklch(26.4% 0.0556 250.1)",
+          "oklch(37.9% 0.0654 250.1)",
+          "oklch(49.3% 0.0654 250.1)",
+          "oklch(60.7% 0.0654 250.1)",
+          "oklch(72.1% 0.0654 250.1)",
+          "oklch(83.6% 0.0556 250.1)",
+          "oklch(95.0% 0.0393 250.1)"
+        ]
+      },
+      "on-navy": {
+        "role": "neutral",
+        "displayName": "White on Navy",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15.0% 0.0 0)",
+          "oklch(26.4% 0.0 0)",
+          "oklch(37.9% 0 0)",
+          "oklch(49.3% 0 0)",
+          "oklch(60.7% 0 0)",
+          "oklch(72.1% 0 0)",
+          "oklch(83.6% 0.0 0)",
+          "oklch(95.0% 0.0 0)"
+        ]
+      },
+      "sky": {
+        "role": "secondary",
+        "displayName": "Blueprint Sky",
+        "canonical": "#80b5d7",
+        "tonalRamp": [
+          "oklch(15.0% 0.0446 237.2)",
+          "oklch(26.4% 0.0631 237.2)",
+          "oklch(37.9% 0.0743 237.2)",
+          "oklch(49.3% 0.0743 237.2)",
+          "oklch(60.7% 0.0743 237.2)",
+          "oklch(72.1% 0.0743 237.2)",
+          "oklch(83.6% 0.0631 237.2)",
+          "oklch(95.0% 0.0446 237.2)"
+        ]
+      },
+      "mauve": {
+        "role": "tertiary",
+        "displayName": "Margin Mauve",
+        "canonical": "#e6dfe4",
+        "tonalRamp": [
+          "oklch(15.0% 0.0061 335.5)",
+          "oklch(26.4% 0.0086 335.5)",
+          "oklch(37.9% 0.0101 335.5)",
+          "oklch(49.3% 0.0101 335.5)",
+          "oklch(60.7% 0.0101 335.5)",
+          "oklch(72.1% 0.0101 335.5)",
+          "oklch(83.6% 0.0086 335.5)",
+          "oklch(95.0% 0.0061 335.5)"
+        ]
+      },
+      "blue-grey": {
+        "role": "neutral",
+        "displayName": "Ruled Blue-Grey",
+        "canonical": "#bcc7d9",
+        "tonalRamp": [
+          "oklch(15.0% 0.0168 260.3)",
+          "oklch(26.4% 0.0238 260.3)",
+          "oklch(37.9% 0.028 260.3)",
+          "oklch(49.3% 0.028 260.3)",
+          "oklch(60.7% 0.028 260.3)",
+          "oklch(72.1% 0.028 260.3)",
+          "oklch(83.6% 0.0238 260.3)",
+          "oklch(95.0% 0.0168 260.3)"
+        ]
+      },
+      "light-grey": {
+        "role": "neutral",
+        "displayName": "Tab Grey",
+        "canonical": "#ededed",
+        "tonalRamp": [
+          "oklch(15.0% 0.0 0)",
+          "oklch(26.4% 0.0 0)",
+          "oklch(37.9% 0 0)",
+          "oklch(49.3% 0 0)",
+          "oklch(60.7% 0 0)",
+          "oklch(72.1% 0 0)",
+          "oklch(83.6% 0.0 0)",
+          "oklch(95.0% 0.0 0)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Notebook Page",
+        "canonical": "#f8f9fb",
+        "tonalRamp": [
+          "oklch(15.0% 0.0017 264.5)",
+          "oklch(26.4% 0.0024 264.5)",
+          "oklch(37.9% 0.0029 264.5)",
+          "oklch(49.3% 0.0029 264.5)",
+          "oklch(60.7% 0.0029 264.5)",
+          "oklch(72.1% 0.0029 264.5)",
+          "oklch(83.6% 0.0024 264.5)",
+          "oklch(95.0% 0.0017 264.5)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15.0% 0.0 0)",
+          "oklch(26.4% 0.0 0)",
+          "oklch(37.9% 0 0)",
+          "oklch(49.3% 0 0)",
+          "oklch(60.7% 0 0)",
+          "oklch(72.1% 0 0)",
+          "oklch(83.6% 0.0 0)",
+          "oklch(95.0% 0.0 0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0e1116",
+        "tonalRamp": [
+          "oklch(15.0% 0.0069 260.6)",
+          "oklch(26.4% 0.0097 260.6)",
+          "oklch(37.9% 0.0114 260.6)",
+          "oklch(49.3% 0.0114 260.6)",
+          "oklch(60.7% 0.0114 260.6)",
+          "oklch(72.1% 0.0114 260.6)",
+          "oklch(83.6% 0.0097 260.6)",
+          "oklch(95.0% 0.0069 260.6)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#2b323d",
+        "tonalRamp": [
+          "oklch(15.0% 0.0132 259.4)",
+          "oklch(26.4% 0.0187 259.4)",
+          "oklch(37.9% 0.022 259.4)",
+          "oklch(49.3% 0.022 259.4)",
+          "oklch(60.7% 0.022 259.4)",
+          "oklch(72.1% 0.022 259.4)",
+          "oklch(83.6% 0.0187 259.4)",
+          "oklch(95.0% 0.0132 259.4)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Pencil",
+        "canonical": "#5b6573",
+        "tonalRamp": [
+          "oklch(15.0% 0.0153 256.8)",
+          "oklch(26.4% 0.0217 256.8)",
+          "oklch(37.9% 0.0255 256.8)",
+          "oklch(49.3% 0.0255 256.8)",
+          "oklch(60.7% 0.0255 256.8)",
+          "oklch(72.1% 0.0255 256.8)",
+          "oklch(83.6% 0.0217 256.8)",
+          "oklch(95.0% 0.0153 256.8)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint Pencil",
+        "canonical": "#9aa1ac",
+        "tonalRamp": [
+          "oklch(15.0% 0.0107 259.4)",
+          "oklch(26.4% 0.0152 259.4)",
+          "oklch(37.9% 0.0179 259.4)",
+          "oklch(49.3% 0.0179 259.4)",
+          "oklch(60.7% 0.0179 259.4)",
+          "oklch(72.1% 0.0179 259.4)",
+          "oklch(83.6% 0.0152 259.4)",
+          "oklch(95.0% 0.0107 259.4)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e4e7ed",
+        "tonalRamp": [
+          "oklch(15.0% 0.0052 264.5)",
+          "oklch(26.4% 0.0074 264.5)",
+          "oklch(37.9% 0.0087 264.5)",
+          "oklch(49.3% 0.0087 264.5)",
+          "oklch(60.7% 0.0087 264.5)",
+          "oklch(72.1% 0.0087 264.5)",
+          "oklch(83.6% 0.0074 264.5)",
+          "oklch(95.0% 0.0052 264.5)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home page hero."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Figures and readings."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Paragraph under a hero heading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface text."
+      },
+      "body-sm": {
+        "displayName": "Body sm",
+        "purpose": "Card descriptions."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Button labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono labels above headings."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-hover",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Cards, only while hovered."
+      },
+      {
+        "name": "field-focus",
+        "value": "0 0 0 3px rgba(59, 130, 246, 0.15)",
+        "purpose": "Sign-in field focus ring today."
+      }
+    ],
+    "motion": [
+      {
+        "name": "hover",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Border, colour and background changes."
+      },
+      {
+        "name": "banner-fade",
+        "value": "450ms ease",
+        "purpose": "Banner slide change."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xs",
+        "value": "0px"
+      },
+      {
+        "name": "sm",
+        "value": "600px"
+      },
+      {
+        "name": "md",
+        "value": "960px"
+      },
+      {
+        "name": "lg",
+        "value": "1280px"
+      },
+      {
+        "name": "xl",
+        "value": "1920px"
+      },
+      {
+        "name": "xxl",
+        "value": "2560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Browse tutorials <svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/></svg></button>",
+      "css": ".ds-btn-primary{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:var(--brand-radius,6px);display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:#133250;color:#fff;border:0}.ds-btn-primary:focus-visible{outline:2px solid #133250;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Any action beside the main one.",
+      "html": "<button class=\"ds-btn-secondary\">Shop hardware</button>",
+      "css": ".ds-btn-secondary{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:var(--brand-radius,6px);display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--b-card,#fff);color:var(--b-ink,#0e1116);border:1px solid var(--b-border,#e4e7ed);transition:background .15s}.ds-btn-secondary:hover{background:var(--b-surface,#f8f9fb)}.ds-btn-secondary:focus-visible{outline:2px solid #133250;outline-offset:2px}"
+    },
+    {
+      "name": "Filter Pills",
+      "kind": "chip",
+      "refersTo": "filter-pill",
+      "description": "Filters a list by track; the selected pill is navy.",
+      "html": "<div class=\"ds-pills\"><button class=\"ds-pill ds-pill-on\" aria-pressed=\"true\">All <span>21</span></button><button class=\"ds-pill\" aria-pressed=\"false\">IoT <span>5</span></button></div>",
+      "css": ".ds-pills{display:flex;gap:6px}.ds-pill{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:12px;font-weight:500;padding:6px 12px;border-radius:9999px;display:flex;align-items:center;gap:6px;background:var(--b-card,#fff);color:var(--b-muted,#5b6573);border:1px solid var(--b-border,#e4e7ed);cursor:pointer;transition:border-color .15s,color .15s}.ds-pill span{font-size:10px;font-weight:600;padding:1px 6px;border-radius:9999px;background:#ededed}.ds-pill:hover{border-color:#bcc7d9;color:var(--b-ink,#0e1116)}.ds-pill-on,.ds-pill-on:hover{background:#133250;color:#fff;border-color:#133250}.ds-pill-on span{background:rgba(255,255,255,.2)}.ds-pill:focus-visible{outline:2px solid #133250;outline-offset:2px}"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "A small mono label for a count or version.",
+      "html": "<span class=\"ds-tag\">esp32</span>",
+      "css": ".ds-tag{font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:10px;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:#ededed;color:var(--b-muted,#5b6573)}"
+    },
+    {
+      "name": "Track Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A linked card with a thin edge and no shadow until hover.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card-k\">Track · 02</span><strong>IoT</strong><span class=\"ds-card-p\">MQTT, sensor protocols and ESP32 firmware.</span></a>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:8px;max-width:320px;padding:18px;background:var(--b-card,#fff);border:1px solid var(--b-border,#e4e7ed);border-radius:var(--brand-radius,6px);color:var(--b-ink,#0e1116);text-decoration:none;transition:border-color .15s,box-shadow .15s}.ds-card-k{font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--b-muted,#5b6573)}.ds-card strong{font-family:var(--font-display,'Inter Tight',sans-serif);letter-spacing:-0.02em;font-size:19px;font-weight:600;line-height:1.25}.ds-card-p{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:12.5px;line-height:1.625;color:var(--b-muted,#5b6573)}.ds-card:hover{border-color:#bcc7d9;box-shadow:0 1px 3px 0 rgb(0 0 0/.1),0 1px 2px -1px rgb(0 0 0/.1)}.ds-card:focus-visible{outline:2px solid #133250;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "The sign-in page field.",
+      "html": "<label class=\"ds-field\">Email address<input type=\"email\" placeholder=\"you@example.com\"></label>",
+      "css": ".ds-field{font-family:var(--font-sans,Geist,system-ui,sans-serif);display:flex;flex-direction:column;gap:6px;max-width:384px;font-size:13px;font-weight:500;color:var(--b-ink-2,#2b323d)}.ds-field input{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:14px;padding:14px 16px;border:1px solid #d1d5db;border-radius:12px;color:var(--b-ink,#0e1116);background:var(--b-card,#fff);transition:border-color .15s,box-shadow .15s}.ds-field input:focus{outline:2px solid transparent;border-color:#133250;box-shadow:0 0 0 3px rgba(19,50,80,.15)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Site header links; the current page is semibold navy.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Home</a><a href=\"#\">Learn</a><a href=\"#\">Shop</a></nav>",
+      "css": ".ds-nav{display:flex;gap:2px;padding:8px 0;border-bottom:1px solid var(--b-border,#e4e7ed)}.ds-nav a{font-family:var(--font-sans,Geist,system-ui,sans-serif);font-size:13px;padding:6px 10px;border-radius:6px;color:var(--b-muted,#5b6573);text-decoration:none;transition:color .15s,background .15s}.ds-nav a:hover{color:var(--b-ink,#0e1116);background:#ededed}.ds-nav a[aria-current]{font-weight:600;color:#133250}.ds-nav a:focus-visible{outline:2px solid #133250;outline-offset:2px}"
+    },
+    {
+      "name": "Reading Panel",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Live readings as labelled cells. Shown here without values.",
+      "html": "<div class=\"ds-read\"><div class=\"ds-read-h\"><i></i>topic</div><div class=\"ds-read-g\"><div><span>Temperature</span><b>—</b> <small>°C</small></div><div><span>Pressure</span><b>—</b> <small>bar</small></div></div></div>",
+      "css": ".ds-read{max-width:380px;border:1px solid var(--b-border,#e4e7ed);border-radius:var(--brand-radius,6px);overflow:hidden;background:var(--b-border,#e4e7ed)}.ds-read-h{font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--b-card,#fff);color:var(--b-muted,#5b6573);margin-bottom:1px}.ds-read-h i{width:5px;height:5px;border-radius:50%;background:var(--b-faint,#9aa1ac)}.ds-read-g{display:grid;grid-template-columns:1fr 1fr;gap:1px}.ds-read-g>div{background:var(--b-card,#fff);padding:14px 16px 12px}.ds-read-g span{font-family:var(--font-mono,'JetBrains Mono',monospace);display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--b-muted,#5b6573);margin-bottom:6px}.ds-read-g b{font-family:var(--font-display,'Inter Tight',sans-serif);letter-spacing:-0.02em;font-size:26px;line-height:1;font-weight:600;color:var(--b-ink,#0e1116)}.ds-read-g small{font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:11px;color:var(--b-muted,#5b6573)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Engineering Notebook",
+    "overview": "TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, with the numbers where you expect them. Pages are built from full-width bands of white and cool off-white, each closed by a thin line. Headings are tight and plain. Anything that is data or metadata is set in mono, so a reader can tell a part number, a topic or a duration from prose at a glance.\n\nColour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.\n\n**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page and the shop. Selected items on the Learn page are still ink, and the admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.",
+    "keyCharacteristics": [
+      "Full-width bands closed by thin lines, not floating sections",
+      "One dark action colour, navy",
+      "Mono labels above plain, tight headings",
+      "Flat at rest, with borders doing the work of shadows",
+      "Dense cards with small corners"
+    ],
+    "rules": [
+      {
+        "name": "The Navy Speaks Rule",
+        "body": "If it can be clicked as the main action, or it is the current item, it is navy. Nothing else on the page competes with it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sky Is a Highlighter Rule",
+        "body": "Sky goes behind words, never into them. Text on sky is navy or ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Not By Colour Alone Rule",
+        "body": "Sky and blue-grey are too light against white to mark a state by themselves. Pair them with a label, an icon or a darker edge.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Means Data Rule",
+        "body": "Part numbers, topics, slugs, units, dates and counts are mono. Sentences never are.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Serif Rule",
+        "body": "The interface has no serif type. Serif belongs only to fonts an author picks inside a tutorial.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat at Rest Rule",
+        "body": "Nothing on the page has a shadow until someone points at it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use navy for the main action and the current item, and for nothing decorative.",
+      "Do put navy or ink text on sky, mauve, blue-grey and tab grey.",
+      "Do set part numbers, topics, units and dates in JetBrains Mono.",
+      "Do close each band with a 1px hairline.",
+      "Do use 6px corners on new public screens.",
+      "Do check every text pair against WCAG AA, 4.5:1 for normal text."
+    ],
+    "donts": [
+      "Don't use sky or blue-grey as a text colour, or as the only sign of a state.",
+      "Don't put new text in faint pencil (#9aa1ac). It fails AA on every light background here.",
+      "Don't place pencil text on blue-grey or sky. Use navy or ink.",
+      "Don't add shadows to things at rest.",
+      "Don't use serif type in the interface.",
+      "Don't show placeholder figures as if they were real."
+    ]
+  }
+}

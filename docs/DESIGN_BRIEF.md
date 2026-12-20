@@ -90,10 +90,12 @@ The neutral palette is fixed: admins can't change it (DD-3). Text tokens are che
 | Token | Use | Light | Dark (DC-3) |
 |---|---|---|---|
 | `--b-surface` | Page background, alternate bands | `#f8f9fb` | `#0f1217` |
-| `--b-surface-2` | Chips, header strips, table headers, hover | `#eef0f4` | `#1b2028` |
+| `--b-surface-2` | Chips, header strips, table headers, hover | `#ededed` *(DD-11)* | `#1b2028` |
 | `--b-card` | Cards, bands, panels, inputs | `#ffffff` | `#161a21` |
 | `--b-border` | Borders and dividers | `#e4e7ed` | `#2a303a` |
-| `--b-border-2` | Stronger borders, hover and input borders | `#d3d7df` | `#3a414d` |
+| `--b-border-2` | Stronger borders, hover and input borders | `#bcc7d9` *(DD-11)* | `#3a414d` |
+| `--b-sky` *(new, DD-11)* | Highlights and selected fills, with navy or ink text on top. **Not for text** | `#80b5d7` | To be decided |
+| `--b-mauve` *(new, DD-11)* | The background of one featured panel per screen | `#e6dfe4` | To be decided |
 | `--b-ink` | Headings, body text | `#0e1116` | `#e8ebf0` |
 | `--b-ink-2` | Secondary body text, nav links | `#2b323d` | `#c9ced6` |
 | `--b-muted` | Descriptions, kickers, metadata | `#5b6573` | `#a0a8b4` |
@@ -102,13 +104,13 @@ The neutral palette is fixed: admins can't change it (DD-3). Text tokens are che
 
 | Text token | Light: on surface / card / surface-2 | Dark: on surface / card / surface-2 |
 |---|---|---|
-| `--b-ink` | 17.95 / 18.91 / 16.58 | 15.70 / 14.60 / 13.69 |
-| `--b-ink-2` | 12.26 / 12.91 / 11.32 | 11.87 / 11.03 / 10.35 |
-| `--b-muted` | 5.61 / 5.91 / 5.18 | 7.82 / 7.27 / 6.82 |
-| `--b-subtle` | 4.54 / 4.78 / **4.19 ✗** | 6.12 / 5.69 / 5.33 |
+| `--b-ink` | 17.95 / 18.91 / 16.15 | 15.70 / 14.60 / 13.69 |
+| `--b-ink-2` | 12.26 / 12.91 / 11.03 | 11.87 / 11.03 / 10.35 |
+| `--b-muted` | 5.61 / 5.91 / 5.05 | 7.82 / 7.27 / 6.82 |
+| `--b-subtle` | 4.54 / 4.78 / **4.09 ✗** | 6.12 / 5.69 / 5.33 |
 | `--b-faint` (today's text use, DES-1) | **2.47 ✗ / 2.60 ✗** / — | — |
 
-**Brand colour.** One brand colour per mode:
+**Brand colour.** One brand colour per mode. Since 2026-12-20 the default is **navy `#133250`** (DD-11): white on it is 13.13:1, and as text it is 12.46:1 on `--b-surface`, 13.13:1 on `--b-card` and 11.21:1 on `--b-surface-2`. Its dark value has not been derived yet. The green figures below describe the earlier default, which stays as a preset:
 
 - **Light:** the default becomes `#1b8254` (today `#1f8a5b`, DD-2). White text on it is 4.81:1; as text it is 4.56:1 on `--b-surface` and 4.81:1 on `--b-card`. On `--b-surface-2` it is 4.21:1, so brand-coloured text doesn't go on chips or header strips: use `--b-ink` there.
 - **Dark:** derived automatically (DD-9). The Theme page keeps the brand colour's hue and raises its lightness until it reaches 5:1 against all three dark surfaces and 5:1 with `--b-ink` (dark) text on it. The 5:1 target leaves a margin over AA. For the default, that gives `#22a268`: 5.75:1 on the page, 5.35:1 on cards, 5.01:1 on chips, and dark text on it at 5.80:1. An admin can pick another dark value, and it must pass the same checks.
@@ -118,7 +120,8 @@ The neutral palette is fixed: admins can't change it (DD-3). Text tokens are che
 
 | Preset | Light | White on it / on page | Dark (derived) |
 |---|---|---|---|
-| Green (default) | `#1b8254` | 4.81 / 4.56 | `#22a268` |
+| Navy (default, DD-11) | `#133250` | 13.13 / 12.46 | To be derived |
+| Green | `#1b8254` | 4.81 / 4.56 | `#22a268` |
 | Blue | `#1469f4` | 4.82 / 4.58 | `#4c8df7` |
 | Terracotta | `#b15a26` | 4.82 / 4.57 | `#d5763c` |
 | Purple | `#8250f5` | 4.76 / 4.52 | `#9e77f7` |
@@ -644,6 +647,7 @@ Made by the product owner on 2026-12-16 while this brief was written.
 | DD-8 | What happens to authors' free colours in dark mode? | Each may have a dark value set by the author; without one, the app derives it (same hue, lightness adjusted to pass AA). The builder has a dark preview, and the contrast check runs in both modes |
 | DD-9 | How is the dark-mode brand colour set? | Derived from the light one by the Theme page, shown beside it, and replaceable by the admin. The refusal rule applies to both |
 | DD-10 | Which library draws the live-data charts? | Apache ECharts for the chart, the gauge and the sparkline: one library under Apache 2.0, free, with dark theming and accessibility helpers; an estimated 300–400 KB, bundled. It replaces Highcharts and ApexCharts |
+| DD-11 | What is the colour palette? | Chosen on 2026-12-20: navy `#133250` leads (main buttons, links, current items), sky `#80b5d7` for highlights and selected fills, blue-grey `#bcc7d9` for stronger borders, mauve `#e6dfe4` for one featured panel per screen, and light grey `#ededed` for chips and header strips. The page background and text colours stay. This replaces the green default of DD-2. [DESIGN.md](../DESIGN.md) describes the result |
 
 ### 13.2 Defaults chosen while writing
 

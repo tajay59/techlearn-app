@@ -3,20 +3,22 @@
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
   /* Brand — overrideable by admin theme page at runtime */
-  --brand-primary:   #1f8a5b;
+  --brand-primary:   #133250;
   --brand-radius:    6px;
   --brand-font:      'Geist', system-ui, sans-serif;
 
   /* Mainline palette */
   --b-surface:   #f8f9fb;
-  --b-surface-2: #eef0f4;
+  --b-surface-2: #ededed;
   --b-card:      #ffffff;
   --b-ink:       #0e1116;
   --b-ink-2:     #2b323d;
   --b-muted:     #5b6573;
   --b-faint:     #9aa1ac;
   --b-border:    #e4e7ed;
-  --b-border-2:  #d3d7df;
+  --b-border-2:  #bcc7d9;
+  --b-sky:       #80b5d7;  /* highlights and selected fills; never text */
+  --b-mauve:     #e6dfe4;  /* one featured panel per screen */
 
   --font-display: 'Inter Tight', var(--brand-font);
   --font-sans:    var(--brand-font);

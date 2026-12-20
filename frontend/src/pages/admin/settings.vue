@@ -20,7 +20,7 @@ const activeTab = ref<'theme' | 'banners' | 'font-pairings'>('theme')
 // ── Theme ──────────────────────────────────────────────────────────────────────
 
 const theme = ref<ThemeConfig>({
-  brand_primary:    '#1a73e8',
+  brand_primary:    '#133250',
   brand_secondary:  '#34a853',
   brand_accent:     '#fbbc04',
   background:       '#ffffff',
@@ -708,7 +708,7 @@ const SVG: Record<string, string> = {
                     spellcheck="false"
                     class="px-4 py-2.5 rounded-lg text-white text-[13px] font-semibold outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-400 transition-all min-w-[80px] text-center"
                     :key="'cta-' + bannerIndex"
-                    :style="{ background: 'var(--brand-primary, #1a73e8)' }"
+                    :style="{ background: 'var(--brand-primary)' }"
                     @blur="patchSlide({ cta: ($event.target as HTMLElement).innerText.trim() })"
                   >{{ slide.cta }}</div>
                   <span class="text-[10px] text-gray-400 font-mono">← click to edit CTA label</span>
@@ -739,7 +739,7 @@ const SVG: Record<string, string> = {
                   :key="s.id"
                   class="flex-1 px-2.5 py-1.5 text-left flex flex-col gap-0.5 min-w-0 relative border-l-2 transition-colors rounded-sm"
                   :class="i === bannerIndex ? 'bg-gray-100' : 'bg-transparent hover:bg-gray-50'"
-                  :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary, #1a73e8)' } : { borderLeftColor: '#e5e7eb' }"
+                  :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: '#e5e7eb' }"
                   @click="bannerGo(i)"
                 >
                   <span class="font-mono text-[9px] tracking-wider font-semibold"
@@ -752,7 +752,7 @@ const SVG: Record<string, string> = {
                   </span>
                   <span v-if="i === bannerIndex"
                         class="absolute inset-x-0 bottom-0 h-0.5 banner-prog"
-                        :style="{ background: 'var(--brand-primary, #1a73e8)' }" />
+                        :style="{ background: 'var(--brand-primary)' }" />
                 </button>
               </div>
 
