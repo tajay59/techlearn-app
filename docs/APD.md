@@ -385,7 +385,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.1 Home `/`
 - **Who:** everyone. **Header:** site header.
 - **From:** the logo and Home links; after signing in without a redirect; after signing up.
-- **Actions:** banner → its link; search → Search; tutorial card → the tutorial; track card → `/search?track=…`, where the track is ignored (FLOW-16); hardware card → `/shop?sku=…` (FLOW-16); Resume → the last tutorial read (or Search); New tutorial (authors and up) → `/builder/new` (FLOW-3).
+- **Actions:** banner → its link; search → Search; tutorial card → the tutorial; track card → `/search?track=…`, which shows that track's tutorials; hardware card → `/shop?sku=…`, which marks that part; Resume → the last tutorial read (or Search); New tutorial (authors and up) → `/builder/new` (FLOW-3).
 - **States:** loading placeholders; "no tutorials" with a New tutorial link for authors; a failed section stays empty without a message.
 
 #### 6.2 Learn `/learn`
@@ -524,7 +524,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-13 | Low | Open | Password rules differ: Register and Reset ask for 8 characters, an uppercase letter and a symbol, in the browser only; the invitation page asks for 8 to 72 bytes; the server checks 8 to 72 everywhere | People meet different rules on different pages; the stricter ones aren't enforced | One rule, checked by the server and shown the same way on every page |
 | FLOW-14 | Medium | Open | When the session can't be renewed, the app signs out silently, and requests queued during the renewal never finish | Spinners that never stop; work in progress fails without explanation | Reject the queued requests, say the session ended, offer Log in with a redirect (C-6) |
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |
-| FLOW-16 | Low | Open; the shop part is fixed on `main` (2026-12-20) | A link whose target ignores it: Home's track cards (`/search?track=…`). Hardware cards (`/shop?sku=…`) now lead to their part | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
+| FLOW-16 | Low | Fixed on `main` (2026-12-20); closes when deployed | Links whose target ignored them: Home's track cards (`/search?track=…`) and hardware cards (`/shop?sku=…`) | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
 | FLOW-17 | Low | Open | Profile is read-only, although PRD ACC-6 ("edit my profile") is marked Live | People can't change their name; a password changes only through "Forgot password" | Add account settings to the profile, or correct the PRD |
 | FLOW-18 | Low | Open | A reader can pick quiz answers before signing in; signing in reloads the page and the answers are gone | A small annoyance at the moment the app asks for an account | Keep the answers on the device across the sign-in, or ask before answering |
 | FLOW-19 | Low | Open | The last sign-up step's "Go to dashboard" leads to Home, and learners have no dashboard | Misleading label | "Start learning", to Learn or the tutorial the person came from |

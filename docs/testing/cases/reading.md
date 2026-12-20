@@ -42,13 +42,13 @@ Cases for PRD section 6.1 (READ-1 to READ-6). The format, the seed and the meani
 
 ### TC-READ-05 Home links lead where they say
 
-*Proves* READ-2, READ-3 · *Run* auto, J-1 · *As* anonymous · *Today* fail (FLOW-16)
+*Proves* READ-2, READ-3 · *Run* auto, J-1 · *As* anonymous · *Today* pass since 2026-12-20 (FLOW-16)
 
 1. Open `/`. Choose a banner's link, then go back.
 2. Choose a tutorial card, then go back.
 3. Choose a track card.
 
-**Expected:** The banner opens its target; the card opens its tutorial; the track card shows that track's tutorials only. Today the track card opens `/search?track=…`, which ignores the track (FLOW-16).
+**Expected:** The banner opens its target; the card opens its tutorial; the track card shows that track's tutorials only. A track with nothing published says so.
 
 ## READ-3 Browse by track
 

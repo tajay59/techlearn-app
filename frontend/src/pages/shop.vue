@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router'
 import { useShopStore } from '@/stores/shop'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
+import { readable } from '@/utils/contrast'
 import { setPageMeta } from '@/utils/pageMeta'
 import { CATEGORY_META, categoryLabel, type Product, type CategoryKey } from '@/types/shop'
 
@@ -268,7 +269,7 @@ function heroSrc(p: Product): string | null {
                   :class="`tl-shop-cover-badge--${specialBadge(p)!.style}`"
                 >{{ specialBadge(p)!.label }}</span>
                 <span v-if="!heroSrc(p)" class="tl-shop-cover-center">{{ p.sku }}</span>
-                <span class="tl-shop-cover-stock" :style="{ color: stockBadge(p).color }">
+                <span class="tl-shop-cover-stock" :style="{ color: readable(stockBadge(p).color) }">
                   <span class="tl-shop-stock-dot" :style="{ background: stockBadge(p).color }"></span>
                   {{ stockBadge(p).label }}
                 </span>
@@ -277,7 +278,7 @@ function heroSrc(p: Product): string | null {
               <!-- Body -->
               <div class="tl-shop-body">
                 <p class="tl-shop-category">{{ categoryLabel(p.category).toUpperCase() }}</p>
-                <h3 class="tl-shop-product-name">{{ p.name }}</h3>
+                <h2 class="tl-shop-product-name">{{ p.name }}</h2>
                 <p class="tl-shop-desc">{{ p.description }}</p>
 
                 <div v-if="p.tags.length > 0" class="tl-shop-tags">
@@ -401,7 +402,7 @@ function heroSrc(p: Product): string | null {
   border-radius: 10px;
   background: #fff;
   width: 260px;
-  color: #9AA1AC;
+  color: var(--b-subtle);
   transition: border-color 0.15s;
 }
 .tl-shop-search:focus-within { border-color: var(--brand-primary); }
@@ -414,7 +415,7 @@ function heroSrc(p: Product): string | null {
   background: transparent;
   font-family: inherit;
 }
-.tl-shop-search input::placeholder { color: #9AA1AC; }
+.tl-shop-search input::placeholder { color: var(--b-subtle); }
 
 
 /* ── Hero ───────────────────────────────────────────────────────────────────── */
@@ -472,7 +473,7 @@ function heroSrc(p: Product): string | null {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #9AA1AC;
+  color: var(--b-muted);
   margin: 0 0 12px;
   text-transform: uppercase;
 }
@@ -520,7 +521,7 @@ function heroSrc(p: Product): string | null {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #9AA1AC;
+  color: var(--b-subtle);
   margin: 0 0 10px;
   text-transform: uppercase;
 }
@@ -558,14 +559,14 @@ function heroSrc(p: Product): string | null {
 .tl-shop-cat-icon {
   width: 14px;
   text-align: center;
-  color: #9AA1AC;
+  color: var(--b-muted);
   font-size: 12px;
 }
 .tl-shop-cat-item--active .tl-shop-cat-icon { color: var(--brand-primary); }
 .tl-shop-cat-label { flex: 1; }
 .tl-shop-cat-count {
   font-size: 11px;
-  color: #9AA1AC;
+  color: var(--b-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -606,7 +607,7 @@ function heroSrc(p: Product): string | null {
   margin: 0;
   text-transform: uppercase;
 }
-.tl-shop-grid-sep { margin: 0 6px; color: #9AA1AC; }
+.tl-shop-grid-sep { margin: 0 6px; color: var(--b-subtle); }
 .tl-shop-sort {
   display: flex;
   align-items: center;
@@ -739,7 +740,7 @@ function heroSrc(p: Product): string | null {
 .tl-shop-cover-center {
   font-family: 'Geist Mono', monospace;
   font-size: 17px;
-  color: #C5C8CE;
+  color: var(--b-muted);
   letter-spacing: 0.04em;
   font-weight: 400;
 }
@@ -776,7 +777,7 @@ function heroSrc(p: Product): string | null {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: #9AA1AC;
+  color: var(--b-subtle);
   margin: 0;
   text-transform: uppercase;
 }
@@ -822,8 +823,8 @@ function heroSrc(p: Product): string | null {
   margin-top: 4px;
 }
 .tl-shop-tutorial-link:hover { text-decoration: underline; }
-.tl-shop-tutorial-prefix { color: #9AA1AC; }
-.tl-shop-tutorial-plus { font-size: 11px; color: #9AA1AC; margin-left: 2px; }
+.tl-shop-tutorial-prefix { color: var(--b-subtle); }
+.tl-shop-tutorial-plus { font-size: 11px; color: var(--b-subtle); margin-left: 2px; }
 
 /* Footer */
 .tl-shop-foot {
@@ -845,7 +846,7 @@ function heroSrc(p: Product): string | null {
 .tl-shop-empty {
   padding: 80px 0;
   text-align: center;
-  color: #9AA1AC;
+  color: var(--b-subtle);
   font-size: 13px;
 }
 .tl-shop-empty-reset {

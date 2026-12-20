@@ -34,9 +34,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
-- Small grey, green and amber text on the home and Learn pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
-- When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts.
+- Small grey, green and amber text on the home, Learn and shop pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
+- When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts, and Search for its results.
 - On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
+- A track card on the home page opens Search with that track's tutorials, and says so when the track has none yet. It used to open Search with nothing chosen. (FLOW-16)
 - Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.
 - In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.
 
