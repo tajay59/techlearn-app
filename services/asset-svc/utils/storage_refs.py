@@ -21,7 +21,10 @@ _PROJECTION = {f: 1 for f in PATH_FIELDS}
 
 
 def _paths(asset: dict) -> list[str]:
-    return list(dict.fromkeys(p for f in PATH_FIELDS if (p := asset.get(f))))
+    # Narrower copies (sized_paths) are named after this asset's own ID, so no
+    # other asset document holds them and they always go with it.
+    sized = [p for p in (asset.get("sized_paths") or {}).values() if p]
+    return list(dict.fromkeys([*(p for f in PATH_FIELDS if (p := asset.get(f))), *sized]))
 
 
 def _holders_query(asset: dict, paths: list[str]) -> dict:

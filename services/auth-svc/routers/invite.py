@@ -17,10 +17,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
-from config import settings
 from db.mongodb import get_db
 from models.auth import TokenResponse
 from utils.jwt import create_access_token, create_refresh_token
+from utils.session_cookies import set_session_cookies
 
 router = APIRouter()
 
@@ -87,12 +87,5 @@ async def accept_invite(body: InviteAccept, response: Response, db=Depends(get_d
     user_id = str(activated["_id"])
     access_token = create_access_token({"sub": user_id, "role": activated["role"]})
     refresh_token = create_refresh_token({"sub": user_id})
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        samesite="strict",
-        secure=True,
-        max_age=settings.refresh_token_expire_days * 86400,
-    )
+    set_session_cookies(response, refresh_token)
     return TokenResponse(access_token=access_token, token_type="bearer")

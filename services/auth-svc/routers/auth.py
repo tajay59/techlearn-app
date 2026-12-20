@@ -9,6 +9,7 @@ from db.redis import get_redis
 from utils.jwt import create_access_token, create_refresh_token, decode_token
 from models.auth import TokenResponse
 from config import settings
+from utils.session_cookies import set_session_cookies, clear_session_cookies
 
 router = APIRouter()
 
@@ -110,14 +111,7 @@ async def login(
         {"$set": {"last_login": datetime.now(timezone.utc)}},
     )
 
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        samesite="strict",
-        secure=True,
-        max_age=settings.refresh_token_expire_days * 86400,
-    )
+    set_session_cookies(response, refresh_token)
 
     return TokenResponse(access_token=access_token, token_type="bearer")
 
@@ -146,14 +140,7 @@ async def refresh( response: Response, refresh_token: str = Cookie(default=None)
     # Rotate: blocklist old refresh token for its remaining lifetime only
     remaining_ttl = max(1, int(payload["exp"] - time.time()))
     await redis.setex(f"blocklist:{refresh_token}", remaining_ttl, "1")
-    response.set_cookie(
-        key="refresh_token",
-        value=new_refresh_token,
-        httponly=True,
-        samesite="strict",
-        secure=True,
-        max_age=settings.refresh_token_expire_days * 86400,
-    )
+    set_session_cookies(response, new_refresh_token)
     return TokenResponse(access_token=access_token, token_type="bearer")
 
 
@@ -165,7 +152,7 @@ async def logout( response: Response, refresh_token: str = Cookie(default=None),
             settings.refresh_token_expire_days * 86400,
             "1",
         )
-    response.delete_cookie("refresh_token")
+    clear_session_cookies(response)
 
 
 @router.get("/me")

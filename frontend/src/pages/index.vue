@@ -23,6 +23,8 @@
               <img
                 v-if="bannerSlides[bannerIndex].media_type === 'image'"
                 :src="bannerSlides[bannerIndex].media_url!"
+                :srcset="mediaSrcset(bannerSlides[bannerIndex].media_url!)"
+                :sizes="BANNER_SIZES"
                 fetchpriority="high"
                 alt="" class="w-full h-full object-cover block absolute inset-0"
               />
@@ -383,7 +385,7 @@
     <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-12 grid grid-cols-1 md:grid-cols-[1fr_320px] items-center gap-6 md:gap-10">
       <div>
         <span class="kicker mb-2 block">contribute</span>
-        <h2 class="display text-[28px] font-semibold leading-snug text-b-ink max-w-[540px]">
+        <h2 class="display text-[28px] font-semibold leading-snug text-b-ink text-balance max-w-[540px]">
           The best tutorial is the one you haven’t written yet.
         </h2>
         <p class="text-[14px] text-b-muted leading-relaxed mt-3 max-w-[480px]">
@@ -418,6 +420,7 @@ import SiteFooter from '@/components/SiteFooter.vue'
 import { useCarousel } from '@/composables/useCarousel'
 import { categoryLabel, type Product } from '@/types/shop'
 import { coverGradient, difficultyText, readable } from '@/utils/contrast'
+import { BANNER_SIZES, mediaSrcset } from '@/utils/media'
 import { setPageMeta } from '@/utils/pageMeta'
 
 const auth   = useAuthStore()

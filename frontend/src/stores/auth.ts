@@ -3,6 +3,20 @@ import { ref, computed } from 'vue'
 import axios from 'axios'
 import type { User, Role } from '@/types/user'
 
+// auth-svc sets the readable cookie tl_signed_in with the session cookie and
+// removes it on sign-out. Without it there is no session to restore, so a
+// signed-out visit doesn't ask /auth/refresh (and log a 401). A session from
+// before that cookie existed is checked until the server answers 401 once; a
+// network error or a restarting server doesn't count.
+const CHECKED = 'tl_session_checked'
+function mayHaveSession(): boolean {
+  if (document.cookie.split('; ').includes('tl_signed_in=1')) return true
+  try { return !localStorage.getItem(CHECKED) } catch { return true }
+}
+function noSession() {
+  try { localStorage.setItem(CHECKED, '1') } catch { /* storage blocked */ }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const accessToken = ref<string | null>(null)
@@ -53,11 +67,13 @@ export const useAuthStore = defineStore('auth', () => {
   async function init(): Promise<void> {
     if (initialized.value) return
     initialized.value = true
+    if (!mayHaveSession()) return
     try {
       await refresh()
       await fetchMe()
-    } catch {
+    } catch (err: any) {
       // No valid refresh token — user is logged out, that's fine
+      if (err?.response?.status === 401) noSession()
     }
   }
 

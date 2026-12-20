@@ -11,7 +11,10 @@ info:
 
     The access token comes back in the body and lives only in the SPA's memory. The
     refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
-    SameSite=Strict`, 7 days).
+    SameSite=Strict`, 7 days). Every route that sets it also sets `tl_signed_in=1`
+    (readable by scripts, otherwise the same), so the SPA skips the refresh call for
+    a visitor with no session. Sign-out deletes both; a failed refresh deletes
+    neither.
 
     **Contract version** 0.2.0 describes the code as released in 0.3.0. Conventions,
     authentication, rate limits and the change policy are in
@@ -121,7 +124,7 @@ paths:
       summary: Sign out
       description: |
         Blocks the refresh token in the cookie, if there is one, and deletes the
-        cookie. Always answers 204. Access tokens already issued stay valid until they
+        `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
         expire.
       operationId: logout_api_v1_auth_logout_post
       x-source: services/auth-svc/routers/auth.py:logout
@@ -138,7 +141,7 @@ paths:
           title: Refresh Token
       responses:
         '204':
-          description: Signed out; the cookie is deleted.
+          description: Signed out; both cookies are deleted.
         '422':
           description: Validation Error
           content:

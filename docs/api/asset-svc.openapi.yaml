@@ -351,7 +351,9 @@ paths:
         description: |
           `optimized` (default): the WebP of an image, the processed MP4 of a
           video. `original`: an image's upload. `thumbnail`: a video's still.
-          Other values mean `optimized`.
+          `w640`, `w960`: an image at most that many pixels wide, WebP, made on
+          the first request and stored; if it can't be made, the `optimized`
+          file. Other values mean `optimized`.
       responses:
         '200':
           $ref: '#/components/responses/MediaFile'
@@ -1053,7 +1055,7 @@ paths:
           type: string
           default: optimized
           title: Variant
-        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`.'
+        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`, `w640`, `w960`.'
       responses:
         '200':
           $ref: '#/components/responses/MediaFile'
@@ -1207,7 +1209,7 @@ components:
           schema:
             type: string
         ETag:
-          description: The asset ID in quotes.
+          description: The asset ID in quotes; for `w640` and `w960`, followed by `-` and the variant.
           schema:
             type: string
       content:

@@ -23,6 +23,8 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Banner pictures come in phone- and tablet-sized copies, which the browser picks by screen and pixel density: 35 KB or 59 KB instead of 95 KB where the screen allows. The first request for a size makes it, and a picture deleted for good takes its copies with it. (DES-5, in part)
+- A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
 - The home page no longer repeats the Learn page: its "Browse the library" section, whose first page showed the same four tutorials as "Fresh from the team", is gone, and "all" leads to Learn.
 - The list pages load faster on slow phones: PrimeVue, the icon font and the maths styles load only on the pages that use them, and the banner picture is fetched first. (DES-5, in part)
