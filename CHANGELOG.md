@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Fixed
+
+- In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.
+
 ## [0.3.0] - 2026-12-20
 
 Images `0.3.0` · [#15], [#17], [#18], [#19], [#20], [#23], [#60], [#61], [#62], [#63] · API and events: contract 0.2.0
