@@ -23,6 +23,7 @@
               <img
                 v-if="bannerSlides[bannerIndex].media_type === 'image'"
                 :src="bannerSlides[bannerIndex].media_url!"
+                fetchpriority="high"
                 alt="" class="w-full h-full object-cover block absolute inset-0"
               />
               <video
@@ -32,7 +33,7 @@
                 class="w-full h-full object-cover block absolute inset-0"
               />
               <div v-if="bannerSlides[bannerIndex].media_type === 'video'"
-                   class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded-sm bg-black/55 backdrop-blur text-white font-mono text-[9.5px] tracking-wider font-semibold">
+                   class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded-sm bg-black/55 backdrop-blur text-white font-mono text-[10px] tracking-wider font-semibold">
                 ▶ VIDEO · LOOP · MUTED
               </div>
             </template>
@@ -103,7 +104,7 @@
               :aria-current="i === bannerIndex || undefined"
               @click="bannerGo(i)"
             >
-              <span class="font-mono text-[9px] tracking-wider font-semibold"
+              <span class="font-mono text-[10px] tracking-wider font-semibold"
                     :class="i === bannerIndex ? '' : 'text-b-muted'"
                     :style="i === bannerIndex ? { color: 'var(--brand-primary)' } : {}">
                 {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind.toUpperCase() }}</span>
@@ -118,9 +119,6 @@
             </button>
           </div>
 
-          <span class="max-md:hidden font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ bannerSlides[bannerIndex]?.kind === 'tutorial' ? 'TUTORIAL' : 'PRODUCT' }}
-          </span>
         </div>
       </div>
     </section>
@@ -137,15 +135,15 @@
           </span>
           <h1 class="display text-[52px] leading-[1.04] font-semibold mt-3.5 max-w-[720px] text-b-ink"
               style="text-wrap: balance; letter-spacing: -0.02em;">
-            The systems we run, taught by the engineers who maintain them.
+            Learn electronics, IoT and software by building them.
           </h1>
           <p class="text-[16px] leading-[1.55] text-b-muted mt-4 max-w-[560px]">
-            Interactive tutorials for Vue, IoT and platform engineering, with live data,
-            code to run, and the parts to follow along.
+            Interactive tutorials with live data, code to run, and the parts to
+            follow along.
           </p>
 
           <div class="mt-7 flex items-center gap-3 flex-wrap">
-            <RouterLink to="/search"
+            <RouterLink to="/learn"
               class="px-[18px] py-2.5 rounded-brand text-white text-[13.5px] font-semibold no-underline inline-flex items-center gap-2"
               :style="{ background: 'var(--brand-primary)' }">
               Browse {{ total > 1 ? `${total} tutorials` : 'tutorials' }}
@@ -216,6 +214,18 @@
               @click="fetchAll">Try again</button>
     </section>
 
+    <section v-if="!loading && !failed && allTutorials.length === 0" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+      <div class="bg-b-card border border-b-border rounded-brand px-6 py-10 flex flex-col items-center gap-4 text-center">
+        <p class="text-[14px] text-b-muted">No tutorials yet. They appear here once they are published.</p>
+        <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role)"
+          to="/builder/new"
+          class="px-4 py-2 rounded-brand text-[12px] font-semibold text-white no-underline"
+          :style="{ background: 'var(--brand-primary)' }">
+          Start a tutorial
+        </RouterLink>
+      </div>
+    </section>
+
     <!-- ══ FRESH FROM THE TEAM ═══════════════════════════════════════════════════ -->
     <section v-if="loading || recentFour.length" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
       <div class="flex items-baseline justify-between gap-4 mb-5">
@@ -223,7 +233,7 @@
           <span class="kicker">just published</span>
           <h2 class="display text-[28px] font-semibold text-b-ink">Fresh from the team</h2>
         </div>
-        <RouterLink to="/search" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">
+        <RouterLink to="/learn" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">
           all {{ total || '' }} →
         </RouterLink>
       </div>
@@ -252,7 +262,7 @@
           </div>
           <div class="p-3 flex flex-col flex-1">
             <span class="kicker mb-1">{{ t.category || 'Tutorial' }}<span v-if="fmtMins(t)"> · {{ fmtMins(t) }}</span></span>
-            <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink line-clamp-2 mb-2">{{ t.title }}</h3>
+            <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink text-balance line-clamp-2 mb-2">{{ t.title }}</h3>
             <p class="text-[12px] text-b-muted leading-relaxed line-clamp-2 flex-1">{{ t.description }}</p>
             <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-subtle">
               <span>{{ t.author_name ?? 'author' }}</span>
@@ -358,7 +368,7 @@
           </div>
           <div class="p-3 flex flex-col flex-1">
             <span class="kicker mb-1">{{ t.category || 'Tutorial' }}<span v-if="fmtMins(t)"> · {{ fmtMins(t) }}</span></span>
-            <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink line-clamp-2 mb-2">{{ t.title }}</h3>
+            <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink text-balance line-clamp-2 mb-2">{{ t.title }}</h3>
             <p class="text-[12px] text-b-muted leading-relaxed line-clamp-2 flex-1">{{ t.description }}</p>
             <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-subtle">
               <span>{{ t.author_name ?? 'author' }}</span>
@@ -388,116 +398,6 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {{ auth.role && ['author','editor','admin'].includes(auth.role ?? '') ? 'Start a tutorial' : 'Sign in to contribute' }}
         </RouterLink>
-      </div>
-    </section>
-
-    <!-- ══ BROWSE THE LIBRARY ════════════════════════════════════════════════════ -->
-    <section v-if="!failed" class="border-t border-b-border bg-b-surface py-9">
-      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7">
-
-        <div class="flex items-baseline justify-between gap-4 mb-5">
-          <h2 class="display text-[28px] font-semibold text-b-ink">Browse the library</h2>
-          <span v-if="!loading" class="font-mono text-[11px] text-b-subtle">
-            {{ allTutorials.length }} tutorial{{ allTutorials.length === 1 ? '' : 's' }}
-            across {{ tracks.length }} track{{ tracks.length === 1 ? '' : 's' }}
-          </span>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-colors"
-              :class="trackFilter === null ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-              @click="setTrack(null)">
-              All
-              <span class="text-[10px] font-semibold px-1.5 py-px rounded-full"
-                    :class="trackFilter === null ? 'bg-white/20 text-white' : 'bg-b-surface2 text-b-muted'">
-                {{ allTutorials.length }}
-              </span>
-            </button>
-            <button
-              v-for="tr in tracks" :key="tr.id"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-colors"
-              :class="trackFilter?.toLowerCase() === tr.name.toLowerCase() ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-              @click="setTrack(tr.name)">
-              {{ tr.name }}
-              <span class="text-[10px] font-semibold px-1.5 py-px rounded-full"
-                    :class="trackFilter?.toLowerCase() === tr.name.toLowerCase() ? 'bg-white/20 text-white' : 'bg-b-surface2 text-b-muted'">
-                {{ trackCounts[tr.name.toLowerCase()] ?? 0 }}
-              </span>
-            </button>
-          </div>
-          <RouterLink to="/learn"
-            class="flex items-center gap-1.5 text-[12px] text-b-muted border border-b-border rounded-lg px-3 py-1.5 bg-b-card hover:border-b-border2 hover:text-b-ink transition-colors no-underline">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            Browse all
-          </RouterLink>
-        </div>
-
-        <p v-if="filtered.length" class="font-mono text-[11px] text-b-subtle mb-4">
-          {{ trackFilter ? trackFilter.toLowerCase() : 'all tracks' }} ·
-          showing {{ Math.min((page - 1) * perPage + 1, filtered.length) }}–{{ Math.min(page * perPage, filtered.length) }}
-          of {{ filtered.length }} ·
-          page {{ String(page).padStart(2,'0') }} / {{ String(Math.max(totalPages, 1)).padStart(2,'0') }}
-        </p>
-
-        <div v-if="loading" class="grid grid-cols-4 gap-4 mb-7">
-          <div v-for="n in 4" :key="n" class="bg-b-card border border-b-border rounded-brand p-5 flex flex-col gap-3">
-            <div class="h-3 bg-b-surface2 rounded animate-pulse w-2/5" />
-            <div class="h-5 bg-b-surface2 rounded animate-pulse w-4/5" />
-            <div class="h-3 bg-b-surface2 rounded animate-pulse" />
-            <div class="h-3 bg-b-surface2 rounded animate-pulse w-3/4" />
-          </div>
-        </div>
-
-        <div v-else-if="filtered.length === 0" class="flex flex-col items-center justify-center py-16 gap-4 text-b-subtle">
-          <p class="text-[13px]">{{ trackFilter ? 'No tutorials in this track yet.' : 'No tutorials yet. They appear here once they are published.' }}</p>
-          <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role ?? '')"
-            to="/builder/new"
-            class="px-4 py-2 rounded-brand text-[12px] font-semibold text-white no-underline"
-            :style="{ background: 'var(--brand-primary)' }">
-            Create one
-          </RouterLink>
-        </div>
-
-        <div v-else class="grid grid-cols-4 gap-4 mb-7">
-          <RouterLink
-            v-for="(t, i) in pageItems" :key="t.id"
-            :to="`/tutorial/${t.slug}`"
-            class="bg-b-card border border-b-border rounded-brand p-5 flex flex-col no-underline text-b-ink hover:border-b-border2 hover:shadow-sm transition-all"
-          >
-            <div class="flex items-center justify-between mb-3">
-              <span v-if="t.category" class="text-[10.5px] font-bold px-2 py-0.5 rounded"
-                    :style="{ color: readable(trackColor(t.category)), background: trackColor(t.category) + '18' }">
-                {{ t.category }}
-              </span>
-              <code class="font-mono text-[9.5px] text-b-subtle tracking-wider">
-                TUT-{{ String((page - 1) * perPage + i + 1).padStart(3, '0') }}
-              </code>
-            </div>
-            <h3 class="text-[13px] font-semibold leading-snug text-b-ink mb-2">{{ t.title }}</h3>
-            <p class="text-[12px] text-b-muted leading-relaxed flex-1 line-clamp-3 mb-4">{{ t.description }}</p>
-            <div class="flex items-center gap-2 pt-3 border-t border-b-surface2 mt-auto">
-              <span v-if="difficultyLabel(t)" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                    :style="{ color: difficultyText(difficultyLabel(t)) }">
-                {{ difficultyLabel(t) }}
-              </span>
-              <span v-if="fmtMins(t)" class="font-mono text-[11px] text-b-subtle ml-auto">{{ fmtMins(t) }}</span>
-              <span class="font-mono text-[11px] font-semibold" :style="{ color: 'var(--brand-primary)' }">Open →</span>
-            </div>
-          </RouterLink>
-        </div>
-
-        <div v-if="totalPages > 1" class="flex items-center justify-center gap-1">
-          <button class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  :disabled="page === 1" @click="page--">prev</button>
-          <button v-for="p in totalPages" :key="p"
-                  class="w-8 py-1.5 rounded-lg border text-[12px] font-medium transition-colors"
-                  :class="p === page ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-                  @click="page = p">{{ String(p).padStart(2,'0') }}</button>
-          <button class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  :disabled="page === totalPages" @click="page++">next</button>
-        </div>
       </div>
     </section>
 
@@ -561,9 +461,6 @@ const loading      = ref(true)
 const failed       = ref(false)
 const parts        = ref<Product[]>([])
 const total        = ref(0)
-const trackFilter  = ref<string | null>(null)
-const page         = ref(1)
-const perPage      = 4
 
 // ── Track colour map (from API, falls back to a palette) ───────────────────────
 
@@ -592,18 +489,6 @@ const trackCounts = computed<Record<string, number>>(() => {
   }
   return map
 })
-
-const filtered = computed<Tutorial[]>(() =>
-  trackFilter.value
-    ? allTutorials.value.filter(t => t.category.toLowerCase() === trackFilter.value!.toLowerCase())
-    : allTutorials.value
-)
-
-const totalPages = computed(() => Math.ceil(filtered.value.length / perPage))
-
-const pageItems = computed<Tutorial[]>(() =>
-  filtered.value.slice((page.value - 1) * perPage, page.value * perPage)
-)
 
 const recentFour = computed<Tutorial[]>(() =>
   [...allTutorials.value]
@@ -673,8 +558,6 @@ function trackNum(idx: number): string {
 function difficultyLabel(t: Tutorial): string {
   return t.metadata?.difficulty ?? ''
 }
-
-function setTrack(t: string | null) { trackFilter.value = t; page.value = 1 }
 
 // ── Data fetch ─────────────────────────────────────────────────────────────────
 

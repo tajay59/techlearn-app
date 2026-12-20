@@ -1,10 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import * as Sentry from '@sentry/vue'
-import PrimeVue from 'primevue/config'
-import Aura from '@primevue/themes/aura'
-import ToastService from 'primevue/toastservice'
-import ConfirmationService from 'primevue/confirmationservice'
 import { config as configureZod } from 'zod/v4/core'
 import { createVuetify } from 'vuetify'
 import { md3 } from 'vuetify/blueprints'
@@ -16,6 +12,7 @@ import App from './App.vue'
 import AppIcon from './components/AppIcon.vue'
 import router from './router'
 import { useThemeStore } from './stores/theme'
+import { loadExtrasFor } from './plugins/extras'
 
 // The script policy (nginx.conf) doesn't allow eval, which Zod would otherwise
 // try once per page before falling back.
@@ -38,17 +35,8 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(vuetify)
-app.use(PrimeVue, {
-  theme: {
-    preset: Aura,
-    options: {
-      darkModeSelector: '.dark',
-      cssLayer: false,
-    },
-  },
-})
-app.use(ToastService)
-app.use(ConfirmationService)
+// PrimeVue and the icon font load only for the pages that use them
+router.beforeEach(to => loadExtrasFor(app, to))
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {
@@ -62,12 +50,6 @@ if (sentryDsn) {
 
 app.component('AppIcon', AppIcon)
 app.mount('#app')
-
-// Icon fonts and maths styles: no public list page needs them, so they don't
-// hold up the first paint
-import('@mdi/font/css/materialdesignicons.css')
-import('primeicons/primeicons.css')
-import('katex/dist/katex.min.css')
 
 // Load theme from API and inject CSS custom properties
 const themeStore = useThemeStore()

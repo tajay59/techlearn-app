@@ -386,7 +386,8 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone. **Header:** site header.
 - **From:** the logo and Home links; after signing in without a redirect; after signing up.
 - **Actions:** banner → its link; search → Search; tutorial card → the tutorial; track card → `/search?track=…`, which shows that track's tutorials; hardware card → `/shop?sku=…`, which marks that part; Resume → the last tutorial read (or Search); New tutorial (authors and up) → `/builder/new` (FLOW-3).
-- **States:** loading placeholders; "no tutorials" with a New tutorial link for authors; a failed section stays empty without a message.
+- **Sections:** banners; the hero with the library's counts; the four newest tutorials ("all" → Learn); tracks; parts; four more tutorials from other tracks; an invitation to write. The full, filterable library is the Learn page.
+- **States:** loading placeholders; "no tutorials" with a Start a tutorial link for authors; a failed tutorial list says so and offers to try again; another failed section stays empty without a message.
 
 #### 6.2 Learn `/learn`
 - **Who:** everyone. **Header:** site header.

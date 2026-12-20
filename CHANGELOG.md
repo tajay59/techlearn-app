@@ -23,6 +23,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
+- The home page no longer repeats the Learn page: its "Browse the library" section, whose first page showed the same four tutorials as "Fresh from the team", is gone, and "all" leads to Learn.
+- The list pages load faster on slow phones: PrimeVue, the icon font and the maths styles load only on the pages that use them, and the banner picture is fetched first. (DES-5, in part)
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
