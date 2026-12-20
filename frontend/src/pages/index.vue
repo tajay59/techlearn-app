@@ -16,7 +16,7 @@
           </span>
         </div>
 
-        <article :key="bannerIndex" class="relative rounded-brand overflow-hidden bg-b-surface border border-b-border grid min-h-[440px] banner-fade" style="grid-template-columns: 1fr minmax(0, 460px);" >
+        <article :key="bannerIndex" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid min-h-[440px] banner-fade" style="grid-template-columns: 1fr minmax(0, 460px);" >
           <!-- Media LEFT -->
           <div class="border-r border-b-border relative overflow-hidden">
             <template v-if="bannerSlides[bannerIndex]?.media_url">
@@ -94,7 +94,7 @@
             <button
               v-for="(s, i) in bannerSlides" :key="s.id"
               class="flex-1 px-2.5 py-1.5 text-left flex flex-col gap-0.5 min-w-0 relative border-l-2 transition-colors"
-              :class="i === bannerIndex ? 'bg-b-surface2' : 'bg-transparent hover:bg-b-surface'"
+              :class="i === bannerIndex ? 'bg-b-sky' : 'bg-transparent hover:bg-b-surface'"
               :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: 'var(--b-border)' }"
               :aria-label="`Go to slide ${i + 1}`"
               @click="bannerGo(i)"
@@ -424,7 +424,7 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-colors"
-              :class="trackFilter === null ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+              :class="trackFilter === null ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
               @click="setTrack(null)">
               All
               <span class="text-[10px] font-semibold px-1.5 py-px rounded-full"
@@ -435,7 +435,7 @@
             <button
               v-for="tr in tracks" :key="tr.id"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-colors"
-              :class="trackFilter?.toLowerCase() === tr.name.toLowerCase() ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+              :class="trackFilter?.toLowerCase() === tr.name.toLowerCase() ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
               @click="setTrack(tr.name)">
               {{ tr.name }}
               <span class="text-[10px] font-semibold px-1.5 py-px rounded-full"
@@ -510,7 +510,7 @@
                   :disabled="page === 1" @click="page--">prev</button>
           <button v-for="p in totalPages" :key="p"
                   class="w-8 py-1.5 rounded-lg border text-[12px] font-medium transition-colors"
-                  :class="p === page ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+                  :class="p === page ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
                   @click="page = p">{{ String(p).padStart(2,'0') }}</button>
           <button class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   :disabled="page === totalPages" @click="page++">next</button>

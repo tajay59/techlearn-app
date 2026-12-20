@@ -158,7 +158,7 @@ def _default_banners() -> list:
 def _default_settings() -> dict:
     return {
         "theme": {
-            "brand_primary":   "#1a73e8",
+            "brand_primary":   "#133250",
             "brand_secondary": "#34a853",
             "brand_accent":    "#fbbc04",
             "background":      "#ffffff",

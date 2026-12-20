@@ -47,7 +47,7 @@ const activeThreshold = computed(() => {
 })
 
 const accentColor = computed(() =>
-  activeThreshold.value?.color ?? 'var(--brand-primary, #1a73e8)'
+  activeThreshold.value?.color ?? 'var(--brand-primary)'
 )
 
 const stats = computed(() => {

@@ -148,7 +148,7 @@ async function handleLogout() {
 }
 .site-nav-link--active {
   font-weight: 600;
-  color: var(--color-ink, #111827);
+  color: var(--brand-primary);
   background: transparent;
 }
 .site-nav-link--disabled {

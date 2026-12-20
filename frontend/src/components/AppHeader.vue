@@ -137,7 +137,7 @@ onUnmounted(() => notifs.disconnect())
 .brand {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--brand-primary, #1a73e8);
+  color: var(--brand-primary);
   text-decoration: none;
   margin-right: auto;
 }
@@ -147,7 +147,7 @@ onUnmounted(() => notifs.disconnect())
   text-decoration: none;
   font-size: 0.9rem;
 }
-.nav-links a:hover, .nav-username:hover { color: var(--brand-primary, #1a73e8); }
+.nav-links a:hover, .nav-username:hover { color: var(--brand-primary); }
 .nav-actions { display: flex; align-items: center; gap: 0.75rem; }
 
 /* Bell button */
@@ -265,7 +265,7 @@ onUnmounted(() => notifs.disconnect())
   transition: background 0.15s, color 0.15s, opacity 0.15s;
   flex-shrink: 0;
 }
-.btn-primary { background: var(--brand-primary, #1a73e8); color: white; }
+.btn-primary { background: var(--brand-primary); color: white; }
 .btn-primary:hover { opacity: 0.9; }
 .btn-secondary { background: transparent; color: var(--text-primary, #202124); border: 1px solid #e5e7eb; }
 .btn-secondary:hover { background: #f3f4f6; }

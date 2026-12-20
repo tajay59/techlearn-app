@@ -37,9 +37,10 @@ const toast   = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
 const savedClientCount = ref(248)
 
 // Primary colour
-const brandPrimary  = ref('#1F8A5B')
+const brandPrimary  = ref('#133250')
 const presetSwatches = [
-  '#1F8A5B',  // green (default)
+  '#133250',  // navy (default)
+  '#1F8A5B',  // green
   '#3B82F6',  // blue
   '#C2622A',  // terracotta
   '#8B5CF6',  // purple
@@ -135,7 +136,7 @@ async function save() {
 }
 
 async function reset() {
-  brandPrimary.value   = '#1F8A5B'
+  brandPrimary.value   = '#133250'
   borderRadiusPx.value = 6
   fontKey.value        = 'geist'
   broadcastCss()

@@ -27,6 +27,8 @@
   --color-b-faint:    var(--b-faint);
   --color-b-border:   var(--b-border);
   --color-b-border2:  var(--b-border-2);
+  --color-b-sky:      var(--b-sky);
+  --color-b-mauve:    var(--b-mauve);
 
   /* Border radius — generates rounded-brand */
   --radius-brand: var(--brand-radius);

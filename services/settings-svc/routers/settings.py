@@ -9,7 +9,7 @@ from kafka.producer import publish
 from utils.auth import get_current_user
 
 _DEFAULT_THEME = {
-    "brand_primary":   "#1a73e8",
+    "brand_primary":   "#133250",
     "brand_secondary": "#34a853",
     "brand_accent":    "#fbbc04",
     "background":      "#ffffff",
