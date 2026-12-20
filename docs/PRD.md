@@ -115,7 +115,7 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | ID | As a… | I want to… | Priority | Status | Notes |
 |---|---|---|---|---|---|
 | READ-1 | reader | read any published tutorial without an account | Must | Live | |
-| READ-2 | reader | see a home page with featured tutorials, banners and the tracks | Must | Partial | Featured tutorials and tracks are live. Since 0.3.1 the home page shows no banners; whether banners stay in this requirement is open |
+| READ-2 | reader | see a home page with featured tutorials, banners and the tracks | Must | Live | |
 | READ-3 | reader | browse tutorials by track, and see each one's difficulty and tags | Must | Live | |
 | READ-4 | reader | search titles, descriptions, tags and the text inside tutorials, and filter by category, tag and difficulty | Must | Partial | Only some blocks are searched (hero, headings, paragraphs, code, quizzes, timelines). Text in callouts, notes, tables, tabs, accordions and other blocks is not. On `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60)), not yet deployed: carousels, flashcards, image hotspots, comparison tables, annotated code and quiz options are searched too |
 | READ-5 | reader on a phone | read a tutorial that rearranges into one column on a small screen | Must | Live | |
@@ -259,7 +259,7 @@ A series is one project split into several tutorials, for example "Build a weath
 |---|---|---|---|---|
 | ADM-1 | list people, change their role, deactivate or delete them | Must | Live | |
 | ADM-2 | set the site's colours, fonts and font pairings | Must | Live | |
-| ADM-3 | set the site name and description and the home-page banners | Must | Partial | The banner editor saves banners, but since 0.3.1 nothing displays them. The site name and description can be saved on the Settings page, but nothing in the app shows them |
+| ADM-3 | set the site name and description and the home-page banners | Must | Partial | Banners work. The site name and description can be saved on the Settings page, but nothing in the app shows them |
 | ADM-4 | create, edit and order the tracks | Should | Live | |
 | ADM-5 | see every editing lock and force-release one | Must | Live | |
 | ADM-6 | see how each tutorial is used: readers, how far they read, completions, time spent | Should | Partial | Counts only signed-in learners; anonymous reading isn't measured. Counting all reading is the first of the year-one additions (decision of 2026-12-15) and is needed for M-4 |

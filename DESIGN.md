@@ -206,7 +206,7 @@ A cool, ink-led palette: one deep navy, one clear sky, and three pale tints that
 
 ### Hierarchy
 - **Display** (600, 52px, 1.04): the home page hero, at most 720px wide. It is 44px from 600px to 959px and 36px below 600px.
-- **Headline** (600, 28px, 1.5): section headings. The hardware section uses 24px.
+- **Headline** (600, 28px, 1.5): section headings. The hardware section uses 24px and banners 30px.
 - **Title** (600, 16px, 1.375): card titles, limited to two lines. Track titles are 19px.
 - **Data** (600, 26px, 1): figures in the stats bar and reading panels, with the unit beside them in 11px mono.
 - **Lead** (400, 16px, 1.55): the paragraph under a hero heading, at most 560px wide.
@@ -285,8 +285,8 @@ The signature component. A bordered panel with a white header strip holding a mo
 ### Tutorial Card
 A bordered card with no picture: the title (two lines at most), a two-line summary, then a hairline and a row of mono facts: the track as a tab-grey tag, minutes, difficulty and, for new tutorials, the date. The title underlines while the pointer is over the card. One component (`TutorialCard.vue`) serves every list on the home page.
 
-### Banner (not shown since 0.3.1)
-The home page dropped its carousel; this describes the old one. A bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. Below it are previous and next buttons and one tab per slide; the current tab is filled with sky. The card itself is the mauve featured panel. Slides fade over 450ms and change every 6.5 seconds.
+### Banner
+A bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. Below it are previous and next buttons and one tab per slide; the current tab is filled with sky. The card itself is the mauve featured panel. Slides fade over 450ms and change every 6.5 seconds.
 
 ## Do's and Don'ts
 

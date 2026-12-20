@@ -385,8 +385,8 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.1 Home `/`
 - **Who:** everyone. **Header:** site header.
 - **From:** the logo and Home links; after signing in without a redirect; after signing up.
-- **Actions:** search → Search; tutorial card → the tutorial; track card → `/search?track=…`, which shows that track's tutorials; hardware card → `/shop?sku=…`, which marks that part; Resume → the last tutorial read (or Search); Write a tutorial (authors and up) → `/builder/new` (FLOW-3).
-- **Sections:** the hero, with the library's counts beside it; the four newest tutorials ("all" → Learn); the tracks that have tutorials; parts; up to four beginner tutorials from the tracks; an invitation to write. No banners since 0.3.1. The full, filterable library is the Learn page.
+- **Actions:** banner → its link; search → Search; tutorial card → the tutorial; track card → `/search?track=…`, which shows that track's tutorials; hardware card → `/shop?sku=…`, which marks that part; Resume → the last tutorial read (or Search); Write a tutorial (authors and up) → `/builder/new` (FLOW-3).
+- **Sections:** banners; the hero, with the library's counts beside it; the four newest tutorials ("all" → Learn); the tracks that have tutorials; parts; up to four beginner tutorials from the tracks; an invitation to write. The full, filterable library is the Learn page.
 - **States:** loading placeholders; "no tutorials" with a Start a tutorial link for authors; a failed tutorial list says so and offers to try again; another failed section stays empty without a message.
 
 #### 6.2 Learn `/learn`
