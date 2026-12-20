@@ -97,7 +97,7 @@ async function handleLogout() {
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         search the platform…
-        <kbd class="px-1 py-px rounded border border-b-border bg-b-card text-[9.5px]">⌘K</kbd>
+        <kbd class="px-1 py-px rounded border border-b-border bg-b-card text-[11px] leading-none">⌘K</kbd>
       </button>
 
       <!-- Auth -->

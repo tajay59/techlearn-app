@@ -12,22 +12,27 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Upgrade
 
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
-- Check where the home page's banners lead, in the banner editor. A banner that names a tutorial nobody has published now opens "That tutorial isn't available" instead of an empty page. New sites' example banners open the Learn page.
+- After the deploy, line the tracks up with the tutorials and add the new Vue and Security tutorials for review. On the server, from `/opt/techlearn`: `docker exec -i techlearn-tutorial-svc python - --author <your username> < scripts/data/home_tracks_2026_12.py` shows what it would do; add `--apply` to do it. It renames no tutorial, retires the Pedagogy, Writing and Platform tracks unless a published tutorial is filed under one, and adds three tutorials as drafts waiting for review. Running it twice changes nothing.
+- The home page no longer shows banners. The banner editor still saves them, but nothing displays them.
 
 ### Added
 
 - A "page not found" page, with ways to the tutorials, search and the home page. It also appears for a tutorial that doesn't exist or isn't published, which used to open the Learn page without a word. (FLOW-5, F-3)
 - A menu and a search button in the site header on phones and small tablets.
-- A pause button on the home and Learn pages' carousels. They also wait while a mouse or the keyboard is on them, and start paused when the system asks for reduced motion. (DES-8)
+- A pause button on the Learn page's carousel. It also waits while a mouse or the keyboard is on it, and starts paused when the system asks for reduced motion. (DES-8)
 - A description and link preview text for each public page, and a title for each. Search engines that don't run scripts still see the site's general ones. (READ-6, in part)
 
 ### Changed
 
-- Banner pictures come in phone- and tablet-sized copies, which the browser picks by screen and pixel density: 35 KB or 59 KB instead of 95 KB where the screen allows. The first request for a size makes it, and a picture deleted for good takes its copies with it. (DES-5, in part)
+- The asset library serves pictures in 640 px and 960 px wide copies as well (`?variant=w640`, `w960`), for pages that pick a size by screen. The first request for a size makes it, and a picture deleted for good takes its copies with it.
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
-- The home page no longer repeats the Learn page: its "Browse the library" section, whose first page showed the same four tutorials as "Fresh from the team", is gone, and "all" leads to Learn.
-- Pages load faster on slow phones: Vuetify, PrimeVue, the icon font and the maths styles load only on the pages that use them, the icon font after the page's own code, and the home page's banner picture is fetched first at the size the screen needs. (DES-5, in part)
+- The home page opens with what TechLearn is and where to start, instead of a full-screen carousel of adverts: on a phone the headline and "Browse" are on the first screen. Below it: the newest four tutorials, the tracks, parts from the shop, beginner tutorials from the tracks, and one line for people who want to write. No tutorial appears twice.
+- Tutorial cards on the home page show what a reader chooses by: title, summary, track, minutes, difficulty and date. The blue covers with four-letter stubs and made-up TUT numbers are gone.
+- The tracks follow the tutorials: Electronics Basics, IoT, MQTT, Computer Algorithms, Vue and Security. The home page shows only tracks that have published tutorials, so none leads to "No results". Pedagogy, Writing and Platform, which described TechLearn itself, are retired. (DD-1)
+- The library panel counts what a reader can use: tutorials, tracks, beginner tutorials and authors, instead of learners and reading hours. It is hidden when the tutorials can't be loaded.
+- The smallest text on the home page is 11px; dates, minutes and counts were 10px.
+- Pages load faster on slow phones: Vuetify, PrimeVue, the icon font and the maths styles load only on the pages that use them, and the icon font after the page's own code. (DES-5, in part)
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
@@ -42,7 +47,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
 - Small grey, green and amber text on the home, Learn, shop and Search pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
 - When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts, and Search for its results.
-- On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
+- On phones, the pages no longer scroll sideways.
 - Search has a page heading and labels for its search box and back link, for screen readers.
 - A track card on the home page opens Search with that track's tutorials, and says so when the track has none yet. It used to open Search with nothing chosen. (FLOW-16)
 - Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.

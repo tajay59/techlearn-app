@@ -10,7 +10,7 @@ const groups = computed(() => {
   const list = [{
     title: 'Explore',
     links: [
-      { to: '/learn',  label: 'Tutorials' },
+      { to: '/learn',  label: 'Learn' },
       { to: '/search', label: 'Search' },
       { to: '/shop',   label: 'Shop' },
     ],

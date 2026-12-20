@@ -361,7 +361,8 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | `created_at`, `updated_at` | date | ✓ | |
 
 - Index: `{slug: 1}`, unique, created by tutorial-svc.
-- Six tracks (Vue, IoT, Security, Pedagogy, Writing, Platform) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15).
+- Six tracks (Electronics Basics, IoT, MQTT, Computer Algorithms, Vue, Security; `utils/default_tracks.py`) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15). Their names match the published tutorials' categories. Until 0.3.1 the defaults were Vue, IoT, Security, Pedagogy, Writing and Platform; `scripts/data/home_tracks_2026_12.py` updates a site seeded with those, once.
+- The home page shows only tracks with at least one published tutorial.
 - The API adds `tutorial_count`. It counts published tutorials whose `category` matches the track's name, case-insensitively, with one query per track (DATA-5).
 
 ### 5.7 `progress`
@@ -506,7 +507,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |
-| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`. `href` and `media_url` must start with `http://`, `https://` or `/` |
+| `banners[]` | object | ✓ | Exactly 5 slides, which nothing displays since the home page dropped its carousel (0.3.1): `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`. `href` and `media_url` must start with `http://`, `https://` or `/` |
 | `updated_at` | date | ✓ | |
 | `updated_by` | string or null | ✓ | (DATA-4) |
 | `map_tiles.url`, `map_tiles.attribution` | string | P | The tile source for the map block ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md), TAD TQ-1) |
