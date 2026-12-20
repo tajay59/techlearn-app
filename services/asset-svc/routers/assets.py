@@ -13,7 +13,7 @@ from db.mongodb import get_db
 from db.redis import get_redis as _get_redis
 from kafka.producer import publish
 from config import settings
-from services.asset_service import optimise_image, save_file, extract_pdf_thumbnail, resize_image
+from services.asset_service import optimise_image, save_file, extract_pdf_thumbnail
 from workers.ffmpeg_worker import worker_status
 from workers.transcode_task import transcode_video
 from utils.auth import get_current_user
@@ -431,37 +431,13 @@ async def upload_asset(
 # File serve — declared BEFORE /{asset_id} so FastAPI matches it first
 # ---------------------------------------------------------------------------
 
-# Narrower copies of a picture, for phones (srcset). Made from the optimised
-# picture the first time one is asked for, then stored. Only these names are
-# accepted, so a request can't make the service resize to any width.
-IMAGE_WIDTHS = {"w640": 640, "w960": 960}
-
-
-async def _sized_image(asset: dict, variant: str, request: Request, db) -> str | None:
-    stored = (asset.get("sized_paths") or {}).get(variant)
-    if stored and storage.exists(stored):
-        return stored
-    source = asset.get("optimized_path") or asset.get("storage_path")
-    if not source or not storage.exists(source):
-        return None
-    try:
-        ref = await asyncio.get_event_loop().run_in_executor(
-            request.app.state.image_executor, resize_image, source, asset["_id"], variant, IMAGE_WIDTHS[variant]
-        )
-    except Exception as exc:
-        logger.warning("image_resize_failed", asset_id=asset["_id"], variant=variant, error=str(exc))
-        return None
-    await db.assets.update_one({"_id": asset["_id"]}, {"$set": {f"sized_paths.{variant}": ref}})
-    return ref
-
-
 async def _serve(asset_id: str, variant: str, request: Request, db):
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
 
     asset_type = asset.get("asset_type")
-    etag = f'"{asset_id}"' if variant not in IMAGE_WIDTHS else f'"{asset_id}-{variant}"'
+    etag = f'"{asset_id}"'
 
     if request.headers.get("if-none-match") == etag:
         from fastapi.responses import Response
@@ -476,9 +452,6 @@ async def _serve(asset_id: str, variant: str, request: Request, db):
         if variant == "original":
             path = asset.get("storage_path")
             media_type = asset.get("mime_type", "image/jpeg")
-        elif variant in IMAGE_WIDTHS and (sized := await _sized_image(asset, variant, request, db)):
-            path = sized
-            media_type = "image/webp"
         else:
             path = asset.get("optimized_path") or asset.get("storage_path")
             media_type = "image/webp" if asset.get("optimized_path") else asset.get("mime_type", "image/jpeg")

@@ -102,9 +102,7 @@ operations:
         description: |
           `optimized` (default): the WebP of an image, the processed MP4 of a
           video. `original`: an image's upload. `thumbnail`: a video's still.
-          `w640`, `w960`: an image at most that many pixels wide, WebP, made on
-          the first request and stored; if it can't be made, the `optimized`
-          file. Other values mean `optimized`.
+          Other values mean `optimized`.
     responses:
       "200": MediaFile
       "304": MediaNotModified
@@ -301,7 +299,7 @@ operations:
     errors: [404, 415]
     parameters:
       variant:
-        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`, `w640`, `w960`.'
+        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`.'
     responses:
       "200": MediaFile
       "304": MediaNotModified
@@ -316,7 +314,7 @@ responses:
         description: '`public, max-age=31536000, immutable`'
         schema: {type: string}
       ETag:
-        description: The asset ID in quotes; for `w640` and `w960`, followed by `-` and the variant.
+        description: The asset ID in quotes.
         schema: {type: string}
     content:
       image/webp: {schema: {type: string, format: binary}}

@@ -55,21 +55,6 @@ def optimise_image(original_stored_ref: str, asset_id: str) -> tuple[str, str, i
         raise
 
 
-def resize_image(source_ref: str, asset_id: str, variant: str, width: int) -> str:
-    """A copy of a picture at most ``width`` pixels wide, as WebP. Returns its stored ref.
-
-    Never wider than the source. Like optimise_image, it opens the source as a
-    filesystem path (local backend).
-    """
-    with Image.open(source_ref) as img:
-        img = img.convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
-        if img.width > width:
-            img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
-        out = io.BytesIO()
-        img.save(out, "WEBP", quality=80, exif=b"")
-    return storage.save(out.getvalue(), f"images/{variant}/{asset_id}.webp")
-
-
 def extract_pdf_thumbnail(pdf_path: str, asset_id: str) -> str | None:
     """Render page 0 of a PDF to a 400px-wide WebP thumbnail.
     Returns the stored_ref string, or None on failure.

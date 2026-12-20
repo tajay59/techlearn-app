@@ -24,7 +24,6 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
-- The asset library serves pictures in 640 px and 960 px wide copies as well (`?variant=w640`, `w960`), for pages that pick a size by screen. The first request for a size makes it, and a picture deleted for good takes its copies with it.
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
 - The home page opens with what TechLearn is and where to start, instead of a full-screen carousel of adverts: on a phone the headline and "Browse" are on the first screen. Below it: the newest four tutorials, the tracks, parts from the shop, beginner tutorials from the tracks, and one line for people who want to write. No tutorial appears twice.

@@ -440,7 +440,6 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `optimized_size_bytes` | int or null | ✓ | Images: the size of the WebP copy |
 | `storage_path` | string | ✓ | The original file. With the local backend, a stored reference is an absolute path inside the container; with S3/R2 it is the object key (section 8) |
 | `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
-| `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`), each added when first requested |
 | `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
 | `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
 | `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
@@ -1002,15 +1001,15 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 - **Volumes:** `/var/techlearn/assets` is the `techlearn_assets` volume, and `/var/techlearn/videos` is `techlearn_videos`.
 - **S3/R2:** the backend stores object keys without the mount point (`images/originals/{id}{ext}`, `videos/transcoded/{id}.mp4`, …).
-- **Moving to R2** ([ADR-0015](adr/0015-pluggable-file-storage.md)) means copying the files and rewriting the four path fields and `sized_paths` in `assets`. The documents store absolute local paths, so this is a data migration.
+- **Moving to R2** ([ADR-0015](adr/0015-pluggable-file-storage.md)) means copying the files and rewriting the four path fields in `assets`. The documents store absolute local paths, so this is a data migration.
 
 ### 8.2 Serving
 
 - **`GET /media/{id}`**, for everyone:
   - No sign-in is needed. Any asset that isn't in the trash is served, whether or not a published tutorial uses it.
-  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640` or `-w960` for those variants).
+  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID.
   - `?variant=`:
-    - images: `optimized` (the default), `original`, or `w640` and `w960`, copies at most that wide, made on the first request and kept in `sized_paths`;
+    - images: `optimized` (the default) or `original`;
     - videos: the transcoded file (or the original until it exists), or `thumbnail`;
     - PDFs: the original.
 - **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins.

@@ -51,15 +51,23 @@ def _block(kind: str, props: dict, y: int = 0, h: int = 4, order: int = 0, child
 def _viewer_props(kind: str, props: dict) -> tuple[dict, list]:
     """The props as the viewer's block reads them (frontend/src/components/viewer/
     blocks), from the shorter form the tutorials below are written in."""
+    if kind == "hero":
+        return {**props, "subtitleVisible": True}, []  # a missing Boolean prop reads as false
+    if kind == "callout" and "title" in props:
+        # The callout shows a short badge, not a title: the title leads the text.
+        return {"variant": props["variant"], "body": f"**{props['title']}.** {props['body']}"}, []
     if kind == "paragraph" and "html" in props:
         return {"text": _markdown(props["html"])}, []
     if kind == "table" and "headers" in props:
         keys = [f"c{i}" for i in range(len(props["headers"]))]
         return {"columns": [{"key": k, "label": label} for k, label in zip(keys, props["headers"])],
                 "rows": [dict(zip(keys, row)) for row in props["rows"]], "bordered": True}, []
-    if kind == "quiz":
+    if kind == "procedure":  # step text is plain, not Markdown
+        return {"steps": [{"title": st["title"], "body": st["body"].replace("`", "")} for st in props["steps"]]}, []
+    if kind == "quiz":  # plain text too
         return {"questions": [
-            {"question_text": q["q"], "options": [{"text": o, "correct": i == q["answer"]} for i, o in enumerate(q["options"])]}
+            {"question_text": q["q"].replace("`", ""),
+             "options": [{"text": o.replace("`", ""), "correct": i == q["answer"]} for i, o in enumerate(q["options"])]}
             for q in props["questions"]]}, []
     if kind == "tabs":
         tabs, children = [], []
@@ -81,11 +89,14 @@ def _viewer_props(kind: str, props: dict) -> tuple[dict, list]:
 
 def blocks(layout: list[dict]) -> list[dict]:
     """Stack blocks down the page, as the builder does."""
-    out, y = [], 0
+    out, y, section = [], 0, 0
     for i, b in enumerate(layout):
         h = b.pop("h", 4)
         kind = b.pop("type")
         props, children = _viewer_props(kind, b)
+        if kind == "section_heading":  # numbered in order; the viewer shows "01" for each otherwise
+            section += 1
+            props = {**props, "number": f"{section:02d}"}
         out.append(_block(kind, props, y, h, i, children))
         y += h
     return out
@@ -142,7 +153,7 @@ VUE_DASHBOARD = {
     "tags": ["Vue 3", "MQTT", "WebSockets", "ESP32", "composables", "dashboard"],
     "layout": [
         {"type": "hero", "h": 6, "title": "A Live Sensor Dashboard", "subtitle": "Vue 3, MQTT over WebSockets, and an ESP32"},
-        {"type": "paragraph", "h": 4, "html": "<p>In <em>MQTT with ESP32: Connecting Sensors to the Cloud</em>, an ESP32 publishes temperature and humidity as JSON to <code>techlearn/esp32/dht22</code> every five seconds. Here you show those readings in a browser page that updates as each one arrives. If you have no ESP32 to hand, you can publish test messages yourself; the last step shows how.</p>"},
+        {"type": "paragraph", "h": 4, "html": "<p>Picture an ESP32 with a DHT22 sensor that publishes temperature and humidity as JSON, such as <code>{\"temp\": 22.4, \"hum\": 51}</code>, to the MQTT topic <code>techlearn/esp32/dht22</code> every five seconds. Here you show those readings in a browser page that updates as each one arrives. If you have no ESP32 to hand, you can publish test messages yourself; the last step shows how.</p>"},
         {"type": "callout", "h": 4, "variant": "info", "title": "What you need", "body": "Node.js 20 or later, and the reactivity basics from *Vue 3 Reactivity: ref, reactive and computed*."},
         {"type": "section_heading", "h": 2, "text": "Browsers speak MQTT over WebSockets"},
         {"type": "paragraph", "h": 4, "html": "<p>A browser cannot open the plain TCP connection an ESP32 uses on port 1883. Most brokers also accept MQTT over WebSockets, which a browser can open. The public HiveMQ test broker listens for secure WebSockets at <code>wss://broker.hivemq.com:8884/mqtt</code>, and the <code>mqtt</code> package works in the browser.</p>"},
@@ -158,7 +169,7 @@ VUE_DASHBOARD = {
         {"type": "section_heading", "h": 2, "text": "A card that admits when data is old"},
         {"type": "paragraph", "h": 3, "html": "<p>A dashboard that keeps showing the last value after the sensor has stopped is worse than one that shows nothing. The card compares the time of the last reading with a clock that ticks every second, and says so once the reading is more than 15 seconds old, three missed messages.</p>"},
         {"type": "code_block", "h": 28, "language": "html", "code": "<!-- src/components/SensorCard.vue -->\n<script setup>\nimport { ref, computed, onMounted, onUnmounted } from 'vue'\nimport { useMqttTopic } from '../composables/useMqttTopic'\n\nconst { message, receivedAt, status } = useMqttTopic(\n  'wss://broker.hivemq.com:8884/mqtt',\n  'techlearn/esp32/dht22',\n)\n\nconst now = ref(Date.now())\nlet timer\nonMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 1000) })\nonUnmounted(() => clearInterval(timer))\n\nconst ageSeconds = computed(() =>\n  receivedAt.value ? Math.round((now.value - receivedAt.value) / 1000) : null)\nconst stale = computed(() => ageSeconds.value === null || ageSeconds.value > 15)\n</script>\n\n<template>\n  <section class=\"card\" :class=\"{ stale }\">\n    <h2>Workshop</h2>\n    <p v-if=\"!message\">Waiting for the first reading ({{ status }})</p>\n    <template v-else>\n      <p class=\"value\">{{ message.temp.toFixed(1) }} °C · {{ message.hum.toFixed(0) }} %</p>\n      <p>{{ stale ? `No reading for ${ageSeconds} s` : `Updated ${ageSeconds} s ago` }}</p>\n    </template>\n  </section>\n</template>\n\n<style scoped>\n.card  { border: 1px solid #ccd; border-radius: 6px; padding: 16px; max-width: 320px; }\n.value { font-size: 2rem; margin: 8px 0; }\n.stale { opacity: 0.6; }\n</style>"},
-        {"type": "callout", "h": 4, "variant": "warning", "title": "A public broker is public", "body": "Anyone can read and publish on broker.hivemq.com, including on your topic. It is fine for learning; for anything real, run your own broker with TLS and passwords, as in *Securing MQTT: TLS, Authentication, and ACLs*."},
+        {"type": "callout", "h": 4, "variant": "warning", "title": "A public broker is public", "body": "Anyone can read and publish on broker.hivemq.com, including on your topic. It is fine for learning; for anything real, run your own broker with TLS, a password for each device, and rules on who may read and publish each topic."},
         {"type": "section_heading", "h": 2, "text": "No ESP32? Publish test readings"},
         {"type": "paragraph", "h": 3, "html": "<p>With the Mosquitto command-line tools installed, send a reading by hand and watch the card change. Stop sending, and after 15 seconds the card says the data is old.</p>"},
         {"type": "code_block", "h": 4, "language": "bash", "code": "mosquitto_pub -h broker.hivemq.com -t techlearn/esp32/dht22 -m '{\"temp\": 22.4, \"hum\": 51}'"},

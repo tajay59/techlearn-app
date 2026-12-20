@@ -1,8 +1,11 @@
 """The site's tracks, as the home page and Search show them.
 
 A track gathers the published tutorials whose category is the track's name
-(case aside; utils/home_counts.py). These six match the tutorials the site
-has, so none of them is a promise of tutorials nobody has written.
+(case aside; utils/home_counts.py). These six match the categories of the
+tutorials seed_tutorials.py writes and of the Vue and Security tutorials that
+scripts/data/home_tracks_2026_12.py submits for review. The home page shows a
+track only once it has a published tutorial, so none of them promises
+tutorials nobody has written.
 
 The service adds any of them that is missing each time it starts (main.py), and
 never changes one that exists: an admin's edits stay. Renaming a track here
