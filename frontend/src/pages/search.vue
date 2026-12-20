@@ -28,12 +28,31 @@ const total       = ref(0)
 const totalCapped = ref(false)
 // The server answers 503 when too many searches run at once (roadmap P1-25).
 const busy        = ref(false)
+const failed      = ref(false)
 const page        = ref(Number(route.query.page ?? 1))
 const perPage     = 20
-const loading     = ref(false)
+const loading     = ref(!!route.query.track)
 
 const categories  = ref<string[]>([])
 const allTags     = ref<string[]>([])
+
+// A link can name a track by its slug (the home page's track cards do). Search
+// filters by category, which is the track's name, so the slug is swapped for it.
+async function openTrack(slug: string) {
+  loading.value = true
+  let name = slug
+  try {
+    const { data } = await api.get<{ name: string; slug: string }[]>('/tracks')
+    name = data.find(t => t.slug === slug)?.name ?? slug
+  } catch { /* the slug itself is the best guess left */ }
+  if (route.query.track !== slug) return  // the reader has moved on
+  // Tutorials may spell the track's name with other capitals; the filter is exact.
+  const { track: _track, ...rest } = route.query
+  const cat = categories.value.find(c => c.toLowerCase() === name.toLowerCase()) ?? name
+  await router.replace({ path: '/search', query: { ...rest, category: cat } })
+}
+
+let filtersReady = false
 
 // ── Load filter options once ─────────────────────────────────────────────────
 onMounted(async () => {
@@ -51,11 +70,18 @@ onMounted(async () => {
     allTags.value    = [...tagSet].sort()
   } catch { /* ignore — filters just won't appear */ }
 
-  if (query.value || category.value || difficulty.value || selectedTags.value.length) doSearch()
+  filtersReady = true
+  if (route.query.track) openTrack(route.query.track as string)
+  else if (query.value || category.value || difficulty.value || selectedTags.value.length) doSearch()
 })
 
 // ── Sync URL → state ─────────────────────────────────────────────────────────
 watch(() => route.query, (q) => {
+  if (route.path !== '/search') return  // leaving the page
+  if (q.track) {
+    if (filtersReady) openTrack(q.track as string)
+    return
+  }
   inputValue.value   = (q.q as string) ?? ''
   query.value        = inputValue.value
   category.value     = (q.category as string) ?? ''
@@ -72,6 +98,7 @@ async function doSearch() {
 
   loading.value = true
   busy.value = false
+  failed.value = false
   try {
     const params: Record<string, string | number> = { page: page.value, per_page: perPage }
     if (query.value.trim())       params.q          = query.value.trim()
@@ -88,6 +115,7 @@ async function doSearch() {
     total.value   = 0
     totalCapped.value = false
     busy.value = err?.response?.status === 503
+    failed.value = !busy.value
   } finally {
     loading.value = false
   }
@@ -141,6 +169,11 @@ function changePage(n: number) {
 }
 
 const totalPages = computed(() => Math.ceil(total.value / perPage))
+
+// Only a track is chosen, and nothing is published in it
+const emptyTrack = computed(() =>
+  !!category.value && !query.value && !difficulty.value && !selectedTags.value.length && page.value === 1,
+)
 
 const hasActiveFilters = computed(() =>
   !!(query.value || category.value || difficulty.value || selectedTags.value.length),
@@ -238,7 +271,7 @@ const DIFF_CLASSES: Record<string, string> = {
     <main class="max-w-4xl mx-auto px-6 py-10">
 
       <!-- Active filters summary -->
-      <div v-if="hasActiveFilters && !loading" class="mb-6 flex items-center gap-2 flex-wrap">
+      <div v-if="hasActiveFilters && !loading && !busy && !failed" class="mb-6 flex items-center gap-2 flex-wrap">
         <p class="text-sm text-gray-500">
           <template v-if="total > 0">
             <span class="font-semibold text-gray-900">{{ total.toLocaleString() }}{{ totalCapped ? '+' : '' }}</span>
@@ -269,19 +302,19 @@ const DIFF_CLASSES: Record<string, string> = {
         </div>
       </div>
 
-      <!-- Busy: too many searches at once -->
-      <div v-else-if="busy" class="text-center py-24">
-        <AppIcon icon="hourglass_top" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-gray-500 font-medium">Search is busy</p>
-        <p class="text-gray-400 text-sm mt-1">Try again in a moment.</p>
+      <!-- Busy (too many searches at once), or the search failed -->
+      <div v-else-if="busy || failed" class="text-center py-24" role="alert">
+        <AppIcon :icon="busy ? 'hourglass_top' : 'error_outline'" class="text-5xl text-gray-200 block mb-4" />
+        <p class="text-gray-500 font-medium">{{ busy ? 'Search is busy' : 'The search didn’t work' }}</p>
+        <p class="text-gray-500 text-sm mt-1">{{ busy ? 'Try again in a moment.' : 'Check your connection, then try again.' }}</p>
         <button class="mt-4 text-blue-500 text-sm hover:underline" @click="doSearch">Try again</button>
       </div>
 
       <!-- No results -->
       <div v-else-if="results.length === 0 && hasActiveFilters" class="text-center py-24">
         <AppIcon icon="search_off" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-gray-500 font-medium">{{ totalCapped ? 'No more results listed' : 'No tutorials found' }}</p>
-        <p class="text-gray-400 text-sm mt-1">{{ totalCapped ? 'Only the first 1,000 matches are listed. Add words or filters to narrow the search.' : 'Try different keywords or remove some filters.' }}</p>
+        <p class="text-gray-500 font-medium">{{ totalCapped ? 'No more results listed' : emptyTrack ? `No tutorials in ${category} yet` : 'No tutorials found' }}</p>
+        <p class="text-gray-500 text-sm mt-1">{{ totalCapped ? 'Only the first 1,000 matches are listed. Add words or filters to narrow the search.' : emptyTrack ? 'Pick another track above, or search for a topic.' : 'Try different keywords or remove some filters.' }}</p>
         <button class="mt-4 text-blue-500 text-sm hover:underline" @click="clearAll">Clear all filters</button>
       </div>
 

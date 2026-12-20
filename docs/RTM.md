@@ -38,11 +38,11 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 0 | 0 | 0 |
 | Partly automated | 0 | 0 | 0 |
-| Not yet verified | 40 | 5 | 45 |
+| Not yet verified | 42 | 5 | 47 |
 | By hand | 0 | 0 | 0 |
-| Failing | 30 | 2 | 32 |
+| Failing | 28 | 2 | 30 |
 | No case | 29 | 43 | 72 |
-| Status in the PRD or TRD contradicted by a case | 11 | 0 | 11 |
+| Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
 179 test cases; 0 of them have an automated test.
@@ -157,8 +157,8 @@ PRD [section 6.1](PRD.md#61-reading-and-discovery).
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | READ-1 | Read any published tutorial without an account | Must | Live | TAD 10.6; ADR-0006, ADR-0009; APD 5.3 | `/tutorial/[slug]`; `GET /tutorials/by-slug/{slug}`, `GET /tutorials/by-slug/{slug}/page-tree` | Initial build | [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account), [TC-READ-01](testing/cases/reading.md#tc-read-01-read-a-published-tutorial-without-an-account), [TC-READ-02](testing/cases/reading.md#tc-read-02-every-block-type-renders-for-a-reader), [TC-READ-03](testing/cases/reading.md#tc-read-03-an-unpublished-tutorial-is-never-shown) | Not yet verified |
-| READ-2 | Home page: featured tutorials, banners, tracks | Must | Live | TAD 6.2; APD 3 | `/`; `GET /tutorials/published`, `GET /tutorials/public/stats`, `GET /settings/banners`, `GET /tracks` | Initial build; P2-8 (FLOW-16) | [TC-ADM-10](testing/cases/admin.md#tc-adm-10-change-the-home-page-banners), [TC-ADM-11](testing/cases/admin.md#tc-adm-11-create-edit-order-and-delete-tracks), [TC-READ-04](testing/cases/reading.md#tc-read-04-the-home-page-shows-banners-featured-tutorials-and-tracks), [TC-READ-05](testing/cases/reading.md#tc-read-05-home-links-lead-where-they-say) | Failing: TC-READ-05 (FLOW-16) |
-| READ-3 | Browse by track, with difficulty and tags | Must | Live | TAD 6.2; Data Schema 5.4, 5.6; APD 5.3 | `/learn`, `/search`; `GET /tutorials/published`, `GET /tutorials/categories`, `GET /tracks` | Initial build; P2-8 (FLOW-16); P2-13 (tracks by ID) | [TC-READ-05](testing/cases/reading.md#tc-read-05-home-links-lead-where-they-say), [TC-READ-06](testing/cases/reading.md#tc-read-06-learn-filters-by-track-and-shows-difficulty), [TC-READ-07](testing/cases/reading.md#tc-read-07-learn-pages-through-long-lists) | Failing: TC-READ-05 (FLOW-16) |
+| READ-2 | Home page: featured tutorials, banners, tracks | Must | Live | TAD 6.2; APD 3 | `/`; `GET /tutorials/published`, `GET /tutorials/public/stats`, `GET /settings/banners`, `GET /tracks` | Initial build; P2-8 (FLOW-16) | [TC-ADM-10](testing/cases/admin.md#tc-adm-10-change-the-home-page-banners), [TC-ADM-11](testing/cases/admin.md#tc-adm-11-create-edit-order-and-delete-tracks), [TC-READ-04](testing/cases/reading.md#tc-read-04-the-home-page-shows-banners-featured-tutorials-and-tracks), [TC-READ-05](testing/cases/reading.md#tc-read-05-home-links-lead-where-they-say) | Not yet verified |
+| READ-3 | Browse by track, with difficulty and tags | Must | Live | TAD 6.2; Data Schema 5.4, 5.6; APD 5.3 | `/learn`, `/search`; `GET /tutorials/published`, `GET /tutorials/categories`, `GET /tracks` | Initial build; P2-8 (FLOW-16); P2-13 (tracks by ID) | [TC-READ-05](testing/cases/reading.md#tc-read-05-home-links-lead-where-they-say), [TC-READ-06](testing/cases/reading.md#tc-read-06-learn-filters-by-track-and-shows-difficulty), [TC-READ-07](testing/cases/reading.md#tc-read-07-learn-pages-through-long-lists) | Not yet verified |
 | READ-4 | Search the text inside tutorials, and filter | Must | Partial | TAD 6.1 (search-svc), 7.2; ADR-0016 | `/search`; `GET /search`; `tutorial.saved`, `tutorial.published` | P2-17 | [TC-READ-08](testing/cases/reading.md#tc-read-08-search-by-words-in-the-title-description-and-tags), [TC-READ-09](testing/cases/reading.md#tc-read-09-search-finds-text-inside-the-tutorial), [TC-READ-10](testing/cases/reading.md#tc-read-10-filter-by-category-difficulty-and-tags-and-share-the-search), [TC-READ-11](testing/cases/reading.md#tc-read-11-search-with-nothing-to-match) | Failing: TC-READ-09 (READ-4 partial) |
 | READ-5 | One column on a phone | Must | Live | Design Brief 9 | `/tutorial/[slug]` (12-column grid, one column below `md`) | Initial build | [TC-READ-12](testing/cases/reading.md#tc-read-12-a-tutorial-becomes-one-column-on-a-phone), [TC-READ-13](testing/cases/reading.md#tc-read-13-reading-on-a-real-phone) | Not yet verified |
 | READ-6 | Found by search engines; previews of shared links | Must | Partial | TAD 15; ADR-0021; TRD PERF-2 | Page titles set in the browser; no server-rendered HTML | P3-6 | [TC-READ-14](testing/cases/reading.md#tc-read-14-each-page-has-its-own-title), [TC-READ-15](testing/cases/reading.md#tc-read-15-a-shared-link-shows-a-title-summary-and-image) | Failing: TC-READ-15 (not built) |
@@ -468,8 +468,6 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 <!-- rtm:mismatches -->
 | Requirement | Status | What the cases show |
 |---|---|---|
-| READ-2 | PRD: Live | Failing: TC-READ-05 (FLOW-16) |
-| READ-3 | PRD: Live | Failing: TC-READ-05 (FLOW-16) |
 | ACC-3 | PRD: Live | Failing: TC-ACC-12 (FLOW-14) |
 | BLD-9 | PRD: Live | Failing: TC-ADM-12 (FLOW-20) |
 | MED-2 | PRD: Live | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
