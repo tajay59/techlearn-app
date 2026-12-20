@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import Toast from 'primevue/toast'
+import { primeVueReady } from './plugins/extras'
+
+// PrimeVue is loaded only for the pages that use it (plugins/extras.ts)
+const Toast = defineAsyncComponent(() => import('primevue/toast'))
 
 const route = useRoute()
 
@@ -11,7 +14,7 @@ const showHeader = computed(() => !AUTH_ROUTES.has(route.path))
 </script>
 
 <template>
-  <Toast />
+  <Toast v-if="primeVueReady" />
   <!-- <AppHeader v-if="showHeader" /> -->
   <main :class="showHeader ? 'app-main' : ''">
     <RouterView />

@@ -267,7 +267,7 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 - **Background:** card white, or notebook page when the card sits on a white band
 - **Shadow Strategy:** none at rest; see Elevation & Depth
 - **Border:** 1px hairline, changing to blue-grey on hover over 150ms
-- **Internal Padding:** 12px on tutorial and hardware cards, 18px on track cards, 20px in the library
+- **Internal Padding:** 12px on tutorial and hardware cards and 18px on track cards
 
 ### Inputs / Fields
 - **Style:** 1px grey border, 12px corners, 14px text, 51px tall on sign-in pages
