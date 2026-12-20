@@ -87,7 +87,9 @@ paths:
       summary: Get a new access token
       description: |
         Exchanges the `refresh_token` cookie for a new access token and a new cookie.
-        The old refresh token is blocked for the rest of its life. The role in the new
+        The old refresh token is blocked for the rest of its life. For 30 seconds
+        after that, sending it again (a second tab, a retry) answers with the token
+        that replaced it, unless that one has been signed out. The role in the new
         token is read from the database, so role changes take effect here.
       operationId: refresh_api_v1_auth_refresh_post
       x-source: services/auth-svc/routers/auth.py:refresh
@@ -123,7 +125,8 @@ paths:
       - auth
       summary: Sign out
       description: |
-        Blocks the refresh token in the cookie, if there is one, and deletes the
+        Blocks the refresh token in the cookie, if there is one, and any token that
+        replaced it in the last 30 seconds, and deletes the
         `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
         expire.
       operationId: logout_api_v1_auth_logout_post

@@ -943,6 +943,7 @@ Which instance each service uses:
 | `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |
 | `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`. Opens `/ws/notifications` once | 30 s |
 | `blocklist:{refresh token}` | Durable | auth-svc | `"1"`; the whole token is in the key (DATA-18) | The rest of the token's life, up to 7 days |
+| `rotated:{refresh token}` | Durable | auth-svc | The refresh token that replaced the one in the key, given to a second tab or a retry that sends the old one; sign-out blocks it too. Both tokens are whole (DATA-18) | 30 s |
 | `login_rl:{ip}` | Durable | auth-svc | Counter; refuses after 5 a minute | 60 s |
 | `login_fail:{user_id}` | Durable | auth-svc | Counter; locks the account at 10 | 900 s |
 | `reg_pending:{email}` | Durable | auth-svc | JSON: `username`, `email`, `hashed_password` | 300 s |
@@ -977,7 +978,7 @@ Which instance each service uses:
 
 Client addresses in keys: since `07cb12e`, nginx takes the visitor's address from the edge proxy's `X-Forwarded-For`, and Kong trusts nginx's `X-Real-IP`. Per-IP keys and counters therefore hold each visitor's own address (DATA-2).
 
-Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
+Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names and, for 30 seconds, as values. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
 
 ---
 

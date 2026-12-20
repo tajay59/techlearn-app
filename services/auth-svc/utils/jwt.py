@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import HTTPException, status
@@ -19,6 +20,9 @@ def create_refresh_token(data: dict) -> str:
     payload["iss"] = "techlearn-jwt"
     payload["exp"] = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
     payload["type"] = "refresh"
+    # Unique per token. Without it two refreshes in the same second made the
+    # same token, and retiring the old one then retired the new one.
+    payload["jti"] = uuid.uuid4().hex
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 

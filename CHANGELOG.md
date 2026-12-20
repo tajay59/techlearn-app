@@ -27,7 +27,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
 - The home page no longer repeats the Learn page: its "Browse the library" section, whose first page showed the same four tutorials as "Fresh from the team", is gone, and "all" leads to Learn.
-- The list pages load faster on slow phones: PrimeVue, the icon font and the maths styles load only on the pages that use them, and the banner picture is fetched first. (DES-5, in part)
+- Pages load faster on slow phones: Vuetify, PrimeVue, the icon font and the maths styles load only on the pages that use them, the icon font after the page's own code, and the home page's banner picture is fetched first at the size the screen needs. (DES-5, in part)
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
@@ -39,6 +39,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
+- Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
 - Small grey, green and amber text on the home, Learn, shop and Search pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
 - When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts, and Search for its results.
 - On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.

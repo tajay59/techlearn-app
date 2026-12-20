@@ -11,6 +11,11 @@ Each entry says what changed for a client, and what a client must do about it.
 - `GET /media/{asset_id}` and `GET /api/v1/assets/{asset_id}/serve` take `variant=w640` and `variant=w960`: an image at most that wide, as WebP, for `srcset`. The first request makes it. Their ETag is the ID followed by `-w640` or `-w960`.
 - Signing in, signing up, accepting an invitation and refreshing also set the cookie `tl_signed_in=1`, readable by scripts. Signing out deletes it with `refresh_token`. A client can skip `POST /api/v1/auth/refresh` when it is missing.
 
+### Changed
+
+- `POST /api/v1/auth/refresh`: refresh tokens carry a unique `jti`, so two issued in the same second differ. For 30 seconds after a token is replaced, sending it again answers `200` with the token that replaced it (unless that one was signed out) instead of `401`.
+- `POST /api/v1/auth/logout`: also blocks any token that replaced the signed-out one in the last 30 seconds.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

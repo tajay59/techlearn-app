@@ -116,6 +116,19 @@ async def login(
     return TokenResponse(access_token=access_token, token_type="bearer")
 
 
+# Two tabs, or a page and its own retry, can send the same refresh token at
+# once. The first replaces it; for this many seconds the others are given that
+# replacement instead of being refused, unless it has been signed out since.
+ROTATION_GRACE_SECONDS = 30
+
+
+async def _successor(refresh_token: str, redis) -> str | None:
+    successor = await redis.get(f"rotated:{refresh_token}")
+    if not successor or await redis.get(f"blocklist:{successor}"):
+        return None
+    return successor
+
+
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh( response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db), redis=Depends(get_redis), ):
     if not refresh_token:
@@ -123,7 +136,20 @@ async def refresh( response: Response, refresh_token: str = Cookie(default=None)
 
     blocked = await redis.get(f"blocklist:{refresh_token}")
     if blocked:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked")
+        successor = await _successor(refresh_token, redis)
+        if not successor:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked")
+        payload = decode_token(successor)
+        if payload.get("type") != "refresh":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
+        user = await db.users.find_one({"_id": ObjectId(payload["sub"]), "is_active": True})
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        set_session_cookies(response, successor)
+        return TokenResponse(
+            access_token=create_access_token({"sub": str(user["_id"]), "role": user["role"]}),
+            token_type="bearer",
+        )
 
     payload = decode_token(refresh_token)
     if payload.get("type") != "refresh":
@@ -139,6 +165,7 @@ async def refresh( response: Response, refresh_token: str = Cookie(default=None)
 
     # Rotate: blocklist old refresh token for its remaining lifetime only
     remaining_ttl = max(1, int(payload["exp"] - time.time()))
+    await redis.setex(f"rotated:{refresh_token}", ROTATION_GRACE_SECONDS, new_refresh_token)
     await redis.setex(f"blocklist:{refresh_token}", remaining_ttl, "1")
     set_session_cookies(response, new_refresh_token)
     return TokenResponse(access_token=access_token, token_type="bearer")
@@ -146,12 +173,17 @@ async def refresh( response: Response, refresh_token: str = Cookie(default=None)
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout( response: Response, refresh_token: str = Cookie(default=None), redis=Depends(get_redis), ):
-    if refresh_token:
+    # Sign out the token and any replacement it was given in the last few
+    # seconds: a tab that signs out with a just-replaced token must not leave
+    # its replacement usable.
+    token, hops = refresh_token, 0
+    while token and hops < 5:
         await redis.setex(
-            f"blocklist:{refresh_token}",
+            f"blocklist:{token}",
             settings.refresh_token_expire_days * 86400,
             "1",
         )
+        token, hops = await redis.get(f"rotated:{token}"), hops + 1
     clear_session_cookies(response)
 
 
