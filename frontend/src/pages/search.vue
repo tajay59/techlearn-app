@@ -197,20 +197,21 @@ const DIFF_CLASSES: Record<string, string> = {
     <!-- ── Search header ──────────────────────────────────────────────────────── -->
     <header class="border-b border-gray-200 bg-white sticky top-0 z-20">
       <div class="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
-        <RouterLink to="/" class="shrink-0 text-gray-400 hover:text-gray-700 transition-colors">
+        <RouterLink to="/" aria-label="Home" class="shrink-0 text-gray-500 hover:text-gray-800 transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
           </svg>
         </RouterLink>
         <form class="flex-1 flex items-center gap-2" @submit.prevent="submitSearch">
           <div class="relative flex-1">
-            <AppIcon icon="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[20px]" />
+            <AppIcon icon="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-[20px]" />
             <input
               v-model="inputValue"
               type="text"
               placeholder="Search tutorials…"
+              aria-label="Search tutorials"
               autofocus
-              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 text-sm transition-all"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 text-sm placeholder:text-gray-500 transition-all"
             />
           </div>
           <button
@@ -259,7 +260,7 @@ const DIFF_CLASSES: Record<string, string> = {
         <!-- Clear all -->
         <button
           v-if="hasActiveFilters"
-          class="ml-auto flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 transition-colors"
+          class="ml-auto flex items-center gap-1 text-xs text-b-subtle hover:text-gray-800 transition-colors"
           @click="clearAll"
         >
           <AppIcon icon="close" class="text-[14px]" />
@@ -268,7 +269,8 @@ const DIFF_CLASSES: Record<string, string> = {
       </div>
     </header>
 
-    <main class="max-w-4xl mx-auto px-6 py-10">
+    <div class="max-w-4xl mx-auto px-6 py-10">
+      <h1 class="sr-only">Search tutorials</h1>
 
       <!-- Active filters summary -->
       <div v-if="hasActiveFilters && !loading && !busy && !failed" class="mb-6 flex items-center gap-2 flex-wrap">
@@ -289,7 +291,7 @@ const DIFF_CLASSES: Record<string, string> = {
       <!-- Empty initial state -->
       <div v-if="!hasActiveFilters && !loading" class="text-center py-24">
         <AppIcon icon="manage_search" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-gray-400">Enter a search term or pick a filter above</p>
+        <p class="text-b-subtle">Enter a search term or pick a filter above</p>
       </div>
 
       <!-- Loading skeletons -->
@@ -307,7 +309,7 @@ const DIFF_CLASSES: Record<string, string> = {
         <AppIcon :icon="busy ? 'hourglass_top' : 'error_outline'" class="text-5xl text-gray-200 block mb-4" />
         <p class="text-gray-500 font-medium">{{ busy ? 'Search is busy' : 'The search didn’t work' }}</p>
         <p class="text-gray-500 text-sm mt-1">{{ busy ? 'Try again in a moment.' : 'Check your connection, then try again.' }}</p>
-        <button class="mt-4 text-blue-500 text-sm hover:underline" @click="doSearch">Try again</button>
+        <button class="mt-4 text-blue-700 text-sm hover:underline" @click="doSearch">Try again</button>
       </div>
 
       <!-- No results -->
@@ -315,7 +317,7 @@ const DIFF_CLASSES: Record<string, string> = {
         <AppIcon icon="search_off" class="text-5xl text-gray-200 block mb-4" />
         <p class="text-gray-500 font-medium">{{ totalCapped ? 'No more results listed' : emptyTrack ? `No tutorials in ${category} yet` : 'No tutorials found' }}</p>
         <p class="text-gray-500 text-sm mt-1">{{ totalCapped ? 'Only the first 1,000 matches are listed. Add words or filters to narrow the search.' : emptyTrack ? 'Pick another track above, or search for a topic.' : 'Try different keywords or remove some filters.' }}</p>
-        <button class="mt-4 text-blue-500 text-sm hover:underline" @click="clearAll">Clear all filters</button>
+        <button class="mt-4 text-blue-700 text-sm hover:underline" @click="clearAll">Clear all filters</button>
       </div>
 
       <!-- Results list -->
@@ -339,7 +341,7 @@ const DIFF_CLASSES: Record<string, string> = {
             <span
               v-for="tag in (r.tags ?? []).slice(0, 3)"
               :key="tag"
-              class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-500"
+              class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600"
             >#{{ tag }}</span>
           </div>
 
@@ -350,7 +352,7 @@ const DIFF_CLASSES: Record<string, string> = {
           <p class="text-sm text-gray-500 line-clamp-2">{{ r.description }}</p>
 
           <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
-            <span class="text-xs text-gray-400">{{ formatDate(r.published_at) }}</span>
+            <span class="text-xs text-b-subtle">{{ formatDate(r.published_at) }}</span>
             <span class="text-xs font-medium text-blue-600 flex items-center gap-1 group-hover:gap-2 transition-all">
               Read
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -375,11 +377,11 @@ const DIFF_CLASSES: Record<string, string> = {
           @click="changePage(page + 1)"
         >Next</button>
       </div>
-      <p v-if="totalCapped && totalPages > 1" class="text-center text-xs text-gray-400 mt-3">
+      <p v-if="totalCapped && totalPages > 1" class="text-center text-xs text-b-subtle mt-3">
         Only the first 1,000 matches are listed. Add words or filters to narrow the search.
       </p>
 
-    </main>
+    </div>
   </div>
 </template>
 
