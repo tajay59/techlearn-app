@@ -38,11 +38,11 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 0 | 0 | 0 |
 | Partly automated | 0 | 0 | 0 |
-| Not yet verified | 38 | 5 | 43 |
+| Not yet verified | 40 | 5 | 45 |
 | By hand | 0 | 0 | 0 |
-| Failing | 32 | 2 | 34 |
+| Failing | 30 | 2 | 32 |
 | No case | 29 | 43 | 72 |
-| Status in the PRD or TRD contradicted by a case | 13 | 0 | 13 |
+| Status in the PRD or TRD contradicted by a case | 11 | 0 | 11 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
 179 test cases; 0 of them have an automated test.
@@ -306,8 +306,8 @@ PRD [section 6.11](PRD.md#611-shop).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| SHOP-1 | The parts catalogue, with filters | Must | Live | Data Schema 5.15, D-11; APD 5.8, F-4 | `/shop`; `GET /shop/products`, `GET /shop/categories`, `GET /shop/warehouse` | P2-8 (FLOW-2); Data Schema D-11 not yet placed | [TC-SHOP-01](testing/cases/shop.md#tc-shop-01-browse-parts-with-prices-and-stock), [TC-SHOP-02](testing/cases/shop.md#tc-shop-02-filter-and-sort-the-catalogue), [TC-SHOP-03](testing/cases/shop.md#tc-shop-03-the-shop-takes-no-orders) | Failing: TC-SHOP-03 (FLOW-2) |
-| SHOP-2 | From a part to the tutorials that use it | Must | Live | Data Schema 5.15 | `/shop` (`tutorial_paths`) | P2-8 (FLOW-16); P3-4 | [TC-SHOP-04](testing/cases/shop.md#tc-shop-04-open-the-tutorials-that-use-a-part), [TC-SHOP-05](testing/cases/shop.md#tc-shop-05-from-a-tutorial-or-the-home-page-to-a-part) | Failing: TC-SHOP-05 (FLOW-16) |
+| SHOP-1 | The parts catalogue, with filters | Must | Live | Data Schema 5.15, D-11; APD 5.8, F-4 | `/shop`; `GET /shop/products`, `GET /shop/categories`, `GET /shop/warehouse` | P2-8 (FLOW-2); Data Schema D-11 not yet placed | [TC-SHOP-01](testing/cases/shop.md#tc-shop-01-browse-parts-with-prices-and-stock), [TC-SHOP-02](testing/cases/shop.md#tc-shop-02-filter-and-sort-the-catalogue), [TC-SHOP-03](testing/cases/shop.md#tc-shop-03-the-shop-takes-no-orders) | Not yet verified |
+| SHOP-2 | From a part to the tutorials that use it | Must | Live | Data Schema 5.15 | `/shop` (`tutorial_paths`) | P2-8 (FLOW-16); P3-4 | [TC-SHOP-04](testing/cases/shop.md#tc-shop-04-open-the-tutorials-that-use-a-part), [TC-SHOP-05](testing/cases/shop.md#tc-shop-05-from-a-tutorial-or-the-home-page-to-a-part) | Not yet verified |
 | SHOP-3 | A tutorial's parts list | Should | Planned | Data Schema 6.3 (`parts_list`) | — | P3-4 | — | No case |
 | SHOP-4 | Manage products; a stock overview | Must | Partial | Data Schema 5.15 | `/admin/products`; `POST /shop/products`, `PUT …/{product_id}`, `DELETE …/{product_id}` | Deploy PR #60 (P1-3: API-1, TAD RISK-39) | [TC-SHOP-06](testing/cases/shop.md#tc-shop-06-add-a-product), [TC-SHOP-07](testing/cases/shop.md#tc-shop-07-edit-and-remove-a-product), [TC-SHOP-08](testing/cases/shop.md#tc-shop-08-a-product-with-missing-or-wrong-details), [TC-SHOP-09](testing/cases/shop.md#tc-shop-09-see-the-stock-overview) | Not yet verified |
 | SHOP-5 | Part views and click-throughs | Should | Planned | Data Schema 5.17 | — | P4-1 | — | No case |
@@ -475,8 +475,6 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 | MED-2 | PRD: Live | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
 | LIVE-1 | PRD: Live | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | PRD: Live | Failing: TC-LIVE-05 (FLOW-6) |
-| SHOP-1 | PRD: Live | Failing: TC-SHOP-03 (FLOW-2) |
-| SHOP-2 | PRD: Live | Failing: TC-SHOP-05 (FLOW-16) |
 | ADM-1 | PRD: Live | Failing: TC-ADM-04 (DATA-7) |
 | ADM-2 | PRD: Live | Failing: TC-ADM-07 (DES-2) |
 | ADM-5 | PRD: Live | Failing: TC-ADM-12 (FLOW-20); TC-NTF-06 (NTF-5 partial, FLOW-20) |

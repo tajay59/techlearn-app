@@ -27,13 +27,15 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
 - The home page shows only real figures: the library's own counts replace the made-up plant readings, uptime and version, the parts and prices come from the shop, and "resume" appears only for someone who has started a tutorial. (DES-4, in part)
+- The shop is a catalogue that says nothing can be ordered yet. The cart with its two demo parts, and the Checkout that reported an order nobody received, are gone, as are the invented dispatch times, pricing terms and lab staff. Its figures are counted from the catalogue. (FLOW-2, F-4, DES-4)
+- The Theme page no longer shows an invented number of clients, and its OKLCH values are real. (DES-4, DES-15)
 - The interface fonts and Fira Code come from TechLearn itself. A tutorial's other fonts still come from Google, but only the ones it uses; before, every page asked for about 60 font families. Icon and maths styles no longer hold up the first paint. (DES-5, in part)
 - `PRODUCT.md` and `DESIGN.md` describe the product and its visual design.
 
 ### Fixed
 
 - Small grey, green and amber text on the home and Learn pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
-- When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials".
+- When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts.
 - On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
 - Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.
 - In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.

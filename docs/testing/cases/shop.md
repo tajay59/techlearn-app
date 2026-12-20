@@ -24,11 +24,11 @@ Cases for PRD section 6.11 (SHOP-1, SHOP-2 and SHOP-4). The seed has three produ
 
 ### TC-SHOP-03 The shop takes no orders
 
-*Proves* SHOP-1 (APD F-4) · *Run* auto, J-16 · *As* anonymous · *Today* fail (FLOW-2)
+*Proves* SHOP-1 (APD F-4) · *Run* auto, J-16 · *As* anonymous · *Today* pass since 2026-12-20
 
 1. Signed out, open `/shop` for the first time in a fresh browser.
 
-**Expected:** There is no cart, no checkout and no pre-filled demo items; nothing suggests an order can be placed (APD F-4: a catalogue until the store, PRD SHOP-6, is built). Today a cart starts with two demo parts, and Checkout empties it and says "Order submitted. Pickup at lab — 16:00 CET cutoff." although no order exists (FLOW-2).
+**Expected:** There is no cart, no checkout and no pre-filled demo items; nothing suggests an order can be placed (APD F-4: a catalogue until the store, PRD SHOP-6, is built).
 
 ## SHOP-2 From a part to its tutorials
 
@@ -42,11 +42,11 @@ Cases for PRD section 6.11 (SHOP-1, SHOP-2 and SHOP-4). The seed has three produ
 
 ### TC-SHOP-05 From a tutorial or the home page to a part
 
-*Proves* SHOP-2 · *Run* auto, J-16 · *As* anonymous · *Today* fail (FLOW-16)
+*Proves* SHOP-2 · *Run* auto, J-16 · *As* anonymous · *Today* pass since 2026-12-20
 
 1. On the home page, choose a hardware card.
 
-**Expected:** The shop opens showing that part. Today `/shop?sku=…` ignores the part and shows the whole catalogue (FLOW-16).
+**Expected:** The shop opens showing that part.
 
 ## SHOP-4 Manage products
 
