@@ -12,14 +12,24 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Upgrade
 
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
+- Check where the home page's banners lead, in the banner editor. A banner that names a tutorial nobody has published now opens "That tutorial isn't available" instead of an empty page. New sites' example banners open the Learn page.
+
+### Added
+
+- A "page not found" page, with ways to the tutorials, search and the home page. It also appears for a tutorial that doesn't exist or isn't published, which used to open the Learn page without a word. (FLOW-5, F-3)
+- A menu and a search button in the site header on phones and small tablets.
 
 ### Changed
 
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
+- The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
+- Selected items on the Learn page are navy.
 - `PRODUCT.md` and `DESIGN.md` describe the product and its visual design.
 
 ### Fixed
 
+- On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
+- Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.
 - In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.
 
 ## [0.3.0] - 2026-12-20

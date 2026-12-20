@@ -155,7 +155,7 @@ TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, wi
 
 Colour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.
 
-**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page and the shop. Selected items on the Learn page are still ink, and the admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
+**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. The admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
 
 **Key Characteristics:**
 - Full-width bands closed by thin lines, not floating sections
@@ -225,7 +225,7 @@ Each section is a full-width band holding content at most 1280px wide, with 28px
 
 A section opens with a mono label and a headline on one baseline, and often a mono "all →" link at the far right. Cards sit in four columns for tutorials and hardware, and three for tracks, with 10px to 16px between them.
 
-The home page steps down at 1024px, where card grids go to two columns and the hero to one, and at 640px, where cards go to one column. The design system's shared breakpoints are 600, 960, 1280, 1920 and 2560px. The site header has no phone layout yet: its content needs about 829px.
+The home page steps down at 1024px, where card grids go to two columns and the hero to one, and at 640px, where cards go to one column. The design system's shared breakpoints are 600, 960, 1280, 1920 and 2560px. Below 960px the site header folds its links into a menu, and the home page’s banner puts its picture above its text.
 
 ## Elevation & Depth
 
@@ -276,7 +276,7 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 ### Navigation
 - **Header:** a 48px white bar that stays at the top, closed by a hairline
 - **Links:** 13px in pencil; hover adds a pale grey background; the current page is semibold with no background
-- **Phone:** no phone layout exists yet
+- **Below 960px:** the logo, a search button and a menu button, each 44px. The menu opens under the header as a list of links, with the account buttons last; Escape closes it
 
 ### Reading Panel
 The signature component. A bordered panel with a white header strip holding a status dot and a mono topic, then a two-column grid of cells divided by hairlines. Each cell has a mono label, a large figure and a small mono unit, and a footer strip gives the topic details. Show real readings in it, never invented ones.

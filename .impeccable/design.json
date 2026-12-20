@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T15:10:39+00:00",
+  "generatedAt": "2026-12-20T15:54:31+00:00",
   "title": "Design System: TechLearn",
   "extensions": {
     "colorMeta": {
@@ -357,7 +357,7 @@
   ],
   "narrative": {
     "northStar": "The Engineering Notebook",
-    "overview": "TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, with the numbers where you expect them. Pages are built from full-width bands of white and cool off-white, each closed by a thin line. Headings are tight and plain. Anything that is data or metadata is set in mono, so a reader can tell a part number, a topic or a duration from prose at a glance.\n\nColour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.\n\n**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page and the shop. Selected items on the Learn page are still ink, and the admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.",
+    "overview": "TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, with the numbers where you expect them. Pages are built from full-width bands of white and cool off-white, each closed by a thin line. Headings are tight and plain. Anything that is data or metadata is set in mono, so a reader can tell a part number, a topic or a duration from prose at a glance.\n\nColour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.\n\n**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. The admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.",
     "keyCharacteristics": [
       "Full-width bands closed by thin lines, not floating sections",
       "One dark action colour, navy",

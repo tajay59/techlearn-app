@@ -3,13 +3,13 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { useShopStore } from '@/stores/shop'
 import SiteNav from '@/components/SiteNav.vue'
 import { CATEGORY_META, categoryLabel, type Product, type CategoryKey } from '@/types/shop'
 
-const router    = useRouter()
+const route     = useRoute()
 const shopStore = useShopStore()
 
 const CATEGORIES = CATEGORY_META
@@ -43,6 +43,26 @@ onMounted(async () => {
     await shopStore.fetchAll({ page: 1, page_size: 100 })
   }
 })
+
+// A link to one part (/shop?sku=TL-MCU-001) scrolls to it and marks it
+const linkedSku = ref<string | null>(null)
+
+watch([() => route.query.sku, () => shopStore.loaded], async ([sku, loaded]) => {
+  linkedSku.value = null
+  if (!loaded || typeof sku !== 'string' || !products.value.some(p => p.sku === sku)) return
+  resetFilters()
+  linkedSku.value = sku
+  await nextTick()
+  document.getElementById(`part-${sku}`)?.scrollIntoView({ block: 'center' })
+})
+
+function resetFilters() {
+  selectedCategory.value = 'all'
+  inStockOnly.value      = false
+  usedInTutorial.value   = false
+  hasBundleSavings.value = false
+  searchQuery.value      = ''
+}
 
 watch(cart, (val) => {
   try { localStorage.setItem('techlearn_shop_cart', JSON.stringify(val)) } catch { /* ignore */ }
@@ -155,10 +175,6 @@ function checkout() {
   setTimeout(() => { checkoutToast.value = false }, 4500)
 }
 
-function openTutorial(slug: string) {
-  router.push(`/tutorial/${slug}`)
-}
-
 function heroSrc(p: Product): string | null {
   const id = p.image_ids?.[0]
   return id ? `/media/${id}?variant=thumbnail` : null
@@ -189,7 +205,7 @@ function heroSrc(p: Product): string | null {
             <div><dt>In stock</dt><dd>{{ inStockCount }} / {{ skuTotal }}</dd></div>
             <div><dt>Categories</dt><dd>{{ shopStore.warehouse?.categories ?? 5 }}</dd></div>
             <div><dt>Same-day cutoff</dt><dd>{{ sameDayCutoff }}</dd></div>
-            <div><dt>Lab</dt><dd><a class="tl-shop-warehouse-link">{{ shopStore.warehouse?.lab_status ?? 'open' }} · {{ labEngineers }} engineers</a></dd></div>
+            <div><dt>Lab</dt><dd><span class="tl-shop-warehouse-link">{{ shopStore.warehouse?.lab_status ?? 'open' }} · {{ labEngineers }} engineers</span></dd></div>
           </dl>
         </aside>
       </div>
@@ -299,15 +315,16 @@ function heroSrc(p: Product): string | null {
 
           <div v-else-if="filteredProducts.length === 0" class="tl-shop-empty">
             <p>No products match your filters.</p>
-            <button class="tl-shop-empty-reset" @click="selectedCategory = 'all'; inStockOnly = false; usedInTutorial = false; hasBundleSavings = false; searchQuery = ''">Reset filters</button>
+            <button class="tl-shop-empty-reset" @click="resetFilters">Reset filters</button>
           </div>
 
           <div v-else class="tl-shop-grid">
             <article
               v-for="p in filteredProducts"
+              :id="`part-${p.sku}`"
               :key="p.sku"
               class="tl-shop-product"
-              :class="{ 'tl-shop-product--added': justAdded === p.sku }"
+              :class="{ 'tl-shop-product--added': justAdded === p.sku, 'tl-shop-product--linked': linkedSku === p.sku }"
             >
               <!-- Cover -->
               <div class="tl-shop-cover" :class="{ 'tl-shop-cover--has-img': heroSrc(p) }">
@@ -335,18 +352,17 @@ function heroSrc(p: Product): string | null {
                   <span v-for="tag in p.tags" :key="tag" class="tl-shop-tag">{{ tag }}</span>
                 </div>
 
-                <a
+                <RouterLink
                   v-if="p.tutorial_paths && p.tutorial_paths.length > 0"
                   class="tl-shop-tutorial-link"
-                  href="#"
-                  @click.prevent="openTutorial(p.tutorial_paths[0])"
+                  :to="`/tutorial/${p.tutorial_paths[0]}`"
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>
                   </svg>
-                  <span class="tl-shop-tutorial-path"><span class="tl-shop-tutorial-prefix">/learn/</span> {{ p.tutorial_paths[0] }}</span>
+                  <span class="tl-shop-tutorial-path"><span class="tl-shop-tutorial-prefix">/tutorial/</span> {{ p.tutorial_paths[0] }}</span>
                   <span v-if="p.tutorial_paths.length > 1" class="tl-shop-tutorial-plus">+{{ p.tutorial_paths.length - 1 }}</span>
-                </a>
+                </RouterLink>
               </div>
 
               <!-- Footer -->
@@ -902,6 +918,9 @@ function heroSrc(p: Product): string | null {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.5; }
 }
+
+/* The part a link pointed at */
+.tl-shop-product--linked { border-color: var(--brand-primary); box-shadow: 0 0 0 1px var(--brand-primary); }
 
 /* Cover */
 .tl-shop-cover {

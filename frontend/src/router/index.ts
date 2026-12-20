@@ -5,7 +5,11 @@ import type { Role } from '@/types/user'
 
 const router = createRouter({
   history: createWebHistory(),
-  routes,
+  routes: [
+    ...routes,
+    // Tutorials were once linked as /learn/<slug>, and stored banners still are
+    { path: '/learn/:slug', redirect: to => to.path.replace('/learn/', '/tutorial/') },
+  ],
 })
 
 router.beforeEach(async (to, _from, next) => {

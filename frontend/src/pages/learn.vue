@@ -6,7 +6,7 @@
 
     <!-- ══ FEATURED TUTORIAL BANNER ═════════════════════════════════════════════ -->
     <section v-if="featured" class="border-b border-b-border bg-b-card" @mouseenter="featPaused = true" @mouseleave="featPaused = false">
-      <div class="max-w-content mx-auto px-7 pt-5 pb-5">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
           <span class="kicker">
@@ -83,7 +83,7 @@
                 v-for="(t, i) in queueItems"
                 :key="t.id"
                 class="flex items-center gap-2.5 px-3 py-2 rounded-brand border text-left transition-colors w-full"
-                :class="i === featIndex ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card border-b-border text-b-muted hover:border-b-border2 hover:text-b-ink'"
+                :class="i === featIndex ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card border-b-border text-b-muted hover:border-b-border2 hover:text-b-ink'"
                 @click="goFeat(i)"
               >
                 <span class="font-mono text-[9.5px] w-3 shrink-0" :class="i === featIndex ? 'text-white/60' : 'text-b-faint'">
@@ -111,7 +111,7 @@
     </section>
 
     <!-- ══ MAIN LAYOUT: sidebar + content ═══════════════════════════════════════ -->
-    <div class="max-w-content mx-auto px-7 py-8 grid learn-layout-grid gap-8">
+    <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-8 grid learn-layout-grid gap-8">
 
       <!-- ── LEFT SIDEBAR ─────────────────────────────────────────────────────── -->
       <aside class="flex flex-col gap-1.5">
@@ -119,7 +119,7 @@
 
         <button
           class="flex items-center gap-2 px-3 py-2 rounded-brand border text-left text-[12.5px] font-medium transition-colors w-full"
-          :class="trackFilter === null ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+          :class="trackFilter === null ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
           @click="setTrack(null)"
         >
           <span class="flex-1">all tutorials</span>
@@ -133,7 +133,7 @@
           v-for="cat in categories"
           :key="cat"
           class="flex items-center gap-2 px-3 py-2 rounded-brand border text-left text-[12.5px] font-medium transition-colors w-full group"
-          :class="trackFilter === cat ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+          :class="trackFilter === cat ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
           @click="setTrack(cat)"
         >
           <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ background: categoryColor(cat) }" />
@@ -223,7 +223,7 @@
         </div>
 
         <!-- pagination -->
-        <div v-if="totalPages > 1" class="flex items-center gap-1">
+        <div v-if="totalPages > 1" class="flex flex-wrap items-center gap-1">
           <button
             class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             :disabled="page === 1"
@@ -235,7 +235,7 @@
             <button
               v-else
               class="w-8 py-1.5 rounded-lg border text-[12px] font-medium transition-colors"
-              :class="p === page ? 'bg-b-ink text-white border-b-ink' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
+              :class="p === page ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
               @click="changePage(p as number)">
               {{ String(p).padStart(2,'0') }}
             </button>
@@ -253,92 +253,7 @@
       </main>
     </div>
 
-    <!-- ══ FOOTER ════════════════════════════════════════════════════════════════ -->
-    <footer class="bg-b-card border-t border-b-border">
-      <div class="max-w-content mx-auto px-7 pt-9 pb-0 grid learn-footer-grid gap-8">
-
-        <div>
-          <div class="flex items-center gap-2 mb-3">
-            <svg width="20" height="20" viewBox="0 0 22 22">
-              <rect x="1" y="1" width="20" height="20" rx="4" :style="{ fill: 'var(--brand-primary)' }" />
-              <path d="M6 11 L10 15 L16 7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="display font-semibold text-[15px] text-b-ink">techlearn</span>
-          </div>
-          <p class="text-[12px] text-b-muted leading-relaxed mb-4 max-w-55">
-            Internal engineering library. Self-hosted, single-org, built for our team — no SaaS, no telemetry.
-          </p>
-          <div class="inline-flex items-center gap-2 px-3 py-2 rounded-brand border border-b-border bg-b-surface">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-            <span class="font-mono text-[10.5px] font-bold" style="color: #1e9a4a;">STATUS · operational</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">LEARN</p>
-          <div class="flex flex-col gap-2.5">
-            <RouterLink to="/learn" class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Tutorials</RouterLink>
-            <RouterLink to="/learn" class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Tracks</RouterLink>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Quizzes</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Authors</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Changelog</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">AUTHORING</p>
-          <div class="flex flex-col gap-2.5">
-            <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role ?? '')"
-              to="/builder/new" class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Builder</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Builder</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Block reference</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Style guide</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Submit</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Workflow</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">PLATFORM</p>
-          <div class="flex flex-col gap-2.5">
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Status page</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">API reference</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/mqtt"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">MQTT bridges</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">MQTT bridges</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/assets"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Assets</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Assets</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/theme"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Theme</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Theme</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">HELP</p>
-          <div class="flex flex-col gap-2.5">
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Shortcuts</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Report bug</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Contact admin</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Contact admin</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="border-t border-b-border bg-b-surface mt-8">
-        <div class="max-w-content mx-auto px-7 h-10 flex items-center justify-between font-mono text-[10.5px] text-b-faint">
-          <span>© {{ currentYear }} techlearn · self-hosted · single-org</span>
-          <div class="flex items-center gap-3">
-            <span class="hover:text-b-ink cursor-default transition-colors">privacy</span>
-            <span class="hover:text-b-ink cursor-default transition-colors">terms</span>
-            <span class="hover:text-b-ink cursor-default transition-colors">a11y</span>
-            <span class="px-1.5 py-0.5 border border-b-border rounded text-[9.5px] font-semibold tracking-wider">EN</span>
-          </div>
-        </div>
-      </div>
-    </footer>
+    <SiteFooter />
 
   </div>
 </template>
@@ -347,12 +262,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 
-const auth = useAuthStore()
 
 // ── State ──────────────────────────────────────────────────────────────────────
 
@@ -365,7 +279,6 @@ const error             = ref<string | null>(null)
 const trackFilter       = ref<string | null>(null)
 const page              = ref(1)
 const perPage           = 6
-const currentYear       = new Date().getFullYear()
 
 // ── Featured carousel ─────────────────────────────────────────────────────────
 
@@ -508,8 +421,7 @@ onUnmounted(() => {
 <style scoped>
 /* Grid layouts */
 .learn-feat-grid   { grid-template-columns: 1fr 340px; }
-.learn-layout-grid { grid-template-columns: 200px 1fr; }
-.learn-footer-grid { grid-template-columns: 1.6fr repeat(4, 1fr); }
+.learn-layout-grid { grid-template-columns: 200px minmax(0, 1fr); }
 
 /* Animations */
 .banner-fade { animation: bf .45s ease both; }
@@ -525,12 +437,10 @@ onUnmounted(() => {
 
 @media (max-width: 1024px) {
   .learn-feat-grid   { grid-template-columns: 1fr; }
-  .learn-layout-grid { grid-template-columns: 1fr; }
-  .learn-footer-grid { grid-template-columns: repeat(2, 1fr); }
+  .learn-layout-grid { grid-template-columns: minmax(0, 1fr); }
   .grid.grid-cols-3  { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
-  .learn-footer-grid { grid-template-columns: 1fr; }
   .grid.grid-cols-3  { grid-template-columns: 1fr; }
 }
 </style>
