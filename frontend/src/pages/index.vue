@@ -6,19 +6,19 @@
 
     <!-- ══ BANNER ═══════════════════════════════════════════════════════════════ -->
     <section class="border-b border-b-border bg-b-card" @mouseenter="bannerPaused = true" @mouseleave="bannerPaused = false">
-      <div class="max-w-content mx-auto px-7 pt-5 pb-5">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
           <span class="kicker"> <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" /> FEATURED · advertisements </span>
           <span class="flex-1 h-px bg-b-border" />
           <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }} · auto 6.5s
+            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }}<span class="max-sm:hidden"> · auto 6.5s</span>
           </span>
         </div>
 
-        <article :key="bannerIndex" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid min-h-[440px] banner-fade" style="grid-template-columns: 1fr minmax(0, 460px);" >
+        <article :key="bannerIndex" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid grid-cols-1 md:grid-cols-[1fr_minmax(0,460px)] md:min-h-[440px] banner-fade">
           <!-- Media LEFT -->
-          <div class="border-r border-b-border relative overflow-hidden">
+          <div class="aspect-[16/9] md:aspect-auto border-b md:border-b-0 md:border-r border-b-border relative overflow-hidden">
             <template v-if="bannerSlides[bannerIndex]?.media_url">
               <img
                 v-if="bannerSlides[bannerIndex].media_type === 'image'"
@@ -46,7 +46,7 @@
           </div>
 
           <!-- Text RIGHT -->
-          <div class="px-8 py-8 flex flex-col">
+          <div class="p-5 md:p-8 flex flex-col min-h-[300px] md:min-h-0">
             <span class="kicker">
               <span class="inline-block w-[5px] h-[5px] rounded-full"
                     :style="{ background: bannerSlides[bannerIndex]?.accentDot }" />
@@ -61,7 +61,7 @@
             <div class="mt-4 flex items-center gap-2.5 flex-wrap">
               <span class="font-mono text-[11px] text-b-muted px-2 py-1 rounded bg-b-card border border-b-border">
                 {{ bannerSlides[bannerIndex]?.kind === 'tutorial'
-                    ? '/learn/' + bannerSlides[bannerIndex]?.tag
+                    ? bannerSlides[bannerIndex]?.href.replace(/^\/learn\/(?=.)/, '/tutorial/')
                     : 'SKU · ' + bannerSlides[bannerIndex]?.tag }}
               </span>
               <span class="font-mono text-[11px] text-b-muted">{{ bannerSlides[bannerIndex]?.meta }}</span>
@@ -78,13 +78,13 @@
         </article>
 
         <!-- Controls -->
-        <div class="mt-3.5 grid items-center gap-3" style="grid-template-columns: auto 1fr auto;">
+        <div class="mt-3.5 grid items-center gap-3 grid-cols-[auto_1fr] md:grid-cols-[auto_1fr_auto]">
           <div class="flex gap-1">
-            <button class="w-7 h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
+            <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     aria-label="Previous slide" @click="bannerPrev">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="rotate-180"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
-            <button class="w-7 h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
+            <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     aria-label="Next slide" @click="bannerNext">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
@@ -93,7 +93,7 @@
           <div class="flex gap-1.5 overflow-hidden">
             <button
               v-for="(s, i) in bannerSlides" :key="s.id"
-              class="flex-1 px-2.5 py-1.5 text-left flex flex-col gap-0.5 min-w-0 relative border-l-2 transition-colors"
+              class="flex-1 min-h-11 md:min-h-0 px-1.5 md:px-2.5 py-1.5 text-center md:text-left flex flex-col justify-center gap-0.5 min-w-0 relative border-l-2 transition-colors"
               :class="i === bannerIndex ? 'bg-b-sky' : 'bg-transparent hover:bg-b-surface'"
               :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: 'var(--b-border)' }"
               :aria-label="`Go to slide ${i + 1}`"
@@ -102,9 +102,9 @@
               <span class="font-mono text-[9px] tracking-wider font-semibold"
                     :class="i === bannerIndex ? '' : 'text-b-faint'"
                     :style="i === bannerIndex ? { color: 'var(--brand-primary)' } : {}">
-                {{ String(i + 1).padStart(2, '0') }} · {{ s.kind.toUpperCase() }}
+                {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind.toUpperCase() }}</span>
               </span>
-              <span class="font-sans text-[11px] truncate"
+              <span class="max-md:hidden font-sans text-[11px] truncate"
                     :class="i === bannerIndex ? 'text-b-ink font-semibold' : 'text-b-ink2 font-medium'">
                 {{ s.tag }}
               </span>
@@ -113,7 +113,7 @@
             </button>
           </div>
 
-          <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
+          <span class="max-md:hidden font-mono text-[10.5px] text-b-muted tracking-wider">
             {{ bannerSlides[bannerIndex]?.kind === 'tutorial' ? 'TUTORIAL' : 'PRODUCT' }}
           </span>
         </div>
@@ -122,8 +122,7 @@
 
     <!-- ══ HERO ══════════════════════════════════════════════════════════════════ -->
     <section class="bg-b-card border-b border-b-border">
-      <div class="max-w-content mx-auto px-7 pt-16 pb-12 grid items-center gap-12"
-           style="grid-template-columns: 1.4fr 380px;">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 md:pt-16 pb-12 grid grid-cols-1 min-[1025px]:grid-cols-[1.4fr_380px] items-center gap-12">
 
         <div>
           <span class="kicker">
@@ -220,11 +219,11 @@
 
     <!-- ══ STATS BAR ═════════════════════════════════════════════════════════════ -->
     <div class="bg-b-card border-b border-b-border">
-      <div class="max-w-content mx-auto grid grid-cols-5">
+      <div class="max-w-content mx-auto grid grid-cols-2 min-[1025px]:grid-cols-5">
         <div
           v-for="(cell, i) in statsCells" :key="cell.eye"
-          class="py-[18px] px-5"
-          :class="i < 4 ? 'border-r border-b-border' : ''"
+          class="py-[18px] px-4 sm:px-5 border-b-border min-[1025px]:border-b-0"
+          :class="i < 4 ? 'border-r border-b max-[1024px]:even:border-r-0' : 'col-span-2 min-[1025px]:col-span-1'"
         >
           <p class="kicker mb-1.5">{{ cell.eye }}</p>
           <p class="display text-[26px] font-semibold leading-none text-b-ink">{{ cell.val }}</p>
@@ -234,13 +233,13 @@
     </div>
 
     <!-- ══ FRESH FROM THE TEAM ═══════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-7 pt-10 pb-4">
-      <div class="flex items-baseline justify-between mb-5">
-        <div class="flex items-baseline gap-4">
+    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+      <div class="flex items-baseline justify-between gap-4 mb-5">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span class="kicker">just published</span>
           <h2 class="display text-[28px] font-semibold text-b-ink">Fresh from the team</h2>
         </div>
-        <RouterLink to="/search" class="font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">
+        <RouterLink to="/search" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">
           all {{ total || allTutorials.length }} →
         </RouterLink>
       </div>
@@ -281,7 +280,7 @@
     </section>
 
     <!-- ══ TRACKS GRID ═══════════════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-7 pt-10 pb-4">
+    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
       <div class="flex items-baseline gap-4 mb-5">
         <span class="kicker">tracks · {{ tracks.length }}</span>
         <h2 class="display text-[28px] font-semibold text-b-ink">Pick a path</h2>
@@ -314,16 +313,16 @@
 
     <!-- ══ HARDWARE STRIP ════════════════════════════════════════════════════════ -->
     <section class="bg-b-card border-t border-b border-b-border mt-8">
-      <div class="max-w-content mx-auto px-7 py-8">
-        <div class="flex items-baseline justify-between mb-5">
-          <div class="flex items-baseline gap-4">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-8">
+        <div class="flex items-baseline justify-between gap-4 mb-5">
+          <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <span class="kicker">
               <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" />
               shop · pairs with tutorials
             </span>
             <h2 class="display text-[24px] font-semibold text-b-ink">Hardware on the shelf, at cost.</h2>
           </div>
-          <RouterLink to="/shop" class="font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">open shop →</RouterLink>
+          <RouterLink to="/shop" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">open shop →</RouterLink>
         </div>
 
         <div class="grid grid-cols-4 gap-2.5">
@@ -353,13 +352,13 @@
     </section>
 
     <!-- ══ STAFF PICKS ═══════════════════════════════════════════════════════════ -->
-    <section v-if="staffPicks.length > 0" class="max-w-content mx-auto px-7 pt-10 pb-4">
-      <div class="flex items-baseline justify-between mb-5">
-        <div class="flex items-baseline gap-4">
+    <section v-if="staffPicks.length > 0" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+      <div class="flex items-baseline justify-between gap-4 mb-5">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span class="kicker">staff picks</span>
           <h2 class="display text-[28px] font-semibold text-b-ink">Editor favourites</h2>
         </div>
-        <RouterLink to="/learn" class="font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">view all →</RouterLink>
+        <RouterLink to="/learn" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">view all →</RouterLink>
       </div>
       <div class="grid grid-cols-4 gap-3">
         <RouterLink
@@ -386,7 +385,7 @@
     </section>
 
     <!-- ══ CONTRIBUTE ════════════════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-7 py-12 grid items-center gap-10" style="grid-template-columns: 1fr 320px;">
+    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-12 grid grid-cols-1 md:grid-cols-[1fr_320px] items-center gap-6 md:gap-10">
       <div>
         <span class="kicker mb-2 block">contribute</span>
         <h2 class="display text-[28px] font-semibold leading-snug text-b-ink max-w-[540px]">
@@ -404,15 +403,14 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {{ auth.role && ['author','editor','admin'].includes(auth.role ?? '') ? 'Start a tutorial' : 'Sign in to contribute' }}
         </RouterLink>
-        <a href="#" class="font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">authoring guide →</a>
       </div>
     </section>
 
     <!-- ══ BROWSE THE LIBRARY ════════════════════════════════════════════════════ -->
     <section class="border-t border-b-border bg-b-surface py-9">
-      <div class="max-w-content mx-auto px-7">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7">
 
-        <div class="flex items-baseline justify-between mb-5">
+        <div class="flex items-baseline justify-between gap-4 mb-5">
           <h2 class="display text-[28px] font-semibold text-b-ink">Browse the library</h2>
           <span class="font-mono text-[11px] text-b-faint">
             {{ allTutorials.length }} tutorial{{ allTutorials.length === 1 ? '' : 's' }}
@@ -420,7 +418,7 @@
           </span>
         </div>
 
-        <div class="flex items-center justify-between mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div class="flex items-center gap-1.5 flex-wrap">
             <button
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-colors"
@@ -518,97 +516,7 @@
       </div>
     </section>
 
-    <!-- ══ FOOTER ════════════════════════════════════════════════════════════════ -->
-    <footer class="bg-b-card border-t border-b-border">
-      <div class="max-w-content mx-auto px-7 pt-9 pb-0 grid gap-8"
-           style="grid-template-columns: 1.6fr repeat(4, 1fr);">
-
-        <div>
-          <div class="flex items-center gap-2 mb-3">
-            <svg width="20" height="20" viewBox="0 0 22 22">
-              <rect x="1" y="1" width="20" height="20" rx="4" :style="{ fill: 'var(--brand-primary)' }" />
-              <path d="M6 11 L10 15 L16 7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="display font-semibold text-[15px] text-b-ink">techlearn</span>
-            <span class="font-mono text-[10px] text-b-faint ml-0.5">v3.2.0</span>
-          </div>
-          <p class="text-[12px] text-b-muted leading-relaxed mb-4 max-w-[220px]">
-            Internal engineering library. Self-hosted, single-org, built for our team — no SaaS, no telemetry.
-          </p>
-          <div class="inline-flex items-center gap-2 px-3 py-2 rounded-brand border border-b-border bg-b-surface">
-            <span class="w-[6px] h-[6px] rounded-full bg-emerald-500 shrink-0" />
-            <span class="font-mono text-[10.5px] font-bold" style="color: #1e9a4a;">STATUS · operational</span>
-            <span class="font-mono text-[10px] text-b-faint">uptime 99.98%</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">LEARN</p>
-          <div class="flex flex-col gap-2.5">
-            <RouterLink to="/learn"  class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Tutorials</RouterLink>
-            <RouterLink to="/learn"  class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Tracks</RouterLink>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Quizzes</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Authors</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Changelog</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">AUTHORING</p>
-          <div class="flex flex-col gap-2.5">
-            <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role ?? '')"
-              to="/builder/new" class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Builder</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Builder</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Block reference</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Style guide</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Submit</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Workflow</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">PLATFORM</p>
-          <div class="flex flex-col gap-2.5">
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Status page</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">API reference</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/mqtt"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">MQTT bridges</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">MQTT bridges</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/assets"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Assets</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Assets</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin/theme"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Theme</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Theme</span>
-          </div>
-        </div>
-
-        <div>
-          <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-4">HELP</p>
-          <div class="flex flex-col gap-2.5">
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Shortcuts</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Report bug</span>
-            <RouterLink v-if="auth.role === 'admin'" to="/admin"
-              class="text-[12px] text-b-ink2 hover:text-b-ink transition-colors no-underline before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Contact admin</RouterLink>
-            <span v-else class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Contact admin</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Privacy</span>
-            <span class="text-[12px] text-b-faint cursor-default before:content-['›'] before:text-b-faint before:mr-1.5 before:font-mono">Terms</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="border-t border-b-border bg-b-surface mt-8">
-        <div class="max-w-content mx-auto px-7 h-10 flex items-center justify-between font-mono text-[10.5px] text-b-faint">
-          <span>© 2025 techlearn · self-hosted · single-org · build a3f7c12 · last sync 4m</span>
-          <div class="flex items-center gap-3">
-            <span class="hover:text-b-ink cursor-default transition-colors">privacy</span>
-            <span class="hover:text-b-ink cursor-default transition-colors">terms</span>
-            <span class="hover:text-b-ink cursor-default transition-colors">a11y</span>
-            <span class="px-1.5 py-0.5 border border-b-border rounded text-[9.5px] font-semibold tracking-wider">EN</span>
-          </div>
-        </div>
-      </div>
-    </footer>
+    <SiteFooter />
 
   </div>
 </template>
@@ -621,6 +529,7 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import type { Tutorial, Track, ResumeProgress } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 
 const auth   = useAuthStore()
 
@@ -896,14 +805,10 @@ onUnmounted(() => {
 .animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
 
 @media (max-width: 1024px) {
-  .grid[style*="1.4fr"] { grid-template-columns: 1fr !important; }
-  .grid[style*="1.6fr"] { grid-template-columns: repeat(2, 1fr) !important; }
   .grid.grid-cols-4 { grid-template-columns: repeat(2, 1fr) !important; }
   .grid.grid-cols-3 { grid-template-columns: repeat(2, 1fr) !important; }
-  .grid.grid-cols-5 { grid-template-columns: repeat(2, 1fr) !important; }
 }
 @media (max-width: 640px) {
-  article[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
   .grid.grid-cols-4,
   .grid.grid-cols-3 { grid-template-columns: 1fr !important; }
   h1.display { font-size: 36px !important; }

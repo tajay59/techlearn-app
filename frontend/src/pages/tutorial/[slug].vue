@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
+import PageNotFound from '@/components/PageNotFound.vue'
 
 const route  = useRoute('/tutorial/[slug]')
-const router = useRouter()
 const auth   = useAuthStore()
 
 const tutorial  = ref<Tutorial | null>(null)
 const pageTree  = ref<PageTree | null>(null)
 const loading   = ref(true)
+const notFound  = ref(false)
 const readPct   = ref(0)
 const lastBlockId = ref<string | null>(null)
 
@@ -48,7 +49,7 @@ onMounted(async () => {
     pageTree.value  = treeRes.data
     fetchOk = true
   } catch (err: any) {
-    if (err.response?.status === 404) router.push('/learn')
+    if (err.response?.status === 404) notFound.value = true
     else showToast('Could not load tutorial')
   } finally {
     loading.value = false
@@ -209,7 +210,8 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 </script>
 
 <template>
-  <div class="min-h-screen bg-white">
+  <PageNotFound v-if="notFound" tutorial :path="route.path" />
+  <div v-else class="min-h-screen bg-white">
 
     <!-- ── Toast ─────────────────────────────────────────────────────────────── -->
     <Transition name="fade">
@@ -404,7 +406,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
     <!-- ── 404 state ──────────────────────────────────────────────────────────── -->
     <div v-else-if="!loading" class="max-w-4xl mx-auto px-6 py-24 text-center">
       <AppIcon icon="menu_book" class="text-5xl text-gray-200 block mb-4" aria-hidden="true" />
-      <p class="text-gray-500">Tutorial not found.</p>
+      <p class="text-gray-500">This tutorial couldn’t be loaded. Check your connection and reload the page.</p>
       <RouterLink to="/learn" class="mt-4 inline-block text-blue-500 text-sm hover:underline">Browse tutorials</RouterLink>
     </div>
 

@@ -112,7 +112,7 @@ flowchart LR
   atut --> builder & review & tut
 ```
 
-There is no page for an unknown address (FLOW-5).
+An unknown address shows the "Page not found" page (F-3).
 
 ## 4. Navigation
 
@@ -218,7 +218,7 @@ flowchart TD
   entry(["Home, Learn, Search, the shop, or a shared link"]) --> search["/search: words, category, difficulty, tags"]
   search -->|"result"| tut["/tutorial/:slug"]
   entry --> tut
-  tut -->|"not published or no such tutorial"| learn["/learn, without a message (FLOW-5)"]
+  tut -->|"not published or no such tutorial"| learn["Page not found (F-3)"]
   tut --> read["Reading: progress bar; place and percentage kept on this device"]
   read --> quiz["Quiz block: the reader picks answers"]
   quiz -->|"Log in to participate"| login["/login?redirect=/tutorial/:slug"]
@@ -393,7 +393,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 
 #### 6.2 Learn `/learn`
 - **Who:** everyone. **Header:** site header.
-- **From:** header; tutorial pages; after accepting an invitation as a learner; a missing tutorial (FLOW-5).
+- **From:** header; tutorial pages; after accepting an invitation as a learner; the "Page not found" page.
 - **Actions:** featured tutorial and list → the tutorial; paging.
 - **States:** loading; empty; "Failed to load tutorials. Please try again."
 
@@ -412,7 +412,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
 - **Actions:** read; quizzes and polls (signed in; otherwise "Log in to participate" → Log in and back); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
-- **States:** loading; not found → Learn without a message (FLOW-5; F-3); other errors → toast "Could not load tutorial" over an empty page; "Resuming at n%"; "complete".
+- **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
 #### 6.6 Log in `/login`
 - **Who:** everyone; no header. **From:** header, any guarded page (with `redirect`), quizzes, end of password reset, the invitation page.
@@ -480,7 +480,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 | **Session ended** | Signed out silently; the page stays; waiting requests never finish (FLOW-14) | Default C-6: say "Your session has ended", and offer Log in with a redirect back |
 | **Locked by someone else** | Builder only: the locked screen (6.13). The Dashboard and tutorial pages don't say a tutorial is being edited | |
 | **Wrong role** | Sent to Home without a word (section 8) | F-3: a "You don't have access" page that says which role is needed |
-| **Not found** | Unknown address: an empty page. Missing tutorial: Learn without a word | F-3: a "Page not found" page with search, Learn and Home |
+| **Not found** | Unknown address or missing tutorial: a "Page not found" page with search, Learn and Home (F-3) | As now |
 | **Notifications** | Created and pushed, but not shown (FLOW-1) | F-1: the bell |
 
 ## 8. Guards
@@ -516,7 +516,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-2 | High | Decided (F-4) | The shop's Checkout empties the cart and says "Order submitted. Pickup at lab — 16:00 CET cutoff.", but sends nothing. The cart starts with two demo parts | Readers on the live site believe they ordered parts | Remove the cart and Checkout |
 | FLOW-3 | High | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | "New tutorial" on Home, Learn and Admin › Tutorials opens `/builder/new`. Creating there changes the address to `/builder/:id`, but the page is reused without loading the tutorial or taking the lock | The author builds on an empty page; nothing is kept in the browser, and Save says "Saved" while saving nothing. The work is lost on leaving | Load the tutorial when the address changes (or open the builder fresh), as the Dashboard's dialog does |
 | FLOW-4 | Medium | Decided (F-2) | Menus show pages the role can't open, and hide pages it can: Admin for editors, Dashboard for learners, 8 sidebar items for editors; no link to Profile or, for editors, to their admin pages | People are sent to Home without a word; learners can't find their progress | Role-aware header and sidebar (4.2) |
-| FLOW-5 | Medium | Decided (F-3) | No page for an unknown address; a missing tutorial sends the reader to Learn, and a page the role can't open to Home, without a message | Broken links look like a broken site | "Page not found" and "You don't have access" pages |
+| FLOW-5 | Medium | Partly built (F-3): "Page not found" since 2026-12-20 | A page the role can't open sends the reader to Home without a message | Broken links look like a broken site | "Page not found" and "You don't have access" pages |
 | FLOW-6 | Medium | Decided (F-8) | The MQTT admin page never shows a broker's ID, and the block settings ask for it | Authors can't connect a live block without help from the browser's developer tools | A broker picker in the block settings |
 | FLOW-7 | Medium | Decided (F-5) | Request changes takes no reason and sends no notification | The author finds the tutorial back in draft with no idea why | Required reason, notification, banner in the builder |
 | FLOW-8 | Medium | Decided (F-6) | Submit for review submits the last saved version; changes made since aren't saved or mentioned | The reviewer sees an older version than the author thinks | Save, then submit, in one step |
