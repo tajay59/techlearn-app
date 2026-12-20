@@ -62,7 +62,7 @@ async function handleLogout() {
               <span class="text-sm font-bold text-gray-900 leading-none">techlearn</span>
             </template>
             <template #subtitle>
-              <span class="text-[10px] text-gray-400 tracking-wider">ADMIN · v3.2.0</span>
+              <span class="text-[10px] text-gray-400 tracking-wider">ADMIN</span>
             </template>
           </VListItem>
         </VList>

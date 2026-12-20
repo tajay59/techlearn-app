@@ -7,6 +7,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useThemeStore } from '@/stores/theme'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import api from '@/composables/useApi'
+import { loadAllFonts } from '@/utils/tutorialFonts'
 import type { ThemeConfig } from '@/types/theme'
 import { FONT_OPTIONS } from '@/composables/useBlockPanel'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
@@ -184,6 +185,7 @@ function showToast(msg: string, type: 'ok' | 'err') {
 }
 
 onMounted(async () => {
+  loadAllFonts()
   pairingStore.fetchPairs()
   try {
     const [settingsRes, bannersRes] = await Promise.all([

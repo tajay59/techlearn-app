@@ -5,17 +5,17 @@
     <SiteNav />
 
     <!-- ══ FEATURED TUTORIAL BANNER ═════════════════════════════════════════════ -->
-    <section v-if="featured" class="border-b border-b-border bg-b-card" @mouseenter="featPaused = true" @mouseleave="featPaused = false">
+    <section v-if="featured" class="border-b border-b-border bg-b-card" aria-roledescription="carousel" aria-label="Featured" v-on="featHold">
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
           <span class="kicker">
             <span class="inline-block w-[5px] h-[5px] rounded-full mr-1.5" :style="{ background: 'var(--brand-primary)' }" />
-            FEATURED · this week
+            featured
           </span>
           <span class="flex-1 h-px bg-b-border" />
           <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ String(featIndex + 1).padStart(2, '0') }}/{{ String(featuredTutorials.length).padStart(2, '0') }} · auto 5.5s
+            {{ String(featIndex + 1).padStart(2, '0') }}/{{ String(featuredTutorials.length).padStart(2, '0') }} · {{ featPaused ? 'paused' : 'auto 5.5s' }}
           </span>
         </div>
 
@@ -24,18 +24,18 @@
           <!-- LEFT: featured tutorial details -->
           <article class="flex flex-col">
             <div class="flex items-center gap-2 mb-3">
-              <code class="font-mono text-[10px] font-semibold text-b-faint tracking-wider">
+              <code class="font-mono text-[10px] font-semibold text-b-subtle tracking-wider">
                 TUT-{{ String(featIndex + 1).padStart(3, '0') }}
               </code>
               <span class="h-px flex-1 bg-b-border" />
               <span v-if="featured.category"
                 class="text-[10.5px] font-bold px-2 py-0.5 rounded"
-                :style="{ color: categoryColor(featured.category), background: categoryColor(featured.category) + '18' }">
+                :style="{ color: readable(categoryColor(featured.category)), background: categoryColor(featured.category) + '18' }">
                 {{ featured.category }}
               </span>
               <span v-if="difficultyLabel(featured)"
                 class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                :style="{ color: difficultyColor(featured), borderColor: difficultyColor(featured) + '40' }">
+                :style="{ color: difficultyText(difficultyLabel(featured)) }">
                 {{ difficultyLabel(featured) }}
               </span>
             </div>
@@ -52,10 +52,10 @@
                 :style="{ background: 'var(--brand-primary)' }">
                 Open tutorial →
               </RouterLink>
-              <span class="font-mono text-[11px] text-b-faint">/tutorial/{{ featured.slug }}</span>
+              <span class="font-mono text-[11px] text-b-subtle">/tutorial/{{ featured.slug }}</span>
             </div>
 
-            <div class="flex items-center gap-3 mt-auto pt-3 border-t border-b-border font-mono text-[11px] text-b-faint">
+            <div class="flex items-center gap-3 mt-auto pt-3 border-t border-b-border font-mono text-[11px] text-b-subtle">
               <span>{{ featured.author_name ?? 'author' }}</span>
               <span class="text-b-border">·</span>
               <span v-if="fmtMins(featured)">{{ fmtMins(featured) }}</span>
@@ -71,14 +71,14 @@
               <div class="absolute inset-0"
                    :style="{ background: `linear-gradient(135deg, ${categoryColor(featured.category)}22, ${categoryColor(featured.category)}44)` }" />
               <span class="display text-[52px] font-extrabold uppercase leading-none relative"
-                    :style="{ color: categoryColor(featured.category) + 'cc' }">
+                    :style="{ color: readable(categoryColor(featured.category)) }">
                 {{ (featured.category || 'TL').slice(0, 4) }}
               </span>
             </div>
 
             <!-- queue -->
             <div class="flex flex-col gap-1">
-              <p class="font-mono text-[9.5px] text-b-faint tracking-wider mb-1">queue · click to jump</p>
+              <p class="font-mono text-[9.5px] text-b-subtle tracking-wider mb-1">queue · click to jump</p>
               <button
                 v-for="(t, i) in queueItems"
                 :key="t.id"
@@ -86,11 +86,11 @@
                 :class="i === featIndex ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card border-b-border text-b-muted hover:border-b-border2 hover:text-b-ink'"
                 @click="goFeat(i)"
               >
-                <span class="font-mono text-[9.5px] w-3 shrink-0" :class="i === featIndex ? 'text-white/60' : 'text-b-faint'">
+                <span class="font-mono text-[9.5px] w-3 shrink-0" :class="i === featIndex ? 'text-white/70' : 'text-b-subtle'">
                   {{ i === featIndex ? '▶' : String(i + 1) }}
                 </span>
                 <span class="flex-1 text-[11.5px] font-medium leading-snug line-clamp-1">{{ t.title }}</span>
-                <span class="font-mono text-[10px] shrink-0" :class="i === featIndex ? 'text-white/70' : 'text-b-faint'">
+                <span class="font-mono text-[10px] shrink-0" :class="i === featIndex ? 'text-white/70' : 'text-b-subtle'">
                   {{ t.category }}
                   <template v-if="i === featIndex"> · NOW</template>
                 </span>
@@ -99,11 +99,15 @@
 
             <!-- progress bar + prev/next -->
             <div class="flex items-center gap-2">
-              <button class="font-mono text-[10.5px] text-b-faint hover:text-b-ink transition-colors px-1" @click="featPrev">prev</button>
+              <button class="font-mono text-[10.5px] text-b-subtle hover:text-b-ink transition-colors px-1 min-h-6" @click="featPrev">prev</button>
+              <button class="w-6 h-6 rounded inline-flex items-center justify-center text-b-muted hover:text-b-ink transition-colors"
+                    :aria-label="featPaused ? 'Play slides' : 'Pause slides'" @click="featPaused = !featPaused">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="featPaused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'" /></svg>
+            </button>
               <div class="flex-1 h-px bg-b-border overflow-hidden rounded">
-                <div class="h-full feat-prog" :key="featIndex" :style="{ background: 'var(--brand-primary)' }" />
+                <div v-if="featRunning" class="h-full feat-prog" :key="featIndex" :style="{ background: 'var(--brand-primary)' }" />
               </div>
-              <button class="font-mono text-[10.5px] text-b-faint hover:text-b-ink transition-colors px-1" @click="featNext">next</button>
+              <button class="font-mono text-[10.5px] text-b-subtle hover:text-b-ink transition-colors px-1 min-h-6" @click="featNext">next</button>
             </div>
           </div>
         </div>
@@ -143,17 +147,17 @@
       </aside>
 
       <!-- ── RIGHT CONTENT ─────────────────────────────────────────────────────── -->
-      <main>
+      <div>
         <!-- header row -->
         <div class="flex items-start justify-between mb-4">
           <div>
-            <p class="font-mono text-[10.5px] text-b-faint mb-1">/ learn</p>
+            <p class="font-mono text-[10.5px] text-b-subtle mb-1">/ learn</p>
             <h2 class="display text-[22px] font-bold text-b-ink">{{ trackFilter ? trackFilter : 'All tutorials' }}</h2>
             <p class="text-[12.5px] text-b-muted mt-0.5">
               {{ trackFilter ? `${total} tutorial${total === 1 ? '' : 's'} in ${trackFilter}` : `Across ${categories.length} disciplines.` }}
             </p>
           </div>
-          <div class="font-mono text-[10.5px] text-b-faint text-right">
+          <div class="font-mono text-[10.5px] text-b-subtle text-right">
             <span>{{ rangeStart }}–{{ rangeEnd }} of {{ total }}</span><br>
             <span>page {{ String(page).padStart(2,'0') }}/{{ String(Math.max(totalPages,1)).padStart(2,'0') }}</span>
           </div>
@@ -182,7 +186,7 @@
         </div>
 
         <!-- empty state -->
-        <div v-else-if="tutorials.length === 0 && !error" class="flex flex-col items-center justify-center py-20 gap-3 text-b-faint">
+        <div v-else-if="tutorials.length === 0 && !error" class="flex flex-col items-center justify-center py-20 gap-3 text-b-subtle">
           <p class="text-[13px]">No tutorials in this track yet.</p>
         </div>
 
@@ -200,10 +204,10 @@
             <div class="p-4 flex flex-col flex-1">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                      :style="{ color: categoryColor(t.category), background: categoryColor(t.category) + '18' }">
+                      :style="{ color: readable(categoryColor(t.category)), background: categoryColor(t.category) + '18' }">
                   {{ t.category || 'Tutorial' }}
                 </span>
-                <code class="font-mono text-[9px] text-b-faint tracking-wider">
+                <code class="font-mono text-[9px] text-b-subtle tracking-wider">
                   TUT-{{ String((page - 1) * perPage + i + 1).padStart(3, '0') }}
                 </code>
               </div>
@@ -212,10 +216,10 @@
               <div class="flex items-center gap-2 pt-3 border-t border-b-surface2 mt-auto">
                 <span v-if="difficultyLabel(t)"
                   class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                  :style="{ color: difficultyColor(t), borderColor: difficultyColor(t) + '40' }">
+                  :style="{ color: difficultyText(difficultyLabel(t)) }">
                   {{ difficultyLabel(t) }}
                 </span>
-                <span v-if="fmtMins(t)" class="font-mono text-[10.5px] text-b-faint ml-auto">{{ fmtMins(t) }}</span>
+                <span v-if="fmtMins(t)" class="font-mono text-[10.5px] text-b-subtle ml-auto">{{ fmtMins(t) }}</span>
                 <span class="font-mono text-[11px] font-semibold ml-auto" :style="{ color: 'var(--brand-primary)' }">Open →</span>
               </div>
             </div>
@@ -231,7 +235,7 @@
             prev
           </button>
           <template v-for="p in pageWindow" :key="String(p)">
-            <span v-if="p === '...'" class="w-8 py-1.5 text-center text-[12px] text-b-faint">…</span>
+            <span v-if="p === '...'" class="w-8 py-1.5 text-center text-[12px] text-b-subtle">…</span>
             <button
               v-else
               class="w-8 py-1.5 rounded-lg border text-[12px] font-medium transition-colors"
@@ -246,11 +250,11 @@
             @click="changePage(page + 1)">
             next
           </button>
-          <span class="ml-3 font-mono text-[10.5px] text-b-faint">
+          <span class="ml-3 font-mono text-[10.5px] text-b-subtle">
             {{ total }} result{{ total === 1 ? '' : 's' }} · {{ perPage }} per page
           </span>
         </div>
-      </main>
+      </div>
     </div>
 
     <SiteFooter />
@@ -260,12 +264,15 @@
 
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
+import { useCarousel } from '@/composables/useCarousel'
+import { difficultyText, readable } from '@/utils/contrast'
+import { setPageMeta } from '@/utils/pageMeta'
 
 
 // ── State ──────────────────────────────────────────────────────────────────────
@@ -282,23 +289,12 @@ const perPage           = 6
 
 // ── Featured carousel ─────────────────────────────────────────────────────────
 
-const featIndex  = ref(0)
-const featPaused = ref(false)
-let   featTimer: number | undefined
-const FEAT_INTERVAL = 5500
-
 const queueItems = computed(() => featuredTutorials.value.slice(0, 5))
+const {
+  index: featIndex, paused: featPaused, running: featRunning, hold: featHold,
+  next: featNext, prev: featPrev, go: goFeat,
+} = useCarousel(computed(() => queueItems.value.length), 5500)
 const featured   = computed(() => queueItems.value[featIndex.value] ?? null)
-
-function featStart() {
-  featStop()
-  if (!featPaused.value)
-    featTimer = window.setInterval(featNext, FEAT_INTERVAL)
-}
-function featStop()  { if (featTimer) clearInterval(featTimer) }
-function featNext()  { featIndex.value = (featIndex.value + 1) % Math.max(queueItems.value.length, 1); featStart() }
-function featPrev()  { featIndex.value = (featIndex.value - 1 + Math.max(queueItems.value.length, 1)) % Math.max(queueItems.value.length, 1); featStart() }
-function goFeat(i: number) { featIndex.value = i; featStart() }
 
 // ── Category colours ───────────────────────────────────────────────────────────
 
@@ -350,14 +346,6 @@ function difficultyLabel(t: Tutorial): string {
   return t.metadata?.difficulty ?? ''
 }
 
-function difficultyColor(t: Tutorial): string {
-  const d = difficultyLabel(t)
-  if (d === 'beginner')     return '#1e9a4a'
-  if (d === 'intermediate') return '#d97706'
-  if (d === 'advanced')     return '#dc2626'
-  return 'var(--b-faint)'
-}
-
 // ── Data fetching ──────────────────────────────────────────────────────────────
 
 async function loadTutorials() {
@@ -407,13 +395,8 @@ function changePage(n: number) {
 // ── Lifecycle ──────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  document.title = 'Learn · techlearn'
+  setPageMeta('Learn · techlearn')
   await Promise.all([loadTutorials(), loadCategories()])
-  featStart()
-})
-
-onUnmounted(() => {
-  featStop()
 })
 </script>
 

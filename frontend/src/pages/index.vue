@@ -5,18 +5,18 @@
     <SiteNav />
 
     <!-- ══ BANNER ═══════════════════════════════════════════════════════════════ -->
-    <section class="border-b border-b-border bg-b-card" @mouseenter="bannerPaused = true" @mouseleave="bannerPaused = false">
+    <section v-if="bannersLoading || bannerSlides.length" class="border-b border-b-border bg-b-card" aria-roledescription="carousel" aria-label="Featured" v-on="bannerHold">
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
           <span class="kicker"> <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" /> FEATURED · advertisements </span>
           <span class="flex-1 h-px bg-b-border" />
-          <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }}<span class="max-sm:hidden"> · auto 6.5s</span>
+          <span v-if="bannerSlides.length" class="font-mono text-[10.5px] text-b-muted tracking-wider">
+            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }}<span class="max-sm:hidden">{{ bannerPaused ? ' · paused' : ' · auto 6.5s' }}</span>
           </span>
         </div>
 
-        <article :key="bannerIndex" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid grid-cols-1 md:grid-cols-[1fr_minmax(0,460px)] md:min-h-[440px] banner-fade">
+        <article :key="bannerIndex" :aria-live="bannerRunning ? 'off' : 'polite'" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid grid-cols-1 md:grid-cols-[1fr_minmax(0,460px)] md:min-h-[440px] banner-fade">
           <!-- Media LEFT -->
           <div class="aspect-[16/9] md:aspect-auto border-b md:border-b-0 md:border-r border-b-border relative overflow-hidden">
             <template v-if="bannerSlides[bannerIndex]?.media_url">
@@ -28,7 +28,7 @@
               <video
                 v-else
                 :src="bannerSlides[bannerIndex].media_url!"
-                autoplay loop muted playsinline
+                :autoplay="!bannerPaused" loop muted playsinline
                 class="w-full h-full object-cover block absolute inset-0"
               />
               <div v-if="bannerSlides[bannerIndex].media_type === 'video'"
@@ -52,9 +52,9 @@
                     :style="{ background: bannerSlides[bannerIndex]?.accentDot }" />
               {{ bannerSlides[bannerIndex]?.eyebrow }}
             </span>
-            <h2 class="display text-[30px] leading-[1.1] font-semibold mt-3 text-b-ink">
+            <p class="display text-[30px] leading-[1.1] font-semibold mt-3 text-b-ink">
               {{ bannerSlides[bannerIndex]?.title }}
-            </h2>
+            </p>
             <p class="text-[14px] leading-[1.55] text-b-muted mt-3">
               {{ bannerSlides[bannerIndex]?.desc }}
             </p>
@@ -85,6 +85,10 @@
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="rotate-180"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
             <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
+                    :aria-label="bannerPaused ? 'Play slides' : 'Pause slides'" @click="bannerPaused = !bannerPaused">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="bannerPaused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'" /></svg>
+            </button>
+            <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     aria-label="Next slide" @click="bannerNext">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
@@ -96,11 +100,11 @@
               class="flex-1 min-h-11 md:min-h-0 px-1.5 md:px-2.5 py-1.5 text-center md:text-left flex flex-col justify-center gap-0.5 min-w-0 relative border-l-2 transition-colors"
               :class="i === bannerIndex ? 'bg-b-sky' : 'bg-transparent hover:bg-b-surface'"
               :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: 'var(--b-border)' }"
-              :aria-label="`Go to slide ${i + 1}`"
+              :aria-current="i === bannerIndex || undefined"
               @click="bannerGo(i)"
             >
               <span class="font-mono text-[9px] tracking-wider font-semibold"
-                    :class="i === bannerIndex ? '' : 'text-b-faint'"
+                    :class="i === bannerIndex ? '' : 'text-b-muted'"
                     :style="i === bannerIndex ? { color: 'var(--brand-primary)' } : {}">
                 {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind.toUpperCase() }}</span>
               </span>
@@ -108,7 +112,8 @@
                     :class="i === bannerIndex ? 'text-b-ink font-semibold' : 'text-b-ink2 font-medium'">
                 {{ s.tag }}
               </span>
-              <span v-if="i === bannerIndex" class="absolute inset-x-0 bottom-0 h-0.5 banner-prog"
+              <span class="sr-only">, go to slide: {{ s.title }}</span>
+              <span v-if="i === bannerIndex && bannerRunning" class="absolute inset-x-0 bottom-0 h-0.5 banner-prog"
                     :style="{ background: 'var(--brand-primary)' }" />
             </button>
           </div>
@@ -122,27 +127,28 @@
 
     <!-- ══ HERO ══════════════════════════════════════════════════════════════════ -->
     <section class="bg-b-card border-b border-b-border">
-      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 md:pt-16 pb-12 grid grid-cols-1 min-[1025px]:grid-cols-[1.4fr_380px] items-center gap-12">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 md:pt-16 pb-12 grid grid-cols-1 items-center gap-12"
+           :class="{ 'min-[1025px]:grid-cols-[1.4fr_380px]': loading || stats }">
 
         <div>
           <span class="kicker">
             <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" />
-            internal · engineering library · since 2023
+            electronics · IoT · software
           </span>
           <h1 class="display text-[52px] leading-[1.04] font-semibold mt-3.5 max-w-[720px] text-b-ink"
               style="text-wrap: balance; letter-spacing: -0.02em;">
             The systems we run, taught by the engineers who maintain them.
           </h1>
           <p class="text-[16px] leading-[1.55] text-b-muted mt-4 max-w-[560px]">
-            Interactive tutorials for Vue, IoT and platform engineering, with live broker data,
-            runnable code, and the hardware to follow along — at internal cost.
+            Interactive tutorials for Vue, IoT and platform engineering, with live data,
+            code to run, and the parts to follow along.
           </p>
 
           <div class="mt-7 flex items-center gap-3 flex-wrap">
             <RouterLink to="/search"
               class="px-[18px] py-2.5 rounded-brand text-white text-[13.5px] font-semibold no-underline inline-flex items-center gap-2"
               :style="{ background: 'var(--brand-primary)' }">
-              Browse {{ total || allTutorials.length }} tutorials
+              Browse {{ total > 1 ? `${total} tutorials` : 'tutorials' }}
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </RouterLink>
             <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role ?? '')"
@@ -157,8 +163,8 @@
             </RouterLink>
           </div>
 
-          <!-- Resume strip — live if authenticated, static demo otherwise -->
-          <div class="mt-7 px-3.5 py-3 bg-b-surface border border-b-border rounded-brand grid items-center gap-3.5"
+          <!-- Resume strip: only for someone who has started a tutorial -->
+          <div v-if="resume?.slug" class="mt-7 px-3.5 py-3 bg-b-surface border border-b-border rounded-brand grid items-center gap-3.5"
                style="grid-template-columns: auto 1fr auto;">
             <span class="kicker" :style="{ color: 'var(--brand-primary)' }">
               <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" />
@@ -166,24 +172,19 @@
             </span>
             <div class="flex flex-col gap-1 min-w-0">
               <span class="display text-[13px] font-medium text-b-ink truncate">
-                <template v-if="resume">
-                  {{ resume.slug }} · {{ Math.round(resume.read_percentage) }}% complete
-                </template>
-                <template v-else>
-                  realtime-mqtt-vue3 · §02 setting up the broker connection
-                </template>
+                {{ resume.title || resume.slug }}
               </span>
               <div class="grid items-center gap-2" style="grid-template-columns: 1fr auto;">
                 <div class="h-[3px] bg-b-surface2 rounded-full overflow-hidden">
                   <div class="h-full rounded-full transition-all"
-                       :style="{ width: (resume ? resume.read_percentage : 32) + '%', background: 'var(--brand-primary)' }" />
+                       :style="{ width: resume.read_percentage + '%', background: 'var(--brand-primary)' }" />
                 </div>
-                <span class="font-mono text-[10.5px] text-b-muted">{{ resume ? Math.round(resume.read_percentage) : 32 }}%</span>
+                <span class="font-mono text-[10.5px] text-b-muted">{{ Math.round(resume.read_percentage) }}%</span>
               </div>
             </div>
             <RouterLink
-              :to="resume?.slug ? `/tutorial/${resume.slug}` : '/search'"
-              class="inline-flex items-center gap-1.5 text-[12px] font-semibold no-underline"
+              :to="`/tutorial/${resume.slug}`"
+              class="min-h-6 inline-flex items-center gap-1.5 text-[12px] font-semibold no-underline"
               :style="{ color: 'var(--brand-primary)' }">
               continue
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -191,56 +192,39 @@
           </div>
         </div>
 
-        <!-- Instrument cluster — static demo widget -->
-        <div class="border border-b-border rounded-brand bg-b-surface overflow-hidden">
-          <div class="px-3.5 py-2.5 bg-b-card border-b border-b-border flex items-center justify-between">
-            <span class="kicker">
-              <span class="inline-block w-[5px] h-[5px] rounded-full bg-emerald-500" />
-              LIVE · plant/b1/+
-            </span>
-            <span class="font-mono text-[10.5px] text-b-muted">1.2 Hz</span>
+        <!-- Reading panel: counts from GET /tutorials/public/stats -->
+        <div v-if="loading || stats" class="border border-b-border rounded-brand bg-b-surface overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-b-card border-b border-b-border">
+            <span class="kicker">the library</span>
           </div>
-          <div class="grid grid-cols-2 gap-px bg-b-border">
-            <div v-for="g in CLUSTER" :key="g.l" class="bg-b-card px-4 pt-3.5 pb-3">
-              <span class="kicker" :style="{ color: 'var(--b-faint)' }">{{ g.l }}</span>
-              <div class="flex items-baseline gap-1 mt-1.5">
-                <span class="display text-[26px] font-semibold leading-none text-b-ink">{{ g.v }}</span>
-                <span class="font-mono text-[11px] text-b-muted">{{ g.u }}</span>
-              </div>
+          <dl class="grid grid-cols-2 gap-px bg-b-border">
+            <div v-for="cell in statsCells" :key="cell.label" class="bg-b-card px-4 pt-3.5 pb-3">
+              <dt class="kicker">{{ cell.label }}</dt>
+              <dd class="display text-[26px] font-semibold leading-none text-b-ink mt-1.5">{{ cell.value }}</dd>
+              <dd class="font-mono text-[10.5px] text-b-muted mt-1.5">{{ cell.note }}</dd>
             </div>
-          </div>
-          <div class="px-3.5 py-2.5 border-t border-b-border grid grid-cols-2 gap-2.5 font-mono text-[10.5px] text-b-muted">
-            <span>topic plant/b1/+</span>
-            <span class="text-right">qos 1 · retained 4</span>
-          </div>
+          </dl>
         </div>
       </div>
     </section>
 
-    <!-- ══ STATS BAR ═════════════════════════════════════════════════════════════ -->
-    <div class="bg-b-card border-b border-b-border">
-      <div class="max-w-content mx-auto grid grid-cols-2 min-[1025px]:grid-cols-5">
-        <div
-          v-for="(cell, i) in statsCells" :key="cell.eye"
-          class="py-[18px] px-4 sm:px-5 border-b-border min-[1025px]:border-b-0"
-          :class="i < 4 ? 'border-r border-b max-[1024px]:even:border-r-0' : 'col-span-2 min-[1025px]:col-span-1'"
-        >
-          <p class="kicker mb-1.5">{{ cell.eye }}</p>
-          <p class="display text-[26px] font-semibold leading-none text-b-ink">{{ cell.val }}</p>
-          <p class="font-mono text-[10.5px] mt-1" :style="{ color: 'var(--brand-primary)' }">{{ cell.sub }}</p>
-        </div>
-      </div>
-    </div>
+    <!-- ══ TUTORIALS COULDN'T BE LOADED ═════════════════════════════════════════ -->
+    <section v-if="failed" role="alert" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+      <h2 class="display text-[28px] font-semibold text-b-ink">The tutorials couldn’t be loaded</h2>
+      <p class="text-[14px] text-b-muted mt-2">Check your connection, then try again.</p>
+      <button class="mt-5 px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border hover:border-b-border2 transition-colors"
+              @click="fetchAll">Try again</button>
+    </section>
 
     <!-- ══ FRESH FROM THE TEAM ═══════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+    <section v-if="loading || recentFour.length" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
       <div class="flex items-baseline justify-between gap-4 mb-5">
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span class="kicker">just published</span>
           <h2 class="display text-[28px] font-semibold text-b-ink">Fresh from the team</h2>
         </div>
         <RouterLink to="/search" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">
-          all {{ total || allTutorials.length }} →
+          all {{ total || '' }} →
         </RouterLink>
       </div>
 
@@ -255,22 +239,22 @@
         </div>
       </div>
 
-      <div v-else-if="recentFour.length > 0" class="grid grid-cols-4 gap-3">
+      <div v-else class="grid grid-cols-4 gap-3">
         <RouterLink
           v-for="(t, i) in recentFour" :key="t.id"
           :to="`/tutorial/${t.slug}`"
           class="bg-b-card border border-b-border rounded-brand overflow-hidden flex flex-col text-b-ink no-underline hover:border-b-border2 hover:shadow-sm transition-all"
         >
           <div class="relative h-[140px] overflow-hidden flex items-center justify-center"
-               :style="{ background: `linear-gradient(135deg, ${trackColor(t.category)}cc, ${trackColor(t.category)})` }">
-            <span class="absolute top-3 left-3 font-mono text-[10px] font-semibold text-white/80 tracking-wider">TUT-{{ trackNum(i) }}</span>
-            <span class="display text-[36px] font-extrabold text-white/90 leading-none uppercase">{{ (t.category || 'TL').slice(0, 4) }}</span>
+               :style="{ background: coverGradient(trackColor(t.category)) }">
+            <span class="absolute top-3 left-3 font-mono text-[10px] font-semibold text-white tracking-wider">TUT-{{ trackNum(i) }}</span>
+            <span class="display text-[36px] font-extrabold text-white leading-none uppercase">{{ (t.category || 'TL').slice(0, 4) }}</span>
           </div>
           <div class="p-3 flex flex-col flex-1">
             <span class="kicker mb-1">{{ t.category || 'Tutorial' }}<span v-if="fmtMins(t)"> · {{ fmtMins(t) }}</span></span>
             <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink line-clamp-2 mb-2">{{ t.title }}</h3>
             <p class="text-[12px] text-b-muted leading-relaxed line-clamp-2 flex-1">{{ t.description }}</p>
-            <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-faint">
+            <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-subtle">
               <span>{{ t.author_name ?? 'author' }}</span>
               <span v-if="t.published_at">{{ fmtDate(t.published_at) }}</span>
             </div>
@@ -280,9 +264,9 @@
     </section>
 
     <!-- ══ TRACKS GRID ═══════════════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+    <section v-if="loading || tracks.length" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
       <div class="flex items-baseline gap-4 mb-5">
-        <span class="kicker">tracks · {{ tracks.length }}</span>
+        <span class="kicker">tracks<template v-if="tracks.length"> · {{ tracks.length }}</template></span>
         <h2 class="display text-[28px] font-semibold text-b-ink">Pick a path</h2>
       </div>
 
@@ -298,10 +282,10 @@
           class="bg-b-card border border-b-border rounded-brand p-[18px] flex flex-col gap-2 no-underline text-b-ink hover:border-b-border2 hover:shadow-sm transition-all"
         >
           <div class="flex items-center justify-between">
-            <span class="font-mono text-[10px] font-semibold tracking-widest" :style="{ color: tr.color || 'var(--brand-primary)' }">
+            <span class="font-mono text-[10px] font-semibold tracking-widest" :style="{ color: readable(trackColor(tr.name)) }">
               TRACK · {{ String(tr.order).padStart(2, '0') }}
             </span>
-            <span class="font-mono text-[10px] px-1.5 py-px rounded-sm bg-b-surface2 text-b-muted">
+            <span v-if="!failed" class="font-mono text-[10px] px-1.5 py-px rounded-sm bg-b-surface2 text-b-muted">
               {{ trackCounts[tr.name.toLowerCase()] ?? 0 }}
             </span>
           </div>
@@ -312,37 +296,38 @@
     </section>
 
     <!-- ══ HARDWARE STRIP ════════════════════════════════════════════════════════ -->
-    <section class="bg-b-card border-t border-b border-b-border mt-8">
+    <section v-if="parts.length" class="bg-b-card border-t border-b border-b-border mt-8">
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-8">
         <div class="flex items-baseline justify-between gap-4 mb-5">
           <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <span class="kicker">
               <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" />
-              shop · pairs with tutorials
+              shop
             </span>
-            <h2 class="display text-[24px] font-semibold text-b-ink">Hardware on the shelf, at cost.</h2>
+            <h2 class="display text-[24px] font-semibold text-b-ink">Parts to build with</h2>
           </div>
           <RouterLink to="/shop" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">open shop →</RouterLink>
         </div>
 
         <div class="grid grid-cols-4 gap-2.5">
           <RouterLink
-            v-for="hw in HARDWARE" :key="hw.sku"
+            v-for="hw in parts" :key="hw.sku"
             :to="`/shop?sku=${hw.sku}`"
             class="bg-b-surface border border-b-border rounded-brand overflow-hidden flex flex-col no-underline text-b-ink hover:border-b-border2 hover:shadow-sm transition-all"
           >
             <div class="h-[90px] flex items-center justify-center relative overflow-hidden"
                  style="background: repeating-linear-gradient(45deg,#e4e7ed 0 10px,#eef0f4 10px 20px);">
-              <span class="font-mono text-[10px] font-semibold text-b-faint tracking-wider">{{ hw.sku }}</span>
+              <img v-if="hw.image_ids?.[0]" :src="`/media/${hw.image_ids[0]}?variant=thumbnail`" alt="" class="absolute inset-0 w-full h-full object-cover" />
+              <span v-else class="font-mono text-[10px] font-semibold text-b-muted tracking-wider">{{ hw.sku }}</span>
             </div>
             <div class="p-3 flex flex-col gap-1.5 flex-1">
-              <span class="kicker">{{ hw.category }}</span>
+              <span class="kicker">{{ categoryLabel(hw.category) }}</span>
               <p class="display text-[13.5px] font-semibold text-b-ink truncate">{{ hw.name }}</p>
               <div class="flex items-center justify-between mt-auto pt-2">
-                <span class="font-mono text-[12px] font-semibold text-b-ink">{{ hw.price }}</span>
-                <span class="font-mono text-[10px] flex items-center gap-1" :class="hw.stock ? 'text-emerald-600' : 'text-b-faint'">
-                  <span class="inline-block w-[5px] h-[5px] rounded-full" :class="hw.stock ? 'bg-emerald-500' : 'bg-b-faint'" />
-                  {{ hw.stock ? 'in stock' : 'out of stock' }}
+                <span class="font-mono text-[12px] font-semibold text-b-ink">${{ hw.price.toFixed(2) }}</span>
+                <span class="font-mono text-[10px] flex items-center gap-1" :class="hw.stock === 'in_stock' ? 'text-emerald-700' : 'text-b-muted'">
+                  <span class="inline-block w-[5px] h-[5px] rounded-full" :class="hw.stock === 'in_stock' ? 'bg-emerald-500' : 'bg-b-faint'" />
+                  {{ { in_stock: 'in stock', low: 'low stock', backorder: 'backorder' }[hw.stock] }}
                 </span>
               </div>
             </div>
@@ -351,33 +336,33 @@
       </div>
     </section>
 
-    <!-- ══ STAFF PICKS ═══════════════════════════════════════════════════════════ -->
-    <section v-if="staffPicks.length > 0" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
+    <!-- ══ MORE TUTORIALS ═══════════════════════════════════════════════════════════ -->
+    <section v-if="morePicks.length > 0" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-10 pb-4">
       <div class="flex items-baseline justify-between gap-4 mb-5">
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span class="kicker">staff picks</span>
-          <h2 class="display text-[28px] font-semibold text-b-ink">Editor favourites</h2>
+          <span class="kicker">across the tracks</span>
+          <h2 class="display text-[28px] font-semibold text-b-ink">More to explore</h2>
         </div>
         <RouterLink to="/learn" class="shrink-0 py-1 font-mono text-[11px] text-b-muted hover:text-b-ink transition-colors no-underline">view all →</RouterLink>
       </div>
       <div class="grid grid-cols-4 gap-3">
         <RouterLink
-          v-for="(t, i) in staffPicks" :key="t.id"
+          v-for="(t, i) in morePicks" :key="t.id"
           :to="`/tutorial/${t.slug}`"
           class="bg-b-card border border-b-border rounded-brand overflow-hidden flex flex-col text-b-ink no-underline hover:border-b-border2 hover:shadow-sm transition-all"
         >
           <div class="relative h-[140px] overflow-hidden flex items-center justify-center"
-               :style="{ background: `linear-gradient(135deg, ${trackColor(t.category)}cc, ${trackColor(t.category)})` }">
-            <span class="absolute top-3 left-3 font-mono text-[10px] font-semibold text-white/80 tracking-wider">TUT-{{ trackNum(i + 100) }}</span>
-            <span class="display text-[36px] font-extrabold text-white/90 leading-none uppercase">{{ (t.category || 'TL').slice(0, 4) }}</span>
+               :style="{ background: coverGradient(trackColor(t.category)) }">
+            <span class="absolute top-3 left-3 font-mono text-[10px] font-semibold text-white tracking-wider">TUT-{{ trackNum(i + 100) }}</span>
+            <span class="display text-[36px] font-extrabold text-white leading-none uppercase">{{ (t.category || 'TL').slice(0, 4) }}</span>
           </div>
           <div class="p-3 flex flex-col flex-1">
             <span class="kicker mb-1">{{ t.category || 'Tutorial' }}<span v-if="fmtMins(t)"> · {{ fmtMins(t) }}</span></span>
             <h3 class="display text-[14.5px] font-semibold leading-snug text-b-ink line-clamp-2 mb-2">{{ t.title }}</h3>
             <p class="text-[12px] text-b-muted leading-relaxed line-clamp-2 flex-1">{{ t.description }}</p>
-            <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-faint">
+            <div class="mt-2 pt-2 border-t border-b-border flex items-center justify-between font-mono text-[10.5px] text-b-subtle">
               <span>{{ t.author_name ?? 'author' }}</span>
-              <span v-if="difficultyLabel(t)" class="text-[10px] font-semibold" :style="{ color: difficultyColor(t) }">{{ difficultyLabel(t) }}</span>
+              <span v-if="difficultyLabel(t)" class="text-[10px] font-semibold" :style="{ color: difficultyText(difficultyLabel(t)) }">{{ difficultyLabel(t) }}</span>
             </div>
           </div>
         </RouterLink>
@@ -389,10 +374,10 @@
       <div>
         <span class="kicker mb-2 block">contribute</span>
         <h2 class="display text-[28px] font-semibold leading-snug text-b-ink max-w-[540px]">
-          The best tutorial on our stack is the one you haven't written yet.
+          The best tutorial is the one you haven’t written yet.
         </h2>
         <p class="text-[14px] text-b-muted leading-relaxed mt-3 max-w-[480px]">
-          If you maintain a service, built a tool, or solved a hard problem on our stack, share it. The builder makes it fast — structured blocks, live preview, one-click submit.
+          If you have built a tool, run a service or solved a hard problem, share how. The builder has structured blocks, a live preview and a review step before anything is published.
         </p>
       </div>
       <div class="flex flex-col gap-3">
@@ -407,12 +392,12 @@
     </section>
 
     <!-- ══ BROWSE THE LIBRARY ════════════════════════════════════════════════════ -->
-    <section class="border-t border-b-border bg-b-surface py-9">
+    <section v-if="!failed" class="border-t border-b-border bg-b-surface py-9">
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7">
 
         <div class="flex items-baseline justify-between gap-4 mb-5">
           <h2 class="display text-[28px] font-semibold text-b-ink">Browse the library</h2>
-          <span class="font-mono text-[11px] text-b-faint">
+          <span v-if="!loading" class="font-mono text-[11px] text-b-subtle">
             {{ allTutorials.length }} tutorial{{ allTutorials.length === 1 ? '' : 's' }}
             across {{ tracks.length }} track{{ tracks.length === 1 ? '' : 's' }}
           </span>
@@ -449,7 +434,7 @@
           </RouterLink>
         </div>
 
-        <p class="font-mono text-[11px] text-b-faint mb-4">
+        <p v-if="filtered.length" class="font-mono text-[11px] text-b-subtle mb-4">
           {{ trackFilter ? trackFilter.toLowerCase() : 'all tracks' }} ·
           showing {{ Math.min((page - 1) * perPage + 1, filtered.length) }}–{{ Math.min(page * perPage, filtered.length) }}
           of {{ filtered.length }} ·
@@ -465,8 +450,8 @@
           </div>
         </div>
 
-        <div v-else-if="filtered.length === 0" class="flex flex-col items-center justify-center py-16 gap-4 text-b-faint">
-          <p class="text-[13px]">No tutorials in this track yet.</p>
+        <div v-else-if="filtered.length === 0" class="flex flex-col items-center justify-center py-16 gap-4 text-b-subtle">
+          <p class="text-[13px]">{{ trackFilter ? 'No tutorials in this track yet.' : 'No tutorials yet. They appear here once they are published.' }}</p>
           <RouterLink v-if="auth.role && ['author','editor','admin'].includes(auth.role ?? '')"
             to="/builder/new"
             class="px-4 py-2 rounded-brand text-[12px] font-semibold text-white no-underline"
@@ -483,10 +468,10 @@
           >
             <div class="flex items-center justify-between mb-3">
               <span v-if="t.category" class="text-[10.5px] font-bold px-2 py-0.5 rounded"
-                    :style="{ color: trackColor(t.category), background: trackColor(t.category) + '18' }">
+                    :style="{ color: readable(trackColor(t.category)), background: trackColor(t.category) + '18' }">
                 {{ t.category }}
               </span>
-              <code class="font-mono text-[9.5px] text-b-faint tracking-wider">
+              <code class="font-mono text-[9.5px] text-b-subtle tracking-wider">
                 TUT-{{ String((page - 1) * perPage + i + 1).padStart(3, '0') }}
               </code>
             </div>
@@ -494,10 +479,10 @@
             <p class="text-[12px] text-b-muted leading-relaxed flex-1 line-clamp-3 mb-4">{{ t.description }}</p>
             <div class="flex items-center gap-2 pt-3 border-t border-b-surface2 mt-auto">
               <span v-if="difficultyLabel(t)" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                    :style="{ color: difficultyColor(t), borderColor: difficultyColor(t) + '40' }">
+                    :style="{ color: difficultyText(difficultyLabel(t)) }">
                 {{ difficultyLabel(t) }}
               </span>
-              <span v-if="fmtMins(t)" class="font-mono text-[11px] text-b-faint ml-auto">{{ fmtMins(t) }}</span>
+              <span v-if="fmtMins(t)" class="font-mono text-[11px] text-b-subtle ml-auto">{{ fmtMins(t) }}</span>
               <span class="font-mono text-[11px] font-semibold" :style="{ color: 'var(--brand-primary)' }">Open →</span>
             </div>
           </RouterLink>
@@ -523,13 +508,17 @@
 
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import type { Tutorial, Track, ResumeProgress } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
+import { useCarousel } from '@/composables/useCarousel'
+import { categoryLabel, type Product } from '@/types/shop'
+import { coverGradient, difficultyText, readable } from '@/utils/contrast'
+import { setPageMeta } from '@/utils/pageMeta'
 
 const auth   = useAuthStore()
 
@@ -559,21 +548,8 @@ interface PublicStats {
 
 // ── Banner slides — loaded from API ───────────────────────────────────────────
 
-const bannerSlides = ref<BannerSlide[]>([])
-
-const CLUSTER = [
-  { l: 'TEMPERATURE', v: '72.4', u: '°C' },
-  { l: 'PRESSURE',    v: '1.41', u: 'bar' },
-  { l: 'FLOW',        v: '108',  u: 'L/min' },
-  { l: 'LEVEL',       v: '64.0', u: '%' },
-]
-
-const HARDWARE = [
-  { sku: 'TL-PCB-202', category: 'Bundle',  name: 'IoT Starter Kit',   price: '$64.00', stock: true },
-  { sku: 'TL-MCU-001', category: 'MCU',     name: 'ESP32-S3 DevKit',   price: '$18.50', stock: true },
-  { sku: 'TL-SEN-101', category: 'Sensor',  name: 'BME280 Breakout',   price: '$9.50',  stock: true },
-  { sku: 'TL-PCB-201', category: 'PCB',     name: 'Carrier PCB v2',    price: '$14.00', stock: true },
-]
+const bannerSlides   = ref<BannerSlide[]>([])
+const bannersLoading = ref(true)
 
 // ── API state ──────────────────────────────────────────────────────────────────
 
@@ -582,6 +558,8 @@ const tracks       = ref<Track[]>([])
 const stats        = ref<PublicStats | null>(null)
 const resume       = ref<ResumeProgress | null>(null)
 const loading      = ref(true)
+const failed       = ref(false)
+const parts        = ref<Product[]>([])
 const total        = ref(0)
 const trackFilter  = ref<string | null>(null)
 const page         = ref(1)
@@ -637,7 +615,7 @@ const recentFour = computed<Tutorial[]>(() =>
     .slice(0, 4)
 )
 
-const staffPicks = computed<Tutorial[]>(() => {
+const morePicks = computed<Tutorial[]>(() => {
   const recentIds = new Set(recentFour.value.map(t => t.id))
   const byTrack = new Map<string, Tutorial>()
   for (const t of allTutorials.value) {
@@ -659,50 +637,22 @@ const staffPicks = computed<Tutorial[]>(() => {
 
 // ── Stats bar cells ────────────────────────────────────────────────────────────
 
-const statsCells = computed(() => [
-  {
-    eye: 'TUTORIALS',
-    val: String(stats.value?.tutorial_count ?? (total.value || '—')),
-    sub: `across ${tracks.value.length || 6} tracks`,
-  },
-  {
-    eye: 'ACTIVE LEARNERS · 7D',
-    val: stats.value ? stats.value.active_learners.toLocaleString() : '—',
-    sub: 'unique readers',
-  },
-  {
-    eye: 'READING HOURS · 30D',
-    val: stats.value ? String(stats.value.reading_hours) : '—',
-    sub: 'time on platform',
-  },
-  {
-    eye: 'AUTHORS',
-    val: stats.value ? String(stats.value.author_count) : '—',
-    sub: 'contributing writers',
-  },
-  {
-    eye: 'UPTIME',
-    val: '99.98%',
-    sub: 'broker · 46d 12h',
-  },
-])
+const statsCells = computed(() => {
+  const s = stats.value
+  return [
+    { label: 'tutorials',     value: s?.tutorial_count.toLocaleString('en-GB') ?? '—', note: tracks.value.length ? `in ${tracks.value.length} tracks` : 'published' },
+    { label: 'learners',      value: s?.active_learners.toLocaleString('en-GB') ?? '—', note: 'last 7 days' },
+    { label: 'reading hours', value: s?.reading_hours.toLocaleString('en-GB') ?? '—', note: 'last 30 days' },
+    { label: 'authors',       value: s?.author_count.toLocaleString('en-GB') ?? '—', note: 'published here' },
+  ]
+})
 
 // ── Banner carousel ────────────────────────────────────────────────────────────
 
-const bannerIndex  = ref(0)
-const bannerPaused = ref(false)
-let   bannerTimer: number | undefined
-const BANNER_INTERVAL = 6500
-
-function bannerStart() {
-  bannerStop()
-  if (!bannerPaused.value)
-    bannerTimer = window.setInterval(bannerNext, BANNER_INTERVAL)
-}
-function bannerStop() { if (bannerTimer) clearInterval(bannerTimer) }
-function bannerNext() { bannerIndex.value = (bannerIndex.value + 1) % (bannerSlides.value.length || 1); bannerStart() }
-function bannerPrev() { bannerIndex.value = (bannerIndex.value - 1 + (bannerSlides.value.length || 1)) % (bannerSlides.value.length || 1); bannerStart() }
-function bannerGo(n: number) { bannerIndex.value = n; bannerStart() }
+const {
+  index: bannerIndex, paused: bannerPaused, running: bannerRunning, hold: bannerHold,
+  next: bannerNext, prev: bannerPrev, go: bannerGo,
+} = useCarousel(computed(() => bannerSlides.value.length), 6500)
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -724,23 +674,16 @@ function difficultyLabel(t: Tutorial): string {
   return t.metadata?.difficulty ?? ''
 }
 
-function difficultyColor(t: Tutorial): string {
-  const d = difficultyLabel(t)
-  if (d === 'beginner')     return '#1e9a4a'
-  if (d === 'intermediate') return '#d97706'
-  if (d === 'advanced')     return '#dc2626'
-  return 'var(--b-faint)'
-}
-
 function setTrack(t: string | null) { trackFilter.value = t; page.value = 1 }
 
 // ── Data fetch ─────────────────────────────────────────────────────────────────
 
 async function fetchAll() {
   loading.value = true
+  failed.value  = false
   try {
     // allSettled: one failed call (tracks, stats) must not blank the
-    // tutorial list (TAD RISK-1). Public page, so failures stay silent.
+    // tutorial list (TAD RISK-1). Only a missing list is reported.
     const [tutRes, tracksRes, statsRes] = await Promise.allSettled([
       api.get<{ data: Tutorial[]; meta: { total: number } }>(
         '/tutorials/published',
@@ -752,11 +695,13 @@ async function fetchAll() {
     if (tutRes.status === 'fulfilled') {
       allTutorials.value = tutRes.value.data.data
       total.value        = tutRes.value.data.meta.total
+    } else {
+      failed.value = true
     }
     if (tracksRes.status === 'fulfilled') tracks.value = tracksRes.value.data
     if (statsRes.status === 'fulfilled')  stats.value  = statsRes.value.data
   } catch {
-    // unexpected response shape — leave the sections empty
+    failed.value = true  // unexpected response shape
   } finally {
     loading.value = false
   }
@@ -777,17 +722,29 @@ async function fetchBanners() {
     const res = await api.get<BannerSlide[]>('/settings/banners')
     bannerSlides.value = res.data
   } catch {
-    // leave empty — section renders nothing gracefully
+    // no banners: the section is hidden
+  } finally {
+    bannersLoading.value = false
+  }
+}
+
+// One available part from each category, up to four
+async function fetchParts() {
+  try {
+    const res = await api.get<{ items: Product[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
+    const byCategory = new Map<string, Product>()
+    for (const p of res.data.items) {
+      if (p.stock !== 'backorder' && !byCategory.has(p.category)) byCategory.set(p.category, p)
+    }
+    parts.value = [...byCategory.values()].slice(0, 4)
+  } catch {
+    // the section stays hidden
   }
 }
 
 onMounted(async () => {
-  await Promise.all([fetchAll(), fetchResume(), fetchBanners()])
-  bannerStart()
-})
-
-onUnmounted(() => {
-  bannerStop()
+  setPageMeta()
+  await Promise.all([fetchAll(), fetchResume(), fetchBanners(), fetchParts()])
 })
 </script>
 

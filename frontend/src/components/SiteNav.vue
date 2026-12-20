@@ -2,7 +2,6 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { Icon } from '@iconify/vue'
 
 const router = useRouter()
 const auth   = useAuthStore()
@@ -69,14 +68,13 @@ async function handleLogout() {
     <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 h-14 md:h-12 flex items-center gap-1 md:gap-5">
 
       <!-- Logo -->
-      <RouterLink to="/" class="flex items-center gap-2.5 shrink-0 no-underline">
+      <RouterLink to="/" class="flex items-center gap-2.5 min-h-6 shrink-0 no-underline">
         <svg width="22" height="22" viewBox="0 0 22 22">
           <rect x="1" y="1" width="20" height="20" rx="4" :style="{ fill: 'var(--brand-primary)' }" />
           <path d="M6 11 L10 15 L16 7" fill="none" stroke="white" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <span class="display font-semibold text-[15px] tracking-tight text-b-ink">techlearn</span>
-        <span class="max-md:hidden ml-1 px-1.5 py-px rounded-sm bg-b-surface2 font-mono text-[10px] text-b-muted tracking-wider">v3.2.0</span>
       </RouterLink>
 
       <!-- Nav links — RouterLink handles active state automatically -->
@@ -119,7 +117,7 @@ async function handleLogout() {
             title="Sign out" aria-label="Sign out"
             @click="handleLogout"
           >
-            <Icon icon="material-symbols:logout-rounded" width="18" height="18" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg>
           </button>
         </template>
         <template v-else>
@@ -128,7 +126,7 @@ async function handleLogout() {
             class="w-8 h-8 flex items-center justify-center rounded-lg border border-b-border text-b-muted hover:text-b-ink hover:bg-b-surface2 transition-colors no-underline"
             title="Sign in" aria-label="Sign in"
           >
-            <Icon icon="material-symbols:login-rounded" width="18" height="18" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l4 4-4 4M14 12H4" /></svg>
           </RouterLink>
           <RouterLink
             to="/register"
@@ -136,7 +134,7 @@ async function handleLogout() {
             :style="{ background: 'var(--brand-primary)' }"
             title="Sign up" aria-label="Sign up"
           >
-            <Icon icon="material-symbols:person-add-rounded" width="18" height="18" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4" /><path d="M3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6" /></svg>
           </RouterLink>
         </template>
       </div>
@@ -173,7 +171,7 @@ async function handleLogout() {
     <!-- Inline search bar -->
     <div v-if="showSearch" class="bg-b-card border-t border-b-surface2 px-4 sm:px-5 md:px-7 py-2.5">
       <div class="max-w-content mx-auto flex items-center gap-2.5">
-        <svg width="14" height="14" class="text-b-faint shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="14" height="14" class="text-b-subtle shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         <input

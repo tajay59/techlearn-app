@@ -6,6 +6,8 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
+import { useFontPairingStore } from '@/stores/fontPairing'
+import { loadAllFonts } from '@/utils/tutorialFonts'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
@@ -117,6 +119,8 @@ function onKeydown(e: KeyboardEvent) {
 let opening = 0
 
 onMounted(async () => {
+  loadAllFonts()
+  useFontPairingStore().fetchPairs()
   window.addEventListener('keydown', onKeydown)
   if (isNew.value || !tutorialId.value) {
     showNewTutorialDialog.value = true

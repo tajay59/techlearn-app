@@ -6,6 +6,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useThemeStore } from '@/stores/theme'
 import api from '@/composables/useApi'
+import { loadFonts } from '@/utils/tutorialFonts'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 
 const themeStore = useThemeStore()
@@ -91,6 +92,7 @@ function oklchToDisplay(hex: string): string {
 // ── Load / Save ────────────────────────────────────────────────────────────
 
 onMounted(async () => {
+  loadFonts(['Source Serif 4'])
   try {
     const res = await api.get('/settings')
     const t = res.data?.theme ?? {}

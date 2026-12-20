@@ -185,7 +185,8 @@ A cool, ink-led palette: one deep navy, one clear sky, and three pale tints that
 - **Ink** (#0e1116): headings and body text.
 - **Soft Ink** (#2b323d): secondary text and footer links.
 - **Pencil** (#5b6573): descriptions, labels and metadata. It passes on mauve only just (4.51:1) and fails on blue-grey and sky.
-- **Faint Pencil** (#9aa1ac): decoration only. The code uses it for small text in many places, where it fails WCAG AA (2.5:1 on the page).
+- **Quiet Pencil** (#6b7380): the quietest text: captions, dates, counts. 4.5:1 on the page, so not on tab grey.
+- **Faint Pencil** (#9aa1ac): decoration only, never text. It is 2.5:1 on the page.
 - **Hairline** (#e4e7ed): default borders and dividers.
 
 ### Named Rules
@@ -279,7 +280,7 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 - **Below 960px:** the logo, a search button and a menu button, each 44px. The menu opens under the header as a list of links, with the account buttons last; Escape closes it
 
 ### Reading Panel
-The signature component. A bordered panel with a white header strip holding a status dot and a mono topic, then a two-column grid of cells divided by hairlines. Each cell has a mono label, a large figure and a small mono unit, and a footer strip gives the topic details. Show real readings in it, never invented ones.
+The signature component. A bordered panel with a white header strip holding a mono name, then a two-column grid of cells divided by hairlines. Each cell has a mono label, a large figure and a small mono note. The home page shows the library's own counts in it. Show real readings, never invented ones; add a status dot and a topic only for data that is live.
 
 ### Banner
 A bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. Below it are previous and next buttons and one tab per slide; the current tab is filled with sky. The card itself is the mauve featured panel. Slides fade over 450ms and change every 6.5 seconds.
