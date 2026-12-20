@@ -70,13 +70,27 @@ const bannerFileInput = ref<HTMLInputElement | null>(null)
 // Local object-URL previews keyed by slide id — used immediately after drop
 const bannerPreview   = ref<Record<string, string>>({})
 let   bannerTimer: number | undefined
+// The slide whose "Browse files" or "Replace" was clicked. The carousel can move
+// on while the file window is open, so the file goes to this slide, not to the
+// one on show when it arrives. Set only while the window is open.
+const bannerPickId    = ref<string | null>(null)
+const bannerEditor    = ref<HTMLElement | null>(null)
 
 const isBannerDirty = computed(() => JSON.stringify(banners.value) !== savedBanners.value)
+
+// The carousel stays on a slide that is being edited.
+function bannerBusy(): boolean {
+  if (bannerPickId.value || bannerUploading.value || bannerDragOver.value) return true
+  const el = document.activeElement
+  return el instanceof HTMLElement && !!bannerEditor.value?.contains(el)
+    && (el.isContentEditable || (el instanceof HTMLInputElement && el.type !== 'file'))
+}
 
 function bannerStart() {
   bannerStop()
   if (!bannerPaused.value && banners.value.length > 0)
     bannerTimer = window.setInterval(() => {
+      if (bannerBusy()) return
       bannerIndex.value = (bannerIndex.value + 1) % banners.value.length
     }, 6500)
 }
@@ -85,13 +99,14 @@ function bannerGo(n: number) { bannerIndex.value = n; bannerStart() }
 
 const slide = computed<BannerSlide | null>(() => banners.value[bannerIndex.value] ?? null)
 
-function patchSlide(patch: Partial<BannerSlide>) {
-  const idx = bannerIndex.value
-  if (banners.value[idx] === undefined) return
+function patchSlide(patch: Partial<BannerSlide>, id = slide.value?.id) {
+  const idx = banners.value.findIndex(b => b.id === id)
+  if (idx === -1) return
   banners.value[idx] = { ...banners.value[idx], ...patch }
 }
 
-async function uploadBannerMedia(file: File) {
+async function uploadBannerMedia(file: File, slideId = slide.value?.id) {
+  if (bannerUploading.value || !slideId) return
   bannerMediaErr.value = null
   const isImage = file.type.startsWith('image/')
   const isVideo = file.type.startsWith('video/')
@@ -100,13 +115,12 @@ async function uploadBannerMedia(file: File) {
     return
   }
   const media_type: 'image' | 'video' = isImage ? 'image' : 'video'
-  const slideId = banners.value[bannerIndex.value]?.id
 
   // Optimistic local preview — mark dirty immediately so save button appears
   const objectUrl = URL.createObjectURL(file)
-  if (slideId) bannerPreview.value[slideId] = objectUrl
+  bannerPreview.value[slideId] = objectUrl
   // Patch with a placeholder so isBannerDirty fires right away
-  patchSlide({ media_type, media_url: null })
+  patchSlide({ media_type, media_url: null }, slideId)
 
   bannerUploading.value = true
   try {
@@ -114,16 +128,14 @@ async function uploadBannerMedia(file: File) {
     form.append('file', file)
     const res = await api.post<{ asset_id: string; public_url: string; status: string }>('/assets', form)
     const media_url = res.data.public_url ?? `/media/${res.data.asset_id}`
-    patchSlide({ media_url, media_type })
+    patchSlide({ media_url, media_type }, slideId)
   } catch (err) {
     console.error('[banner upload]', err)
     bannerMediaErr.value = 'Upload failed — please try again'
     // Roll back optimistic patch
-    patchSlide({ media_url: null, media_type: null })
-    if (slideId) {
-      URL.revokeObjectURL(bannerPreview.value[slideId])
-      delete bannerPreview.value[slideId]
-    }
+    patchSlide({ media_url: null, media_type: null }, slideId)
+    URL.revokeObjectURL(bannerPreview.value[slideId])
+    delete bannerPreview.value[slideId]
   } finally {
     bannerUploading.value = false
   }
@@ -136,9 +148,18 @@ function onBannerDrop(e: DragEvent) {
   if (file) uploadBannerMedia(file)
 }
 
+function pickBannerFile() {
+  bannerPickId.value = slide.value?.id ?? null
+  bannerFileInput.value?.click()
+}
+
 function onBannerFileChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) uploadBannerMedia(file)
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  const slideId = bannerPickId.value ?? undefined
+  bannerPickId.value = null
+  input.value = ''  // so the same file can be chosen again, for another slide
+  if (file) uploadBannerMedia(file, slideId)
 }
 
 function clearBannerMedia() {
@@ -516,7 +537,7 @@ const SVG: Record<string, string> = {
           <div v-if="banners.length === 0" class="flex items-center justify-center h-64 text-gray-400 text-sm">
             No banners loaded.
           </div>
-          <div v-else class="flex flex-col gap-4" @mouseenter="bannerStop" @mouseleave="bannerStart">
+          <div v-else ref="bannerEditor" class="flex flex-col gap-4" @mouseenter="bannerStop" @mouseleave="bannerStart">
 
             <!-- Counter -->
             <div class="flex items-center gap-3">
@@ -548,6 +569,7 @@ const SVG: Record<string, string> = {
                   accept="image/*,video/*"
                   class="hidden"
                   @change="onBannerFileChange"
+                  @cancel="bannerPickId = null"
                 />
 
                 <!-- Uploading overlay -->
@@ -578,7 +600,7 @@ const SVG: Record<string, string> = {
                   <div class="absolute top-2.5 right-2.5 flex gap-1.5">
                     <button type="button"
                             class="px-2 py-1 rounded bg-black/60 text-white text-[11px] backdrop-blur hover:bg-black/80 transition-colors"
-                            @click="bannerFileInput?.click()">Replace</button>
+                            @click="pickBannerFile">Replace</button>
                     <button type="button"
                             class="px-2 py-1 rounded bg-black/60 text-white text-[11px] backdrop-blur hover:bg-black/80 transition-colors"
                             @click="clearBannerMedia">Clear</button>
@@ -593,7 +615,7 @@ const SVG: Record<string, string> = {
                     <p class="font-mono text-[11px] text-gray-400 tracking-wider uppercase">Drag & drop</p>
                     <button type="button"
                             class="px-3 py-1.5 rounded-lg bg-white border border-gray-300 font-mono text-[10.5px] text-gray-600 hover:border-gray-400 transition-colors"
-                            @click="bannerFileInput?.click()">
+                            @click="pickBannerFile">
                       Browse files…
                     </button>
                     <p class="text-[9.5px] text-gray-400 tracking-wider">jpg · png · webp · mp4 · webm</p>
