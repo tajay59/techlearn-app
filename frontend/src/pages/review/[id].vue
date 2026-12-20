@@ -9,6 +9,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/composables/useApi'
+import { loadFontsIn } from '@/utils/tutorialFonts'
 import { useAuthStore } from '@/stores/auth'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
@@ -85,6 +86,7 @@ async function load() {
       `/tutorials/${tutorialId}/versions/${pinnedVersionId.value}`,
     )
     pageTree.value = v.data.page_tree
+    loadFontsIn(tutorial.value, pageTree.value)
     versionNumber.value = v.data.version_number ?? null
   } catch {
     error.value = 'Could not load the tutorial.'

@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import { loadFontsIn } from '@/utils/tutorialFonts'
+import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import PageNotFound from '@/components/PageNotFound.vue'
@@ -57,9 +59,9 @@ onMounted(async () => {
 
   if (!fetchOk) return
 
-  document.title = tutorial.value
-    ? `${tutorial.value.title} · techlearn`
-    : 'Tutorial · techlearn'
+  loadFontsIn(tutorial.value, pageTree.value)
+  const t = tutorial.value
+  setPageMeta(t ? `${t.title} · techlearn` : 'Tutorial · techlearn', t?.description || undefined)
 
   await loadProgress()
   await nextTick()

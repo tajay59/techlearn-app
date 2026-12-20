@@ -18,16 +18,22 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - A "page not found" page, with ways to the tutorials, search and the home page. It also appears for a tutorial that doesn't exist or isn't published, which used to open the Learn page without a word. (FLOW-5, F-3)
 - A menu and a search button in the site header on phones and small tablets.
+- A pause button on the home and Learn pages' carousels. They also wait while a mouse or the keyboard is on them, and start paused when the system asks for reduced motion. (DES-8)
+- A description and link preview text for each public page, and a title for each. Search engines that don't run scripts still see the site's general ones. (READ-6, in part)
 
 ### Changed
 
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
+- The home page shows only real figures: the library's own counts replace the made-up plant readings, uptime and version, the parts and prices come from the shop, and "resume" appears only for someone who has started a tutorial. (DES-4, in part)
+- The interface fonts and Fira Code come from TechLearn itself. A tutorial's other fonts still come from Google, but only the ones it uses; before, every page asked for about 60 font families. Icon and maths styles no longer hold up the first paint. (DES-5, in part)
 - `PRODUCT.md` and `DESIGN.md` describe the product and its visual design.
 
 ### Fixed
 
+- Small grey, green and amber text on the home and Learn pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
+- When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials".
 - On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
 - Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.
 - In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.

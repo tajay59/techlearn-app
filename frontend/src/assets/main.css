@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import './fonts.css';
 
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
@@ -14,7 +14,8 @@
   --b-ink:       #0e1116;
   --b-ink-2:     #2b323d;
   --b-muted:     #5b6573;
-  --b-faint:     #9aa1ac;
+  --b-subtle:    #6b7380;  /* the quietest text (DD-2) */
+  --b-faint:     #9aa1ac;  /* decoration only; never text */
   --b-border:    #e4e7ed;
   --b-border-2:  #bcc7d9;
   --b-sky:       #80b5d7;  /* highlights and selected fills; never text */
@@ -57,6 +58,11 @@ body {
 .tutorial-canvas h5,
 .tutorial-canvas h6 {
   font-family: var(--tutorial-heading-font, inherit);
+}
+
+/* ── Reduced motion (design brief 3.8) ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .banner-fade, .banner-prog, .feat-prog, .animate-pulse { animation: none !important; }
 }
 
 /* ── Utility classes used across multiple pages ────────────────────────────── */

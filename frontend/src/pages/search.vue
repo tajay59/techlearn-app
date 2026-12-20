@@ -3,6 +3,7 @@ import { ref, watch, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
+import { setPageMeta } from '@/utils/pageMeta'
 
 interface SearchResult extends Tutorial {
   score?: number
@@ -36,6 +37,7 @@ const allTags     = ref<string[]>([])
 
 // ── Load filter options once ─────────────────────────────────────────────────
 onMounted(async () => {
+  setPageMeta('Search · techlearn')
   try {
     const res = await api.get<{ data: Tutorial[] }>('/tutorials/published', { params: { per_page: 100 } })
     const tuts = res.data.data ?? []

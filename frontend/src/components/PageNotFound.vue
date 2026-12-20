@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import SiteNav from '@/components/SiteNav.vue'
+import { setPageMeta } from '@/utils/pageMeta'
 
 // Shown for an address that doesn't exist, and for a tutorial that doesn't
 // exist or isn't published (APD F-3).
 const props = defineProps<{ tutorial?: boolean; path: string }>()
 
 onMounted(() => {
-  document.title = `${props.tutorial ? 'Tutorial' : 'Page'} not found · techlearn`
+  setPageMeta(`${props.tutorial ? 'Tutorial' : 'Page'} not found · techlearn`)
 })
 </script>
 

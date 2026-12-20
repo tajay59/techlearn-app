@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { useAuthStore } from '@/stores/auth'
 import type { Role } from '@/types/user'
+import { setPageMeta } from '@/utils/pageMeta'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +28,11 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   next()
+})
+
+// A page that sets no title of its own must not keep the previous page's
+router.afterEach((to, from) => {
+  if (to.path !== from.path) setPageMeta()
 })
 
 export default router

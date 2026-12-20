@@ -7,6 +7,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useShopStore } from '@/stores/shop'
 import SiteNav from '@/components/SiteNav.vue'
+import { setPageMeta } from '@/utils/pageMeta'
 import { CATEGORY_META, categoryLabel, type Product, type CategoryKey } from '@/types/shop'
 
 const route     = useRoute()
@@ -29,6 +30,7 @@ const justAdded      = ref<string | null>(null)
 
 // Load cart and fetch catalog
 onMounted(async () => {
+  setPageMeta('Shop · techlearn', 'Microcontrollers, sensors, boards and tools to follow along with the TechLearn tutorials.')
   try {
     const stored = localStorage.getItem('techlearn_shop_cart')
     if (stored) {
