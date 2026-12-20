@@ -354,15 +354,12 @@ flowchart TD
 ```mermaid
 flowchart TD
   shop["/shop: parts with price and stock; filters: category, in stock, used in tutorials, bundles, search, sort"] -->|"a tutorial that uses the part"| tut["/tutorial/:slug"]
-  shop -->|"Add to cart"| cart["Cart, kept in this browser; pre-filled with two demo parts on a first visit"]
-  cart -->|"Checkout"| fake["Cart emptied; 'Order submitted. Pickup at lab — 16:00 CET cutoff.' No order exists (FLOW-2)"]
-  class fake broken
-  classDef broken stroke:#c62828,stroke-width:3px
 ```
 
-- Home's hardware cards link to `/shop?sku=…`, but the shop ignores `sku` and shows the whole catalogue (FLOW-16).
+- Home's hardware cards link to `/shop?sku=…`, which scrolls to that part and marks it.
+- The page says that nothing can be ordered yet.
 
-**Decided:** F-4: the cart, Checkout and the demo items are removed. The shop is a catalogue until the store (PRD SHOP-6) is designed and built.
+**Built 2026-12-20:** F-4: the cart, Checkout and the demo items are gone. The shop is a catalogue until the store (PRD SHOP-6) is designed and built.
 
 ### 5.9 Admin tasks
 
@@ -405,7 +402,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 
 #### 6.4 Shop `/shop`
 - **Who:** everyone. **Header:** site header.
-- **Actions:** filters and sort; a part → the tutorials that use it; cart and Checkout (FLOW-2; removed by F-4).
+- **Actions:** filters and sort; a part → the tutorials that use it.
 - **States:** a failed catalogue load shows an empty catalogue without a message.
 
 #### 6.5 Tutorial `/tutorial/:slug`
@@ -513,7 +510,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | ID | Severity | Status | Finding | Effect | Suggested fix |
 |---|---|---|---|---|---|
 | FLOW-1 | High | Decided (F-1) | No screen shows notifications. The only component that does (`AppHeader`, with the bell) is commented out of `App.vue`, and nothing else loads them | Editors don't learn of submissions, admins of approvals, authors of publication or of their videos, although the PRD marks NTF-1, -2, -3 and -6 as Live | The bell in every signed-in header (4.2); correct the PRD's statuses until it ships |
-| FLOW-2 | High | Decided (F-4) | The shop's Checkout empties the cart and says "Order submitted. Pickup at lab — 16:00 CET cutoff.", but sends nothing. The cart starts with two demo parts | Readers on the live site believe they ordered parts | Remove the cart and Checkout |
+| FLOW-2 | High | Fixed on `main` (F-4, 2026-12-20); closes when deployed | The shop's Checkout empties the cart and says "Order submitted. Pickup at lab — 16:00 CET cutoff.", but sends nothing. The cart starts with two demo parts | Readers on the live site believe they ordered parts | Remove the cart and Checkout |
 | FLOW-3 | High | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | "New tutorial" on Home, Learn and Admin › Tutorials opens `/builder/new`. Creating there changes the address to `/builder/:id`, but the page is reused without loading the tutorial or taking the lock | The author builds on an empty page; nothing is kept in the browser, and Save says "Saved" while saving nothing. The work is lost on leaving | Load the tutorial when the address changes (or open the builder fresh), as the Dashboard's dialog does |
 | FLOW-4 | Medium | Decided (F-2) | Menus show pages the role can't open, and hide pages it can: Admin for editors, Dashboard for learners, 8 sidebar items for editors; no link to Profile or, for editors, to their admin pages | People are sent to Home without a word; learners can't find their progress | Role-aware header and sidebar (4.2) |
 | FLOW-5 | Medium | Partly built (F-3): "Page not found" since 2026-12-20 | A page the role can't open sends the reader to Home without a message | Broken links look like a broken site | "Page not found" and "You don't have access" pages |
@@ -527,7 +524,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-13 | Low | Open | Password rules differ: Register and Reset ask for 8 characters, an uppercase letter and a symbol, in the browser only; the invitation page asks for 8 to 72 bytes; the server checks 8 to 72 everywhere | People meet different rules on different pages; the stricter ones aren't enforced | One rule, checked by the server and shown the same way on every page |
 | FLOW-14 | Medium | Open | When the session can't be renewed, the app signs out silently, and requests queued during the renewal never finish | Spinners that never stop; work in progress fails without explanation | Reject the queued requests, say the session ended, offer Log in with a redirect (C-6) |
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |
-| FLOW-16 | Low | Open | Links whose target ignores them: Home's track cards (`/search?track=…`) and hardware cards (`/shop?sku=…`) | The reader lands on an unfiltered page | Read `track` in Search and `sku` in the shop, or link differently |
+| FLOW-16 | Low | Open; the shop part is fixed on `main` (2026-12-20) | A link whose target ignores it: Home's track cards (`/search?track=…`). Hardware cards (`/shop?sku=…`) now lead to their part | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
 | FLOW-17 | Low | Open | Profile is read-only, although PRD ACC-6 ("edit my profile") is marked Live | People can't change their name; a password changes only through "Forgot password" | Add account settings to the profile, or correct the PRD |
 | FLOW-18 | Low | Open | A reader can pick quiz answers before signing in; signing in reloads the page and the answers are gone | A small annoyance at the moment the app asks for an account | Keep the answers on the device across the sign-in, or ask before answering |
 | FLOW-19 | Low | Open | The last sign-up step's "Go to dashboard" leads to Home, and learners have no dashboard | Misleading label | "Start learning", to Learn or the tutorial the person came from |

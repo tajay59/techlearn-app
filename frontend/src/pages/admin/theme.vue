@@ -3,7 +3,7 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useThemeStore } from '@/stores/theme'
 import api from '@/composables/useApi'
 import { loadFonts } from '@/utils/tutorialFonts'
@@ -35,7 +35,6 @@ const loading = ref(true)
 const saving  = ref(false)
 const dirty   = ref(false)
 const toast   = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
-const savedClientCount = ref(248)
 
 // Primary colour
 const brandPrimary  = ref('#133250')
@@ -63,30 +62,36 @@ const FONTS = [
 
 const selectedFont = computed(() => FONTS.find(f => f.key === fontKey.value) ?? FONTS[0])
 
-// ── Live broadcast to CSS ──────────────────────────────────────────────────
+// ── Preview on this page ──────────────────────────────────────────────────
 
 watch([brandPrimary, borderRadiusPx, fontKey], () => {
   dirty.value = true
-  broadcastCss()
+  previewCss()
 })
 
-function broadcastCss() {
+function previewCss() {
   const root = document.documentElement
   root.style.setProperty('--brand-primary', brandPrimary.value)
   root.style.setProperty('--border-radius', `${borderRadiusPx.value}px`)
   root.style.setProperty('--font-family', selectedFont.value.family)
 }
 
-// ── Hex ↔ OKLCH (approximation without a math lib) ────────────────────────
+// ── Hex → OKLCH (Björn Ottosson's OKLab) ───────────────────────────────────
 
 function oklchToDisplay(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16) / 255
-  const g = parseInt(hex.slice(3, 5), 16) / 255
-  const b = parseInt(hex.slice(5, 7), 16) / 255
-  const L = Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * 100)
-  const C = parseFloat((Math.sqrt(Math.pow((r - g) * 0.5, 2) + Math.pow((g - b) * 0.5, 2)) * 0.34).toFixed(2))
-  const H = (Math.round(Math.atan2(b - g, r - b) * (180 / Math.PI) + 360)) % 360
-  return `oklch(${L}% ${C} ${H})`
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+  const C = Math.hypot(A, B)
+  const H = C < 0.0005 ? 0 : (Math.atan2(B, A) * 180 / Math.PI + 360) % 360
+  return `oklch(${(L * 100).toFixed(1)}% ${C.toFixed(3)} ${H.toFixed(1)})`
 }
 
 // ── Load / Save ────────────────────────────────────────────────────────────
@@ -106,6 +111,7 @@ onMounted(async () => {
   } catch { /* use defaults */ }
   finally {
     loading.value = false
+    await nextTick()  // the watcher above marks the loaded values as a change
     dirty.value   = false
   }
 })
@@ -128,8 +134,7 @@ async function save() {
     await api.put('/settings', { theme: themePayload })
     themeStore.inject({ ...themeStore.theme, ...themePayload } as any)
     dirty.value = false
-    savedClientCount.value += Math.floor(Math.random() * 5)
-    showToast('Theme saved and broadcast', 'ok')
+    showToast('Theme saved. Visitors see it when they next load a page.', 'ok')
   } catch {
     showToast('Failed to save', 'err')
   } finally {
@@ -141,7 +146,7 @@ async function reset() {
   brandPrimary.value   = '#133250'
   borderRadiusPx.value = 6
   fontKey.value        = 'geist'
-  broadcastCss()
+  previewCss()
   dirty.value = false
 }
 
@@ -172,7 +177,7 @@ const previewProgress = ref(32)
           <p class="text-[10px] text-gray-400 uppercase tracking-widest font-medium leading-none mb-1">Platform / Theme</p>
           <h1 class="text-base font-semibold text-gray-900 leading-none">Brand &amp; typography</h1>
         </div>
-        <span class="text-xs text-gray-400 font-mono hidden lg:block">live · changes broadcast via CSS vars</span>
+        <span class="text-xs text-gray-400 font-mono hidden lg:block">{{ dirty ? 'unsaved · only you see these changes' : 'saved' }}</span>
         <button
           class="px-3 py-1.5 rounded-lg text-sm border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
           @click="reset"
@@ -256,7 +261,7 @@ const previewProgress = ref(32)
                     :value="oklchToDisplay(brandPrimary)"
                     type="text"
                     readonly
-                    class="px-3 py-2 rounded-lg border border-gray-100 text-sm font-mono w-52 bg-gray-50 text-gray-500 focus:outline-none cursor-default"
+                    class="px-3 py-2 rounded-lg border border-gray-100 text-sm font-mono w-64 bg-gray-50 text-gray-500 focus:outline-none cursor-default"
                   />
                 </div>
               </div>
@@ -342,7 +347,7 @@ const previewProgress = ref(32)
         <!-- Right: live preview panel -->
         <div class="w-72 shrink-0 border-l border-gray-200 bg-white flex flex-col">
           <div class="px-5 py-4 border-b border-gray-100">
-            <p class="text-[10px] font-semibold text-gray-400 tracking-widest">LIVE PREVIEW</p>
+            <p class="text-[10px] font-semibold text-gray-400 tracking-widest">PREVIEW · SAMPLE TUTORIAL</p>
           </div>
 
           <div class="flex-1 p-5 overflow-y-auto space-y-4">
@@ -363,7 +368,7 @@ const previewProgress = ref(32)
                 <p
                   class="text-xs text-gray-400 mt-1"
                   :style="{ fontFamily: selectedFont.family }"
-                >22 min · v1.4</p>
+                >22 min</p>
               </div>
 
               <!-- Buttons -->
@@ -400,11 +405,6 @@ const previewProgress = ref(32)
               </div>
             </div>
 
-            <!-- Broadcast log -->
-            <div class="bg-gray-950 rounded-xl p-3 font-mono text-[11px] leading-relaxed">
-              <p class="text-green-400">$ theme.brand-primary set → broadcast {{ savedClientCount }}</p>
-              <p class="text-gray-500">clients</p>
-            </div>
           </div>
         </div>
 

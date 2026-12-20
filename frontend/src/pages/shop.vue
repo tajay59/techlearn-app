@@ -7,6 +7,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useShopStore } from '@/stores/shop'
 import SiteNav from '@/components/SiteNav.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import { setPageMeta } from '@/utils/pageMeta'
 import { CATEGORY_META, categoryLabel, type Product, type CategoryKey } from '@/types/shop'
 
@@ -24,27 +25,18 @@ const hasBundleSavings = ref(false)
 const sortBy           = ref<'featured' | 'price_asc' | 'price_desc' | 'name'>('featured')
 const searchQuery      = ref('')
 
-const cart           = ref<Record<string, number>>({})
-const checkoutToast  = ref(false)
-const justAdded      = ref<string | null>(null)
-
-// Load cart and fetch catalog
 onMounted(async () => {
   setPageMeta('Shop · techlearn', 'Microcontrollers, sensors, boards and tools to follow along with the TechLearn tutorials.')
-  try {
-    const stored = localStorage.getItem('techlearn_shop_cart')
-    if (stored) {
-      cart.value = JSON.parse(stored)
-    } else {
-      cart.value = { 'TL-PCB-202': 1, 'TL-SEN-101': 1 }
-    }
-  } catch { /* ignore */ }
+  // Left behind by the demo cart that was here until v0.3.0
+  try { localStorage.removeItem('techlearn_shop_cart') } catch { /* ignore */ }
 
-  if (!shopStore.loaded) {
-    // Storefront fetches everything at once for client-side filtering; use max page_size
-    await shopStore.fetchAll({ page: 1, page_size: 100 })
-  }
+  if (!shopStore.loaded) await loadParts()
 })
+
+// Storefront fetches everything at once for client-side filtering; use max page_size
+function loadParts() {
+  return shopStore.fetchAll({ page: 1, page_size: 100 })
+}
 
 // A link to one part (/shop?sku=TL-MCU-001) scrolls to it and marks it
 const linkedSku = ref<string | null>(null)
@@ -66,13 +58,9 @@ function resetFilters() {
   searchQuery.value      = ''
 }
 
-watch(cart, (val) => {
-  try { localStorage.setItem('techlearn_shop_cart', JSON.stringify(val)) } catch { /* ignore */ }
-}, { deep: true })
-
 // ── Computed ──────────────────────────────────────────────────────────────────
 
-const loading  = computed(() => shopStore.loading && !shopStore.loaded)
+const loading  = computed(() => !shopStore.loaded && !shopStore.error)
 const products = computed<Product[]>(() => shopStore.products)
 
 const categoryCounts = computed<Record<string, number>>(() => {
@@ -86,10 +74,17 @@ const categoryCounts = computed<Record<string, number>>(() => {
   return counts
 })
 
-const skuTotal     = computed(() => shopStore.warehouse?.skus      ?? products.value.length)
-const inStockCount = computed(() => shopStore.warehouse?.in_stock  ?? products.value.filter(p => p.stock === 'in_stock').length)
-const sameDayCutoff = computed(() => shopStore.warehouse?.same_day_cutoff ?? '16:00 CET')
-const labEngineers  = computed(() => shopStore.warehouse?.lab_engineers   ?? 4)
+// Counted from the catalogue; '—' until it has loaded
+const summary = computed(() => {
+  const list  = products.value
+  const count = (n: number) => shopStore.loaded ? n : '—'
+  return [
+    { label: 'Parts',      value: count(list.length) },
+    { label: 'In stock',   value: count(list.filter(p => p.stock === 'in_stock').length) },
+    { label: 'Low stock',  value: count(list.filter(p => p.stock === 'low').length) },
+    { label: 'Categories', value: count(new Set(list.map(p => p.category)).size) },
+  ]
+})
 
 const filteredProducts = computed<Product[]>(() => {
   let list = products.value
@@ -116,22 +111,11 @@ const filteredProducts = computed<Product[]>(() => {
   }
 })
 
-const cartItems = computed(() =>
-  Object.entries(cart.value)
-    .map(([sku, qty]) => {
-      const p = products.value.find(pr => pr.sku === sku)
-      return p ? { ...p, qty } : null
-    })
-    .filter((x): x is Product & { qty: number } => x !== null)
-)
-
-const cartSubtotal = computed(() => cartItems.value.reduce((s, item) => s + item.price * item.qty, 0))
-
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function stockBadge(p: Product) {
   if (p.stock === 'in_stock')   return { label: 'IN STOCK',                       color: '#1E9A4A' }
-  if (p.stock === 'low')        return { label: `LOW · ${p.stock_count ?? 0}`,    color: '#C98A14' }
+  if (p.stock === 'low')        return { label: p.stock_count ? `LOW · ${p.stock_count}` : 'LOW STOCK', color: '#C98A14' }
   if (p.stock === 'backorder')  return { label: 'BACKORDER',                      color: '#C14040' }
   return { label: '', color: '#9AA1AC' }
 }
@@ -141,40 +125,12 @@ function specialBadge(p: Product): { label: string; style: 'dark' | 'blue' } | n
   if (p.badge === 'best_seller')        return { label: 'BEST SELLER',                             style: 'dark' }
   if (p.badge === 'workshop_favourite') return { label: 'WORKSHOP FAVOURITE',                      style: 'dark' }
   if (p.badge === 'new')                return { label: 'NEW',                                     style: 'blue' }
-  if (p.badge === 'bundle_savings')     return { label: `BUNDLE SAVES $${p.bundle_savings ?? 0}`,  style: 'blue' }
+  if (p.badge === 'bundle_savings')     return { label: p.bundle_savings ? `BUNDLE SAVES $${p.bundle_savings}` : 'BUNDLE', style: 'blue' }
   return null
 }
 
 function fmtPrice(p: number): string {
   return `$${p.toFixed(2)}`
-}
-
-function truncate(s: string, n: number): string {
-  return s.length > n ? s.slice(0, n - 1) + '…' : s
-}
-
-// ── Actions ────────────────────────────────────────────────────────────────────
-
-function addToCart(sku: string) {
-  cart.value = { ...cart.value, [sku]: (cart.value[sku] ?? 0) + 1 }
-  justAdded.value = sku
-  setTimeout(() => { if (justAdded.value === sku) justAdded.value = null }, 1200)
-}
-
-function removeFromCart(sku: string) {
-  const next = { ...cart.value }
-  delete next[sku]
-  cart.value = next
-}
-
-function clearCart() { cart.value = {} }
-
-function checkout() {
-  if (cartItems.value.length === 0) return
-  // Stub for the internal hardware library — would POST to an inventory svc in production
-  checkoutToast.value = true
-  clearCart()
-  setTimeout(() => { checkoutToast.value = false }, 4500)
 }
 
 function heroSrc(p: Product): string | null {
@@ -195,19 +151,15 @@ function heroSrc(p: Product): string | null {
         <div class="tl-shop-hero-text">
           <p class="tl-shop-eyebrow">
             <span class="tl-shop-eyebrow-dot"></span>
-            SHOP · INTERNAL HARDWARE
+            SHOP · PARTS
           </p>
-          <h1 class="tl-shop-title">Every part our tutorials reach for — on the shelf, at cost.</h1>
-          <p class="tl-shop-sub">Microcontrollers, sensors, carrier PCBs, cables and tools. Hot-linked from the tutorials that use them.</p>
+          <h1 class="tl-shop-title">Parts for following the tutorials.</h1>
+          <p class="tl-shop-sub">Microcontrollers, sensors, carrier PCBs, cables and tools, with links to the tutorials that use them. This is a catalogue for now: you can’t order here yet.</p>
         </div>
         <aside class="tl-shop-warehouse">
-          <p class="tl-shop-warehouse-title">WAREHOUSE</p>
+          <p class="tl-shop-warehouse-title">CATALOGUE</p>
           <dl class="tl-shop-warehouse-list">
-            <div><dt>SKUs</dt><dd>{{ skuTotal }}</dd></div>
-            <div><dt>In stock</dt><dd>{{ inStockCount }} / {{ skuTotal }}</dd></div>
-            <div><dt>Categories</dt><dd>{{ shopStore.warehouse?.categories ?? 5 }}</dd></div>
-            <div><dt>Same-day cutoff</dt><dd>{{ sameDayCutoff }}</dd></div>
-            <div><dt>Lab</dt><dd><span class="tl-shop-warehouse-link">{{ shopStore.warehouse?.lab_status ?? 'open' }} · {{ labEngineers }} engineers</span></dd></div>
+            <div v-for="row in summary" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
           </dl>
         </aside>
       </div>
@@ -254,33 +206,6 @@ function heroSrc(p: Product): string | null {
             </div>
           </div>
 
-          <!-- Cart panel -->
-          <div class="tl-shop-cart-panel">
-            <p class="tl-shop-cart-panel-title">CART</p>
-            <p v-if="cartItems.length === 0" class="tl-shop-cart-empty">
-              Empty. Click <strong>+ Add</strong> to drop parts in.
-            </p>
-            <ul v-else class="tl-shop-cart-items">
-              <li v-for="item in cartItems" :key="item.sku" class="tl-shop-cart-item">
-                <div class="tl-shop-cart-thumb">
-                  <img v-if="heroSrc(item)" :src="heroSrc(item)!" :alt="item.name" />
-                  <span v-else class="tl-shop-cart-thumb-placeholder">{{ item.sku.slice(0, 2) }}</span>
-                </div>
-                <span class="tl-shop-cart-item-name" :title="item.name">{{ truncate(item.name, 16) }}</span>
-                <span class="tl-shop-cart-item-price">{{ fmtPrice(item.price * item.qty) }}</span>
-                <button class="tl-shop-cart-item-remove" @click="removeFromCart(item.sku)" :aria-label="`Remove ${item.name}`">×</button>
-              </li>
-            </ul>
-            <div v-if="cartItems.length > 0" class="tl-shop-cart-subtotal">
-              <span>SUBTOTAL</span>
-              <strong>{{ fmtPrice(cartSubtotal) }}</strong>
-            </div>
-            <button
-              class="tl-shop-checkout-btn"
-              :disabled="cartItems.length === 0"
-              @click="checkout"
-            >Checkout →</button>
-          </div>
         </aside>
 
         <!-- Product grid -->
@@ -289,7 +214,7 @@ function heroSrc(p: Product): string | null {
             <p class="tl-shop-grid-status">
               {{ selectedCategory === 'all' ? 'ALL CATEGORIES' : categoryLabel(selectedCategory).toUpperCase() }}
               <span class="tl-shop-grid-sep">·</span>
-              SHOWING {{ filteredProducts.length }} / {{ skuTotal }}
+              SHOWING {{ filteredProducts.length }} / {{ products.length }}
             </p>
             <label class="tl-shop-sort">
               <span>sort ·</span>
@@ -315,6 +240,11 @@ function heroSrc(p: Product): string | null {
             </div>
           </div>
 
+          <div v-else-if="!shopStore.loaded" class="tl-shop-empty" role="alert">
+            <p>The parts couldn’t be loaded. Check your connection, then try again.</p>
+            <button class="tl-shop-empty-reset" @click="loadParts">Try again</button>
+          </div>
+
           <div v-else-if="filteredProducts.length === 0" class="tl-shop-empty">
             <p>No products match your filters.</p>
             <button class="tl-shop-empty-reset" @click="resetFilters">Reset filters</button>
@@ -326,7 +256,7 @@ function heroSrc(p: Product): string | null {
               :id="`part-${p.sku}`"
               :key="p.sku"
               class="tl-shop-product"
-              :class="{ 'tl-shop-product--added': justAdded === p.sku, 'tl-shop-product--linked': linkedSku === p.sku }"
+              :class="{ 'tl-shop-product--linked': linkedSku === p.sku }"
             >
               <!-- Cover -->
               <div class="tl-shop-cover" :class="{ 'tl-shop-cover--has-img': heroSrc(p) }">
@@ -370,16 +300,6 @@ function heroSrc(p: Product): string | null {
               <!-- Footer -->
               <div class="tl-shop-foot">
                 <span class="tl-shop-price">{{ fmtPrice(p.price) }}</span>
-                <button
-                  v-if="p.stock !== 'backorder'"
-                  class="tl-shop-add-btn"
-                  @click="addToCart(p.sku)"
-                >+ Add</button>
-                <button
-                  v-else
-                  class="tl-shop-add-btn tl-shop-add-btn--notify"
-                  @click="addToCart(p.sku)"
-                >Notify</button>
               </div>
             </article>
           </div>
@@ -387,37 +307,7 @@ function heroSrc(p: Product): string | null {
       </div>
     </section>
 
-    <!-- ── Bottom features strip ──────────────────────────────────────────── -->
-    <section class="tl-shop-features">
-      <div class="tl-shop-features-inner">
-        <div class="tl-shop-feature">
-          <p class="tl-shop-feature-title">SHIPPING</p>
-          <p class="tl-shop-feature-text">Same-day before 16:00 CET. Tracked via internal courier.</p>
-        </div>
-        <div class="tl-shop-feature">
-          <p class="tl-shop-feature-title">PRICING</p>
-          <p class="tl-shop-feature-text">Internal · net cost passthrough · no markup.</p>
-        </div>
-        <div class="tl-shop-feature">
-          <p class="tl-shop-feature-title">CROSS-LINKED</p>
-          <p class="tl-shop-feature-text">Every part lists the tutorials it appears in.</p>
-        </div>
-        <div class="tl-shop-feature">
-          <p class="tl-shop-feature-title">LAB SUPPORT</p>
-          <p class="tl-shop-feature-text">Ask in #hardware or open a ticket via /admin/help.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Toast on checkout ──────────────────────────────────────────────── -->
-    <Transition name="fade">
-      <div v-if="checkoutToast" class="tl-shop-toast">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        Order submitted. Pickup at lab — 16:00 CET cutoff.
-      </div>
-    </Transition>
+    <SiteFooter />
 
   </div>
 </template>
@@ -526,37 +416,6 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-search input::placeholder { color: #9AA1AC; }
 
-.tl-shop-cart-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border: 1px solid #E4E7ED;
-  border-radius: 10px;
-  background: #fff;
-  cursor: pointer;
-  font-size: 13px;
-  color: #0E1116;
-  font-family: inherit;
-  position: relative;
-  transition: border-color 0.15s;
-}
-.tl-shop-cart-btn:hover { border-color: #9AA1AC; }
-.tl-shop-cart-count {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  background: var(--brand-primary);
-  color: #fff;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  min-width: 20px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px #fff;
-}
 
 /* ── Hero ───────────────────────────────────────────────────────────────────── */
 .tl-shop-hero {
@@ -633,13 +492,6 @@ function heroSrc(p: Product): string | null {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.tl-shop-warehouse-link {
-  color: var(--brand-primary);
-  text-decoration: none;
-  cursor: pointer;
-  font-weight: 500;
-}
-.tl-shop-warehouse-link:hover { text-decoration: underline; }
 
 /* ── Main grid layout ───────────────────────────────────────────────────────── */
 .tl-shop-main {
@@ -739,111 +591,6 @@ function heroSrc(p: Product): string | null {
   cursor: pointer;
 }
 
-/* Cart panel */
-.tl-shop-cart-panel {
-  background: #fff;
-  border: 1px solid #E4E7ED;
-  border-radius: 10px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.tl-shop-cart-panel-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #9AA1AC;
-  margin: 0;
-  text-transform: uppercase;
-}
-.tl-shop-cart-empty {
-  font-size: 12px;
-  color: #9AA1AC;
-  text-align: center;
-  padding: 4px 0;
-  margin: 0;
-  line-height: 1.5;
-}
-.tl-shop-cart-empty strong { color: var(--brand-primary); font-weight: 600; }
-.tl-shop-cart-items {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.tl-shop-cart-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-.tl-shop-cart-thumb {
-  width: 30px;
-  height: 30px;
-  border-radius: 5px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: #EEF0F4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.tl-shop-cart-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.tl-shop-cart-thumb-placeholder { font-size: 9px; font-weight: 700; color: #9AA1AC; }
-.tl-shop-cart-item-name { flex: 1; color: #2B323D; }
-.tl-shop-cart-item-price {
-  color: #0E1116;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.tl-shop-cart-item-remove {
-  background: none;
-  border: none;
-  color: #9AA1AC;
-  cursor: pointer;
-  padding: 0 2px;
-  font-size: 16px;
-  line-height: 1;
-  font-family: inherit;
-}
-.tl-shop-cart-item-remove:hover { color: #DC2626; }
-.tl-shop-cart-subtotal {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-top: 10px;
-  border-top: 1px solid #E4E7ED;
-}
-.tl-shop-cart-subtotal span {
-  color: #9AA1AC;
-  letter-spacing: 0.1em;
-  font-weight: 600;
-  font-size: 10px;
-}
-.tl-shop-cart-subtotal strong {
-  font-size: 17px;
-  color: #0E1116;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.tl-shop-checkout-btn {
-  padding: 10px;
-  background: var(--brand-primary);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s, opacity 0.15s;
-}
-.tl-shop-checkout-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-primary) 85%, white); }
-.tl-shop-checkout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
 /* ── Grid head ──────────────────────────────────────────────────────────────── */
 .tl-shop-grid-head {
   display: flex;
@@ -896,9 +643,6 @@ function heroSrc(p: Product): string | null {
 .tl-shop-product:hover {
   border-color: #9AA1AC;
   box-shadow: 0 2px 12px rgba(14,17,22,0.06);
-}
-.tl-shop-product--added {
-  animation: cart-pop 0.6s ease-out;
 }
 .tl-shop-product--skeleton {
   pointer-events: none;
@@ -1096,29 +840,6 @@ function heroSrc(p: Product): string | null {
   color: #0E1116;
   font-variant-numeric: tabular-nums;
 }
-.tl-shop-add-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 20px;
-  background: var(--brand-primary);
-  color: #fff;
-  border: none;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s;
-}
-.tl-shop-add-btn:hover { background: color-mix(in srgb, var(--brand-primary) 85%, white); }
-.tl-shop-add-btn--notify {
-  background: transparent;
-  color: var(--brand-primary);
-  border: 1.5px solid var(--brand-primary);
-  padding: 6.5px 18px;
-}
-.tl-shop-add-btn--notify:hover { background: var(--brand-primary); color: #fff; }
 
 /* Empty state */
 .tl-shop-empty {
@@ -1140,75 +861,6 @@ function heroSrc(p: Product): string | null {
   transition: border-color 0.15s;
 }
 .tl-shop-empty-reset:hover { border-color: var(--brand-primary); }
-
-/* ── Bottom features strip ─────────────────────────────────────────────────── */
-.tl-shop-features {
-  border-top: 1px solid #E4E7ED;
-  padding: 40px 0 64px;
-  background: #fff;
-}
-.tl-shop-features-inner {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 32px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 40px;
-}
-.tl-shop-feature {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.tl-shop-feature-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--brand-primary);
-  margin: 0;
-  text-transform: uppercase;
-}
-.tl-shop-feature-text {
-  font-size: 12.5px;
-  color: #5B6573;
-  line-height: 1.55;
-  margin: 0;
-}
-@media (max-width: 1100px) {
-  .tl-shop-features-inner { grid-template-columns: repeat(2, 1fr); gap: 28px; }
-}
-@media (max-width: 640px) {
-  .tl-shop-features-inner { grid-template-columns: 1fr; }
-}
-
-/* Toast */
-.tl-shop-toast {
-  position: fixed;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #0E1116;
-  color: #fff;
-  padding: 14px 22px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
-  z-index: 100;
-}
-.tl-shop-toast svg { color: #1E9A4A; }
-
-/* Animations */
-@keyframes cart-pop {
-  0%   { transform: scale(1); }
-  30%  { transform: scale(1.02); box-shadow: 0 6px 24px rgba(19,50,80,0.25); }
-  100% { transform: scale(1); }
-}
-.fade-enter-active, .fade-leave-active { transition: opacity 0.25s, transform 0.25s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; transform: translate(-50%, 8px); }
 
 /* Responsive */
 @media (max-width: 1100px) {
