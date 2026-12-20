@@ -186,7 +186,7 @@ The Playwright suite covers every live or partial PRD journey (TRD TST-1). The j
 
 | ID | Journey | PRD | Roles | Phone | Wave |
 |---|---|---|---|---|---|
-| J-1 | Read without an account: home, banners, tracks, a tutorial, place remembered on the device; page titles; no requests to other sites | READ-1, 2, 3, 5, 6; LRN-1; PLT-1, 4 | Anonymous | Yes | 1 |
+| J-1 | Read without an account: home, tracks, a tutorial, place remembered on the device; page titles; no requests to other sites | READ-1, 2, 3, 5, 6; LRN-1; PLT-1, 4 | Anonymous | Yes | 1 |
 | J-2 | Sign up with an e-mail code, sign in, stay signed in after a reload, sign out | ACC-1, 3; NTF-7 | Anonymous → student | Yes | 1 |
 | J-3 | Reset a password with a code; lockout after repeated failures | ACC-4, 5 | Student | | 1 |
 | J-4 | Create a tutorial from each entry point and build it with one block of every type; save, reload, preview; the limits of embed and simulation frames | BLD-1, 2, 3, 7, 10; BLK-1; PLT-2 | Author | | 1 |
@@ -300,7 +300,7 @@ About 30 minutes, with the seed data, in Chrome on a computer and on a real phon
 4. Upload an image and a short video; wait for the video to be ready.
 5. Submit; as an editor, request changes, then approve; as an admin, publish; read it as a reader.
 6. Place a live-data block on the test broker and watch a value arrive.
-7. As an admin, change a setting or banner and see it on the home page.
+7. As an admin, change the theme and see it on the home page.
 8. Look at anything this release changed, and at its pull requests' notes.
 
 The pass, the other cases a release must run, and their results are recorded in the release's `release-test` issue ([test plan](testing/README.md#5-the-release-test)). Anything found is filed with a severity; an S1 or S2 stops the deploy.
