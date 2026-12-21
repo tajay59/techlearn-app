@@ -134,7 +134,7 @@ const shellStyle = computed(() => {
           class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
         >
           <AppIcon icon="videocam_off" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-600">This video can't be shown: only YouTube and Vimeo videos can be embedded.</span>
+          <span class="text-xs text-gray-300">This video can't be shown: only YouTube and Vimeo videos can be embedded.</span>
         </div>
 
         <!-- Self-hosted asset video -->
@@ -155,7 +155,7 @@ const shellStyle = computed(() => {
           class="w-full h-full flex flex-col items-center justify-center gap-2"
         >
           <AppIcon icon="play_circle" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-600">No video source set</span>
+          <span class="text-xs text-gray-300">No video source set</span>
         </div>
 
       </div>

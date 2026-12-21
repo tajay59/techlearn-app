@@ -233,4 +233,9 @@ function dotSize(step: ProcedureStep, idx: number) {
 /* Vuetify starts the step body at its content width; stretch it so every
    card spans the column whatever the length of its text. */
 .procedure-timeline :deep(.v-timeline-item__body) { justify-self: stretch; }
+/* Vuetify shares spare width with the empty column on the other side of the
+   line, which would push the steps to the right. The steps take it all. */
+.procedure-timeline.v-timeline--vertical.v-timeline--density-default {
+  grid-template-columns: min-content min-content 1fr;
+}
 </style>

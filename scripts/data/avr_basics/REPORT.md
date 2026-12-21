@@ -77,7 +77,7 @@ The slugs are the ones the local stack made from the titles. Production makes it
 
    This builds all seven tutorials and runs the server's checks. It sends nothing.
 4. **Load when you are ready to submit.** Add `--apply`. An admin also adds `--create-track` on the first run. The loader:
-   - uploads the 7 figures
+   - uploads the 6 figures
    - creates the 7 tutorials as drafts, linked to each other
    - saves each page as a version labelled "AVR Basics loader"
 
@@ -85,7 +85,7 @@ The slugs are the ones the local stack made from the titles. Production makes it
 
    The loader stops if the Microcontrollers track doesn't exist. A track lists only published tutorials, so make the track right before the first tutorial goes for review, not earlier.
 5. **Create the series page** with the text in part 1, and add the 7 drafts in order. Submit the page for review (SER-8). Once it is approved, the unpublished parts show as "coming soon".
-6. **Review and publish each tutorial on its own** (PUB-1 to PUB-5), in order, starting with part 1. Parts 1 to 3 need no hardware, so they can go out first.
+6. **Review each tutorial** (PUB-1 to PUB-5), then publish all seven in one sitting. Wait until every part is approved: the parts link to each other, and a link to an unpublished part opens "Page not found".
 7. **Read each one on production** once it is published:
    - a phone and a desktop
    - every "Show solution" panel open
@@ -94,7 +94,7 @@ The slugs are the ones the local stack made from the titles. Production makes it
 
 ### After publishing
 
-8. **Decide about the "Next:" lines.** Each tutorial except the last ends with "**Next:** …", a link to the following part. Once SER-2 shows previous and next links on each tutorial, these lines say the same thing twice. Take them out in the content files and run the loader again on the drafts, or leave them in, since they also say what comes next.
+8. **Decide about the "Next:" lines.** Each tutorial except the last ends with "**Next:** …", a link to the following part. Once SER-2 shows previous and next links on each tutorial, these lines say the same thing twice. Leave them in, since they also say what comes next, or take them out in the content files, run the loader again and push each tutorial live. Don't rename a quiz, a procedure or a step when you edit: readers' saved results are kept under those titles.
 
 ### Local drafts now
 

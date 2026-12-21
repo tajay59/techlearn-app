@@ -178,6 +178,10 @@ avrdude -c stk500v2 -P COM5 -p t2313 -B 8 -U flash:w:blink_all.hex:i
         Change `-P COM5` to your programmer's port (`/dev/ttyACM0` on Linux), or use `-c usbasp` and leave
         out `-P` for a USBasp. `-B 8` slows the ISP clock to suit a chip running at 1 MHz.
     """)
+    pg.callout("note", "Using an ATtiny4313", """
+        The programs and the wiring stay the same. Choose the device ATtiny4313 in Microchip Studio, both for the
+        project and in Device Programming. In the terminal, use `-mmcu=attiny4313` and `-p t4313`.
+    """)
 
     # ── Check ───────────────────────────────────────────────────────────────
     pg.section("Check your result")

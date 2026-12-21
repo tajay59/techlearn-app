@@ -47,6 +47,17 @@ class Api:
         self.base = base.rstrip("/") + "/api/v1"
         self.token = ""
 
+    def exists(self, path: str) -> bool:
+        """False when the site answers 404; any other error stops the run."""
+        req = urllib.request.Request(self.base + path, headers={"Authorization": f"Bearer {self.token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60):
+                return True
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+            raise SystemExit(f"GET {path}: HTTP {e.code}")
+
     def call(self, method: str, path: str, body=None, form=None, files=None):
         headers = {"Accept": "application/json"}
         if self.token:
@@ -167,13 +178,14 @@ def main() -> int:
         api.call("POST", "/tracks", body=TRACK)
         print("  added track Microcontrollers")
 
-    # Figures: upload each once per site; re-upload only if the file changed.
+    # Figures: upload each once per site; again only if the file changed or
+    # someone deleted it from the site.
     assets: dict[str, str] = {}
     for file in sorted(set().union(*(images_in(t) for _, t in built))):
         content = (HERE / "figures" / file).read_bytes()
         digest = hashlib.sha256(content).hexdigest()
         known = state["assets"].get(file)
-        if known and known["sha256"] == digest:
+        if known and known["sha256"] == digest and api.exists(f"/assets/{known['id']}"):
             assets[file] = known["id"]
             continue
         r = api.call("POST", "/assets", files=(file, content, "image/png"))

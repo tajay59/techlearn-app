@@ -53,7 +53,8 @@ function buildTextStyle(config: TextComponentConfig | undefined): Record<string,
     const width   = resolveResponsive(l.width,   'desktop')
     if (margin)  out.margin  = margin
     if (padding) out.padding = padding
-    if (width)   out.width   = width
+    // The author's width replaces the reading measure.
+    if (width) { out.width = width; out['--prose-measure'] = 'none' }
   }
   if (a) {
     if (a.opacity !== undefined) out.opacity = String(a.opacity)
@@ -107,10 +108,7 @@ const innerStyle = computed(() => {
 </template>
 
 <style scoped>
-/* A readable measure: about 75 characters a line, however wide the canvas. */
-.prose-content { color: #374151; line-height: 1.75; font-size: 1rem; max-width: var(--reading-measure, 36em); }
-.prose-content.text-center { margin-inline: auto; }
-.prose-content.text-right  { margin-left: auto; }
+.prose-content { color: #374151; line-height: 1.75; font-size: 1rem; }
 .prose-content :deep(p)   { margin: 0 0 1em; }
 .prose-content :deep(p:last-child) { margin-bottom: 0; }
 .prose-content :deep(strong) { font-weight: 600; color: #111827; }
@@ -134,4 +132,11 @@ const innerStyle = computed(() => {
   font-weight: 700; color: #111827; margin: 1.25em 0 0.5em;
 }
 .prose-content :deep(hr) { border: none; border-top: 1px solid #e5e7eb; margin: 1.5em 0; }
+/* A readable measure: about 75 characters a line, however wide the canvas.
+   Only text has it; tables and code keep the full width. */
+.prose-content :deep(> :is(p, ul, ol, blockquote, h1, h2, h3, h4)) {
+  max-width: var(--prose-measure, var(--reading-measure, 36em));
+}
+.prose-content.text-center :deep(> :is(p, ul, ol, blockquote, h1, h2, h3, h4)) { margin-inline: auto; }
+.prose-content.text-right  :deep(> :is(p, ul, ol, blockquote, h1, h2, h3, h4)) { margin-left: auto; }
 </style>

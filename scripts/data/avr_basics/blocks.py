@@ -16,7 +16,10 @@ FIRMWARE = Path(__file__).parent / "firmware"
 
 
 class Page:
-    """Collects blocks for one tutorial; ids are stable across runs."""
+    """Collects blocks for one tutorial. Most ids are a running number, so they
+    move when a block is added or removed. Readers' saved results belong to the
+    ids of quizzes, procedures and their steps, so those come from their titles:
+    keep a title unchanged once its tutorial is published."""
 
     def __init__(self, key: str):
         self.key = key
@@ -28,13 +31,18 @@ class Page:
         self.n += 1
         return f"{self.key}-{self.n:03d}"
 
-    def _block(self, type_: str, props: dict, h: int, children: list[dict] | None = None) -> dict:
-        return {"id": self._id(), "type": type_, "grid": {"x": 0, "y": 0, "w": 12, "h": h},
+    def _named(self, kind: str, title: str) -> str:
+        return f"{self.key}-{kind}-{_slug(title)}"[:64]
+
+    def _block(self, type_: str, props: dict, h: int, children: list[dict] | None = None,
+               id_: str | None = None) -> dict:
+        return {"id": id_ or self._id(), "type": type_, "grid": {"x": 0, "y": 0, "w": 12, "h": h},
                 "display_order": 0, "visible": True, "style": None, "props": props,
                 "children": children or []}
 
-    def add(self, type_: str, props: dict, h: int = 3, children: list[dict] | None = None) -> dict:
-        b = self._block(type_, props, h, children)
+    def add(self, type_: str, props: dict, h: int = 3, children: list[dict] | None = None,
+            id_: str | None = None) -> dict:
+        b = self._block(type_, props, h, children, id_)
         self.blocks.append(b)
         return b
 
@@ -93,13 +101,15 @@ class Page:
     def procedure(self, title: str, steps: list[tuple], h: int | None = None):
         """steps: (title, body) or (title, body, callout_type, callout_text)."""
         out = []
-        for i, s in enumerate(steps):
-            st = {"id": f"{self.key}-s{len(self.blocks)}-{i}", "title": s[0], "body": _dedent(s[1])}
+        for s in steps:
+            st = {"id": f"{self.key}-step-{_slug(s[0])}"[:64], "title": s[0], "body": _dedent(s[1])}
             if len(s) > 2:
                 st["callout_type"], st["callout_text"] = s[2], _dedent(s[3])
             out.append(st)
+        assert len({st["id"] for st in out}) == len(out), f"{self.key}: two steps share a title"
         return self.add("procedure", {"title": title, "steps": out, "numbered": True, "connector": True,
-                                      "allow_check_off": True}, h or len(steps) * 2 + 1)
+                                      "allow_check_off": True}, h or len(steps) * 2 + 1,
+                        id_=self._named("procedure", title))
 
     def accordion(self, items: list[tuple[str, list[dict]]], h: int = 3):
         """items: (title, [child blocks made with .child_*])."""
@@ -124,7 +134,7 @@ class Page:
                                    for j, t in enumerate(opts)],
                        "explanation": q.get("why", "")})
         return self.add("quiz", {"title": title, "questions": qs, "pass_score": 70, "show_answers": True,
-                                 "retry": True}, len(questions) * 3 + 2)
+                                 "retry": True}, len(questions) * 3 + 2, id_=self._named("quiz", title))
 
     # Children for accordions: built but not added to the page's top level.
     def child_p(self, text: str):
@@ -180,6 +190,10 @@ def _keep_units(block: dict) -> None:
         block["props"] = walk(block["props"])
     for child in block["children"]:
         _keep_units(child)
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def _bits(values: str) -> tuple[list[str], list[list[str]]]:

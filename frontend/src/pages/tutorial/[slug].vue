@@ -109,8 +109,26 @@ async function loadProgress() {
   if (lastBlockId.value) {
     await nextTick()
     const el = document.querySelector(`[data-block-id="${lastBlockId.value}"]`)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (el) {
+      await loadImagesAbove(el)
+      // Don't pull back a reader who has already started to scroll.
+      if (window.scrollY < 50) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
   }
+}
+
+// Lazy images have no height until they load, so ones above the target would
+// push it down after the scroll. Load them first, for at most 3 seconds.
+async function loadImagesAbove(el: Element) {
+  const above = [...document.querySelectorAll<HTMLImageElement>('.tutorial-canvas img')]
+    .filter((img) => !img.complete && img.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+  if (!above.length) return
+  const loaded = above.map((img) => new Promise<void>((resolve) => {
+    img.addEventListener('load', () => resolve(), { once: true })
+    img.addEventListener('error', () => resolve(), { once: true })
+    img.loading = 'eager'
+  }))
+  await Promise.race([Promise.all(loaded), new Promise((resolve) => setTimeout(resolve, 3000))])
 }
 
 // ── Progress — save ──────────────────────────────────────────────────────────
