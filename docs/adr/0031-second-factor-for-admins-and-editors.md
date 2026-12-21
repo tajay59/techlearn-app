@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed 2026-12-21 |
+| **Status** | Accepted 2026-12-21 |
 | **Implementation** | Built 2026-12-21 with roadmap P1-8 |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |
@@ -67,9 +67,9 @@ For the secret: the existing `FERNET_KEY`, or a key of its own that only auth-sv
 - The audit log (Data Schema D-3) isn't built yet. Resets are in the service log, with who did them, until it is.
 - Not built: remembering a device, WebAuthn or passkeys, a list of sessions per device.
 
-### For the owner to decide
+### Decided by the product owner, 2026-12-21
 
-1. Accept this ADR.
+1. This ADR is accepted, with editors held to the same rule as admins.
 2. No grace period for admins and editors (setup at the next sign-in), rather than some days of normal access.
 3. Ending the other sessions when the app is turned on or replaced, and keeping them when it is turned off or new recovery codes are made.
 4. The limits: 5 tries per challenge, 10 failures per account and address in 15 minutes, 20 wrong app codes per account in 4 hours.
