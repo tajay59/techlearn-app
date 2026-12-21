@@ -55,6 +55,14 @@ Every release of TechLearn that has reached production, newest first, and the ch
   - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
 - HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 - For an admin or editor, a right password no longer signs in by itself: the session starts after the code. Wrong codes count towards the sign-in lockout like wrong passwords. A session of an admin or editor that began without a code ends at its next refresh. Turning two-step sign-in on or moving to another app signs the person out on their other devices. (P1-8)
+- The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
+- The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+- Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").
+
+### Fixed
+
+- Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
+- The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
 
 ## [0.8.0] - 2026-12-21
 
