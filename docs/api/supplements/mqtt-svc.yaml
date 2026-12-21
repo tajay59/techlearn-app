@@ -83,6 +83,9 @@ operations:
 
   GET /api/v1/mqtt/brokers/bridges/state:
     summary: Connection state of each external broker
+    description: |
+      `idle` means that no tutorial uses a topic of this broker, so the subscriber
+      doesn't connect to it.
     roles: [admin]
     responses:
       "200":
@@ -92,7 +95,9 @@ operations:
 
   GET /api/v1/mqtt/brokers/topics:
     summary: The 20 topics with the most cached values
-    description: Reads Redis with `KEYS`, which scans every key in the instance.
+    description: |
+      Only topics in use, the ones the subscriber asks for. Reads Redis with `KEYS`,
+      which scans every key in the instance.
     roles: [admin]
     responses:
       "200":
@@ -106,7 +111,7 @@ operations:
 
   GET /api/v1/mqtt/brokers/payload-tail:
     summary: The newest messages from all brokers
-    description: Up to `limit` (at most 100) of the last 200 messages kept.
+    description: Up to `limit` (at most 100) of the last 200 messages kept, on topics in use.
     roles: [admin]
     responses:
       "200":
@@ -188,7 +193,7 @@ schemas:
       url: {type: string}
       bridge_enabled: {type: boolean}
       active: {type: boolean}
-      state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url, refused_address]}
+      state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url, refused_address, idle]}
       tls_version: {type: [string, 'null']}
       topics: {type: integer, description: Messages counted in the last day.}
       throughput_pm: {type: number, description: Messages in the current minute.}

@@ -26,7 +26,8 @@ from argon2 import PasswordHasher, profiles
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 BCRYPT_ROUNDS = 12
-_ARGON2 = PasswordHasher.from_parameters(profiles.RFC_9106_LOW_MEMORY)  # Argon2id, t=3, m=64 MiB, p=4
+PROFILE = profiles.RFC_9106_LOW_MEMORY  # Argon2id, t=3, m=64 MiB, p=4
+_ARGON2 = PasswordHasher.from_parameters(PROFILE)
 _BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
 _SLOTS = asyncio.Semaphore(2)
 
@@ -64,9 +65,14 @@ def verify_password_sync(password: str, stored: str) -> tuple[bool, bool]:
 _DUMMY_HASH = _ARGON2.hash("not a password")
 
 
-async def hash_password(password: str) -> str:
+async def in_hash_slot(work, *args):
+    """Run hashing work in a thread, in one of the two slots."""
     async with _SLOTS:
-        return await asyncio.to_thread(hash_password_sync, password)
+        return await asyncio.to_thread(work, *args)
+
+
+async def hash_password(password: str) -> str:
+    return await in_hash_slot(hash_password_sync, password)
 
 
 async def verify_password(password: str, stored: str | None) -> tuple[bool, bool]:

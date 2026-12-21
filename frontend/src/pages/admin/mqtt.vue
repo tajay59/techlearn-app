@@ -53,7 +53,7 @@ interface BridgeState {
   url: string
   bridge_enabled: boolean
   active: boolean
-  state: 'connected' | 'reconnecting' | 'disconnected' | 'refused_address'
+  state: 'connected' | 'reconnecting' | 'disconnected' | 'invalid_url' | 'refused_address' | 'idle'
   tls_version: string | null
   topics: number
   throughput_pm: number
@@ -273,9 +273,17 @@ function stateDot(state: string) {
   return 'bg-gray-400'
 }
 
-// mqtt-svc connects only to brokers at public internet addresses.
+// mqtt-svc connects only to brokers at public internet addresses, and only
+// while a tutorial uses one of the broker's topics.
 function stateLabel(state: string) {
-  return state === 'refused_address' ? 'NOT A PUBLIC ADDRESS' : state.toUpperCase()
+  if (state === 'refused_address') return 'NOT A PUBLIC ADDRESS'
+  if (state === 'idle') return 'NO TOPICS IN USE'
+  return state.toUpperCase()
+}
+
+function stateHint(state: string): string | undefined {
+  if (state === 'refused_address') return 'TechLearn connects only to brokers at public internet addresses. Change the address, or delete this broker.'
+  if (state === 'idle') return 'No tutorial uses a topic of this broker, so TechLearn isn\'t connected to it. It connects when a live-data block does.'
 }
 
 function topicColor(topic: string): string {
@@ -441,7 +449,7 @@ function topicColor(topic: string): string {
                     <span v-else class="text-[11px] text-gray-400">none</span>
                   </td>
                   <td class="px-4 py-3">
-                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="stateClasses(b.state)" :title="b.state === 'refused_address' ? 'TechLearn connects only to brokers at public internet addresses. Change the address, or delete this broker.' : undefined">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="stateClasses(b.state)" :title="stateHint(b.state)">
                       <span class="w-1.5 h-1.5 rounded-full inline-block" :class="stateDot(b.state)"></span>
                       {{ stateLabel(b.state) }}
                     </span>
@@ -489,7 +497,7 @@ function topicColor(topic: string): string {
               <div class="overflow-y-auto max-h-72">
                 <div v-if="topics.length === 0" class="flex flex-col items-center justify-center py-10 text-center">
                   <span class="w-8 h-8 flex items-center text-gray-200 mb-2" v-html="SVG.topic"></span>
-                  <p class="text-xs text-gray-400">No topics seen yet</p>
+                  <p class="text-xs text-gray-400">No topics seen yet. Only topics that tutorials use are shown.</p>
                 </div>
                 <button
                   v-for="t in topics"

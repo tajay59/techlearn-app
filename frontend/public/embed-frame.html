@@ -4,25 +4,36 @@
 <meta charset="UTF-8">
 <title>Embedded content</title>
 <!--
-  The page an HTML embed block runs in (ViewerHtmlEmbed.vue, Security model
-  SD-3). It is a page of its own, not a srcdoc frame, because a srcdoc frame
-  inherits the site's script policy, which would stop the author's script.
-  nginx gives this page its own policy instead: the author's code runs, but
-  can't request anything from other sites.
+  The page an HTML embed block shows (ViewerHtmlEmbed.vue, Security model SD-3,
+  ADR-0010). It holds one frame, embed-code.html, in which the author's code
+  runs, and passes messages between that frame and the block. None of the
+  author's code runs here.
 
-  It waits for the author's code from the page that frames it.
+  It exists for its policy (nginx.conf): frame-src allows only embed-code.html,
+  and a page's frame-src also decides where its frames may go, so the frame with
+  the author's code can't open another site.
 -->
-<script>
-addEventListener('message', function receive(event) {
-  if (parent === window || event.source !== parent) return
-  if (!event.data || event.data.type !== 'techlearn:embed') return
-  removeEventListener('message', receive)
-  document.open()
-  document.write(String(event.data.html))
-  document.close()
-})
-if (parent !== window) parent.postMessage({ type: 'techlearn:embed-ready' }, '*')
-</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
 </head>
-<body></body>
+<body>
+<script>
+var frame = document.createElement('iframe')
+frame.setAttribute('sandbox', 'allow-scripts')
+frame.setAttribute('title', 'Embedded content')
+frame.src = '/embed-code.html'
+addEventListener('message', function (event) {
+  if (parent === window || !event.data) return
+  if (event.source === frame.contentWindow && event.data.type === 'techlearn:embed-ready') {
+    parent.postMessage({ type: 'techlearn:embed-ready' }, '*')
+  } else if (event.source === parent && event.data.type === 'techlearn:embed') {
+    // '*' because the sandboxed frame has no origin to name.
+    frame.contentWindow.postMessage({ type: 'techlearn:embed', html: event.data.html }, '*')
+  }
+})
+document.body.appendChild(frame)
+</script>
+</body>
 </html>

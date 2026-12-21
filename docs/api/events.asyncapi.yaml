@@ -650,7 +650,7 @@ channels:
     address: mqtt:{broker_id}:{topic}
     title: mqtt:{broker_id}:{topic}
     description: |
-      Every value mqtt-svc receives from an external broker, one channel per broker
+      Every value mqtt-svc receives from an external broker (topics in use only), one channel per broker
       and MQTT topic. mqtt-svc also keeps the latest value in
       `mqtt:latest:{broker_id}:{topic}` (1 hour) and the last 200 messages in the
       list `mqtt:tail`.
@@ -730,7 +730,8 @@ channels:
       in tutorials. Without a ticket, or with a student's, only the broker and topic
       pairs that published tutorials use; with an author's, editor's or admin's
       ticket (`POST /api/v1/notifications/ws-ticket`, single use), any topic, for
-      the builder and review. A topic this reader may not read, or an unknown or
+      the builder and review; mqtt-svc then subscribes to it within about 10 seconds,
+      if it hadn't. A topic this reader may not read, or an unknown or
       used ticket, closes the socket with `4003` after it opens. A socket opened with
       a ticket closes with `4401` when that sign-in session ends. One exact topic per
       socket; MQTT wildcards (`+`, `#`) are not supported.
@@ -801,9 +802,12 @@ channels:
   # ---------------------------------------------------------------- MQTT
   externalMqttTopic:
     address: '{topic}'
-    title: Any topic on an external broker
+    title: A topic in use on an external broker
     description: |
-      mqtt-svc subscribes to `#` (every topic) on each active external broker. The
+      mqtt-svc subscribes, on each active external broker, only to the topics in use:
+      those of live-data blocks in tutorials that aren't archived, and those an
+      author, editor or admin opened in `/ws/mqtt` in the last 6 hours. Never to a
+      wildcard. The
       payload is passed on as text: decoded as UTF-8, with invalid bytes replaced.
       TechLearn adds no topic convention for external brokers: the topics are the
       devices' own, and authors type them into live-data blocks.
@@ -976,11 +980,17 @@ operations:
       once in 15 minutes per address; the sign-up answer is the same as for a new
       address). `failed_sign_ins` when an account reaches 100 failed sign-ins in
       a day, from any addresses (once a day; the account isn't locked for it).
+      For two-step sign-in (ADR-0031): `second_factor_on` (turned on, or moved
+      to another app), `second_factor_off`, `second_factor_reset` (by an admin or
+      on the server), `recovery_code_used`, `recovery_codes_new`, and
+      `second_factor_guessing` when app codes are refused after many wrong ones.
+      Never a code or a secret.
     tags:
       - name: kafka
     x-source:
       - services/auth-svc/utils/account_notices.py:notify_existing_account
       - services/auth-svc/utils/account_notices.py:record_daily_failure
+      - services/auth-svc/utils/account_notices.py:notify
   sendEmailUserCreated:
     action: send
     channel:
@@ -1251,7 +1261,8 @@ operations:
     description: |
       `account_exists`: says the address already has an account, with links to
       sign in and to reset the password. `failed_sign_ins`: says there were many
-      failed sign-ins, with a link to change the password. Logged in `email_logs`
+      failed sign-ins, with a link to change the password. The two-step sign-in
+      kinds say what happened, and what to do if it wasn't the owner. Logged in `email_logs`
       like the other e-mails. An unknown `kind` fails, so the event is retried and
       then kept in `event_dead_letters`.
     tags:
@@ -1381,10 +1392,11 @@ operations:
     action: receive
     channel:
       $ref: '#/channels/externalMqttTopic'
-    title: mqtt-svc reads every topic of each active broker
+    title: mqtt-svc reads the topics in use on each active broker
     description: |
       The leader worker connects to each active broker (TLS for `mqtts://`) and
-      subscribes to `#` with the broker's `qos_default`. It reconnects with back-off
+      subscribes to each topic in use with the broker's `qos_default`; a broker with
+      none isn't connected to (state `idle`). It reconnects with back-off
       and records the connection state in `mqtt:bridge:{broker_id}:state`. A change
       to an active broker's URL, credentials or QoS takes effect only after the
       broker is deactivated and reactivated, or mqtt-svc restarts (API-18).
@@ -1896,6 +1908,12 @@ components:
             enum:
               - account_exists
               - failed_sign_ins
+              - second_factor_on
+              - second_factor_off
+              - second_factor_reset
+              - recovery_code_used
+              - recovery_codes_new
+              - second_factor_guessing
       bindings:
         kafka:
           key:
@@ -1910,6 +1928,10 @@ components:
           payload:
             email: learner@example.com
             kind: failed_sign_ins
+        - name: recoveryCodeUsed
+          payload:
+            email: admin@example.com
+            kind: recovery_code_used
     EmailUserCreated:
       name: email.user_created
       title: Welcome e-mail

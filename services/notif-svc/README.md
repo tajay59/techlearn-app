@@ -1,6 +1,6 @@
 # notif-svc
 
-Sends account e-mails (sign-up codes, new accounts, invitations) over SMTP with fastapi-mail ([ADR-0017](../../docs/adr/0017-account-email-through-notif-svc.md)). Part of [TechLearn](../../README.md).
+Sends account e-mails (sign-up codes, new accounts, invitations, notices about the account such as changes to two-step sign-in) over SMTP with fastapi-mail ([ADR-0017](../../docs/adr/0017-account-email-through-notif-svc.md)). Part of [TechLearn](../../README.md).
 
 | | |
 |---|---|

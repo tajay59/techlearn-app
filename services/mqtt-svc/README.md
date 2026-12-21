@@ -1,12 +1,12 @@
 # mqtt-svc
 
-Admin management of external MQTT brokers (with a connection test), and a subscriber that stays connected to every active broker and feeds live values to Redis ([ADR-0012](../../docs/adr/0012-mqtt-svc-subscribes-to-external-brokers.md)); admin views of topics and the latest values. Part of [TechLearn](../../README.md).
+Admin management of external MQTT brokers (with a connection test), and a subscriber that follows the topics tutorials use on every active broker and feeds their values to Redis ([ADR-0012](../../docs/adr/0012-mqtt-svc-subscribes-to-external-brokers.md)); admin views of topics and the latest values. Part of [TechLearn](../../README.md).
 
 | | |
 |---|---|
 | **Port** | 8007, inside the Docker network only |
 | **Routes** | `/api/v1/mqtt/brokers/*` (signed in; changes by admins only), `/api/v1/mqtt/latest` (public) |
-| **Owns** | [`mqtt_brokers`](../../docs/DATA_SCHEMA.md#514-mqtt_brokers) |
+| **Owns** | [`mqtt_brokers`](../../docs/DATA_SCHEMA.md#514-mqtt_brokers); reads `tutorials` and `versions` for the topics in use |
 | **Redis** | The cache instance only: the latest value per topic, a recent-message tail, bridge state, the subscriber's leader key; publishes `mqtt:{broker_id}:{topic}`, which tutorial-svc's `/ws/mqtt` passes to browsers |
 | **Kafka** | None |
 | **Documents** | TAD · [OpenAPI](../../docs/api/mqtt-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
@@ -15,6 +15,7 @@ Admin management of external MQTT brokers (with a connection test), and a subscr
 
 - **`FERNET_KEY` is required**: broker passwords are encrypted with it, and the service refuses to start without a valid key.
 - The subscriber runs in one worker at a time, whichever holds the Redis key `mqtt:subscriber:leader`. It connects to `mqtts://` brokers over TLS with certificate checks.
+- It subscribes only to the topics in use, never to `#` (Security SD-2): those of live blocks in tutorials that aren't archived, and those an author opened in the last 6 hours. tutorial-svc raises the Redis key `mqtt:topics:rev` when they may have changed. A broker without any is `idle` and isn't connected to.
 - It still uses Motor instead of PyMongo's async API (roadmap P2-20).
 - It connects out to addresses admins type in, and anonymous readers can read live values. Both are being restricted (Security SC-11, SD-2; roadmap P1-11, P1-12). This service is on the security-critical list: run `/security-review` when it changes.
 

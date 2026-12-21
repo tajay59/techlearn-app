@@ -24,6 +24,8 @@ def _serialize(user: dict) -> dict:
     user["id"] = str(user.pop("_id"))
     user.pop("hashed_password", None)
     user.pop("invite_token_hash", None)
+    # auth-svc's data: only whether there is one leaves this service (ADR-0031)
+    user["second_factor"] = bool((user.pop("mfa", None) or {}).get("totp_secret_enc"))
     user.setdefault("invite_status", "active")
     return user
 

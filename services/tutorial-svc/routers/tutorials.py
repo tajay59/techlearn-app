@@ -49,6 +49,7 @@ async def invalidate_published_cache(cache) -> None:
         await cache.delete(*keys)
     except Exception:
         pass
+    await mqtt_access.topics_changed(cache)  # and the ones mqtt-svc subscribes to
 
 
 async def _cache_get(cache, key: str):
@@ -218,7 +219,10 @@ async def list_published(
         {"$project": _LIST_PROJECTION},
         {"$facet": {
             "items": [
-                {"$sort": {"published_at": -1}},
+                # _id settles ties: tutorials published in the same instant (a
+                # bulk import) otherwise change order between pages, and the
+                # pages repeat some and never show others.
+                {"$sort": {"published_at": -1, "_id": -1}},
                 {"$skip": skip},
                 {"$limit": per_page},
             ],
@@ -460,6 +464,8 @@ async def delete_tutorial(
         raise HTTPException(status_code=404)
     if deleted.get("status") == "published":
         await invalidate_published_cache(cache)
+    else:
+        await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
 
 
 @router.patch("/{tutorial_id}/theme", response_model=TutorialResponse)

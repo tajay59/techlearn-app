@@ -9,6 +9,8 @@ Needs the users from seed_smoke_users.py. Standard library only.
 What it proves:
 - every API prefix the SPA uses is routed by Kong (TAD RISK-1, RISK-2, RISK-18)
 - a refresh token is refused as a Bearer token (RISK-8)
+- an admin's or editor's password alone gives no session: a code must follow, and
+  someone who has no authenticator app yet must set one up first (ADR-0031)
 - readers can't take the lock, read a draft, save or upload (RISK-3, 4, 27)
 - the reviewed version is what gets published, not a later save, and search
   indexes only the published version (ADR-0009, RISK-5, RISK-6)
@@ -18,6 +20,9 @@ What it proves:
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import secrets
 import struct
@@ -31,6 +36,7 @@ import zlib
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost").rstrip("/")
 API = f"{BASE}/api/v1"
 PASSWORD = "smoke-Passw0rd!"
+TOTP_SECRET = b"12345678901234567890"  # gitleaks:allow (seed_smoke_users.py, a throwaway stack)
 KONG_NO_ROUTE = "no Route matched"
 
 
@@ -82,11 +88,37 @@ def as_json(text: str):
         fail(f"not JSON: {text[:200]}")
 
 
-def login(role: str) -> tuple[str, str]:
+def totp(secret: bytes) -> str:
+    """The authenticator app's code for now (RFC 6238)."""
+    digest = hmac.new(secret, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    at = digest[-1] & 15
+    return f"{(struct.unpack('>I', digest[at:at + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def password_step(name: str) -> tuple[str, object]:
     status, text, headers = call("POST", "/auth/login", form={
-        "username": f"smoke-{role}@example.com", "password": PASSWORD,
+        "username": f"smoke-{name}@example.com", "password": PASSWORD,
     })
-    expect(status, 200, f"login as {role}", text)
+    expect(status, 200, f"login as {name}", text)
+    return text, headers
+
+
+def second_step(name: str, wanted: str) -> dict:
+    """The answer to the password of someone who needs a second step: no session."""
+    text, headers = password_step(name)
+    step = as_json(text)
+    if step.get("second_step") != wanted or "access_token" in step or headers.get_all("Set-Cookie"):
+        fail(f"the password alone must not sign {name} in: {text[:300]}")
+    return step
+
+
+def login(role: str) -> tuple[str, str]:
+    if role in ("admin", "editor"):
+        challenge = second_step(role, "code")["challenge"]
+        status, text, headers = call("POST", "/auth/login/code", body={"challenge": challenge, "code": totp(TOTP_SECRET)})
+        expect(status, 200, f"code of {role}", text)
+    else:
+        text, headers = password_step(role)
     refresh = ""
     for cookie in headers.get_all("Set-Cookie") or []:
         if cookie.startswith("refresh_token="):
@@ -141,7 +173,21 @@ refresh_cookie = ""
 for role in ("admin", "editor", "author", "student"):
     tokens[role], refresh = login(role)
     refresh_cookie = refresh_cookie or refresh
-ok("signed in as admin, editor, author and student")
+ok("signed in as admin and editor (password, then code), author and student")
+
+step = second_step("new-editor", "setup")
+status, text, _ = call("POST", "/auth/login/code", body={"challenge": step["challenge"], "code": "123456"})
+expect(status, 401, "a setup challenge sent to the code step", text)
+status, text, _ = call("GET", "/auth/me", token=step["challenge"])
+expect(status, 401, "a challenge used as a Bearer token", text)
+status, text, _ = call("POST", "/auth/login/setup", body={
+    "challenge": step["challenge"], "code": totp(base64.b32decode(step["secret"]))})
+expect(status, 200, "an editor setting up the second factor", text)
+if len(as_json(text).get("recovery_codes", [])) != 10:
+    fail("setting up the second factor gave no recovery codes")
+status, text, _ = call("GET", "/auth/me", token=as_json(text)["access_token"])
+expect(status, 200, "the new editor's first request", text)
+ok("an editor without a second factor gets a session only after setting one up")
 
 if not refresh_cookie:
     fail("login set no refresh_token cookie")

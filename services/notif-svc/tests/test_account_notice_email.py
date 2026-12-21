@@ -1,6 +1,7 @@
 """Notes to an account's owner (topic email.account_notice): a sign-up with
-their address (Security model SD-11), and many failed sign-ins (SC-2). Each
-links to sign-in and password reset, and carries no code."""
+their address (Security model SD-11), many failed sign-ins (SC-2), and what
+happened to the second factor (ADR-0031). Each links to sign-in and password
+reset, and carries no code."""
 import asyncio
 
 import pytest
@@ -21,6 +22,12 @@ def sent(monkeypatch):
 @pytest.mark.parametrize("kind,words", [
     ("account_exists", "already have"),
     ("failed_sign_ins", "failed sign-ins"),
+    ("second_factor_on", "is set up"),
+    ("second_factor_off", "is off"),
+    ("second_factor_reset", "was reset"),
+    ("recovery_code_used", "recovery code was used"),
+    ("recovery_codes_new", "New recovery codes"),
+    ("second_factor_guessing", "Wrong sign-in codes"),
 ])
 def test_account_notice(sent, kind, words):
     import handlers
