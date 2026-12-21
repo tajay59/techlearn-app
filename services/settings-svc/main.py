@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -9,7 +10,6 @@ from routers import settings as settings_router
 from routers import font_pairings as font_pairings_router
 from services.seeder import seed_defaults
 from config import settings
-from error_reporting import init_error_reporting
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -28,6 +28,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("settings-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not settings.secret_key:
@@ -43,9 +48,6 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-init_error_reporting("settings-svc")
 
 app = FastAPI(title="TechLearn Settings Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -7,7 +8,6 @@ from db import mongodb, redis
 from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
-from error_reporting import init_error_reporting
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -26,6 +26,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("mqtt-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_fernet_key()
@@ -37,9 +42,6 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-init_error_reporting("mqtt-svc")
 
 app = FastAPI(title="TechLearn MQTT Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

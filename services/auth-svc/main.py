@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
 import structlog
@@ -7,7 +8,6 @@ from starlette.requests import Request
 from db import mongodb, redis
 from kafka import producer
 from routers import auth, invite, password_reset, register
-from error_reporting import init_error_reporting
 
 structlog.configure(
     processors=[
@@ -34,6 +34,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("auth-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await mongodb.connect()
@@ -44,9 +49,6 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-init_error_reporting("auth-svc")
 
 app = FastAPI(title="TechLearn Auth Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

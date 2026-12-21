@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, HTTPException, Request
@@ -13,7 +14,6 @@ from utils.logging_config import configure_logging
 configure_logging()
 
 import structlog
-from error_reporting import init_error_reporting
 logger = structlog.get_logger()
 
 
@@ -28,6 +28,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if request.url.scheme == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
+
+
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("asset-svc")
 
 
 @asynccontextmanager
@@ -92,9 +97,6 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-init_error_reporting("asset-svc")
 
 app = FastAPI(title="TechLearn Asset Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)
