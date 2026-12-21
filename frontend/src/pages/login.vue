@@ -221,7 +221,7 @@ onMounted(async () => {
 
           <!-- Background image -->
           <img
-            src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1400&q=80"
+            src="/login-hero.jpg"
             alt="Engineering visualization"
             class="w-full h-full object-cover"
           />

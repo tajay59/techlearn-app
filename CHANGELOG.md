@@ -44,6 +44,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
 - Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
 - MongoDB 8.0, from 7.0: the first of two steps to 9.0 (TRD DEP-8, ADR-0024). `deploy.sh` refuses a MongoDB that skips a major version, or that would start on data whose feature compatibility version doesn't allow it, before anything changes. Dependabot no longer proposes MongoDB's minor versions (8.2, 8.3), which are steps of their own.
+- Tutorial fonts are served by TechLearn instead of Google Fonts: the 60 families authors can choose come from their @fontsource packages, Latin and Latin Extended (text in other scripts, such as Cyrillic or Greek, now shows in the fallback font), and a page still loads a family only when its tutorial uses it. `npm run tutorial-fonts` rewrites their stylesheets in `src/assets/tutorial-fonts/` after the list or the @fontsource packages change (a Dependabot update of them needs it too); their licences are in `tutorial-fonts-licences.txt`.
+- Material Symbols icons are served by TechLearn instead of Iconify's API (`vite-material-symbols.mts`): the icons the interface names are bundled with the app, and any other name, such as an icon an author types for a button, loads the small file of icons that share its first two letters.
+- The sign-in page shows its picture from TechLearn instead of Unsplash.
 
 ### Fixed
 
@@ -58,6 +61,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - nginx limits each address to 20 open WebSocket connections (`limit_conn`, answered with 429).
 - CI scans for vulnerable dependencies: osv-scanner over the lock files (new "Dependency scan" job) and Trivy over the built images (in the stack smoke test, and over the release's images before they are promoted). Both fail on a High or Critical vulnerability that has a fix. `.trivyignore` lists findings that don't apply, with reasons.
 - The frontend image takes Alpine's latest security updates at build time, and the frontend's build-only `immutable` package is 5.2.1.
+- The whole content security policy is enforced, not only its script rules: fonts and styles come only from TechLearn, and other sites only for pictures, sound and video that authors link, the page's connections, and frames. A stricter report-only policy shows the next steps in the browser console: pictures and connections from TechLearn only, and frames from YouTube and Vimeo only until simulation sites have an allow-list.
 
 ## [0.4.0] - 2026-12-21
 
