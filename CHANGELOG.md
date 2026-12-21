@@ -16,6 +16,16 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - CI fails when the test coverage of a critical file group falls below its floor (`tests/coverage-critical.toml`, `frontend/vitest.config.mts`), and shows each service's coverage in the job's summary. The target is 90%. [P1-20, TD-2]
 - CI checks that every block in the builder's palette, with its default settings, is accepted on save, and that the OpenAPI files match the code. [P1-20, A-1]
 
+## [0.6.0] - 2026-12-21
+
+Images `0.6.0` · [app#67] · API and events: contract 0.4.0 (unchanged)
+
+**Release notes.** Nothing changes for authors, editors or admins. The services now share one copy of their database and event code, so later fixes reach all of them at once.
+
+### Upgrade
+
+- Nothing to run beyond the deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.6.0:scripts/deploy/deploy.sh) 0.6.0`. MongoDB stays on 8.0. Going back to 0.5.0 with `deploy.sh --rollback` works.
+
 ### Changed
 
 - The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
@@ -399,7 +409,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tajay59/techlearn-app/tree/v0.3.0
@@ -439,3 +450,4 @@ Defaults chosen while writing, which can be changed:
 [app#58]: https://github.com/tajay59/techlearn-app/pull/58
 [app#61]: https://github.com/tajay59/techlearn-app/pull/61
 [app#65]: https://github.com/tajay59/techlearn-app/pull/65
+[app#67]: https://github.com/tajay59/techlearn-app/pull/67
