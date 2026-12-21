@@ -715,7 +715,8 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
   - Adding a tutorial sets it only if it is empty (a conditional update), so a tutorial can't join two series (SER-7). A save that fails gives back what it claimed.
   - A series gives a tutorial back (sets `series_id` to null) only when neither its latest version nor the version that may still reach readers lists it: the one under review, the approved one or the published one, depending on the status. Pins from earlier rounds don't count.
   - The order of the tutorials, and what readers see, come from the published snapshot. A part whose tutorial is archived or deleted is left out of the page; one that isn't published is "coming soon" under the title in the snapshot.
-  - Deleting a series (admins) deletes its versions and gives its tutorials back.
+  - Archiving a series (admins; final) gives its tutorials back, and it can't be saved any more. Deleting a series (admins) deletes its versions and gives its tutorials back.
+  - Push-live takes only the latest version, whose tutorials are all claimed by the series.
 - **Saving** uses an optimistic check, not an editing lock: the save names the version it started from, and is refused (409) if another save came first. Series pages are small forms (C-10).
 - **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4). Branch `feat/series` doesn't prune series versions yet; a series' versions are few, and every one is kept until that is built.
 

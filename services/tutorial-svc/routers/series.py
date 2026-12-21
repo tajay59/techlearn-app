@@ -427,6 +427,8 @@ async def save_series(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
+    if series.get("status") == "archived":
+        raise HTTPException(status_code=422, detail="This series is archived and can't be changed")
     latest = await _latest(db, series["_id"])
     latest_number = latest["version_number"] if latest else 0
     if body.base_version_number != latest_number:
@@ -601,6 +603,11 @@ async def push_live(series_id: str, body: PushLiveIn, current_user: tuple = Depe
     version = await _version(db, series["_id"], oid(body.version_id))
     if not version:
         raise HTTPException(status_code=422, detail="That version doesn't belong to this series")
+    # Only the latest version: its tutorials are all claimed by this series,
+    # whereas an older one may list a tutorial since given to another series.
+    latest = await _latest(db, series["_id"])
+    if not latest or latest["_id"] != version["_id"]:
+        raise HTTPException(status_code=409, detail="Only the latest saved version can be pushed live; reload and preview it first")
     result = await db.series.find_one_and_update(
         {"_id": series["_id"], "status": "published"},
         {"$set": {"published_version_id": version["_id"], "updated_at": _now(),
@@ -620,6 +627,8 @@ async def archive(series_id: str, current_user: tuple = Depends(get_current_user
     series = await _load(db, series_id)
     rules.check_transition("archive", series, user_id, role)
     result = await _apply(db, series, "archive", {"workflow.archived_by": user_id, "workflow.archived_at": _now()})
+    # Archiving is final, so the tutorials are free to join another series.
+    await db.tutorials.update_many({"series_id": series["_id"]}, {"$set": {"series_id": None}})
     return _workflow_out(result)
 
 

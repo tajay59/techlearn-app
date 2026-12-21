@@ -2540,7 +2540,7 @@ paths:
       - series
       summary: Save a new version
       description: |
-        Allowed in every status; it never changes the version under review,
+        Allowed in every status but archived; it never changes the version under review,
         approved or published (ADR-0009). `base_version_number` names the version
         the editor started from: if another save came first, 409. Tutorials added
         are claimed for the series; a tutorial taken out is given back once
@@ -2931,7 +2931,8 @@ paths:
       tags:
       - series
       summary: Publish a newer version without a new review
-      description: As push-live for tutorials (PRD PUB-5); the body names the version.
+      description: As push-live for tutorials (PRD PUB-5); the body names the version, which must be the
+        latest saved one (409 otherwise).
       operationId: push_live_api_v1_series__series_id__push_live_post
       x-source: services/tutorial-svc/routers/series.py:push_live
       x-roles:
@@ -2983,6 +2984,8 @@ paths:
       tags:
       - series
       summary: Archive a series
+      description: Final. The series' tutorials are given back, free to join another series; the series
+        can't be saved any more.
       operationId: archive_api_v1_series__series_id__archive_post
       x-source: services/tutorial-svc/routers/series.py:archive
       x-roles:

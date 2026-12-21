@@ -320,7 +320,7 @@ onBeforeRouteLeave(() => (dirty.value && !justCreated ? window.confirm('Leave wi
           </fieldset>
 
           <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
-            <button type="submit" class="btn-primary h-10 px-5 text-[13.5px]" :disabled="saving || (!dirty && !isNew)">
+            <button type="submit" class="btn-primary h-10 px-5 text-[13.5px]" :disabled="saving || (!dirty && !isNew) || data?.status === 'archived'">
               {{ saving ? 'Saving…' : isNew ? 'Create the series' : 'Save a new version' }}
             </button>
             <span v-if="!dirty && !isNew" class="text-[13px] text-b-muted">No unsaved changes.</span>
