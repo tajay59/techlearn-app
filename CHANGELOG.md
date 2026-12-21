@@ -11,11 +11,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Upgrade
 
-- MongoDB moves from 8.0 to 9.0, the second step. **Deploy this only once production runs the previous step with feature compatibility version 8.0**: `deploy.sh` stops otherwise, changing nothing. Then, as for 8.0:
+- MongoDB moves from 8.0 to 9.0, the second step. **Deploy this only once production runs the previous step with feature compatibility version 8.0**; `deploy.sh` stops otherwise, changing nothing. Then, as for 8.0:
   1. **Before the deploy, make a backup and check that it restores** (`systemctl start techlearn-backup.service` on the server, then "To check a backup" in `scripts/backup/README.md` on your own machine).
-  2. **Deploy.** MongoDB restarts once, on 9.0, and keeps its data.
+  2. **Check that MongoDB is ready, then deploy.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `8.0`. Then deploy as usual: the running version's `deploy.sh` checks this too, and stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 9.0, and keeps its data.
   3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"9.0\", confirm: true })"'` answers `{ ok: 1 }`.
-- Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back, and restore the backup ("Restore" in `scripts/backup/README.md`).
+- Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup`, and restore the backup ("Restore" in `scripts/backup/README.md`).
 - Development: a database still at feature compatibility version 7.0 stops 9.0 from starting ("UPGRADE PROBLEM" in `docker compose logs mongodb`). Raise it to 8.0 on the previous version first, or start from an empty database.
 
 ### Changed
