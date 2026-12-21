@@ -39,7 +39,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 | Role | Who | In the app |
 |---|---|---|
 | Anonymous | Anyone without an account, most readers | Reads published tutorials, searches, browses the shop. Progress is kept on the device |
-| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus quizzes, polls and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
+| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus polls, saved quiz scores and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
 | Author | Writes tutorials, often an invited instructor | Creates and edits their own tutorials, submits them for review |
 | Editor | Reviews content | Edits any tutorial, approves or sends back, pushes fixes live, manages files and tracks |
 | Admin | Runs the platform | Everything: publishing, people, settings, theme, brokers, shop, analytics |
@@ -105,7 +105,7 @@ flowchart LR
   search --> tut
   shop --> tut
   tut -->|"Edit (authors and up)"| builder
-  tut -->|"quiz: Log in to participate"| login
+  tut -->|"quiz: Sign in to save your score"| login
   login --> register & forgot
   forgot --> reset --> login
   dash --> builder & review & tut
@@ -221,9 +221,10 @@ flowchart TD
   tut -->|"not published or no such tutorial"| learn["Page not found (F-3)"]
   tut --> read["Reading: progress bar; place and percentage kept on this device"]
   read --> quiz["Quiz block: the reader picks answers"]
-  quiz -->|"Log in to participate"| login["/login?redirect=/tutorial/:slug"]
+  quiz -->|"Check answers"| result["Score and explanations shown; nothing saved"]
+  quiz -->|"Sign in to save your score"| login["/login?redirect=/tutorial/:slug"]
   login -->|"signed in"| tut2["Back at the tutorial, scrolled to the last block; answers gone (FLOW-18)"]
-  tut2 -->|"Submit answers"| score["Score shown; result saved to the account"]
+  tut2 -->|"Check answers"| score["Score shown; result saved to the account"]
   class learn broken
   classDef broken stroke:#c62828,stroke-width:3px
 ```
@@ -409,7 +410,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.5 Tutorial `/tutorial/:slug`
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
-- **Actions:** read; quizzes and polls (signed in; otherwise "Log in to participate" → Log in and back); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
+- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (meant for signed-in readers, PRD LRN-5); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
 - **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
 #### 6.6 Log in `/login`
@@ -527,7 +528,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |
 | FLOW-16 | Low | Fixed on `main` (2026-12-20); closes when deployed | Links whose target ignored them: Home's track cards (`/search?track=…`) and hardware cards (`/shop?sku=…`) | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
 | FLOW-17 | Low | Open | Profile is read-only, although PRD ACC-6 ("edit my profile") is marked Live | People can't change their name; a password changes only through "Forgot password" | Add account settings to the profile, or correct the PRD |
-| FLOW-18 | Low | Open | A reader can pick quiz answers before signing in; signing in reloads the page and the answers are gone | A small annoyance at the moment the app asks for an account | Keep the answers on the device across the sign-in, or ask before answering |
+| FLOW-18 | Low | Open | A reader who picks quiz answers and then signs in to save the score finds the answers gone, because signing in reloads the page | A small annoyance, and smaller since 2026-12-21: the quiz can be answered without an account | Keep the answers on the device across the sign-in |
 | FLOW-19 | Low | Open | The last sign-up step's "Go to dashboard" leads to Home, and learners have no dashboard | Misleading label | "Start learning", to Learn or the tutorial the person came from |
 | FLOW-20 | Medium | Open | A force-released lock is taken back silently: when the author's builder renews the lock and finds it gone, it acquires it again | Releasing a lock left by an open, forgotten tab lasts at most 5 minutes; the editor who needed it is locked out again unless they open the tutorial first | When a renewal finds the lock gone, stop and show the lock-lost banner instead of re-acquiring; notify the author (PRD NTF-5) |
 
@@ -565,7 +566,7 @@ Made by the product owner on 2026-12-16 while this document was written.
 |---|---|
 | Site map from `frontend/src/pages/`: public, signed-in and admin pages | Sections 2 and 3 |
 | Register → OTP e-mail → verify → signed in | 5.1 |
-| Anonymous reader → search → tutorial → quiz → prompt to log in | 5.3 |
+| Anonymous reader → search → tutorial → quiz → result, with an offer to sign in and save it | 5.3 |
 | Author → new tutorial → builder (lock acquired) → save → submit for review | 5.4 |
 | Editor → review → request changes or approve → admin publishes → author notified | 5.5 |
 | Admin → add MQTT broker → author places an MQTT block → reader sees live values | 5.6 |

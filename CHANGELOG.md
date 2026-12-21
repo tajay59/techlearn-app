@@ -9,6 +9,20 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- Anyone can answer a tutorial's quiz and see the explanations; signing in only saves the score. The button says "Check answers". (AVR-T4 audit)
+- Callouts have a full thin border in their colour. The side bar appears only when the author picks a side in the builder.
+- In tutorials, paragraphs, callouts and procedure steps stop at about 75 characters a line, and headings wrap into even lines. Tables, code and pictures keep the full width.
+
+### Fixed
+
+- Pictures added through a tutorial's content files (`asset_id`) show for readers, and no picture is wider than the screen. Pictures load as they come into view. (AVR-T4 audit)
+- Captions, step counters, quiz notes, code line numbers, section numbers and other small text in tutorials are dark enough to read (WCAG AA), and none is smaller than 11 px.
+- Screen readers name each procedure step's checkbox and each code block's copy button, and announce "Code copied". The copy button is big enough to tap.
+- Code shows the characters you type: `>=`, `<<` and `|=` are no longer drawn as single symbols such as ≥.
+- On phones, a code block's file name wraps instead of being cut off, table headings wrap between words, and tables and code inside an accordion have more room. (AVR-T5–T7)
+
 ## [0.6.0] - 2026-12-21
 
 Images `0.6.0` · [app#67] · API and events: contract 0.4.0 (unchanged)

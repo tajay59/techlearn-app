@@ -83,10 +83,10 @@ const shellStyle = computed(() => {
             :style="{ backgroundColor: colors(variant).dot }"
           />
           <span
-            class="text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 rounded"
+            class="text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded"
             :style="{ backgroundColor: colors(variant).pill, color: colors(variant).pillText }"
           >{{ badge || (variant ? variant.toUpperCase() : 'NOTE') }}</span>
-          <span v-if="subtitle" class="text-xs text-gray-400">{{ subtitle }}</span>
+          <span v-if="subtitle" class="text-xs text-gray-600">{{ subtitle }}</span>
         </div>
 
         <!-- Body -->

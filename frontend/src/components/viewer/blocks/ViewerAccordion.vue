@@ -34,7 +34,7 @@ function alignStyle(item: any): string {
 
 <template>
   <div>
-    <div v-if="!items.length" class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-400">
+    <div v-if="!items.length" class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-600">
       <AppIcon icon="expand" class="text-3xl block mb-1 text-gray-300" />
       <span class="text-xs">No accordion items configured</span>
     </div>
@@ -63,7 +63,7 @@ function alignStyle(item: any): string {
                 :tutorial-id="tutorialId"
               />
             </template>
-            <div v-else class="py-4 w-full text-center text-gray-400">
+            <div v-else class="py-4 w-full text-center text-gray-600">
               <span class="text-xs italic">No content in this item</span>
             </div>
           </div>
@@ -72,3 +72,15 @@ function alignStyle(item: any): string {
     </VExpansionPanels>
   </div>
 </template>
+
+<style scoped>
+/* On a phone Vuetify's 24px side padding, plus the 16px it takes off each
+   closed panel, leaves tables and code in an open panel ~50px narrower than
+   the page; halve it there. */
+@media (max-width: 599.98px) {
+  :deep(.v-expansion-panel-title),
+  :deep(.v-expansion-panel-text__wrapper) {
+    padding-inline: 12px;
+  }
+}
+</style>
