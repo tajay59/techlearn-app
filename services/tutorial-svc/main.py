@@ -7,7 +7,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from db import mongodb, redis
 from kafka import producer, consumer
-from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks
+from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks, simulation_sites
 from websockets import hub
 from utils.default_tracks import DEFAULT_TRACKS
 from config import settings
@@ -78,6 +78,8 @@ app = FastAPI(
 )
 app.add_middleware(SecurityHeadersMiddleware)
 
+# Before tutorials.router, whose /{tutorial_id} would take this path.
+app.include_router(simulation_sites.router, prefix="/api/v1/tutorials/simulation-sites", tags=["simulation-sites"])
 app.include_router(tutorials.router,     prefix="/api/v1/tutorials",       tags=["tutorials"])
 app.include_router(pages.router,         prefix="/api/v1/tutorials",       tags=["page-tree"])
 app.include_router(versions.router,      prefix="/api/v1/tutorials",       tags=["versions"])

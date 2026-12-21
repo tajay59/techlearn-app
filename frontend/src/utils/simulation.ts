@@ -16,3 +16,23 @@ export function simHeight(value: unknown): number {
   if (!match) return SIM_HEIGHT.default
   return Math.min(SIM_HEIGHT.max, Math.max(SIM_HEIGHT.min, Number(match[1])))
 }
+
+// The sites a simulation may frame (Security model SD-7). An admin keeps the
+// list; the save check in services/tutorial-svc/utils/simulation_sites.py
+// applies the same rule, so keep the two in step: an address matches a site
+// when its host is that name or ends with "." and that name.
+
+/** The address's host, lower case and without a trailing dot; '' if none. */
+export function simHost(address: string): string {
+  try {
+    return new URL(address.trim()).hostname.toLowerCase().replace(/\.$/, '')
+  } catch {
+    return ''
+  }
+}
+
+/** Whether a simulation address is on one of the allowed sites. */
+export function simSiteAllowed(address: string, sites: readonly string[]): boolean {
+  const host = simHost(address)
+  return host !== '' && sites.some(s => host === s || host.endsWith('.' + s))
+}
