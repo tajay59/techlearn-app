@@ -4,6 +4,7 @@ missing dependencies, import errors, broken Pydantic models, bad route
 signatures, clashing routes and a missing health endpoint.
 """
 import importlib
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -54,3 +55,25 @@ def test_no_duplicate_routes(app: FastAPI):
     )
     duplicates = sorted(f"{m} {p}" for (p, m), n in seen.items() if n > 1)
     assert not duplicates, f"Duplicate routes in {SERVICE}: {duplicates}"
+
+
+def test_api_pages_follow_api_docs_enabled():
+    """/docs, /redoc and /openapi.json are off unless API_DOCS_ENABLED is true
+    (development), while app.openapi() still builds the schema (API reference
+    GR-3). Runs in a fresh interpreter, because the setting is read when main
+    is imported."""
+    import subprocess
+    import sys
+
+    probe = (
+        "import main;"
+        "a = main.app;"
+        "print(a.docs_url, a.redoc_url, a.openapi_url, bool(a.openapi()['paths']))"
+    )
+    off, on = "None None None True", "/docs /redoc /openapi.json True"
+    for value, want in ((None, off), ("false", off), ("true", on)):
+        env = {k: v for k, v in os.environ.items() if k.upper() != "API_DOCS_ENABLED"}
+        if value is not None:
+            env["API_DOCS_ENABLED"] = value
+        out = subprocess.run([sys.executable, "-c", probe], env=env, capture_output=True, text=True, check=True)
+        assert out.stdout.strip().splitlines()[-1] == want, (value, out.stdout, out.stderr[-500:])

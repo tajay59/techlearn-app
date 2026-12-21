@@ -40,12 +40,12 @@ services:
   auth-svc:
     <<: *shared
     environment: *one-worker
-    mem_limit: 160m
+    mem_limit: 320m   # two Argon2id hashes at once, 64 MiB each (TRD SEC-10)
 
   user-svc:
     <<: *shared
     environment: *one-worker
-    mem_limit: 160m
+    mem_limit: 320m   # two Argon2id hashes at once, 64 MiB each (TRD SEC-10)
 
   tutorial-svc:
     <<: *shared
@@ -104,12 +104,6 @@ services:
     <<: *shared
     command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
     mem_limit: 96m
-
-  zookeeper:
-    <<: *shared
-    environment:
-      ZK_SERVER_HEAP: "128"
-    mem_limit: 256m
 
   kafka:
     <<: *shared

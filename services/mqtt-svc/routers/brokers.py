@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pydantic import BaseModel, field_validator
 from db.mongodb import get_db
 from db.redis import get_redis
+from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import encrypt, decrypt
 from utils.auth import get_current_user
@@ -58,6 +59,15 @@ def _serialise(broker: dict) -> dict:
     return broker
 
 
+async def _require_public_address(url: str) -> None:
+    """422 unless the broker's host is at a public address (Security SC-11)."""
+    target = connection_args(url)
+    try:
+        await check_broker_host(target["hostname"], target["port"])
+    except BrokerAddressError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
 async def _require_admin(role: str):
     if role != "admin":
         raise HTTPException(status_code=403, detail="Admin only")
@@ -82,6 +92,7 @@ async def create_broker(
 ):
     user_id, role = current_user
     await _require_admin(role)
+    await _require_public_address(body.url)
     doc = {
         "name": body.name,
         "type": body.type,
@@ -110,6 +121,8 @@ async def update_broker(
     _, role = current_user
     await _require_admin(role)
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
+    if "url" in updates:
+        await _require_public_address(updates["url"])
     if "password" in updates:
         updates["password_encrypted"] = encrypt(updates.pop("password"))
     if not updates:
@@ -157,6 +170,7 @@ async def test_broker(
     password = decrypt(broker["password_encrypted"]) if broker.get("password_encrypted") else None
     try:
         target = connection_args(broker["url"])
+        await check_broker_host(target["hostname"], target["port"])
     except ValueError as exc:
         return {"status": "error", "message": str(exc)}
 
@@ -272,9 +286,15 @@ async def payload_tail(
 async def get_latest(
     broker_id: str = Query(...),
     topic: str = Query(...),
+    current_user: tuple = Depends(get_current_user),
     redis=Depends(get_redis),
 ):
-    """Return the last cached MQTT value for a broker+topic (public — no JWT)."""
+    """Return the last cached MQTT value for a broker+topic. Authors, editors and
+    admins only: readers get values through /ws/mqtt, which limits everyone else
+    to the topics published tutorials use (Security model SD-2)."""
+    _, role = current_user
+    if role not in ("author", "editor", "admin"):
+        raise HTTPException(status_code=403, detail="Authors, editors and admins only")
     key = f"mqtt:latest:{broker_id}:{topic}"
     value = await redis.get(key)
     if value is None:

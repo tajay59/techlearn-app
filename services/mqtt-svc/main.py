@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -7,6 +8,7 @@ from db import mongodb, redis
 from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
+from config import settings
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -25,6 +27,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("mqtt-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_fernet_key()
@@ -37,7 +44,18 @@ async def lifespan(app: FastAPI):
     await mongodb.disconnect()
 
 
-app = FastAPI(title="TechLearn MQTT Service", lifespan=lifespan, redirect_slashes=False)
+# The built-in /docs, /redoc and /openapi.json pages: on in development, off
+# in production (settings.api_docs_enabled, API_DOCS_ENABLED in the environment,
+# off unless set; API reference GR-3). app.openapi() still builds the schema
+# in code.
+_API_DOCS = settings.api_docs_enabled
+app = FastAPI(
+    title="TechLearn MQTT Service", lifespan=lifespan,
+    redirect_slashes=False,
+    docs_url="/docs" if _API_DOCS else None,
+    redoc_url="/redoc" if _API_DOCS else None,
+    openapi_url="/openapi.json" if _API_DOCS else None,
+)
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(brokers.broker_router, prefix="/api/v1/mqtt/brokers", tags=["mqtt-brokers"])

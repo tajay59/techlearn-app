@@ -103,7 +103,7 @@ Every case below follows the same steps, with the block-specific settings named 
 
 - Electronics, physics, embedded, signal, weather and control simulations: an `https` address on another site for each (for example a Falstad, Wokwi or PhET page).
 
-**Expected:** As above. Each frame shows the other site's simulation. An `http` address, or one on TechLearn's own site, is saved but never loaded: the reader's frame stays empty. *Changes with* Security SD-7: only sites on the admin-managed list are accepted, in the builder and when saving.
+**Expected:** As above. Each frame shows the other site's simulation. An `http` address, or one on TechLearn's own site, is saved but never loaded: the reader's frame stays empty. Only sites on the admin's list of simulation sites (Settings, Simulation sites) are accepted: the builder warns as the address is typed, and saving answers 422 for any other site (Security SD-7).
 
 ## BLK-1 Older tutorials
 

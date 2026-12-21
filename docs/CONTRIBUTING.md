@@ -164,7 +164,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Changelog entry | A pull request that changes code, configuration or workflows but not `CHANGELOG.md` fails, unless it carries the `no-changelog` label or comes from Dependabot. Documentation alone (Markdown files, or anything under `docs/`) needs no entry | In CI, `pr-checks.yml` (changelog CL-6) |
 | API files up to date | `CHECK=1 scripts/api/build-all.sh` | Planned ([API README](api/README.md) A-1; [API reference](api/REFERENCE.md#5-keeping-it-current) section 5) |
 | Coverage, end-to-end, accessibility | 90% branch coverage on critical modules; Playwright in Chromium with axe | Planned (Test Strategy TD-2, TD-3, TD-7) |
-| Dependency scan | osv-scanner; Trivy on release images | Planned (Security SC-9) |
+| Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
 | pre-commit | The same hooks as on the developer's PC (CD-7) | Planned |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).

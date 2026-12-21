@@ -84,7 +84,7 @@ Field tables have four columns:
 
 ### 3.2 Identifiers and references
 
-- `_id` is an `ObjectId` everywhere except three collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`) and `storage_files` (the file's stored path).
+- `_id` is an `ObjectId` everywhere except four collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`) and `storage_files` (the file's stored path).
 - APIs return `_id` as a string named `id`.
 - **Rule from now on** (default C-1, section 16.2): a reference has the same BSON type as the `_id` it points to. It is named `<thing>_id`, or `<verb>_by` when it points to a user (`uploaded_by`, `approved_by`). Today about half the references to users and tutorials are strings (DATA-4); the field tables mark them.
 
@@ -115,10 +115,10 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 
 | Store | Holds | Location | Durability | Backed up |
 |---|---|---|---|---|
-| MongoDB 7, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
+| MongoDB 8.0 (9.0 next, TRD DEP-8), database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, the refresh-token blocklist, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
-| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
@@ -136,6 +136,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | `tutorials` | tutorial-svc | ObjectId | Tutorial metadata, status, pointers to versions, search text | Live | 5.4 |
 | `versions` | tutorial-svc | ObjectId | One page-tree snapshot per save | Live | 5.5 |
 | `tracks` | tutorial-svc | ObjectId | The tracks shown on the home page | Live | 5.6 |
+| `simulation_sites` | tutorial-svc | `"allow_list"` | The sites simulation blocks may show | Built (Security SD-7) | 5.23 |
 | `progress` | tutorial-svc | ObjectId | One per learner and tutorial: reading, quizzes, flashcards, procedures | Live | 5.7 |
 | `notifications` | tutorial-svc | ObjectId | In-app notifications, one per recipient | Live | 5.8 |
 | `assets` | asset-svc | uuid | Uploaded files' metadata and processing state | Live | 5.9 |
@@ -186,7 +187,7 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `_id` | ObjectId | ✓ | |
 | `username` | string | ✓ | Unique. At sign-up: 2–50 characters, letters, digits, `_` and `-`. No rule for accounts an admin creates. Invitations use the part of the e-mail address before `@`, with a random suffix (`-1a2b`) if that is taken |
 | `email` | string | ✓ | Unique. Validated as an address; stored with the case it was typed in (DATA-13) |
-| `hashed_password` | string | ✓ | bcrypt, cost 12 (`$2b$12$…`). An empty string until an invited person accepts the invitation; sign-in treats an empty hash as a wrong password. Planned: Argon2id (`$argon2id$v=19$m=65536,t=3,p=4$…`), replacing each bcrypt hash at the user's next sign-in (TRD SEC-2), so both formats exist for a while |
+| `hashed_password` | string | ✓ | Argon2id (`$argon2id$v=19$m=65536,t=3,p=4$…`, TRD SEC-2). Older accounts have bcrypt, cost 12 (`$2b$12$…`), until their owner next signs in, when it is replaced; both formats are read. An empty string until an invited person accepts the invitation; sign-in treats an empty hash as a wrong password |
 | `full_name` | string | ✓ | The display name, used for bylines and lock holders. Sign-up copies the username into it |
 | `role` | enum | ✓ | `admin`, `author`, `editor`, `viewer`, `student`. Sign-up and the API's default give `student`. Planned (PRD ACC-9): `student` is removed, existing students become `viewer`, and sign-up gives `viewer` |
 | `is_active` | bool | ✓ | When `false`, the person can't sign in, refresh a session or reset a password. Invited accounts start `false` and become `true` when the invitation is accepted |
@@ -196,6 +197,7 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `activated_at` | date | ○ | When the invitation was accepted |
 | `created_at` | date | ✓ | |
 | `last_login` | date or null | ✓ | Set after each successful sign-in |
+| `age_confirmed_at` | date | | When the person confirmed at sign-up that they are 16 or older (Security SD-12). No date of birth is stored. Missing for accounts made before this field and for invited accounts |
 | `updated_at` | date | ○ | Written only by password reset and the seed script |
 | `editor_prefs` | object | ○ | The builder's panel state, written by the user: `collapsed_sections` (`"<block type>.<section>": bool`), `pinned_fields` (`"<block type>": [field paths]`), `extra` (free-form) |
 | `preferences` | object | ○ | `{}`, written only by `scripts/seed-admin.py`; unused (DATA-16) |
@@ -587,7 +589,7 @@ One document per attempt to send an e-mail. Since `07cb12e` it no longer stores 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `topic` | string | ✓ | `email.otp`, `email.user_created`, `email.user_invited` |
+| `topic` | string | ✓ | `email.otp`, `email.account_notice`, `email.user_created`, `email.user_invited` |
 | `to` | string | ✓ | The recipient |
 | `status` | enum | ✓ | `pending`, `sent`, `error` |
 | `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_created`, `user_invited` |
@@ -757,6 +759,20 @@ Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, th
 
 - Index: `{failed_at: -1}`.
 - Kept for ever, and nothing sends them again. Recommended: a TTL index of 30 days, and no code or link kept for `email.*` topics (DATA-22).
+
+### 5.23 `simulation_sites`
+
+One document: the sites a simulation block may show (Security model SD-7).
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | string | ✓ | `"allow_list"` |
+| `sites` | string[] | ✓ | Host names, lower case, sorted, at most 100. An address is allowed when its host is one of them or a subdomain of one |
+| `updated_at` | date | ✓ | |
+| `updated_by` | string | ✓ | The admin's user ID |
+
+- **Missing document:** until an admin first saves the list, a built-in list of common simulation sites applies (`services/tutorial-svc/utils/simulation_sites.py`). An empty `sites` refuses every simulation.
+- **Access:** anyone signed in can read it; admins write. Saving or restoring a page tree reads it.
 
 ---
 
@@ -1255,7 +1271,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | `analytics_events` | 2 years | TTL index on `timestamp` (already exists) |
 | Assets in the trash | 7 days | Nightly purge (section 8.4) |
 | A deleted account's minimal record | For ever | Section 13.3 |
-| Kafka topics | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
+| Kafka topics | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
 | Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |

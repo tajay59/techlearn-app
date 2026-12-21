@@ -36,6 +36,8 @@ ENSURE_TOPICS: dict[str, dict[str, str]] = {
     # Codes expire within 15 minutes; keep them in Kafka no longer than needed
     # (TAD RISK-11).
     "email.otp": {"retention.ms": str(60 * 60 * 1000)},
+    # Holds an e-mail address; a day is enough to send it.
+    "email.account_notice": {"retention.ms": str(24 * 60 * 60 * 1000)},
 }
 
 SEND_TIMEOUT = 5          # seconds to wait for Kafka's acknowledgement
