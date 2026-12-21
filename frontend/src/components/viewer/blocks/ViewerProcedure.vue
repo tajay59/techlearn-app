@@ -5,11 +5,13 @@ import type { ProcedureStep } from '@/types/blocks'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { blockProgressUrl } from '@/utils/blockId'
+import { useThemeColour } from '@/composables/useThemeColour'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
 const auth = useAuthStore()
+const colour = useThemeColour()
 
 const steps = computed<ProcedureStep[]>(() => p.value.steps ?? [])
 
@@ -65,16 +67,19 @@ onMounted(loadProgress)
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+// Each callout takes its status colour for the text and icon and the same
+// status's tint behind them (design brief 3.2, DC-16), so the text passes AA.
 type CalloutAlertType = 'info' | 'success' | 'warning' | 'error'
-const CALLOUT_TYPE_MAP: Record<string, { type: CalloutAlertType; icon: string }> = {
-  info:    { type: 'info',    icon: 'info'             },
-  tip:     { type: 'success', icon: 'lightbulb'        },
-  warning: { type: 'warning', icon: 'warning'          },
-  danger:  { type: 'error',   icon: 'error'            },
+type CalloutConfig = { type: CalloutAlertType; icon: string; tint: string }
+const CALLOUT_TYPE_MAP: Record<string, CalloutConfig> = {
+  info:    { type: 'info',    icon: 'info',      tint: 'var(--st-info-tint)'    },
+  tip:     { type: 'success', icon: 'lightbulb', tint: 'var(--st-success-tint)' },
+  warning: { type: 'warning', icon: 'warning',   tint: 'var(--st-warning-tint)' },
+  danger:  { type: 'error',   icon: 'error',     tint: 'var(--st-danger-tint)'  },
 }
 
-function calloutConfig(ct: string): { type: CalloutAlertType; icon: string } {
-  return CALLOUT_TYPE_MAP[ct] ?? { type: 'info', icon: 'info' }
+function calloutConfig(ct: string): CalloutConfig {
+  return CALLOUT_TYPE_MAP[ct] ?? CALLOUT_TYPE_MAP.info
 }
 
 function dotSize(step: ProcedureStep, idx: number) {
@@ -87,8 +92,8 @@ function dotSize(step: ProcedureStep, idx: number) {
   <div class="w-full select-none">
 
     <!-- Empty state -->
-    <div v-if="!steps.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-400">
-      <AppIcon icon="checklist" class="text-4xl block mb-2 text-gray-300" />
+    <div v-if="!steps.length" class="rounded-2xl border border-dashed border-b-border py-10 text-center text-b-muted">
+      <AppIcon icon="checklist" class="text-4xl block mb-2 text-b-faint" />
       <span class="text-sm">No steps configured</span>
     </div>
 
@@ -96,19 +101,20 @@ function dotSize(step: ProcedureStep, idx: number) {
 
       <!-- Header -->
       <div v-if="p.title" class="mb-4">
-        <h3 class="text-base font-semibold text-gray-800">{{ p.title }}</h3>
+        <h3 class="text-base font-semibold text-b-ink">{{ p.title }}</h3>
       </div>
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false && p.allow_check_off !== false" class="mb-5">
-        <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1.5">
+        <div class="flex items-center justify-between text-[11px] text-b-muted mb-1.5">
           <span>{{ checkedCount }} / {{ total }} steps complete</span>
           <span>{{ Math.round(progressPct) }}%</span>
         </div>
         <VProgressLinear
           :model-value="progressPct"
-          color="success"
-          bg-color="grey-lighten-3"
+          :color="colour('success')"
+          bg-color="var(--b-surface-2)"
+          :bg-opacity="1"
           rounded
           height="6"
         />
@@ -118,7 +124,9 @@ function dotSize(step: ProcedureStep, idx: number) {
       <VAlert
         v-if="isComplete && p.allow_check_off !== false"
         type="success"
-        variant="tonal"
+        :color="colour('success')"
+        style="background-color: var(--st-success-tint)"
+        variant="text"
         rounded="xl"
         class="mb-5"
         :icon="false"
@@ -131,20 +139,21 @@ function dotSize(step: ProcedureStep, idx: number) {
 
       <!-- Timeline -->
       <VTimeline
+        class="procedure-timeline"
         :density="p.density ?? 'default'"
         side="end"
         truncate-line="both"
-        :line-color="p.connector === false ? 'transparent' : (p.connector_color || 'grey-lighten-2')"
+        :line-color="p.connector === false ? 'transparent' : colour(p.connector_color, 'var(--b-border-2)')"
       >
         <VTimelineItem
           v-for="(step, idx) in steps"
           :key="step.id"
           :dot-color="
             isLocked(step, idx)
-              ? 'grey-lighten-1'
+              ? 'var(--b-muted)'
               : checked.has(step.id)
-                ? 'success'
-                : (p.step_color || 'primary')
+                ? colour('success')
+                : colour(p.step_color)
           "
           :size="dotSize(step, idx)"
           fill-dot
@@ -158,17 +167,17 @@ function dotSize(step: ProcedureStep, idx: number) {
 
           <!-- Step card -->
           <div
-            class="rounded-2xl border transition-all duration-200 mb-2"
+            class="w-full rounded-2xl border transition-all duration-200 mb-2"
             :class="[
-              isLocked(step, idx) ? 'border-gray-100 bg-gray-50 opacity-60' : 'border-gray-200 bg-white',
-              checked.has(step.id) ? 'border-green-100 bg-green-50/30' : '',
+              isLocked(step, idx) ? 'border-b-border bg-b-surface opacity-60' : 'border-b-border bg-b-card',
+              checked.has(step.id) ? 'border-st-success/25 bg-st-success-tint/40' : '',
             ]"
           >
             <!-- Card header -->
             <div class="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
               <h4
                 class="text-sm font-semibold leading-snug"
-                :class="checked.has(step.id) ? 'line-through text-gray-400' : 'text-gray-800'"
+                :class="checked.has(step.id) ? 'line-through text-b-muted' : 'text-b-ink'"
               >{{ step.title || 'Untitled step' }}</h4>
 
               <!-- Checkbox -->
@@ -176,7 +185,8 @@ function dotSize(step: ProcedureStep, idx: number) {
                 v-if="p.allow_check_off !== false"
                 :model-value="checked.has(step.id)"
                 :disabled="isLocked(step, idx)"
-                color="success"
+                :aria-label="`Step ${idx + 1} done: ${step.title || 'Untitled step'}`"
+                :color="colour('success')"
                 density="compact"
                 hide-details
                 class="shrink-0 mt-0.5"
@@ -187,14 +197,16 @@ function dotSize(step: ProcedureStep, idx: number) {
             <!-- Body text -->
             <p
               v-if="step.body"
-              class="px-4 pb-3 text-sm text-gray-600 leading-relaxed whitespace-pre-wrap"
+              class="px-4 pb-3 text-sm text-b-muted leading-relaxed whitespace-pre-wrap max-w-(--reading-measure) text-pretty"
             >{{ step.body }}</p>
 
             <!-- Callout -->
             <div v-if="step.callout_type && step.callout_type !== 'none' && step.callout_text" class="px-4 pb-3">
               <VAlert
                 :type="calloutConfig(step.callout_type).type"
-                variant="tonal"
+                :color="colour(calloutConfig(step.callout_type).type)"
+                :style="{ backgroundColor: calloutConfig(step.callout_type).tint }"
+                variant="text"
                 density="compact"
                 rounded="lg"
                 class="text-sm"
@@ -211,10 +223,10 @@ function dotSize(step: ProcedureStep, idx: number) {
               <img
                 :src="`/media/${step.image_asset_id}`"
                 :alt="step.image_caption || step.title"
-                class="w-full rounded-xl object-cover border border-gray-100"
+                class="w-full rounded-xl object-cover border border-b-border"
                 style="max-height: 320px;"
               />
-              <p v-if="step.image_caption" class="text-[11px] text-gray-400 text-center mt-1.5 italic">
+              <p v-if="step.image_caption" class="text-[11px] text-b-muted text-center mt-1.5 italic">
                 {{ step.image_caption }}
               </p>
             </div>
@@ -226,3 +238,14 @@ function dotSize(step: ProcedureStep, idx: number) {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Vuetify starts the step body at its content width; stretch it so every
+   card spans the column whatever the length of its text. */
+.procedure-timeline :deep(.v-timeline-item__body) { justify-self: stretch; }
+/* Vuetify shares spare width with the empty column on the other side of the
+   line, which would push the steps to the right. The steps take it all. */
+.procedure-timeline.v-timeline--vertical.v-timeline--density-default {
+  grid-template-columns: min-content min-content 1fr;
+}
+</style>

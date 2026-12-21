@@ -8,7 +8,7 @@ under `/var/backups/techlearn/` and the newest 7 are kept:
 |---|---|
 | `mongo.archive.gz.age` | `mongodump` of the `techlearn` database |
 | `media.tar.gz.age` | the `assets` and `videos` volumes |
-| `env.age` | the server's `.env`; `FERNET_KEY` in it is needed to read stored broker passwords |
+| `env.age` | the server's `.env`; `FERNET_KEY` in it is needed to read stored broker passwords, and `MFA_ENCRYPTION_KEY` to read authenticator-app secrets: without it nobody with two-step sign-in can sign in |
 | `SHA256SUMS`, `COMMIT` | checksums of the encrypted files; the commit that was checked out |
 
 Every file is encrypted with [age](https://age-encryption.org) to the public
@@ -68,6 +68,11 @@ ssh kw-server "cat $B/env.age" | age --decrypt -i "$KEY"
 After a MongoDB restore, run the per-service user script again
 (`mongo/init/10-service-users.js`, see docs/deployment.md), then restart the
 services: `docker compose restart`.
+
+A restore also brings back everyone's two-step sign-in as it was at the
+backup: an app set up since then is gone (that person sets one up again at
+the next sign-in, or uses the old one), and recovery codes used since then work
+again. Tell the people concerned to make new recovery codes on their profile.
 
 To check a backup without touching production, restore it into a throwaway
 container of the MongoDB version production runs, on your own machine, and

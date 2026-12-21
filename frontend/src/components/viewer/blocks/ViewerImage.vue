@@ -70,7 +70,9 @@ const shellStyle = computed(() => {
 })
 
 const figureStyle = computed(() => {
-  const s: Record<string, string> = { display: 'block' }
+  // maxWidth: an author's fixed width (e.g. 900px) must never push the page
+  // wider than a phone screen (WCAG 1.4.10 Reflow).
+  const s: Record<string, string> = { display: 'block', maxWidth: '100%' }
   s.width = props.width || '100%'
   const align = props.alignment || 'left'
   if (align === 'center') { s.marginLeft = 'auto'; s.marginRight = 'auto' }
@@ -97,9 +99,10 @@ const imgStyle = computed(() => {
         <!-- Image (optionally wrapped in link) -->
         <template v-if="resolvedSrc">
           <a v-if="linkHref" :href="linkHref" target="_blank" rel="noopener noreferrer" style="display:block">
-            <img :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" />
+            <img :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" loading="lazy" decoding="async" />
+            <span class="sr-only">(opens in a new tab)</span>
           </a>
-          <img v-else :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" />
+          <img v-else :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" loading="lazy" decoding="async" />
         </template>
 
         <!-- Empty state -->
@@ -109,17 +112,17 @@ const imgStyle = computed(() => {
           :style="{ height: props.height || '160px' }"
         >
           <AppIcon icon="image" class="text-4xl text-gray-300" />
-          <span class="text-xs text-gray-400">{{ alt || 'No image selected' }}</span>
+          <span class="text-xs text-gray-600">{{ alt || 'No image selected' }}</span>
         </div>
 
         <figcaption
           v-if="caption"
-          class="text-center text-sm text-gray-400 mt-2 px-2"
+          class="text-center text-sm text-gray-600 mt-2 px-2"
         >{{ caption }}</figcaption>
 
         <p
           v-if="credits"
-          class="text-[11px] text-gray-400 italic mt-1 px-2 text-right"
+          class="text-[11px] text-gray-600 italic mt-1 px-2 text-right"
         >{{ credits }}</p>
 
       </figure>

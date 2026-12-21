@@ -11,7 +11,7 @@ Docs: docs/DOCUMENTATION_INDEX.md lists every document and its status. Where doc
 ### Run locally
 
 ```sh
-cp .env.example .env        # set SECRET_KEY (32+ chars), FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
+cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
 docker compose up -d --build                 # whole stack, built from source
 docker compose up -d --build tutorial-svc    # rebuild one service after editing it
 cd frontend && npm ci && npm run dev         # http://localhost:5173
@@ -29,13 +29,17 @@ cd frontend && npm ci && npm run dev         # http://localhost:5173
 pipx run ruff==0.17.7 check .                                   # Python lint
 
 cd services/auth-svc                                            # per service, from its own folder:
-uv sync --frozen                                                # installs uv.lock, plus pytest
+uv sync --frozen                                                # installs uv.lock, plus the test tools
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
+docker compose -f tests/compose.test.yml up -d --wait           # MongoDB and Redis for the API tests (from the root)
+export TEST_MONGO_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6380/0
+cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
+
 cd libs/techlearn-common && uv run --all-extras pytest -q       # the shared package (ADR-0028)
 
-cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
+cd frontend && npm run type-check && npm run test:coverage && npx vite build   # all three block
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
 
@@ -44,7 +48,10 @@ PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py t
 ```
 
 - The service smoke test (`tests/service_smoke/`) imports `main.app` and checks that the OpenAPI schema builds, that `GET /api/v1/health` exists and that no route is duplicated. It needs no MongoDB, Redis or Kafka; `conftest.py` sets throwaway env vars. It must be run from inside `services/<name>/` so that `import main` resolves to that service. asset-svc also needs the system library `libmagic`.
-- Unit tests live in `services/<name>/tests/` (tutorial-svc, search-svc and shop-svc have them); CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. The frontend has no unit tests and no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) is the only frontend gate.
+- A service's own tests live in `services/<name>/tests/`; CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. API tests go in `tests/api/` and use the shared fixtures of `techlearn_common.testing` (`api`, `db`, `kafka_events`, `tokens`): a real MongoDB and Redis, a fake Kafka (Test Strategy 4.1). They skip unless `TEST_MONGO_URI` and `TEST_REDIS_URL` are set; never set those to a database worth keeping.
+- CI fails when the coverage of a service's critical files falls below its floor in `tests/coverage-critical.toml` (`scripts/ci/coverage_gate.py`; the frontend's are in `vitest.config.mts`). Raise floors, never lower them.
+- CI checks that `docs/api/` matches the code. After changing a route, run `scripts/api/build-all.sh` and commit the result.
+- Frontend unit tests are `*.spec.ts` beside the code (Vitest). There is no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) covers spec files too. After changing the builder's palette, run `npm run test -- -u BuilderPalette` and commit `tests/contracts/palette-page-tree.json`, which tutorial-svc's tests validate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
 - `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
 - Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.
@@ -81,7 +88,8 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Auth
 
-- auth-svc issues HS256 JWTs signed with `SECRET_KEY`. The access token is returned in the response body. The refresh token goes in an httponly, `SameSite=strict` cookie; it is rotated on use, and the old one is blocklisted in Redis.
+- auth-svc signs access tokens with Ed25519 (EdDSA, ADR-0029) and is the only service with the private key (`TOKEN_SIGNING_KEY`); the others check them with `TOKEN_PUBLIC_KEYS`, by the `kid` header, and accept no other algorithm. The access token is returned in the response body. The access token lasts 15 minutes. Each sign-in is a record in the `sessions` collection (`utils/sessions.py`, ADR-0030); the refresh token is an opaque value in an httponly, `SameSite=strict` cookie, replaced on use, and an old one used again ends the session. Whatever must sign a person out everywhere (a password change, a role change, a deactivation) calls `techlearn_common.sessions.end_sessions`, which also closes their WebSockets through the `session.ended` event.
+- Admins and editors sign in in two steps (ADR-0031): a right password gives a challenge (`second_step: code|setup`), not a session; `POST /auth/login/code` or `/auth/login/setup` finishes it. Only auth-svc has `MFA_ENCRYPTION_KEY`. The smoke admin and editor have a fixed test secret (`scripts/ci/seed_smoke_users.py`); scripts that sign in as them compute the code.
 - Each service's `db/mongodb.py` configures the shared `MongoConnection` (`libs/techlearn-common`) and exposes `connect`, `disconnect`, `get_db` and `ping`; mqtt-svc's own module still uses Motor.
 - Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.
@@ -94,10 +102,10 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
   - `tutorial.saved` / `tutorial.published` → search-svc
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc
-- **Two Redis instances** (ADR-0027). `redis` is durable (`noeviction`, append-only file): locks, codes, the refresh blocklist, socket tickets, the Celery queue. `redis-cache` may lose anything (`allkeys-lru`): caches, Kong rate limits, pub/sub, MQTT values. tutorial-svc has both (`get_redis()`, `get_cache()`); settings-svc, shop-svc and mqtt-svc use only the cache; user-svc uses none.
+- **Two Redis instances** (ADR-0027). `redis` is durable (`noeviction`, append-only file): locks, codes, socket tickets, the Celery queue. `redis-cache` may lose anything (`allkeys-lru`): caches, Kong rate limits, pub/sub, MQTT values. tutorial-svc has both (`get_redis()`, `get_cache()`); settings-svc, shop-svc and mqtt-svc use only the cache; user-svc uses none.
 - **Redis pub/sub** (on `redis-cache`) carries everything that reaches browsers live:
   - Notifications: tutorial-svc `websockets/hub.py` holds one subscription per worker and routes in memory; channels `notifications:{user_id}` and `notifications:role:{role}`.
-  - MQTT: mqtt-svc subscribes to `#` on every active external broker (TLS for `mqtts://`), from one worker only (leader key `mqtt:subscriber:leader`). It caches the latest value (`mqtt:latest:{broker}:{topic}`) and publishes to `mqtt:{broker_id}:{topic}`. tutorial-svc `/ws/mqtt` fans that out to browsers.
+  - MQTT: mqtt-svc subscribes, on every active external broker (TLS for `mqtts://`), only to the topics in use, never to `#` (SD-2; `techlearn_common.live_topics`, shared with tutorial-svc, which raises `mqtt:topics:rev` when they may have changed), from one worker only (leader key `mqtt:subscriber:leader`). It caches the latest value (`mqtt:latest:{broker}:{topic}`) and publishes to `mqtt:{broker_id}:{topic}`. tutorial-svc `/ws/mqtt` fans that out to browsers.
   - Mosquitto refuses all clients (`allow_anonymous false`) until device credentials are built (ADR-0013).
   - WebSockets check `Origin` against `WS_ALLOWED_ORIGINS`.
 
@@ -124,8 +132,8 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 - Addresses authors type into blocks (links, video, simulation) are checked twice, by the same rules: on save in `tutorial-svc/models/addresses.py`, and in the viewer by `frontend/src/utils/safeUrl.ts` for pages stored earlier. Links must be `https:` or on this site (`/path`, `#anchor`); videos are framed only from YouTube's no-cookie player and Vimeo's player (Security model TH-61). Keep the two files in step.
 - A block component gets only the props it declares: bind block props with `declaredProps(Component, props)` from `@/utils/blockProps`, never `v-bind` the raw props object, or an undeclared prop such as `onmouseover` or `innerHTML` lands on the page as an attribute and runs (Security model TH-63). The server also refuses prop names that aren't identifiers (letters, digits, `_`), that start with `on`, or that name DOM properties such as `innerHTML` (`tutorial-svc/models/block_props.py`), so no block prop may be named `on…`. An element name taken from author data (a heading's `level`, any `semanticTag`) goes through `textTag` from `@/utils/safeTag` before `<component :is>`, and the server accepts only `h1`–`h6`, `p` and `span` there: Vue creates whatever element it is given, and a `<script>` made that way runs (TH-64).
 - Anything from a page tree that goes into a request address is author data too. A block's ID reaches the API only through `blockProgressUrl` from `@/utils/blockId`, which sends nothing for an ID that isn't 1 to 64 letters, digits, `-` and `_`; the server refuses other IDs on save and on restore (`tutorial-svc/models/block_props.py`). An ID with `../` in it sent an editor's click to another tutorial's `approve` (Security model TH-65). Keep the two patterns the same; a test checks it.
-- Markdown that authors write reaches `v-html` only through `frontend/src/utils/markdown.ts`: `marked` and DOMPurify bundled with the app, failing closed to escaped text (Security model TH-13). Never `v-html` author text any other way. The one exception is Mermaid's SVG, which Mermaid cleans itself: keep `securityLevel: 'strict'` and `htmlLabels: false` (TH-14). Heavy libraries (Mermaid, ECharts, pdf.js) load with `import()` inside the block that needs them, never from a CDN; charts go through `composables/useChart.ts`.
-- nginx enforces `script-src 'self' 'wasm-unsafe-eval'` (TH-16): no inline scripts, event-handler attributes, `eval` or scripts from other sites, in the app or in `index.html`. `html_embed` code runs in `frontend/public/embed-frame.html`, whose own policy allows the author's code but no requests to other sites (SD-3). Vite's dev server sends neither policy, so check such changes against the built site behind nginx.
+- Markdown that authors write reaches `v-html` only through `frontend/src/utils/markdown.ts`: `marked` and DOMPurify bundled with the app, failing closed to escaped text (Security model TH-13). Never `v-html` author text any other way. Mermaid's SVG goes through `frontend/src/utils/diagramSvg.ts` (DOMPurify's SVG profile, no `foreignObject` or images, every link through `safeLink`, failing closed to the source): Mermaid 13 doesn't clean it and turns links in labels into real links. Keep `securityLevel: 'strict'`, and `imageLabels` off and in the `secure` list (TH-14). Heavy libraries (Mermaid, ECharts, pdf.js) load with `import()` inside the block that needs them, never from a CDN; charts go through `composables/useChart.ts`.
+- nginx enforces `script-src 'self' 'wasm-unsafe-eval'` (TH-16): no inline scripts, event-handler attributes, `eval` or scripts from other sites, in the app or in `index.html`. `html_embed` code runs in `frontend/public/embed-code.html`, whose own policy allows the author's code but no requests to other sites, framed by `embed-frame.html`, whose policy keeps that frame from opening another site (SD-3). Vite's dev server sends neither policy, so check such changes against the built site behind nginx.
 - A tutorial's details (title, address, track, difficulty, tags, description) and its fonts aren't versioned: a change is live at once. So authors change them only while the tutorial is a draft, editors and admins at any time, and the address (`slug`) is fixed from the first publication on. The rules are in `tutorial-svc/utils/details.py`, the accepted values in `models/details.py`; the builder's Details panel (`TutorialDetailsPanel.vue`) explains them. `category` holds a track's name.
 - `html_embed` blocks always run in `sandbox="allow-scripts"` and simulations in `sandbox="allow-scripts allow-forms"` from an https URL on another origin. Never add `allow-same-origin` to a frame that runs author code (ADR-0010).
 

@@ -30,6 +30,14 @@
   --color-b-border2:  var(--b-border-2);
   --color-b-sky:      var(--b-sky);
   --color-b-mauve:    var(--b-mauve);
+  --color-st-info:    var(--st-info);
+  --color-st-success: var(--st-success);
+  --color-st-warning: var(--st-warning);
+  --color-st-danger:  var(--st-danger);
+  --color-st-info-tint:    var(--st-info-tint);
+  --color-st-success-tint: var(--st-success-tint);
+  --color-st-warning-tint: var(--st-warning-tint);
+  --color-st-danger-tint:  var(--st-danger-tint);
 
   /* Border radius — generates rounded-brand */
   --radius-brand: var(--brand-radius);

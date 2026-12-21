@@ -78,7 +78,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `mosquitto/` | The development MQTT broker | |
 | `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.shared-host.yml` | The development stack, the production images, the shared server's limits | Selected by `COMPOSE_FILE` on the server (Infrastructure Plan section 6) |
 | `scripts/` | `seed-admin.py`, `create-indexes.js`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
-| `tests/` | Tests shared by every service (`service_smoke/` today) | Later `service_common/`, `contracts/` and the end-to-end suite (Test Strategy section 4) |
+| `tests/` | Tests shared by every service (`service_smoke/`), files that two sides must agree on (`contracts/`), the API tests' MongoDB and Redis (`compose.test.yml`), the coverage floors (`coverage-critical.toml`) | Later `service_common/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
 | `.github/` | Workflows (`ci.yml`, `release.yml`) and Dependabot | |
@@ -156,21 +156,37 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Python lint | `ruff check` (rules in `ruff.toml`) | In CI |
 | Python format | `ruff format --check` | Planned (CD-1) |
 | Python types | pyright, standard mode, with the baseline | Planned (CD-6) |
-| Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen` | In CI; the service tests as they're written (Test Strategy 4.1) |
-| Frontend | `npm run type-check` (`vue-tsc`), `vite build`, the nginx config check | In CI |
+| Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
+| Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
 | Frontend lint and format | ESLint, `prettier --check` | Planned (CD-1) |
 | Secret scan | gitleaks over the pull request's commits | In CI |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
 | Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
 | Changelog entry | A pull request that changes code, configuration or workflows but not `CHANGELOG.md` fails, unless it carries the `no-changelog` label or comes from Dependabot. Documentation alone (Markdown files, or anything under `docs/`) needs no entry | In CI, `pr-checks.yml` (changelog CL-6) |
-| API files up to date | `CHECK=1 scripts/api/build-all.sh` | Planned ([API README](api/README.md) A-1; [API reference](api/REFERENCE.md#5-keeping-it-current) section 5) |
-| Coverage, end-to-end, accessibility | 90% branch coverage on critical modules; Playwright in Chromium with axe | Planned (Test Strategy TD-2, TD-3, TD-7) |
+| API files up to date | The same check as `CHECK=1 scripts/api/build-all.sh`, in each service's job, without Docker | In CI ([API README](api/README.md) A-1; [API reference](api/REFERENCE.md#5-keeping-it-current) section 5) |
+| Coverage | The critical files of each service (`tests/coverage-critical.toml`) and of the frontend (`frontend/vitest.config.mts`) stay at or above their floor; the target is 90% | In CI (Test Strategy TD-2) |
+| End-to-end, accessibility | Playwright in Chromium with axe | Planned (Test Strategy TD-3, TD-7) |
 | Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
 | pre-commit | The same hooks as on the developer's PC (CD-7) | Planned |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
 
-Run the same checks locally before pushing; the commands are in CLAUDE.md ("Checks"). Once pre-commit is set up, `pre-commit run --all-files` runs every hook.
+Run the same checks locally before pushing; the commands are in CLAUDE.md ("Checks").
+
+**API tests** need MongoDB and Redis. Start the test ones, which run beside the development stack on other ports, and tell the tests where they are:
+
+```sh
+docker compose -f tests/compose.test.yml up -d --wait
+export TEST_MONGO_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6380/0
+cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
+docker compose -f tests/compose.test.yml down        # from the repository root
+```
+
+In PowerShell, set them with `$env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018"` and the same for `TEST_REDIS_URL`. Never point them at a database you want to keep: each test drops its own database and empties Redis. Without them the API tests are skipped. Run one service at a time, because they share Redis. To see what CI's coverage check sees, add `--cov --cov-report=` to the service's whole test run, then run `uv run --frozen python ../../scripts/ci/coverage_gate.py tutorial-svc`.
+
+To give a service its first API tests, copy `tests/conftest.py` and the shape of `tests/api/` from user-svc. The fixtures are described at the top of `libs/techlearn-common/src/techlearn_common/testing.py`.
+
+**Frontend tests** are `*.spec.ts` files beside the code they test: `npm run test`, or `npm run test:watch` while working. If a block type or its default props change, run `npm run test -- -u BuilderPalette` and commit `tests/contracts/palette-page-tree.json`. Once pre-commit is set up, `pre-commit run --all-files` runs every hook.
 
 ### 4.6 Review (CD-5)
 
@@ -260,7 +276,7 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 ### 5.8 Code copied into every service
 
-The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check, the MongoDB connection and the Kafka producer are there: a service's `utils/auth.py` only configures the check with the service's key, `db/mongodb.py` the connection with its address and database name, and `kafka/producer.py` the producer with the service's topics (`ENSURE_TOPICS`). Every service runs the package's tests through those files in CI (`TL_IMPL=service`). A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `kafka`, `mongo`) and into every service's lock (`uv lock` in each folder).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check, the MongoDB connection and the Kafka producer are there: a service's `utils/auth.py` only configures the check with the public keys (ADR-0029), `db/mongodb.py` the connection with its address and database name, and `kafka/producer.py` the producer with the service's topics (`ENSURE_TOPICS`). Every service runs the package's tests through those files in CI (`TL_IMPL=service`). A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `kafka`, `mongo`) and into every service's lock (`uv lock` in each folder).
 
 Still copied: the security-headers middleware and the health endpoint in each `main.py`, `error_reporting.py`, and the consumer runner (`kafka/runner.py`) in the services that consume. mqtt-svc keeps its own `db/mongodb.py` until it moves from Motor to PyMongo. **A fix to one copy goes into every copy in the same pull request.**
 
@@ -299,7 +315,7 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 | `vue-tsc` | `strict`, `noUnusedLocals`, `noUnusedParameters` (`tsconfig.json`). A blocking gate | In CI |
 | ESLint | A flat config: `eslint-plugin-vue` recommended, `typescript-eslint` recommended, and `eslint-config-prettier` so that the two don't disagree (CC-4) | Planned (CD-1) |
 | Prettier | `semi: false`, `singleQuote: true`, `printWidth: 100`, two-space indent: the style most files already use (777 single-quoted imports, none double-quoted; almost no semicolons) (CC-3) | Planned (CD-1) |
-| Vitest | Unit tests (Test Strategy 4.2) | Planned (P1-20) |
+| Vitest | Unit tests (Test Strategy 4.2), settings in `vitest.config.mts` | In CI |
 
 ### 6.2 Vue and TypeScript
 
@@ -374,7 +390,7 @@ The [Test Strategy](TEST_STRATEGY.md) sets what is tested and how; these are the
 - **A new or changed feature** includes unit or API tests for its rules, and a Playwright journey once its PRD requirement is live.
 - **A critical module** (Test Strategy section 5) keeps at least 90% branch coverage. A pull request that adds a module of that kind adds it to the list.
 - **A waiver**, for example for a change to wording only, is written in the pull request with its reason (section 4.6).
-- Tests go in `services/<name>/tests/unit/` and `tests/api/`, the shared ones in `tests/`, and frontend tests next to their code as `*.test.ts` (Test Strategy 4.1, 4.2).
+- Tests go in `services/<name>/tests/unit/` and `tests/api/`, the shared ones in `tests/`, and frontend tests next to their code as `*.spec.ts` (Test Strategy 4.1, 4.2).
 - Tests are deterministic: no real network, no fixed sleeps, no dependence on the order they run in. A flaky test gets a `flaky` issue (Test Strategy 8.3).
 
 ---

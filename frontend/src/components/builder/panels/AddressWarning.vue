@@ -26,5 +26,5 @@ const message = computed(() => {
 </script>
 
 <template>
-  <p v-if="message" role="alert" class="text-error text-[11px] leading-snug mt-1">{{ message }}</p>
+  <p v-if="message" role="alert" class="text-st-danger text-[11px] leading-snug mt-1">{{ message }}</p>
 </template>

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted. Its signing is replaced by [ADR-0029](0029-ed25519-token-signing.md), and its refresh tokens, blocklist and 60 minutes by [ADR-0030](0030-session-records-and-short-access-tokens.md), once accepted |
 | **Implementation** | Built |
 | **Date** | Decided during the build, before 2026-12-15; recorded 2026-12-15 |
 | **Deciders** | tajay59 |
@@ -38,4 +38,4 @@ Option 3, as built:
 - **Services don't check `type`**, so a refresh token is accepted as a Bearer token, with the default role `learner` (TAD RISK-8). Fix: reject anything but `type: "access"` in every `utils/auth.py` and in the WebSocket check.
 - Tokens in WebSocket URLs are written to nginx access logs, TechLearn's and the edge's (RISK-12).
 - One signing key for everything: rotating `SECRET_KEY` signs everyone out.
-- Planned: admins confirm sign-in with an authenticator code, and no token with the `admin` role is issued until they do (TRD SEC-9).
+- Admins and editors confirm sign-in with an authenticator code, and no token is issued until they do (TRD SEC-9, [ADR-0031](0031-second-factor-for-admins-and-editors.md)).

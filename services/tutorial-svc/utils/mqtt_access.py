@@ -10,8 +10,16 @@ versions when it is missing and deleted with the other published-list caches
 when a tutorial is published, unpublished or deleted
 (routers.tutorials.invalidate_published_cache), so it is rebuilt at the next
 connection. It also expires after CACHE_TTL seconds.
+
+Which blocks read which pairs is in techlearn_common.live_topics, shared with
+mqtt-svc, which subscribes only to the pairs in use.
 """
 from __future__ import annotations
+
+import time
+
+from techlearn_common import live_topics
+from techlearn_common.live_topics import LIVE_BLOCKS, pair, tree_pairs  # noqa: F401  (used by tests and callers)
 
 PUBLIC_KEY = "mqtt:public_topics"
 CACHE_TTL = 600
@@ -19,34 +27,30 @@ ANY_TOPIC_ROLES = {"author", "editor", "admin"}
 
 # Redis can't hold an empty set; this member marks a built set with no pairs.
 _BUILT = ""
-_SEP = "\x1f"  # between broker ID and topic; can't appear in either
-
-# Block type -> how it names its broker and topics (frontend ViewerBlock.vue).
-LIVE_BLOCKS = {"mqtt_value", "mqtt_gauge", "mqtt_chart", "sensor_feed"}
 
 
-def pair(broker_id: str, topic: str) -> str:
-    return f"{broker_id}{_SEP}{topic}"
+async def topics_changed(cache) -> None:
+    """Tell mqtt-svc that the pairs in use may have changed, so it subscribes
+    to new ones and drops old ones within seconds (SD-2). Never raises: mqtt-svc
+    also rebuilds its list every few minutes."""
+    try:
+        await cache.incr(live_topics.REV_KEY)
+    except Exception:
+        pass
 
 
-def tree_pairs(layout: list) -> set[str]:
-    """Every broker and topic pair the live-data blocks of a page tree read,
-    children included."""
-    found: set[str] = set()
-    for block in layout or []:
-        if not isinstance(block, dict):
-            continue
-        if block.get("type") in LIVE_BLOCKS:
-            props = block.get("props") or {}
-            broker = props.get("brokerId") or props.get("broker_id")
-            topics = [props.get("topic")] + list(props.get("topics") or [])
-            for t in topics:
-                if isinstance(t, dict):  # a chart's series: {"topic": ..., ...}
-                    t = t.get("topic")
-                if isinstance(broker, str) and broker and isinstance(t, str) and t:
-                    found.add(pair(broker, t))
-        found |= tree_pairs(block.get("children") or [])
-    return found
+async def record_request(cache, broker_id: str, topic: str) -> None:
+    """An author, editor or admin opened a pair, as the builder does for a
+    block not saved yet. mqtt-svc subscribes to it for
+    live_topics.REQUESTED_TTL seconds. Never raises."""
+    if not live_topics.subscribable(topic):
+        return
+    try:
+        # zadd answers 1 for a pair it didn't hold: only then is it news to mqtt-svc.
+        if await cache.zadd(live_topics.REQUESTED_KEY, {pair(broker_id, topic): int(time.time())}):
+            await cache.incr(live_topics.REV_KEY)
+    except Exception:
+        pass
 
 
 async def published_pairs(db) -> set[str]:

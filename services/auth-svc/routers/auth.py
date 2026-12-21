@@ -1,15 +1,17 @@
-import time
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status, Response, Cookie, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status, Response, Cookie
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from bson import ObjectId
-from datetime import datetime, timezone
 import structlog
 from db.mongodb import get_db
 from db.redis import get_redis
-from utils.jwt import create_access_token, create_refresh_token, decode_token
-from models.auth import TokenResponse
-from utils.account_notices import record_daily_failure
-from config import settings
+from utils.auth import get_current_user
+from utils.jwt import token_response
+from utils.sessions import SessionRefused, client_ip, end_all_sessions, end_session, rotate_session, sign_out
+from models.auth import SecondStep, TokenResponse
+from utils import second_factor
+from utils.lockout import check_lockout, clear_failures, record_wrong_password
+from utils.sign_in import ask_second_step, finish_sign_in, second_step
 from utils.session_cookies import set_session_cookies, clear_session_cookies
 from utils.passwords import upgrade_hash, verify_password
 
@@ -19,19 +21,6 @@ log = structlog.get_logger()
 _LOGIN_RATE_PREFIX    = "login_rl:"
 _LOGIN_RATE_LIMIT     = 5     # max attempts per window per IP
 _LOGIN_RATE_WINDOW    = 60    # seconds
-
-# The lockout counts failures per account *and* address (Security model SC-2):
-# someone who knows an address can lock it only for their own address, not for
-# its owner.
-_LOCKOUT_PREFIX       = "login_fail:"
-_LOCKOUT_THRESHOLD    = 10    # failed attempts before lockout
-_LOCKOUT_WINDOW       = 900   # 15 minutes
-
-
-def _client_ip(request: Request) -> str:
-    # X-Real-IP is set by Kong/Nginx and cannot be spoofed by the client.
-    # Never use X-Forwarded-For first hop — it is client-controlled.
-    return request.headers.get("X-Real-IP") or request.client.host
 
 
 async def _check_login_rate(ip: str, redis) -> None:
@@ -48,38 +37,7 @@ async def _check_login_rate(ip: str, redis) -> None:
         )
 
 
-def _lockout_key(user_id: str, ip: str) -> str:
-    return f"{_LOCKOUT_PREFIX}{user_id}:{ip}"
-
-
-async def _check_lockout(user_id: str, redis, ip: str) -> None:
-    key = _lockout_key(user_id, ip)
-    count = await redis.get(key)
-    if count and int(count) >= _LOCKOUT_THRESHOLD:
-        ttl = await redis.ttl(key)
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Account locked due to too many failed attempts. Try again in {ttl}s.",
-            headers={"Retry-After": str(ttl)},
-        )
-
-
-async def _record_failure(user_id: str, redis, ip: str, email: str) -> None:
-    key = _lockout_key(user_id, ip)
-    pipe = redis.pipeline()
-    pipe.incr(key)
-    pipe.expire(key, _LOCKOUT_WINDOW)
-    await pipe.execute()
-    # From every address together: at the daily ceiling the owner is
-    # e-mailed, and the account isn't locked (SC-2).
-    await record_daily_failure(user_id, email, redis)
-
-
-async def _clear_failures(user_id: str, redis, ip: str) -> None:
-    await redis.delete(_lockout_key(user_id, ip))
-
-
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | SecondStep)
 async def login(
     request: Request,
     response: Response,
@@ -89,7 +47,7 @@ async def login(
     redis=Depends(get_redis),
 ):
     # Defence-in-depth: 5 attempts/min/IP (Kong already blocks at 10/min/IP)
-    await _check_login_rate(_client_ip(request), redis)
+    await _check_login_rate(client_ip(request), redis)
 
     user = await db.users.find_one({"email": form.username, "is_active": True})
 
@@ -97,7 +55,7 @@ async def login(
     # is acceptable; it does not reveal existence to someone who didn't register.
     if user:
         user_id = str(user["_id"])
-        await _check_lockout(user_id, redis, _client_ip(request))
+        await check_lockout(user_id, redis, client_ip(request))
 
     # Always check a hash, to equalise response time for unknown vs wrong-password paths.
     # An account without a password (an invitation not yet accepted, then
@@ -107,108 +65,84 @@ async def login(
 
     if not user or not pw_ok:
         if user:
-            await _record_failure(user_id, redis, _client_ip(request), user["email"])
+            await record_wrong_password(user_id, redis, client_ip(request), user["email"])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    await _clear_failures(user_id, redis, _client_ip(request))
-    access_token  = create_access_token({"sub": user_id, "role": user["role"]})
-    refresh_token = create_refresh_token({"sub": user_id})
+    if second_step(user):
+        # The challenge is tied to the stored password, so a hash that is due
+        # for renewal is renewed before it, not after the answer.
+        if needs_rehash:
+            await upgrade_hash(db.users, user["_id"], stored_hash, form.password, log)
+            user = await db.users.find_one({"_id": user["_id"]}) or user
+        # The failures stay counted until the second step succeeds: a known
+        # password must not buy more guesses at the code.
+        return await ask_second_step(redis, user, request)
 
-    # Fire-and-forget — last_login update is not load-bearing for the response
-    background_tasks.add_task(
-        db.users.update_one,
-        {"_id": user["_id"]},
-        {"$set": {"last_login": datetime.now(timezone.utc)}},
-    )
+    await clear_failures(user_id, redis, client_ip(request))
+    answer = await finish_sign_in(db, user, request, response, with_code=False)
+
     # A bcrypt hash (or one with older settings) becomes Argon2id now that the
     # password is known; after the response, and never failing the sign-in.
     if needs_rehash:
         background_tasks.add_task(upgrade_hash, db.users, user["_id"], stored_hash, form.password, log)
 
-    set_session_cookies(response, refresh_token)
-
-    return TokenResponse(access_token=access_token, token_type="bearer")
+    return answer
 
 
-# Two tabs, or a page and its own retry, can send the same refresh token at
-# once. The first replaces it; for this many seconds the others are given that
-# replacement instead of being refused, unless it has been signed out since.
-ROTATION_GRACE_SECONDS = 30
-
-
-async def _successor(refresh_token: str, redis) -> str | None:
-    successor = await redis.get(f"rotated:{refresh_token}")
-    if not successor or await redis.get(f"blocklist:{successor}"):
-        return None
-    return successor
+def _session_over(detail: str) -> JSONResponse:
+    """401, and the cookies go: the next visit doesn't ask for a session that
+    can't come back."""
+    response = JSONResponse({"detail": detail}, status_code=status.HTTP_401_UNAUTHORIZED)
+    clear_session_cookies(response)
+    return response
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh( response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db), redis=Depends(get_redis), ):
+async def refresh(request: Request, response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db)):
     if not refresh_token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No refresh token")
+        return _session_over("No refresh token")
+    try:
+        session = await rotate_session(db, refresh_token, request)
+    except SessionRefused as exc:
+        return _session_over(str(exc))
 
-    blocked = await redis.get(f"blocklist:{refresh_token}")
-    if blocked:
-        successor = await _successor(refresh_token, redis)
-        if not successor:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked")
-        payload = decode_token(successor)
-        if payload.get("type") != "refresh":
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
-        user = await db.users.find_one({"_id": ObjectId(payload["sub"]), "is_active": True})
-        if not user:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-        set_session_cookies(response, successor)
-        return TokenResponse(
-            access_token=create_access_token({"sub": str(user["_id"]), "role": user["role"]}),
-            token_type="bearer",
-        )
-
-    payload = decode_token(refresh_token)
-    if payload.get("type") != "refresh":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
-
-    user = await db.users.find_one({"_id": ObjectId(payload["sub"]), "is_active": True})
+    # The role comes from the account, never from the old token.
+    user = await db.users.find_one({"_id": ObjectId(session.user_id), "is_active": True})
     if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        await end_all_sessions(db, session.user_id, "account_inactive", request)
+        return _session_over("User not found")
 
-    user_id = str(user["_id"])
-    access_token      = create_access_token({"sub": user_id, "role": user["role"]})
-    new_refresh_token = create_refresh_token({"sub": user_id})
+    # A role that must have a second factor is never given to a session without
+    # one, such as one from before the rule (ADR-0031).
+    if second_factor.is_required(user["role"]) and not session.second_factor:
+        await end_session(db, session.user_id, session.session_id, "second_factor_required", request)
+        return _session_over("Sign in again with your second factor")
 
-    # Rotate: blocklist old refresh token for its remaining lifetime only
-    remaining_ttl = max(1, int(payload["exp"] - time.time()))
-    await redis.setex(f"rotated:{refresh_token}", ROTATION_GRACE_SECONDS, new_refresh_token)
-    await redis.setex(f"blocklist:{refresh_token}", remaining_ttl, "1")
-    set_session_cookies(response, new_refresh_token)
-    return TokenResponse(access_token=access_token, token_type="bearer")
+    set_session_cookies(response, session.refresh_token, session.max_age)
+    return token_response(session.user_id, user["role"], session.session_id)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout( response: Response, refresh_token: str = Cookie(default=None), redis=Depends(get_redis), ):
-    # Sign out the token and any replacement it was given in the last few
-    # seconds: a tab that signs out with a just-replaced token must not leave
-    # its replacement usable.
-    token, hops = refresh_token, 0
-    while token and hops < 5:
-        await redis.setex(
-            f"blocklist:{token}",
-            settings.refresh_token_expire_days * 86400,
-            "1",
-        )
-        token, hops = await redis.get(f"rotated:{token}"), hops + 1
+async def logout(request: Request, response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db)):
+    await sign_out(db, refresh_token, request)
+    clear_session_cookies(response)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_all(
+    request: Request, response: Response,
+    current_user: tuple = Depends(get_current_user), db=Depends(get_db),
+):
+    """Sign out everywhere: ends all of the caller's sessions, this one too."""
+    user_id, _ = current_user
+    await end_all_sessions(db, user_id, "signed_out_everywhere", request)
     clear_session_cookies(response)
 
 
 @router.get("/me")
-async def me( authorization: str = Header(default=None), db=Depends(get_db), ):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
-    payload = decode_token(authorization.split(" ", 1)[1])
-    if payload.get("type") != "access":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
-    user = await db.users.find_one({"_id": ObjectId(payload["sub"]), "is_active": True})
+async def me(current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+    user_id, _ = current_user
+    user = await db.users.find_one({"_id": ObjectId(user_id), "is_active": True})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return {

@@ -25,7 +25,9 @@ import sys
 # Throwaway settings so config.Settings() validates; the same values as
 # tests/service_smoke/conftest.py. Nothing connects anywhere.
 os.environ.update({
-    "SECRET_KEY": "openapi-export-throwaway-value-not-a-secret",
+    "TOKEN_SIGNING_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # the all-zero test key
+    "TOKEN_PUBLIC_KEYS": "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik",
+    "MFA_ENCRYPTION_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",  # valid shape, tests only
     "FERNET_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
     "MONGO_URI": "mongodb://127.0.0.1:1/techlearn-export",
     "REDIS_URL": "redis://127.0.0.1:1/0",

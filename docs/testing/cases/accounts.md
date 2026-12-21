@@ -90,7 +90,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 1. Sign in, then reload the page.
 2. Close the browser context, keeping cookies, and open the site again.
 
-**Expected:** Both times the person is still signed in without seeing the Log in page. The sign-in lasts up to 7 days without a visit.
+**Expected:** Both times the person is still signed in without seeing the Log in page. The sign-in lasts up to 7 days without a visit, and at most 30 days in all.
 
 ### TC-ACC-10 Log out
 
@@ -117,7 +117,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 1. Sign in as the seed student and open `/profile`.
 2. As an admin, deactivate the student. Wait for the student's access token to expire (or expire it in the test), then reload data on the student's page.
 
-**Expected:** The student is told the session has ended and offered Log in, with a way back to the page. Today the app signs out silently and the waiting requests never finish (FLOW-14; APD default C-6).
+**Expected:** The student is told the session has ended and offered Log in, with a way back to the page. Today the app signs out silently (FLOW-14; APD default C-6).
 
 ## ACC-4 Reset a forgotten password
 
@@ -228,3 +228,116 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 2. Open an invitation link older than 7 days (clock control), and one with a changed token.
 
 **Expected:** Each shows "This invitation link is invalid or has expired. Ask an administrator to send a new one." with a Log in link; no password can be set.
+
+## ACC-10 Two-step sign-in
+
+The admin and editor of the test data have an authenticator app with a known secret (TST-4); the tests work out the codes. "Clock control" moves the server's clock.
+
+### TC-ACC-24 An admin or editor without an app sets it up at sign-in
+
+*Proves* ACC-10, SEC-9 · *Run* API tests, workflow check · *As* editor without an app · *Today* pass
+
+1. Sign in with the right password.
+2. Enter a wrong 6-digit code, then the code the new app shows.
+3. Accept an invitation as a new editor.
+
+**Expected:** Step 1 shows "Set up two-step sign-in" with a QR code and the same key as text; the API answers a `SecondStep` of kind `setup` and sets no cookie. In step 2 the wrong code is refused with an announced error, and the right one signs in and shows 10 recovery codes once, with Copy and Download. Step 3 leads to the same setup before the first session.
+
+### TC-ACC-25 Sign in with a code
+
+*Proves* ACC-10, SEC-9 · *Run* API tests, workflow check · *As* admin · *Today* pass
+
+1. Sign in with the right password.
+2. Enter the code from the app.
+
+**Expected:** Step 1 asks for the code (one field, numeric keyboard, `autocomplete="one-time-code"`, focus in the field) and the API sets no cookie and gives no token. Step 2 signs in, and the session goes on refreshing.
+
+### TC-ACC-26 A challenge works once and expires
+
+*Proves* SEC-9 · *Run* API tests · *As* admin · *Today* pass
+
+1. Finish a sign-in, then send its challenge again with a new code.
+2. Wait 5 minutes after the password (clock control), then send the code.
+3. Send a made-up challenge; send a setup challenge to the code step; use a challenge as a Bearer token.
+4. Change the password between the two steps.
+
+**Expected:** Each is refused with `401`, and the page asks for the password again with the server's reason. No challenge is stored in a readable form.
+
+### TC-ACC-27 A code works once, with a little clock difference
+
+*Proves* SEC-9 · *Run* API tests · *As* admin · *Today* pass
+
+1. Sign in with a code, then start another sign-in and send the same code.
+2. Send a code of the 30 seconds before; then one of a minute before.
+3. Send the same right code twice at the same moment, on one challenge and on two.
+
+**Expected:** Step 1's second use is refused (`400`), as is any older code after a newer one. In step 2 the first is accepted, the second refused. In step 3 exactly one request gets a session.
+
+### TC-ACC-28 Wrong codes are limited
+
+*Proves* ACC-5, SEC-9 · *Run* API tests · *As* admin, anonymous · *Today* pass
+
+1. Send 5 wrong codes on one challenge.
+2. From one address, send 10 wrong codes over two challenges; then sign in from that address and from another.
+3. From many addresses, send 20 wrong app codes for one account; then a right app code, and a recovery code.
+4. Without the password, try to send codes for the account.
+
+**Expected:** Step 1 ends the challenge at the fifth (`401`). In step 2 the first address is locked as after wrong passwords (`429`), the other isn't. In step 3 app codes are refused (`429`, `Retry-After`) and the owner is e-mailed; the recovery code still signs in. Step 4 can't count against the account: no challenge without the password.
+
+### TC-ACC-29 Recovery codes
+
+*Proves* ACC-10, SEC-9 · *Run* API tests · *As* editor · *Today* pass
+
+1. Sign in with a recovery code, typed in lower case with a space.
+2. Use the same recovery code again; send one recovery code twice at the same moment.
+3. Make new recovery codes on the profile, then use an old one.
+4. Use recovery codes until 3 are left, and open the profile.
+
+**Expected:** Step 1 signs in and e-mails the owner. Step 2 is refused, and only one of the two at once gets a session. In step 3 the old code is refused. Step 4 shows a warning to make new ones.
+
+### TC-ACC-30 A role that needs it can't do without it
+
+*Proves* SEC-9 · *Run* API tests · *As* author promoted to editor, admin · *Today* pass
+
+1. Sign in as an author, then have an admin make the author an editor; refresh.
+2. Refresh a session of an admin that began without a second step (as after a rollback).
+3. Try every route as an admin or editor holding only a setup challenge.
+
+**Expected:** Steps 1 and 2 end the session with `401`; the next password gives only a setup challenge. In step 3 nothing answers but `login/setup`: there is no token or cookie to use.
+
+### TC-ACC-31 Password reset doesn't get round it
+
+*Proves* ACC-4, SEC-9 · *Run* API tests · *As* admin · *Today* pass
+
+1. Reset the password with the e-mailed code.
+2. Sign in with the new password.
+
+**Expected:** Step 1 signs nobody in and keeps the second factor and the wrong-code counts. Step 2 asks for the code.
+
+### TC-ACC-32 Turning it on, changing the app, turning it off
+
+*Proves* ACC-10 · *Run* API tests, browser check · *As* author, admin · *Today* pass
+
+1. As an author, turn it on in the profile: password, QR code, first code.
+2. Move to another app; new recovery codes; turn it off. Try each with a wrong password, and without a code.
+3. As an admin, look for "Turn off" and call the API to turn it off.
+
+**Expected:** Step 1 shows the recovery codes and signs out the author's other devices, not this one. In step 2 each needs the password and a code (`400` otherwise); the old app stops working when the new one is confirmed; turning off keeps sessions and e-mails the owner. Step 3: there is no "Turn off", and the API answers `403`.
+
+### TC-ACC-33 Lost phone: reset by an admin, or on the server
+
+*Proves* ACC-10, SEC-9 · *Run* API tests, browser check · *As* admin, editor · *Today* pass
+
+1. As an admin, in Admin › Users, choose "Reset two-step sign-in" for an editor and confirm.
+2. As an admin, try to reset your own; as an editor, try to reset someone's.
+3. On the server, run `docker compose exec auth-svc python reset_second_factor.py <admin e-mail>`.
+
+**Expected:** Step 1 signs the editor out everywhere and e-mails them; their row shows "not set up", and they set up a new app at the next sign-in. Step 2 is refused (`400`, `403`). Step 3 asks before it changes anything, then does the same for the admin.
+
+### TC-ACC-34 Nothing secret leaves
+
+*Proves* SEC-9 · *Run* API tests · *As* admin · *Today* pass
+
+1. Go through every step above, then read the service log, the `email.account_notice` events and the user API's answers.
+
+**Expected:** The log has the events (`second_step_asked`, `second_factor_used`, `second_factor_failed`, `second_factor_reset` with who did it, …) and no code, secret or challenge. Notices carry only the address and the kind. The user API shows `second_factor: true` or `false`, never `mfa`.

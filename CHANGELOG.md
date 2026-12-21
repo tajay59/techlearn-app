@@ -22,6 +22,149 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - MongoDB 9.0, from 8.0: the second and last step (TRD DEP-8, ADR-0024). PyMongo 4.20 supports 9.0, and `deploy.sh` checks the step as it did for 8.0.
 
+## [0.9.0] - 2026-12-21
+
+Images `0.9.0` · [app#70] to [app#81] · API and events: contract 0.6.0
+
+**Release notes.** Admins and editors now sign in in two steps: after the password, a 6-digit code from an authenticator app on their phone. At their next sign-in they scan a QR code to set it up and save ten recovery codes; anyone else can turn it on in their profile. The Learn page opens with the tutorials: a search box, the tracks, then the list, and the chosen track and page stay in the address. HTML embeds can no longer open another site inside the tutorial, so put links to other sites in the tutorial's text.
+
+### Upgrade
+
+- Nothing to run before the deploy. Deploy the services and the frontend together, as `deploy.sh` does. Afterwards:
+  - **Open a published tutorial with an HTML embed and check that it shows.** `curl -sI https://<site>/embed-code.html | grep -i -E 'x-frame-options|frame-ancestors'` must print nothing: a proxy in front of TechLearn that adds either header leaves embeds empty.
+  - Open the MQTT admin page: a broker whose topics no tutorial uses shows "No topics in use" instead of "Connected", which is expected.
+- **Authors: check HTML embeds with links.** A link to another site inside an HTML embed no longer opens in the embed's frame; in Chrome and Edge, following one leaves an error in the embed until the page is reloaded. Put such links in the tutorial's text or in a button block. Links within the embed (`#section`) still work. The builder now warns about links to other sites too.
+- **Two-step sign-in for admins and editors** (ADR-0031). After the deploy, admins and editors set up an authenticator app at their next sign-in; nobody is locked out, but they can't work until they have done it. Before the deploy:
+  1. Check that at least two admin accounts are active and that their owners know their passwords. One admin can then reset the other's second factor.
+  2. Check that the server's clock is synchronised, as codes are accepted only within 30 seconds of it: `timedatectl show -p NTPSynchronized --value` prints `yes`.
+  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. On the server:
+
+     ```sh
+     cd /opt/techlearn
+     git fetch -q --tags origin
+     git show v0.9.0:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
+     bash /tmp/gen-mfa-key.sh .env && rm /tmp/gen-mfa-key.sh
+     grep -c '^MFA_ENCRYPTION_KEY=.\{44\}$' .env   # 1
+     ```
+
+     It adds `MFA_ENCRYPTION_KEY` (secret, for auth-svc only) and refuses to replace one that exists. Keep it: without it, nobody with two-step sign-in can sign in. It is in the encrypted copy of `.env` in each backup.
+  4. Tell admins and editors to have an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, 2FAS or another).
+
+  After the deploy, each admin and editor is signed out at their next page load (an access token from before the deploy works for at most 15 minutes more), signs in again, scans the QR code, enters a code and saves the 10 recovery codes. Ask them to do it the same day. Admin › Users shows who hasn't ("not set up" in the Two-step column).
+- **If an admin loses both the phone and the recovery codes**, another admin resets it in Admin › Users. If no admin can sign in, on the server: `docker compose exec auth-svc python reset_second_factor.py <admin e-mail>`; the admin then signs in with their password and sets up a new app.
+- **On a rollback** to an earlier version, everyone signs in with the password alone again, and the apps and recovery codes stay in the database. Leave `MFA_ENCRYPTION_KEY` in `.env`. When this version is deployed again, admins' and editors' sessions from the rollback end at their next page load, and they sign in with their codes as before.
+- Then deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.9.0:scripts/deploy/deploy.sh) 0.9.0`. Going back to 0.8.0 with `deploy.sh --rollback` works; see the rollback note above.
+- Development: run `scripts/ops/gen-mfa-key.sh .env` once. The smoke admin and editor (`scripts/ci/seed_smoke_users.py`) have an app with a fixed test secret; scripts that sign in as them work out the code.
+
+### Added
+
+- API tests can run against a real MongoDB and Redis with a fake Kafka: shared pytest fixtures in `techlearn_common.testing`, and `tests/compose.test.yml` to start the two databases beside the development stack. The first tests cover tutorial-svc's review and publishing workflow and user-svc's invitations. [P1-20, TD-1]
+- Frontend unit tests with Vitest (`npm run test`): the block migrations, the contrast checks, the token refresh, and the builder's undo, crash recovery and editing lock. [P1-20]
+- CI fails when the test coverage of a critical file group falls below its floor (`tests/coverage-critical.toml`, `frontend/vitest.config.mts`), and shows each service's coverage in the job's summary. The target is 90%. [P1-20, TD-2]
+- CI checks that every block in the builder's palette, with its default settings, is accepted on save, and that the OpenAPI files match the code. [P1-20, A-1]
+- **Two-step sign-in** with an authenticator app (PRD ACC-10, TRD SEC-9, ADR-0031, roadmap P1-8). Admins and editors must use it; anyone else can turn it on in their profile. Setting it up shows a QR code, drawn in the page, and the key as text, and asks for a code before it counts. Ten recovery codes, shown once, with Copy and Download; the profile warns when 3 or fewer are left and makes new ones. Sign-in asks for the code after the password, or a recovery code instead. (P1-8)
+- Admin › Users shows who has two-step sign-in, and an admin can reset another person's when they have lost their phone. `reset_second_factor.py` does it on the server for the last admin. (P1-8)
+- E-mails to the account's owner when two-step sign-in is turned on, turned off or reset, when a recovery code is used, when new recovery codes are made, and when app codes are refused after many wrong ones. (P1-8)
+
+### Changed
+
+- Minor and patch updates: boto3 1.45.4 (asset-svc), vue-router 5.7.6, and uv_build 0.14 to build the shared package. ([app#76], [app#79], [app#80])
+- Dependabot no longer offers TypeScript 7: vue-tsc can't run on it yet, so the type check and the frontend build would fail. The frontend stays on TypeScript 5 until vue-tsc supports 7.
+- mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
+  - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
+  - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
+  - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
+- HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
+- For an admin or editor, a right password no longer signs in by itself: the session starts after the code. Wrong codes count towards the sign-in lockout like wrong passwords. A session of an admin or editor that began without a code ends at its next refresh. Turning two-step sign-in on or moving to another app signs the person out on their other devices. (P1-8)
+- The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
+- The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+- Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").
+- Diagrams are drawn by Mermaid 13. They look a little different: a plain sans font, lighter gantt bars, and edge labels in small boxes. Text in a label that looks like HTML is shown as written instead of being removed, and `$$…$$` math in a label shows as text. A link in a label is clickable if it is `https:` or on this site.
+
+### Fixed
+
+- Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
+- The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
+
+### Security
+
+- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, nothing in it loads from another site (an `href` or a CSS `url()`), and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
+
+### Fixed
+
+- **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
+- Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
+
+## [0.8.0] - 2026-12-21
+
+Images `0.8.0` · [app#74] · API and events: contract 0.5.0
+
+**Release notes.** Everyone signs in again once after this release. A sign-in now lasts 30 days, or 7 days without a visit, and the profile page has **Sign out everywhere**, which ends the sign-in on every device. Changing someone's role, deactivating them or resetting their password signs them out. Pages no longer hang when a sign-in can't be renewed.
+
+### Upgrade
+
+- **Before the deploy, make the token key pair** (ADR-0029). The new version doesn't start without it, and `deploy.sh --check` says so. On the server:
+
+  ```sh
+  cd /opt/techlearn
+  git fetch -q --tags origin
+  git show v0.8.0:scripts/ops/gen-token-keys.sh > /tmp/gen-token-keys.sh
+  bash /tmp/gen-token-keys.sh .env && rm /tmp/gen-token-keys.sh
+  grep -c '^TOKEN_SIGNING_KEY=.\{43\}$' .env   # 1
+  ```
+
+  It adds `TOKEN_SIGNING_KEY` (secret, for auth-svc only) and `TOKEN_PUBLIC_KEYS` to `.env`. Leave `SECRET_KEY` there until going back to the earlier version is ruled out, then delete the line: nothing reads it any more.
+- `ACCESS_TOKEN_EXPIRE_MINUTES` in `.env` is no longer read: access tokens last 15 minutes. Delete the line when a rollback is ruled out. `REFRESH_TOKEN_EXPIRE_DAYS` stays, as the days a sign-in lasts without a visit.
+- user-svc creates the `sessions` collection's two indexes at start; there is nothing to do by hand.
+- **After restoring a backup**, from now on, delete the documents in `sessions` (`db.sessions.deleteMany({})`), so sessions ended since the backup don't come back. Everyone then signs in again.
+- **Everyone signs in again once** after the deploy, and once more after a rollback: tokens signed the old way are not accepted. Drafts are saved on the server, but tell people who are editing to save before the deploy.
+- Then deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.8.0:scripts/deploy/deploy.sh) 0.8.0`. Going back to 0.7.0 with `deploy.sh --rollback` works while `SECRET_KEY` is still in `.env`.
+- Development: run `scripts/ops/gen-token-keys.sh .env` once, then `docker compose up -d --build`.
+
+### Added
+
+- **Sign out everywhere**, on the profile page (now linked from the dashboard) and as `POST /api/v1/auth/logout-all`: ends every session of the account, on every device. (P1-6)
+- Each sign-in has a session record in MongoDB (`sessions`, ADR-0030). (P1-6)
+
+### Changed
+
+- **Sessions** (ADR-0030, roadmap P1-6). A session ends 30 days after the sign-in, or after 7 days without a visit. A refresh token that was already replaced ends the session when it is used again, except in the 30 seconds after its replacement, when it gets the same replacement. A password reset, a role change, a deactivation and a deletion end all of the person's sessions, so changing someone's role signs them out.
+- Access tokens last 15 minutes instead of 60. The web app renews them before they expire, and signs out only when the session is over, not when the server can't be reached.
+- A WebSocket closes when the sign-in session that opened it ends.
+- **Access tokens are signed with Ed25519** (EdDSA) by auth-svc only (ADR-0029, roadmap P1-7). Every other service checks them with the public key and holds nothing that could sign one; `SECRET_KEY` is gone. Tokens name their key (`kid`), so the key can be replaced without signing anyone out.
+
+### Fixed
+
+- When a sign-in couldn't be renewed, the requests waiting for it never finished. Now they fail like any other request. (Part of FLOW-14)
+
+## [0.7.0] - 2026-12-21
+
+Images `0.7.0` · [app#69] · API and events: contract 0.4.0 (unchanged)
+
+**Release notes.** Anyone can now answer a tutorial's quiz and see the explanations, without an account; signing in saves the score. Tutorials are easier to read: lines of text stop at a comfortable length, small text is darker, code shows exactly the characters to type, and tables and code fit phones better. Callouts now have a thin border all round unless their author chose a side or a width.
+
+### Upgrade
+
+- Nothing to run beyond the deploy: from `/opt/techlearn`, `scripts/deploy/deploy.sh 0.7.0`. Going back to 0.6.0 with `deploy.sh --rollback` works.
+
+### Added
+
+- The content of AVR Basics, a series of seven tutorials on the ATtiny2313, in `scripts/data/avr_basics/`, with a loader that saves them as drafts. Nothing is loaded or published by this release; the series waits for series pages (PRD 6.5).
+
+### Changed
+
+- Anyone can answer a tutorial's quiz and see the explanations; signing in only saves the score. The button says "Check answers". (AVR-T4 audit)
+- Callouts have a full thin border in their colour. The side bar appears only when the author picks a side in the builder, or had set a width.
+- In tutorials, paragraphs, callouts and procedure steps stop at about 75 characters a line, and headings wrap into even lines. Tables, code and pictures keep the full width.
+
+### Fixed
+
+- Pictures added through a tutorial's content files (`asset_id`) show for readers, and no picture is wider than the screen. Pictures load as they come into view. (AVR-T4 audit)
+- Captions, step counters, quiz notes, code line numbers, section numbers and other small text in tutorials are dark enough to read (WCAG AA), and none is smaller than 11 px.
+- Screen readers name each procedure step's checkbox and each code block's copy button, and announce "Code copied". The copy button is big enough to tap.
+- Code shows the characters you type: `>=`, `<<` and `|=` are no longer drawn as single symbols such as ≥.
+- On phones, a code block's file name wraps instead of being cut off, table headings wrap between words, and tables and code inside an accordion have more room. (AVR-T5–T7)
+
 ## [0.6.0] - 2026-12-21
 
 Images `0.6.0` · [app#67] · API and events: contract 0.4.0 (unchanged)
@@ -415,7 +558,10 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...v0.4.0
@@ -457,3 +603,13 @@ Defaults chosen while writing, which can be changed:
 [app#61]: https://github.com/tajay59/techlearn-app/pull/61
 [app#65]: https://github.com/tajay59/techlearn-app/pull/65
 [app#67]: https://github.com/tajay59/techlearn-app/pull/67
+[app#69]: https://github.com/tajay59/techlearn-app/pull/69
+[app#74]: https://github.com/tajay59/techlearn-app/pull/74
+[app#70]: https://github.com/tajay59/techlearn-app/pull/70
+[app#71]: https://github.com/tajay59/techlearn-app/pull/71
+[app#72]: https://github.com/tajay59/techlearn-app/pull/72
+[app#76]: https://github.com/tajay59/techlearn-app/pull/76
+[app#78]: https://github.com/tajay59/techlearn-app/pull/78
+[app#79]: https://github.com/tajay59/techlearn-app/pull/79
+[app#80]: https://github.com/tajay59/techlearn-app/pull/80
+[app#81]: https://github.com/tajay59/techlearn-app/pull/81

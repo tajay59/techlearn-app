@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
+import { cleanDiagramSvg } from '@/utils/diagramSvg'
 
 const props = defineProps<{
   source: string
@@ -41,18 +42,23 @@ async function render() {
     mermaid.initialize({
       startOnLoad: false,
       theme: props.theme || 'neutral',
-      // Authors write the source: labels are text, never HTML, and no click
-      // handlers (Security model TH-14, SC-3).
+      // Authors write the source: no click handlers (Security model TH-14,
+      // SC-3). Labels are always SVG text: mermaid 13 has no HTML labels, so
+      // the htmlLabels option is gone. No <img> in labels either.
       securityLevel: 'strict',
-      htmlLabels: false,
+      imageLabels: false,
       // The source can't change these in a directive or front matter. The keys
-      // apply at any depth, so this covers flowchart.htmlLabels too.
-      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'themeCSS'],
+      // apply at any depth.
+      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS', 'imageLabels'],
       suppressErrorRendering: true,
     })
     const id = `mermaid-${props.blockId.replace(/[^a-z0-9]/gi, '')}-${mine}`
     const { svg } = await mermaid.render(id, props.source)
-    if (mine === turn) svgHtml.value = svg
+    if (mine !== turn) return
+    // Links checked, images and HTML removed (diagramSvg.ts).
+    const clean = cleanDiagramSvg(svg)
+    if (clean) svgHtml.value = clean
+    else errMsg.value = 'This diagram can\'t be shown safely in this browser.'
   } catch (e: any) {
     if (mine === turn) errMsg.value = e?.message ?? 'Diagram error'
   }
@@ -101,7 +107,7 @@ const shellStyle = computed(() => {
     <div :style="shellStyle">
 
       <!-- Empty state -->
-      <div v-if="!source?.trim()" class="text-center py-8 text-gray-400">
+      <div v-if="!source?.trim()" class="text-center py-8 text-gray-600">
         <AppIcon icon="schema" class="text-4xl block mb-2 text-gray-300" />
         <span class="text-xs">No diagram source</span>
       </div>
@@ -111,14 +117,14 @@ const shellStyle = computed(() => {
         <div v-if="svgHtml" class="text-center" v-html="svgHtml" />
 
         <!-- Error -->
-        <div v-else-if="errMsg" class="text-center text-gray-400">
+        <div v-else-if="errMsg" class="text-center text-gray-600">
           <AppIcon icon="schema" class="text-xl text-gray-300 block mb-1" />
           <p class="text-xs text-red-400 mb-2">{{ errMsg }}</p>
           <pre class="text-xs text-gray-500 text-left overflow-x-auto">{{ source }}</pre>
         </div>
 
         <!-- Loading / pending -->
-        <div v-else class="text-center text-gray-400">
+        <div v-else class="text-center text-gray-600">
           <AppIcon icon="schema" class="text-2xl text-gray-300 block mb-2" />
           <pre class="text-xs text-gray-500 text-left overflow-x-auto">{{ source }}</pre>
         </div>

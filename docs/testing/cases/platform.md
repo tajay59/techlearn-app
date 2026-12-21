@@ -10,7 +10,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 1. Signed out, open every published seed tutorial, the home page, Learn, search and the shop.
 
-**Expected:** Every page and every block's content is readable. The only prompts to sign in are on quizzes and polls (TC-LRN-12, TC-LRN-13); progress is still kept on the device (TC-LRN-01). No page mentions a price for reading, a trial or a subscription.
+**Expected:** Every page and every block's content is readable. Quizzes can be answered. The only prompts to sign in are to save a quiz score and to vote in a poll (TC-LRN-12, TC-LRN-13); progress is still kept on the device (TC-LRN-01). No page mentions a price for reading, a trial or a subscription.
 
 ## PLT-2 Embedded content can't act as TechLearn
 
@@ -18,11 +18,11 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 *Proves* PLT-2, BLK-1 · *Run* auto, J-4 (security checks) · *As* author, student · *Today* pass
 
-1. As the seed author, add an HTML embed whose script tries, and prints the result of each: reading `document.cookie`, `localStorage` and `parent.document`; calling `fetch('/api/v1/auth/me')` and `fetch('/api/v1/progress')`; and setting `top.location`.
+1. As the seed author, add an HTML embed whose script tries, and prints the result of each: reading `document.cookie`, `localStorage` and `parent.document`; calling `fetch('/api/v1/auth/me')` and `fetch('/api/v1/progress')`; setting `top.location`; and, for another site, calling `fetch`, loading a picture, opening a link and setting `location.href`. Add a second embed with a `#section` link and a picture from TechLearn's media.
 2. Publish it. As the seed student, signed in, open it.
 3. Inspect the frame's attributes.
 
-**Expected:** Every attempt fails: the frame has an opaque origin, so no TechLearn cookie, storage or page is reachable, and the API calls carry no session (`401`). The page doesn't navigate. The frame has `sandbox="allow-scripts"` and nothing else, and the builder offers no way to change it. *Changes with* Security SD-3: the frame's own Content Security Policy also blocks requests to other sites.
+**Expected:** Every attempt fails: the frame has an opaque origin, so no TechLearn cookie, storage or page is reachable, and the API calls carry no session (`401`). The page doesn't navigate. The frame has `sandbox="allow-scripts"` and nothing else, and the builder offers no way to change it. Nothing reaches the other site, and it never opens in the frame (Security SD-3). In the second embed the link scrolls and the picture shows. Test the built site behind nginx, whose policies do this; last checked by hand on 2026-12-21 in Chromium, Firefox and WebKit, with the shipped pages and `nginx.conf`.
 
 ### TC-PLT-03 A simulation frame is held to the same limits
 

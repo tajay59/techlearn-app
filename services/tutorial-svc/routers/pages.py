@@ -3,12 +3,13 @@ from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from bson import ObjectId
 from datetime import datetime, timezone
 from db.mongodb import get_db
-from db.redis import get_redis
+from db.redis import get_cache, get_redis
 from kafka.producer import publish
 from utils.access import get_editable_tutorial
 from utils.auth import get_current_user
 from models.page_tree import PageTreeIn
 from utils.simulation_sites import check_tree_sites
+from utils import mqtt_access
 
 _AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
 
@@ -138,5 +139,6 @@ async def save_page_tree(
     if save_type == "autosave":
         background_tasks.add_task(_prune_autosaves, tutorial["_id"], db)
 
+    await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
     await publish("tutorial.saved", {"tutorial_id": tutorial_id, "author_id": user_id})
     return {"saved": True, "version_number": next_num, "version_id": str(result.inserted_id)}

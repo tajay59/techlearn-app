@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useSwipe } from '@vueuse/core'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
 import type { FlashCard } from '@/types/blocks'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
@@ -10,6 +11,7 @@ import { blockProgressUrl } from '@/utils/blockId'
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
 const auth = useAuthStore()
 
 // ── Deck ───────────────────────────────────────────────────────────────────────
@@ -140,7 +142,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
   >
 
     <!-- Empty state -->
-    <div v-if="!allCards.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-400">
+    <div v-if="!allCards.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600">
       <AppIcon icon="style" class="text-4xl block mb-2 text-gray-300" />
       <span class="text-sm">No cards configured</span>
     </div>
@@ -157,23 +159,24 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           <button
             v-if="known.size > 0 && !isComplete"
             class="text-[11px] px-2 py-0.5 rounded-full border transition-colors"
-            :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-400 hover:border-gray-300'"
+            :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
             @click="reviewOnly = !reviewOnly; currentIdx = 0; isFlipped = false"
           >{{ reviewOnly ? 'All cards' : 'Review only' }}</button>
-          <span class="text-xs text-gray-400 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
+          <span class="text-xs text-gray-600 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
         </div>
       </div>
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false" class="mb-4 px-1">
-        <div class="flex items-center justify-between text-[10px] text-gray-400 mb-1">
+        <div class="flex items-center justify-between text-[11px] text-gray-600 mb-1">
           <span>{{ known.size }} / {{ allCards.length }} known</span>
           <span>{{ Math.round((known.size / allCards.length) * 100) }}%</span>
         </div>
         <VProgressLinear
           :model-value="(known.size / allCards.length) * 100"
-          color="success"
-          bg-color="gray-100"
+          :color="colour('success')"
+          bg-color="var(--b-surface-2)"
+          :bg-opacity="1"
           rounded
           height="6"
         />
@@ -185,8 +188,8 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <p class="text-lg font-semibold text-green-800 mb-1">All done!</p>
         <p class="text-sm text-green-600 mb-5">You've marked all {{ allCards.length }} cards as known.</p>
         <div class="flex gap-3 justify-center">
-          <VBtn variant="tonal" color="success" @click="reset">Start over</VBtn>
-          <VBtn variant="outlined" color="warning" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
+          <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
+          <VBtn variant="outlined" :color="colour('warning')" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
             Review again
           </VBtn>
         </div>
@@ -214,7 +217,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
                 size="x-small"
-                color="primary"
+                :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
               >{{ currentCard.tag }}</VChip>
@@ -225,13 +228,13 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <div class="mt-4">
                 <button
                   v-if="currentCard.hint && !showHint"
-                  class="text-xs text-gray-400 hover:text-gray-600 underline transition-colors"
+                  class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
                   @click.stop="showHint = true"
                 >Show hint</button>
                 <p v-if="showHint" class="text-xs text-gray-500 italic mt-1">{{ currentCard.hint }}</p>
               </div>
 
-              <p class="text-[11px] text-gray-300 mt-6">Click to reveal answer</p>
+              <p class="text-[11px] text-gray-600 mt-6">Click to reveal answer</p>
             </div>
 
             <!-- Back -->
@@ -242,7 +245,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
                 size="x-small"
-                color="primary"
+                :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
               >{{ currentCard.tag }}</VChip>
@@ -255,7 +258,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <!-- Self-assessment (shown after flip) -->
         <div v-if="isFlipped" class="flex gap-3 mb-4">
           <VBtn
-            color="warning"
+            :color="colour('warning')"
             variant="tonal"
             class="flex-1"
             @click="markLearning(currentCard)"
@@ -264,7 +267,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
             Still learning
           </VBtn>
           <VBtn
-            color="success"
+            :color="colour('success')"
             variant="tonal"
             class="flex-1"
             @click="markKnown(currentCard)"
@@ -286,7 +289,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           </VBtn>
 
           <button
-            class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-400 hover:border-blue-300 hover:text-blue-500 transition-colors"
+            class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-600 hover:border-blue-300 hover:text-blue-500 transition-colors"
             @click="flip"
           >{{ isFlipped ? 'Hide answer' : 'Reveal answer' }}</button>
 
@@ -303,7 +306,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <!-- Known indicator for current card -->
         <div v-if="known.has(currentCard.id) || learning.has(currentCard.id)" class="mt-2 text-center">
           <VChip
-            :color="known.has(currentCard.id) ? 'success' : 'warning'"
+            :color="colour(known.has(currentCard.id) ? 'success' : 'warning')"
             variant="tonal"
             size="x-small"
           >

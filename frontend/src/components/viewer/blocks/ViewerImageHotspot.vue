@@ -72,7 +72,7 @@ onUnmounted(() => {
       style="height: 200px"
     >
       <AppIcon icon="touch_app" class="text-4xl text-gray-300" />
-      <span class="text-xs text-gray-400">{{ p.alt || 'No image selected' }}</span>
+      <span class="text-xs text-gray-600">{{ p.alt || 'No image selected' }}</span>
     </div>
 
     <!-- Image + pins -->
@@ -150,6 +150,6 @@ onUnmounted(() => {
     </div>
 
     <!-- Caption -->
-    <p v-if="p.alt && resolvedSrc" class="text-[11px] text-gray-400 mt-1 text-center">{{ p.alt }}</p>
+    <p v-if="p.alt && resolvedSrc" class="text-[11px] text-gray-600 mt-1 text-center">{{ p.alt }}</p>
   </div>
 </template>

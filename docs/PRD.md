@@ -49,7 +49,7 @@ Make it easy to learn electronics, IoT and software engineering by building real
 | Courses | Standalone tutorials only | Still no course features: tracks are enough, and instructors share links to tracks, series or tutorials |
 | Series | Standalone tutorials only | A project can be split into a series of tutorials with its own series page; each tutorial is reviewed and published on its own (section 6.5) |
 | Who writes | Authors | Our team and invited outside instructors; all their work goes through review |
-| Price | Not stated | Reading is always free; an account is needed only for quizzes, polls and saved progress |
+| Price | Not stated | Reading is always free; an account is needed only for polls, saved quiz scores and saved progress |
 | Publishing | A published tutorial must be unpublished before it can change | Full review for first publication; editors and admins can push later fixes live without another review |
 | Styling | Global theme only; no per-block colour or font overrides (AC-10) | Per-block styling is a feature; the theme sets the defaults |
 | Polls | Login required to take part | Kept; in addition, votes are counted, and the author chooses for each poll who sees the results |
@@ -128,8 +128,8 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | LRN-1 | reader without an account | have my place in a tutorial remembered on this device | Must | Live | Lost if the browser's data is cleared |
 | LRN-2 | signed-in learner | have my progress saved to my account and resume where I left off on any device | Must | Live | |
 | LRN-3 | signed-in learner | see the tutorials I have started and finished, and resume one from my profile | Should | Live | |
-| LRN-4 | signed-in learner | answer quizzes and see my result | Must | Live | |
-| LRN-5 | reader without an account | see "Log in to participate" on a quiz or poll, not an error | Must | Partial | Quizzes show it. Polls don't ask anyone to sign in: anyone can vote (LRN-6) |
+| LRN-4 | reader | answer quizzes and see my result, and have the score saved when I'm signed in | Must | Live | Until 2026-12-21 only signed-in learners could answer |
+| LRN-5 | reader without an account | answer a quiz and be told that signing in saves the score; see "Log in to participate" on a poll, not an error | Must | Partial | Quizzes do. Polls don't ask anyone to sign in: anyone can vote (LRN-6) |
 | LRN-6 | signed-in learner | vote in a poll and, where the author allows it, see how everyone voted | Should | Partial | A vote isn't saved anywhere, not even in the reader's browser: it is gone when the page reloads, the results show only the reader's own choice, and "Vote again" lets anyone vote as often as they like. Decision of 2026-12-15: in each poll's settings, the author chooses whether results are shown to everyone, to voters only, or to nobody |
 | LRN-7 | signed-in learner | have my flashcard and step-by-step procedure progress saved | Should | Partial | Saving works, but tutorials that use the flashcard deck block can't be saved at the moment (BLK-1) |
 
@@ -146,7 +146,7 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | ACC-7 | user | delete my account and its data myself | Should | Planned | Only an admin can delete an account today |
 | ACC-8 | admin | invite people by e-mail with a role, including outside instructors as authors | Must | Live | Since 2026-12-16 the invitation e-mail has a link, valid for 7 days, where the invited person sets a password. Before, the account had no password and an admin had to step in (TAD RISK-24) |
 | ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Sign-up gives `student` today; `student` is removed and existing student accounts become viewers |
-| ACC-10 | admin | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Planned | Decision of 2026-12-15. How it works: [TRD](TRD.md) SEC-9 |
+| ACC-10 | admin or editor | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Live | Decision of 2026-12-15; editors too, and anyone may turn it on. How it works: [TRD](TRD.md) SEC-9, [ADR-0031](adr/0031-second-factor-for-admins-and-editors.md) |
 
 ### 6.4 Authoring
 
@@ -268,7 +268,7 @@ A series is one project split into several tutorials, for example "Build a weath
 
 | ID | Requirement | Priority | Status | Notes |
 |---|---|---|---|---|
-| PLT-1 | Reading is free. No tutorial is behind a paywall, and an account is needed only for quizzes, polls and saved progress | Must | Live | Decision of 2026-12-15 |
+| PLT-1 | Reading is free. No tutorial is behind a paywall, and an account is needed only for polls, saved quiz scores and saved progress | Must | Live | Decision of 2026-12-15 |
 | PLT-2 | Content embedded from other sites (HTML embeds, simulations) can't act as TechLearn or reach a reader's account | Must | Partial | Since 2026-12-16, HTML embeds and simulations always run in sandboxed frames, and simulations must come from another site over https ([ADR-0010](adr/0010-sandboxed-iframes-for-simulations-and-embeds.md)). The gap: the video block frames whatever address the author enters, without a sandbox (MED-4), and links in buttons, heroes and images take any address too. A `javascript:` address would run as TechLearn (TAD RISK-38). Details: Security and Threat Model |
 | PLT-3 | The site meets WCAG 2.1 AA, so people using keyboards or screen readers can read and take part | Should | Partial | Not yet audited |
 | PLT-4 | TechLearn runs on our own server, and readers' data stays there | Must | Live | Cloud storage, a CDN and error reporting are optional extras |

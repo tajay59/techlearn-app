@@ -39,6 +39,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "primeicons"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 is the native compiler and has no typescript/lib/tsc,
+      # which vue-tsc (3.4) loads: the type check and the build stop. Stay on
+      # TypeScript 5 until a vue-tsc release supports 7, then remove this.
+      - dependency-name: "typescript"
+        versions: [">=7"]
 
   - package-ecosystem: docker
     directories:
@@ -55,8 +60,12 @@ updates:
   # MongoDB 8 then 9; Confluent Platform 8, which is Kafka 4 and needs the
   # KRaft mode of ADR-0023), not weekly updates.
   # They ship in a release like any change (docs/deployment.md).
+  # tests/compose.test.yml runs the same MongoDB and Redis for the API tests:
+  # one group over both folders, so they stay equal (CI checks).
   - package-ecosystem: docker-compose
-    directory: /
+    directories:
+      - /
+      - /tests
     schedule:
       interval: weekly
     groups:

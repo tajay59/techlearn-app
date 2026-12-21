@@ -152,8 +152,7 @@ async function submitOtp() {
       email: pendingEmail.value,
       otp,
     })
-    auth.accessToken = res.data.access_token
-    await auth.fetchMe()
+    await auth.signedIn(res.data)
     goToStep('done')
   } catch (err: any) {
     const detail = err.response?.data?.detail ?? 'Invalid code'

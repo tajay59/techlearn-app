@@ -88,14 +88,14 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
           :style="{ color: isDark ? '#6b7280' : '#9ca3af' }"
         >•</span>
         <span
-          class="text-xs font-mono truncate"
+          class="text-xs font-mono min-w-0 wrap-anywhere"
           :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
         >{{ filename || language || 'code' }}</span>
         <span
           v-if="langBadge"
-          class="text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded shrink-0"
+          class="text-[11px] font-bold tracking-wide px-1.5 py-0.5 rounded shrink-0"
           :style="isDark
-            ? { backgroundColor: '#374151', color: '#9ca3af' }
+            ? { backgroundColor: '#374151', color: '#e5e7eb' }
             : { backgroundColor: '#e5e7eb', color: '#4b5563' }"
         >{{ langBadge }}</span>
       </div>
@@ -103,13 +103,16 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
       <!-- Right: copy button only (theme selector is builder-only) -->
       <div v-if="showCopyButton" class="flex items-center shrink-0">
         <button
+          type="button"
           class="copy-btn text-xs flex items-center gap-1 transition-colors"
           :class="isDark ? 'copy-btn--dark' : 'copy-btn--light'"
+          :aria-label="copied ? 'Code copied' : `Copy ${filename || 'code'}`"
           @click="copyCode"
         >
-          <AppIcon :icon="copied ? 'check' : 'content_copy'" class="text-[14px]" />
-          {{ copied ? 'Copied!' : 'Copy' }}
+          <AppIcon :icon="copied ? 'check' : 'content_copy'" class="text-[14px]" aria-hidden="true" />
+          <span aria-hidden="true">{{ copied ? 'Copied!' : 'Copy' }}</span>
         </button>
+        <span class="sr-only" role="status">{{ copied ? 'Code copied' : '' }}</span>
       </div>
     </div>
 
@@ -232,9 +235,12 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
 }
 
 /* ── Copy button ─────────────────────────────────────────────────────────────── */
-.copy-btn--dark  { color: #6b7280; }
+/* At least 24x24 to tap (WCAG 2.5.8); colours pass 4.5:1 on both code backgrounds. */
+.copy-btn { min-height: 28px; min-width: 44px; padding: 4px 8px; margin-right: -8px; border-radius: 6px; justify-content: center; }
+.copy-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.copy-btn--dark  { color: #d1d5db; }
 .copy-btn--dark:hover  { color: #f9fafb; }
-.copy-btn--light { color: #9ca3af; }
+.copy-btn--light { color: #4b5563; }
 .copy-btn--light:hover { color: #111827; }
 
 @keyframes pulse {

@@ -37,7 +37,7 @@ A pull request that adds a service, a block type, a PRD journey or a critical mo
 
 ## 1. Summary
 
-- **Today** TechLearn has checks, but almost no tests. Every pull request gets lint, type checks, a secret scan, an import smoke test of each service, and a stack smoke test. That stack test boots the production images and runs the review workflow end to end through the API. There are no unit, API or browser tests (QA-1).
+- **Today** TechLearn has checks, but almost no tests. Every pull request gets lint, type checks, a secret scan, an import smoke test of each service, and a stack smoke test. That stack test boots the production images and runs the review workflow end to end through the API. There are no browser tests (QA-1). Since 2026-12-21 the tools for unit and API tests are in place (section 11, step 1), with a first set of tests.
 - **Unit and API tests** come next, starting with the code where a bug costs most (section 5). API tests call each service with a real MongoDB and Redis and a fake Kafka (TD-1). The critical modules must keep 90% branch coverage (TD-2).
 - **Browser tests** (Playwright) cover every live PRD journey (section 6). Pull requests run them in Chromium, on a desktop and a phone-sized screen. Firefox and WebKit run on every merge to `main`, and a failure there stops the release (TD-7). Every page they visit is also checked for accessibility (TD-3).
 - **Load tests** use k6 for HTTP and WebSockets, against the TRD's targets (TD-4).
@@ -71,12 +71,13 @@ The product owner decided these while this strategy was written.
 | gitleaks | `ci.yml` | No secrets in any commit of the history | Every pull request | Yes |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh` | Every image builds (or pulls) and becomes healthy in the production layers. Then HTTP checks: the SPA and its fallback, routing through Kong, `/media`, security headers, per-client rate limits, Mosquitto refusing anonymous clients, non-root services with their own MongoDB users, and only nginx publishing a port | Every pull request (`build`); every release on the pushed images (`pull`) | Yes |
 | Workflow checks | `scripts/ci/workflow_check.py`, with users from `seed_smoke_users.py`, inside the stack smoke test | Kong routes every prefix the SPA uses; a refresh token is refused as a Bearer token; a student can't lock, read a draft, save or upload; the reviewed version is what gets published, and search indexes only that; push-live publishes the named version; deleting one of two identical uploads keeps the other's files | Inside the stack smoke test | Yes |
+| API tests, coverage and contracts (since 2026-12-21) | `services/<name>/tests/api/` of tutorial-svc and user-svc, `frontend/src/**/*.spec.ts`, `tests/contracts/`, `tests/coverage-critical.toml` | The review workflow's rules and events, invitations, the block migrations, the contrast checks, the token refresh, undo and crash recovery; the palette's blocks are accepted on save; the OpenAPI files match the code; the critical files' coverage doesn't fall | Every pull request | Yes |
 | Load test | k6 in `load/` (since 2026-12-17; the autocannon script is deleted) | PERF-3 to PERF-7, CAP-1, CAP-2 on a local stack | By hand; first run 2026-12-17 (Performance and Security Test Reports) | No |
 | Verification scripts | `scripts/_verify_all.py`, `verify_pydantic_bodies.py`, `verify_r2.py`, `verify_ws_fanout.py` | Mixed: see section 12 | By hand | No |
 
 **Unit tests** exist since 2026-12-18 (PR #60) in `services/<name>/tests/` of tutorial-svc, search-svc and shop-svc: page-tree validation, a tutorial's details, the home page's counts, search's limits and text, the shop's caches, and the block contract (section 4.3). CI runs them.
 
-**What isn't tested at all:** the other rules inside each service (publishing transitions, locks, lockout), everything in the browser, accessibility, speed under load, and what happens when a part of the stack is down (TRD AVL-5). Several bugs found while writing the App Flow Document would have been caught by a browser test. For example, a tutorial created from Home wasn't loaded into the builder, so Save saved nothing (APD FLOW-3, fixed in PR #60).
+**What isn't tested at all:** most other rules inside each service (the critical ones are roadmap P1-21), the pages in a browser, accessibility, speed under load, and what happens when a part of the stack is down (TRD AVL-5). Several bugs found while writing the App Flow Document would have been caught by a browser test. For example, a tutorial created from Home wasn't loaded into the builder, so Save saved nothing (APD FLOW-3, fixed in PR #60).
 
 ---
 
@@ -102,16 +103,17 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 
 ### 4.1 Unit and API tests in the services
 
-- **Layout.** `services/<name>/tests/unit/` for code that needs no database, `tests/api/` for route tests, and `tests/conftest.py` for fixtures. CI already runs `tests/` when it exists; the dev dependency group gains `pytest-asyncio`, `httpx` and `coverage`.
-- **The app under test.** Each API test builds the service's FastAPI app with test settings and calls it through `httpx.AsyncClient` with an ASGI transport, so no server is started. The lifespan connects to the test MongoDB and Redis.
-- **MongoDB and Redis (TD-1).** In CI, the service's job starts `mongo` and `redis` as service containers, pinned to the production versions. Locally, `docker compose -f tests/compose.test.yml up -d` starts the same two on spare ports. Each test gets its own database name and drops it afterwards; Redis is flushed between tests. The service's index creation runs in the fixture, so unique and TTL indexes behave as they do live.
-- **Kafka (TD-1).** The shared producer each service configures sends to Kafka and falls back to the `event_outbox` collection. A fixture replaces its send step with a recorder and turns the outbox drain off. A test then asserts on the recorded events, for example: publishing emits `tutorial.published` with the version it pinned. Consumers are tested by calling their handler functions with a recorded event.
-- **Tokens.** A fixture mints access tokens for each role with the test signing key, the same way auth-svc does. One helper per role keeps tests short.
+- **Layout.** `services/<name>/tests/unit/` for code that needs no database, `tests/api/` for route tests, and `tests/conftest.py` for fixtures. CI runs `tests/` where it exists. Every service's dev group has `pytest-asyncio`, `httpx` and `pytest-cov`. Unit tests written before 2026-12-21 are directly in `tests/`; move them when they are next changed.
+- **The fixtures** are in one place, `techlearn_common.testing` (`libs/techlearn-common`), a pytest plugin: `api` (the client), `db` (the test's database), `kafka_events` (the fake Kafka) and `tokens`. A service loads them with `pytest_plugins = ["techlearn_common.testing"]` in its `tests/conftest.py`, and an API test module sets `pytestmark = pytest.mark.asyncio`. The module ships with the package, but no service imports it.
+- **The app under test.** Each API test takes the service's FastAPI app, points its settings at the test databases, and calls it through `httpx.AsyncClient` with an ASGI transport, so no server is started. The lifespan connects to the test MongoDB and Redis.
+- **MongoDB and Redis (TD-1).** `docker compose -f tests/compose.test.yml up -d --wait` starts both, on spare ports, with the images of `docker-compose.yml`. CI runs the same file in the job of each service that has API tests, instead of declaring GitHub service containers a second time in `ci.yml`, so there is one definition; it fails if the images differ from production's. The fixtures find them through `TEST_MONGO_URI` and `TEST_REDIS_URL`, which have no default, so a test can't drop a database of a running stack. Unset, API tests are skipped; in CI they fail. Each test gets its own database name and drops it afterwards; Redis is flushed between tests. The service's index creation runs in the fixture, so unique and TTL indexes behave as they do live.
+- **Kafka (TD-1).** The shared producer each service configures sends to Kafka and falls back to the `event_outbox` collection. The `kafka_events` fixture replaces its send step with a recorder, never connects, and turns the outbox drain off; with `kafka_events.down = True`, events go to the outbox instead. A test then asserts on the recorded events, for example: publishing emits `tutorial.published` with the version it pinned. Consumers are tested by calling their handler functions with a recorded event.
+- **Tokens.** `tokens.user("editor").headers` holds an access token for that role, signed with the service's test key the way auth-svc signs it. `mint_access_token` in the same module is the only place that knows how a token is made.
 - **The shared and the copied code.** The token check, the MongoDB connection and the Kafka producer are in the shared package `libs/techlearn-common` (ADR-0028); its tests run in the package and, through each service's modules that configure it, from every service's folder. The code still copied into every service (CONTRIBUTING, section 5.8) has its tests will live once in `tests/service_common/`, and CI will run them from every service's folder, as it does the smoke test, so a fix missed in one copy fails.
 
 ### 4.2 Unit tests in the frontend
 
-- Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test` and `npm run test:coverage`.
+- Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test`, `npm run test:watch` and `npm run test:coverage`. Built 2026-12-21: `vitest.config.mts`, and tests of the four targets below. Two of them are marked `it.fails`: each describes a known bug and fails once the bug is fixed, as a reminder to make it an ordinary test.
 - First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, the lock heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
 - Components are tested through Playwright, not one by one, unless a component holds logic worth testing alone.
 
@@ -119,9 +121,9 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 
 | Contract | How it is checked |
 |---|---|
-| Every block type the builder can create is accepted by the backend (index requirement) | A Vitest test builds a page tree from `BuilderPalette.vue`'s default props, one block of every type, and writes it to `tests/contracts/palette-page-tree.json`. A pytest test in tutorial-svc validates that file with `models/page_tree.py`. The Vitest test fails if the committed file is out of date, so a new block type can't merge until the backend accepts it |
+| Every block type the builder can create is accepted by the backend (index requirement) | A Vitest test builds a page tree from `BuilderPalette.vue`'s default props, one block of every type, and writes it to `tests/contracts/palette-page-tree.json`. A pytest test in tutorial-svc validates that file with `models/page_tree.py`. The Vitest test fails if the committed file is out of date, so a new block type can't merge until the backend accepts it. **Built 2026-12-21:** `BuilderPalette.spec.ts` and `test_block_contract.py`; update the file with `npm run test -- -u BuilderPalette` |
 | Every API path the SPA calls is routed by Kong, with its methods | Today's checks in `workflow_check.py`, extended to read the paths from the committed OpenAPI files and `kong/kong.yml` |
-| The OpenAPI files match the code | The API specification's generator (`scripts/api/`) runs in CI and fails if the committed files would change (API decision A-1) |
+| The OpenAPI files match the code | The API specification's generator (`scripts/api/`) runs in CI and fails if the committed files would change (API decision A-1). **Built 2026-12-21:** in each service's job, without Docker |
 | Search indexes the text-bearing props | A tutorial-svc and search-svc pair of tests: every prop listed in `TEXT_BEARING_PROPS` exists in the palette page tree |
 
 ### 4.4 End-to-end tests
@@ -131,7 +133,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 - **Data (TRD TST-4).** Each run starts from an empty database loaded with the seed data in section 7.2, and no test depends on another having run first. Tests that change shared data create their own tutorial or user.
 - **E-mail.** In the test stack, notif-svc sends to Mailpit; tests read the sign-up and reset codes through Mailpit's API.
 - **Live data.** A second Mosquitto container acts as the test broker, with a password; tests publish to it and expect the value in the browser within 2 seconds (LIVE-3).
-- **Authenticator codes.** Once admin sign-in with a second factor exists (TRD SEC-9), the seed admin has a known secret and tests compute codes with otplib.
+- **Authenticator codes.** Admins and editors sign in with a second factor (TRD SEC-9, ADR-0031). The smoke admin and editor have a known secret (`scripts/ci/seed_smoke_users.py`, RFC 6238's test secret), and scripts work the codes out with the standard library, as `scripts/ci/workflow_check.py` does. A code works once per account, so a script that signs in as the same person twice within 30 seconds waits for the next code. Nothing turns the requirement off for tests.
 - **Failures (TRD TST-4).** Traces, screenshots and video are kept as CI artifacts for 14 days. A failed test is retried at most twice in CI; a test that passes only on a retry is reported as flaky (section 8.3).
 - **Production check (TD-5).** Tests tagged `@prod` are read-only and need no account: the home page, a published tutorial, search, the sign-in page and the live-data WebSocket. They run from the owner's PC against production after each deploy.
 
@@ -157,7 +159,20 @@ k6 scripts live in `load/`. They run against a local stack for regressions, and 
 
 ## 5. Critical modules and coverage
 
-These modules hold the rules where a bug loses data, exposes data or publishes the wrong content. CI enforces at least 90% branch coverage over each service's critical files, and Vitest per-file thresholds for the frontend ones (TD-2). Overall coverage is reported in the pull request's summary but doesn't block.
+These modules hold the rules where a bug loses data, exposes data or publishes the wrong content. CI enforces at least 90% branch coverage over each service's critical files, and Vitest per-file thresholds for the frontend ones (TD-2). Overall coverage is reported in the job's summary but doesn't block.
+
+**Until the tests exist (P1-21), CI enforces a floor**: the coverage measured on 2026-12-21, rounded down, in `tests/coverage-critical.toml` (`scripts/ci/coverage_gate.py` checks it). A pull request may raise a floor, never lower it. The figure is coverage.py's, statements and branches together; Vitest's is branches alone.
+
+| Critical files of | Floor | Target |
+|---|---|---|
+| auth-svc | 56% | 90% |
+| tutorial-svc | 60% | 90% |
+| asset-svc | 15% | 90% |
+| settings-svc | 17% | 90% |
+| shop-svc | 24% | 90% |
+| search-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.auth`) | 90% | Met |
+| `stores/builder.ts` | 40% | 90% |
+| `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
 |---|---|---|
@@ -165,7 +180,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `tutorial-svc/models/page_tree.py` | What content is accepted | Every block type; unknown types refused (422); size and nesting limits |
 | `tutorial-svc/routers/locks.py` | One editor at a time | Take, heartbeat, expiry, release, force-release; two editors racing |
 | `tutorial-svc/utils/access.py` and `routers/versions.py` | Who can see drafts; restore without losing history | Every role against every status; restore creates a new version |
-| `auth-svc/utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, blocklist, replay answered with the replacement for 30 seconds and refused after, sign-out blocking the replacement, lockout after 10 failures in 15 minutes, codes and their attempt limits; later the session records of Security SD-1 |
+| `auth-svc/utils/sessions.py`, `utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, refreshes at the same moment, replay answered with the replacement for 30 seconds and ending the session after, the 7- and 30-day limits, everything that ends sessions, lockout after 10 failures in 15 minutes, codes and their attempt limits |
 | `utils/auth.py` in every service | Every request's identity | Expired, wrong type, wrong key, missing `sub`: one shared test set (section 4.1) |
 | `search-svc/kafka/extract.py` | What readers can find | Every text-bearing prop; unpublished text never indexed |
 | `asset-svc/utils/storage_refs.py` and the upload checks in `routers/assets.py` | Files kept or deleted; what may be uploaded | Shared files survive one owner's delete (DATA-1); types decided by content, not name; size limits |
@@ -197,13 +212,13 @@ The Playwright suite covers every live or partial PRD journey (TRD TST-1). The j
 | J-9 | Undo and redo; unsaved work comes back after the tab crashes | BLD-6, 7 | Author | | 2 |
 | J-10 | Block styles and a tutorial theme; the contrast warning | BLD-4, 5, 11 | Author | | 2 |
 | J-11 | Uploads: an image is optimised; a short video is processed and its notification arrives; the admin's size limit; a PDF; a YouTube embed; the library's tags, usage, trash and restore | MED-1 to 6; NTF-6 | Author, admin | | 2 |
-| J-12 | Learning: progress on two devices, the profile list, quizzes, polls, flashcards and procedures; "Log in to participate" | LRN-2 to 7 | Student, anonymous | Yes | 2 |
+| J-12 | Learning: progress on two devices, the profile list, quizzes, polls, flashcards and procedures; what a signed-out reader can do | LRN-2 to 7 | Student, anonymous | Yes | 2 |
 | J-13 | Search with filters | READ-4 | Anonymous | Yes | 2 |
 | J-14 | Live data: an admin adds the test broker; an author places a chart and a value; a reader sees the latest value, then an update within 2 s | LIVE-1 to 5 | Admin, author, anonymous | Yes | 2 |
 | J-15 | Administration: people and roles, invitations, self sign-up on and off, theme, site name and banners, tracks, the workflow record, usage figures | ADM-1 to 4, 6; ACC-2, 8; PUB-7 | Admin | | 3 |
 | J-16 | The shop: browse and filter, from a part to its tutorials; products and stock | SHOP-1, 2, 4 | Anonymous, admin | Yes | 3 |
 | J-17 | Profile editing | ACC-6 | Student | | 3 |
-| Later | Notifications bell (APD F-1), admin sign-in with a second factor (SEC-9), series (PRD 6.5), shared poll results, page previews for search engines (READ-6) | | | | When each is built |
+| Later | Notifications bell (APD F-1), series (PRD 6.5), shared poll results, page previews for search engines (READ-6) | | | | When each is built |
 
 Every journey asserts the result a person would see, not only the absence of errors. Each page visited is also checked by axe (section 4.5). The step-by-step cases each journey automates are in the [test cases](testing/README.md#6-coverage-of-the-prd); a test's title starts with its case ID.
 
@@ -231,7 +246,7 @@ One script, `tests/seed/seed.py`, loads the same data for the stack test, the en
 
 | Data | Contents |
 |---|---|
-| Users | One active user per role (admin, editor, author, viewer, student), plus an inactive one and an invited one, with known passwords. Once SEC-9 exists, the admin has a known authenticator secret |
+| Users | One active user per role (admin, editor, author, viewer, student), plus an inactive one and an invited one, with known passwords. The admin and editor have a known authenticator secret (SEC-9); one editor has none, to test setting it up |
 | Tutorials | One in each status (draft, in review, approved, published, archived), with a short page tree; one published tutorial with every block type |
 | Tracks and settings | Two tracks; a theme; the five home-page banner slides (the settings service accepts exactly five) |
 | Media | A small PNG, a 5-second MP4 and a one-page PDF, committed under `tests/seed/files/` |
@@ -330,10 +345,10 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 
 | Step | Work | Why first |
 |---|---|---|
-| 1 | Test tooling: pytest-asyncio, httpx, coverage in each service; Vitest in the frontend; the API test fixtures (section 4.1); CI service containers | Everything else needs it |
+| 1 | **Done 2026-12-21 (P1-20).** Test tooling: pytest-asyncio, httpx, coverage in each service; Vitest in the frontend; the API test fixtures (section 4.1); MongoDB and Redis in CI | Everything else needs it |
 | 2 | Unit and API tests for the publishing workflow, page-tree validation, locks and access | They decide what readers see |
 | 3 | Sign-in, refresh, lockout and the shared token tests | Accounts and sessions; Security SD-1 will change this code |
-| 4 | The block-type contract test and the OpenAPI drift check | Cheap, and catches a 422 on save before authors do |
+| 4 | **Done 2026-12-21 (P1-20).** The block-type contract test and the OpenAPI drift check | Cheap, and catches a 422 on save before authors do |
 | 5 | Playwright, Mailpit, the test broker, the seed script; wave 1 journeys (J-1 to J-7) in Chromium, with axe and the known-problems list | The journeys that lose work or publish the wrong thing |
 | 6 | Firefox and WebKit on `main`; the `@prod` tests; the manual checklist in the release template | The release and deploy gates (TD-5, TD-7) |
 | 7 | Frontend unit tests: builder store, migrations, contrast, `useApi` | Authors' unsaved work |
@@ -361,10 +376,10 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 
 | ID | Severity | Finding |
 |---|---|---|
-| QA-1 | High | No unit, API or browser tests exist. Only imports, routes and a few end-to-end API paths are checked, so most rules in the services and everything in the browser can break unnoticed |
+| QA-1 | High | No unit, API or browser tests exist. **2026-12-21:** the tools and the first unit and API tests exist; the critical modules (P1-21) and the browser (P1-22) are still open. Only imports, routes and a few end-to-end API paths are checked, so most rules in the services and everything in the browser can break unnoticed |
 | QA-2 | Low | `scripts/_verify_all.py` reports "verified" by finding strings in source files. A passing run doesn't mean the behaviour works |
 | QA-3 | Medium | No speed or capacity target in the TRD has been measured. The load test script points at a staging server that doesn't exist and can't open WebSockets. **2026-12-17:** the k6 scenarios exist in `load/` and ran once on a local copy of the shared server (Performance and Security Test Reports); the own server is still to be measured (P1-18) |
-| QA-4 | Medium | The frontend has no test runner, and the services' only dev dependency is pytest, so nobody can add a test without first setting up tooling |
+| QA-4 | Medium | The frontend has no test runner, and the services' only dev dependency is pytest, so nobody can add a test without first setting up tooling. **Fixed 2026-12-21 (P1-20)** |
 | QA-5 | Low | No severity scale, labels or release checklist exist, so "safe to deploy" depends on memory |
 | QA-6 | Medium | Bugs a browser test would catch are already in the product (APD FLOW-3: Save saves nothing after creating a tutorial from Home) |
 
@@ -375,7 +390,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 | Document | Change | Owner |
 |---|---|---|
 | [TRD](TRD.md) TST-3 | Pull requests run the suite in Chromium; Firefox and WebKit run on every merge to `main` and stop the release when they fail (TD-7). TST-2 still holds: every test runs in all three engines before a release | The TAD session (owner of the TRD) |
-| [TRD](TRD.md) section 12 | The Test Strategy now exists; TST-4's admin authenticator secret waits for SEC-9 | Same |
+| [TRD](TRD.md) section 12 | The Test Strategy now exists; TST-4's admin authenticator secret exists since SEC-9 was built | Same |
 | Infrastructure Plan section 14 | The minutes estimate grows to about 1,750 a month for TechLearn (section 10); review the budget after the first full month | This strategy's author |
 | deployment.md | The deploy check becomes the `@prod` Playwright run; the manual pass is a pre-deploy step | Whoever builds the `@prod` tests |
 | [CLAUDE.md](../CLAUDE.md) "Checks" | New commands (`npm run test`, the API test containers, Playwright) once they exist | Whoever adds them |

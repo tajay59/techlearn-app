@@ -81,7 +81,7 @@ const shellStyle = computed(() => {
     <div :style="shellStyle">
 
       <!-- Empty state -->
-      <div v-if="!latex?.trim()" class="text-gray-400 py-4">
+      <div v-if="!latex?.trim()" class="text-gray-600 py-4">
         <AppIcon icon="functions" class="text-3xl block mb-1 text-gray-300" />
         <span class="text-xs">No equation source</span>
       </div>

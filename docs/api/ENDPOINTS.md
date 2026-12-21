@@ -7,23 +7,32 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-129 operations in 9 services.
+138 operations in 9 services.
 
 ## auth-svc
 
-[auth-svc.openapi.yaml](auth-svc.openapi.yaml): 12 operations.
+[auth-svc.openapi.yaml](auth-svc.openapi.yaml): 21 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts from one IP lock the account for 15 minutes from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the owner is e-mailed and the account isn't locked |
+| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts (wrong passwords and wrong second-step codes together) from one IP lock the account for 15 minutes from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the owner is e-mailed and the account isn't locked |
 | POST | `/api/v1/auth/refresh` | Get a new access token | signed-in (+ rule) | — |
 | POST | `/api/v1/auth/logout` | Sign out | anyone | — |
+| POST | `/api/v1/auth/logout-all` | Sign out everywhere | signed-in | — |
 | GET | `/api/v1/auth/me` | The signed-in user (auth-svc copy) | signed-in | — |
 | POST | `/api/v1/auth/forgot-password` | Ask for a password-reset code | anyone | 5 a minute per client IP |
 | POST | `/api/v1/auth/verify-otp` | Check a password-reset code | anyone | 10 a minute per client IP; 10 tries per e-mail address while a code is valid (15 minutes) |
 | POST | `/api/v1/auth/reset-password` | Set a new password | anyone | 10 a minute per client IP |
 | POST | `/api/v1/auth/register/pre` | Start signing up | anyone | 5 a minute per client IP |
 | POST | `/api/v1/auth/register/verify` | Finish signing up | anyone | 10 tries per e-mail address while the sign-up is pending (5 minutes) |
+| POST | `/api/v1/auth/login/code` | Finish a sign-in with a code | anyone | 10 a minute per client IP; 5 tries per challenge; wrong codes count towards the sign-in lockout (10 per account and IP in 15 minutes, 429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes are refused for the rest of the 4 hours (429, with Retry-After) and the owner is e-mailed; recovery codes still work |
+| POST | `/api/v1/auth/login/setup` | Finish a sign-in by setting up an app | anyone | 10 a minute per client IP; 10 tries per challenge |
+| GET | `/api/v1/auth/second-factor` | Two-step sign-in of the caller | signed-in | — |
+| POST | `/api/v1/auth/second-factor/setup` | Start setting up an app | signed-in | 10 a minute per client IP; As for sign-in, per account and IP |
+| POST | `/api/v1/auth/second-factor/confirm` | Turn on the new app | signed-in | 10 a minute per client IP; 10 tries per setup |
+| POST | `/api/v1/auth/second-factor/recovery-codes` | Make new recovery codes | signed-in | 10 a minute per client IP; A wrong password or code counts towards the sign-in lockout (10 per account and IP in 15 minutes, 429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes are refused for the rest of the 4 hours (429, with Retry-After); recovery codes still work |
+| POST | `/api/v1/auth/second-factor/disable` | Turn two-step sign-in off | signed-in | 10 a minute per client IP; A wrong password or code counts towards the sign-in lockout (10 per account and IP in 15 minutes, 429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes are refused for the rest of the 4 hours (429, with Retry-After); recovery codes still work |
+| POST | `/api/v1/auth/second-factor/reset` | Reset someone's two-step sign-in | admin | 10 a minute per client IP |
 | POST | `/api/v1/auth/invite/check` | Check an invitation link | anyone | 10 a minute per client IP |
 | POST | `/api/v1/auth/invite/accept` | Accept an invitation | anyone | 10 a minute per client IP |
 | GET | `/api/v1/health` | Health of auth-svc | anyone | internal only |

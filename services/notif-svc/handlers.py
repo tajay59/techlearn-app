@@ -126,6 +126,39 @@ def _button(href: str, label: str) -> str:
             f'border-radius:6px;text-decoration:none;font-weight:600">{label}</a>')
 
 
+# Notes about the second factor (ADR-0031): the subject, then the paragraphs.
+_SECOND_FACTOR_NOTES = {
+    "second_factor_on": (
+        f"Two-step sign-in is set up on your {_BRAND} account",
+        "An authenticator app was set up for your account. From now on, signing in needs your password and a code from that app.",
+        "Any app or recovery codes you had before no longer work, and your other devices were signed out.",
+    ),
+    "second_factor_off": (
+        f"Two-step sign-in is off on your {_BRAND} account",
+        "Two-step sign-in was turned off for your account. Signing in now needs only your password.",
+    ),
+    "second_factor_reset": (
+        f"Two-step sign-in was reset on your {_BRAND} account",
+        "An administrator removed the authenticator app and recovery codes from your account, and signed it out on every device.",
+        "Sign in with your password. If your account must have two-step sign-in, you'll be asked to set it up again.",
+    ),
+    "recovery_code_used": (
+        f"A recovery code was used on your {_BRAND} account",
+        "Someone entered your password and one of your recovery codes instead of a code from your app. That recovery code no longer works.",
+        "If you no longer have your app, set up a new one on your profile page.",
+    ),
+    "recovery_codes_new": (
+        f"New recovery codes for your {_BRAND} account",
+        "New recovery codes were made for your account. The ones you had before no longer work.",
+    ),
+    "second_factor_guessing": (
+        f"Wrong sign-in codes on your {_BRAND} account",
+        "Someone who has your password has entered many wrong codes. They haven't got in.",
+        "For the next few hours your app's codes are refused, but your recovery codes still work.",
+    ),
+}
+
+
 async def handle_account_notice(payload: dict) -> dict:
     """A note to an account's owner that they didn't ask for (topic
     email.account_notice; auth-svc utils/account_notices.py):
@@ -135,6 +168,8 @@ async def handle_account_notice(payload: dict) -> dict:
       note tells the owner and gives them the way back in.
     - failed_sign_ins: many failed sign-ins in a day (SC-2). The account isn't
       locked for it; the owner is told and can change the password.
+    - second_factor_* and recovery_code*: what happened to the account's second
+      factor (ADR-0031). No code or secret is in the event or the e-mail.
     """
     to = payload["email"]
     kind = payload.get("kind")
@@ -159,6 +194,12 @@ async def handle_account_notice(payload: dict) -> dict:
         button = (reset, "Change your password")
         after = ("Or sign in as usual", login)
         closing = "If it was you, you can ignore this e-mail."
+    elif kind in _SECOND_FACTOR_NOTES:
+        subject, *lines = _SECOND_FACTOR_NOTES[kind]
+        button = (reset, "Change your password")
+        after = ("Or sign in as usual", login)
+        closing = ("If it was you, you can ignore this e-mail. If not, change your password now, "
+                   "choose Sign out everywhere on your profile page, and tell an administrator.")
     else:
         raise ValueError(f"unknown account notice kind {kind!r}")
 

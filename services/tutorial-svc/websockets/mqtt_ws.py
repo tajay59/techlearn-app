@@ -7,9 +7,11 @@ MQTT wildcards are not supported here.
 Who may read what (Security model SD-2, utils/mqtt_access.py): without a
 ticket, or with a student's, only the broker and topic pairs that published
 tutorials use. With an author's, editor's or admin's ticket (POST
-/api/v1/notifications/ws-ticket, single use, 30 seconds), any topic.
+/api/v1/notifications/ws-ticket, single use, 30 seconds), any topic; the pair
+is recorded so that mqtt-svc subscribes to it (techlearn_common.live_topics).
 
-Close codes: 4000 origin not allowed; 4003 unknown or used ticket, or a topic
+Close codes: 4000 origin not allowed; 4401 the sign-in session of the ticket
+ended (ADR-0030); 4003 unknown or used ticket, or a topic
 this reader may not read. The connection is accepted first, so the browser sees
 the code and stops retrying.
 """
@@ -24,13 +26,17 @@ from utils import mqtt_access
 from websockets import hub
 
 
-async def _may_read(broker_id: str, topic: str, ticket: str | None) -> bool:
-    if ticket:
-        raw = await get_redis().getdel(f"{WS_TICKET_PREFIX}{ticket}")
-        if not raw:
-            return False
-        if json.loads(raw).get("role") in mqtt_access.ANY_TOPIC_ROLES:
-            return True
+async def _redeem(ticket: str) -> dict | None:
+    """Who the ticket belongs to; None for an unknown or used one."""
+    raw = await get_redis().getdel(f"{WS_TICKET_PREFIX}{ticket}")
+    return json.loads(raw) if raw else None
+
+
+async def _may_read(broker_id: str, topic: str, claims: dict | None) -> bool:
+    if claims and claims.get("role") in mqtt_access.ANY_TOPIC_ROLES:
+        # mqtt-svc subscribes only to the pairs in use; this one may be new.
+        await mqtt_access.record_request(get_cache(), broker_id, topic)
+        return True
     return await mqtt_access.is_public(get_cache(), get_db(), broker_id, topic)
 
 
@@ -39,7 +45,8 @@ async def mqtt_ws(websocket: WebSocket, broker_id: str, topic: str, ticket: str 
         await websocket.close(code=4000)
         return
     await websocket.accept()
-    if not await _may_read(broker_id, topic, ticket):
+    claims = await _redeem(ticket) if ticket else None
+    if (ticket and not claims) or not await _may_read(broker_id, topic, claims):
         await websocket.close(code=4003)
         return
 
@@ -56,4 +63,4 @@ async def mqtt_ws(websocket: WebSocket, broker_id: str, topic: str, ticket: str 
             "ts": None,
             "cached": True,
         })
-    await hub.serve(websocket, [f"mqtt:{broker_id}:{topic}"], first)
+    await hub.serve(websocket, [f"mqtt:{broker_id}:{topic}"], first, ticket=claims)

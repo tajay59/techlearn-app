@@ -41,7 +41,7 @@ It describes the data **as built**, from the code, and marks what is **planned**
 
 - **One MongoDB database, `techlearn`**, on a single node, shared by all services ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Each service signs in as its own MongoDB user, with read and write access to that database only. 16 collections hold data today; two of them, `event_outbox` and `event_dead_letters`, only when events fail. `analytics_events` has indexes but nothing writes to it yet. Six more collections are planned: `audit_log`, `poll_votes`, `series`, `series_versions`, `series_follows` and `user_badges`.
 - **Tutorial content is a JSON page tree**, stored whole in every saved version ([ADR-0006](adr/0006-page-content-as-json-page-tree.md), [ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md)). Readers get the version the tutorial points at (`published_version_id`).
-- **Two Redis instances hold short-lived data** ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)). The durable one keeps what must not vanish before it expires: editing locks, sign-up and password-reset codes, the refresh-token blocklist, socket tickets and the video job queue. The cache keeps what can be lost: caches, Kong's rate-limit counters, live MQTT values and pub/sub.
+- **Two Redis instances hold short-lived data** ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)). The durable one keeps what must not vanish before it expires: editing locks, sign-up and password-reset codes, socket tickets and the video job queue. The cache keeps what can be lost: caches, Kong's rate-limit counters, live MQTT values and pub/sub.
 - **Uploaded files** live on two Docker volumes, or in an S3/R2 bucket. They are named by the asset's UUID, and uploads with the same content share one set of files.
 - **The browser keeps** unsaved builder work (IndexedDB), reading progress and the shop cart (localStorage), the refresh token (an httponly cookie) and the access token (memory).
 - **MongoDB and the files are backed up every night**, encrypted, and the newest 7 copies are kept, on the same server for now ([scripts/backup/](../scripts/backup/README.md)). Copies off the server (TRD AVL-2) are still to do.
@@ -106,7 +106,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
   - `validationAction: "warn"` for one release (mismatches are only logged), then `"error"` (mismatched writes fail).
   - Validators don't check the page tree's `props` and `style`. `page_tree.py` and the frontend types check those.
 - **The owner service creates its collection's indexes at startup.** `create_index` does nothing when the index already exists, so this is safe in every worker.
-  - Today `user-svc` also creates indexes on eight collections it doesn't own, `event_outbox` and `event_dead_letters` among them, and [scripts/create-indexes.js](../scripts/create-indexes.js) repeats them by hand. Default C-5: each owner creates its own indexes, and the script is deleted.
+  - Today `user-svc` also creates indexes on nine collections it doesn't own, `event_outbox` and `event_dead_letters` among them, and [scripts/create-indexes.js](../scripts/create-indexes.js) repeats them by hand. Default C-5: each owner creates its own indexes, and the script is deleted.
   - Changing an existing index's options, for example making it partial, needs a one-off migration (section 13.7), not startup code.
 
 ---
@@ -116,7 +116,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | Store | Holds | Location | Durability | Backed up |
 |---|---|---|---|---|
 | MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
-| Redis 7, durable (`redis`) | Locks, codes, the refresh-token blocklist, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
+| Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
 | Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
@@ -133,6 +133,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | Collection | Owner | `_id` | Holds | Status | Section |
 |---|---|---|---|---|---|
 | `users` | user-svc | ObjectId | Accounts, roles, builder preferences | Live | 5.3 |
+| `sessions` | auth-svc | string | One per sign-in: who, since when, hashes of the refresh token | Live | 5.24 |
 | `tutorials` | tutorial-svc | ObjectId | Tutorial metadata, status, pointers to versions, search text | Live | 5.4 |
 | `versions` | tutorial-svc | ObjectId | One page-tree snapshot per save | Live | 5.5 |
 | `tracks` | tutorial-svc | ObjectId | The tracks shown on the home page | Live | 5.6 |
@@ -162,10 +163,11 @@ As built:
 | Service | Reads | Writes |
 |---|---|---|
 | auth-svc | `users`; `platform_settings.open_registration` | `users`: inserts at sign-up; `hashed_password` and `updated_at` on password reset; `last_login` at sign-in; on an accepted invitation, the password, `is_active`, `invite_status`, `activated_at`, `last_login` and `full_name`, removing the invitation fields |
-| tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify | None |
+| tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify. `sessions`: whether a WebSocket's session is still open | None |
 | search-svc | `versions` (the published version); `tutorials` (search) | `tutorials.search_text` |
 | asset-svc | `tutorials`: titles for "where used" | None |
-| user-svc | None | Indexes only, on `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
+| mqtt-svc | `tutorials` (status and version pointers), `versions` (each tutorial's latest, published, review and approved versions): the MQTT topics in use (SD-2) | None |
+| user-svc | None | `sessions`: ends a person's sessions on a role change, a deactivation and a deletion. Indexes only, on `sessions`, `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
 | Every service | `event_outbox`: each producer sends any queued event, whichever service queued it | `event_outbox` (producers, and asset-svc's Celery worker); `event_dead_letters` (consumers) |
 | `scripts/seed-admin.py` | `users` | `users`: inserts the first admin |
 
@@ -201,10 +203,11 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `updated_at` | date | ○ | Written only by password reset and the seed script |
 | `editor_prefs` | object | ○ | The builder's panel state, written by the user: `collapsed_sections` (`"<block type>.<section>": bool`), `pinned_fields` (`"<block type>": [field paths]`), `extra` (free-form) |
 | `preferences` | object | ○ | `{}`, written only by `scripts/seed-admin.py`; unused (DATA-16) |
-| `mfa.totp_secret_enc` | string | P | An admin's authenticator-app secret (TRD SEC-9), encrypted with Fernet under its own key, `MFA_ENCRYPTION_KEY`, which only auth-svc holds (C-8) |
-| `mfa.enrolled_at` | date | P | |
-| `mfa.last_step` | int | P | The last 30-second step accepted, so a code can't be used twice |
-| `mfa.recovery_codes[]` | object | P | 10 codes, each with `hash` (Argon2id) and `used_at` (date or null) |
+| `mfa` | object | ○ | Two-step sign-in ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md), TRD SEC-9). Admins and editors must have it, others may. Written and read only by auth-svc; user-svc returns only `second_factor`, whether it exists. Removed when it is turned off or reset |
+| `mfa.totp_secret_enc` | string | ✓ in `mfa` | The authenticator app's secret (20 random bytes), encrypted with Fernet under its own key, `MFA_ENCRYPTION_KEY`, which only auth-svc holds (C-8) |
+| `mfa.enrolled_at` | date | ✓ in `mfa` | When the present app was set up |
+| `mfa.last_step` | int | ✓ in `mfa` | The last 30-second step accepted. Only a later step is accepted, so a code can't be used twice |
+| `mfa.recovery_codes[]` | object | ✓ in `mfa` | 10 codes, each with `hash` (Argon2id; one salt for the set) and `used_at` (date or null). New codes replace the whole list |
 | `deleted_at` | date | P | Set on the minimal record kept after an account is deleted (D-2, section 13.3) |
 
 ```js
@@ -547,7 +550,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `qos_default` | int | ✓ | 0–2 by convention; not checked |
 | `reconnect_delay_ms` | int | ✓ | |
 | `bridge_enabled` | bool | ✓ | Saved by the admin page; nothing uses it (DATA-16) |
-| `active` | bool | ✓ | The subscriber connects to active brokers; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
+| `active` | bool | ✓ | The subscriber connects to active brokers that have a topic in use; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
 | `created_by` | ObjectId | ✓ | |
 | `created_at` | date | ✓ | There is no `updated_at` |
 
@@ -774,6 +777,29 @@ One document: the sites a simulation block may show (Security model SD-7).
 - **Missing document:** until an admin first saves the list, a built-in list of common simulation sites applies (`services/tutorial-svc/utils/simulation_sites.py`). An empty `sites` refuses every simulation.
 - **Access:** anyone signed in can read it; admins write. Saving or restoring a page tree reads it.
 
+### 5.24 `sessions`
+
+One document per sign-in ([ADR-0030](adr/0030-session-records-and-short-access-tokens.md)). auth-svc creates it at sign-in, sign-up and an accepted invitation, and changes it at each refresh. auth-svc and user-svc end it, both through `techlearn_common.sessions`.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | string | ✓ | 32 random hexadecimal characters; `sid` in the access token |
+| `user_id` | string | ✓ | The person's `users._id` as text, as in the access token |
+| `family_hash` | string | ✓ | SHA-256 of the part of the refresh token that never changes |
+| `token_hash` | string | ✓ | SHA-256 of the part that changes at every refresh: the current one |
+| `previous_hash` | string or null | ✓ | The one replaced last; for 30 seconds it gets the same replacement |
+| `rotation_salt` | string | ✓ | The key that computes the next secret from the current one |
+| `created_at` | date | ✓ | The sign-in |
+| `last_used` | date | ✓ | The last refresh. After 7 days without one the session is over |
+| `expires_at` | date | ✓ | 30 days after `created_at`; never moved |
+| `device` | string | ✓ | Browser and system in words, such as "Firefox on Windows". The full User-Agent isn't kept |
+| `ended_at` | date or null | ✓ | When it was ended; null while it is open |
+| `end_reason` | string or null | ✓ | `signed_out`, `signed_out_everywhere`, `password_reset`, `replayed`, `account_inactive`, `role_changed`, `deactivated`, `account_deleted`, `second_factor_on` (the person turned two-step sign-in on or changed the app elsewhere), `second_factor_reset`, `second_factor_required` (an admin's or editor's session that began without a second step) |
+| `second_factor` | bool | ○ | True when the sign-in finished with a second step (ADR-0031). Missing on sessions from before it: read as false |
+
+- No usable token is stored: only hashes, and a salt that is worth nothing without the current secret.
+- Indexes: `{user_id: 1, ended_at: 1}`; `{expires_at: 1}`, a TTL index that deletes the record when its 30 days are over, ended or not. Created by user-svc (C-5).
+
 ---
 
 ## 6. The page tree
@@ -960,11 +986,12 @@ Which instance each service uses:
 | Key | Instance | Owner | Value | Expires |
 |---|---|---|---|---|
 | `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |
-| `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`. Opens `/ws/notifications` once | 30 s |
-| `blocklist:{refresh token}` | Durable | auth-svc | `"1"`; the whole token is in the key (DATA-18) | The rest of the token's life, up to 7 days |
-| `rotated:{refresh token}` | Durable | auth-svc | The refresh token that replaced the one in the key, given to a second tab or a retry that sends the old one; sign-out blocks it too. Both tokens are whole (DATA-18) | 30 s |
+| `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`, `session_id`. Opens one WebSocket | 30 s |
 | `login_rl:{ip}` | Durable | auth-svc | Counter; refuses after 5 a minute | 60 s |
-| `login_fail:{user_id}` | Durable | auth-svc | Counter; locks the account at 10 | 900 s |
+| `login_fail:{user_id}:{ip}` | Durable | auth-svc | Counter of wrong passwords and wrong second-step codes; locks the account from that address at 10 | 900 s |
+| `mfa_challenge:{sha256 of token}` | Durable | auth-svc | JSON: `kind` (`code`, `setup`, `change`), `user_id`, `session_id`, a hash of the password hash, the new app's encrypted secret for a setup. The second step of a sign-in or a setup; deleted when used (ADR-0031) | 300 s (`code`), 900 s (setup) |
+| `mfa_challenge_tries:{sha256 of token}` | Durable | auth-svc | Counter; the challenge ends at 5 (`code`) or 10 (setup) | As the challenge |
+| `mfa_code_fail:{user_id}` | Durable | auth-svc | Counter of wrong app codes from any address; at 20 app codes are refused, recovery codes still work. Deleted when a new app is set up or reset | 4 h |
 | `reg_pending:{email}` | Durable | auth-svc | JSON: `username`, `email`, `hashed_password` | 300 s |
 | `reg_otp:{email}`, `reg_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 300 s |
 | `pwd_otp:{email}`, `pwd_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 900 s |
@@ -979,11 +1006,12 @@ Which instance each service uses:
 | `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
 | `mqtt:tail` | Cache | mqtt-svc | A list of the 200 latest message envelopes | None |
 | `mqtt:subscriber:leader` | Cache | mqtt-svc | Which worker runs the MQTT subscriber; renewed while that worker lives | 30 s |
-| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected` or `invalid_url`; counters | 120–300 s; 24 h; 60 s |
+| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address` or `idle` (no topic in use); counters | 60–300 s; 24 h; 60 s |
+| `mqtt:topics:rev` | Cache | tutorial-svc | A counter, raised when the topics in use may have changed; mqtt-svc then rebuilds its list | None |
+| `mqtt:topics:requested` | Cache | tutorial-svc | A sorted set of the broker and topic pairs authors, editors and admins opened, by time; mqtt-svc drops those older than 6 hours | None |
 | `mqtt:bridge:{id}:tls_version` | Cache | mqtt-svc | Read by the admin page, never written (DATA-16) | None |
 | Kong rate-limiting counters | Cache | Kong | Per route, client address and window | The window |
 | Planned: `poll:totals:{tutorial_id}:{block_id}` | Cache | tutorial-svc | Cached vote counts | 30 s |
-| Planned: the second step of an admin's sign-in (TRD SEC-9) | Durable | auth-svc | Pending sign-in, attempts | About 300 s |
 
 `07cb12e` removed `mqtt:dedup:*`, which a single subscriber no longer needs, and the `mqtt:internal:*` keys that the admin page read but nothing wrote.
 
@@ -997,7 +1025,7 @@ Which instance each service uses:
 
 Client addresses in keys: since `07cb12e`, nginx takes the visitor's address from the edge proxy's `X-Forwarded-For`, and Kong trusts nginx's `X-Real-IP`. Per-IP keys and counters therefore hold each visitor's own address (DATA-2).
 
-Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names and, for 30 seconds, as values. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
+Sensitive values: one-time codes in plain text and pending sign-ups' password hashes. Both are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
 
 ---
 
@@ -1248,7 +1276,7 @@ stateDiagram-v2
 ### 12.4 Others
 
 - **E-mail log:** `pending` → `sent` or `error`.
-- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`.
+- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`.
 - **Series** (planned): the same states and transitions as tutorials.
 
 ---
@@ -1263,6 +1291,7 @@ Decided on 2026-12-15 (D-1, D-4):
 |---|---|---|
 | `versions`, `series_versions` | Pinned versions for ever; the 50 newest unpinned versions per tutorial or series | A nightly job (section 13.2) |
 | `progress`, `poll_votes`, `series_follows`, `user_badges` | While the account exists. Progress and votes also go when their tutorial is deleted | Deleted with the account (13.3) or the tutorial (13.4) |
+| `sessions` | 30 days from the sign-in | TTL index on `expires_at` |
 | `notifications` | 12 months | TTL index on `created_at`, 31,536,000 s |
 | `email_logs` | 90 days; type, recipient and status only | TTL index on `created_at`, 7,776,000 s (planned). `payload` isn't stored since `07cb12e` |
 | `event_outbox` | Until Kafka takes the event; nothing expires an entry | Deleted once sent |
@@ -1315,12 +1344,13 @@ Decided (D-2): personal data is erased, and content stays.
 |---|---|
 | `users` | Keep `_id`, `full_name` and `created_at`. Set `deleted_at` and `is_active: false`. Remove `email`, `username`, `hashed_password`, `role`, `last_login`, `invite_status`, `editor_prefs`, `preferences` and `mfa`. Needs the partial unique indexes (C-4) |
 | `progress`, `notifications`, `poll_votes`, `series_follows`, `user_badges` | Delete the person's documents |
+| `sessions` | Delete the person's documents. Today a deletion ends the sessions, and the records go within 30 days |
 | `email_logs` | Delete the documents sent to the address |
 | `event_outbox`, `event_dead_letters` | Delete entries whose payload holds the person's address or ID |
 | `analytics_events` | Remove `user_id`; the events stay, unlinked |
 | `audit_log` | Kept; `actor_id` points at the minimal record |
 | `tutorials`, `versions`, `series`, `assets` | Unchanged. Bylines show the name kept on the minimal record (PRD PLT-7) |
-| Redis | Delete `login_fail:{id}` and release any lock the person holds. Refresh tokens stop working, because a refresh needs an active user |
+| Redis | Delete `login_fail:{id}` and release any lock the person holds. The person's sessions end |
 | Backups | The data stays until the backups rotate: 7 days today, up to 6 months once off-server copies exist |
 
 **How.**
@@ -1401,7 +1431,7 @@ How the built schema differs from EngSpec §13:
 | `assets` | ObjectId `_id`; `width`, `height`; type `other` | UUID `_id`; `image_width`, `image_height`; no `other`; adds de-duplication, the trash, `public_url`, focal point, `purpose`, transcoding progress |
 | Files | Served by nginx at `/assets/` and `/videos/` | Served by asset-svc at `/media/{id}` |
 | Locks | 30-minute expiry; force release audited | 10-minute expiry; no audit |
-| New collections | None | `tracks`, `notifications`, `asset_refs`, `storage_files`, `font_pairings`, `shop_products`, `email_logs`, `event_outbox`, `event_dead_letters` |
+| New collections | None | `tracks`, `notifications`, `asset_refs`, `storage_files`, `font_pairings`, `shop_products`, `email_logs`, `event_outbox`, `event_dead_letters`, `sessions` |
 | `platform_settings` | ObjectId `_id` | `_id: "platform"`; adds `banners` |
 | `progress` | Quiz results | Adds flashcard and procedure results |
 | `analytics_events` | Written by the API | Indexes only |
@@ -1412,6 +1442,7 @@ How the built schema differs from EngSpec §13:
 | 2026-12-15 | This document; ten decisions of the product owner (section 16) |
 | 2026-12-16 | The open questions answered: decisions D-11 to D-13 (section 16) |
 | 2026-12-16 | `07cb12e` (PR #16): `event_outbox` and `event_dead_letters`; invitation fields on `users`; the workflow's version pins and actor fields on `tutorials`; `email_logs` without `payload`; two Redis instances; one MongoDB user per service; `html_embed` loses its `sandbox` prop. This document updated to match |
+| 2026-12-21 | `sessions` ([ADR-0030](adr/0030-session-records-and-short-access-tokens.md)); the refresh-token blocklist in Redis removed |
 
 ---
 
@@ -1422,6 +1453,7 @@ Estimates. They use the year-one targets (PRD M-1: 50 published tutorials; M-5: 
 | Data | Unit | Year one | At 10,000 tutorials | Grows with |
 |---|---|---|---|---|
 | `users` | About 1 KB | About 550 documents, under 1 MB | Tens of MB | Sign-ups |
+| `sessions` | About 0.5 KB | A few hundred at a time | The sign-ins of 30 days | Sign-ins |
 | `tutorials` | 2–5 KB, plus up to about 50 KB of `search_text` | About 80 documents, under 5 MB | Up to about 0.5 GB | Tutorials |
 | `versions` | 20–100 KB a tree | Up to 60 trees per tutorial under D-1, so up to about 0.5 GB | About 20–60 GB | Saves, capped by D-1 |
 | `progress` | About 1 KB | About 2,500 documents, 3 MB | Learners × tutorials started | Learners |
@@ -1486,7 +1518,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | C-5 | Each owner service creates its own indexes and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |
 | C-6 | A file's uses are worked out from `versions.asset_ids`, `shop_products.image_ids` and banner `media_url`s. `asset_refs` and `storage_files` are retired. A file is deleted only when no asset document holds it | DATA-1, DATA-3; uses stay correct without bookkeeping in the browser | 5.5, 8.3, 13.5 |
 | C-7 | `audit_log` is written directly by the service that acts (inserts only) and owned by tutorial-svc. It also covers tracks, font pairings and shop products | An audit entry must exist exactly when the action happened; events can arrive twice or end up as dead letters | 5.18 |
-| C-8 | Admins' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |
+| C-8 | Admins' and editors' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |
 | C-9 | Page-tree schema 1.9 gives poll options stable IDs and adds `results_visibility` | Votes must survive edits to a poll (D-7); PRD LRN-6 | 6.6 |
 | C-10 | Series membership is `tutorials.series_id`. Series saves use an optimistic check, not a lock | Enforces one series per tutorial (SER-7); series pages are small forms | 5.20 |
 | C-11 | `tutorials.published_parts` is worked out by tutorial-svc from the published version | The shop and series pages read parts without opening page trees (D-9) | 5.4 |

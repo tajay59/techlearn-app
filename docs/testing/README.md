@@ -203,20 +203,20 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | — |
 | [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | — |
 | [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | — |
-| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11 | J-12 | — |
+| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | — |
 | [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | TC-LRN-13 |
 | [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | TC-LRN-14 |
 | [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | TC-LRN-16 |
 | [ACC-1](cases/accounts.md#acc-1-sign-up) | TC-ACC-01, TC-ACC-02, TC-ACC-03, TC-ACC-04, TC-ACC-05, TC-ACC-06, TC-NTF-11 | J-2, J-3, J-15 | — |
 | [ACC-2](cases/accounts.md#acc-2-self-sign-up-on-and-off) | TC-ACC-07 | J-15 | — |
 | [ACC-3](cases/accounts.md#acc-3-log-in-stay-logged-in-log-out) | TC-ACC-08, TC-ACC-09, TC-ACC-10, TC-ACC-11, TC-ACC-12, TC-ADM-03 | J-2, J-15 | TC-ACC-12 |
-| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-NTF-11 | J-2, J-3, J-15 | — |
-| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18 | J-2, J-3 | — |
+| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-ACC-31, TC-NTF-11 | J-2, J-3, J-15 | — |
+| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18, TC-ACC-28 | J-2, J-3 | — |
 | [ACC-6](cases/accounts.md#acc-6-edit-my-profile) | TC-ACC-19 | J-17 | TC-ACC-19 |
 | ACC-7 | Written when it is built | — | — |
 | [ACC-8](cases/accounts.md#acc-8-invitations) | TC-ACC-20, TC-ACC-21, TC-ACC-22, TC-NTF-11 | J-2, J-3, J-15 | — |
 | ACC-9 | Written when it is built | — | — |
-| ACC-10 | Written when it is built | — | — |
+| [ACC-10](cases/accounts.md#acc-10-two-step-sign-in) | TC-ACC-24, TC-ACC-25, TC-ACC-29, TC-ACC-32, TC-ACC-33 | — | — |
 | [BLD-1](cases/builder.md#bld-1-create-a-tutorial) | TC-BLD-01, TC-BLD-02, TC-BLD-03, TC-BLD-04 | J-4 | TC-BLD-02, TC-BLD-03 |
 | [BLD-2](cases/builder.md#bld-2-blocks-on-a-page-grid) | TC-BLD-05, TC-BLD-06, TC-BLD-07 | J-4 | — |
 | [BLD-3](cases/builder.md#bld-3-settings-without-code) | TC-BLD-08 | J-4 | — |
@@ -319,7 +319,7 @@ The [EngSpec](../../TechLearn_EngSpec_v2_final.md) section 31 was the starting l
 |---|---|---|---|
 | AC-01 | Published tutorials render without login | Kept | TC-READ-01, TC-READ-02 |
 | AC-02 | Anonymous progress in localStorage; survives navigation; cleared with the browser's data | Kept | TC-LRN-01 to TC-LRN-03 |
-| AC-03 | Anonymous quiz submit shows "Log in to participate", not an error | Kept; extended to polls (PRD LRN-5) | TC-LRN-12, TC-LRN-13 |
+| AC-03 | Anonymous quiz submit shows "Log in to participate", not an error | Changed 2026-12-21: anyone can answer a quiz, and only a poll shows "Log in to participate" (PRD LRN-5) | TC-LRN-12, TC-LRN-13 |
 | AC-04 | Signed-in progress persists and resumes from the last block | Kept | TC-LRN-04, TC-LRN-05 |
 | AC-05 | The builder takes a lock; a second opener sees who holds it | Kept | TC-BLD-21 |
 | AC-06 | The heartbeat extends the lock every 5 minutes | Kept | TC-BLD-22 |

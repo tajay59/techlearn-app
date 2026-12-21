@@ -2,14 +2,19 @@
 title: TechLearn Auth Service API
 description: |
   Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
-  reset; accepting an invitation. Every route is under `/api/v1/auth`.
+  reset; accepting an invitation; two-step sign-in. Every route is under
+  `/api/v1/auth`.
+
+  Two-step sign-in (ADR-0031): for an account with an authenticator app, a right
+  password answers with a `SecondStep` and no token or cookie, and the sign-in
+  finishes at `login/code`. Admins and editors must have an app; one who has none
+  yet gets a `SecondStep` of kind `setup` and finishes at `login/setup`.
 
   The access token comes back in the body and lives only in the SPA's memory. The
   refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
-  SameSite=Strict`, 7 days). Every route that sets it also sets `tl_signed_in=1`
+  SameSite=Strict`, 7 days, and never longer than 30 days after the sign-in). Every route that sets it also sets `tl_signed_in=1`
   (readable by scripts, otherwise the same), so the SPA skips the refresh call for
-  a visitor with no session. Sign-out deletes both; a failed refresh deletes
-  neither.
+  a visitor with no session. Sign-out and a refused refresh delete both.
 
 operations:
   POST /api/v1/auth/login:
@@ -18,32 +23,43 @@ operations:
       OAuth2 password form: `username` is the e-mail address. Returns an access
       token and sets the `refresh_token` cookie. Only active accounts can sign in.
       An unknown e-mail and a wrong password give the same 401, in the same time.
+
+      If the account has an authenticator app, or its role (admin, editor) needs
+      one, a right password returns a `SecondStep` instead: no token and no
+      cookie. Finish with `login/code` (`second_step: code`) or `login/setup`
+      (`second_step: setup`, with the new app's `secret` and `otpauth_uri`).
     roles: [anyone]
     errors: [401]
     app_rate_limit: >-
-      5 attempts a minute per client IP; 10 failed attempts from one IP lock the
-      account for 15 minutes from that IP only (429, with Retry-After); at 100
-      failed attempts in a day, from any IPs, the owner is e-mailed and the account
-      isn't locked
+      5 attempts a minute per client IP; 10 failed attempts (wrong passwords and
+      wrong second-step codes together) from one IP lock the account for 15
+      minutes from that IP only (429, with Retry-After); at 100 failed attempts in
+      a day, from any IPs, the owner is e-mailed and the account isn't locked
     responses:
       "200":
-        description: Signed in. The `refresh_token` cookie is set.
+        description: >-
+          Signed in, and the `refresh_token` cookie is set; or a `SecondStep`,
+          and nothing is set.
         headers:
           Set-Cookie:
-            description: '`refresh_token=<JWT>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
+            description: '`refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
             schema: {type: string}
 
   POST /api/v1/auth/refresh:
     summary: Get a new access token
     description: |
       Exchanges the `refresh_token` cookie for a new access token and a new cookie.
-      The old refresh token is blocked for the rest of its life. For 30 seconds
-      after that, sending it again (a second tab, a retry) answers with the token
-      that replaced it, unless that one has been signed out. The role in the new
-      token is read from the database, so role changes take effect here.
+      For 30 seconds, sending the old refresh token again (a second tab, a
+      reload) answers with the same replacement. After that, or once the
+      replacement has itself been replaced, sending it again ends the session: a
+      copy of it is in use. The session also ends 30 days after the sign-in and
+      after 7 days without a refresh. A 401 deletes both cookies. The role in the
+      new token is read from the database. An admin's or editor's session that
+      began without a second step (from before ADR-0031, or before a promotion)
+      ends here with a 401.
     roles: [signed-in]
     auth: refresh-cookie
-    access: Needs a valid, unblocked refresh token of an active account.
+    access: Needs the current refresh token of an open session of an active account.
     responses:
       "200":
         description: A new access token; the `refresh_token` cookie is replaced.
@@ -55,14 +71,25 @@ operations:
   POST /api/v1/auth/logout:
     summary: Sign out
     description: |
-      Blocks the refresh token in the cookie, if there is one, and any token that
-      replaced it in the last 30 seconds, and deletes the
-      `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
-      expire.
+      Ends the session of the refresh token in the cookie, if there is one, and
+      deletes the `refresh_token` and `tl_signed_in` cookies. Always answers 204.
+      The session's WebSockets close; an access token already issued stays valid
+      until it expires, at most 15 minutes.
     roles: [anyone]
     responses:
       "204":
         description: Signed out; both cookies are deleted.
+
+  POST /api/v1/auth/logout-all:
+    summary: Sign out everywhere
+    description: |
+      Ends every session of the caller's account, this one included, and deletes
+      the `refresh_token` and `tl_signed_in` cookies. WebSockets close; access
+      tokens already issued stay valid until they expire, at most 15 minutes.
+    roles: [signed-in]
+    responses:
+      "204":
+        description: Every session is ended; both cookies are deleted.
 
   GET /api/v1/auth/me:
     summary: The signed-in user (auth-svc copy)
@@ -102,8 +129,8 @@ operations:
   POST /api/v1/auth/reset-password:
     summary: Set a new password
     description: |
-      Uses the `reset_token` from `verify-otp`. Sessions already signed in stay
-      signed in (finding API-13).
+      Uses the `reset_token` from `verify-otp`. Ends every session of the account.
+      Signs nobody in: the next sign-in asks for the second step as usual.
     roles: [anyone]
     errors: [400, 404]
     responses:
@@ -159,14 +186,141 @@ operations:
     description: |
       Sets the password (and optionally the name), activates the account, returns
       an access token and sets the `refresh_token` cookie. The token works once.
+      An invited admin or editor gets a `SecondStep` of kind `setup` instead, as
+      at sign-in.
     roles: [anyone]
     errors: [400]
+    responses:
+      "200":
+        description: Signed in, or a `SecondStep` (nothing set).
+        headers:
+          Set-Cookie:
+            description: The refresh token, as for sign-in.
+            schema: {type: string}
+
+  POST /api/v1/auth/login/code:
+    summary: Finish a sign-in with a code
+    description: |
+      The second step of a sign-in: the `challenge` from `login` or
+      `invite/accept` and a 6-digit code from the authenticator app, or one of
+      the recovery codes (spaces and hyphens are ignored). A code from the app
+      works once, and the codes of the 30 seconds before and after are accepted
+      too. A recovery code works once, and the owner is e-mailed. On success the
+      challenge is used up, and the answer is that of a sign-in.
+
+      400: the code is wrong. 401: the challenge is unknown, used, expired (5
+      minutes), out of tries, or the password changed meanwhile: sign in again.
+    roles: [anyone]
+    errors: [400, 401, 429]
+    app_rate_limit: >-
+      5 tries per challenge; wrong codes count towards the sign-in lockout (10 per
+      account and IP in 15 minutes, 429); after 20 wrong app codes for one account
+      in 4 hours, from any IPs, app codes are refused for the rest of the 4 hours
+      (429, with Retry-After) and the owner is e-mailed; recovery codes still work
+    responses:
+      "200":
+        description: Signed in. The `refresh_token` cookie is set.
+        headers:
+          Set-Cookie:
+            description: The refresh token, as for sign-in.
+            schema: {type: string}
+
+  POST /api/v1/auth/login/setup:
+    summary: Finish a sign-in by setting up an app
+    description: |
+      For an admin or editor without an authenticator app: the `challenge` of a
+      `SecondStep` of kind `setup` (15 minutes) and the first code of the app set
+      up with its `secret`. Turns two-step sign-in on, signs in, and returns ten
+      recovery codes, shown only this once. The owner is e-mailed. Codes sent here
+      don't count towards the lockout.
+    roles: [anyone]
+    errors: [400, 401, 429, 503]
+    app_rate_limit: 10 tries per challenge
     responses:
       "200":
         headers:
           Set-Cookie:
             description: The refresh token, as for sign-in.
             schema: {type: string}
+
+  GET /api/v1/auth/second-factor:
+    summary: Two-step sign-in of the caller
+    description: |
+      Whether it is on, whether the caller's role needs it, since when, and how
+      many recovery codes are left.
+    roles: [signed-in]
+    errors: [404]
+
+  POST /api/v1/auth/second-factor/setup:
+    summary: Start setting up an app
+    description: |
+      Turns nothing on yet. Needs the password, and a code (from the app or a
+      recovery code) when two-step sign-in is already on: then this moves to
+      another app, and the present one works until `confirm`. Returns a
+      `SecondStep` of kind `setup` with the new `secret` and `otpauth_uri`, valid
+      15 minutes, for this session only.
+    roles: [signed-in]
+    errors: [400, 404, 429, 503]
+    app_rate_limit: As for sign-in, per account and IP
+    responses:
+      "200":
+        description: The setup has started.
+
+  POST /api/v1/auth/second-factor/confirm:
+    summary: Turn on the new app
+    description: |
+      The `challenge` from `setup` and the new app's first code. Turns two-step
+      sign-in on (or switches to the new app), returns ten new recovery codes,
+      and ends the caller's other sessions; this session stays. The owner is
+      e-mailed. 409: the setup is over (expired, out of tries, or started in
+      another session); start again.
+    roles: [signed-in]
+    errors: [400, 409, 429]
+    app_rate_limit: 10 tries per setup
+
+  POST /api/v1/auth/second-factor/recovery-codes:
+    summary: Make new recovery codes
+    description: |
+      Needs the password and a code. Returns ten new recovery codes, shown only
+      this once; the old ones stop working. Sessions stay. The owner is e-mailed.
+    roles: [signed-in]
+    errors: [400, 404, 409, 429]
+    app_rate_limit: >-
+      A wrong password or code counts towards the sign-in lockout (10 per account
+      and IP in 15 minutes, 429); after 20 wrong app codes for one account in 4
+      hours, from any IPs, app codes are refused for the rest of the 4 hours (429,
+      with Retry-After); recovery codes still work
+
+  POST /api/v1/auth/second-factor/disable:
+    summary: Turn two-step sign-in off
+    description: |
+      Needs the password and a code. Removes the app and the recovery codes.
+      Sessions stay. The owner is e-mailed. Admins and editors can't (403).
+    roles: [signed-in]
+    errors: [400, 403, 404, 409, 429]
+    app_rate_limit: >-
+      A wrong password or code counts towards the sign-in lockout (10 per account
+      and IP in 15 minutes, 429); after 20 wrong app codes for one account in 4
+      hours, from any IPs, app codes are refused for the rest of the 4 hours (429,
+      with Retry-After); recovery codes still work
+    responses:
+      "204":
+        description: Two-step sign-in is off.
+
+  POST /api/v1/auth/second-factor/reset:
+    summary: Reset someone's two-step sign-in
+    description: |
+      For a person who has lost both the app and the recovery codes. Removes
+      their app and recovery codes, ends all their sessions, and e-mails them. An
+      admin or editor then sets up a new app at the next sign-in. Not for one's
+      own account (400): another admin does it, or, for the last admin, the
+      command on the server (`reset_second_factor.py`, services/auth-svc README).
+      409: the person has no app.
+    roles: [admin]
+    errors: [400, 404, 409]
+    responses:
+      "204":
+        description: Removed; the person is signed out everywhere.
 
   GET /api/v1/health:
     summary: Health of auth-svc

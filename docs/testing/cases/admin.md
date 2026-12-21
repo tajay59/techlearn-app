@@ -17,18 +17,18 @@ Cases for PRD section 6.12 (ADM-1 to ADM-6). Invitations and sign-up settings ar
 *Proves* ADM-1 · *Run* auto, J-15 · *As* admin, student · *Today* pass
 
 1. Change the seed student's role to author and confirm.
-2. As that person, reload the site after their access token renews (clock control in the test), and open `/dashboard`.
+2. As that person, reload the site, sign in again, and open `/dashboard`.
 
-**Expected:** "Role updated"; the list shows the new role. After renewal the person can open the Dashboard and create a tutorial. Today a role change reaches the person within 60 minutes, at their next token renewal. *Changes with* Security SD-1: access tokens last 15 minutes and a role change ends the person's sessions.
+**Expected:** "Role updated"; the list shows the new role. The change signs the person out everywhere: at once on a reload, within 15 minutes on an open page. After signing in again they can open the Dashboard and create a tutorial.
 
 ### TC-ADM-03 Deactivate someone
 
 *Proves* ADM-1, ACC-3 · *Run* auto, J-15 · *As* admin, student · *Today* pass, with FLOW-12 and FLOW-14
 
 1. Deactivate the seed student, confirming "Deactivate user?".
-2. As the student, try to sign in; in a browser where they were already signed in, wait for their token to renew.
+2. As the student, try to sign in; in a browser where they were already signed in, reload, or wait up to 15 minutes.
 
-**Expected:** "User deactivated"; the list shows them as inactive. The student can't sign in (the page shows "Invalid email or password": FLOW-12) and their open session ends at the next renewal (silently today: FLOW-14).
+**Expected:** "User deactivated"; the list shows them as inactive. The student can't sign in (the page shows "Invalid email or password": FLOW-12) and their open session is over (silently today: FLOW-14).
 
 ### TC-ADM-04 Delete someone
 

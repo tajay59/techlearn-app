@@ -12,6 +12,7 @@ const auth = useAuthStore()
 interface Question {
   question_text: string
   options: { text: string; correct?: boolean }[]
+  explanation?: string
 }
 
 const p = props.block.props as Record<string, any>
@@ -30,11 +31,9 @@ function choose(qIdx: number, optIdx: number) {
   selected.value[qIdx] = optIdx
 }
 
+// Anyone can answer and see their result: most readers never sign in
+// (PRODUCT.md). Only a signed-in learner's score is saved.
 function submit() {
-  if (!auth.isAuthenticated) {
-    router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
-    return
-  }
   let correct = 0
   questions.forEach((q, i) => {
     const chosen = selected.value[i]
@@ -43,6 +42,7 @@ function submit() {
   score.value = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0
   submitted.value = true
 
+  if (!auth.isAuthenticated) return
   api.post(`/progress/${props.tutorialId}/quiz`, {
     quiz_block_id: props.block.id,
     score: correct,
@@ -66,18 +66,18 @@ const passed = computed(() => score.value >= passScore)
     <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2" style="background: var(--surface)">
       <AppIcon icon="quiz" class="text-[20px] text-gray-500" />
       <span class="font-semibold text-gray-900 text-sm">{{ p.title || 'Quiz' }}</span>
-      <span class="ml-auto text-xs text-gray-400">{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span>
+      <span class="ml-auto text-xs text-gray-600">{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span>
     </div>
 
     <!-- No questions -->
-    <div v-if="questions.length === 0" class="px-6 py-8 text-center text-gray-400 text-sm">
+    <div v-if="questions.length === 0" class="px-6 py-8 text-center text-gray-600 text-sm">
       No questions configured yet.
     </div>
 
     <!-- Questions -->
     <div v-else class="px-6 py-5 space-y-6">
-      <div v-for="(q, qi) in questions" :key="qi">
-        <p class="font-medium text-gray-900 text-sm mb-3">{{ qi + 1 }}. {{ q.question_text }}</p>
+      <div v-for="(q, qi) in questions" :key="qi" role="group" :aria-labelledby="`${block.id}-q${qi}`">
+        <p :id="`${block.id}-q${qi}`" class="font-medium text-gray-900 text-sm mb-3">{{ qi + 1 }}. {{ q.question_text }}</p>
         <div class="space-y-2">
           <button
             v-for="(opt, oi) in q.options"
@@ -90,6 +90,8 @@ const passed = computed(() => score.value >= passScore)
               submitted && !showAnswers && selected[qi] === oi ? 'border-gray-400 bg-gray-100 text-gray-800' : '',
               !submitted && selected[qi] !== oi ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700' : '',
             ]"
+            type="button"
+            :aria-pressed="selected[qi] === oi"
             :disabled="submitted"
             @click="choose(qi, oi)"
           >
@@ -102,6 +104,10 @@ const passed = computed(() => score.value >= passScore)
             </span>
           </button>
         </div>
+        <p
+          v-if="submitted && showAnswers && q.explanation"
+          class="mt-2 px-1 text-sm text-gray-700 leading-relaxed max-w-[75ch]"
+        >{{ q.explanation }}</p>
       </div>
     </div>
 
@@ -116,30 +122,28 @@ const passed = computed(() => score.value >= passScore)
       </span>
       <button
         v-if="p.retry !== false"
-        class="text-xs text-gray-500 hover:text-gray-800 underline transition-colors"
+        class="text-xs text-gray-700 hover:text-gray-900 underline transition-colors"
         @click="retry"
       >Try again</button>
     </div>
 
-    <!-- Submit / login gate -->
+    <!-- Submit: open to everyone; signing in only saves the score -->
     <div v-if="!submitted" class="px-6 pb-5">
       <button
-        v-if="auth.isAuthenticated"
+        type="button"
         :disabled="!allAnswered"
         class="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
         :class="allAnswered
           ? 'bg-gray-900 text-white hover:bg-gray-700'
-          : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
+          : 'bg-gray-100 text-gray-500 cursor-not-allowed'"
         @click="submit"
-      >Submit answers</button>
-      <button
-        v-else
-        class="w-full py-2.5 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
-        @click="router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })"
-      >
-        <AppIcon icon="login" class="text-[16px]" />
-        Log in to participate
-      </button>
+      >Check answers</button>
+      <p v-if="!auth.isAuthenticated" class="mt-2 text-center text-xs text-gray-600">
+        <RouterLink
+          :to="{ path: '/login', query: { redirect: router.currentRoute.value.fullPath } }"
+          class="underline underline-offset-2 hover:text-gray-900"
+        >Sign in</RouterLink> to save your score.
+      </p>
     </div>
   </div>
 </template>

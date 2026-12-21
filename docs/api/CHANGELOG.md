@@ -34,6 +34,44 @@ The proposal of README section 11, to be confirmed route by route in the release
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
 
+## [0.6.0] - 2026-12-21
+
+Ships with TechLearn 0.9.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- **Two-step sign-in** (ADR-0031). `POST /api/v1/auth/login/code` and `POST /api/v1/auth/login/setup` (`{challenge, code}`) finish a sign-in; `login/setup` also returns `recovery_codes`. For people who are signed in: `GET /api/v1/auth/second-factor` (`enabled`, `required`, `enrolled_at`, `recovery_codes_left`), and `POST` to `/second-factor/setup` (`{password, code?}`, returns a `SecondStep`), `/confirm` (`{challenge, code}`, returns `recovery_codes`), `/recovery-codes` and `/disable` (`{password, code}`). Admins: `POST /api/v1/auth/second-factor/reset` (`{user_id}`), 204. Kong limits the new POST routes to 10 a minute per address.
+- `second_factor` (bool) in the user objects of user-svc: whether the person has an authenticator app.
+- `email.account_notice` kinds `second_factor_on`, `second_factor_off`, `second_factor_reset`, `recovery_code_used`, `recovery_codes_new`, `second_factor_guessing`.
+
+### Changed
+
+- mqtt-svc subscribes only to the broker and topic pairs in use, not to `#`. `GET /api/v1/mqtt/brokers/topics`, `GET /api/v1/mqtt/brokers/payload-tail` and `GET /api/v1/mqtt/latest` cover only those pairs. A topic an author, editor or admin opens in `/ws/mqtt` is subscribed to within about 10 seconds, so its first value can take that long.
+- The bridge state in `GET /api/v1/mqtt/brokers/bridges/state` can be `idle`: no topic of the broker is in use, so it isn't connected to. A client shows that state rather than treating it as unknown.
+- **`POST /api/v1/auth/login` and `POST /api/v1/auth/invite/accept` may answer with a `SecondStep`** instead of a token: `{second_step: "code" | "setup", challenge, expires_in, secret, otpauth_uri}`, still 200, with no cookie. A client must check for `second_step` and finish at `login/code` or `login/setup`. Admins and editors always get one; others when they have turned two-step sign-in on.
+- `POST /api/v1/auth/refresh` answers 401 for an admin's or editor's session that began without a second step, and ends it.
+- Wrong second-step codes count towards the sign-in lockout per account and address (429).
+
+## [0.5.0] - 2026-12-21
+
+Ships with TechLearn 0.8.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- `POST /api/v1/auth/logout-all` (Bearer token) ends every session of the caller and deletes the cookies. Answers 204.
+- `expires_in` (seconds, 900) in every answer that holds an `access_token`.
+- `sid`, the session's ID, among the access token's claims.
+- Kafka event `session.ended`: `user_id`, `session_id` (null for all of the person's sessions), `reason`. tutorial-svc closes the session's WebSockets.
+- Close code `4401` on `/ws/notifications` and `/ws/mqtt`: the sign-in session that opened the socket has ended. Refresh; on a 401, sign in again.
+
+### Changed
+
+- **Access tokens last 15 minutes**, not 60, and are signed with EdDSA (Ed25519), with a `kid` header. A client that treats the token as opaque has only to refresh in time.
+- **The refresh token is opaque**, no longer a JWT. Everyone signs in again once. A session ends 30 days after the sign-in, or 7 days after its last refresh; the cookie's `Max-Age` is what is left.
+- **A replaced refresh token ends the session** when it is sent again more than 30 seconds after its replacement. Within 30 seconds it gets the same replacement, as before.
+- A refused refresh deletes both cookies.
+- `PUT /api/v1/users/{user_id}` that changes the role or deactivates, `DELETE /api/v1/users/{user_id}` and `POST /api/v1/auth/reset-password` end all of the person's sessions. (API-13)
+
 ## [0.4.0] - 2026-12-21
 
 Ships with TechLearn 0.5.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.

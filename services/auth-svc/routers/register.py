@@ -6,11 +6,10 @@ from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
 from db.mongodb import get_db
 from db.redis import get_redis
-from utils.session_cookies import set_session_cookies
 from kafka.producer import publish
-from utils.jwt import create_access_token, create_refresh_token
+from utils.sign_in import finish_sign_in
 from utils.passwords import hash_password
-from fastapi import Response
+from fastapi import Request, Response
 from utils.account_notices import notify_existing_account
 
 log = structlog.get_logger()
@@ -114,7 +113,7 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
 
 
 @router.post("/verify", status_code=status.HTTP_201_CREATED)
-async def verify_register( body: VerifyRegisterRequest, response: Response, db=Depends(get_db), redis=Depends(get_redis)):
+async def verify_register( body: VerifyRegisterRequest, request: Request, response: Response, db=Depends(get_db), redis=Depends(get_redis)):
     """Verify OTP, create the account, return access token."""
     otp_key     = f"{REG_OTP_PREFIX}{body.email}"
     pending_key = f"{REG_PENDING_PREFIX}{body.email}"
@@ -171,9 +170,4 @@ async def verify_register( body: VerifyRegisterRequest, response: Response, db=D
         "email":    pending["email"],
     })
 
-    access_token  = create_access_token({"sub": user_id, "role": "student"})
-    refresh_token = create_refresh_token({"sub": user_id})
-
-    set_session_cookies(response, refresh_token)
-
-    return {"access_token": access_token, "token_type": "bearer"}
+    return await finish_sign_in(db, {**doc, "_id": result.inserted_id}, request, response, with_code=False)

@@ -35,8 +35,6 @@ init_error_reporting("settings-svc")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not settings.secret_key:
-        raise RuntimeError("SECRET_KEY is not set — refusing to start settings-svc with an empty signing key")
     await mongodb.connect()
     await redis.connect()
     await producer.start()

@@ -6,9 +6,11 @@ from types import SimpleNamespace
 
 import bcrypt
 import pytest
+from fakes import Collection, request
 from fastapi import BackgroundTasks, HTTPException, Response
 
 import routers.register as register
+import utils.sessions as sessions
 import utils.account_notices as notices
 from routers.auth import login as login_route
 
@@ -106,10 +108,11 @@ def stack(monkeypatch):
 
     monkeypatch.setattr(register, "publish", publish)
     monkeypatch.setattr(notices, "publish", publish)
+    monkeypatch.setattr(sessions, "publish", publish)
     users = Users()
     return SimpleNamespace(
         users=users, sent=sent, redis=Redis(),
-        db=SimpleNamespace(users=users, platform_settings=Settings()),
+        db=SimpleNamespace(users=users, platform_settings=Settings(), sessions=Collection()),
     )
 
 
@@ -186,19 +189,19 @@ def test_new_account_records_the_confirmation_not_a_birth_date(stack):
     assert pre(stack)[0] == 202
     otp = stack.redis.data["reg_otp:new@example.com"]
     asyncio.run(register.verify_register(register.VerifyRegisterRequest(email="new@example.com", otp=otp),
-                                         Response(), db=stack.db, redis=stack.redis))
+                                         request(), Response(), db=stack.db, redis=stack.redis))
     [doc] = stack.users.docs
     assert doc["age_confirmed_at"] is not None
     assert not {"birth_date", "date_of_birth", "dob", "age"} & set(doc)
+    assert [session["user_id"] for session in stack.db.sessions.docs] == [doc["_id"]]   # and it is signed in
 
 
 # --- sign-in lockout: per account and address -----------------------------------
 
 def login(s, ip, password=PASSWORD, email="owner@example.com"):
     async def run():
-        request = SimpleNamespace(headers={"X-Real-IP": ip}, client=SimpleNamespace(host="10.0.0.1"))
         try:
-            await login_route(request, Response(), BackgroundTasks(), SimpleNamespace(username=email, password=password),
+            await login_route(request(ip), Response(), BackgroundTasks(), SimpleNamespace(username=email, password=password),
                               db=s.db, redis=s.redis)
         except HTTPException as exc:
             return exc.status_code
