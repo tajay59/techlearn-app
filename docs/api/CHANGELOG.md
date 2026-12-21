@@ -6,6 +6,11 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Changed
+
+- `/ws/mqtt`: without a ticket, or with a student's, only the broker and topic pairs that published tutorials use; any other topic closes the socket with `4003` after it opens. An author's, editor's or admin's ticket from `POST /api/v1/notifications/ws-ticket`, passed as `ticket`, opens any topic. A client stops retrying on `4003`.
+- `GET /api/v1/mqtt/latest` needs a signed-in author, editor or admin: `401` without a token, `403` for other roles.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

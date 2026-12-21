@@ -111,10 +111,12 @@ operations:
   GET /api/v1/mqtt/latest:
     summary: The latest value of a topic
     description: |
-      Public. The value cached for an hour after each message. 404 when there is
-      none. The SPA doesn't use it: `/ws/mqtt` sends the cached value first.
-    roles: [anyone]
-    errors: [404]
+      For authors, editors and admins. The value cached for an hour after each
+      message. 404 when there is none. The SPA doesn't use it: `/ws/mqtt` sends the
+      cached value first, and limits other readers to the topics published
+      tutorials use.
+    roles: [author, editor, admin]
+    errors: [403, 404]
     responses:
       "200":
         schema:

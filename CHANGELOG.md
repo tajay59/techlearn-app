@@ -9,6 +9,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- Readers who aren't signed in, and students, get live MQTT values only for the broker and topic pairs that published tutorials use; other topics are refused, and the block stops retrying. Authors, editors and admins still see any topic, in the builder and in review: the page asks for a single-use ticket first.
+- `GET /api/v1/mqtt/latest` is for authors, editors and admins. The site doesn't use it.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

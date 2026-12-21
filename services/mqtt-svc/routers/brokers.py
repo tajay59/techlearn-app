@@ -272,9 +272,15 @@ async def payload_tail(
 async def get_latest(
     broker_id: str = Query(...),
     topic: str = Query(...),
+    current_user: tuple = Depends(get_current_user),
     redis=Depends(get_redis),
 ):
-    """Return the last cached MQTT value for a broker+topic (public — no JWT)."""
+    """Return the last cached MQTT value for a broker+topic. Authors, editors and
+    admins only: readers get values through /ws/mqtt, which limits everyone else
+    to the topics published tutorials use (Security model SD-2)."""
+    _, role = current_user
+    if role not in ("author", "editor", "admin"):
+        raise HTTPException(status_code=403, detail="Authors, editors and admins only")
     key = f"mqtt:latest:{broker_id}:{topic}"
     value = await redis.get(key)
     if value is None:
