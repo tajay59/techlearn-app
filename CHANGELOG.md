@@ -15,7 +15,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
-- Tutorial fonts are served by TechLearn instead of Google Fonts: the 60 families authors can choose come from their @fontsource packages, Latin and Latin Extended, and a page still loads a family only when its tutorial uses it. `npm run tutorial-fonts` rewrites their stylesheets in `src/assets/tutorial-fonts/` after the list changes; their licences are in `tutorial-fonts-licences.txt`.
+- Tutorial fonts are served by TechLearn instead of Google Fonts: the 60 families authors can choose come from their @fontsource packages, Latin and Latin Extended (text in other scripts, such as Cyrillic or Greek, now shows in the fallback font), and a page still loads a family only when its tutorial uses it. `npm run tutorial-fonts` rewrites their stylesheets in `src/assets/tutorial-fonts/` after the list or the @fontsource packages change (a Dependabot update of them needs it too); their licences are in `tutorial-fonts-licences.txt`.
 - Material Symbols icons are served by TechLearn instead of Iconify's API (`vite-material-symbols.mts`): the icons the interface names are bundled with the app, and any other name, such as an icon an author types for a button, loads the small file of icons that share its first two letters.
 - The sign-in page shows its picture from TechLearn instead of Unsplash.
 
