@@ -45,7 +45,7 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
-180 test cases; 0 of them have an automated test.
+181 test cases; 0 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **Nothing is verified by a test yet.** No Playwright journey and no API test exists, so every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
