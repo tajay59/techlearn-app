@@ -77,7 +77,9 @@
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
         <h2 id="results" ref="resultsHeading" tabindex="-1"
             class="results-heading display text-[22px] font-semibold leading-snug text-b-ink min-w-0 [overflow-wrap:anywhere]">
-          {{ heading }}
+          <!-- Moving focus here cuts off the status, so the heading says the page itself -->
+          <span :aria-hidden="pageNote ? 'true' : undefined">{{ heading }}</span>
+          <span v-if="pageNote" class="sr-only">{{ heading }}, {{ pageNote }}</span>
         </h2>
         <p v-if="status === 'ready' && shown.total" class="text-[13px] text-b-muted" aria-hidden="true">
           Newest first <span class="font-mono text-[11px] ml-2">{{ rangeLabel }}</span>
@@ -242,6 +244,9 @@ const pageWindow = computed<(number | '…')[]>(() => {
   const near = [cur - 1, cur, cur + 1].filter(p => p > 1 && p < last)
   return [1, ...(near[0] > 2 ? ['…' as const] : []), ...near, ...(near[near.length - 1] < last - 1 ? ['…' as const] : []), last]
 })
+
+const pageNote = computed(() =>
+  status.value === 'ready' && totalPages.value > 1 ? `page ${shown.value.page} of ${totalPages.value}` : '')
 
 const heading = computed(() => (status.value === 'ready' ? shown.value.category : category.value) || 'All tutorials')
 
