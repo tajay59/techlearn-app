@@ -9,6 +9,12 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+Images `0.9.0` · [app#70] to [app#81] · API and events: contract 0.6.0
+
+**Release notes.** Admins and editors now sign in in two steps: after the password, a 6-digit code from an authenticator app on their phone. At their next sign-in they scan a QR code to set it up and save ten recovery codes; anyone else can turn it on in their profile. The Learn page opens with the tutorials: a search box, the tracks, then the list, and the chosen track and page stay in the address. HTML embeds can no longer open another site inside the tutorial, so put links to other sites in the tutorial's text.
+
 ### Upgrade
 
 - Nothing to run before the deploy. Deploy the services and the frontend together, as `deploy.sh` does. Afterwards:
@@ -18,12 +24,12 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - **Two-step sign-in for admins and editors** (ADR-0031). After the deploy, admins and editors set up an authenticator app at their next sign-in; nobody is locked out, but they can't work until they have done it. Before the deploy:
   1. Check that at least two admin accounts are active and that their owners know their passwords. One admin can then reset the other's second factor.
   2. Check that the server's clock is synchronised, as codes are accepted only within 30 seconds of it: `timedatectl show -p NTPSynchronized --value` prints `yes`.
-  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. With `X.Y.Z` the version to deploy:
+  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. On the server:
 
      ```sh
      cd /opt/techlearn
      git fetch -q --tags origin
-     git show vX.Y.Z:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
+     git show v0.9.0:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
      bash /tmp/gen-mfa-key.sh .env && rm /tmp/gen-mfa-key.sh
      grep -c '^MFA_ENCRYPTION_KEY=.\{44\}$' .env   # 1
      ```
@@ -34,6 +40,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
   After the deploy, each admin and editor is signed out at their next page load (an access token from before the deploy works for at most 15 minutes more), signs in again, scans the QR code, enters a code and saves the 10 recovery codes. Ask them to do it the same day. Admin › Users shows who hasn't ("not set up" in the Two-step column).
 - **If an admin loses both the phone and the recovery codes**, another admin resets it in Admin › Users. If no admin can sign in, on the server: `docker compose exec auth-svc python reset_second_factor.py <admin e-mail>`; the admin then signs in with their password and sets up a new app.
 - **On a rollback** to an earlier version, everyone signs in with the password alone again, and the apps and recovery codes stay in the database. Leave `MFA_ENCRYPTION_KEY` in `.env`. When this version is deployed again, admins' and editors' sessions from the rollback end at their next page load, and they sign in with their codes as before.
+- Then deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.9.0:scripts/deploy/deploy.sh) 0.9.0`. Going back to 0.8.0 with `deploy.sh --rollback` works; see the rollback note above.
 - Development: run `scripts/ops/gen-mfa-key.sh .env` once. The smoke admin and editor (`scripts/ci/seed_smoke_users.py`) have an app with a fixed test secret; scripts that sign in as them work out the code.
 
 ### Added
@@ -48,6 +55,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Minor and patch updates: boto3 1.45.4 (asset-svc), vue-router 5.7.6, and uv_build 0.14 to build the shared package. ([app#76], [app#79], [app#80])
 - Dependabot no longer offers TypeScript 7: vue-tsc can't run on it yet, so the type check and the frontend build would fail. The frontend stays on TypeScript 5 until vue-tsc supports 7.
 - mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
   - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
@@ -527,7 +535,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...v0.6.0
@@ -573,3 +582,11 @@ Defaults chosen while writing, which can be changed:
 [app#67]: https://github.com/tajay59/techlearn-app/pull/67
 [app#69]: https://github.com/tajay59/techlearn-app/pull/69
 [app#74]: https://github.com/tajay59/techlearn-app/pull/74
+[app#70]: https://github.com/tajay59/techlearn-app/pull/70
+[app#71]: https://github.com/tajay59/techlearn-app/pull/71
+[app#72]: https://github.com/tajay59/techlearn-app/pull/72
+[app#76]: https://github.com/tajay59/techlearn-app/pull/76
+[app#78]: https://github.com/tajay59/techlearn-app/pull/78
+[app#79]: https://github.com/tajay59/techlearn-app/pull/79
+[app#80]: https://github.com/tajay59/techlearn-app/pull/80
+[app#81]: https://github.com/tajay59/techlearn-app/pull/81
