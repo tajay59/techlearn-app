@@ -43,11 +43,14 @@ const calloutBg = computed(() =>
   props.bgOverride || VARIANT_BG[props.variant ?? 'note'] || '#eff6ff'
 )
 
+// By default a callout is outlined all round: a thick bar down one side of a
+// rounded box is a generic look the design system doesn't use. An author who
+// chose a side in the panel still gets their bar.
 const accentStyle = computed(() => {
-  const side  = props.accentSide  || 'left'
-  const width = props.accentWidth || '4px'
   const color = VARIANT_ACCENT[props.variant ?? 'note'] || '#60a5fa'
-  return { [`border-${side}`]: `${width} solid ${color}` }
+  if (!props.accentSide) return { border: `1px solid ${color}` }
+  const width = props.accentWidth || '4px'
+  return { [`border-${props.accentSide}`]: `${width} solid ${color}` }
 })
 
 const outerStyle = computed(() => {

@@ -11,7 +11,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
 
 <template>
   <div>
-    <div v-if="!events.length" class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-400">
+    <div v-if="!events.length" class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-600">
       <AppIcon icon="timeline" class="text-3xl block mb-1 text-gray-300" />
       <span class="text-xs">No timeline events configured</span>
     </div>

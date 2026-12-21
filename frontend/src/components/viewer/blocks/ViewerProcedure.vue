@@ -87,7 +87,7 @@ function dotSize(step: ProcedureStep, idx: number) {
   <div class="w-full select-none">
 
     <!-- Empty state -->
-    <div v-if="!steps.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-400">
+    <div v-if="!steps.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600">
       <AppIcon icon="checklist" class="text-4xl block mb-2 text-gray-300" />
       <span class="text-sm">No steps configured</span>
     </div>
@@ -101,7 +101,7 @@ function dotSize(step: ProcedureStep, idx: number) {
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false && p.allow_check_off !== false" class="mb-5">
-        <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1.5">
+        <div class="flex items-center justify-between text-[11px] text-gray-600 mb-1.5">
           <span>{{ checkedCount }} / {{ total }} steps complete</span>
           <span>{{ Math.round(progressPct) }}%</span>
         </div>
@@ -131,6 +131,7 @@ function dotSize(step: ProcedureStep, idx: number) {
 
       <!-- Timeline -->
       <VTimeline
+        class="procedure-timeline"
         :density="p.density ?? 'default'"
         side="end"
         truncate-line="both"
@@ -158,7 +159,7 @@ function dotSize(step: ProcedureStep, idx: number) {
 
           <!-- Step card -->
           <div
-            class="rounded-2xl border transition-all duration-200 mb-2"
+            class="w-full rounded-2xl border transition-all duration-200 mb-2"
             :class="[
               isLocked(step, idx) ? 'border-gray-100 bg-gray-50 opacity-60' : 'border-gray-200 bg-white',
               checked.has(step.id) ? 'border-green-100 bg-green-50/30' : '',
@@ -168,7 +169,7 @@ function dotSize(step: ProcedureStep, idx: number) {
             <div class="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
               <h4
                 class="text-sm font-semibold leading-snug"
-                :class="checked.has(step.id) ? 'line-through text-gray-400' : 'text-gray-800'"
+                :class="checked.has(step.id) ? 'line-through text-gray-500' : 'text-gray-800'"
               >{{ step.title || 'Untitled step' }}</h4>
 
               <!-- Checkbox -->
@@ -176,6 +177,7 @@ function dotSize(step: ProcedureStep, idx: number) {
                 v-if="p.allow_check_off !== false"
                 :model-value="checked.has(step.id)"
                 :disabled="isLocked(step, idx)"
+                :aria-label="`Step ${idx + 1} done: ${step.title || 'Untitled step'}`"
                 color="success"
                 density="compact"
                 hide-details
@@ -187,7 +189,7 @@ function dotSize(step: ProcedureStep, idx: number) {
             <!-- Body text -->
             <p
               v-if="step.body"
-              class="px-4 pb-3 text-sm text-gray-600 leading-relaxed whitespace-pre-wrap"
+              class="px-4 pb-3 text-sm text-gray-600 leading-relaxed whitespace-pre-wrap max-w-(--reading-measure) text-pretty"
             >{{ step.body }}</p>
 
             <!-- Callout -->
@@ -214,7 +216,7 @@ function dotSize(step: ProcedureStep, idx: number) {
                 class="w-full rounded-xl object-cover border border-gray-100"
                 style="max-height: 320px;"
               />
-              <p v-if="step.image_caption" class="text-[11px] text-gray-400 text-center mt-1.5 italic">
+              <p v-if="step.image_caption" class="text-[11px] text-gray-600 text-center mt-1.5 italic">
                 {{ step.image_caption }}
               </p>
             </div>
@@ -226,3 +228,9 @@ function dotSize(step: ProcedureStep, idx: number) {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Vuetify starts the step body at its content width; stretch it so every
+   card spans the column whatever the length of its text. */
+.procedure-timeline :deep(.v-timeline-item__body) { justify-self: stretch; }
+</style>

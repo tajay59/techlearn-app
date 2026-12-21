@@ -116,7 +116,8 @@ function buildTextStyle(config: TextComponentConfig | undefined): Record<string,
 
 const numberStyle = computed(() => ({
   color: 'var(--brand-primary)',
-  opacity: '0.3',
+  // 0.6 keeps the number at 3:1 on white (large text); 0.3 was 1.8:1.
+  opacity: '0.6',
   fontSize: '2.25rem',
   fontWeight: '700',
   fontFamily: 'ui-monospace, monospace',

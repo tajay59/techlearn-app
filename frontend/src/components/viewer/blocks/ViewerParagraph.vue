@@ -107,7 +107,10 @@ const innerStyle = computed(() => {
 </template>
 
 <style scoped>
-.prose-content { color: #374151; line-height: 1.75; font-size: 1rem; }
+/* A readable measure: about 75 characters a line, however wide the canvas. */
+.prose-content { color: #374151; line-height: 1.75; font-size: 1rem; max-width: var(--reading-measure, 36em); }
+.prose-content.text-center { margin-inline: auto; }
+.prose-content.text-right  { margin-left: auto; }
 .prose-content :deep(p)   { margin: 0 0 1em; }
 .prose-content :deep(p:last-child) { margin-bottom: 0; }
 .prose-content :deep(strong) { font-weight: 600; color: #111827; }
