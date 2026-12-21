@@ -12,6 +12,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Changed
 
 - In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
+
 ### Upgrade
 
 - Passwords are now stored with Argon2id, which earlier versions can't read. After going back to an earlier version, anyone who signed in, signed up or reset their password since this deploy can't sign in until they reset it again. To keep going back safe for the first days, set `PASSWORD_HASH=bcrypt` in `.env` before deploying, which keeps writing the old format; remove it once the release has proven itself.
@@ -20,6 +21,16 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Security
 
 - Passwords are stored with Argon2id (64 MiB of memory, 3 passes, 4 lanes; TRD SEC-2). A password stored in the older bcrypt format still works and is converted the next time its owner signs in. Password checks no longer hold up other requests to the sign-in service, and at most two run at once.
+
+### Upgrade
+
+- **Just before the deploy, check that no event is waiting.** Kafka starts again with empty topics, so an event not yet handled is lost, an e-mail from notif-svc above all. `docker compose exec kafka kafka-consumer-groups --bootstrap-server localhost:9092 --describe --all-groups` should show a `LAG` of 0 in every row.
+- During the deploy, Kafka moves to KRaft mode and ZooKeeper's container is removed. Kafka's data moves to a new volume, `kafka_data`; the old Kafka and ZooKeeper data stay behind in unnamed volumes that nothing uses. Leave them, or remove them one by one: on the shared server, don't prune all unnamed volumes, which would take other projects' too.
+- Going back to an earlier version with `deploy.sh --rollback` works: it removes the KRaft Kafka container first, because the earlier Kafka can't read its data. That Kafka starts empty too, so check for waiting events first here as well.
+
+### Changed
+
+- Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
 
 ### Fixed
 

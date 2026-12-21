@@ -101,9 +101,6 @@ services:
   redis-cache:
     logging: *default-logging
 
-  zookeeper:
-    logging: *default-logging
-
   kafka:
     logging: *default-logging
 

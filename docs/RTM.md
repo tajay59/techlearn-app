@@ -444,7 +444,7 @@ TRD [section 11](TRD.md#11-build-and-dependencies).
 | DEP-3 | Frontend packages locked | Met | — | `frontend/package-lock.json`; `npm ci` | Initial build | CI | — | No case |
 | DEP-4 | PrimeVue removed | Planned | ADR-0025 | PrimeVue still used in 8 files | P2-3 | No `primevue` in `package.json` | — | No case |
 | DEP-5 | The pull-request checks | Met | [Contribution Guide](CONTRIBUTING.md) | `.github/workflows/ci.yml` | PR #1; P1-24 (more checks) | CI | — | No case |
-| DEP-6 | Kafka without ZooKeeper | Planned | ADR-0023 | — | P1-14 | The compose files | — | No case |
+| DEP-6 | Kafka without ZooKeeper | Met | ADR-0023 | `docker-compose.yml` (`kafka`, KRaft); `scripts/deploy/deploy.sh` (going back) | P1-14 | The compose files | — | No case |
 | DEP-7 | PyMongo's async API everywhere | Partial | ADR-0024 | Every service but mqtt-svc, which uses Motor | P2-20 | Code review | — | No case |
 | DEP-8 | MongoDB 9.0 | Planned | ADR-0024 | `mongo:7` | P1-15 | The compose files | — | No case |
 
