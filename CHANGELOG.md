@@ -9,6 +9,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
 ### Upgrade
 
 - Passwords are now stored with Argon2id, which earlier versions can't read. After going back to an earlier version, anyone who signed in, signed up or reset their password since this deploy can't sign in until they reset it again. To keep going back safe for the first days, set `PASSWORD_HASH=bcrypt` in `.env` before deploying, which keeps writing the old format; remove it once the release has proven itself.
