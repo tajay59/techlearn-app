@@ -261,7 +261,7 @@ onBeforeRouteLeave(() => (dirty.value && !justCreated ? window.confirm('Leave wi
 
         <form class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" novalidate @submit.prevent="save">
           <!-- Details -->
-          <fieldset class="border border-b-border rounded-brand bg-b-card p-4 sm:p-5 grid gap-4 content-start">
+          <fieldset class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 grid gap-4 content-start">
             <legend class="px-1 text-[13px] font-semibold text-b-ink">The series page</legend>
             <div>
               <label for="s-title" class="lbl">Title <span aria-hidden="true">*</span></label>
@@ -314,7 +314,7 @@ onBeforeRouteLeave(() => (dirty.value && !justCreated ? window.confirm('Leave wi
           </fieldset>
 
           <!-- Parts -->
-          <fieldset class="border border-b-border rounded-brand bg-b-card p-4 sm:p-5 content-start">
+          <fieldset class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 content-start">
             <legend class="px-1 text-[13px] font-semibold text-b-ink">Tutorials, in order</legend>
             <SeriesPartsEditor v-model="items" :series-id="data?.id ?? null" :can-add-others="isEditor" />
           </fieldset>

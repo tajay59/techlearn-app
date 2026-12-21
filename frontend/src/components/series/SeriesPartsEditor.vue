@@ -20,8 +20,12 @@ const listEl = ref<HTMLOListElement | null>(null)
 
 async function focusRow(index: number, action: string) {
   await nextTick()
-  const btn = listEl.value?.querySelectorAll<HTMLButtonElement>(`[data-action="${action}"]`)[index]
-  ;(btn && !btn.disabled ? btn : listEl.value?.querySelectorAll<HTMLElement>('[data-row]')[index])?.focus()
+  // The same button again; at the top or bottom, where it is disabled, the
+  // other move button; failing that, the row.
+  const other = action === 'up' ? 'down' : action === 'down' ? 'up' : action
+  const pick = (a: string) => listEl.value?.querySelectorAll<HTMLButtonElement>(`[data-action="${a}"]`)[index]
+  const btn = [pick(action), pick(other)].find(b => b && !b.disabled)
+  ;(btn ?? listEl.value?.querySelectorAll<HTMLElement>('[data-row]')[index])?.focus()
 }
 
 function move(index: number, by: -1 | 1) {
