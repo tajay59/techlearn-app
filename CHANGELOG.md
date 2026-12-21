@@ -33,11 +33,13 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Nothing to run. Two things behave differently after this deploy:
   - nginx allows at most 20 open live-data and notification connections from one address at a time; the 21st is refused with 429 until one closes. Each open tutorial page with live data uses up to two. If many readers share one address (a classroom behind one router), watch nginx's log for `limiting connections` after the deploy.
   - mqtt-svc refuses brokers at private, loopback, link-local or Docker-network addresses. A broker saved earlier at such an address stops connecting, and its state becomes `refused_address` (shown as "Not a public address" on the MQTT admin page); give it a public address, or delete it.
+- Optional: to collect errors, create a Sentry project and set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`, `production` unless set) in the server's `.env`; for the browser, set the repository variable `SENTRY_DSN_BROWSER` before the release is built. Without them nothing is sent.
 
 ### Added
 
 - Off-site copies of the nightly backups (TRD AVL-2). A read-only SFTP account, `techlearn-pull`, can only copy the encrypted runs. `pull-backups.ps1` (a Windows PC, the newest 7) and `pull-backups.sh` (a NAS or any Linux machine: the newest of each of the last 7 days, 4 weeks and 6 months) copy the runs they will keep and check each file against the run's checksums. They remove old copies only when every copy checked out, and fail when the newest copy is too old.
 - Alerts through Healthchecks.io (TRD OPS-4). The backup reports its start and its result, with the reason when it fails. The pulls report theirs. A new hourly disk check reports a failure as soon as a disk is 80% full.
+- Error reports from every service and from the browser to Sentry (TRD OPS-2), off unless a DSN is set. Only errors are sent, not performance traces. The user, cookies, request bodies, query strings, local variables and all but a few harmless headers are left out; keys that look like secrets or personal data are blanked; e-mail addresses, `token=…`-style secrets and bearer tokens are masked in any text. A smoke test sends an error from each service to a fake Sentry and checks that nothing personal arrives.
 
 ### Changed
 
@@ -47,6 +49,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Tutorial fonts are served by TechLearn instead of Google Fonts: the 60 families authors can choose come from their @fontsource packages, Latin and Latin Extended (text in other scripts, such as Cyrillic or Greek, now shows in the fallback font), and a page still loads a family only when its tutorial uses it. `npm run tutorial-fonts` rewrites their stylesheets in `src/assets/tutorial-fonts/` after the list or the @fontsource packages change (a Dependabot update of them needs it too); their licences are in `tutorial-fonts-licences.txt`.
 - Material Symbols icons are served by TechLearn instead of Iconify's API (`vite-material-symbols.mts`): the icons the interface names are bundled with the app, and any other name, such as an icon an author types for a button, loads the small file of icons that share its first two letters.
 - The sign-in page shows its picture from TechLearn instead of Unsplash.
+- The browser loads the Sentry SDK only when the image was built with a DSN, so the main bundle no longer carries it.
 
 ### Fixed
 

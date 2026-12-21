@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, HTTPException, Request
@@ -7,7 +8,7 @@ from db.mongodb import get_db
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
-from config import settings
+from config import settings  # noqa: F401  (unused since Sentry moved to error_reporting.py; #50 reads it again)
 from utils.logging_config import configure_logging
 
 configure_logging()
@@ -29,21 +30,16 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("asset-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Dedicated pool for CPU-bound image/PDF processing.
     # max_workers=2 keeps the web process responsive under concurrent uploads.
     app.state.image_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="img")
-    if settings.sentry_dsn:
-        import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
-        from sentry_sdk.integrations.starlette import StarletteIntegration
-        sentry_sdk.init(
-            dsn=settings.sentry_dsn,
-            integrations=[StarletteIntegration(), FastApiIntegration()],
-            traces_sample_rate=0.1,
-        )
-        logger.info("sentry_initialized", dsn=settings.sentry_dsn[:20] + "…")
     await mongodb.connect()
     await redis.connect()
     await producer.start()

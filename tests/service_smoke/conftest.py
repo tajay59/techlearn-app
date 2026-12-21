@@ -23,5 +23,7 @@ _SMOKE_ENV = {
     # notif-svc validates this at import; its built-in default (*.local) is rejected
     # by current email-validator, so production must always set MAIL_FROM.
     "MAIL_FROM": "noreply@example.com",
+    # Error reports stay off while main is imported (test_error_reporting.py turns them on).
+    "SENTRY_DSN": "",
 }
 os.environ.update(_SMOKE_ENV)

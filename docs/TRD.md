@@ -65,7 +65,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Content | Shiki and highlight.js (code), KaTeX (maths), Mermaid (diagrams), pdf.js through vue-pdf-embed (PDFs), GSAP (text effects) | Shiki 4, highlight.js 11, KaTeX 0.19, Mermaid 11, pdf.js 5, GSAP 3 |
 | Forms | VeeValidate with Zod schemas | VeeValidate 4, Zod 4 |
 | Other | axios (HTTP), VueUse | axios 1, VueUse 15 |
-| Error reporting | Sentry SDK; off unless `VITE_SENTRY_DSN` is set | @sentry/vue 11 |
+| Error reporting | Sentry SDK, loaded only when the image was built with `VITE_SENTRY_DSN` (the release passes the repository variable `SENTRY_DSN_BROWSER`); personal data removed in `utils/errorReporting.ts` | @sentry/vue 11 |
 
 Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so the browser needs no MQTT library. Live charts are drawn by TechLearn's own components; there is no chart library.
 
@@ -80,7 +80,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Media | Celery (worker and beat) with FFmpeg (H.264, CRF 23, preset medium); Pillow (images resized to fit 1920 × 1920, served as WebP); python-magic (type checks by content, needs libmagic); boto3 for S3 or R2 | Unpinned |
 | Security | PyJWT (HS256); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
 | E-mail | fastapi-mail over SMTP | Unpinned |
-| Logging and errors | structlog; sentry-sdk in asset-svc only, off unless `SENTRY_DSN` is set | Unpinned |
+| Logging and errors | structlog; sentry-sdk in every service (`error_reporting.py`), off unless `SENTRY_DSN` is set | Unpinned |
 
 **Data, messaging and edge**
 
@@ -224,7 +224,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | ID | Requirement | Status |
 |---|---|---|
 | OPS-1 | An external service checks the home page, a published tutorial and `GET /api/v1/health` every minute, and alerts the owner after two failed checks in a row. Its record is the measure for AVL-1 | Planned |
-| OPS-2 | Errors from the browser and from every service go to one Sentry-compatible error tracker, with personal data removed before sending (PRD PLT-4) | Planned: only the frontend and asset-svc have the hook, both off |
+| OPS-2 | Errors from the browser and from every service go to one Sentry-compatible error tracker, with personal data removed before sending (PRD PLT-4) | Partial: built in #52 for the browser and all nine services, errors only, with personal data removed and a test that checks what each service sends; on once `SENTRY_DSN` and `SENTRY_DSN_BROWSER` are set |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
 | OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
 | OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
