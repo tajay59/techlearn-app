@@ -54,12 +54,21 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Dependabot no longer offers TypeScript 7: vue-tsc can't run on it yet, so the type check and the frontend build would fail. The frontend stays on TypeScript 5 until vue-tsc supports 7.
 - mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
   - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
   - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
   - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
 - HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 - For an admin or editor, a right password no longer signs in by itself: the session starts after the code. Wrong codes count towards the sign-in lockout like wrong passwords. A session of an admin or editor that began without a code ends at its next refresh. Turning two-step sign-in on or moving to another app signs the person out on their other devices. (P1-8)
+- The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
+- The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+- Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").
+
+### Fixed
+
+- Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
+- The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
 
 ## [0.8.0] - 2026-12-21
 
