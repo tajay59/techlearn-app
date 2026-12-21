@@ -7,6 +7,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check and the `get_current_user` dependency; `require_admin` |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
+| `techlearn_common.live_topics` | None | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |
 
 ## Using it in a service
 

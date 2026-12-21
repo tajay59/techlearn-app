@@ -45,7 +45,7 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
-181 test cases; 0 of them have an automated test.
+182 test cases; 0 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **Nothing is verified by a test yet.** No Playwright journey and no API test exists, so every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
@@ -296,8 +296,8 @@ PRD [section 6.10](PRD.md#610-live-data-mqtt).
 | LIVE-1 | Connect external brokers; passwords encrypted | Must | Live | TAD 10.4; ADR-0012; TRD SEC-5 | `/admin/mqtt`; `POST /mqtt/brokers`, `PUT /mqtt/brokers/{broker_id}`, `DELETE …`, `POST …/test` | Initial build; P1-12 (address check, #50); API-18 not yet placed | [TC-LIVE-01](testing/cases/live-data.md#tc-live-01-add-a-broker-and-test-the-connection), [TC-LIVE-02](testing/cases/live-data.md#tc-live-02-a-wrong-password-or-address), [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again), [TC-LIVE-04](testing/cases/live-data.md#tc-live-04-change-a-brokers-settings) | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | Place live-data blocks and pick broker and topic | Must | Live | TAD 10.4; Design Brief 8; APD F-8 | `mqtt_chart`, `mqtt_value`, `mqtt_gauge`, `sensor_feed`; `GET /mqtt/brokers` | P2-8 (FLOW-6); P1-13 (charts) | [TC-BLK-08](testing/cases/blocks.md#tc-blk-08-live-data-blocks), [TC-LIVE-05](testing/cases/live-data.md#tc-live-05-place-a-chart-value-gauge-and-sensor-feed), [TC-LIVE-06](testing/cases/live-data.md#tc-live-06-a-block-with-a-wrong-topic) | Failing: TC-LIVE-05 (FLOW-6) |
 | LIVE-3 | The latest value at once, then live within 2 seconds | Must | Live | TAD 10.4; ADR-0011, ADR-0012; TRD PERF-7 | `/ws/mqtt`; the cached latest values; `GET /mqtt/latest` | Initial build | [TC-LIVE-07](testing/cases/live-data.md#tc-live-07-the-latest-value-at-once-then-updates-within-2-seconds), [TC-LIVE-08](testing/cases/live-data.md#tc-live-08-live-data-after-the-connection-drops) | Not yet verified |
-| LIVE-4 | Live data for readers without an account | Should | Live | Security 7.5, SD-2 | `/ws/mqtt` without sign-in, for any topic | P1-11 (only topics in published tutorials) | [TC-LIVE-09](testing/cases/live-data.md#tc-live-09-signed-out-readers-see-live-data), [TC-LIVE-11](testing/cases/live-data.md#tc-live-11-signed-out-readers-get-only-the-topics-published-tutorials-use), [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account) | Not yet verified |
-| LIVE-5 | Active topics and the latest messages | Should | Live | TAD 10.4 | `/admin/mqtt`; `GET /mqtt/brokers/topics`, `…/payload-tail`, `…/bridges/state` | Initial build | [TC-LIVE-10](testing/cases/live-data.md#tc-live-10-see-active-topics-and-the-latest-messages) | Not yet verified |
+| LIVE-4 | Live data for readers without an account | Should | Live | Security 7.5, SD-2 | `/ws/mqtt` without sign-in, for the topics published tutorials use | P1-11 | [TC-LIVE-09](testing/cases/live-data.md#tc-live-09-signed-out-readers-see-live-data), [TC-LIVE-11](testing/cases/live-data.md#tc-live-11-signed-out-readers-get-only-the-topics-published-tutorials-use), [TC-LIVE-12](testing/cases/live-data.md#tc-live-12-mqtt-svc-subscribes-only-to-the-topics-in-use), [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account) | Not yet verified |
+| LIVE-5 | Active topics and the latest messages | Should | Live | TAD 10.4 | `/admin/mqtt`; `GET /mqtt/brokers/topics`, `…/payload-tail`, `…/bridges/state` | Initial build | [TC-LIVE-12](testing/cases/live-data.md#tc-live-12-mqtt-svc-subscribes-only-to-the-topics-in-use), [TC-LIVE-10](testing/cases/live-data.md#tc-live-10-see-active-topics-and-the-latest-messages) | Not yet verified |
 | LIVE-6 | The internal broker relays external topics | Could | Planned | ADR-0013; TAD TQ-2 | — | Roadmap 10 | — | No case |
 
 ### 5.11 Shop
@@ -407,7 +407,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | SEC-4 | Uploads checked by their content | Partial | Security 7.4 | asset-svc (content sniffing; 500 MB server setting) | P2-20 | API tests | — | No case |
 | SEC-5 | Broker passwords encrypted, never returned | Met | ADR-0012; Security 7.5 | mqtt-svc (`FERNET_KEY`) | Initial build | Code review | [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again) | Not yet verified |
 | SEC-6 | HTTPS everywhere | Met | Infrastructure 4.2, 7.2 | The shared server's edge nginx; certbot | Initial build; P1-18 (own nginx and Let's Encrypt) | The certificate renewal log | — | No case |
-| SEC-7 | Embedded content isolated | Not met | ADR-0010; Security 7.3 | `sandbox` on the embed and simulation frames | P1-11 | Playwright checks of the frame attributes (J-4) | — | No case |
+| SEC-7 | Embedded content isolated | Met | ADR-0010; Security 7.3 | `sandbox` on the embed and simulation frames; the policies of `embed-frame.html` and `embed-code.html` (`nginx.conf`) | P1-11 | Playwright checks of the frame attributes (J-4) | — | No case |
 | SEC-8 | Secrets only in `.env`; gitleaks | Partial | Security 7.8 | gitleaks in CI | P1-12 (TH-51) | gitleaks on every pull request | — | No case |
 | SEC-9 | Admins confirm sign-in with TOTP | Planned | Security SD-10 | — | P1-8 | API tests | — | No case |
 | SEC-10 | Password hashing within the memory limits | Partial | Security 7.1 | `utils/passwords.py` (2 at once); `docker-compose.shared-host.yml` (320 MB) | P1-9 | A load test of sign-in | — | No case |

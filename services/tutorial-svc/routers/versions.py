@@ -3,11 +3,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from bson import ObjectId
 from datetime import datetime, timezone
 from db.mongodb import get_db
-from db.redis import get_redis
+from db.redis import get_cache, get_redis
 from models.addresses import check_tree_addresses
 from utils.simulation_sites import check_tree_sites
 from models.block_props import check_tree_block_props
 from utils.access import can_edit, get_editable_tutorial, oid
+from utils import mqtt_access
 from utils.auth import get_current_user
 
 LOCK_PREFIX = "lock:tutorial:"
@@ -193,4 +194,5 @@ async def restore_version(
         {"_id": ObjectId(tutorial_id)},
         {"$set": {"updated_at": datetime.now(timezone.utc)}},
     )
+    await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
     return {"restored": True, "new_version_number": next_num, "version_id": str(result.inserted_id)}

@@ -9,6 +9,7 @@ from bson import ObjectId
 
 import websockets.mqtt_ws as ws
 from routers.tutorials import invalidate_published_cache
+from techlearn_common import live_topics
 from utils import mqtt_access
 from utils.mqtt_access import is_public, pair, tree_pairs
 
@@ -198,3 +199,43 @@ def test_a_ticket_works_once(socket_env):
     assert run(ws._may_read("b9", "any/topic", "a"))
     assert not run(ws._may_read("b9", "any/topic", "a"))
     assert not run(ws._may_read("b1", "lab/temp", "made-up"))  # a bad ticket is refused, not read as anonymous
+
+
+# --- what mqtt-svc is told (techlearn_common.live_topics) ---------------------------
+
+class TopicsCache:
+    def __init__(self):
+        self.rev, self.requested = 0, {}
+
+    async def incr(self, key):
+        assert key == live_topics.REV_KEY
+        self.rev += 1
+
+    async def zadd(self, key, members):
+        assert key == live_topics.REQUESTED_KEY
+        new = len(set(members) - set(self.requested))
+        self.requested.update(members)
+        return new
+
+
+def test_an_authors_topic_is_requested_and_a_readers_is_not(socket_env, monkeypatch):
+    cache = TopicsCache()
+    monkeypatch.setattr(ws, "get_cache", lambda: cache)
+    assert run(ws._may_read("b9", "typed/in/builder", "a"))
+    assert set(cache.requested) == {pair("b9", "typed/in/builder")}
+    assert not run(ws._may_read("b9", "anything", None))
+    assert not run(ws._may_read("b9", "anything", "s"))
+    assert set(cache.requested) == {pair("b9", "typed/in/builder")}
+
+
+def test_mqtt_svc_is_told_once_per_new_topic_and_never_of_wildcards():
+    cache = TopicsCache()
+    for topic in ("a", "a", "b", "#", "lab/+"):
+        run(mqtt_access.record_request(cache, "b1", topic))
+    assert set(cache.requested) == {pair("b1", "a"), pair("b1", "b")}
+    assert cache.rev == 2
+
+
+def test_telling_mqtt_svc_never_fails_the_request():
+    run(mqtt_access.topics_changed(None))
+    run(mqtt_access.record_request(None, "b1", "a"))

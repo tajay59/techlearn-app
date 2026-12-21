@@ -102,13 +102,23 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 **Expected:** Step 1: the first socket stays open and sends values; the second closes with `4003`, and the block shows the retry state without retrying by itself. Step 2: it closes with `4003` too. Step 3: the block shows values: the builder asks for a ticket first. A student is treated as signed out. `GET /api/v1/mqtt/latest` answers `401` when signed out and `403` to a student (Security SD-2).
 
+### TC-LIVE-12 mqtt-svc subscribes only to the topics in use
+
+*Proves* LIVE-4, LIVE-5 · *Run* auto, API tests · *As* author, admin · *Today* pass
+
+1. On a test broker, publish to a topic a published tutorial uses, one only a draft uses, and one no tutorial uses.
+2. In the builder, type a new topic into a live block without saving, wait 10 seconds and publish to it.
+3. Take the live blocks out of every tutorial that uses the broker, save and publish, and look at the MQTT admin page after the topics opened in the builder have expired (6 hours).
+
+**Expected:** Step 1: the admin page lists the first two topics, never the third. Step 2: the block shows the value. Step 3: the broker shows "No topics in use". A block whose topic is `#` never makes the third topic appear (Security SD-2).
+
 ## LIVE-5 Check that data is arriving
 
 ### TC-LIVE-10 See active topics and the latest messages
 
 *Proves* LIVE-5 · *Run* auto, J-14 · *As* admin · *Today* pass
 
-1. Publish to two topics on the test broker.
+1. Publish to two topics on the test broker that live blocks use.
 2. As an admin, open Admin › MQTT and the bridge's topic browser.
 
-**Expected:** Both topics are listed as active, each with its latest message and when it arrived; filtering by topic narrows the list. A bridge with nothing published says "No topics seen yet".
+**Expected:** Both topics are listed as active, each with its latest message and when it arrived; filtering by topic narrows the list. A bridge with nothing published says "No topics seen yet. Only topics that tutorials use are shown."
