@@ -8,11 +8,9 @@ password, which activates the account and signs them in.
 Both routes are POST, so the token never sits in a URL that a server logs, and
 Kong limits them to 10 a minute per IP.
 """
-import asyncio
 import hashlib
 from datetime import datetime, timezone
 
-import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
@@ -21,6 +19,7 @@ from db.mongodb import get_db
 from models.auth import TokenResponse
 from utils.jwt import create_access_token, create_refresh_token
 from utils.session_cookies import set_session_cookies
+from utils.passwords import hash_password
 
 router = APIRouter()
 
@@ -59,9 +58,7 @@ async def check_invite(body: InviteCheck, db=Depends(get_db)):
 @router.post("/accept", response_model=TokenResponse)
 async def accept_invite(body: InviteAccept, response: Response, db=Depends(get_db)):
     user = await _find_invite(db, body.token)
-    hashed = await asyncio.get_running_loop().run_in_executor(
-        None, lambda: bcrypt.hashpw(body.password.encode(), bcrypt.gensalt(rounds=12)).decode()
-    )
+    hashed = await hash_password(body.password)
     now = datetime.now(timezone.utc)
     update: dict = {
         "$set": {

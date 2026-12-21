@@ -130,6 +130,7 @@ services:
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis:6379
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
     depends_on:
@@ -158,6 +159,7 @@ services:
       SERVICE_PORT: "8002"
       MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
     depends_on:
       mongodb:

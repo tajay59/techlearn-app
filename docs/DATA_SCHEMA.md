@@ -186,7 +186,7 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `_id` | ObjectId | ✓ | |
 | `username` | string | ✓ | Unique. At sign-up: 2–50 characters, letters, digits, `_` and `-`. No rule for accounts an admin creates. Invitations use the part of the e-mail address before `@`, with a random suffix (`-1a2b`) if that is taken |
 | `email` | string | ✓ | Unique. Validated as an address; stored with the case it was typed in (DATA-13) |
-| `hashed_password` | string | ✓ | bcrypt, cost 12 (`$2b$12$…`). An empty string until an invited person accepts the invitation; sign-in treats an empty hash as a wrong password. Planned: Argon2id (`$argon2id$v=19$m=65536,t=3,p=4$…`), replacing each bcrypt hash at the user's next sign-in (TRD SEC-2), so both formats exist for a while |
+| `hashed_password` | string | ✓ | Argon2id (`$argon2id$v=19$m=65536,t=3,p=4$…`, TRD SEC-2). Older accounts have bcrypt, cost 12 (`$2b$12$…`), until their owner next signs in, when it is replaced; both formats are read. An empty string until an invited person accepts the invitation; sign-in treats an empty hash as a wrong password |
 | `full_name` | string | ✓ | The display name, used for bylines and lock holders. Sign-up copies the username into it |
 | `role` | enum | ✓ | `admin`, `author`, `editor`, `viewer`, `student`. Sign-up and the API's default give `student`. Planned (PRD ACC-9): `student` is removed, existing students become `viewer`, and sign-up gives `viewer` |
 | `is_active` | bool | ✓ | When `false`, the person can't sign in, refresh a session or reset a password. Invited accounts start `false` and become `true` when the invitation is accepted |
