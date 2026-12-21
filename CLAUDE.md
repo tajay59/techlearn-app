@@ -29,13 +29,17 @@ cd frontend && npm ci && npm run dev         # http://localhost:5173
 pipx run ruff==0.17.7 check .                                   # Python lint
 
 cd services/auth-svc                                            # per service, from its own folder:
-uv sync --frozen                                                # installs uv.lock, plus pytest
+uv sync --frozen                                                # installs uv.lock, plus the test tools
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
+docker compose -f tests/compose.test.yml up -d --wait           # MongoDB and Redis for the API tests (from the root)
+export TEST_MONGO_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6380/0
+cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
+
 cd libs/techlearn-common && uv run --all-extras pytest -q       # the shared package (ADR-0028)
 
-cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
+cd frontend && npm run type-check && npm run test:coverage && npx vite build   # all three block
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
 
@@ -44,7 +48,10 @@ PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py t
 ```
 
 - The service smoke test (`tests/service_smoke/`) imports `main.app` and checks that the OpenAPI schema builds, that `GET /api/v1/health` exists and that no route is duplicated. It needs no MongoDB, Redis or Kafka; `conftest.py` sets throwaway env vars. It must be run from inside `services/<name>/` so that `import main` resolves to that service. asset-svc also needs the system library `libmagic`.
-- Unit tests live in `services/<name>/tests/` (tutorial-svc, search-svc and shop-svc have them); CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. The frontend has no unit tests and no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) is the only frontend gate.
+- A service's own tests live in `services/<name>/tests/`; CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. API tests go in `tests/api/` and use the shared fixtures of `techlearn_common.testing` (`api`, `db`, `kafka_events`, `tokens`): a real MongoDB and Redis, a fake Kafka (Test Strategy 4.1). They skip unless `TEST_MONGO_URI` and `TEST_REDIS_URL` are set; never set those to a database worth keeping.
+- CI fails when the coverage of a service's critical files falls below its floor in `tests/coverage-critical.toml` (`scripts/ci/coverage_gate.py`; the frontend's are in `vitest.config.mts`). Raise floors, never lower them.
+- CI checks that `docs/api/` matches the code. After changing a route, run `scripts/api/build-all.sh` and commit the result.
+- Frontend unit tests are `*.spec.ts` beside the code (Vitest). There is no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) covers spec files too. After changing the builder's palette, run `npm run test -- -u BuilderPalette` and commit `tests/contracts/palette-page-tree.json`, which tutorial-svc's tests validate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
 - `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
 - Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.

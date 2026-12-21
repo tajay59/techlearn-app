@@ -2,9 +2,12 @@
 type the builder's palette can create is accepted on save. Five weren't, so
 authors who used them lost their work to a 422.
 
-Test Strategy 4.3 plans this as a Vitest test that writes the palette's page
-tree to tests/contracts/; until the frontend has Vitest (roadmap P1-20), this
-reads the block types from the builder's Vue files directly."""
+Two checks. The frontend's test (BuilderPalette.spec.ts) adds one block of every
+palette type with its default props and commits the page tree as
+tests/contracts/palette-page-tree.json; this validates that file as a save does.
+The blocks an accordion or tabs block can hold are read from the builder's Vue
+files directly."""
+import json
 import re
 from pathlib import Path
 
@@ -41,6 +44,14 @@ def builder_types() -> list[str]:
     return sorted(set(found))
 
 
+def palette_page_tree() -> Path | None:
+    """The committed page tree, or None when only the service is present."""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "tests/contracts/palette-page-tree.json").is_file():
+            return parent / "tests/contracts/palette-page-tree.json"
+    return None
+
+
 TYPES = builder_types()
 needs_frontend = pytest.mark.skipif(not TYPES, reason="the frontend isn't in this checkout")
 
@@ -60,6 +71,17 @@ def test_every_builder_type_is_known():
 def test_a_page_with_each_builder_type_saves(block_type):
     block = {"id": "b1", "type": block_type, "grid": {"x": 0, "y": 0, "w": 6, "h": 2}, "display_order": 0, "props": {}}
     PageTreeIn.model_validate({"schema_version": "1.0", "layout": [block]})
+
+
+@needs_frontend
+def test_the_palettes_page_tree_saves():
+    """Every palette type with its real default props (Test Strategy 4.3)."""
+    path = palette_page_tree()
+    assert path, "tests/contracts/palette-page-tree.json is missing: run `npm run test -- -u` in frontend/"
+    tree = json.loads(path.read_text(encoding="utf-8"))
+    saved = PageTreeIn.model_validate(tree)
+    in_palette = TYPE_ENTRY.findall((frontend_root() / SOURCES[0]).read_text(encoding="utf-8"))
+    assert sorted(b.type for b in saved.layout) == sorted(in_palette)
 
 
 @pytest.mark.parametrize("block_type", ["carousel", "flashcard_deck", "image_hotspot", "comparison_table", "annotated_code"])

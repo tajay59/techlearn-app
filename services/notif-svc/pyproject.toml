@@ -16,7 +16,9 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest"]
+# Tests (Test Strategy section 4.1): pytest, async tests and fixtures, the
+# httpx client the API tests call the app with, and coverage (TD-2).
+dev = ["pytest", "pytest-asyncio", "pytest-cov", "httpx"]
 
 [tool.uv]
 # An application, not a library: install the dependencies only.
@@ -26,3 +28,10 @@ package = false
 # Shared code (ADR-0028). The images install it from a copy of the
 # repository layout under /build (see the Dockerfile).
 techlearn-common = { path = "../../libs/techlearn-common", editable = true }
+
+[tool.coverage.run]
+# Read by pytest-cov (`--cov`) from this folder; CI's gate is
+# scripts/ci/coverage_gate.py with tests/coverage-critical.toml.
+branch = true
+source = ["."]
+omit = ["tests/*", ".venv/*"]
