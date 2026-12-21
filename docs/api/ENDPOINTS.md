@@ -15,7 +15,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts lock the account for 15 minutes (429, with Retry-After) |
+| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts from one IP lock the account for 15 minutes from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the owner is e-mailed and the account isn't locked |
 | POST | `/api/v1/auth/refresh` | Get a new access token | signed-in (+ rule) | — |
 | POST | `/api/v1/auth/logout` | Sign out | anyone | — |
 | GET | `/api/v1/auth/me` | The signed-in user (auth-svc copy) | signed-in | — |

@@ -8,7 +8,7 @@ Sends account e-mails (sign-up codes, new accounts, invitations) over SMTP with 
 | **Routes** | None through Kong; only `GET /api/v1/health` inside the network |
 | **Owns** | [`email_logs`](../../docs/DATA_SCHEMA.md#516-email_logs): the type, recipient and outcome of each send, never its content |
 | **Redis** | None |
-| **Kafka** | Consumes `email.otp`, `email.user_created`, `email.user_invited` |
+| **Kafka** | Consumes `email.otp`, `email.account_notice`, `email.user_created`, `email.user_invited` |
 | **Documents** | TAD · [OpenAPI](../../docs/api/notif-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

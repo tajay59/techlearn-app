@@ -434,6 +434,27 @@ channels:
             - delete
           retention.ms: 3600000
         bindingVersion: 0.5.0
+  emailAccountNotice:
+    address: email.account_notice
+    title: email.account_notice
+    description: |
+      A note to an account's owner that they didn't ask for: a sign-up with their
+      address, or many failed sign-ins in a day. Kept for 1 day.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      emailAccountNotice:
+        $ref: '#/components/messages/EmailAccountNotice'
+    bindings:
+      kafka:
+        topic: email.account_notice
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 86400000
+        bindingVersion: 0.5.0
   emailUserCreated:
     address: email.user_created
     title: email.user_created
@@ -901,6 +922,21 @@ operations:
     x-source:
       - services/auth-svc/routers/register.py:pre_register
       - services/auth-svc/routers/password_reset.py:forgot_password
+  sendEmailAccountNotice:
+    action: send
+    channel:
+      $ref: '#/channels/emailAccountNotice'
+    title: auth-svc sends email.account_notice
+    description: |
+      `account_exists` when someone signs up with a registered address (at most
+      once in 15 minutes per address; the sign-up answer is the same as for a new
+      address). `failed_sign_ins` when an account reaches 100 failed sign-ins in
+      a day, from any addresses (once a day; the account isn't locked for it).
+    tags:
+      - name: kafka
+    x-source:
+      - services/auth-svc/utils/account_notices.py:notify_existing_account
+      - services/auth-svc/utils/account_notices.py:record_daily_failure
   sendEmailUserCreated:
     action: send
     channel:
@@ -1143,6 +1179,28 @@ operations:
         bindingVersion: 0.5.0
     x-consumer-group: notif-svc
     x-source: services/notif-svc/handlers.py:handle_otp
+  notifReceivesEmailAccountNotice:
+    action: receive
+    channel:
+      $ref: '#/channels/emailAccountNotice'
+    title: notif-svc e-mails the note
+    description: |
+      `account_exists`: says the address already has an account, with links to
+      sign in and to reset the password. `failed_sign_ins`: says there were many
+      failed sign-ins, with a link to change the password. Logged in `email_logs`
+      like the other e-mails. An unknown `kind` fails, so the event is retried and
+      then kept in `event_dead_letters`.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/handlers.py:handle_account_notice
   notifReceivesEmailUserCreated:
     action: receive
     channel:
@@ -1718,6 +1776,37 @@ components:
           payload:
             email: learner@example.com
             otp: '55120398'
+    EmailAccountNotice:
+      name: email.account_notice
+      title: Note to an account's owner
+      payload:
+        type: object
+        required:
+          - email
+          - kind
+        properties:
+          email:
+            type: string
+            format: email
+          kind:
+            type: string
+            enum:
+              - account_exists
+              - failed_sign_ins
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: signUpWithRegisteredAddress
+          payload:
+            email: learner@example.com
+            kind: account_exists
+        - name: failedSignIns
+          payload:
+            email: learner@example.com
+            kind: failed_sign_ins
     EmailUserCreated:
       name: email.user_created
       title: Welcome e-mail

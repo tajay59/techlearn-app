@@ -17,6 +17,12 @@ Each entry says what changed for a client, and what a client must do about it.
 ### Changed
 
 - `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` when a simulation block's address isn't on one of those sites or a subdomain of one.
+- `POST /api/v1/auth/register/pre` needs `age_confirmed: true`, and answers `422` without it. It answers `409` only for a taken username, with `detail` "Username already taken". An e-mail address that already has an account gets the same `202` as a new one, and no code is sent to it.
+- `POST /api/v1/auth/login`: the lockout after 10 failures applies to the client address they came from, not to the account everywhere.
+
+### Added
+
+- Topic `email.account_notice` (auth-svc to notif-svc, kept 1 day): `{email, kind}`, where `kind` is `account_exists` or `failed_sign_ins`.
 
 ### 1.0.0 (planned)
 
