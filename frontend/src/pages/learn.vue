@@ -62,7 +62,7 @@
     </section>
 
     <!-- ══ THE LIST ═════════════════════════════════════════════════════════════ -->
-    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-6 md:pt-8 pb-14" aria-labelledby="results">
+    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-6 md:pt-8 pb-14">
 
       <!-- One tutorial an admin chose for the home page's banner -->
       <RouterLink v-if="pick && status === 'ready' && !shown.category && shown.page === 1"
@@ -79,7 +79,7 @@
             class="results-heading display text-[22px] font-semibold leading-snug text-b-ink min-w-0 [overflow-wrap:anywhere]">
           {{ heading }}
         </h2>
-        <p v-if="status === 'ready' && shown.total" class="text-[13px] text-b-muted">
+        <p v-if="status === 'ready' && shown.total" class="text-[13px] text-b-muted" aria-hidden="true">
           Newest first <span class="font-mono text-[11px] ml-2">{{ rangeLabel }}</span>
         </p>
       </div>
@@ -255,7 +255,7 @@ const rangeLabel = computed(() => {
 const announcement = computed(() => {
   if (status.value === 'loading') return 'Loading tutorials'
   if (status.value === 'failed') return ''
-  return shown.value.total ? `${heading.value}: ${rangeLabel.value}` : `${heading.value}: no tutorials`
+  return shown.value.total ? `${heading.value}: ${rangeLabel.value}, newest first` : `${heading.value}: no tutorials`
 })
 
 // ── Tracks ─────────────────────────────────────────────────────────────────────
