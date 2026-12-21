@@ -100,10 +100,11 @@ servers:
   kafka:
     host: kafka:9092
     protocol: kafka
-    protocolVersion: '3.6'
+    protocolVersion: '3.9'
     description: |
-      Confluent Platform 7.6 (Kafka 3.6) with ZooKeeper, one broker, plain text on
-      the internal Docker network. Not reachable from outside.
+      Confluent Platform 7.9 (Kafka 3.9) in KRaft mode: one node, broker and
+      controller, without ZooKeeper (ADR-0023). Plain text on the internal Docker
+      network. Not reachable from outside.
     tags:
       - name: kafka
   redisCache:

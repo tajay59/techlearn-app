@@ -32,6 +32,5 @@ services:
   mongodb: *four-cpus
   redis: *four-cpus
   redis-cache: *four-cpus
-  zookeeper: *four-cpus
   kafka: *four-cpus
   mosquitto: *four-cpus

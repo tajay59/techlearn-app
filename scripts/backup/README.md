@@ -70,14 +70,19 @@ After a MongoDB restore, run the per-service user script again
 services: `docker compose restart`.
 
 To check a backup without touching production, restore it into a throwaway
-`mongo:7` container on your own machine and count what came back:
+container of the MongoDB version production runs, on your own machine, and
+compare what came back with production's own counts:
 
 ```sh
-docker run -d --rm --name restore-test mongo:7 && sleep 5
+IMG=$(ssh kw-server "docker inspect -f '{{.Config.Image}}' techlearn-mongodb")
+docker run -d --rm --name restore-test "$IMG" && sleep 5
 ssh kw-server "cat $B/mongo.archive.gz.age" | age --decrypt -i "$KEY" \
   | docker exec -i restore-test mongorestore --archive --gzip 2>&1 | tail -1
 docker exec restore-test mongosh --quiet techlearn \
   --eval 'db.getCollectionNames().sort().forEach(c => print(c, db[c].countDocuments()))'
+ssh kw-server 'docker exec techlearn-mongodb sh -c '\''exec mongosh --quiet techlearn \
+    -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin \
+    --eval "db.getCollectionNames().sort().forEach(c => print(c, db[c].countDocuments()))"'\'''
 docker stop restore-test
 ```
 
