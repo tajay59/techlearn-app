@@ -41,13 +41,13 @@ async function render() {
     mermaid.initialize({
       startOnLoad: false,
       theme: props.theme || 'neutral',
-      // Authors write the source: labels are text, never HTML, and no click
-      // handlers (Security model TH-14, SC-3).
+      // Authors write the source: no click handlers (Security model TH-14,
+      // SC-3). Labels are always SVG text: mermaid 13 has no HTML labels, so
+      // the htmlLabels option is gone.
       securityLevel: 'strict',
-      htmlLabels: false,
       // The source can't change these in a directive or front matter. The keys
-      // apply at any depth, so this covers flowchart.htmlLabels too.
-      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'themeCSS'],
+      // apply at any depth.
+      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS'],
       suppressErrorRendering: true,
     })
     const id = `mermaid-${props.blockId.replace(/[^a-z0-9]/gi, '')}-${mine}`
