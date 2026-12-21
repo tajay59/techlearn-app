@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { watch, onUnmounted } from 'vue'
+// Not mounted: SiteNav is the site header. Kept for its notification menu,
+// which has no other home yet.
+import { ref, watch, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import { Icon } from '@iconify/vue'
@@ -22,6 +25,18 @@ watch(
 )
 
 onUnmounted(() => notifs.disconnect())
+
+const router = useRouter()
+const showDropdown = ref(false)
+const toggleDropdown = () => { showDropdown.value = !showDropdown.value }
+const closeDropdown = () => { showDropdown.value = false }
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+async function handleLogout() {
+  await auth.logout()
+  router.push('/login')
+}
 </script>
 
 <template>
@@ -79,14 +94,16 @@ onUnmounted(() => notifs.disconnect())
                     :class="{ 'notif-unread': !n.read }"
                     @click="notifs.markRead(n.id)"
                   >
-                    <AppIcon icon="{{
-                        n.event === 'submitted'  ? 'pending'       :
-                        n.event === 'approved'   ? 'verified'      :
-                        n.event === 'published'  ? 'public'        :
-                        n.event === 'unpublished'? 'unpublished'   :
+                    <AppIcon
+                      :icon="
+                        n.event === 'submitted'   ? 'pending'     :
+                        n.event === 'approved'    ? 'verified'    :
+                        n.event === 'published'   ? 'public'      :
+                        n.event === 'unpublished' ? 'unpublished' :
                         'notifications'
-                      }}" class="notif-event-icon" :class="{
-                        ' />
+                      "
+                      class="notif-event-icon"
+                    />
                     <div class="notif-body">
                       <p class="notif-msg">{{ n.message }}</p>
                       <p class="notif-time">{{ fmtDate(n.created_at) }}</p>

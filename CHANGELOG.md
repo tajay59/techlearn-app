@@ -55,6 +55,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
+- The unused `AppHeader` component, whose notification menu had a broken icon tag and missing functions since the start, type-checks again; vue-tsc 3.4.3 refused it.
 - The example tutorials' diagrams draw (the seed wrote their source under a name the viewer doesn't read, and one had a label Mermaid can't parse), and the ESP32 serial monitor shows its baud rate.
 - The example tutorials from `seed_tutorials.py` show their paragraphs, tables, quizzes, tabs, diagrams, timelines and flashcards; they were written with settings the viewer doesn't read. Their pictures don't exist, so those blocks are left out, as are the live-data and simulation blocks, which need a broker or a simulation address.
 - Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
