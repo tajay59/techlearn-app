@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn Auth Service API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
     reset; accepting an invitation. Every route is under `/api/v1/auth`.
@@ -16,7 +16,7 @@ info:
     a visitor with no session. Sign-out deletes both; a failed refresh deletes
     neither.
 
-    **Contract version** 0.3.0 describes the code as released in 0.4.0. Conventions,
+    **Contract version** 0.4.0 describes the code as released in 0.5.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
