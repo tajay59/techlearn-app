@@ -86,7 +86,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 
 | Level | Tool (licence) | What it covers | Files | Runs | Blocks |
 |---|---|---|---|---|---|
-| Static | ruff (MIT), vue-tsc (MIT), gitleaks (MIT); osv-scanner and Trivy (Apache 2.0, Security SC-9) | Code errors, types, secrets, vulnerable dependencies and images | Config files | Every pull request; Trivy on release images | Yes (scanners: Critical or High with a fix) |
+| Static | ruff (MIT), vue-tsc (MIT), gitleaks (MIT); osv-scanner and Trivy (Apache 2.0, Security SC-9) | Code errors, types, secrets, vulnerable dependencies and images | Config files | Every pull request; Trivy also on release images | Yes (scanners: Critical or High with a fix) |
 | Backend unit | pytest (MIT), pytest-asyncio (Apache 2.0), coverage.py (Apache 2.0) | Pure rules: transitions, validators, extraction, slug and token helpers | `services/<name>/tests/unit/` | Every pull request | Yes |
 | API | pytest, httpx (BSD-3), real MongoDB and Redis, fake Kafka (TD-1) | Each route: status codes, roles, database effects, events published | `services/<name>/tests/api/` | Every pull request | Yes |
 | Shared auth tests | pytest | The token checks copied into every service behave the same everywhere | `tests/service_auth/`, run from each service's folder like the smoke test | Every pull request | Yes |
