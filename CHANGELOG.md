@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Fixed
+
+- Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
+
 ## [0.4.0] - 2026-12-21
 
 Images `0.4.0` · [app#6] to [app#18] · API and events: contract 0.3.0

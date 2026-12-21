@@ -32,8 +32,8 @@ FILE_PROPS: dict[str, tuple[str, ...]] = {
 VIDEO_PROPS: dict[str, str] = {"video": "embed_url"}
 
 # Block type -> props holding a page to frame, sandboxed, from another origin.
-# The builder's panel writes `src` and the viewer frames `embed_src`; both
-# are checked until the two agree.
+# The builder's panel writes `src`, which the viewer frames. It falls back to
+# `embed_src`, an older name a stored block may have, so both are checked.
 FRAME_PROPS: dict[str, tuple[str, ...]] = {
     t: ("src", "embed_src")
     for t in ("sim_electronics", "sim_physics", "sim_embedded", "sim_signal", "sim_weather", "sim_control")
