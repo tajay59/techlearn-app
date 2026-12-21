@@ -151,6 +151,8 @@ These e-mails really go out, so use only addresses you control. Without an SMTP 
 | 27017 | MongoDB | For tools such as MongoDB Compass; sign in with the root user from `.env` |
 | 6379 | Redis (the durable instance) | |
 
+These ports listen on `127.0.0.1`, so only your own computer reaches them. To open the site to a phone on the same network, set `DEV_BIND=0.0.0.0` in `.env` and run `docker compose up -d` again; MongoDB and Redis are then open to the network too, so do it only on a network you trust.
+
 The services themselves (8001 to 8010), the cache Redis, Kafka, ZooKeeper and Mosquitto have no ports on your machine; they are reached inside the Docker network.
 
 ## Everyday commands
