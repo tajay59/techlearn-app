@@ -118,7 +118,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | MongoDB 7, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, the refresh-token blocklist, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
-| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
@@ -196,6 +196,7 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `activated_at` | date | ○ | When the invitation was accepted |
 | `created_at` | date | ✓ | |
 | `last_login` | date or null | ✓ | Set after each successful sign-in |
+| `age_confirmed_at` | date | | When the person confirmed at sign-up that they are 16 or older (Security SD-12). No date of birth is stored. Missing for accounts made before this field and for invited accounts |
 | `updated_at` | date | ○ | Written only by password reset and the seed script |
 | `editor_prefs` | object | ○ | The builder's panel state, written by the user: `collapsed_sections` (`"<block type>.<section>": bool`), `pinned_fields` (`"<block type>": [field paths]`), `extra` (free-form) |
 | `preferences` | object | ○ | `{}`, written only by `scripts/seed-admin.py`; unused (DATA-16) |
@@ -587,7 +588,7 @@ One document per attempt to send an e-mail. Since `07cb12e` it no longer stores 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `topic` | string | ✓ | `email.otp`, `email.user_created`, `email.user_invited` |
+| `topic` | string | ✓ | `email.otp`, `email.account_notice`, `email.user_created`, `email.user_invited` |
 | `to` | string | ✓ | The recipient |
 | `status` | enum | ✓ | `pending`, `sent`, `error` |
 | `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_created`, `user_invited` |
@@ -1255,7 +1256,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | `analytics_events` | 2 years | TTL index on `timestamp` (already exists) |
 | Assets in the trash | 7 days | Nightly purge (section 8.4) |
 | A deleted account's minimal record | For ever | Section 13.3 |
-| Kafka topics | `email.otp` 1 hour; `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
+| Kafka topics | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
 | Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |

@@ -16,12 +16,13 @@ import handlers
 
 logger = logging.getLogger(__name__)
 
-TOPICS = ["email.otp", "email.user_created", "email.user_invited"]
+TOPICS = ["email.otp", "email.user_created", "email.user_invited", "email.account_notice"]
 
 _HANDLER_MAP = {
     "email.otp":          handlers.handle_otp,
     "email.user_created": handlers.handle_user_created,
     "email.user_invited": handlers.handle_user_invited,
+    "email.account_notice": handlers.handle_account_notice,
 }
 
 _task: asyncio.Task | None = None

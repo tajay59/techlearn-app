@@ -9,6 +9,20 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Sign-up needs the new "I am 16 or older" tick, and the API refuses a sign-up without `age_confirmed: true`, so deploy the frontend and auth-svc together (they are in the same release). notif-svc must be updated too, or the new account e-mails wait in Kafka for up to a day. Lockouts in force at the upgrade end with it.
+
+### Added
+
+- Sign-up asks the person to confirm they are 16 or older. Younger learners join by invitation, which doesn't ask. The account records when it was confirmed, not a date of birth.
+- An e-mail to an account's owner when someone signs up with their address ("You already have a TechLearn account", with links to sign in and reset the password; at most one in 15 minutes), and when the account has 100 failed sign-ins in a day ("Many failed sign-ins", with a link to change the password; once a day).
+
+### Changed
+
+- Sign-up answers the same for an address that already has an account as for a new one: the next step asks for the code, and the owner gets the e-mail above instead of a code. A taken username is still reported, as "That username is taken."
+- Ten wrong passwords lock an account for 15 minutes only from the address they came from; the owner can still sign in from anywhere else. Failures from many addresses don't lock it; at 100 in a day the owner is e-mailed.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

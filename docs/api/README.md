@@ -360,6 +360,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 | `user.updated` | user-svc | Nobody | 7 days |
 | `user.deleted` | user-svc | tutorial-svc (archives the person's tutorials) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
+| `email.account_notice` | auth-svc | notif-svc | 1 day |
 | `email.user_created` | user-svc | notif-svc | 1 day |
 | `email.user_invited` | user-svc | notif-svc | 1 day |
 | `settings.theme_updated` | settings-svc | Nobody | 7 days |

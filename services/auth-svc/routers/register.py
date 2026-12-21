@@ -12,6 +12,7 @@ from utils.session_cookies import set_session_cookies
 from kafka.producer import publish
 from utils.jwt import create_access_token, create_refresh_token
 from fastapi import Response
+from utils.account_notices import notify_existing_account
 
 log = structlog.get_logger()
 
@@ -39,6 +40,9 @@ class PreRegisterRequest(BaseModel):
     username: str = Field(min_length=2, max_length=50, pattern=r"^[a-zA-Z0-9_\-]+$")
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)
+    # The person says they are 16 or older (Security model SD-12); no date of
+    # birth is asked or stored. Younger learners join by invitation.
+    age_confirmed: bool = False
 
 
 class VerifyRegisterRequest(BaseModel):
@@ -52,19 +56,25 @@ def _gen_otp() -> str:
 
 @router.post("/pre", status_code=status.HTTP_202_ACCEPTED)
 async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depends(get_redis), ):
-    """Validate uniqueness, store pending registration, send OTP."""
+    """Validate, store the pending registration, send the code.
+
+    The answer doesn't say whether the address already has an account (Security
+    model SD-11): for one that does, nothing is stored, the owner is e-mailed a
+    note instead of a code, and the answer is the same. A taken username is
+    still reported.
+    """
+    if not body.age_confirmed:
+        raise HTTPException(
+            status_code=422,
+            detail="You must be 16 or older to create an account",
+        )
     platform = await db.platform_settings.find_one({}, {"open_registration": 1})
     if platform and platform.get("open_registration") is False:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Registration is currently closed")
 
-    existing = await db.users.find_one(
-        {"$or": [{"email": body.email}, {"username": body.username}]}
-    )
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email or username already taken",
-        )
+    if await db.users.find_one({"username": body.username}, {"_id": 1}):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
+    registered = await db.users.find_one({"email": body.email}, {"_id": 1}) is not None
 
     # Check for an already-pending registration — return remaining TTL so
     # the frontend can display the correct countdown on re-send.
@@ -94,6 +104,11 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
         "email":           body.email,
         "hashed_password": hashed,
     })
+
+    # Hashed like a new address above, so both take as long.
+    if registered:
+        await notify_existing_account(body.email, redis)
+        return {"detail": "emailSent", "ttl": REG_EXPIRE_SEC}
     await redis.setex(pending_key, REG_EXPIRE_SEC, pending)
 
     otp = _gen_otp()
@@ -146,6 +161,8 @@ async def verify_register( body: VerifyRegisterRequest, response: Response, db=D
         "is_active":       True,
         "created_at":      datetime.now(timezone.utc),
         "last_login":      None,
+        # Confirmed at sign-up, which refuses anyone who doesn't (SD-12).
+        "age_confirmed_at": datetime.now(timezone.utc),
     }
     result = await db.users.insert_one(doc)
     user_id = str(result.inserted_id)

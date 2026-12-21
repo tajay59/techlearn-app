@@ -21,8 +21,10 @@ operations:
     roles: [anyone]
     errors: [401]
     app_rate_limit: >-
-      5 attempts a minute per client IP; 10 failed attempts lock the account for
-      15 minutes (429, with Retry-After)
+      5 attempts a minute per client IP; 10 failed attempts from one IP lock the
+      account for 15 minutes from that IP only (429, with Retry-After); at 100
+      failed attempts in a day, from any IPs, the owner is e-mailed and the account
+      isn't locked
     responses:
       "200":
         description: Signed in. The `refresh_token` cookie is set.
@@ -112,11 +114,13 @@ operations:
   POST /api/v1/auth/register/pre:
     summary: Start signing up
     description: |
-      Checks that open registration is on and that the e-mail and username are
-      free, keeps the details for 5 minutes and publishes `email.otp` with an
-      8-digit code. Calling it again within the 5 minutes sends a new code.
-      The 409 tells the caller that an address is registered; Kong's limit of 5 a
-      minute slows that down.
+      Needs `age_confirmed: true` (16 or older; 422 otherwise). Checks that open
+      registration is on and that the username is free (409), keeps the details
+      for 5 minutes and publishes `email.otp` with an 8-digit code. Calling it
+      again within the 5 minutes sends a new code. For an e-mail address that
+      already has an account the answer is the same 202, nothing is kept, and the
+      owner is sent a note instead of a code (`email.account_notice`, at most once
+      in 15 minutes).
     roles: [anyone]
     errors: [403, 409]
     responses:
