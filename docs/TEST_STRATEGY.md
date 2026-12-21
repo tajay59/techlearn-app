@@ -197,7 +197,7 @@ The Playwright suite covers every live or partial PRD journey (TRD TST-1). The j
 | J-9 | Undo and redo; unsaved work comes back after the tab crashes | BLD-6, 7 | Author | | 2 |
 | J-10 | Block styles and a tutorial theme; the contrast warning | BLD-4, 5, 11 | Author | | 2 |
 | J-11 | Uploads: an image is optimised; a short video is processed and its notification arrives; the admin's size limit; a PDF; a YouTube embed; the library's tags, usage, trash and restore | MED-1 to 6; NTF-6 | Author, admin | | 2 |
-| J-12 | Learning: progress on two devices, the profile list, quizzes, polls, flashcards and procedures; "Log in to participate" | LRN-2 to 7 | Student, anonymous | Yes | 2 |
+| J-12 | Learning: progress on two devices, the profile list, quizzes, polls, flashcards and procedures; what a signed-out reader can do | LRN-2 to 7 | Student, anonymous | Yes | 2 |
 | J-13 | Search with filters | READ-4 | Anonymous | Yes | 2 |
 | J-14 | Live data: an admin adds the test broker; an author places a chart and a value; a reader sees the latest value, then an update within 2 s | LIVE-1 to 5 | Admin, author, anonymous | Yes | 2 |
 | J-15 | Administration: people and roles, invitations, self sign-up on and off, theme, site name and banners, tracks, the workflow record, usage figures | ADM-1 to 4, 6; ACC-2, 8; PUB-7 | Admin | | 3 |

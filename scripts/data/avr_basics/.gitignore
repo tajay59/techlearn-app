@@ -1,0 +1,3 @@
+# Build output and this machine's local draft ids
+*.elf
+state-localhost.json

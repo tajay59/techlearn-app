@@ -89,7 +89,7 @@ const shellStyle = computed(() => {
         :style="{ height: carouselHeight || '400px' }"
       >
         <AppIcon icon="slideshow" class="text-5xl text-gray-300" />
-        <span class="text-xs text-gray-400">No slides added</span>
+        <span class="text-xs text-gray-600">No slides added</span>
       </div>
 
       <VCarousel

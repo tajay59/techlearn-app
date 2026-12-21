@@ -98,14 +98,14 @@ const shellStyle = computed(() => {
         <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50">
           <AppIcon icon="poll" class="text-[18px] text-gray-400" />
           <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Poll</span>
-          <span v-if="multiple" class="ml-auto text-[10px] text-gray-400">Multiple choice</span>
+          <span v-if="multiple" class="ml-auto text-[11px] text-gray-600">Multiple choice</span>
         </div>
 
         <!-- Body -->
         <div class="px-5 py-4 space-y-4">
 
           <!-- Empty state -->
-          <div v-if="!question && !opts.length" class="text-center py-6 text-gray-400">
+          <div v-if="!question && !opts.length" class="text-center py-6 text-gray-600">
             <AppIcon icon="poll" class="text-3xl block mb-1 text-gray-300" />
             <span class="text-xs">No poll configured</span>
           </div>
@@ -146,7 +146,7 @@ const shellStyle = computed(() => {
                     <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
                   </span>
                   <span class="relative text-sm text-gray-700 flex-1">{{ opt }}</span>
-                  <span class="relative text-xs font-medium" :class="selected.has(i) ? 'text-blue-600' : 'text-gray-400'">
+                  <span class="relative text-xs font-medium" :class="selected.has(i) ? 'text-blue-600' : 'text-gray-600'">
                     {{ pct(i) }}%
                   </span>
                 </div>
@@ -168,7 +168,7 @@ const shellStyle = computed(() => {
                 </div>
               </button>
 
-              <p v-if="!opts.length" class="text-sm text-gray-400 italic px-1">No options configured.</p>
+              <p v-if="!opts.length" class="text-sm text-gray-600 italic px-1">No options configured.</p>
             </div>
 
             <!-- Footer -->
@@ -194,7 +194,7 @@ const shellStyle = computed(() => {
               <!-- Vote again -->
               <button
                 v-if="submitted"
-                class="text-xs text-gray-400 hover:text-gray-600 underline transition-colors"
+                class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
                 @click="reset"
               >Vote again</button>
             </div>

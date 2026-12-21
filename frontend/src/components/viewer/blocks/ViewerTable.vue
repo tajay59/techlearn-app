@@ -208,7 +208,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
         class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-10"
       >
         <AppIcon icon="table_chart" class="text-4xl text-gray-300" />
-        <span class="text-xs text-gray-400">No columns configured</span>
+        <span class="text-xs text-gray-600">No columns configured</span>
       </div>
 
       <template v-else>
@@ -252,7 +252,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                       ? { border: '1px solid #e5e7eb' }
                       : { borderBottom: '2px solid #e5e7eb' }),
                   }"
-                  class="text-xs font-semibold uppercase tracking-wide whitespace-nowrap select-none"
+                  class="text-xs font-semibold uppercase tracking-wide text-balance select-none"
                   :class="[
                     !headerBg    ? 'bg-gray-50'   : '',
                     !headerColor ? 'text-gray-600' : '',
@@ -272,7 +272,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                         <AppIcon :icon="getSortSpec(col.key)!.dir === 'asc' ? 'arrow_upward' : 'arrow_downward'" size="13" />
                         <span
                           v-if="multiSort && sortSpecs.length > 1"
-                          class="text-[10px] font-bold leading-none"
+                          class="text-[11px] font-bold leading-none"
                         >{{ getSortPriority(col.key) }}</span>
                       </span>
                       <AppIcon icon="unfold_more" size="13" class="text-gray-300" v-else />
@@ -309,7 +309,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
               <tr v-if="pagedRows.length === 0">
                 <td
                   :colspan="resolvedColumns.length"
-                  class="text-center text-xs text-gray-400 italic py-8"
+                  class="text-center text-xs text-gray-600 italic py-8"
                 >
                   {{ searchQuery ? 'No matching rows' : 'No data' }}
                 </td>
@@ -324,7 +324,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           v-if="pageSize > 0 && (totalPages > 1 || sortedRows.length > 0)"
           class="flex items-center justify-between mt-2 px-1"
         >
-          <span class="text-xs text-gray-400">
+          <span class="text-xs text-gray-600">
             {{ sortedRows.length === 0 ? '0 rows' : `${rangeStart}–${rangeEnd} of ${sortedRows.length}` }}
           </span>
           <div v-if="totalPages > 1" class="flex items-center gap-0.5">

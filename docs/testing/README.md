@@ -203,7 +203,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | — |
 | [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | — |
 | [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | — |
-| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11 | J-12 | — |
+| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | — |
 | [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | TC-LRN-13 |
 | [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | TC-LRN-14 |
 | [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | TC-LRN-16 |
@@ -319,7 +319,7 @@ The [EngSpec](../../TechLearn_EngSpec_v2_final.md) section 31 was the starting l
 |---|---|---|---|
 | AC-01 | Published tutorials render without login | Kept | TC-READ-01, TC-READ-02 |
 | AC-02 | Anonymous progress in localStorage; survives navigation; cleared with the browser's data | Kept | TC-LRN-01 to TC-LRN-03 |
-| AC-03 | Anonymous quiz submit shows "Log in to participate", not an error | Kept; extended to polls (PRD LRN-5) | TC-LRN-12, TC-LRN-13 |
+| AC-03 | Anonymous quiz submit shows "Log in to participate", not an error | Changed 2026-12-21: anyone can answer a quiz, and only a poll shows "Log in to participate" (PRD LRN-5) | TC-LRN-12, TC-LRN-13 |
 | AC-04 | Signed-in progress persists and resumes from the last block | Kept | TC-LRN-04, TC-LRN-05 |
 | AC-05 | The builder takes a lock; a second opener sees who holds it | Kept | TC-BLD-21 |
 | AC-06 | The heartbeat extends the lock every 5 minutes | Kept | TC-BLD-22 |
