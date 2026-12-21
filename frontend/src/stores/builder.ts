@@ -7,6 +7,7 @@ import { idbPersist, idbLoad, idbMarkSynced, idbClear } from '@/composables/useB
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { migratePageTree } from '@/utils/blockMigrations'
+import { SIM_BLOCK_TYPES } from '@/utils/simulation'
 
 export interface LockInfo {
   locked_by: string
@@ -222,6 +223,22 @@ export const useBuilderStore = defineStore('builder', () => {
     _persistToIDB()
   }
 
+  // A simulation block can switch to another simulation type; its settings
+  // stay. No other block changes type.
+  function setSimulationType(id: string, type: string) {
+    const isSim = (t: string) => (SIM_BLOCK_TYPES as readonly string[]).includes(t)
+    const block = findBlock(pageTree.value.layout, id)
+    if (!block || block.type === type || !isSim(type) || !isSim(block.type)) return
+    _snapshot()
+    ;(block as { type: string }).type = type
+    // Older blocks kept the picker's choice in props.type, which nothing reads.
+    if ('type' in block.props) {
+      const { type: _unused, ...rest } = block.props as Record<string, unknown>
+      block.props = rest as AnyBlock['props']
+    }
+    _persistToIDB()
+  }
+
   function toggleVisible(id: string) {
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
@@ -383,7 +400,7 @@ export const useBuilderStore = defineStore('builder', () => {
     isDirty, isSaving, lockInfo, lockLost,
     localSavedAt, syncedAt, pendingRecovery,
     undo, redo, addBlock, removeBlock, addChildBlock, removeChildBlock, moveBlock, updateProp, updateStyle, updateGrid,
-    setCanvasMaxWidth, toggleVisible, loadTutorial, resumeFromIDB, discardIDBAndLoad,
+    setCanvasMaxWidth, setSimulationType, toggleVisible, loadTutorial, resumeFromIDB, discardIDBAndLoad,
     acquireLock, releaseLock, saveManual, reset,
   }
 })
