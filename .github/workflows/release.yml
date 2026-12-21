@@ -86,6 +86,9 @@ jobs:
         with:
           context: ${{ matrix.image == 'frontend' && 'frontend' || format('services/{0}', matrix.image) }}
           build-contexts: ${{ matrix.image == 'frontend' && 'nginx=./nginx' || '' }}
+          # The browser's error reports (TRD OPS-2): off unless the repository
+          # variable SENTRY_DSN_BROWSER is set. A browser DSN is public by design.
+          build-args: ${{ matrix.image == 'frontend' && format('VITE_SENTRY_DSN={0}', vars.SENTRY_DSN_BROWSER) || '' }}
           push: true
           tags: ${{ steps.labels.outputs.tags }}
           labels: ${{ steps.labels.outputs.labels }}
@@ -110,6 +113,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Pull the pushed images, boot the production stack, run end-to-end checks
         run: scripts/ci/stack-smoke-test.sh pull
+        env:
+          IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
+          TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}
+      - name: Scan the pushed images (Trivy; fails on High or Critical with a fix)
+        run: scripts/ci/scan-images.sh
         env:
           IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
           TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}

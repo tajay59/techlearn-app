@@ -6,6 +6,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Changed
+
+- `events.asyncapi.yaml`: the Kafka server is Confluent Platform 7.9 (Kafka 3.9) in KRaft mode, without ZooKeeper. Topics, messages and the address `kafka:9092` are unchanged; nothing changes for a client.
+- `POST /api/v1/mqtt/brokers` and `PUT /api/v1/mqtt/brokers/{broker_id}` answer `422` for a broker whose host isn't at a public internet address; `POST /api/v1/mqtt/brokers/{broker_id}/test` answers `status: error`. The bridge state can be `refused_address`. A client shows that state rather than treating it as unknown.
 ### Added
 
 - `GET /api/v1/tutorials/simulation-sites` (signed in) and `PUT /api/v1/tutorials/simulation-sites` (admins): the host names simulation blocks may show. `is_default` is true until an admin first saves the list.

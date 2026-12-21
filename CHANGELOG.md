@@ -11,20 +11,63 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Upgrade
 
+- Passwords are now stored with Argon2id, which earlier versions can't read. After going back to an earlier version, anyone who signed in, signed up or reset their password since this deploy can't sign in until they reset it again. To keep going back safe for the first days, set `PASSWORD_HASH=bcrypt` in `.env` before deploying, which keeps writing the old format; remove it once the release has proven itself.
+- On the shared server, auth-svc and user-svc may each use up to 320 MB of memory instead of 160 MB, for two password checks at once (TRD SEC-10).
+- **Just before the deploy, check that no event is waiting.** Kafka starts again with empty topics, so an event not yet handled is lost, an e-mail from notif-svc above all. `docker compose exec kafka kafka-consumer-groups --bootstrap-server localhost:9092 --describe --all-groups` should show a `LAG` of 0 in every row.
+- During the deploy, Kafka moves to KRaft mode and ZooKeeper's container is removed. Kafka's data moves to a new volume, `kafka_data`; the old Kafka and ZooKeeper data stay behind in unnamed volumes that nothing uses. Leave them, or remove them one by one: on the shared server, don't prune all unnamed volumes, which would take other projects' too.
+- Going back to an earlier version with `deploy.sh --rollback` works: it removes the KRaft Kafka container first, because the earlier Kafka can't read its data. That Kafka starts empty too, so check for waiting events first here as well.
+- MongoDB moves from 7.0 to 8.0, the first of two steps to 9.0. There is no going back to 7.0 once step 3 below is done, except by restoring a backup, so:
+  1. **Before the deploy, make a backup and check that it restores.** On the server, `systemctl start techlearn-backup.service` (install it first if it isn't there: `scripts/backup/README.md`). Then, on your own machine, restore it into a throwaway container and compare the counts with production's ("To check a backup" in the same README). Every collection should be there, with counts that differ only by what changed since the backup.
+  2. **Check that MongoDB is ready for the step, then deploy with this release's copy of `deploy.sh`.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `7.0`. Then `git fetch -q --tags && bash <(git show vX.Y.Z:scripts/deploy/deploy.sh) X.Y.Z` with this version: the copy in the server's checkout is the running version's, which doesn't check MongoDB yet. This one stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 8.0, and keeps its data. Later versions use the checkout's copy again.
+  3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"8.0\", confirm: true })"'` answers `{ ok: 1 }`. The release that brings 9.0 can't be deployed before this.
+- Going back: until step 3, `deploy.sh --rollback` works and starts MongoDB 7 on the same data, with a warning, because MongoDB doesn't support this for its Community edition (it worked when tried). After step 3, `deploy.sh` refuses: MongoDB 7 can't read the data any more. Then going back means restoring the backup from step 1, and losing what changed since: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup` (the backup can't run without MongoDB), which starts MongoDB 7 on an empty volume with the service users, and restore the backup into it ("Restore" in `scripts/backup/README.md`).
+- Development: a database from before runs on 8.0 as it is. Raise its feature compatibility version the same way before 9.0 arrives, or start from an empty one.
+- Optional, and only on the server, not part of the deploy: copies of the backups off the server, and alerts. Follow "Off-site copies" and "Healthchecks.io and the disk check" in `scripts/backup/README.md`:
+  1. Create the read-only `techlearn-pull` account.
+  2. Set up the pull on your PC.
+  3. Create the Healthchecks.io checks and put their ping URLs in `/etc/techlearn-backup/healthchecks.env`.
+  4. Install the disk check's timer.
+
+  Until then, nothing changes: the backup runs as before, and makes its runs readable to the `techlearn-pull` group only once that group exists. If `techlearn-backup.service` is installed, copy it again (`cp /opt/techlearn/scripts/backup/techlearn-backup.service /etc/systemd/system/ && systemctl daemon-reload`) so it reads `healthchecks.env`.
+
+- Nothing to run. Two things behave differently after this deploy:
+  - nginx allows at most 20 open live-data and notification connections from one address at a time; the 21st is refused with 429 until one closes. Each open tutorial page with live data uses up to two. If many readers share one address (a classroom behind one router), watch nginx's log for `limiting connections` after the deploy.
+  - mqtt-svc refuses brokers at private, loopback, link-local or Docker-network addresses. A broker saved earlier at such an address stops connecting, and its state becomes `refused_address` (shown as "Not a public address" on the MQTT admin page); give it a public address, or delete it.
+- Optional: to collect errors, create a Sentry project and set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`, `production` unless set) in the server's `.env`; for the browser, set the repository variable `SENTRY_DSN_BROWSER` before the release is built. Without them nothing is sent.
 - Simulation blocks now show only sites on a list that admins keep (Settings, Simulation sites). Until an admin saves the list, these apply: circuitverse.org, falstad.com, geogebra.org, phet.colorado.edu, tinkercad.com and wokwi.com, each with its subdomains. A tutorial with a simulation from any other site can't be saved until the site is added. Before deploying, list the sites the tutorials use with `scripts/data/simulation-sites-in-use.js` (read-only; the command is at its top), and after deploying, add any that are missing.
 
 ### Added
 
+- Off-site copies of the nightly backups (TRD AVL-2). A read-only SFTP account, `techlearn-pull`, can only copy the encrypted runs. `pull-backups.ps1` (a Windows PC, the newest 7) and `pull-backups.sh` (a NAS or any Linux machine: the newest of each of the last 7 days, 4 weeks and 6 months) copy the runs they will keep and check each file against the run's checksums. They remove old copies only when every copy checked out, and fail when the newest copy is too old.
+- Alerts through Healthchecks.io (TRD OPS-4). The backup reports its start and its result, with the reason when it fails. The pulls report theirs. A new hourly disk check reports a failure as soon as a disk is 80% full.
+- Error reports from every service and from the browser to Sentry (TRD OPS-2), off unless a DSN is set. Only errors are sent, not performance traces. The user, cookies, request bodies, query strings, local variables and all but a few harmless headers are left out; keys that look like secrets or personal data are blanked; e-mail addresses, `token=…`-style secrets and bearer tokens are masked in any text. A smoke test sends an error from each service to a fake Sentry and checks that nothing personal arrives.
 - Admins choose which sites simulation blocks may show, under Settings, Simulation sites. The builder says when an address isn't on the list, and lists the sites that are.
 
 ### Changed
 
+- In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
+- Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
+- MongoDB 8.0, from 7.0: the first of two steps to 9.0 (TRD DEP-8, ADR-0024). `deploy.sh` refuses a MongoDB that skips a major version, or that would start on data whose feature compatibility version doesn't allow it, before anything changes. Dependabot no longer proposes MongoDB's minor versions (8.2, 8.3), which are steps of their own.
+- Tutorial fonts are served by TechLearn instead of Google Fonts: the 60 families authors can choose come from their @fontsource packages, Latin and Latin Extended (text in other scripts, such as Cyrillic or Greek, now shows in the fallback font), and a page still loads a family only when its tutorial uses it. `npm run tutorial-fonts` rewrites their stylesheets in `src/assets/tutorial-fonts/` after the list or the @fontsource packages change (a Dependabot update of them needs it too); their licences are in `tutorial-fonts-licences.txt`.
+- Material Symbols icons are served by TechLearn instead of Iconify's API (`vite-material-symbols.mts`): the icons the interface names are bundled with the app, and any other name, such as an icon an author types for a button, loads the small file of icons that share its first two letters.
+- The sign-in page shows its picture from TechLearn instead of Unsplash.
+- The browser loads the Sentry SDK only when the image was built with a DSN, so the main bundle no longer carries it.
 - Saving a tutorial, or restoring a version, is refused when a simulation comes from a site that isn't on the list. The message names the block and the site.
 
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
 - A simulation block's other settings work. The type picker changes the block's type (and can be undone), the height readers see is the one set, from 200 to 1200 pixels (480 when unset, as before), and "Allow fullscreen", on unless switched off, lets the simulation go fullscreen. Before, every frame was 480 pixels high and none could go fullscreen.
+
+### Security
+
+- Passwords are stored with Argon2id (64 MiB of memory, 3 passes, 4 lanes; TRD SEC-2). A password stored in the older bcrypt format still works and is converted the next time its owner signs in. Password checks no longer hold up other requests to the sign-in service, and at most two run at once.
+- The services' built-in `/docs`, `/redoc` and `/openapi.json` pages are off in production (`API_DOCS_ENABLED`, off unless set; development turns it on). `app.openapi()` and `scripts/api/` still build the schema in code.
+- MQTT brokers must be at public internet addresses: saving or changing a broker at a private, loopback, link-local, multicast or Docker-network address is refused (422) and testing one reports an error, checked on every address the name resolves to, and the subscriber checks again before every connection. Development allows private brokers (`MQTT_ALLOW_PRIVATE_BROKERS`, `true` in `docker-compose.yml`, `false` in production whatever `.env` says).
+- nginx limits each address to 20 open WebSocket connections (`limit_conn`, answered with 429).
+- CI scans for vulnerable dependencies: osv-scanner over the lock files (new "Dependency scan" job) and Trivy over the built images (in the stack smoke test, and over the release's images before they are promoted). Both fail on a High or Critical vulnerability that has a fix. `.trivyignore` lists findings that don't apply, with reasons.
+- The frontend image takes Alpine's latest security updates at build time, and the frontend's build-only `immutable` package is 5.2.1.
+- The whole content security policy is enforced, not only its script rules: fonts and styles come only from TechLearn, and other sites only for pictures, sound and video that authors link, the page's connections, and frames. A stricter report-only policy shows the next steps in the browser console: pictures and connections from TechLearn only, and frames from YouTube and Vimeo only until simulation sites have an allow-list.
 
 ## [0.4.0] - 2026-12-21
 
