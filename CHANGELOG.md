@@ -23,11 +23,22 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Going back: until step 3, `deploy.sh --rollback` works and starts MongoDB 7 on the same data, with a warning, because MongoDB doesn't support this for its Community edition (it worked when tried). After step 3, `deploy.sh` refuses: MongoDB 7 can't read the data any more. Then going back means restoring the backup from step 1, and losing what changed since: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup` (the backup can't run without MongoDB), which starts MongoDB 7 on an empty volume with the service users, and restore the backup into it ("Restore" in `scripts/backup/README.md`).
 - Development: a database from before runs on 8.0 as it is. Raise its feature compatibility version the same way before 9.0 arrives, or start from an empty one.
 
+### Added
+
+- Off-site copies of the nightly backups (TRD AVL-2). A read-only SFTP account, `techlearn-pull`, can only copy the encrypted runs. `pull-backups.ps1` (a Windows PC, the newest 7) and `pull-backups.sh` (a NAS or any Linux machine: the newest of each of the last 7 days, 4 weeks and 6 months) copy the runs they will keep and check each file against the run's checksums. They remove old copies only when every copy checked out, and fail when the newest copy is too old.
+- Alerts through Healthchecks.io (TRD OPS-4). The backup reports its start and its result, with the reason when it fails. The pulls report theirs. A new hourly disk check reports a failure as soon as a disk is 80% full.
+
 ### Changed
 
 - In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
 - Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
 - MongoDB 8.0, from 7.0: the first of two steps to 9.0 (TRD DEP-8, ADR-0024). `deploy.sh` refuses a MongoDB that skips a major version, or that would start on data whose feature compatibility version doesn't allow it, before anything changes. Dependabot no longer proposes MongoDB's minor versions (8.2, 8.3), which are steps of their own.
+- Optional, and only on the server, not part of the deploy: copies of the backups off the server, and alerts. Follow "Off-site copies" and "Healthchecks.io and the disk check" in `scripts/backup/README.md`:
+  1. Create the read-only `techlearn-pull` account.
+  2. Set up the pull on your PC.
+  3. Create the Healthchecks.io checks and put their ping URLs in `/etc/techlearn-backup/healthchecks.env`.
+  4. Install the disk check's timer.
+  Until then, nothing changes: the backup runs as before, and makes its runs readable to the `techlearn-pull` group only once that group exists. If `techlearn-backup.service` is installed, copy it again (`cp /opt/techlearn/scripts/backup/techlearn-backup.service /etc/systemd/system/ && systemctl daemon-reload`) so it reads `healthchecks.env`.
 
 ### Fixed
 

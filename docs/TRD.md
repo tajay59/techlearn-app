@@ -132,7 +132,7 @@ The EngSpec's stack (§7.1) also named Highcharts, Paho MQTT.js, Prism.js and Ta
 | ID | Requirement | Target | How it is measured | Status |
 |---|---|---|---|---|
 | AVL-1 | Reading is available | ≥ 99.5% of every month (about 3.6 hours of downtime), counting planned maintenance | The uptime check (OPS-1) | Not measured: nothing monitors the site |
-| AVL-2 | Little data is lost (RPO 24 hours) | Every night the server makes encrypted backups of MongoDB, uploads (`techlearn_assets`) and videos (`techlearn_videos`), and the owner's NAS, which is always on, pulls them over SSH; the server holds no credentials for the NAS. Kept: 7 daily, 4 weekly and 6 monthly. An alert fires when a night's backup hasn't arrived. The server's `.env` and secrets are backed up separately and securely | Backup job reports; restore drills (AVL-3) | Not met: nothing is backed up |
+| AVL-2 | Little data is lost (RPO 24 hours) | Every night the server makes encrypted backups of MongoDB, uploads (`techlearn_assets`) and videos (`techlearn_videos`), and the owner's NAS, which is always on, pulls them over SSH; the server holds no credentials for the NAS. Kept: 7 daily, 4 weekly and 6 monthly. An alert fires when a night's backup hasn't arrived. The server's `.env` and secrets are backed up separately and securely | Backup job reports; restore drills (AVL-3) | Partial: nightly encrypted backups (`scripts/backup`); the read-only pull account, the PC and NAS pull scripts with their retention, and the Healthchecks.io pings are built (#49), and the owner sets them up |
 | AVL-3 | Service comes back quickly (RTO 4 hours) | Back within 4 hours, on the same server or a new one, from the backups and the GHCR images. A full restore is rehearsed every 6 months | A timed restore drill | Not met |
 | AVL-4 | A bad release is undone quickly | Back on the previous version tag within 15 minutes. Schema changes are additive, so the previous release still runs | Deploy records (`/var/log/techlearn-deploy.log`) | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 (deployment.md, RB-1, section 8) |
 | AVL-5 | One failing part doesn't stop reading | Published tutorials still load while Kafka, mqtt-svc, notif-svc, search-svc or the Celery worker is down | A fault test added to the stack smoke test | Not measured |
@@ -226,7 +226,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | OPS-1 | An external service checks the home page, a published tutorial and `GET /api/v1/health` every minute, and alerts the owner after two failed checks in a row. Its record is the measure for AVL-1 | Planned |
 | OPS-2 | Errors from the browser and from every service go to one Sentry-compatible error tracker, with personal data removed before sending (PRD PLT-4) | Planned: only the frontend and asset-svc have the hook, both off |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
-| OPS-4 | An alert when the server's disk is 80% full | Planned |
+| OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
 | OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
 
 ## 11. Build and dependencies
