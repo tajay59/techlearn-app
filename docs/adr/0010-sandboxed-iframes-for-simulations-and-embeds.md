@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Built 2026-12-16 ([PR #16](https://github.com/tajay59/techlearn/pull/16)): the author's sandbox switch is gone; simulations must be https on another origin |
+| **Implementation** | Built 2026-12-16 ([PR #16](https://github.com/tajay59/techlearn/pull/16)): the author's sandbox switch is gone; simulations must be https on another origin. Amended 2026-12-21 (#53, not merged): simulations only from the sites on an admin-managed list (Security SD-7) |
 | **Date** | Frames for v1: before 2026-12-15 (EngSpec). Sandbox rule: 2026-12-15 (TRD SEC-7). Recorded 2026-12-15 |
 | **Deciders** | tajay59 |
 | **Requirements** | PRD BLK-1, PLT-2; TRD SEC-7 |

@@ -1,16 +1,15 @@
-import asyncio
 import random
 import json
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
-import bcrypt
 from db.mongodb import get_db
 from db.redis import get_redis
 from utils.session_cookies import set_session_cookies
 from kafka.producer import publish
 from utils.jwt import create_access_token, create_refresh_token
+from utils.passwords import hash_password
 from fastapi import Response
 from utils.account_notices import notify_existing_account
 
@@ -85,9 +84,7 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
     if existing_ttl and existing_ttl > 0:
         # Re-send: refresh BOTH keys so TTLs stay aligned
         otp = _gen_otp()
-        hashed = await asyncio.get_event_loop().run_in_executor(
-            None, lambda: bcrypt.hashpw(body.password.encode(), bcrypt.gensalt(rounds=12)).decode()
-        )
+        hashed = await hash_password(body.password)
         pending = json.dumps({"username": body.username, "email": body.email, "hashed_password": hashed})
         pipe = redis.pipeline()
         pipe.setex(pending_key, REG_EXPIRE_SEC, pending)
@@ -96,9 +93,7 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
         await publish("email.otp", {"email": body.email, "otp": otp, "type": "registration"})
         return {"detail": "emailSent", "ttl": REG_EXPIRE_SEC}
 
-    hashed = await asyncio.get_event_loop().run_in_executor(
-        None, lambda: bcrypt.hashpw(body.password.encode(), bcrypt.gensalt(rounds=12)).decode()
-    )
+    hashed = await hash_password(body.password)
     pending = json.dumps({
         "username":        body.username,
         "email":           body.email,

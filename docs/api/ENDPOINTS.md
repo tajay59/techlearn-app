@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-127 operations in 9 services.
+129 operations in 9 services.
 
 ## auth-svc
 
@@ -47,10 +47,12 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 50 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 52 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
+| GET | `/api/v1/tutorials/simulation-sites` | The sites simulation blocks may show | signed-in | 600 a minute per client IP |
+| PUT | `/api/v1/tutorials/simulation-sites` | Replace the list of simulation sites | admin | — |
 | GET | `/api/v1/tutorials` | List tutorials (admin view) | editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/tutorials` | Create a tutorial | author, editor, admin | — |
 | GET | `/api/v1/tutorials/public/stats` | Figures for the home page | anyone | 600 a minute per client IP |

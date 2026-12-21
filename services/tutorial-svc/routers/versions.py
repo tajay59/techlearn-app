@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.addresses import check_tree_addresses
+from utils.simulation_sites import check_tree_sites
 from models.block_props import check_tree_block_props
 from utils.access import can_edit, get_editable_tutorial, oid
 from utils.auth import get_current_user
@@ -168,6 +169,7 @@ async def restore_version(
         layout = (source.get("page_tree") or {}).get("layout", [])
         check_tree_addresses(layout)
         check_tree_block_props(layout)
+        await check_tree_sites(db, layout)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=f"This version can't be restored: {e}")
 

@@ -8,6 +8,15 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### Changed
 
+- `events.asyncapi.yaml`: the Kafka server is Confluent Platform 7.9 (Kafka 3.9) in KRaft mode, without ZooKeeper. Topics, messages and the address `kafka:9092` are unchanged; nothing changes for a client.
+- `POST /api/v1/mqtt/brokers` and `PUT /api/v1/mqtt/brokers/{broker_id}` answer `422` for a broker whose host isn't at a public internet address; `POST /api/v1/mqtt/brokers/{broker_id}/test` answers `status: error`. The bridge state can be `refused_address`. A client shows that state rather than treating it as unknown.
+### Added
+
+- `GET /api/v1/tutorials/simulation-sites` (signed in) and `PUT /api/v1/tutorials/simulation-sites` (admins): the host names simulation blocks may show. `is_default` is true until an admin first saves the list.
+
+### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` when a simulation block's address isn't on one of those sites or a subdomain of one.
 - `POST /api/v1/auth/register/pre` needs `age_confirmed: true`, and answers `422` without it. It answers `409` only for a taken username, with `detail` "Username already taken". An e-mail address that already has an account gets the same `202` as a new one, and no code is sent to it.
 - `POST /api/v1/auth/login`: the lockout after 10 failures applies to the client address they came from, not to the account everywhere.
 

@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.security import OAuth2PasswordRequestForm
 from bson import ObjectId
 from datetime import datetime, timezone
-import bcrypt
+import structlog
 from db.mongodb import get_db
 from db.redis import get_redis
 from utils.jwt import create_access_token, create_refresh_token, decode_token
@@ -11,8 +11,10 @@ from models.auth import TokenResponse
 from utils.account_notices import record_daily_failure
 from config import settings
 from utils.session_cookies import set_session_cookies, clear_session_cookies
+from utils.passwords import upgrade_hash, verify_password
 
 router = APIRouter()
+log = structlog.get_logger()
 
 _LOGIN_RATE_PREFIX    = "login_rl:"
 _LOGIN_RATE_LIMIT     = 5     # max attempts per window per IP
@@ -24,9 +26,6 @@ _LOGIN_RATE_WINDOW    = 60    # seconds
 _LOCKOUT_PREFIX       = "login_fail:"
 _LOCKOUT_THRESHOLD    = 10    # failed attempts before lockout
 _LOCKOUT_WINDOW       = 900   # 15 minutes
-
-# Computed once at import time — used so bcrypt always runs even for unknown emails
-_DUMMY_HASH = bcrypt.hashpw(b"dummy", bcrypt.gensalt(rounds=12)).decode()
 
 
 def _client_ip(request: Request) -> str:
@@ -94,17 +93,17 @@ async def login(
 
     user = await db.users.find_one({"email": form.username, "is_active": True})
 
-    # Check lockout before bcrypt only when the user exists — a 429 on a known account
+    # Check lockout before the hash only when the user exists — a 429 on a known account
     # is acceptable; it does not reveal existence to someone who didn't register.
     if user:
         user_id = str(user["_id"])
         await _check_lockout(user_id, redis, _client_ip(request))
 
-    # Always run bcrypt to equalise response time for unknown vs wrong-password paths.
+    # Always check a hash, to equalise response time for unknown vs wrong-password paths.
     # An account without a password (an invitation not yet accepted, then
     # activated by hand) fails like a wrong password, not with a 500 (TAD RISK-24).
     stored_hash = (user or {}).get("hashed_password") or ""
-    pw_ok = bcrypt.checkpw(form.password.encode(), (stored_hash or _DUMMY_HASH).encode()) and bool(stored_hash)
+    pw_ok, needs_rehash = await verify_password(form.password, stored_hash)
 
     if not user or not pw_ok:
         if user:
@@ -121,6 +120,10 @@ async def login(
         {"_id": user["_id"]},
         {"$set": {"last_login": datetime.now(timezone.utc)}},
     )
+    # A bcrypt hash (or one with older settings) becomes Argon2id now that the
+    # password is known; after the response, and never failing the sign-in.
+    if needs_rehash:
+        background_tasks.add_task(upgrade_hash, db.users, user["_id"], stored_hash, form.password, log)
 
     set_session_cookies(response, refresh_token)
 

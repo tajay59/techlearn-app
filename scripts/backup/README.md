@@ -17,8 +17,10 @@ server. Keep it, and a copy of it somewhere safe: without it no backup can be
 read.
 
 These copies sit on the same disk as the data, so they protect against
-mistakes and corruption, not against losing the server. Copying them off the
-server (the NAS pull in the TRD) is still to do.
+mistakes and corruption, not against losing the server. Copies leave the
+server by being pulled, by your PC and later a NAS: see
+[Off-site copies](#off-site-copies). The server holds no credentials for
+either.
 
 ## Install (once, as root on the server)
 
@@ -68,16 +70,123 @@ After a MongoDB restore, run the per-service user script again
 services: `docker compose restart`.
 
 To check a backup without touching production, restore it into a throwaway
-`mongo:7` container on your own machine and count what came back:
+container of the MongoDB version production runs, on your own machine, and
+compare what came back with production's own counts:
 
 ```sh
-docker run -d --rm --name restore-test mongo:7 && sleep 5
+IMG=$(ssh kw-server "docker inspect -f '{{.Config.Image}}' techlearn-mongodb")
+docker run -d --rm --name restore-test "$IMG" && sleep 5
 ssh kw-server "cat $B/mongo.archive.gz.age" | age --decrypt -i "$KEY" \
   | docker exec -i restore-test mongorestore --archive --gzip 2>&1 | tail -1
 docker exec restore-test mongosh --quiet techlearn \
   --eval 'db.getCollectionNames().sort().forEach(c => print(c, db[c].countDocuments()))'
+ssh kw-server 'docker exec techlearn-mongodb sh -c '\''exec mongosh --quiet techlearn \
+    -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin \
+    --eval "db.getCollectionNames().sort().forEach(c => print(c, db[c].countDocuments()))"'\'''
 docker stop restore-test
 ```
 
 (`mongorestore --dryRun` alone doesn't work: it still needs a server to
 connect to.)
+
+## Off-site copies
+
+A read-only account, `techlearn-pull`, lets other machines copy the
+encrypted runs over SFTP and do nothing else: no shell, no forwarding, no
+writing, nothing outside `/var/backups/techlearn`, keys only, and each key
+only from the addresses it names. `techlearn-backup.sh` makes each complete
+run readable to the account's group; a run still being written is never
+visible to it.
+
+| Script | Runs on | Keeps |
+|---|---|---|
+| `pull-backups.ps1` | Your Windows PC, daily and at logon | The newest 7 |
+| `pull-backups.sh` | A NAS or any Linux machine, every night | The newest run of each of the last 7 days, 4 weeks and 6 months |
+
+Both copy only the runs they will keep, check every file against the run's
+`SHA256SUMS` before giving the copy its name, remove old copies only when
+every copy that time checked out, and fail when the newest copy is too old
+(72 hours on the PC, 36 on the NAS). The copies stay encrypted: neither
+machine needs the backup key.
+
+### The account (once, as root on the server)
+
+```sh
+useradd --system --user-group --no-create-home --home-dir / --shell /usr/sbin/nologin techlearn-pull
+usermod -p '*' techlearn-pull        # no password, but not locked: keys work
+chown root:techlearn-pull /var/backups/techlearn && chmod 750 /var/backups/techlearn
+chgrp -R techlearn-pull /var/backups/techlearn/20* && chmod -R g+rX /var/backups/techlearn/20*   # runs made before
+install -m 644 /dev/null /etc/ssh/techlearn-pull_authorized_keys
+cp /opt/techlearn/scripts/backup/sshd-techlearn-pull.conf /etc/ssh/sshd_config.d/50-techlearn-pull.conf
+sshd -t && systemctl reload ssh
+```
+
+`sshd` refuses the account if `/var/backups/techlearn` or a folder above it
+is writable by anyone but root, so leave those rights as they are.
+
+Add one line per machine to `/etc/ssh/techlearn-pull_authorized_keys`, its
+public key with `restrict` and the addresses it may connect from. For a
+machine on the tailnet:
+
+```
+restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... pc
+```
+
+### Your Windows PC
+
+```powershell
+ssh-keygen -t ed25519 -f $HOME\.ssh\techlearn_pull -N '""'   # add the .pub line on the server
+# Once, to check the server's key and remember it:
+sftp -i $HOME\.ssh\techlearn_pull -o StrictHostKeyChecking=accept-new techlearn-pull@<server>
+# The Healthchecks.io ping URL of the "off-site (PC)" check, kept out of the task's command line:
+Set-Content $HOME\.ssh\techlearn_pull_ping.txt '<ping URL>'
+$a = New-ScheduledTaskAction -Execute powershell.exe -Argument ('-NoProfile -ExecutionPolicy Bypass -File "C:\path\to\scripts\backup\pull-backups.ps1" ' +
+  "-From techlearn-pull@<server> -Dest D:\TechLearnBackups -Key $HOME\.ssh\techlearn_pull -PingUrlFile $HOME\.ssh\techlearn_pull_ping.txt")
+$t = @((New-ScheduledTaskTrigger -Daily -At 9am), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+Register-ScheduledTask -TaskName 'TechLearn backup pull' -Action $a -Trigger $t `
+  -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2))
+Start-ScheduledTask 'TechLearn backup pull'
+```
+
+### A NAS or a Linux machine
+
+Put the settings in a file only its owner can read, such as
+`/etc/techlearn-pull.conf` (`chmod 600`); `pull-backups.sh` explains each:
+
+```sh
+PULL_FROM=techlearn-pull@<server>
+DEST=/volume1/backups/techlearn
+PULL_KEY=/root/.ssh/techlearn_pull
+HC_PING_URL=<the ping URL of the "off-site (NAS)" check>
+```
+
+Accept the server's key once (`sftp -i /root/.ssh/techlearn_pull techlearn-pull@<server>`),
+then run it every night after the server's backup, for example from cron:
+`30 5 * * * /path/to/pull-backups.sh /etc/techlearn-pull.conf >> /var/log/techlearn-pull.log 2>&1`.
+It needs bash, `sftp`, `sha256sum`, `awk` and `curl`.
+
+Once the NAS has pulled for a week without a miss, the server needs to keep
+only 2 nights: `KEEP=2` in `/etc/techlearn-backup/backup.env`.
+
+## Healthchecks.io and the disk check
+
+Healthchecks.io alerts when an expected ping doesn't arrive, or when a
+script reports a failure. Create these checks, then put the server's two
+ping URLs in `/etc/techlearn-backup/healthchecks.env` (`chmod 600`) as
+`HC_BACKUP_URL=...` and `HC_DISK_URL=...`. A ping URL is a secret: anyone
+with it can report "all good".
+
+| Check | Pinged by | Period, grace |
+|---|---|---|
+| backup | `techlearn-backup.sh`: at the start, then success or failure with the reason | 1 day, 2 hours |
+| disk | `techlearn-diskcheck.sh`, hourly: success while every disk is under 80% full, failure above | 1 hour, 1 hour |
+| off-site (PC) | `pull-backups.ps1` | 1 day, 2 days |
+| off-site (NAS) | `pull-backups.sh` | 1 day, 2 hours |
+
+The disk check, once, as root on the server:
+
+```sh
+cp /opt/techlearn/scripts/backup/techlearn-diskcheck.{service,timer} /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now techlearn-diskcheck.timer
+systemctl start techlearn-diskcheck.service && journalctl -u techlearn-diskcheck.service -n 5
+```
