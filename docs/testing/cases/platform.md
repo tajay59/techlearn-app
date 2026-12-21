@@ -10,7 +10,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 1. Signed out, open every published seed tutorial, the home page, Learn, search and the shop.
 
-**Expected:** Every page and every block's content is readable. The only prompts to sign in are on quizzes and polls (TC-LRN-12, TC-LRN-13); progress is still kept on the device (TC-LRN-01). No page mentions a price for reading, a trial or a subscription.
+**Expected:** Every page and every block's content is readable. Quizzes can be answered. The only prompts to sign in are to save a quiz score and to vote in a poll (TC-LRN-12, TC-LRN-13); progress is still kept on the device (TC-LRN-01). No page mentions a price for reading, a trial or a subscription.
 
 ## PLT-2 Embedded content can't act as TechLearn
 

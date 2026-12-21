@@ -6,7 +6,7 @@ This report has three parts:
 
 1. The series page text, ready to paste when SER-6 is built.
 2. The steps to publish, for later.
-3. A bug in the seeded tutorials, found along the way.
+3. A note on sample tutorials seeded before release 0.4.0.
 
 ## 1. Series page (SER-6)
 
@@ -108,21 +108,11 @@ The slugs are the ones the local stack made from the titles. Production makes it
 | 6 | 6b292a5d8257d999e1439d44 |
 | 7 | 6b292a5d8257d999e1439d45 |
 
-## 3. Bug: the seeded tutorials use field names the reader doesn't read
+## 3. Tutorials seeded before 0.4.0
 
-`seed_tutorials.py` adds 20 sample tutorials straight into MongoDB. Its blocks use field names that the viewer components don't read, so those parts are lost or wrong on the page:
+`seed_tutorials.py` used to write field names the viewer doesn't read, so its sample tutorials lost pictures, callout headings and section numbers. Release 0.4.0 fixed the script (see `CHANGELOG.md`). Tutorials it had already added to a site are not changed by that fix.
 
-| Block | The seed writes | The reader reads | What readers see |
-|---|---|---|---|
-| image (6) | `url: "/images/…png"` | `asset_id` or `src` | No picture |
-| hero (20) | `image_url: "/images/…jpg"` | `bgImage` with `bgType: "image"` | No background picture |
-| callout (9) | `title` | `header` | "INFO", "WARNING" or "SUCCESS" instead of the heading, such as "Polarity matters" |
-| callout (6) | `variant: "info"` or `"success"` | `note`, `tip`, `warning` or `important` | Falls back to the blue "note" colours |
-| section_heading (70) | no `number` | `number` | Every heading is numbered "01" |
-
-Even with the right field names, the pictures would be missing: none of the 31 `/images/…` files the seed names exists in the repo.
-
-I haven't checked which of these tutorials are on production. If production was seeded from this script, its sample tutorials show the same faults. This query on production should count them; I haven't run it:
+I haven't checked whether production has any. This query should count the saved page trees with the old fields; I haven't run it:
 
 ```
 db.versions.countDocuments({"page_tree.layout.props.url": /^\/images\//})
@@ -130,9 +120,4 @@ db.versions.countDocuments({"page_tree.layout.props.url": /^\/images\//})
 
 `versions` holds every saved page tree (data schema 5.5), so this also counts old versions. Check the published ones through `tutorials.published_version_id`.
 
-There are two ways to fix it:
-
-- **In the seed:** write the field names the reader uses. Upload real pictures through asset-svc, or drop the image blocks.
-- **On a site already seeded:** a one-off update renames `title` to `header` and maps `info` to `note` and `success` to `tip`. It numbers the section headings in order, and removes the image and hero picture fields that point at missing files.
-
-Nothing in this series depends on the fix. The same script also has a MongoDB password as its default value, which TRD SEC-8 already records.
+Nothing in this series depends on this.
