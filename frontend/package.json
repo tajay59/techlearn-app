@@ -31,7 +31,7 @@
     "interactjs": "^1.10.29",
     "katex": "^0.19.1",
     "marked": "^18.4.2",
-    "mermaid": "^11.17.2",
+    "mermaid": "^13.0.0",
     "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.1",
     "primeicons": "^7.0.0",
