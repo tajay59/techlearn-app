@@ -142,6 +142,10 @@ grep -i '^content-security-policy:' <<<"$headers" | grep -q "script-src 'self' '
 embed="$(curl -fsS -D - "$BASE_URL/embed-frame.html")"
 grep -i '^content-security-policy:' <<<"$embed" | grep -q "default-src 'none'.*sandbox allow-scripts" || fail "embed frame policy"
 grep -q 'techlearn:embed-ready' <<<"$embed" || fail "embed frame page not served"
+grep -i '^content-security-policy:' <<<"$embed" | grep -q "frame-src [^ ;]*/embed-code.html;" || fail "embed frame may show other pages"
+embed="$(curl -fsS -D - "$BASE_URL/embed-code.html")"
+grep -i '^content-security-policy:' <<<"$embed" | grep -q "default-src 'none'.*sandbox allow-scripts" || fail "embed code policy"
+grep -q 'document.write' <<<"$embed" || fail "embed code page not served"
 pass "script policy and embed frame"
 
 # Kong counts each client separately, by the address the proxy chain reports

@@ -32,10 +32,11 @@ const content = computed(() =>
   (props.js  ? `<script>${props.js}<\/script>` : '')
 )
 
-// The frame is /embed-frame.html, which has its own policy (nginx.conf): the
-// author's inline script runs there but can't request anything from other
-// sites. It asks for the code each time it loads, which includes every time it
-// is moved in the page, as when the author reorders blocks.
+// The frame is /embed-frame.html, which runs the author's code in a frame of its
+// own (/embed-code.html). Their policies (nginx.conf) let the inline script run
+// but not request anything from other sites or open one in the frame. It asks for
+// the code each time it loads, which includes every time it is moved in the page,
+// as when the author reorders blocks.
 const frame = ref<HTMLIFrameElement | null>(null)
 
 function onMessage(event: MessageEvent) {

@@ -9,7 +9,18 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Nothing to run. Deploy the services and the frontend together, as `deploy.sh` does. Then open the MQTT admin page: a broker whose topics no tutorial uses shows "No topics in use" instead of "Connected", which is expected.
+- **Authors: check HTML embeds with links.** A link to another site inside an HTML embed no longer opens in the embed's frame. Put such links in the tutorial's text or in a button block. Links within the embed (`#section`) still work.
+
 ### Changed
+
+- mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
+  - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
+  - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
+  - A block whose topic has a wildcard (`#`, `+`) is left out; such a block never showed values.
+- HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 
 - The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
 - The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.

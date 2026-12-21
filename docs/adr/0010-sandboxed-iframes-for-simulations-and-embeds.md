@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Built 2026-12-16 ([PR #16](https://github.com/tajay59/techlearn/pull/16)): the author's sandbox switch is gone; simulations must be https on another origin. Amended 2026-12-21 (#53, not merged): simulations only from the sites on an admin-managed list (Security SD-7) |
+| **Implementation** | Built 2026-12-16 ([PR #16](https://github.com/tajay59/techlearn/pull/16)): the author's sandbox switch is gone; simulations must be https on another origin. Amended 2026-12-21 (#53, not merged): simulations only from the sites on an admin-managed list (Security SD-7). Amended 2026-12-21: embeds have no network access (see "Amendment"; the two-page frame is proposed, for the owner to accept) |
 | **Date** | Frames for v1: before 2026-12-15 (EngSpec). Sandbox rule: 2026-12-15 (TRD SEC-7). Recorded 2026-12-15 |
 | **Deciders** | tajay59 |
 | **Requirements** | PRD BLK-1, PLT-2; TRD SEC-7 |
@@ -39,3 +39,20 @@ Option 3. Simulations are embedded as frames in v1, as the EngSpec planned. The 
 - Some simulation sites may need their own storage (cookies, `localStorage`), which a frame without `allow-same-origin` can't use. If one breaks, the fix is a reviewed list of simulation hosts, decided in a new ADR, not a per-author switch.
 - Until this is built, an author who switches the sandbox off on an `html_embed` can run code with the session of any editor or admin who opens the tutorial (TAD RISK-7). This is the most urgent part.
 - Native simulations (EngSpec §24.2) remain the long-term direction.
+
+## Amendment 2026-12-21: HTML embeds without network access
+
+Security SD-3 decided that an HTML embed does nothing on the network. It is built with two pages in `frontend/public/`, each with its own policy header from nginx:
+
+- **`embed-code.html` runs the author's code.** Its policy allows inline scripts, `eval` and styles, and pictures, sound and video from TechLearn's media, `data:` and `blob:`. Requests to other sites, remote scripts and fonts, and form posts are refused.
+- **`embed-frame.html` is what the block shows.** It holds `embed-code.html` in a frame and passes the code to it. Its `frame-src` allows only that page, and a page's `frame-src` also decides where its frames may go, so the author's code can't open another site there.
+
+Both are sandboxed with `allow-scripts` only, by the frames' attributes and by the policies.
+
+A `srcdoc` frame inside `embed-frame.html` was tried instead of the second page. It is as closed, but `#section` links broke the embed in Chromium and TechLearn's pictures didn't load in WebKit.
+
+Consequences:
+
+- Authors can't use libraries, fonts or pictures from other sites, or links to them, in an embed. The builder warns when the code seems to need another site.
+- `embed-code.html` can't send `frame-ancestors 'self'`, because the page that frames it has no origin. Another site can frame it, and gets an empty page with no origin and no network access.
+- The policies come from nginx, so Vite's dev server doesn't apply them. Check changes against the built site.
