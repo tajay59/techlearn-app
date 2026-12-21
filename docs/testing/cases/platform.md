@@ -31,7 +31,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 1. Add simulation blocks pointing at an `https` page on another site, at an `http` page, and at a TechLearn page.
 2. Publish; open the tutorial as a reader and inspect the frames.
 
-**Expected:** The `https` page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`; the other two frames stay empty. *Changes with* Security SD-7: only sites on the allow-list load. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
+**Expected:** The `https` page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`; the other two frames stay empty. A site that isn't on the admin's list of simulation sites can't be saved or restored (Security SD-7); a tutorial saved before the list keeps showing it until it is next saved. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
 
 ### TC-PLT-04 Text from authors can't run scripts in the page
 

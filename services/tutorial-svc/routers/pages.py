@@ -8,6 +8,7 @@ from kafka.producer import publish
 from utils.access import get_editable_tutorial
 from utils.auth import get_current_user
 from models.page_tree import PageTreeIn
+from utils.simulation_sites import check_tree_sites
 
 _AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
 
@@ -105,6 +106,12 @@ async def save_page_tree(
     page_tree_doc = body.model_dump(exclude_none=False)
     page_tree_doc.pop("_save_type", None)
     page_tree_doc.pop("_label", None)
+
+    # Simulations only from the sites an admin allows (Security model SD-7).
+    try:
+        await check_tree_sites(db, page_tree_doc.get("layout") or [])
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     last = await db.versions.find_one(
         {"tutorial_id": tutorial["_id"]},

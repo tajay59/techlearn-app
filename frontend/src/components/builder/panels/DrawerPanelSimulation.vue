@@ -4,7 +4,9 @@ import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
-import { simHeight, SIM_HEIGHT } from '@/utils/simulation'
+import { simHeight, SIM_HEIGHT, simHost, simSiteAllowed } from '@/utils/simulation'
+import { isHttps } from '@/utils/safeUrl'
+import { useSimulationSites } from '@/composables/useSimulationSites'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -12,6 +14,14 @@ const p = computed(() => props.block.props as Record<string, any>)
 function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
 
 const tab = ref('component')
+
+// The host, when an https address isn't on an allowed site (Security model SD-7).
+const { sites } = useSimulationSites()
+const siteRefused = computed(() => {
+  const src = typeof p.value.src === 'string' ? p.value.src.trim() : ''
+  if (!src || !sites.value || !isHttps(src) || simSiteAllowed(src, sites.value)) return ''
+  return simHost(src)
+})
 
 // The height readers see: the stored value brought into range, as the viewer reads it.
 const height = computed(() => simHeight(p.value.height))
@@ -60,6 +70,10 @@ const SIM_TYPES = [
               <input :value="p.src ?? ''" type="text" class="sid-input" placeholder="https://sim.example.com/embed/…"
                 @input="update('src', ($event.target as HTMLInputElement).value)" />
               <AddressWarning :value="p.src" kind="frame" />
+              <p v-if="siteRefused" role="alert" class="text-error text-[11px] leading-snug mt-1">
+                {{ siteRefused }} isn't on the list of simulation sites. The tutorial won't save with it; an admin can add the site under Settings, Simulation sites.
+              </p>
+              <p v-if="sites" class="field-hint">Allowed sites: {{ sites.length ? sites.join(', ') : 'none yet' }}.</p>
             </div>
 
             <div>

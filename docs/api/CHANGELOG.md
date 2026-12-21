@@ -6,6 +6,14 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/tutorials/simulation-sites` (signed in) and `PUT /api/v1/tutorials/simulation-sites` (admins): the host names simulation blocks may show. `is_default` is true until an admin first saves the list.
+
+### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` and restoring a version answer `422` when a simulation block's address isn't on one of those sites or a subdomain of one.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

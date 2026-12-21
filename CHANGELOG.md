@@ -9,6 +9,18 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Simulation blocks now show only sites on a list that admins keep (Settings, Simulation sites). Until an admin saves the list, these apply: circuitverse.org, falstad.com, geogebra.org, phet.colorado.edu, tinkercad.com and wokwi.com, each with its subdomains. A tutorial with a simulation from any other site can't be saved until the site is added. Before deploying, list the sites the tutorials use with `scripts/data/simulation-sites-in-use.js` (read-only; the command is at its top), and after deploying, add any that are missing.
+
+### Added
+
+- Admins choose which sites simulation blocks may show, under Settings, Simulation sites. The builder says when an address isn't on the list, and lists the sites that are.
+
+### Changed
+
+- Saving a tutorial, or restoring a version, is refused when a simulation comes from a site that isn't on the list. The message names the block and the site.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

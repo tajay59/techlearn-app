@@ -84,7 +84,7 @@ Field tables have four columns:
 
 ### 3.2 Identifiers and references
 
-- `_id` is an `ObjectId` everywhere except three collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`) and `storage_files` (the file's stored path).
+- `_id` is an `ObjectId` everywhere except four collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`) and `storage_files` (the file's stored path).
 - APIs return `_id` as a string named `id`.
 - **Rule from now on** (default C-1, section 16.2): a reference has the same BSON type as the `_id` it points to. It is named `<thing>_id`, or `<verb>_by` when it points to a user (`uploaded_by`, `approved_by`). Today about half the references to users and tutorials are strings (DATA-4); the field tables mark them.
 
@@ -136,6 +136,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | `tutorials` | tutorial-svc | ObjectId | Tutorial metadata, status, pointers to versions, search text | Live | 5.4 |
 | `versions` | tutorial-svc | ObjectId | One page-tree snapshot per save | Live | 5.5 |
 | `tracks` | tutorial-svc | ObjectId | The tracks shown on the home page | Live | 5.6 |
+| `simulation_sites` | tutorial-svc | `"allow_list"` | The sites simulation blocks may show | Built (Security SD-7) | 5.23 |
 | `progress` | tutorial-svc | ObjectId | One per learner and tutorial: reading, quizzes, flashcards, procedures | Live | 5.7 |
 | `notifications` | tutorial-svc | ObjectId | In-app notifications, one per recipient | Live | 5.8 |
 | `assets` | asset-svc | uuid | Uploaded files' metadata and processing state | Live | 5.9 |
@@ -757,6 +758,20 @@ Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, th
 
 - Index: `{failed_at: -1}`.
 - Kept for ever, and nothing sends them again. Recommended: a TTL index of 30 days, and no code or link kept for `email.*` topics (DATA-22).
+
+### 5.23 `simulation_sites`
+
+One document: the sites a simulation block may show (Security model SD-7).
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | string | ✓ | `"allow_list"` |
+| `sites` | string[] | ✓ | Host names, lower case, sorted, at most 100. An address is allowed when its host is one of them or a subdomain of one |
+| `updated_at` | date | ✓ | |
+| `updated_by` | string | ✓ | The admin's user ID |
+
+- **Missing document:** until an admin first saves the list, a built-in list of common simulation sites applies (`services/tutorial-svc/utils/simulation_sites.py`). An empty `sites` refuses every simulation.
+- **Access:** anyone signed in can read it; admins write. Saving or restoring a page tree reads it.
 
 ---
 
