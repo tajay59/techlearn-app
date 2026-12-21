@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from db.mongodb import get_db
 from db.redis import get_redis
 from utils.access import oid
-from utils.auth import get_current_user
+from utils.auth import get_current_claims, get_current_user
 
 WS_TICKET_PREFIX = "ws_ticket:"
 WS_TICKET_TTL = 30  # seconds
@@ -76,7 +76,7 @@ async def admin_audit_log(
 
 @router.post("/ws-ticket")
 async def create_ws_ticket(
-    current_user: tuple = Depends(get_current_user),
+    claims: dict = Depends(get_current_claims),
     redis=Depends(get_redis),
 ):
     """A single-use, 30-second ticket for opening /ws/notifications, or /ws/mqtt
@@ -84,12 +84,14 @@ async def create_ws_ticket(
 
     Browsers can't send headers when opening a WebSocket, so the socket URL has
     to carry the credential, and URLs end up in access logs. A ticket that is
-    gone once used is harmless there; the access token was not (TAD RISK-12)."""
-    user_id, role = current_user
+    gone once used is harmless there; the access token was not (TAD RISK-12).
+
+    The ticket carries the session's ID, so the socket closes when that session
+    ends (ADR-0030)."""
     ticket = secrets.token_urlsafe(32)
     await redis.set(
         f"{WS_TICKET_PREFIX}{ticket}",
-        json.dumps({"user_id": user_id, "role": role}),
+        json.dumps({"user_id": claims["sub"], "role": claims["role"], "session_id": claims.get("sid")}),
         ex=WS_TICKET_TTL,
     )
     return {"ticket": ticket, "expires_in": WS_TICKET_TTL}

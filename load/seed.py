@@ -12,9 +12,10 @@ Writes, straight into MongoDB:
 and prints JSON for k6 on stdout: slugs, IDs, an access token per author and
 student, and the broker's ID.
 
-Runs inside tutorial-svc, which has pymongo, PyJWT and the stack's SECRET_KEY:
+Runs inside auth-svc, which has pymongo and the key that signs access tokens
+(ADR-0029), so the tokens are signed the way auth-svc signs them:
 
-    docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T tutorial-svc \
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T auth-svc \
         python - < load/seed.py > <somewhere outside git>/seed.json
 
 The shapes of the documents are copied from the users and the tutorial that
@@ -30,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from bson import ObjectId
 from pymongo import MongoClient
+from techlearn_common.auth import key_id, load_private_key
 
 N_TUTORIALS = int(os.environ.get("LOAD_TUTORIALS", "10000"))
 N_AUTHORS = int(os.environ.get("LOAD_AUTHORS", "20"))
@@ -38,6 +40,7 @@ N_PROGRESS = int(os.environ.get("LOAD_PROGRESS", "20000"))
 TOKEN_HOURS = int(os.environ.get("LOAD_TOKEN_HOURS", "4"))
 BROKER_URL = os.environ.get("LOAD_BROKER_URL", "mqtt://loadbroker:1883")
 BATCH = 500
+SIGNING_KEY = load_private_key(os.environ["TOKEN_SIGNING_KEY"])
 
 random.seed(20261217)  # the same library every run
 
@@ -95,7 +98,7 @@ def search_text(tree):
 def token(user_id, role, now):
     payload = {"sub": str(user_id), "role": role, "type": "access",
                "iat": now, "exp": now + timedelta(hours=TOKEN_HOURS)}
-    return jwt.encode(payload, os.environ["SECRET_KEY"], algorithm="HS256")
+    return jwt.encode(payload, SIGNING_KEY, algorithm="EdDSA", headers={"kid": key_id(SIGNING_KEY)})
 
 
 def main():

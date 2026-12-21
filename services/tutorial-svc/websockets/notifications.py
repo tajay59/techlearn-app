@@ -3,7 +3,8 @@
 The ticket comes from POST /api/v1/notifications/ws-ticket. It is valid for 30
 seconds and only once, so it is harmless in access logs (TAD RISK-12).
 
-Close codes: 4000 origin not allowed, 4001 no ticket, 4003 unknown or used ticket.
+Close codes: 4000 origin not allowed, 4001 no ticket, 4003 unknown or used ticket,
+4401 the sign-in session ended (ADR-0030).
 """
 import json
 
@@ -30,4 +31,4 @@ async def notifications_ws(websocket: WebSocket, ticket: str | None = None):
     await hub.serve(websocket, [
         f"notifications:{claims['user_id']}",
         f"notifications:role:{claims['role']}",
-    ])
+    ], ticket=claims)

@@ -1,6 +1,6 @@
 import random
 import secrets
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
 from db.mongodb import get_db
@@ -8,6 +8,7 @@ from db.redis import get_redis
 from config import settings
 from kafka.producer import publish
 from utils.passwords import hash_password
+from utils.sessions import end_all_sessions
 
 router = APIRouter()
 
@@ -85,8 +86,9 @@ async def verify_otp( body: VerifyOtpRequest, redis=Depends(get_redis), ):
 
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
-async def reset_password( body: ResetPasswordRequest, db=Depends(get_db), redis=Depends(get_redis), ):
-    """Exchange a verified reset_token for a new password."""
+async def reset_password( body: ResetPasswordRequest, request: Request, db=Depends(get_db), redis=Depends(get_redis), ):
+    """Exchange a verified reset_token for a new password. Ends every session of
+    the account: whoever knew the old password is signed out."""
     key = f"{RESET_TKN_PREFIX}{body.reset_token}"
     email = await redis.get(key)
     if not email:
@@ -96,12 +98,15 @@ async def reset_password( body: ResetPasswordRequest, db=Depends(get_db), redis=
         )
 
     hashed = await hash_password(body.new_password)
-    result = await db.users.update_one(
+    user = await db.users.find_one_and_update(
         {"email": email, "is_active": True},
         {"$set": {"hashed_password": hashed, "updated_at": datetime.now(timezone.utc)}},
+        projection={"_id": 1},
     )
-    if result.matched_count == 0:
+    if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
+    # Before the reset token is used up, so a failure here can be tried again.
+    await end_all_sessions(db, str(user["_id"]), "password_reset", request)
     await redis.delete(key)
     return {"detail": "Password updated successfully"}

@@ -6,10 +6,9 @@ description: |
 
   The access token comes back in the body and lives only in the SPA's memory. The
   refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
-  SameSite=Strict`, 7 days). Every route that sets it also sets `tl_signed_in=1`
+  SameSite=Strict`, 7 days, and never longer than 30 days after the sign-in). Every route that sets it also sets `tl_signed_in=1`
   (readable by scripts, otherwise the same), so the SPA skips the refresh call for
-  a visitor with no session. Sign-out deletes both; a failed refresh deletes
-  neither.
+  a visitor with no session. Sign-out and a refused refresh delete both.
 
 operations:
   POST /api/v1/auth/login:
@@ -30,20 +29,22 @@ operations:
         description: Signed in. The `refresh_token` cookie is set.
         headers:
           Set-Cookie:
-            description: '`refresh_token=<JWT>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
+            description: '`refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
             schema: {type: string}
 
   POST /api/v1/auth/refresh:
     summary: Get a new access token
     description: |
       Exchanges the `refresh_token` cookie for a new access token and a new cookie.
-      The old refresh token is blocked for the rest of its life. For 30 seconds
-      after that, sending it again (a second tab, a retry) answers with the token
-      that replaced it, unless that one has been signed out. The role in the new
-      token is read from the database, so role changes take effect here.
+      For 30 seconds, sending the old refresh token again (a second tab, a
+      reload) answers with the same replacement. After that, or once the
+      replacement has itself been replaced, sending it again ends the session: a
+      copy of it is in use. The session also ends 30 days after the sign-in and
+      after 7 days without a refresh. A 401 deletes both cookies. The role in the
+      new token is read from the database.
     roles: [signed-in]
     auth: refresh-cookie
-    access: Needs a valid, unblocked refresh token of an active account.
+    access: Needs the current refresh token of an open session of an active account.
     responses:
       "200":
         description: A new access token; the `refresh_token` cookie is replaced.
@@ -55,14 +56,25 @@ operations:
   POST /api/v1/auth/logout:
     summary: Sign out
     description: |
-      Blocks the refresh token in the cookie, if there is one, and any token that
-      replaced it in the last 30 seconds, and deletes the
-      `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
-      expire.
+      Ends the session of the refresh token in the cookie, if there is one, and
+      deletes the `refresh_token` and `tl_signed_in` cookies. Always answers 204.
+      The session's WebSockets close; an access token already issued stays valid
+      until it expires, at most 15 minutes.
     roles: [anyone]
     responses:
       "204":
         description: Signed out; both cookies are deleted.
+
+  POST /api/v1/auth/logout-all:
+    summary: Sign out everywhere
+    description: |
+      Ends every session of the caller's account, this one included, and deletes
+      the `refresh_token` and `tl_signed_in` cookies. WebSockets close; access
+      tokens already issued stay valid until they expire, at most 15 minutes.
+    roles: [signed-in]
+    responses:
+      "204":
+        description: Every session is ended; both cookies are deleted.
 
   GET /api/v1/auth/me:
     summary: The signed-in user (auth-svc copy)
@@ -102,8 +114,7 @@ operations:
   POST /api/v1/auth/reset-password:
     summary: Set a new password
     description: |
-      Uses the `reset_token` from `verify-otp`. Sessions already signed in stay
-      signed in (finding API-13).
+      Uses the `reset_token` from `verify-otp`. Ends every session of the account.
     roles: [anyone]
     errors: [400, 404]
     responses:

@@ -9,7 +9,9 @@ class Settings(BaseSettings):
     mongo_uri: str = "mongodb://mongodb:27017"
     mongo_db_name: str = "techlearn"
     kafka_bootstrap_servers: str = "kafka:9092"
-    secret_key: str = Field(min_length=32)  # required: an empty key would let anyone sign tokens
+    # The public key(s) that check access tokens; they can't sign (ADR-0029).
+    # Comma-separated during a key change. Required.
+    token_public_keys: str = Field(min_length=43)
     service_port: int = 8002
     invite_valid_days: int = 7
 
