@@ -4,6 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import VueRouter from 'unplugin-vue-router/vite'
 import vuetify from 'vite-plugin-vuetify'
 import { fileURLToPath, URL } from 'node:url'
+import materialSymbols from './vite-material-symbols.mts'
 
 export default defineConfig({
   plugins: [
@@ -14,6 +15,7 @@ export default defineConfig({
     }),
     vue(),
     vuetify({ autoImport: true, styles: { configFile: 'src/styles/settings.scss' } }),
+    materialSymbols(fileURLToPath(new URL('./src', import.meta.url))),
   ],
   resolve: {
     alias: {

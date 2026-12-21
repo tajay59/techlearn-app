@@ -60,7 +60,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Build | Vite, run on Node | Vite 8, Node 26 (`node:26-alpine`) |
 | State and routing | Pinia; Vue Router with file-based routes (unplugin-vue-router) | Pinia 2, Vue Router 4, unplugin-vue-router 0.19 |
 | UI | Vuetify (md3) and Tailwind CSS; PrimeVue (Aura theme) until it is removed (DEP-4) | Vuetify 4, Tailwind 4, PrimeVue 4 |
-| Icons | Iconify (Material Symbols) and Material Design Icons; PrimeIcons until DEP-4 | MDI 7, PrimeIcons 7 |
+| Icons | Iconify (Material Symbols, served from the app's own files by `vite-material-symbols.mts` from #51, never from the Iconify API) and Material Design Icons; PrimeIcons until DEP-4 | MDI 7, PrimeIcons 7 |
 | Builder canvas | GridStack, interact.js, vuedraggable | GridStack 10, interact.js 1.10, vuedraggable 4 |
 | Content | Shiki and highlight.js (code), KaTeX (maths), Mermaid (diagrams), pdf.js through vue-pdf-embed (PDFs), GSAP (text effects) | Shiki 4, highlight.js 11, KaTeX 0.19, Mermaid 11, pdf.js 5, GSAP 3 |
 | Forms | VeeValidate with Zod schemas | VeeValidate 4, Zod 4 |
