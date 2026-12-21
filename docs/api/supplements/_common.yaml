@@ -5,10 +5,10 @@
 # {"detail": ...}, and Kong's {"message": ...} for its own errors. Contract 1.0.0
 # replaces them with RFC 9457 problem details (README section 5.6, decision A-2).
 
-contract_version: 0.2.0
+contract_version: 0.3.0
 
 footer: |
-  **Contract version** 0.2.0 describes the code as released in 0.3.0. Conventions,
+  **Contract version** 0.3.0 describes the code as released in 0.4.0. Conventions,
   authentication, rate limits and the change policy are in
   [docs/api/README.md](README.md); events and WebSockets are in
   [events.asyncapi.yaml](events.asyncapi.yaml).

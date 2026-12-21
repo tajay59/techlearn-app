@@ -1,12 +1,12 @@
 """Link each tutorial to its track by ID (DATA_SCHEMA decision C-2, migration 5).
 
-A tutorial's `category` holds its track's name. Since 0.3.1 tutorials also
+A tutorial's `category` holds its track's name. Since 0.4.0 tutorials also
 carry `track_id`, so renaming a track no longer breaks the link. This fills
 `track_id` on tutorials that don't have one yet: those whose category matches
 a track's name, ignoring case and spaces at either end. A category that
 matches no track is older free text and is left as it is.
 
-Run once after deploying 0.3.1, and after scripts/data/home_tracks_2026_12.py
+Run once after deploying 0.4.0, and after scripts/data/home_tracks_2026_12.py
 (which renames and retires tracks). Inside the tutorial-svc container:
 
     docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0001-tutorial-track-id.py
