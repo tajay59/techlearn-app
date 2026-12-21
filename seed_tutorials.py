@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""Seed 20 tutorials into a local TechLearn database, for development.
+"""Add the 20 example tutorials (electronics, IoT, MQTT, algorithms).
 
-It deletes and re-publishes each tutorial by its slug, so never run it against
-a site with real tutorials. Run it inside the tutorial-svc container, which has
-the database settings and checks each page tree as a save from the builder is
-checked:
+Run it inside the tutorial-svc container, which has the database settings and
+checks each page tree as a save from the builder is checked. It has two modes:
 
-    docker exec -i techlearn-tutorial-svc python - < seed_tutorials.py
+On a live site, submit them for review by an author, editor or admin. A
+tutorial whose address already exists is left alone, and nothing is deleted.
+Without --apply it only shows what it would do:
+
+    docker exec -i techlearn-tutorial-svc python - --author <username> < seed_tutorials.py
+    docker exec -i techlearn-tutorial-svc python - --author <username> --apply < seed_tutorials.py
+
+For development only, replace each tutorial with the same address and publish
+it straight away (never on a site with real tutorials):
+
+    docker exec -i techlearn-tutorial-svc python - --dev < seed_tutorials.py
 
 Run elsewhere, it needs MONGO_URI (and DB_NAME if not "techlearn") in the
 environment; it has no default address or password.
@@ -115,7 +123,7 @@ def viewer_block(kind, props):
         props, children = _accordion([(h["label"], h["body"]) for h in props["hotspots"]])
         return "accordion", props, children
     if kind == "mermaid":
-        return kind, {"source": props["code"], "caption": props.get("caption", "")}, []
+        return kind, {"diagram_source": props["code"], "caption": props.get("caption", "")}, []
     if kind == "timeline":
         return kind, {"events": [{"id": _new_id(), "title": e["title"], "body": e["body"]} for e in props["items"]]}, []
     if kind == "flashcard_deck":
@@ -125,8 +133,9 @@ def viewer_block(kind, props):
             {"id": _new_id(), "line_start": a["line"], "label": a["note"], "color": "#133250"}
             for a in props["annotations"]]}, []
     if kind == "serial_monitor":
-        return kind, {"baudRate": props.get("baud_rate", 115200),
-                      "lines": [{"id": _new_id(), "text": props["placeholder"]}] if props.get("placeholder") else []}, []
+        # Example output, as the sketch prints it
+        return kind, {"baud_rate": props.get("baud_rate", 115200),
+                      "lines": [{"id": _new_id(), "text": t} for t in props.get("lines", [])]}, []
     return kind, props, []
 
 
@@ -199,7 +208,7 @@ def t1(now, aid):
     return tut(
         title="Ohm's Law: The Foundation of Circuit Analysis",
         subtitle="Understand the relationship between voltage, current, and resistance",
-        description="A comprehensive introduction to Ohm's Law with interactive simulations, worked examples, and real-world applications in electronics design.",
+        description="A comprehensive introduction to Ohm's Law with worked examples, the power formulas and a short quiz.",
         category="Electronics Basics",
         tags=["ohm's law", "voltage", "current", "resistance", "circuits"],
         difficulty="beginner",
@@ -284,7 +293,7 @@ def t2(now, aid):
 def t3(now, aid):
     return tut(
         title="Introduction to MQTT: Lightweight Messaging for IoT",
-        subtitle="Learn the publish-subscribe protocol powering billions of connected devices",
+        subtitle="Learn the publish-subscribe protocol behind a great many connected devices",
         description="Covers MQTT architecture, brokers, topics, QoS levels, retain flags, and hands-on examples with Python paho-mqtt and a public broker.",
         category="MQTT",
         tags=["MQTT", "IoT", "pub-sub", "broker", "paho"],
@@ -329,7 +338,7 @@ def t4(now, aid):
     return tut(
         title="MQTT with ESP32: Connecting Sensors to the Cloud",
         subtitle="Build a Wi-Fi-connected temperature monitor with real-time MQTT publishing",
-        description="Step-by-step guide to connecting an ESP32 microcontroller to an MQTT broker, reading a DHT22 sensor, and visualising live data on a dashboard.",
+        description="Step-by-step guide to connecting an ESP32 microcontroller to an MQTT broker, reading a DHT22 sensor, and checking the readings from your computer.",
         category="IoT",
         tags=["ESP32", "MQTT", "DHT22", "Arduino", "IoT", "Wi-Fi"],
         difficulty="intermediate",
@@ -348,17 +357,17 @@ def t4(now, aid):
             # OPENART PROMPT: Clean technical wiring diagram showing ESP32 pin GPIO4 connected through a 10kΩ pull-up resistor to DHT22 data pin, power and ground connections labeled, Fritzing-style illustration on white background
             {"type": "image", "h": 6, "content": {"url": "/images/esp32-dht22-wiring.png", "alt": "ESP32 DHT22 wiring diagram", "caption": "Connect DHT22 DATA → GPIO4 (with 10 kΩ pull-up to 3.3 V)"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Arduino Sketch"}},
-            {"type": "code_block", "h": 14, "content": {"language": "cpp", "code": '#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\n\nconst char* SSID     = "YOUR_WIFI";\nconst char* PASSWORD = "YOUR_PASSWORD";\nconst char* BROKER   = "broker.hivemq.com";\nconst char* TOPIC    = "techlearn/esp32/dht22";\n\n#define DHTPIN  4\n#define DHTTYPE DHT22\nDHT dht(DHTPIN, DHTTYPE);\nWiFiClient espClient;\nPubSubClient mqtt(espClient);\n\nvoid setup() {\n  Serial.begin(115200);\n  dht.begin();\n  WiFi.begin(SSID, PASSWORD);\n  while (WiFi.status() != WL_CONNECTED) delay(500);\n  mqtt.setServer(BROKER, 1883);\n}\n\nvoid loop() {\n  if (!mqtt.connected()) {\n    mqtt.connect("esp32-dht22-client");\n  }\n  float t = dht.readTemperature();\n  float h = dht.readHumidity();\n  if (!isnan(t)) {\n    String payload = "{\\"temp\\":" + String(t,1) + ",\\"hum\\":" + String(h,1) + "}";\n    mqtt.publish(TOPIC, payload.c_str(), true);\n  }\n  mqtt.loop();\n  delay(5000);\n}'}},
-            {"type": "serial_monitor", "h": 6, "content": {"baud_rate": 115200, "placeholder": "Connect your ESP32 to see live serial output..."}},
-            {"type": "section_heading", "h": 2, "content": {"text": "Live Data Dashboard"}},
+            {"type": "code_block", "h": 14, "content": {"language": "cpp", "code": '#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\n\nconst char* SSID     = "YOUR_WIFI";\nconst char* PASSWORD = "YOUR_PASSWORD";\nconst char* BROKER   = "broker.hivemq.com";\nconst char* TOPIC    = "techlearn/esp32/dht22";\n\n#define DHTPIN  4\n#define DHTTYPE DHT22\nDHT dht(DHTPIN, DHTTYPE);\nWiFiClient espClient;\nPubSubClient mqtt(espClient);\n\nvoid setup() {\n  Serial.begin(115200);\n  dht.begin();\n  WiFi.begin(SSID, PASSWORD);\n  Serial.println("Connecting to Wi-Fi...");\n  while (WiFi.status() != WL_CONNECTED) delay(500);\n  Serial.print("Connected, IP address: ");\n  Serial.println(WiFi.localIP());\n  mqtt.setServer(BROKER, 1883);\n}\n\nvoid loop() {\n  if (!mqtt.connected()) {\n    mqtt.connect("esp32-dht22-client");\n  }\n  float t = dht.readTemperature();\n  float h = dht.readHumidity();\n  if (!isnan(t)) {\n    String payload = "{\\"temp\\":" + String(t,1) + ",\\"hum\\":" + String(h,1) + "}";\n    mqtt.publish(TOPIC, payload.c_str(), true);\n    Serial.println("Published " + payload);\n  }\n  mqtt.loop();\n  delay(5000);\n}'}},
+            {"type": "serial_monitor", "h": 6, "content": {"baud_rate": 115200, "lines": ["Connecting to Wi-Fi...", "Connected, IP address: 192.168.1.42", "Published {\"temp\":23.4,\"hum\":51.0}", "Published {\"temp\":23.5,\"hum\":50.8}"]}},
+            {"type": "section_heading", "h": 2, "content": {"text": "Keeping the last reading"}},
             {"type": "mqtt_value", "h": 3, "content": {"broker_alias": "hivemq-public", "topic": "techlearn/esp32/dht22", "json_path": "temp", "label": "Temperature", "unit": "°C"}},
             {"type": "mqtt_gauge", "h": 5, "content": {"broker_alias": "hivemq-public", "topic": "techlearn/esp32/dht22", "json_path": "hum", "label": "Humidity", "unit": "%", "min": 0, "max": 100}},
             {"type": "mqtt_chart", "h": 8, "content": {"broker_alias": "hivemq-public", "topic": "techlearn/esp32/dht22", "json_path": "temp", "chart_type": "line", "label": "Temp °C", "window_seconds": 120}},
-            {"type": "callout", "h": 3, "content": {"variant": "success", "title": "Tip: Retain flag", "body": "Set `retain=true` in `mqtt.publish()` so the dashboard shows the last reading immediately when a new subscriber connects."}},
+            {"type": "callout", "h": 3, "content": {"variant": "success", "title": "Tip: Retain flag", "body": "Set `retain=true` in `mqtt.publish()` so a subscriber that connects later, such as a dashboard, gets the last reading at once."}},
             {"type": "procedure", "h": 8, "content": {"steps": [
                 {"title": "Install libraries", "body": "In Arduino IDE: Sketch → Include Library → Manage Libraries. Install **PubSubClient** and **DHT sensor library by Adafruit**."},
                 {"title": "Configure credentials", "body": "Replace `YOUR_WIFI` and `YOUR_PASSWORD` with your network details."},
-                {"title": "Upload & open Serial Monitor", "body": "Upload at 115200 baud. Confirm the IP address prints and messages publish every 5 s."},
+                {"title": "Upload & open Serial Monitor", "body": "Upload at 115200 baud. Check that the IP address prints and that a reading is published every 5 s, as in the example output above."},
                 {"title": "Subscribe and verify", "body": "Run `mosquitto_sub -h broker.hivemq.com -t techlearn/esp32/dht22` on your PC to see JSON payloads."},
             ]}},
             {"type": "quiz", "h": 6, "content": {"questions": [
@@ -411,9 +420,9 @@ def t5(now, aid):
 # ── Tutorial 6: Quicksort ────────────────────────────────────────────────────
 def t6(now, aid):
     return tut(
-        title="Quicksort: The Algorithm Behind Python's sort()",
-        subtitle="Partition, recurse, conquer — understanding the fastest practical sort",
-        description="Comprehensive guide to Quicksort including Lomuto and Hoare partition schemes, randomised pivot selection, worst-case analysis, and Timsort's relationship to it.",
+        title="Quicksort: Partition, Recurse, Conquer",
+        subtitle="Partition, recurse, conquer — the in-place sort with an O(n log n) average",
+        description="Comprehensive guide to Quicksort including the Lomuto partition scheme, randomised pivot selection and worst-case analysis.",
         category="Computer Algorithms",
         tags=["quicksort", "sorting", "algorithms", "recursion", "Big O"],
         difficulty="intermediate",
@@ -422,7 +431,7 @@ def t6(now, aid):
             {"type": "hero", "h": 6, "content": {"title": "Quicksort", "subtitle": "Average O(n log n), elegant, and practical", "image_url": "/images/quicksort-hero.jpg", "overlay_opacity": 0.5}},
             {"type": "section_heading", "h": 2, "content": {"text": "How Quicksort Works"}},
             {"type": "paragraph", "h": 4, "content": {"html": "<p>Quicksort is a divide-and-conquer algorithm proposed by Tony Hoare in 1959. It selects a <em>pivot</em> element and partitions the array so that all elements smaller than the pivot are to its left and all larger elements to its right. It then recursively sorts each partition.</p>"}},
-            {"type": "mermaid", "h": 8, "content": {"code": "flowchart TD\n  A[Array] --> B{Pick pivot}\n  B --> C[Partition: < pivot | pivot | > pivot]\n  C --> D[Recurse left]\n  C --> E[Recurse right]\n  D --> F[Sorted]\n  E --> F", "caption": "Quicksort recursive structure"}},
+            {"type": "mermaid", "h": 8, "content": {"code": "flowchart TD\n  A[Array] --> B{Pick pivot}\n  B --> C[\"Partition: smaller | pivot | larger\"]\n  C --> D[Recurse left]\n  C --> E[Recurse right]\n  D --> F[Sorted]\n  E --> F", "caption": "Quicksort recursive structure"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Implementation"}},
             {"type": "code_block", "h": 12, "content": {"language": "python", "code": "import random\n\ndef quicksort(arr, lo=0, hi=None):\n    if hi is None:\n        hi = len(arr) - 1\n    if lo < hi:\n        p = partition(arr, lo, hi)\n        quicksort(arr, lo, p - 1)\n        quicksort(arr, p + 1, hi)\n\ndef partition(arr, lo, hi):\n    # Randomised pivot to avoid worst-case on sorted input\n    pivot_idx = random.randint(lo, hi)\n    arr[pivot_idx], arr[hi] = arr[hi], arr[pivot_idx]\n    pivot = arr[hi]\n    i = lo - 1\n    for j in range(lo, hi):\n        if arr[j] <= pivot:\n            i += 1\n            arr[i], arr[j] = arr[j], arr[i]\n    arr[i+1], arr[hi] = arr[hi], arr[i+1]\n    return i + 1\n\nnums = [3, 6, 8, 10, 1, 2, 1]\nquicksort(nums)\nprint(nums)  # [1, 1, 2, 3, 6, 8, 10]"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Complexity"}},
@@ -451,7 +460,7 @@ def t7(now, aid):
     return tut(
         title="IoT Architecture: From Edge to Cloud",
         subtitle="Understanding the layers, protocols, and design patterns of modern IoT systems",
-        description="Explores the four-layer IoT reference model, common protocols (MQTT, CoAP, HTTP, AMQP), edge computing, and cloud integration patterns with AWS IoT Core and Azure IoT Hub.",
+        description="Explores the four-layer IoT reference model, common protocols (MQTT, CoAP, HTTP, AMQP), edge computing and security for connected devices.",
         category="IoT",
         tags=["IoT", "architecture", "edge computing", "cloud", "CoAP", "AWS IoT"],
         difficulty="intermediate",
@@ -506,7 +515,7 @@ def t8(now, aid):
         layout=[
             {"type": "hero", "h": 6, "content": {"title": "Dijkstra's Algorithm", "subtitle": "Shortest paths in weighted graphs", "image_url": "/images/dijkstra-hero.jpg", "overlay_opacity": 0.5}},
             {"type": "section_heading", "h": 2, "content": {"text": "The Shortest-Path Problem"}},
-            {"type": "paragraph", "h": 4, "content": {"html": "<p>Given a weighted directed graph, find the minimum-cost path from a source vertex to all other vertices. Edsger Dijkstra published his algorithm in 1959; it underpins OSPF routing, Google Maps, and network flow analysis. The algorithm requires <strong>non-negative edge weights</strong>.</p>"}},
+            {"type": "paragraph", "h": 4, "content": {"html": "<p>Given a weighted directed graph, find the minimum-cost path from a source vertex to all other vertices. Edsger Dijkstra published his algorithm in 1959; it underpins link-state routing protocols such as OSPF, and many route planners build on it. The algorithm requires <strong>non-negative edge weights</strong>.</p>"}},
             # OPENART PROMPT: Clean mathematical graph diagram with 6 labeled nodes (A-F) connected by weighted edges with numerical labels, highlighting the shortest path from A to F in bright orange, other paths in grey, white background, educational style
             {"type": "image", "h": 6, "content": {"url": "/images/dijkstra-graph.png", "alt": "Weighted graph for Dijkstra example", "caption": "Find the shortest path from A to all other vertices"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Python Implementation"}},
@@ -627,7 +636,7 @@ def t11(now, aid):
             {"type": "paragraph", "h": 4, "content": {"html": "<p>The Fourier Transform decomposes a function of time into its constituent frequencies. The inverse transform reconstructs the original signal. For discrete, sampled signals (all digital data), we use the <strong>Discrete Fourier Transform (DFT)</strong>.</p>"}},
             {"type": "math_equation", "h": 3, "content": {"latex": "X[k] = \\sum_{n=0}^{N-1} x[n]\\, e^{-j2\\pi kn/N}, \\quad k=0,\\ldots,N-1", "caption": "Discrete Fourier Transform (DFT)"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Fast Fourier Transform (FFT)"}},
-            {"type": "paragraph", "h": 3, "content": {"html": "<p>The FFT (Cooley-Tukey, 1965) computes the DFT in O(N log N) instead of O(N²) by exploiting the symmetry of the complex exponentials. For N=1024, this is 70× faster.</p>"}},
+            {"type": "paragraph", "h": 3, "content": {"html": "<p>The FFT (Cooley-Tukey, 1965) computes the DFT in O(N log N) instead of O(N²) by exploiting the symmetry of the complex exponentials. For N=1024, this is about 100 times fewer operations.</p>"}},
             {"type": "math_equation", "h": 3, "content": {"latex": "T_{DFT} = O(N^2) \\qquad T_{FFT} = O(N \\log N)", "caption": "Complexity comparison"}},
             {"type": "code_block", "h": 12, "content": {"language": "python", "code": "import numpy as np\nimport matplotlib.pyplot as plt\n\n# Synthetic signal: 50 Hz + 120 Hz + noise\nFs = 1000          # sampling frequency (Hz)\nT  = 1/Fs\nN  = 1000          # number of samples\nt  = np.linspace(0, N*T, N, endpoint=False)\nx  = np.sin(2*np.pi*50*t) + 0.5*np.sin(2*np.pi*120*t) + 0.2*np.random.randn(N)\n\n# FFT\nX  = np.fft.rfft(x)\nfreqs = np.fft.rfftfreq(N, T)\nmag   = np.abs(X) / N\n\nplt.figure(figsize=(10,4))\nplt.plot(freqs, mag)\nplt.xlabel('Frequency (Hz)')\nplt.ylabel('Magnitude')\nplt.title('Frequency Spectrum')\nplt.grid(True)\nplt.show()"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Applications in IoT"}},
@@ -652,7 +661,7 @@ def t12(now, aid):
     return tut(
         title="LoRaWAN: Long-Range IoT Connectivity",
         subtitle="Low-power wide-area networking for remote sensor deployments",
-        description="Introduction to LoRa modulation, LoRaWAN network architecture, device classes, spreading factors, and building an end-to-end sensor node with The Things Network.",
+        description="Introduction to LoRa modulation, LoRaWAN network architecture, device classes, spreading factors, and an Arduino sensor node using the LMIC library.",
         category="IoT",
         tags=["LoRaWAN", "LoRa", "LPWAN", "TTN", "IoT", "long range"],
         difficulty="intermediate",
@@ -748,7 +757,7 @@ def t14(now, aid):
                 ["XNOR", "⊙",  "¬(A ⊕ B)","Inputs are the same"],
             ]}},
             {"type": "section_heading", "h": 2, "content": {"text": "NAND Gate: Functionally Complete"}},
-            {"type": "paragraph", "h": 3, "content": {"html": "<p>The NAND gate is <strong>functionally complete</strong>: any Boolean function can be implemented using only NAND gates. This is why CMOS NAND gates are the most common cells in digital IC design.</p>"}},
+            {"type": "paragraph", "h": 3, "content": {"html": "<p>The NAND gate is <strong>functionally complete</strong>: any Boolean function can be implemented using only NAND gates. That makes NAND a basic building block of digital chips.</p>"}},
             {"type": "image_hotspot", "h": 8, "content": {"url": "/images/nand-universality.png", "alt": "NAND gate universality diagram", "hotspots": [
                 {"x": 20, "y": 30, "label": "NOT from NAND", "body": "Tie both NAND inputs together: output = ¬A"},
                 {"x": 55, "y": 50, "label": "AND from NAND", "body": "Two NANDs: first computes ¬(A·B), second inverts to get A·B"},
@@ -837,7 +846,7 @@ def t16(now, aid):
             # OPENART PROMPT: Split diagram showing BFS exploring a graph level by level (highlighted nodes in concentric rings) on the left, and DFS exploring one deep branch then backtracking shown on the right, arrows indicating traversal order, clean white background educational style
             {"type": "image", "h": 6, "content": {"url": "/images/bfs-dfs-comparison.png", "alt": "BFS vs DFS comparison", "caption": "BFS explores level by level; DFS dives deep before backtracking"}},
             {"type": "quiz", "h": 7, "content": {"questions": [
-                {"q": "Which algorithm uses a queue internally?", "options": ["DFS", "BFS", "Dijkstra", "A*"], "answer": 1, "explanation": "BFS uses a FIFO queue to ensure nodes are visited level by level."},
+                {"q": "Which algorithm uses a plain first-in, first-out queue?", "options": ["DFS", "BFS", "Dijkstra", "A*"], "answer": 1, "explanation": "BFS uses a FIFO queue to ensure nodes are visited level by level."},
                 {"q": "BFS guarantees the shortest path only in:", "options": ["Weighted graphs", "Unweighted graphs", "Trees only", "Directed graphs only"], "answer": 1, "explanation": "BFS finds the minimum number of edges between two nodes, which equals the shortest path only when all edges have equal (unit) weight."},
             ]}},
         ],
@@ -850,7 +859,7 @@ def t17(now, aid):
     return tut(
         title="Capacitors: Charge Storage and Energy in Circuits",
         subtitle="Dielectric materials, capacitance, and energy stored in an electric field",
-        description="From the physics of parallel-plate capacitors to practical applications in power supply decoupling, motor start capacitors, and supercapacitors for energy harvesting.",
+        description="From the physics of parallel-plate capacitors to practical applications in power supply decoupling, filtering and supercapacitors for energy harvesting.",
         category="Electronics Basics",
         tags=["capacitor", "capacitance", "energy storage", "dielectric", "supercapacitor"],
         difficulty="beginner",
@@ -925,7 +934,7 @@ def t19(now, aid):
     return tut(
         title="Securing MQTT: TLS, Authentication, and ACLs",
         subtitle="Harden your IoT message bus against eavesdropping and unauthorised access",
-        description="Step-by-step guide to enabling TLS 1.3 on Mosquitto, configuring username/password and certificate-based authentication, topic ACLs, and integrating with JWT-based auth plugins.",
+        description="Step-by-step guide to enabling TLS 1.3 on Mosquitto, configuring username/password and certificate-based authentication, topic ACLs, and a Python client that connects over TLS.",
         category="MQTT",
         tags=["MQTT", "security", "TLS", "Mosquitto", "ACL", "authentication"],
         difficulty="advanced",
@@ -934,7 +943,7 @@ def t19(now, aid):
             {"type": "hero", "h": 6, "content": {"title": "Securing MQTT", "subtitle": "TLS, authentication, and access control", "image_url": "/images/mqtt-security-hero.jpg", "overlay_opacity": 0.55}},
             {"type": "section_heading", "h": 2, "content": {"text": "Why MQTT Security Matters"}},
             {"type": "callout", "h": 3, "content": {"variant": "warning", "title": "Default Mosquitto is open", "body": "Out of the box, Mosquitto accepts anonymous connections on port 1883 with no encryption. Never expose this to the internet."}},
-            {"type": "paragraph", "h": 3, "content": {"html": "<p>Research by Ben Seri and Gregory Vishnipolsky (Armis, 2018) demonstrated man-in-the-middle attacks on unencrypted MQTT deployments in industrial settings. Enabling TLS and authentication is not optional for production IoT systems.</p>"}},
+            {"type": "paragraph", "h": 3, "content": {"html": "<p>Without TLS, anyone on the network path can read MQTT messages and change them, and a broker without authentication lets anyone publish commands to your devices. Enabling TLS and authentication is not optional for production IoT systems.</p>"}},
             {"type": "section_heading", "h": 2, "content": {"text": "Enabling TLS on Mosquitto"}},
             {"type": "code_block", "h": 8, "content": {"language": "bash", "code": "# Generate CA and server certificate (self-signed for testing)\nopenssl genrsa -out ca.key 4096\nopenssl req -new -x509 -days 1826 -key ca.key -out ca.crt\n\nopenssl genrsa -out server.key 2048\nopenssl req -new -key server.key -out server.csr\nopenssl x509 -req -days 730 -in server.csr -CA ca.crt -CAkey ca.key \\\n        -CAcreateserial -out server.crt"}},
             {"type": "code_block", "h": 8, "content": {"language": "ini", "code": "# /etc/mosquitto/mosquitto.conf\nlistener 8883\nprotocol mqtt\ncafile   /etc/mosquitto/certs/ca.crt\ncertfile /etc/mosquitto/certs/server.crt\nkeyfile  /etc/mosquitto/certs/server.key\ntls_version tlsv1.3\nrequire_certificate false  # set true for mutual TLS\nallow_anonymous false\npassword_file /etc/mosquitto/passwd"}},
@@ -1012,13 +1021,59 @@ def build_all(now, aid):
         t17(now, aid), t18(now, aid), t19(now, aid), t20(now, aid),
     ]
 
-def main():
-    if not MONGO_URI:
-        sys.exit("Set MONGO_URI, or run this inside the tutorial-svc container (see the top of this file).")
-    client = MongoClient(MONGO_URI)
-    db     = client[DB_NAME]
-    now    = datetime.now(timezone.utc)
+def _parse_args():
+    import argparse
+    parser = argparse.ArgumentParser(description="Add the 20 example tutorials.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--author", metavar="USERNAME",
+                      help="submit each tutorial for review as this author, editor or admin; "
+                           "a tutorial whose address exists is left alone (safe on a live site)")
+    mode.add_argument("--dev", action="store_true",
+                      help="development only: replace each tutorial by its address and publish it")
+    parser.add_argument("--apply", action="store_true", help="with --author: make the changes (default: only show them)")
+    return parser.parse_args()
 
+
+def _check(tutorials):
+    if PageTreeIn:  # the checks a save from the builder goes through, before anything changes
+        for item in tutorials:
+            PageTreeIn.model_validate(item["version"]["page_tree"])
+
+
+def submit_for_review(db, now, username, apply):
+    """Add each tutorial that isn't there yet as a draft submitted for review. Deletes nothing."""
+    author = db.users.find_one({"username": username, "role": {"$in": ["author", "editor", "admin"]}})
+    if not author:
+        sys.exit(f"No author, editor or admin with username {username!r}.")
+    aid = str(author["_id"])
+    tutorials = build_all(now, aid)
+    _check(tutorials)
+    tracks = {t["name"].strip().lower(): t["_id"] for t in db.tracks.find({}, {"name": 1})}
+    act = "" if apply else "would "
+    print(f"Tutorials (submitted for review by {username})")
+    for item in tutorials:
+        t, ver = item["tutorial"], item["version"]
+        if db.tutorials.find_one({"slug": t["slug"]}, {"_id": 1}):
+            print(f"  exists   {t['slug']}")
+            continue
+        print(f"  {act}add      {t['slug']} ({t['category']})")
+        if not apply:
+            continue
+        # As the API stores a submitted draft
+        t.update({
+            "status": "in_review", "published_version_id": None,
+            "track_id": tracks.get(t["category"].strip().lower()),
+            "workflow": {"submitted_at": now, "submitted_by": aid,
+                         "review_version_id": ver["_id"], "review_version_number": 1},
+        })
+        t.pop("published_at", None)
+        db.versions.insert_one(ver)
+        db.tutorials.insert_one(t)
+    print("Done. They wait in the review queue." if apply else "Nothing changed. Run again with --apply to add them.")
+
+
+def replace_and_publish(db, now):
+    """Development only: delete each tutorial with the same address, then publish the new one."""
     # Find or create an admin author
     admin = db.users.find_one({"role": "admin"})
     if admin:
@@ -1030,9 +1085,7 @@ def main():
         print(f"Created placeholder admin: {aid}")
 
     tutorials = build_all(now, str(aid))
-    if PageTreeIn:  # the checks a save from the builder goes through, before anything changes
-        for item in tutorials:
-            PageTreeIn.model_validate(item["version"]["page_tree"])
+    _check(tutorials)
     tracks = {t["name"].strip().lower(): t["_id"] for t in db.tracks.find({}, {"name": 1})}
     inserted = 0
 
@@ -1058,6 +1111,21 @@ def main():
         print(f"  Inserted [{inserted:02d}/20]: {t['title']}")
 
     print(f"\nDone. {inserted} tutorials seeded into '{DB_NAME}'.")
+
+
+def main():
+    args = _parse_args()
+    if args.dev and args.apply:
+        sys.exit("--apply goes with --author; --dev changes the database straight away.")
+    if not MONGO_URI:
+        sys.exit("Set MONGO_URI, or run this inside the tutorial-svc container (see the top of this file).")
+    client = MongoClient(MONGO_URI)
+    db     = client[DB_NAME]
+    now    = datetime.now(timezone.utc)
+    if args.dev:
+        replace_and_publish(db, now)
+    else:
+        submit_for_review(db, now, args.author, args.apply)
     client.close()
 
 if __name__ == "__main__":
