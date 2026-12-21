@@ -5,7 +5,7 @@
 # the whole .env. Values come from .env through ${...} below.
 #
 # Two Redis instances (ADR-0027):
-#   redis        durable: locks, codes, refresh blocklist, socket tickets,
+#   redis        durable: locks, codes, socket tickets,
 #                the video queue. noeviction + append-only file.
 #   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
 #
@@ -145,7 +145,7 @@ services:
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      # Days a session lasts without being used; 30 days in any case (ADR-0030)
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
     depends_on:
       mongodb:

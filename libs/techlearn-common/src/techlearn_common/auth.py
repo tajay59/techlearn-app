@@ -108,9 +108,8 @@ class AccessTokenVerifier:
     def key_ids(self) -> list[str]:
         return list(self._keys)
 
-    def decode_signed(self, token: str) -> dict:
-        """Return the claims of any unexpired token signed by one of the keys,
-        or raise 401. `decode` also checks that it's an access token."""
+    def decode(self, token: str) -> dict:
+        """Return the claims of a valid, unexpired access token, or raise 401."""
         try:
             header = jwt.get_unverified_header(token)
         except jwt.PyJWTError:
@@ -123,7 +122,7 @@ class AccessTokenVerifier:
         if key is None:
             raise _unauthorized("Invalid token")
         try:
-            return jwt.decode(
+            payload = jwt.decode(
                 token,
                 key,
                 algorithms=[ALGORITHM],
@@ -131,10 +130,6 @@ class AccessTokenVerifier:
             )
         except jwt.PyJWTError:
             raise _unauthorized("Invalid token")
-
-    def decode(self, token: str) -> dict:
-        """Return the claims of a valid, unexpired access token, or raise 401."""
-        payload = self.decode_signed(token)
         if payload.get("type") != "access" or not payload.get("role"):
             raise _unauthorized("Invalid token")
         return payload
@@ -151,7 +146,7 @@ class AccessTokenVerifier:
 
     def current_claims(self, authorization: str = Header(default=None)) -> dict:
         """FastAPI dependency: every claim of the Bearer token, including the
-        session ID `sid` (tokens from before sessions have none)."""
+        session ID `sid` (ADR-0030)."""
         return self._bearer(authorization)
 
 

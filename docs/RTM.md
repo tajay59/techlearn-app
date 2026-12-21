@@ -401,7 +401,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| SEC-1 | Access and refresh tokens | Met | TAD 9.2; ADR-0005; Security SD-1, SD-9 | auth-svc; `utils/auth.py` in every service | Initial build; P1-6 (15-minute tokens); P1-7 | Code review; API tests (P1-21) | — | No case |
+| SEC-1 | Access and refresh tokens | Met | TAD 9.2; ADR-0005, ADR-0029, ADR-0030; Security SD-1, SD-9 | auth-svc (`utils/sessions.py`, `utils/jwt.py`); `utils/auth.py` in every service; the shared package | Initial build; P1-6; P1-7 | `test_sessions.py`, `test_token_contract.py` (auth-svc), `test_ending_sessions.py` (user-svc), `test_session_sockets.py` (tutorial-svc), `test_auth.py` (shared package) | — | No case |
 | SEC-2 | Argon2id password hashing | Met | Security 7.1 | `utils/passwords.py` in auth-svc and user-svc; `scripts/seed-admin.py` | P1-9 | Code review | — | No case |
 | SEC-3 | Rate limits in Kong | Met | TAD 5.2 | `kong/kong.yml` | Initial build | `kong/kong.yml`; the stack smoke test | — | No case |
 | SEC-4 | Uploads checked by their content | Partial | Security 7.4 | asset-svc (content sniffing; 500 MB server setting) | P2-20 | API tests | — | No case |
@@ -507,7 +507,7 @@ Requirements that aren't done, or that a case contradicts, whose Work cell names
 
 | Document | Change | Owner |
 |---|---|---|
-| [TRD](TRD.md) | DEP-2 → Met (RTF-2); AVL-2 → Partial (RTF-3); SEC-1's 60-minute access tokens → 15 minutes when P1-6 ships (Security SD-1) | The TAD session (owner of the PRD and TRD) |
+| [TRD](TRD.md) | DEP-2 → Met (RTF-2); AVL-2 → Partial (RTF-3) | The TAD session (owner of the PRD and TRD) |
 | [PRD](PRD.md) | Review each row of section 7 | Same |
 | Roadmap | P1-24 runs `scripts/docs/rtm.py --check` with the documentation checks; P1-5 takes TH-61 (TPF-4, TAD RISK-38), the roadmap's RC-9 | Done in this change |
 | Roadmap | Place the work of RTF-1 and RTF-4 | At the next monthly review |

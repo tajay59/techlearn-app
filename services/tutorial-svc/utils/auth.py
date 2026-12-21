@@ -11,3 +11,4 @@ from config import settings
 verifier = AccessTokenVerifier(settings.token_public_keys)
 decode_access_token = verifier.decode
 get_current_user = verifier.current_user
+get_current_claims = verifier.current_claims

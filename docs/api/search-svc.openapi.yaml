@@ -139,20 +139,20 @@ components:
       description: |
         The access token returned by sign-in, refresh, sign-up and accepting an
         invitation. EdDSA (Ed25519), signed by auth-svc; the `kid` header names the
-        key. Claims `sub` (user ID), `role`,
-        `type: access`, `iss: techlearn-jwt`, `exp`. Valid for 60 minutes
-        (`ACCESS_TOKEN_EXPIRE_MINUTES`). Every service checks it itself; Kong doesn't.
-        The role is read from the token, so a role change or a deactivation takes
-        effect when the token is next refreshed, at most 60 minutes later.
+        key. Claims `sub` (user ID), `role`, `sid` (session ID), `type: access`,
+        `iss: techlearn-jwt`, `exp`. Valid for 15 minutes. Every service checks it
+        itself; Kong doesn't. The role is read from the token: a role change or a
+        deactivation ends the person's sessions, and a token already issued works
+        until it expires.
     refreshCookie:
       type: apiKey
       in: cookie
       name: refresh_token
       description: |
-        The refresh token: an HS256 JWT with `type: refresh`, valid for 7 days
-        (`REFRESH_TOKEN_EXPIRE_DAYS`), in an `HttpOnly; Secure; SameSite=Strict`
-        cookie set by sign-in, refresh, sign-up and accepting an invitation. Each
-        refresh replaces it and blocks the old one in Redis.
+        The refresh token: an opaque value that belongs to a session record, in an
+        `HttpOnly; Secure; SameSite=Strict` cookie set by sign-in, refresh, sign-up
+        and accepting an invitation. Valid for 7 days (`REFRESH_TOKEN_EXPIRE_DAYS`),
+        and never longer than 30 days after the sign-in. Each refresh replaces it.
   responses:
     BadRequest:
       description: The request can't be carried out, for a reason given in `detail`.

@@ -17,8 +17,13 @@ class Settings(BaseSettings):
     # Extra public keys that tokens may still be checked against during a key
     # change; this service's own public key is always accepted.
     token_public_keys: str = ""
-    access_token_expire_minutes: int = 60
+    # Not taken from .env by docker-compose.yml: 15 minutes is how long an ended
+    # session's access token can still work (ADR-0030).
+    access_token_expire_minutes: int = 15
+    # A session ends when it isn't used for this many days, and in any case
+    # session_max_days after the sign-in.
     refresh_token_expire_days: int = 7
+    session_max_days: int = 30
     service_port: int = 8001
 
     otp_expire_seconds: int = 900

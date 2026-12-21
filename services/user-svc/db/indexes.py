@@ -37,6 +37,11 @@ async def create_indexes() -> None:
     await db.users.create_index([("username", ASCENDING)], unique=True)
     await db.users.create_index([("role", ASCENDING)])
 
+    # sessions (ADR-0030; auth-svc's collection): a person's open sessions, and
+    # each record goes when its 30 days are over.
+    await db.sessions.create_index([("user_id", ASCENDING), ("ended_at", ASCENDING)])
+    await db.sessions.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
+
     # tutorials (created here so they exist before tutorial-svc writes)
     await db.tutorials.create_index([("slug", ASCENDING)], unique=True)
     await db.tutorials.create_index([("status", ASCENDING)])

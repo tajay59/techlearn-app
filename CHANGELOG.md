@@ -22,14 +22,29 @@ Every release of TechLearn that has reached production, newest first, and the ch
   ```
 
   It adds `TOKEN_SIGNING_KEY` (secret, for auth-svc only) and `TOKEN_PUBLIC_KEYS` to `.env`. Leave `SECRET_KEY` there until going back to the earlier version is ruled out, then delete the line: nothing reads it any more.
+- `ACCESS_TOKEN_EXPIRE_MINUTES` in `.env` is no longer read: access tokens last 15 minutes. Delete the line when a rollback is ruled out. `REFRESH_TOKEN_EXPIRE_DAYS` stays, as the days a sign-in lasts without a visit.
+- user-svc creates the `sessions` collection's two indexes at start; there is nothing to do by hand.
+- **After restoring a backup**, from now on, delete the documents in `sessions` (`db.sessions.deleteMany({})`), so sessions ended since the backup don't come back. Everyone then signs in again.
 - **Everyone signs in again once** after the deploy, and once more after a rollback: tokens signed the old way are not accepted. Drafts are saved on the server, but tell people who are editing to save before the deploy.
 - Development: run `scripts/ops/gen-token-keys.sh .env` once, then `docker compose up -d --build`.
 
+### Added
+
+- **Sign out everywhere**, on the profile page (now linked from the dashboard) and as `POST /api/v1/auth/logout-all`: ends every session of the account, on every device. (P1-6)
+- Each sign-in has a session record in MongoDB (`sessions`, ADR-0030). (P1-6)
+
 ### Changed
 
+- **Sessions** (ADR-0030, roadmap P1-6). A session ends 30 days after the sign-in, or after 7 days without a visit. A refresh token that was already replaced ends the session when it is used again, except in the 30 seconds after its replacement, when it gets the same replacement. A password reset, a role change, a deactivation and a deletion end all of the person's sessions, so changing someone's role signs them out.
+- Access tokens last 15 minutes instead of 60. The web app renews them before they expire, and signs out only when the session is over, not when the server can't be reached.
+- A WebSocket closes when the sign-in session that opened it ends.
 - **Access tokens are signed with Ed25519** (EdDSA) by auth-svc only (ADR-0029, roadmap P1-7). Every other service checks them with the public key and holds nothing that could sign one; `SECRET_KEY` is gone. Tokens name their key (`kid`), so the key can be replaced without signing anyone out.
 - The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
 - The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.
+
+### Fixed
+
+- When a sign-in couldn't be renewed, the requests waiting for it never finished. Now they fail like any other request. (Part of FLOW-14)
 
 ## [0.5.0] - 2026-12-21
 

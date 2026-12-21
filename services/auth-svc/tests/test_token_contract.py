@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from config import settings
 from techlearn_common.auth import AccessTokenVerifier, key_id, load_private_key, load_public_key
-from utils.jwt import create_access_token, create_refresh_token
+from utils.jwt import create_access_token
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def verifier():
 
 
 def test_the_test_pair_matches_and_the_token_names_its_key():
-    token = create_access_token({"sub": "user-1", "role": "editor"})
+    token = create_access_token("user-1", "editor", "session-1")
     header = jwt.get_unverified_header(token)
     assert header["alg"] == "EdDSA"
     assert header["kid"] == key_id(load_private_key(settings.token_signing_key))
@@ -27,11 +27,12 @@ def test_the_test_pair_matches_and_the_token_names_its_key():
 
 
 def test_access_token_from_auth_svc_passes_the_shared_check(verifier):
-    claims = verifier.decode(create_access_token({"sub": "user-1", "role": "editor"}))
+    claims = verifier.decode(create_access_token("user-1", "editor", "session-1"))
     assert (claims["sub"], claims["role"], claims["type"]) == ("user-1", "editor", "access")
 
 
-def test_refresh_token_from_auth_svc_fails_the_shared_check(verifier):
+@pytest.mark.parametrize("token", ["0" * 32 + ".family.current", ""])
+def test_a_refresh_token_fails_the_shared_check(verifier, token):
     with pytest.raises(HTTPException) as e:
-        verifier.decode(create_refresh_token({"sub": "user-1", "role": "editor"}))
+        verifier.decode(token)
     assert (e.value.status_code, e.value.detail) == (401, "Invalid token")

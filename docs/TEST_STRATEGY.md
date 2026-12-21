@@ -165,7 +165,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `tutorial-svc/models/page_tree.py` | What content is accepted | Every block type; unknown types refused (422); size and nesting limits |
 | `tutorial-svc/routers/locks.py` | One editor at a time | Take, heartbeat, expiry, release, force-release; two editors racing |
 | `tutorial-svc/utils/access.py` and `routers/versions.py` | Who can see drafts; restore without losing history | Every role against every status; restore creates a new version |
-| `auth-svc/utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, blocklist, replay answered with the replacement for 30 seconds and refused after, sign-out blocking the replacement, lockout after 10 failures in 15 minutes, codes and their attempt limits; later the session records of Security SD-1 |
+| `auth-svc/utils/sessions.py`, `utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, refreshes at the same moment, replay answered with the replacement for 30 seconds and ending the session after, the 7- and 30-day limits, everything that ends sessions, lockout after 10 failures in 15 minutes, codes and their attempt limits |
 | `utils/auth.py` in every service | Every request's identity | Expired, wrong type, wrong key, missing `sub`: one shared test set (section 4.1) |
 | `search-svc/kafka/extract.py` | What readers can find | Every text-bearing prop; unpublished text never indexed |
 | `asset-svc/utils/storage_refs.py` and the upload checks in `routers/assets.py` | Files kept or deleted; what may be uploaded | Shared files survive one owner's delete (DATA-1); types decided by content, not name; size limits |

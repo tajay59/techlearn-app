@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
+import { useAuthStore } from '@/stores/auth'
+import { CLOSE_SESSION_ENDED } from '@/utils/socketCodes'
 
 export interface AppNotification {
   id: string
@@ -60,7 +62,11 @@ export const useNotificationStore = defineStore('notifications', () => {
     }
 
     ws.onerror = () => { ws = null }
-    ws.onclose = () => { ws = null }
+    ws.onclose = (event) => {
+      ws = null
+      // The session ended elsewhere: the refresh finds out and signs out here
+      if (event.code === CLOSE_SESSION_ENDED) void useAuthStore().refresh().catch(() => {})
+    }
   }
 
   function disconnect() {

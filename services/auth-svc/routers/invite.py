@@ -11,14 +11,15 @@ Kong limits them to 10 a minute per IP.
 import hashlib
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from db.mongodb import get_db
 from models.auth import TokenResponse
-from utils.jwt import create_access_token, create_refresh_token
+from utils.jwt import token_response
 from utils.session_cookies import set_session_cookies
+from utils.sessions import start_session
 from utils.passwords import hash_password
 
 router = APIRouter()
@@ -56,7 +57,7 @@ async def check_invite(body: InviteCheck, db=Depends(get_db)):
 
 
 @router.post("/accept", response_model=TokenResponse)
-async def accept_invite(body: InviteAccept, response: Response, db=Depends(get_db)):
+async def accept_invite(body: InviteAccept, request: Request, response: Response, db=Depends(get_db)):
     user = await _find_invite(db, body.token)
     hashed = await hash_password(body.password)
     now = datetime.now(timezone.utc)
@@ -82,7 +83,6 @@ async def accept_invite(body: InviteAccept, response: Response, db=Depends(get_d
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID)
 
     user_id = str(activated["_id"])
-    access_token = create_access_token({"sub": user_id, "role": activated["role"]})
-    refresh_token = create_refresh_token({"sub": user_id})
-    set_session_cookies(response, refresh_token)
-    return TokenResponse(access_token=access_token, token_type="bearer")
+    session = await start_session(db, user_id, request)
+    set_session_cookies(response, session.refresh_token, session.max_age)
+    return token_response(user_id, activated["role"], session.session_id)

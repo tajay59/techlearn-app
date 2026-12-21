@@ -489,7 +489,8 @@ operations:
       A single-use ticket, valid for 30 seconds, to open
       `/ws/notifications?ticket=...` (browsers can't send headers on a WebSocket,
       and a token in the URL would be logged). An author's, editor's or admin's
-      ticket also opens `/ws/mqtt?...&ticket=...` for any topic.
+      ticket also opens `/ws/mqtt?...&ticket=...` for any topic. The socket closes
+      with code `4401` when the sign-in session of the ticket ends.
     roles: [signed-in]
     responses:
       "200":

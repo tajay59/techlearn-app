@@ -118,7 +118,7 @@ The services can't run on your machine outside Docker. Kong routes to container 
 |---|---|---|
 | Images (production layer only) | `IMAGE_REGISTRY`, `TECHLEARN_TAG` | No |
 | MongoDB | `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_PASSWORD_AUTH_SVC`, `MONGO_PASSWORD_USER_SVC`, `MONGO_PASSWORD_TUTORIAL_SVC`, `MONGO_PASSWORD_ASSET_SVC`, `MONGO_PASSWORD_SETTINGS_SVC`, `MONGO_PASSWORD_SEARCH_SVC`, `MONGO_PASSWORD_MQTT_SVC`, `MONGO_PASSWORD_NOTIF_SVC`, `MONGO_PASSWORD_SHOP_SVC` | Yes: the passwords |
-| Tokens and encryption | `TOKEN_SIGNING_KEY` and `TOKEN_PUBLIC_KEYS` (a key pair, [ADR-0029](docs/adr/0029-ed25519-token-signing.md)), `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `FERNET_KEY` | Yes: the key pair, `FERNET_KEY` |
+| Tokens and encryption | `TOKEN_SIGNING_KEY` and `TOKEN_PUBLIC_KEYS` (a key pair, [ADR-0029](docs/adr/0029-ed25519-token-signing.md)), `REFRESH_TOKEN_EXPIRE_DAYS`, `FERNET_KEY` | Yes: the key pair, `FERNET_KEY` |
 | E-mail | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_FROM_NAME`, `PUBLIC_BASE_URL` | Yes, to receive e-mails |
 | WebSockets | `WS_ALLOWED_ORIGINS` | No |
 | Uploads and invitations | `STORAGE_QUOTA_GB`, `STORAGE_QUOTA_PER_USER_GB`, `INVITE_VALID_DAYS` | No |
