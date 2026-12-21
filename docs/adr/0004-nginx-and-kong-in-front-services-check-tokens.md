@@ -39,7 +39,7 @@ As built:
 
 - Kong's configuration is a file in git, reviewed like code, and needs no database.
 - **A route missing from `kong.yml` fails only in production-like setups.** The service works when called directly; through Kong it answers `404 no Route matched`. Two such gaps exist: `/api/v1/tracks` (TAD RISK-1, confirmed in production) and `PATCH /api/v1/assets/{id}` (RISK-2). The stack smoke test should call one route per prefix and method.
-- **Every service held `SECRET_KEY`** until [ADR-0029](0029-ed25519-token-signing.md), so a compromised service could mint a token for any role; now only auth-svc can sign. Token checks are copied code, and a flaw in one copy (RISK-8) has to be fixed in nine places.
+- **Only auth-svc can sign tokens**, since [ADR-0029](0029-ed25519-token-signing.md). The other services check them with the public key, through the shared package ([ADR-0028](0028-shared-python-package.md)).
 - A request makes two proxy hops (nginx, then Kong), and Kong costs 256 MB on the shared server.
 - `GET /api/v1/health`, `/docs` and `/openapi.json` are not routed, so they can only be reached inside the Docker network (RISK-18).
 - WebSockets bypass Kong, so Kong's rate limits don't apply to them.

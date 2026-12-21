@@ -11,7 +11,7 @@
 
 ## Context
 
-Every service checks the access token itself ([ADR-0004](0004-nginx-and-kong-in-front-services-check-tokens.md)). With HS256, the key that checks a token is the key that signs one, so every service that checks tokens, and the video worker that parses uploads, held a key that could issue a token for any role. Only auth-svc has a reason to sign.
+Every service checks the access token itself ([ADR-0004](0004-nginx-and-kong-in-front-services-check-tokens.md)). With HS256, the key that checks a token is also the key that signs one. Only auth-svc has a reason to sign, so the two should be separate keys.
 
 Forces:
 
@@ -52,7 +52,7 @@ If a private key leaks, skip step 2's overlap: put only the new pair in place an
 
 ## Consequences
 
-- A leak of any other service's settings no longer lets anyone issue a token.
+- The other services' settings hold nothing that can sign a token.
 - `cryptography` is a dependency of every service that checks tokens, through the package's `auth` extra.
 - Tests, the OpenAPI export and the load-test seed sign with a throwaway pair. The load-test seed runs in auth-svc, the only container that can sign.
 - One more secret on the server to back up and to keep out of logs. Losing it costs nothing but a new pair: tokens last 15 minutes.
