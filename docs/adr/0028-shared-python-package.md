@@ -43,4 +43,4 @@ Accepted on 2026-12-21: option 2.
 - A change to the package reaches every image at the next release; the release workflow already rebuilds every image on each push to `main`.
 - A new dependency of the package must be added to every service's lock (`uv lock` in each folder), and the package's own lock is updated by Dependabot with the services' (`/libs/*`).
 - Building one image by hand needs the extra context: `docker build --build-context common=./libs/techlearn-common services/<name>`. `docker compose build` handles it.
-- auth-svc signs tokens and doesn't use the package yet; a contract test checks that its tokens pass the shared check and its refresh tokens fail it.
+- auth-svc signs tokens, so it uses the package for MongoDB and Kafka but not for the token check; a contract test checks that its tokens pass the shared check and its refresh tokens fail it.

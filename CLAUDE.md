@@ -33,7 +33,7 @@ uv sync --frozen                                                # installs uv.lo
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
-cd libs/techlearn-common && uv run pytest -q                    # the shared package (ADR-0028)
+cd libs/techlearn-common && uv run --all-extras pytest -q       # the shared package (ADR-0028)
 
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 

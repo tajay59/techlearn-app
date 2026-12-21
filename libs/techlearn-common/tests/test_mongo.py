@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("pymongo")
+if os.environ.get("TL_IMPL") == "service":
+    pytest.importorskip("pymongo")  # a service without the mongo extra skips these
 
 from techlearn_common.mongo import CLIENT_OPTIONS, MongoConnection  # noqa: E402
 

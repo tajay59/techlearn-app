@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("aiokafka")
+SERVICE = os.environ.get("TL_IMPL") == "service"
+if SERVICE:
+    pytest.importorskip("aiokafka")  # a service without the kafka extra skips these
 
 from techlearn_common.events import EventProducer  # noqa: E402
-
-SERVICE = os.environ.get("TL_IMPL") == "service"
 DAY_MS = str(24 * 60 * 60 * 1000)
 TOPICS = {"thing.created": {}, "email.code": {"retention.ms": DAY_MS}}
 

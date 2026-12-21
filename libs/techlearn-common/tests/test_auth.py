@@ -14,7 +14,10 @@ from pathlib import Path
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
 
-jwt = pytest.importorskip("jwt")  # the auth extra
+if os.environ.get("TL_IMPL") == "service":
+    jwt = pytest.importorskip("jwt")  # a service without the auth extra skips these
+else:
+    import jwt  # in the package: uv sync --all-extras
 
 KEY = "auth-tests-secret-not-for-production-0123456789"
 OTHER_KEY = "another-secret-not-for-production-0123456789ab"
