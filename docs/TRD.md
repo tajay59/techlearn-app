@@ -88,7 +88,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 |---|---|---|
 | Database | MongoDB, one node, database `techlearn`; to be upgraded to 9.0 (DEP-8) | `mongo:7` |
 | Cache, pub/sub, locks, rate-limit counters, refresh-token blocklist | Redis | `redis:7-alpine` |
-| Events between services | Kafka with ZooKeeper; topics created automatically | `confluentinc/cp-kafka:7.9.11`, `zookeeper:3.9.6` |
+| Events between services | Kafka in KRaft mode: one node, broker and controller, no ZooKeeper (ADR-0023); topics created automatically; data on the `kafka_data` volume | `confluentinc/cp-kafka:7.9.11` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
 | Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, request bodies up to 2 GB | `nginx:1.27-alpine` |
 | API gateway | Kong, DB-less (`kong/kong.yml`): routes by path and applies Redis-backed rate limits. It does not check tokens | `kong:3.9` |
@@ -160,8 +160,8 @@ Memory limits on the shared server (`docker-compose.shared-host.yml`). They add 
 | kong | 256 MB | notif-svc | 128 MB |
 | auth-svc, user-svc, tutorial-svc | 160 MB each | mongodb (cache 0.25 GB) | 512 MB |
 | asset-svc | 320 MB | redis (max 64 MB, LRU) | 96 MB |
-| asset-celery-worker (FFmpeg) | 512 MB | zookeeper | 256 MB |
-| asset-celery-beat | 128 MB | kafka | 512 MB |
+| asset-celery-worker (FFmpeg) | 512 MB | kafka | 512 MB |
+| asset-celery-beat | 128 MB | | |
 | mosquitto | 32 MB | | |
 
 ## 6. Compatibility and accessibility
@@ -238,7 +238,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-3 | Frontend packages are locked in `package-lock.json` and installed with `npm ci`. `legacy-peer-deps` stays until `@vee-validate/zod` accepts Zod 4 | Met |
 | DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
 | DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service, vue-tsc in strict mode, the Vite build and gitleaks | Met |
-| DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Planned |
+| DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
 | DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Planned |
 

@@ -6,6 +6,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Changed
+
+- `events.asyncapi.yaml`: the Kafka server is Confluent Platform 7.9 (Kafka 3.9) in KRaft mode, without ZooKeeper. Topics, messages and the address `kafka:9092` are unchanged; nothing changes for a client.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

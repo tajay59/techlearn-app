@@ -105,12 +105,6 @@ services:
     command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
     mem_limit: 96m
 
-  zookeeper:
-    <<: *shared
-    environment:
-      ZK_SERVER_HEAP: "128"
-    mem_limit: 256m
-
   kafka:
     <<: *shared
     environment:

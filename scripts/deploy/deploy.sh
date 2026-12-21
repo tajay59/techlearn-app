@@ -310,6 +310,19 @@ main() {
   git -c advice.detachedHead=false checkout -q --detach "$REF" || fail "git checkout failed"
   env_set TECHLEARN_TAG "$TAG" .env
 
+  # Going back to a version whose Kafka runs with ZooKeeper (before ADR-0023):
+  # Compose would hand the recreated container the KRaft data on kafka_data,
+  # which that Kafka refuses ("unexpected version in meta.properties"), and it
+  # would restart for ever. Remove the container first; the volume stays. The
+  # older Kafka starts empty, as after any switch between the two.
+  local kafka_id
+  kafka_id=$(docker compose ps -aq kafka 2>/dev/null || true)
+  if [ -n "$kafka_id" ] && docker compose config --services 2>/dev/null | grep -qx zookeeper \
+     && docker inspect "$kafka_id" --format '{{range .Mounts}}{{.Name}} {{end}}' 2>/dev/null | grep -q 'kafka_data'; then
+    say "Kafka goes back to ZooKeeper: removing its KRaft container first (the kafka_data volume stays)"
+    docker compose rm -sf kafka >/dev/null || fail "couldn't remove the Kafka container: docker compose rm -sf kafka"
+  fi
+
   say "Starting $TAG (docker compose up --wait)"
   if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT"; then
     # When ZooKeeper and Kafka are both recreated, the new Kafka's first start

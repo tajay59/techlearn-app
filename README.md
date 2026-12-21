@@ -151,7 +151,7 @@ These e-mails really go out, so use only addresses you control. Without an SMTP 
 | 27017 | MongoDB | For tools such as MongoDB Compass; sign in with the root user from `.env` |
 | 6379 | Redis (the durable instance) | |
 
-The services themselves (8001 to 8010), the cache Redis, Kafka, ZooKeeper and Mosquitto have no ports on your machine; they are reached inside the Docker network.
+The services themselves (8001 to 8010), the cache Redis, Kafka and Mosquitto have no ports on your machine; they are reached inside the Docker network.
 
 ## Everyday commands
 

@@ -9,6 +9,16 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- **Just before the deploy, check that no event is waiting.** Kafka starts again with empty topics, so an event not yet handled is lost, an e-mail from notif-svc above all. `docker compose exec kafka kafka-consumer-groups --bootstrap-server localhost:9092 --describe --all-groups` should show a `LAG` of 0 in every row.
+- During the deploy, Kafka moves to KRaft mode and ZooKeeper's container is removed. Kafka's data moves to a new volume, `kafka_data`; the old Kafka and ZooKeeper data stay behind in unnamed volumes that nothing uses. Leave them, or remove them one by one: on the shared server, don't prune all unnamed volumes, which would take other projects' too.
+- Going back to an earlier version with `deploy.sh --rollback` works: it removes the KRaft Kafka container first, because the earlier Kafka can't read its data. That Kafka starts empty too, so check for waiting events first here as well.
+
+### Changed
+
+- Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
