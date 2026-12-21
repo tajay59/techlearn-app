@@ -120,7 +120,7 @@ async def create_tutorial(
     user_id, role = current_user
     if role not in ("author", "editor", "admin"):
         raise HTTPException(status_code=403)
-    category = await resolve_track(db, body.category)
+    category, track_id = await resolve_track(db, body.category)
     slug = await generate_slug(body.title, db)
     doc = {
         "slug": slug,
@@ -128,6 +128,7 @@ async def create_tutorial(
         "subtitle": body.subtitle,
         "description": body.description,
         "category": category,
+        "track_id": track_id,
         "tags": body.tags,
         "author_id": user_id,
         "status": "draft",

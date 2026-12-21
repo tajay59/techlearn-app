@@ -368,18 +368,9 @@ const total        = ref(0)
 
 // ── Tracks ─────────────────────────────────────────────────────────────────────
 
-// A track holds the published tutorials whose category is its name (any case)
-const countsByCategory = computed<Record<string, number>>(() => {
-  const map: Record<string, number> = {}
-  for (const t of allTutorials.value) {
-    const key = (t.category || '').toLowerCase()
-    if (key) map[key] = (map[key] ?? 0) + 1
-  }
-  return map
-})
-
+// Counted by tutorial-svc, which links tutorials to their track by ID
 function trackCount(tr: Track): number {
-  return countsByCategory.value[tr.name.toLowerCase()] ?? 0
+  return tr.tutorial_count ?? 0
 }
 
 // An empty track would lead to "No results", so only tracks with tutorials show

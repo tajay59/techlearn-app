@@ -248,7 +248,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `title` | string | ✓ | |
 | `subtitle` | string | ✓ | Default `""` |
 | `description` | string | ✓ | Default `""` |
-| `category` | string | ✓ | The **name** of a track: free text, may be `""`. Tracks find their tutorials by matching it (DATA-5). Planned: replaced by `track_id` (C-2) |
+| `category` | string | ✓ | A copy of the track's **name**, which lists, the Learn page and search show and filter on. Renaming the track rewrites it. Older tutorials may have free text, or `""`. The link itself is `track_id` (C-2) |
 | `tags` | array of string | ✓ | |
 | `author_id` | string | ✓ | `users._id` stored as a string (DATA-4). Planned: ObjectId |
 | `status` | enum | ✓ | `draft`, `in_review`, `approved`, `published`, `archived` (section 12.1) |
@@ -270,7 +270,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.pushed_live_at`, `workflow.pushed_live_by` | date; string | ○ | The latest push live |
 | `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
 | `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
-| `track_id` | ObjectId or null | P | → `tracks` (C-2) |
+| `track_id` | ObjectId or null | | → `tracks` (C-2, since 0.3.1). Set with `category` when a track is chosen; cleared when the track is deleted. Older tutorials get it from `scripts/migrations/0001-tutorial-track-id.py`; until then they count for the track that has their category's name |
 | `series_id` | ObjectId or null | P | → `series`. A tutorial is in at most one series (PRD SER-7, C-10) |
 | `published_parts[]` | object | P | `product_id` (ObjectId) and `quantity` (int): the `parts_list` items of the published version, summed per product. tutorial-svc writes it whenever `published_version_id` changes (D-9, C-11) |
 
@@ -310,10 +310,11 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `{author_id: 1}` | | user-svc | An author's tutorials |
 | `{tags: 1}` | | user-svc | Tag filters |
 | `{category: 1}` | | user-svc | Track filters |
-| `{status: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
+| `{track_id: 1}` | | user-svc | A renamed or deleted track's tutorials (C-2) |
+| `{status: 1, category: 1}`, `{status: 1, track_id: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
 | `full_text_search` | text: `title` (weight 10), `tags` (5), `subtitle` (3), `description` (2), `search_text` (1) | user-svc | search-svc |
 | Planned: `{status: 1, published_at: -1}` | | tutorial-svc | The published list sorts by date (DATA-12) |
-| Planned: `{track_id: 1}`, `{series_id: 1}`, `{"published_parts.product_id": 1}` | | tutorial-svc | Tracks, series, the shop's "used in" |
+| Planned: `{series_id: 1}`, `{"published_parts.product_id": 1}` | | tutorial-svc | Tracks, series, the shop's "used in" |
 
 Each `workflow` field keeps only the latest event of its kind; `audit_log` will keep the history (section 5.18).
 
@@ -353,7 +354,7 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `name` | string | ✓ | Shown on the home page. Today it is also the link to tutorials (`tutorials.category`, DATA-5) |
+| `name` | string | ✓ | Shown on the home page. Its tutorials keep a copy in `tutorials.category`, which a rename rewrites (C-2) |
 | `slug` | string | ✓ | Unique |
 | `color` | string | ✓ | Hex colour; default `#1f8a5b` |
 | `description` | string | ✓ | |
@@ -363,7 +364,7 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 - Index: `{slug: 1}`, unique, created by tutorial-svc.
 - Six tracks (Electronics Basics, IoT, MQTT, Computer Algorithms, Vue, Security; `utils/default_tracks.py`) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15). Their names match the published tutorials' categories. Until 0.3.1 the defaults were Vue, IoT, Security, Pedagogy, Writing and Platform; `scripts/data/home_tracks_2026_12.py` updates a site seeded with those, once.
 - The home page shows only tracks with at least one published tutorial.
-- The API adds `tutorial_count`. It counts published tutorials whose `category` matches the track's name, case-insensitively, with one query per track (DATA-5).
+- The API adds `tutorial_count`: published tutorials with the track's `track_id`, plus those without one whose `category` matches the track's name, ignoring case. One pass for all tracks (C-2).
 
 ### 5.7 `progress`
 
@@ -1062,7 +1063,7 @@ erDiagram
   users ||--o{ notifications : "user_id (string)"
   users ||--o{ assets : "uploaded_by (string)"
   users ||--o{ mqtt_brokers : "created_by"
-  tracks ||--o{ tutorials : "category = tracks.name"
+  tracks ||--o{ tutorials : "track_id (category: copy of the name)"
   tutorials ||--o{ versions : "tutorial_id"
   tutorials |o--o| versions : "published_version_id"
   tutorials |o--o| versions : "workflow review and approved pins"
@@ -1100,7 +1101,7 @@ What happens to each reference when its target goes:
 | Reference | Type today | When the target is deleted, today | Decided |
 |---|---|---|---|
 | `tutorials.author_id` → `users` | string | The tutorials are archived | The minimal record stays; tutorials are unchanged (D-2) |
-| `tutorials.category` → `tracks.name` | name | The link silently breaks, also on rename | `track_id`; deleting a track clears it on its tutorials (C-2) |
+| `tutorials.track_id` → `tracks` (and `category`, a copy of the name) | ObjectId, since 0.3.1 | `track_id` is cleared; `category` stays as text. A rename rewrites `category` | Built (C-2) |
 | `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
 | `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Left pointing at nothing | Point at the minimal record (D-2) |
 | `versions.tutorial_id` → `tutorials` | ObjectId | Orphaned | Deleted with the tutorial (D-5) |
@@ -1363,7 +1364,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 2. Convert string references to ObjectId (DATA-4, C-1). Production has little data, so this is cheap now.
 3. Lower-case e-mail addresses, after checking for clashes (DATA-13, C-3). Then replace the `users` unique indexes with partial ones (C-4).
 4. `student` → `viewer` (PRD ACC-9).
-5. Fill `tutorials.track_id` from `category` by matching track names (C-2).
+5. Fill `tutorials.track_id` from `category` by matching track names (C-2): `scripts/migrations/0001-tutorial-track-id.py`, written for 0.3.1.
 6. Fill `versions.pinned_by` and `versions.asset_ids` (D-1, C-6). Then retire `asset_refs` and `storage_files`.
 7. `email_logs`: remove `payload` from documents written before `07cb12e`. Add the TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22).
 8. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
@@ -1462,7 +1463,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | ID | Default | Why | Section |
 |---|---|---|---|
 | C-1 | A reference has the same BSON type as the `_id` it points to | Ends silent misses (DATA-3, DATA-4) | 3.2 |
-| C-2 | `tutorials.track_id` replaces `category`. Deleting a track clears it on its tutorials | Renaming a track stops breaking links (DATA-5) | 5.4 |
+| C-2 | `tutorials.track_id` links a tutorial to its track; `category` stays as a copy of the name. Deleting a track clears it on its tutorials. Built in 0.3.1 | Renaming a track stops breaking links (DATA-5) | 5.4 |
 | C-3 | E-mail addresses are lower-cased on write and lookup | DATA-13 | 5.3 |
 | C-4 | The unique indexes on `users.email` and `users.username` become partial | Many deleted accounts' records can exist without either field (D-2) | 5.3 |
 | C-5 | Each owner service creates its own indexes and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |

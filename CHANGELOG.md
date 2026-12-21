@@ -13,6 +13,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
 - After the deploy, line the tracks up with the tutorials and add the new Vue and Security tutorials for review. On the server, from `/opt/techlearn`: `docker exec -i techlearn-tutorial-svc python - --author <your username> < scripts/data/home_tracks_2026_12.py` shows what it would do; add `--apply` to do it. It renames no tutorial, retires the Pedagogy, Writing and Platform tracks unless a published tutorial is filed under one, and adds three tutorials as drafts waiting for review. Running it twice changes nothing.
+- Then link the tutorials to their tracks by ID: `docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0001-tutorial-track-id.py` shows what it would do; add `--apply` to do it. Track counts are right before and after; until it runs, renaming a track still leaves its older tutorials behind.
 - Check where the home page's banners lead, in the banner editor. A banner that names a tutorial nobody has published now opens "That tutorial isn't available" instead of an empty page. New sites' example banners open the Learn page.
 
 ### Added
@@ -24,6 +25,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Tutorials are linked to their track by ID as well as by name, so renaming a track keeps its tutorials, which take the new name. Deleting a track unlinks its tutorials. (DATA_SCHEMA C-2)
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
 - Banner pictures come in phone- and tablet-sized copies, which the browser picks by screen and pixel density: 35 KB or 59 KB instead of 95 KB where the screen allows. The first request for a size makes it, and a picture deleted for good takes its copies with it. (DES-5, in part)

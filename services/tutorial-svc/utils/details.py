@@ -41,19 +41,24 @@ def was_published(tutorial: dict) -> bool:
     )
 
 
-async def resolve_track(db, name: str, current: str = "") -> str:
-    """The track's name as admins wrote it. A track is stored by name, which is
-    what the track counts, the learn page and search match on. A name that
-    isn't a track is kept only if the tutorial already has it (older tutorials
-    have free text)."""
-    if not name or name == current.strip():
-        return current if name else ""
+async def resolve_track(db, name: str, current: str = "") -> tuple[str, object]:
+    """The track's name as admins wrote it, and its ID (decision C-2).
+
+    The ID links the tutorial to its track, so renaming the track keeps the
+    link; the name (`category`) is the copy that lists, the Learn page and
+    search show and filter on, and a rename rewrites it. A name that isn't a
+    track is kept, with no ID, only if the tutorial already has it (older
+    tutorials have free text)."""
+    if not name:
+        return "", None
     tracks = await db.tracks.find({}, {"name": 1}).to_list(length=None)
     for track in tracks:
         # Requests are trimmed; a stored name may have spaces around it. The
-        # name is stored exactly as the track has it, which the counts need.
+        # name is stored exactly as the track has it.
         if track["name"].strip().lower() == name.lower():
-            return track["name"]
+            return track["name"], track.get("_id")
+    if name == current.strip():
+        return current, None
     raise field_error(422, "category", "Choose one of the tracks in the list")
 
 
@@ -67,7 +72,7 @@ async def details_update(db, tutorial: dict, body: TutorialUpdate) -> dict:
             update[field] = empty if sent[field] is None else sent[field]
 
     if "category" in sent:
-        update["category"] = await resolve_track(db, sent["category"] or "", tutorial.get("category") or "")
+        update["category"], update["track_id"] = await resolve_track(db, sent["category"] or "", tutorial.get("category") or "")
 
     if "slug" in sent and sent["slug"] != tutorial.get("slug"):
         if was_published(tutorial):

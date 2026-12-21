@@ -13,6 +13,7 @@ tutorial, and running it twice changes nothing the second time:
 
 - each track in DEFAULT_TRACKS gets that name, description, colour and order,
   and is added if missing;
+- a track whose name changes takes its tutorials with it, as in the admin page;
 - the tracks in RETIRED_TRACKS are deleted, unless a published tutorial is
   filed under one (then it is kept and named in the output);
 - each tutorial below is added as a draft submitted for review by --author
@@ -264,6 +265,11 @@ def main() -> int:
             print(f"  {act}update   {track['slug']}")
             if args.apply:
                 db.tracks.update_one({"_id": existing["_id"]}, {"$set": {**fields, "updated_at": now}})
+                if existing.get("name") != track["name"]:
+                    # As a rename in the admin page does: the track's tutorials follow it.
+                    db.tutorials.update_many(
+                        {"$or": [{"track_id": existing["_id"]}, {"track_id": None, "category": existing.get("name")}]},
+                        {"$set": {"category": track["name"], "track_id": existing["_id"]}})
         else:
             print(f"  as it is {track['slug']}")
     for slug in RETIRED_TRACKS:
@@ -276,6 +282,7 @@ def main() -> int:
         print(f"  {act}retire   {slug}")
         if args.apply:
             db.tracks.delete_one({"_id": existing["_id"]})
+            db.tutorials.update_many({"track_id": existing["_id"]}, {"$set": {"track_id": None}})
 
     print(f"Tutorials (submitted for review by {args.author})")
     for t, tree in built:
@@ -294,6 +301,7 @@ def main() -> int:
         db.tutorials.insert_one({
             "_id": tut_id, "slug": slug, "title": t["title"], "subtitle": t["subtitle"],
             "description": t["description"], "category": t["category"], "tags": t["tags"],
+            "track_id": (db.tracks.find_one({"name": t["category"]}, {"_id": 1}) or {}).get("_id"),
             "author_id": str(author["_id"]), "status": "in_review",  # as the API stores it
             "current_version_id": ver_id, "published_version_id": None,
             "search_text": f"{t['title']} {t['subtitle']} {t['description']} {' '.join(t['tags'])}",

@@ -43,9 +43,12 @@ async def create_indexes() -> None:
     await db.tutorials.create_index([("author_id", ASCENDING)])
     await db.tutorials.create_index([("tags", ASCENDING)])
     await db.tutorials.create_index([("category", ASCENDING)])
+    # A track's tutorials: renaming or deleting a track updates them (C-2).
+    await db.tutorials.create_index([("track_id", ASCENDING)])
     # The home page's counts read only these (tutorial-svc utils/home_counts.py,
-    # roadmap P1-25): tracks' counts by category, the stats bar's authors.
+    # roadmap P1-25): tracks' counts by ID and category, the stats bar's authors.
     await db.tutorials.create_index([("status", ASCENDING), ("category", ASCENDING)])
+    await db.tutorials.create_index([("status", ASCENDING), ("track_id", ASCENDING), ("category", ASCENDING)])
     await db.tutorials.create_index([("status", ASCENDING), ("author_id", ASCENDING)])
     await db.tutorials.create_index(
         [
