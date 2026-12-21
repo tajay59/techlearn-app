@@ -39,7 +39,7 @@ It describes the data **as built**, from the code, and marks what is **planned**
 
 ## 2. At a glance
 
-- **One MongoDB database, `techlearn`**, on a single node, shared by all services ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Each service signs in as its own MongoDB user, with read and write access to that database only. 16 collections hold data today; two of them, `event_outbox` and `event_dead_letters`, only when events fail. `analytics_events` has indexes but nothing writes to it yet. Branch `feat/series` adds two, `series` and `series_versions` (section 5.20). Four more are planned: `audit_log`, `poll_votes`, `series_follows` and `user_badges`.
+- **One MongoDB database, `techlearn`**, on a single node, shared by all services ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Each service signs in as its own MongoDB user, with read and write access to that database only. 16 collections hold data today; two of them, `event_outbox` and `event_dead_letters`, only when events fail. `analytics_events` has indexes but nothing writes to it yet. #83 adds two, `series` and `series_versions` (section 5.20). Four more are planned: `audit_log`, `poll_votes`, `series_follows` and `user_badges`.
 - **Tutorial content is a JSON page tree**, stored whole in every saved version ([ADR-0006](adr/0006-page-content-as-json-page-tree.md), [ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md)). Readers get the version the tutorial points at (`published_version_id`).
 - **Two Redis instances hold short-lived data** ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)). The durable one keeps what must not vanish before it expires: editing locks, sign-up and password-reset codes, socket tickets and the video job queue. The cache keeps what can be lost: caches, Kong's rate-limit counters, live MQTT values and pub/sub.
 - **Uploaded files** live on two Docker volumes, or in an S3/R2 bucket. They are named by the asset's UUID, and uploads with the same content share one set of files.
@@ -63,7 +63,7 @@ What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 | Audit | Notifications double as the audit log | `audit_log`: workflow transitions and admin actions, with who and when |
 | Retention | Nothing expires except analytics events and the trash | Notifications 12 months, e-mail logs 90 days (no codes), audit log 2 years, analytics events 2 years |
 | Schema checks | Only each service's Pydantic models | MongoDB `$jsonSchema` validators: they warn for one release, then they reject |
-| Series | Built on branch `feat/series`, not merged | `series` and `series_versions` in tutorial-svc, reviewed like tutorials |
+| Series | Built in #83, not deployed yet | `series` and `series_versions` in tutorial-svc, reviewed like tutorials |
 | Polls | Votes aren't stored | `poll_votes`: one vote per learner per poll, and the first vote is final |
 | Parts lists | Products list tutorial slugs | A `parts_list` block in the page tree |
 | Anonymous readers | Not counted | A random visitor ID in localStorage, stored only after the reader consents and never linked to an IP address; without consent, visits are counted instead (D-10, SD-13) |
@@ -153,7 +153,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | `analytics_events` | analytics-svc (planned) | ObjectId | Reading events | Indexes only | 5.17 |
 | `audit_log` | tutorial-svc | ObjectId | Who did what, and when | Planned (D-3) | 5.18 |
 | `poll_votes` | tutorial-svc | ObjectId | One vote per learner per poll | Planned (D-7) | 5.19 |
-| `series`, `series_versions` | tutorial-svc | ObjectId | Series pages and their snapshots | Built on `feat/series` (D-6) | 5.20 |
+| `series`, `series_versions` | tutorial-svc | ObjectId | Series pages and their snapshots | Built in #83, not deployed (D-6) | 5.20 |
 | `series_follows`, `user_badges` | tutorial-svc | ObjectId | Followed series; badges for finished series | Planned | 5.21 |
 
 ### 5.2 Access by services that don't own the collection
@@ -276,7 +276,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
 | `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
 | `track_id` | ObjectId or null | | → `tracks` (C-2, since 0.4.0). Set with `category` when a track is chosen; cleared when the track is deleted. Older tutorials get it from `scripts/migrations/0001-tutorial-track-id.py`; until then they count for the track that has their category's name |
-| `series_id` | ObjectId or null | ○ | → `series`. A tutorial is in at most one series (PRD SER-7, C-10). Set and cleared by series saves and workflow steps (section 5.20); missing on tutorials never in a series. Branch `feat/series` |
+| `series_id` | ObjectId or null | ○ | → `series`. A tutorial is in at most one series (PRD SER-7, C-10). Set and cleared by series saves and workflow steps (section 5.20); missing on tutorials never in a series. #83 |
 | `published_parts[]` | object | P | `product_id` (ObjectId) and `quantity` (int): the `parts_list` items of the published version, summed per product. tutorial-svc writes it whenever `published_version_id` changes (D-9, C-11) |
 
 ```js
@@ -319,7 +319,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `{status: 1, category: 1}`, `{status: 1, track_id: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
 | `full_text_search` | text: `title` (weight 10), `tags` (5), `subtitle` (3), `description` (2), `search_text` (1) | user-svc | search-svc |
 | Planned: `{status: 1, published_at: -1}` | | tutorial-svc | The published list sorts by date (DATA-12) |
-| `{series_id: 1}` (branch `feat/series`) | | tutorial-svc | A series' tutorials |
+| `{series_id: 1}` (#83) | | tutorial-svc | A series' tutorials |
 | Planned: `{"published_parts.product_id": 1}` | | tutorial-svc | The shop's "used in" |
 
 Each `workflow` field keeps only the latest event of its kind; `audit_log` will keep the history (section 5.18).
@@ -678,7 +678,7 @@ It replaces `notifications` as the source for PRD PUB-7, and gives metric M-2 th
 
 ### 5.20 `series` and `series_versions`
 
-Decision D-6. Built on branch `feat/series`, not merged yet. Series are stored the way tutorials are. A `series` document holds the identity, status and pointers. Each save of the series page is a snapshot in `series_versions`, and readers get the published snapshot ([ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md), [ADR-0009](adr/0009-publish-the-reviewed-version.md)). The owner is tutorial-svc; this answers TAD question TQ-5.
+Decision D-6. Built in #83, not deployed yet. Series are stored the way tutorials are. A `series` document holds the identity, status and pointers. Each save of the series page is a snapshot in `series_versions`, and readers get the published snapshot ([ADR-0008](adr/0008-versions-as-snapshots-publish-by-pointer.md), [ADR-0009](adr/0009-publish-the-reviewed-version.md)). The owner is tutorial-svc; this answers TAD question TQ-5.
 
 `series`:
 
@@ -720,7 +720,7 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
   - Archiving a series (admins; final) gives its tutorials back, and it can't be saved any more. Deleting a series (admins) deletes its versions and gives its tutorials back.
   - Push-live takes only the latest version, whose tutorials are all claimed by the series.
 - **Saving** uses an optimistic check, not an editing lock: the save names the version it started from, and is refused (409) if another save came first. Series pages are small forms (C-10).
-- **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4). Branch `feat/series` doesn't prune series versions yet; a series' versions are few, and every one is kept until that is built.
+- **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4). Series versions aren't pruned yet; a series' versions are few, and every one is kept until that is built.
 
 ### 5.21 `series_follows` and `user_badges` (planned)
 
@@ -1281,7 +1281,7 @@ stateDiagram-v2
 
 - **E-mail log:** `pending` → `sent` or `error`.
 - **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`.
-- **Series** (branch `feat/series`): the same states and transitions as tutorials, except that the series' own author submits it whatever their role.
+- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role.
 
 ---
 

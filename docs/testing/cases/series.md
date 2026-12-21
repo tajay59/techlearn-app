@@ -1,6 +1,6 @@
 # Test cases: series
 
-Cases for PRD section 6.5, SER-1 to SER-10, as built on branch `feat/series`. A series is stored as `series` and `series_versions` (Data Schema 5.20) and follows the tutorial workflow on pinned versions; its rules are in `services/tutorial-svc/utils/series.py`. SER-11 to SER-16 get their cases when they are built. The format, the seed and the meaning of *Run* and *Today* are in the [test plan](../README.md#4-the-case-catalogue).
+Cases for PRD section 6.5, SER-1 to SER-10, as built in #83. A series is stored as `series` and `series_versions` (Data Schema 5.20) and follows the tutorial workflow on pinned versions; its rules are in `services/tutorial-svc/utils/series.py`. SER-11 to SER-16 get their cases when they are built. The format, the seed and the meaning of *Run* and *Today* are in the [test plan](../README.md#4-the-case-catalogue).
 
 The cases need one addition to the seed: a published series, "the seed series", by the seed author, whose parts are the seed published tutorial and the seed draft.
 
