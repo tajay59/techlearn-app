@@ -3,7 +3,7 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useThemeStore } from '@/stores/theme'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import api from '@/composables/useApi'
@@ -11,6 +11,7 @@ import { loadAllFonts } from '@/utils/tutorialFonts'
 import type { ThemeConfig } from '@/types/theme'
 import { FONT_OPTIONS } from '@/composables/useBlockPanel'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { MEDIA_POSITIONS, slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
 
 const themeStore = useThemeStore()
 
@@ -58,6 +59,7 @@ interface BannerSlide {
   accentDot: string
   media_url: string | null
   media_type: 'image' | 'video' | null
+  media_position?: 'top' | 'center' | 'bottom' | null
 }
 
 const banners         = ref<BannerSlide[]>([])
@@ -99,6 +101,42 @@ function bannerStop() { if (bannerTimer) clearInterval(bannerTimer) }
 function bannerGo(n: number) { bannerIndex.value = n; bannerStart() }
 
 const slide = computed<BannerSlide | null>(() => banners.value[bannerIndex.value] ?? null)
+
+// What the home page will do with this slide: it leaves out one whose tutorial
+// isn't published or whose part the shop doesn't list (utils/bannerTargets).
+const slideTarget = ref<{ state: 'checking' | 'ok' | 'missing' | 'unknown'; text: string }>({ state: 'checking', text: '' })
+let shopSkus: Promise<Set<string> | null> | null = null
+
+async function checkSlideTarget(s: BannerSlide | null) {
+  if (!s) return
+  slideTarget.value = { state: 'checking', text: '' }
+  let next: typeof slideTarget.value
+  if (s.kind === 'product') {
+    const sku = slideSku(s)
+    shopSkus ??= api.get<{ items: { sku: string }[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
+      .then(r => new Set(r.data.items.map(p => p.sku))).catch(() => null)
+    const skus = await shopSkus
+    next = !skus ? { state: 'unknown', text: 'The shop could not be checked.' }
+      : skus.has(sku) ? { state: 'ok', text: `Links to part ${sku} in the shop.` }
+      : { state: 'missing', text: `The shop has no part ${sku || '(none given)'}, so the home page leaves this slide out. Set the part number in the link (/shop?sku=…) or the tag.` }
+  } else {
+    const slug = slideTutorialSlug(s)
+    if (!slug) {
+      next = { state: 'ok', text: `Links to ${s.href || '/learn'}.` }
+    } else {
+      try {
+        await api.get(`/tutorials/by-slug/${slug}`)
+        next = { state: 'ok', text: `Links to the published tutorial /tutorial/${slug}.` }
+      } catch (e) {
+        next = (e as { response?: { status?: number } }).response?.status === 404
+          ? { state: 'missing', text: `No published tutorial has the address ${slug}, so the home page leaves this slide out until it is published.` }
+          : { state: 'unknown', text: 'The tutorial could not be checked.' }
+      }
+    }
+  }
+  if (slide.value === s || slide.value?.id === s.id) slideTarget.value = next
+}
+watch(() => slide.value && [slide.value.id, slide.value.kind, slide.value.href, slide.value.tag], () => checkSlideTarget(slide.value), { immediate: true })
 
 function patchSlide(patch: Partial<BannerSlide>, id = slide.value?.id) {
   const idx = banners.value.findIndex(b => b.id === id)
@@ -587,17 +625,15 @@ const SVG: Record<string, string> = {
                     v-if="slide.media_type === 'image'"
                     :src="bannerPreview[slide.id] ?? slide.media_url!"
                     alt="" class="w-full h-full object-cover block absolute inset-0"
+                    :style="{ objectPosition: slide.media_position || 'center' }"
                   />
                   <video
                     v-else
                     :src="bannerPreview[slide.id] ?? slide.media_url!"
                     autoplay loop muted playsinline
                     class="w-full h-full object-cover block absolute inset-0"
+                    :style="{ objectPosition: slide.media_position || 'center' }"
                   />
-                  <div v-if="slide.media_type === 'video'"
-                       class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/55 text-white font-mono text-[9.5px] tracking-wider font-semibold">
-                    ▶ VIDEO · LOOP · MUTED
-                  </div>
                   <!-- Replace / Clear -->
                   <div class="absolute top-2.5 right-2.5 flex gap-1.5">
                     <button type="button"
@@ -613,15 +649,14 @@ const SVG: Record<string, string> = {
                 <template v-else>
                   <div class="absolute inset-0 flex flex-col items-center justify-center gap-3"
                        style="background: repeating-linear-gradient(135deg,#e9ecf0 0 14px,rgba(80,90,110,.06) 14px 16px);">
-                    <div class="text-[32px] leading-none opacity-30">⊕</div>
-                    <p class="font-mono text-[11px] text-gray-400 tracking-wider uppercase">Drag & drop</p>
+                    <p class="text-[12px] text-gray-500">Drop a picture or video here</p>
                     <button type="button"
-                            class="px-3 py-1.5 rounded-lg bg-white border border-gray-300 font-mono text-[10.5px] text-gray-600 hover:border-gray-400 transition-colors"
+                            class="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-[12px] text-gray-700 hover:border-gray-400 transition-colors"
                             @click="pickBannerFile">
                       Browse files…
                     </button>
-                    <p class="text-[9.5px] text-gray-400 tracking-wider">jpg · png · webp · mp4 · webm</p>
-                    <p v-if="bannerMediaErr" class="absolute bottom-3 text-[10px] text-red-500 font-medium">{{ bannerMediaErr }}</p>
+                    <p class="text-[11px] text-gray-500">JPG, PNG, WebP, MP4 or WebM. A picture without words in it crops best.</p>
+                    <p v-if="bannerMediaErr" class="absolute bottom-3 text-[12px] text-red-600 font-medium">{{ bannerMediaErr }}</p>
                   </div>
                 </template>
               </div>
@@ -645,15 +680,6 @@ const SVG: Record<string, string> = {
                   >PRODUCT</button>
                 </div>
 
-                <!-- eyebrow -->
-                <div
-                  contenteditable="true"
-                  spellcheck="false"
-                  class="font-mono text-[10.5px] font-semibold tracking-widest text-gray-500 uppercase mb-2 outline-none border border-transparent rounded px-1 -mx-1 hover:border-gray-200 focus:border-blue-400 focus:bg-blue-50/40 transition-colors min-h-[1em]"
-                  :key="'eyebrow-' + bannerIndex"
-                  @blur="patchSlide({ eyebrow: ($event.target as HTMLElement).innerText.trim() })"
-                >{{ slide.eyebrow }}</div>
-
                 <!-- title -->
                 <div
                   contenteditable="true"
@@ -675,7 +701,7 @@ const SVG: Record<string, string> = {
                 <!-- tag + meta row -->
                 <div class="mt-4 flex flex-col gap-2">
                   <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-mono text-gray-400 w-8 shrink-0">tag</span>
+                    <span class="text-[11px] font-mono text-gray-500 w-10 shrink-0">tag</span>
                     <input
                       type="text"
                       :value="slide.tag"
@@ -684,16 +710,7 @@ const SVG: Record<string, string> = {
                     />
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-mono text-gray-400 w-8 shrink-0">meta</span>
-                    <input
-                      type="text"
-                      :value="slide.meta"
-                      class="flex-1 px-2 py-1 rounded border border-gray-200 text-xs font-mono focus:outline-none focus:border-blue-400 bg-gray-50"
-                      @input="patchSlide({ meta: ($event.target as HTMLInputElement).value })"
-                    />
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-mono text-gray-400 w-8 shrink-0">href</span>
+                    <span class="text-[11px] font-mono text-gray-500 w-10 shrink-0">link</span>
                     <input
                       type="text"
                       :value="slide.href"
@@ -703,23 +720,25 @@ const SVG: Record<string, string> = {
                   </div>
                 </div>
 
-                <!-- CTA -->
-                <div class="mt-auto pt-5 flex items-center gap-3">
-                  <div
-                    contenteditable="true"
-                    spellcheck="false"
-                    class="px-4 py-2.5 rounded-lg text-white text-[13px] font-semibold outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-400 transition-all min-w-[80px] text-center"
-                    :key="'cta-' + bannerIndex"
-                    :style="{ background: 'var(--brand-primary)' }"
-                    @blur="patchSlide({ cta: ($event.target as HTMLElement).innerText.trim() })"
-                  >{{ slide.cta }}</div>
-                  <span class="text-[10px] text-gray-400 font-mono">← click to edit CTA label</span>
+                <!-- Where the slide leads: checked as the home page checks it -->
+                <p class="mt-3 text-[12px] leading-snug"
+                   :class="{ 'text-red-600': slideTarget.state === 'missing', 'text-gray-500': slideTarget.state !== 'missing' }"
+                   role="status">
+                  {{ slideTarget.state === 'checking' ? 'Checking the link…' : slideTarget.text }}
+                </p>
+
+                <!-- The button: its words follow the slide's kind -->
+                <div class="mt-auto pt-5 flex flex-col items-start gap-2">
+                  <span class="px-4 py-2.5 rounded-lg bg-white border border-gray-300 text-gray-900 text-[13px] font-semibold">
+                    {{ slideButton(slide.kind, slide.kind === 'product' || !!slideTutorialSlug(slide)) }} →
+                  </span>
+                  <span class="text-[12px] text-gray-500">The button and the facts under the text (minutes, price, stock) come from the tutorial or part itself.</span>
                 </div>
               </div>
             </div>
 
             <!-- Slide tabs strip -->
-            <div class="grid items-center gap-3" style="grid-template-columns: auto 1fr auto;">
+            <div class="grid items-center gap-3" style="grid-template-columns: auto 1fr;">
               <div class="flex gap-1">
                 <button
                   class="w-7 h-7 rounded border border-gray-200 bg-white text-gray-600 inline-flex items-center justify-center hover:bg-gray-50 transition-colors"
@@ -739,28 +758,50 @@ const SVG: Record<string, string> = {
                 <button
                   v-for="(s, i) in banners"
                   :key="s.id"
-                  class="flex-1 px-2.5 py-1.5 text-left flex flex-col gap-0.5 min-w-0 relative border-l-2 transition-colors rounded-sm"
+                  class="flex-1 px-1.5 md:px-2.5 py-1.5 text-center md:text-left flex flex-col gap-0.5 min-w-0 relative border-l-2 transition-colors rounded-sm"
                   :class="i === bannerIndex ? 'bg-gray-100' : 'bg-transparent hover:bg-gray-50'"
                   :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: '#e5e7eb' }"
                   @click="bannerGo(i)"
                 >
-                  <span class="font-mono text-[9px] tracking-wider font-semibold"
-                        :class="i === bannerIndex ? 'text-blue-600' : 'text-gray-400'">
-                    {{ String(i + 1).padStart(2, '0') }} · {{ s.kind.toUpperCase() }}
+                  <span class="font-mono text-[11px] font-semibold"
+                        :class="i === bannerIndex ? 'text-blue-700' : 'text-gray-500'">
+                    {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind === 'product' ? 'Part' : 'Tutorial' }}</span>
                   </span>
-                  <span class="font-sans text-[11px] truncate"
-                        :class="i === bannerIndex ? 'text-gray-900 font-semibold' : 'text-gray-500 font-medium'">
-                    {{ s.tag }}
+                  <span class="max-md:hidden font-sans text-[12px] truncate"
+                        :class="i === bannerIndex ? 'text-gray-900 font-semibold' : 'text-gray-600 font-medium'">
+                    {{ s.title }}
                   </span>
+                  <span class="sr-only md:hidden">, {{ s.title }}</span>
                   <span v-if="i === bannerIndex"
                         class="absolute inset-x-0 bottom-0 h-0.5 banner-prog"
                         :style="{ background: 'var(--brand-primary)' }" />
                 </button>
               </div>
+            </div>
 
-              <span class="font-mono text-[10.5px] text-gray-400 tracking-wider">
-                {{ slide?.kind === 'tutorial' ? 'TUTORIAL' : 'PRODUCT' }}
-              </span>
+            <!-- How the picture crops: the home page's frames, at their real proportions -->
+            <div v-if="slide && (slide.media_url || bannerPreview[slide.id])" class="flex flex-wrap items-start gap-6 pt-2">
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[12px] font-medium text-gray-700">Keep in view</span>
+                <div class="flex gap-1" role="radiogroup" aria-label="Part of the picture to keep in view">
+                  <button
+                    v-for="pos in MEDIA_POSITIONS" :key="pos.value" type="button" role="radio"
+                    :aria-checked="(slide.media_position || 'center') === pos.value"
+                    class="px-2.5 py-1 rounded border text-[12px] transition-colors"
+                    :class="(slide.media_position || 'center') === pos.value ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'"
+                    @click="patchSlide({ media_position: pos.value })"
+                  >{{ pos.label }}</button>
+                </div>
+              </div>
+              <figure v-for="frame in [{ label: 'Phone and tablet', cls: 'w-44 aspect-[16/9]' }, { label: 'Computer', cls: 'w-48 aspect-[760/440]' }]" :key="frame.label" class="flex flex-col gap-1.5">
+                <div class="relative overflow-hidden rounded border border-gray-200 bg-gray-100" :class="frame.cls">
+                  <img v-if="slide.media_type === 'image'" :src="bannerPreview[slide.id] ?? slide.media_url!" alt=""
+                       class="absolute inset-0 w-full h-full object-cover" :style="{ objectPosition: slide.media_position || 'center' }" />
+                  <video v-else :src="bannerPreview[slide.id] ?? slide.media_url!" muted playsinline
+                         class="absolute inset-0 w-full h-full object-cover" :style="{ objectPosition: slide.media_position || 'center' }" />
+                </div>
+                <figcaption class="text-[12px] text-gray-500">{{ frame.label }}</figcaption>
+              </figure>
             </div>
 
           </div>

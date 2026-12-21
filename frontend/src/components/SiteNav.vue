@@ -123,19 +123,13 @@ async function handleLogout() {
         <template v-else>
           <RouterLink
             to="/login"
-            class="w-8 h-8 flex items-center justify-center rounded-lg border border-b-border text-b-muted hover:text-b-ink hover:bg-b-surface2 transition-colors no-underline"
-            title="Sign in" aria-label="Sign in"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l4 4-4 4M14 12H4" /></svg>
-          </RouterLink>
+            class="px-3 py-1.5 rounded-brand border border-b-border text-[12.5px] font-medium text-b-ink2 hover:bg-b-surface2 transition-colors no-underline whitespace-nowrap"
+          >Sign in</RouterLink>
           <RouterLink
             to="/register"
-            class="w-8 h-8 flex items-center justify-center rounded-lg text-white no-underline"
+            class="px-3 py-1.5 rounded-brand border border-transparent text-[12.5px] font-semibold text-white no-underline whitespace-nowrap"
             :style="{ background: 'var(--brand-primary)' }"
-            title="Sign up" aria-label="Sign up"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4" /><path d="M3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6" /></svg>
-          </RouterLink>
+          >Sign up</RouterLink>
         </template>
       </div>
 

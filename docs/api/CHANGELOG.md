@@ -9,6 +9,7 @@ Each entry says what changed for a client, and what a client must do about it.
 ### Added
 
 - `GET /media/{asset_id}` and `GET /api/v1/assets/{asset_id}/serve` take `variant=w640` and `variant=w960`: an image at most that wide, as WebP, for `srcset`. The first request makes it. Their ETag is the ID followed by `-w640` or `-w960`.
+- `PUT /api/v1/settings/banners`: each slide takes an optional `media_position`, `top`, `center` or `bottom`, saying which part of a cropped picture stays in view. `GET /api/v1/settings/banners` returns it when set.
 - Signing in, signing up, accepting an invitation and refreshing also set the cookie `tl_signed_in=1`, readable by scripts. Signing out deletes it with `refresh_token`. A client can skip `POST /api/v1/auth/refresh` when it is missing.
 
 ### Changed

@@ -3,88 +3,72 @@
 
     <SiteNav />
 
-    <!-- ══ BANNER ═══════════════════════════════════════════════════════════════ -->
-    <section v-if="bannersLoading || bannerSlides.length" class="border-b border-b-border bg-b-card" aria-roledescription="carousel" aria-label="Featured" v-on="bannerHold">
+    <!-- ══ BANNER: slides an admin chose, checked against what exists ═══════════ -->
+    <section v-if="!bannersReady || bannerSlides.length" class="border-b border-b-border bg-b-surface" aria-roledescription="carousel" aria-label="Featured" v-on="bannerHold">
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
-          <span class="kicker"> <span class="inline-block w-[5px] h-[5px] rounded-full" :style="{ background: 'var(--brand-primary)' }" /> FEATURED · advertisements </span>
+          <span class="text-[13px] font-semibold text-b-ink">Featured</span>
           <span class="flex-1 h-px bg-b-border" />
-          <span v-if="bannerSlides.length" class="font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }}<span class="max-sm:hidden">{{ bannerPaused ? ' · paused' : ' · auto 6.5s' }}</span>
+          <span v-if="bannerSlides.length" class="font-mono text-[11px] text-b-muted">
+            {{ String(bannerIndex + 1).padStart(2, '0') }} / {{ String(bannerSlides.length).padStart(2, '0') }} · {{ bannerPaused ? 'paused' : 'auto' }}<span class="max-sm:hidden">{{ bannerPaused ? '' : ' 6.5s' }}</span>
           </span>
         </div>
 
-        <article :key="bannerIndex" :aria-live="bannerRunning ? 'off' : 'polite'" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid grid-cols-1 md:grid-cols-[1fr_minmax(0,460px)] md:min-h-[440px] banner-fade">
+        <!-- While the slides are checked: the card's own size, so nothing below jumps -->
+        <div v-if="!bannersReady" class="rounded-brand border border-b-border bg-b-card aspect-[16/9] md:aspect-auto md:h-[440px] animate-pulse" aria-hidden="true" />
+
+        <article v-else-if="slide" :key="bannerIndex" :aria-live="bannerRunning ? 'off' : 'polite'" class="relative rounded-brand overflow-hidden bg-b-mauve border border-b-border grid grid-cols-1 md:grid-cols-[1fr_minmax(0,460px)] md:min-h-[440px] banner-fade">
           <!-- Media LEFT -->
           <div class="aspect-[16/9] md:aspect-auto border-b md:border-b-0 md:border-r border-b-border relative overflow-hidden">
-            <template v-if="bannerSlides[bannerIndex]?.media_url">
+            <template v-if="slide.media_url">
               <img
-                v-if="bannerSlides[bannerIndex].media_type === 'image'"
-                :src="bannerSlides[bannerIndex].media_url!"
-                :srcset="mediaSrcset(bannerSlides[bannerIndex].media_url!)"
+                v-if="slide.media_type === 'image'"
+                :src="slide.media_url"
+                :srcset="mediaSrcset(slide.media_url)"
                 :sizes="BANNER_SIZES"
                 fetchpriority="high"
                 alt="" class="w-full h-full object-cover block absolute inset-0"
+                :style="{ objectPosition: slide.media_position || 'center' }"
               />
               <video
                 v-else
-                :src="bannerSlides[bannerIndex].media_url!"
+                :src="slide.media_url"
                 :autoplay="!bannerPaused" loop muted playsinline
                 class="w-full h-full object-cover block absolute inset-0"
+                :style="{ objectPosition: slide.media_position || 'center' }"
               />
-              <div v-if="bannerSlides[bannerIndex].media_type === 'video'"
-                   class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded-sm bg-black/55 backdrop-blur text-white font-mono text-[10px] tracking-wider font-semibold">
-                ▶ VIDEO · LOOP · MUTED
-              </div>
             </template>
-            <template v-else>
-              <div class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 font-mono text-[11px] uppercase tracking-wider text-b-muted"
-                   style="background: repeating-linear-gradient(135deg,#e9ecf0 0 14px,rgba(80,90,110,.08) 14px 16px);">
-                <div class="text-[28px] leading-none opacity-40">⊕</div>
-                <div class="text-center text-b-muted">{{ bannerSlides[bannerIndex]?.tag }}</div>
-              </div>
-            </template>
+            <div v-else class="absolute inset-0 hatch flex items-center justify-center font-mono text-[11px] text-b-muted">
+              {{ slide.kind === 'product' ? slide.sku : '' }}
+            </div>
           </div>
 
           <!-- Text RIGHT -->
-          <div class="p-5 md:p-8 flex flex-col min-h-[300px] md:min-h-0">
-            <span class="kicker">
-              <span class="inline-block w-[5px] h-[5px] rounded-full"
-                    :style="{ background: bannerSlides[bannerIndex]?.accentDot }" />
-              {{ bannerSlides[bannerIndex]?.eyebrow }}
-            </span>
-            <p class="display text-[30px] leading-[1.1] font-semibold mt-3 text-b-ink">
-              {{ bannerSlides[bannerIndex]?.title }}
+          <div class="p-5 md:p-8 flex flex-col min-h-[260px] md:min-h-0">
+            <p class="display text-[30px] leading-[1.1] font-semibold text-b-ink" style="text-wrap: balance;">
+              {{ slide.title }}
             </p>
-            <p class="text-[14px] leading-[1.55] text-b-muted mt-3">
-              {{ bannerSlides[bannerIndex]?.desc }}
+            <p class="text-[14px] leading-[1.55] text-b-muted mt-3" style="text-wrap: pretty;">
+              {{ slide.desc }}
             </p>
-            <div class="mt-4 flex items-center gap-2.5 flex-wrap">
-              <span class="font-mono text-[11px] text-b-muted px-2 py-1 rounded bg-b-card border border-b-border">
-                {{ bannerSlides[bannerIndex]?.kind === 'tutorial'
-                    ? bannerSlides[bannerIndex]?.href.replace(/^\/learn\/(?=.)/, '/tutorial/')
-                    : 'SKU · ' + bannerSlides[bannerIndex]?.tag }}
-              </span>
-              <span class="font-mono text-[11px] text-b-muted">{{ bannerSlides[bannerIndex]?.meta }}</span>
-            </div>
+            <p v-if="slide.facts" class="mt-4 font-mono text-[11px] text-b-ink2">{{ slide.facts }}</p>
             <div class="mt-auto pt-5">
-              <RouterLink :to="bannerSlides[bannerIndex]?.href ?? '/'"
-                class="px-4 py-2.5 rounded-brand text-white text-[13px] font-semibold no-underline inline-flex items-center gap-2"
-                :style="{ background: 'var(--brand-primary)' }">
-                {{ bannerSlides[bannerIndex]?.cta }}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              <RouterLink :to="slide.to"
+                class="px-4 py-2.5 rounded-brand bg-b-card text-b-ink text-[13px] font-semibold border border-b-border2 no-underline inline-flex items-center gap-2 hover:bg-b-surface transition-colors">
+                {{ slide.cta }}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
               </RouterLink>
             </div>
           </div>
         </article>
 
         <!-- Controls -->
-        <div class="mt-3.5 grid items-center gap-3 grid-cols-[auto_1fr] md:grid-cols-[auto_1fr_auto]">
+        <div v-if="bannersReady && bannerSlides.length > 1" class="mt-3.5 grid items-center gap-3 grid-cols-[auto_1fr]">
           <div class="flex gap-1">
             <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     aria-label="Previous slide" @click="bannerPrev">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="rotate-180"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="rotate-180" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
             <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     :aria-label="bannerPaused ? 'Play slides' : 'Pause slides'" @click="bannerPaused = !bannerPaused">
@@ -92,7 +76,7 @@
             </button>
             <button class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
                     aria-label="Next slide" @click="bannerNext">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
           </div>
 
@@ -100,26 +84,24 @@
             <button
               v-for="(s, i) in bannerSlides" :key="s.id"
               class="flex-1 min-h-11 md:min-h-0 px-1.5 md:px-2.5 py-1.5 text-center md:text-left flex flex-col justify-center gap-0.5 min-w-0 relative border-l-2 transition-colors"
-              :class="i === bannerIndex ? 'bg-b-sky' : 'bg-transparent hover:bg-b-surface'"
+              :class="i === bannerIndex ? 'bg-b-sky' : 'bg-transparent hover:bg-b-card'"
               :style="i === bannerIndex ? { borderLeftColor: 'var(--brand-primary)' } : { borderLeftColor: 'var(--b-border)' }"
               :aria-current="i === bannerIndex || undefined"
               @click="bannerGo(i)"
             >
-              <span class="font-mono text-[10px] tracking-wider font-semibold"
-                    :class="i === bannerIndex ? '' : 'text-b-muted'"
-                    :style="i === bannerIndex ? { color: 'var(--brand-primary)' } : {}">
-                {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind.toUpperCase() }}</span>
+              <span class="font-mono text-[11px] font-semibold"
+                    :class="i === bannerIndex ? 'text-b-ink' : 'text-b-muted'">
+                {{ String(i + 1).padStart(2, '0') }}<span class="max-md:hidden"> · {{ s.kind === 'product' ? 'Part' : 'Tutorial' }}</span>
               </span>
-              <span class="max-md:hidden font-sans text-[11px] truncate"
+              <span class="max-md:hidden font-sans text-[12px] truncate"
                     :class="i === bannerIndex ? 'text-b-ink font-semibold' : 'text-b-ink2 font-medium'">
-                {{ s.tag }}
+                {{ s.title }}
               </span>
-              <span class="sr-only">, go to slide: {{ s.title }}</span>
+              <span class="sr-only md:hidden">, go to slide: {{ s.title }}</span>
               <span v-if="i === bannerIndex && bannerRunning" class="absolute inset-x-0 bottom-0 h-0.5 banner-prog"
                     :style="{ background: 'var(--brand-primary)' }" />
             </button>
           </div>
-
         </div>
       </div>
     </section>
@@ -253,7 +235,7 @@
           <h2 class="display text-[24px] font-semibold text-b-ink">Parts to build with</h2>
           <RouterLink to="/shop" class="section-link">Open the shop →</RouterLink>
         </div>
-        <p class="text-[14px] text-b-muted mb-5 max-w-[620px]">Boards, sensors and tools for the projects. The shop is a catalogue for now: you can’t order here yet.</p>
+        <p class="text-[14px] text-b-muted mb-5 max-w-[620px]" style="text-wrap: pretty;">Boards, sensors and tools for the projects. The shop is a catalogue for now: you can’t order here yet.</p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
           <RouterLink
@@ -317,25 +299,36 @@ import SiteFooter from '@/components/SiteFooter.vue'
 import TutorialCard from '@/components/TutorialCard.vue'
 import { useCarousel } from '@/composables/useCarousel'
 import { BANNER_SIZES, mediaSrcset } from '@/utils/media'
+import { slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
 import { categoryLabel, type Product } from '@/types/shop'
 import { setPageMeta } from '@/utils/pageMeta'
 
 const auth = useAuthStore()
 const canWrite = computed(() => ['author', 'editor', 'admin'].includes(auth.role ?? ''))
 
+// As an admin saves it on the Settings page (settings-svc BannerSlide)
 interface BannerSlide {
   id: string
   kind: 'tutorial' | 'product'
-  eyebrow: string
-  tag: string
+  eyebrow?: string | null
+  tag?: string | null
   title: string
-  desc: string
-  cta: string
-  href: string
-  meta: string
-  accentDot: string
+  desc?: string | null
+  cta?: string | null
+  href?: string | null
+  meta?: string | null
   media_url:  string | null
   media_type: 'image' | 'video' | null
+  media_position?: string | null
+}
+
+// As the page shows it: the link, facts and button come from the tutorial or
+// part itself, not from what was typed when the slide was made.
+interface ShownSlide extends BannerSlide {
+  to: string
+  facts: string
+  cta: string
+  sku: string
 }
 
 interface PublicStats {
@@ -347,13 +340,41 @@ interface PublicStats {
 
 // ── Banner slides, loaded from the API ─────────────────────────────────────────
 
-const bannerSlides   = ref<BannerSlide[]>([])
-const bannersLoading = ref(true)
+const bannerSlides = ref<ShownSlide[]>([])
+const bannersReady = ref(false)
+const slide = computed<ShownSlide | undefined>(() => bannerSlides.value[bannerIndex.value])
 
 const {
   index: bannerIndex, paused: bannerPaused, running: bannerRunning, hold: bannerHold,
   next: bannerNext, prev: bannerPrev, go: bannerGo,
 } = useCarousel(computed(() => bannerSlides.value.length), 6500)
+
+// A slide is left out only when what it names is known not to exist: a
+// tutorial that isn't published, a part the shop doesn't list. If a check
+// can't be made, the slide shows as typed.
+async function checkSlide(b: BannerSlide, shop: Product[] | null): Promise<ShownSlide | null> {
+  if (b.kind === 'product') {
+    const sku = slideSku(b)
+    const part = shop?.find(p => p.sku === sku)
+    if (shop && !part) return null
+    return {
+      ...b, sku,
+      to: sku ? `/shop?sku=${encodeURIComponent(sku)}` : '/shop',
+      facts: part ? [sku, `$${part.price.toFixed(2)}`, stockLabel(part)].join(' · ') : sku,
+      cta: slideButton('product', true),
+    }
+  }
+  const slug = slideTutorialSlug(b)
+  if (!slug) return { ...b, sku: '', to: b.href || '/learn', facts: '', cta: slideButton('tutorial', false) }
+  try {
+    const { data: t } = await api.get<Tutorial>(`/tutorials/by-slug/${slug}`)
+    const facts = [t.category, t.metadata?.read_time_minutes ? `${t.metadata.read_time_minutes} min` : '', t.metadata?.difficulty ?? '']
+    return { ...b, sku: '', to: `/tutorial/${slug}`, facts: facts.filter(Boolean).join(' · '), cta: slideButton('tutorial', true) }
+  } catch (e) {
+    if ((e as { response?: { status?: number } }).response?.status === 404) return null
+    return { ...b, sku: '', to: `/tutorial/${slug}`, facts: '', cta: slideButton('tutorial', true) }
+  }
+}
 
 // ── API state ──────────────────────────────────────────────────────────────────
 
@@ -363,7 +384,7 @@ const stats        = ref<PublicStats | null>(null)
 const resume       = ref<ResumeProgress | null>(null)
 const loading      = ref(true)
 const failed       = ref(false)
-const parts        = ref<Product[]>([])
+const products     = ref<Product[]>([])
 const total        = ref(0)
 
 // ── Tracks ─────────────────────────────────────────────────────────────────────
@@ -404,7 +425,12 @@ const starters = computed<Tutorial[]>(() => {
     if (easiest) picks.push(easiest)
     if (picks.length === 4) break
   }
-  return picks
+  // Fewer tracks than four: the next beginner tutorials, shortest first
+  const taken = new Set([...shown, ...picks.map(t => t.id)])
+  const more = allTutorials.value
+    .filter(t => !taken.has(t.id) && t.metadata?.difficulty === 'beginner')
+    .sort((a, b) => (a.metadata?.read_time_minutes ?? 99) - (b.metadata?.read_time_minutes ?? 99))
+  return [...picks, ...more].slice(0, 4)
 })
 
 // ── The library panel ──────────────────────────────────────────────────────────
@@ -431,6 +457,18 @@ const publishedSlugs = computed(() => new Set(allTutorials.value.map(t => t.slug
 function usedIn(p: Product): number {
   return (p.tutorial_paths ?? []).filter(path => publishedSlugs.value.has(path.split('/').filter(Boolean).pop() ?? '')).length
 }
+
+// One available part from each category, up to four: those used in the most
+// published tutorials first, then in the shop's own order.
+const parts = computed<Product[]>(() => {
+  const ranked = products.value
+    .filter(p => p.stock !== 'backorder')
+    .map((p, i) => ({ p, i, n: usedIn(p) }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+  const byCategory = new Map<string, Product>()
+  for (const { p } of ranked) if (!byCategory.has(p.category)) byCategory.set(p.category, p)
+  return [...byCategory.values()].slice(0, 4)
+})
 
 function stockLabel(p: Product): string {
   return { in_stock: 'in stock', low: 'low stock', backorder: 'backorder' }[p.stock] ?? ''
@@ -479,27 +517,26 @@ async function fetchResume() {
 
 async function fetchBanners() {
   try {
-    const res = await api.get<BannerSlide[]>('/settings/banners')
-    bannerSlides.value = res.data
+    const [res, shop] = await Promise.all([api.get<BannerSlide[]>('/settings/banners'), shopRequest])
+    const shown = await Promise.all(res.data.map(b => checkSlide(b, shop)))
+    bannerSlides.value = shown.filter((b): b is ShownSlide => b !== null)
   } catch {
     // no banners: the section is hidden
   } finally {
-    bannersLoading.value = false
+    bannersReady.value = true
   }
 }
 
 // One available part from each category, up to four, those used in tutorials first
+// The shop's list, read once for the parts and the product slides; null if it
+// couldn't be read (the parts section then stays hidden).
+const shopRequest: Promise<Product[] | null> = api
+  .get<{ items: Product[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
+  .then(res => res.data.items)
+  .catch(() => null)
+
 async function fetchParts() {
-  try {
-    const res = await api.get<{ items: Product[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
-    const items = res.data.items.filter(p => p.stock !== 'backorder')
-    items.sort((a, b) => (b.tutorial_paths?.length ?? 0) - (a.tutorial_paths?.length ?? 0))
-    const byCategory = new Map<string, Product>()
-    for (const p of items) if (!byCategory.has(p.category)) byCategory.set(p.category, p)
-    parts.value = [...byCategory.values()].slice(0, 4)
-  } catch {
-    // the section stays hidden
-  }
+  products.value = (await shopRequest) ?? []
 }
 
 onMounted(async () => {
@@ -536,5 +573,7 @@ onMounted(async () => {
 
 @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.45 } }
 .animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .animate-pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse, .banner-fade { animation: none; }
+}
 </style>

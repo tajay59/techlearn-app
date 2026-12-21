@@ -508,7 +508,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |
-| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`. `href` and `media_url` must start with `http://`, `https://` or `/` |
+| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`, `media_position` (`top`, `center` or `bottom`: which part of the picture stays in view when it is cropped; optional, centre when missing). `href` and `media_url` must start with `http://`, `https://` or `/`. Since 0.3.1 the home page shows only `kind`, `tag`, `title`, `desc`, `href`, `media_url`, `media_type` and `media_position`; `eyebrow`, `cta`, `meta` and `accentDot` are kept but not shown |
 | `updated_at` | date | ✓ | |
 | `updated_by` | string or null | ✓ | (DATA-4) |
 | `map_tiles.url`, `map_tiles.attribution` | string | P | The tile source for the map block ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md), TAD TQ-1) |
@@ -516,6 +516,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 
 - **Seeding:** at startup, with a fixed `_id`, so workers starting together create only one document.
   - The seeded banners are placeholders that link to tutorials and products that don't exist.
+  - The home page checks each slide when it shows it: a slide whose tutorial isn't published, or whose product isn't in the shop, is left out, and with no slide left the band is hidden. The slide's facts (track, minutes and difficulty, or part number, price and stock) and its button words come from that tutorial or product, not from the stored slide.
   - At each start, banner `media_url`s in the old `/assets/…` form are rewritten to `/media/{id}`.
 - **Caches:** the theme and banners are cached in Redis (`cache:theme` for 1 hour, `cache:banners` for 5 minutes).
 

@@ -277,16 +277,17 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 ### Navigation
 - **Header:** a 48px white bar that stays at the top, closed by a hairline
 - **Links:** 13px in pencil; hover adds a pale grey background; the current page is semibold with no background
+- **Account:** from 960px, "Sign in" as a white button with a hairline border and "Sign up" in navy, both in words; signed in, "Dashboard" and an icon button to sign out
 - **Below 960px:** the logo, a search button and a menu button, each 44px. The menu opens under the header as a list of links, with the account buttons last; Escape closes it
 
 ### Reading Panel
 The signature component. A bordered panel with a white header strip holding a mono name, then a two-column grid of cells divided by hairlines. Each cell has a large figure with a short label under it. The home page shows the library's own counts in it. Show real readings, never invented ones; add a status dot and a topic only for data that is live.
 
 ### Tutorial Card
-A bordered card with no picture: the title (two lines at most), a two-line summary, then a hairline and a row of mono facts: the track as a tab-grey tag, minutes, difficulty and, for new tutorials, the date. The title underlines while the pointer is over the card. One component (`TutorialCard.vue`) serves every list on the home page.
+A bordered card with no picture: the title (two lines at most), a two-line summary, then a hairline and two lines of mono facts: the track as a tab-grey tag with, for new tutorials, the date at the right; then minutes and difficulty. Neither line wraps, so every card's footer has the same height; a long track name is cut short. The title underlines while the pointer is over the card. One component (`TutorialCard.vue`) serves every list on the home page.
 
 ### Banner
-A bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. Below it are previous and next buttons and one tab per slide; the current tab is filled with sky. The card itself is the mauve featured panel. Slides fade over 450ms and change every 6.5 seconds.
+A band on the grey page colour at the top of the home page, opened by a plain "Featured" label and a mono counter. Inside it, a bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. The card itself is the mauve featured panel. The column holds the title, the description, one mono line of facts taken from the tutorial or product it names, and a white secondary button with a hairline border: "Read the tutorial", "See it in the shop" or "Browse the tutorials". The page's one navy button stays in the hero below. Below the card are previous, pause and next buttons and one tab per slide, named by kind and title; the current tab is filled with sky. Slides fade over 450ms and change every 6.5 seconds. A slide whose tutorial isn't published or whose part isn't in the shop is not shown, and with none left the band is hidden.
 
 ## Do's and Don'ts
 

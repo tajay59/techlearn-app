@@ -5,9 +5,13 @@
   >
     <h3 class="display text-[16px] font-semibold leading-snug text-b-ink text-balance line-clamp-2 group-hover:underline underline-offset-2 decoration-1">{{ tutorial.title }}</h3>
     <p class="text-[13px] text-b-muted leading-relaxed line-clamp-2" style="text-wrap: pretty;">{{ tutorial.description }}</p>
-    <div class="mt-auto pt-2.5 border-t border-b-border flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[11px] text-b-muted">
-      <span v-if="tutorial.category" class="px-1.5 py-0.5 rounded-sm bg-b-surface2 text-b-ink2">{{ tutorial.category }}</span>
-      <span>{{ facts }}</span>
+    <!-- Track on one line, facts on the next, so every card's footer has the same height -->
+    <div class="mt-auto pt-2.5 border-t border-b-border flex flex-col gap-1.5 font-mono text-[11px] text-b-muted">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="min-w-0 truncate px-1.5 py-0.5 rounded-sm bg-b-surface2 text-b-ink2" :class="{ invisible: !tutorial.category }">{{ tutorial.category || '—' }}</span>
+        <span v-if="date" class="ml-auto shrink-0 whitespace-nowrap">{{ date }}</span>
+      </div>
+      <span class="whitespace-nowrap truncate">{{ facts }}</span>
     </div>
   </RouterLink>
 </template>
@@ -26,11 +30,12 @@ const facts = computed(() => {
   const parts: string[] = []
   if (t.metadata?.read_time_minutes) parts.push(`${t.metadata.read_time_minutes} min`)
   if (t.metadata?.difficulty) parts.push(t.metadata.difficulty)
-  if (props.showDate && t.published_at) {
-    parts.push(new Date(t.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))
-  }
   return parts.join(' · ')
 })
+
+const date = computed(() => props.showDate && props.tutorial.published_at
+  ? new Date(props.tutorial.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  : '')
 </script>
 
 <style scoped>
