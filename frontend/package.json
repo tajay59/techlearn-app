@@ -100,7 +100,7 @@
     "shiki": "^4.6.1",
     "unplugin-vue-router": "^0.19.2",
     "vee-validate": "^4.14.7",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vue-pdf-embed": "^2.1.7",
     "vue-router": "^5.7.5",
     "vuedraggable": "^4.1.0",
@@ -110,7 +110,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "postcss": "^8.4.39",
     "sass": "^1.109.0",
     "tailwindcss": "^4.3.0",
