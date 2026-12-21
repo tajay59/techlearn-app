@@ -388,7 +388,11 @@ async def create_series(
         await db.series.insert_one(doc)
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Another series already has this address")
-    claimed = await _claim(db, series_id, [str(i["tutorial_id"]) for i in content["items"]])
+    try:
+        claimed = await _claim(db, series_id, [str(i["tutorial_id"]) for i in content["items"]])
+    except HTTPException:
+        await db.series.delete_one({"_id": series_id})
+        raise
     try:
         await db.series_versions.insert_one({
             "series_id": series_id, "version_number": 1, "created_at": now,
@@ -433,8 +437,14 @@ async def save_series(
     latest_number = latest["version_number"] if latest else 0
     if body.base_version_number != latest_number:
         raise HTTPException(status_code=409, detail="Someone saved this series meanwhile; reload it and make your changes again")
-    content = await _snapshot_content(db, body.content, series_id, user_id, role, rules.item_ids(latest and latest["content"]))
+    content = await _snapshot_content(db, body.content, str(series["_id"]), user_id, role, rules.item_ids(latest and latest["content"]))
     claimed = await _claim(db, series["_id"], [str(i["tutorial_id"]) for i in content["items"]])
+    # Archiving sets the status, then gives the tutorials back: a claim made
+    # after that would be kept for good, so check again and undo it.
+    now_status = (await db.series.find_one({"_id": series["_id"]}, {"status": 1}) or {}).get("status")
+    if now_status == "archived":
+        await db.tutorials.update_many({"series_id": series["_id"]}, {"$set": {"series_id": None}})
+        raise HTTPException(status_code=422, detail="This series is archived and can't be changed")
     try:
         result = await db.series_versions.insert_one({
             "series_id": series["_id"], "version_number": latest_number + 1, "created_at": _now(),
@@ -608,6 +618,7 @@ async def push_live(series_id: str, body: PushLiveIn, current_user: tuple = Depe
     latest = await _latest(db, series["_id"])
     if not latest or latest["_id"] != version["_id"]:
         raise HTTPException(status_code=409, detail="Only the latest saved version can be pushed live; reload and preview it first")
+    rules.check_ready_for_review(version["content"])
     result = await db.series.find_one_and_update(
         {"_id": series["_id"], "status": "published"},
         {"$set": {"published_version_id": version["_id"], "updated_at": _now(),
