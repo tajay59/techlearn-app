@@ -1,6 +1,9 @@
-// Fonts that authors can choose for a tutorial. They come from Google Fonts, so
-// a page asks for them only when its tutorial uses them; the interface fonts and
-// Fira Code are served by TechLearn itself (assets/fonts.css).
+// Fonts that authors can choose for a tutorial. TechLearn serves them itself
+// (design brief DD-4), like the interface fonts and Fira Code (assets/fonts.css):
+// each family has a stylesheet in assets/tutorial-fonts/, written by
+// `npm run tutorial-fonts` from its @fontsource package, and a page loads it only
+// when its tutorial uses the family. After changing this list, add or remove the
+// @fontsource package and run `npm run tutorial-fonts`.
 
 // Family -> the weights to ask for; '' means the single weight the font has
 const FAMILIES: Record<string, string> = {
@@ -66,19 +69,19 @@ const FAMILIES: Record<string, string> = {
   'Zilla Slab': 'wght@400;700',
 }
 
+const SHEETS = import.meta.glob('../assets/tutorial-fonts/*.css')
 const requested = new Set<string>()
 
 export function loadFonts(names: Iterable<string>): void {
-  const wanted = [...new Set(names)].filter(n => n in FAMILIES && !requested.has(n))
-  if (!wanted.length) return
-  const query = wanted.map((n) => {
-    requested.add(n)
-    return `family=${n.replace(/ /g, '+')}${FAMILIES[n] ? `:${FAMILIES[n]}` : ''}`
-  })
-  const link = document.createElement('link')
-  link.rel = 'stylesheet'
-  link.href = `https://fonts.googleapis.com/css2?${query.join('&')}&display=swap`
-  document.head.append(link)
+  for (const name of new Set(names)) {
+    if (!(name in FAMILIES) || requested.has(name)) continue
+    const load = SHEETS[`../assets/tutorial-fonts/${name.toLowerCase().replace(/ /g, '-')}.css`]
+    if (!load) continue
+    requested.add(name)
+    // A failed load (a deploy replaced the files, the network dropped) leaves the
+    // fallback font, and the next call tries again.
+    load().catch(() => requested.delete(name))
+  }
 }
 
 /** Every font, for the pages where an author or admin picks one. */

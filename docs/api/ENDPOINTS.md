@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-127 operations in 9 services.
+129 operations in 9 services.
 
 ## auth-svc
 
@@ -15,7 +15,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts lock the account for 15 minutes (429, with Retry-After) |
+| POST | `/api/v1/auth/login` | Sign in | anyone | 10 a minute per client IP; 5 attempts a minute per client IP; 10 failed attempts from one IP lock the account for 15 minutes from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the owner is e-mailed and the account isn't locked |
 | POST | `/api/v1/auth/refresh` | Get a new access token | signed-in (+ rule) | — |
 | POST | `/api/v1/auth/logout` | Sign out | anyone | — |
 | GET | `/api/v1/auth/me` | The signed-in user (auth-svc copy) | signed-in | — |
@@ -47,10 +47,12 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 50 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 52 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
+| GET | `/api/v1/tutorials/simulation-sites` | The sites simulation blocks may show | signed-in | 600 a minute per client IP |
+| PUT | `/api/v1/tutorials/simulation-sites` | Replace the list of simulation sites | admin | — |
 | GET | `/api/v1/tutorials` | List tutorials (admin view) | editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/tutorials` | Create a tutorial | author, editor, admin | — |
 | GET | `/api/v1/tutorials/public/stats` | Figures for the home page | anyone | 600 a minute per client IP |

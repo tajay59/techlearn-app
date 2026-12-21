@@ -1,3 +1,4 @@
+from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -27,6 +28,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+# Started before the app is created, so the FastAPI integration sees it.
+init_error_reporting("settings-svc")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not settings.secret_key:
@@ -43,7 +49,18 @@ async def lifespan(app: FastAPI):
     await mongodb.disconnect()
 
 
-app = FastAPI(title="TechLearn Settings Service", lifespan=lifespan, redirect_slashes=False)
+# The built-in /docs, /redoc and /openapi.json pages: on in development, off
+# in production (settings.api_docs_enabled, API_DOCS_ENABLED in the environment,
+# off unless set; API reference GR-3). app.openapi() still builds the schema
+# in code.
+_API_DOCS = settings.api_docs_enabled
+app = FastAPI(
+    title="TechLearn Settings Service", lifespan=lifespan,
+    redirect_slashes=False,
+    docs_url="/docs" if _API_DOCS else None,
+    redoc_url="/redoc" if _API_DOCS else None,
+    openapi_url="/openapi.json" if _API_DOCS else None,
+)
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(settings_router.router, prefix="/api/v1/settings", tags=["settings"])

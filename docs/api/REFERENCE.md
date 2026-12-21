@@ -143,12 +143,12 @@ A pull request that changes the contract after 1.0.0 changes the public referenc
 
 ## 7. The services' built-in pages
 
-Every FastAPI app serves three pages unless told not to: `/docs` (Swagger UI), `/redoc` (ReDoc) and `/openapi.json`. Today all nine services serve them in every environment. Kong routes only `/api/v1/…` and `/media/…`, so they can be reached only from inside the Docker network. When opened, `/docs` loads Swagger UI's scripts from a CDN.
+Every FastAPI app serves three pages unless told not to: `/docs` (Swagger UI), `/redoc` (ReDoc) and `/openapi.json`. Until #50, all nine services served them in every environment. Kong routes only `/api/v1/…` and `/media/…`, so they can be reached only from inside the Docker network. When opened, `/docs` loads Swagger UI's scripts from a CDN.
 
 Decision GR-3 turns them off in production:
 
-- Each service reads a setting, `API_DOCS_ENABLED` (GD-6). When it is false, the app is created with `docs_url=None`, `redoc_url=None` and `openapi_url=None`.
-- The default is `false`, so a service that isn't told otherwise exposes nothing. `docker-compose.yml` (development) sets it to `true`; the production layers don't set it.
+- Each service reads a setting, `API_DOCS_ENABLED` (GD-6), in its `config.py`. When it is false, the app is created with `docs_url=None`, `redoc_url=None` and `openapi_url=None`.
+- The default is `false`, so a service that isn't told otherwise exposes nothing. `docker-compose.yml` (development) sets it to `true`. Production runs `docker-compose.prod.yml` layered over `docker-compose.yml`, so it sets it back to `false` for every service.
 - `app.openapi()` still builds the schema in code, so the service smoke test and `scripts/api/` keep working.
 - In development, open a service's pages from inside its container (section 4), or through a temporary port you don't commit (`docker-compose.override.yml`).
 
@@ -160,7 +160,7 @@ This is defence in depth: anything that gets inside the network (a compromised c
 
 | ID | Severity | Status | Finding | Effect | Fix |
 |---|---|---|---|---|---|
-| REF-1 | Low | Open | All nine services serve `/docs`, `/redoc` and `/openapi.json` in production. `/docs` pulls Swagger UI from a CDN | Anything inside the network can read the full schema; one more page loads third-party scripts | GR-3 (section 7; roadmap P1-12) |
+| REF-1 | Low | Fixed in #50 | All nine services serve `/docs`, `/redoc` and `/openapi.json` in production. `/docs` pulls Swagger UI from a CDN | Anything inside the network can read the full schema; one more page loads third-party scripts | GR-3 (section 7; roadmap P1-12) |
 | REF-2 | Medium | Open | The drift check of API decision A-1 isn't in CI | A pull request can change a route without updating the reference, and nothing fails | The CI step of section 5 (roadmap P1-23) |
 | REF-3 | Medium | Open | No reference is published, though the public-API policy starts at contract 1.0.0 | Integrators would have no reference to rely on | GR-2 (section 6; roadmap P1-23) |
 | REF-4 | Low | Open | 93 of the 127 operations declare no response model, so the code's own schema doesn't say what they return (API-5) | The supplements have to describe those responses by hand | New and changed routes declare one (Contribution Guide, section 5.3); the rest as they are touched |
@@ -175,7 +175,7 @@ This is defence in depth: anything that gets inside the network (a compromised c
 | [API README](README.md) section 1 | Points here for viewing the files, instead of naming online editors (done with this document) | This document |
 | [Contribution Guide](../CONTRIBUTING.md) section 4.5 | The "API files up to date" check points here (done with this document) | This document |
 | Security and Threat Model | The built-in pages (REF-1) and the published contract are noted where the API surface is described | Whoever next revises it |
-| `.env.example`, `docker-compose.yml`, each service's `config.py` | `API_DOCS_ENABLED`, when P1-12 builds it | P1-12 |
+| `docker-compose.yml`, `docker-compose.prod.yml`, each service's `config.py` | `API_DOCS_ENABLED` (done in #50; `.env.example` doesn't need it, because the Compose files set it) | P1-12 |
 
 ---
 

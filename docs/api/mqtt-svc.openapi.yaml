@@ -71,7 +71,12 @@ paths:
       description: |
         The URL must be `mqtt://host[:port]` or `mqtts://host[:port]` (TLS, with the
         broker's certificate checked against the system CAs); anything else is a
-        422. The subscriber picks up an active broker within 10 seconds.
+        422. So is a host at a private, loopback, link-local, multicast or other
+        non-public address, checked on every address its name resolves to
+        (development can allow them with `MQTT_ALLOW_PRIVATE_BROKERS`). The
+        subscriber picks up an active broker within 10 seconds, and checks the
+        address again before each connection: a refused broker's state is
+        `refused_address`.
       operationId: create_broker_api_v1_mqtt_brokers_post
       x-source: services/mqtt-svc/routers/brokers.py:create_broker
       x-roles:
@@ -196,8 +201,9 @@ paths:
       - mqtt-brokers
       summary: Try connecting to a broker
       description: |
-        Connects with the stored credentials, waiting at most 5 seconds. A failure
-        is a 200 with `status: error`, not an error status.
+        Connects with the stored credentials, waiting at most 5 seconds. A failure,
+        including a host that isn't at a public address, is a 200 with
+        `status: error`, not an error status.
       operationId: test_broker_api_v1_mqtt_brokers__broker_id__test_post
       x-source: services/mqtt-svc/routers/brokers.py:test_broker
       x-roles:
@@ -608,6 +614,7 @@ components:
           - reconnecting
           - disconnected
           - invalid_url
+          - refused_address
         tls_version:
           type:
           - string

@@ -158,7 +158,8 @@ operations:
     description: |
       Needs the editing lock. Validated against the block types the server knows
       (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
-      address, property name, element name or block ID. Two extra fields in the
+      address, property name, element name or block ID, or a simulation from a
+      site that isn't on the list of simulation sites. Two extra fields in the
       body set the version: `_save_type` (`manual` or `autosave`, default
       `autosave`; the builder sends `manual`) and `_label`. Saving is allowed in
       every status and never changes the versions pinned for review or
@@ -209,7 +210,8 @@ operations:
     description: |
       Saves a copy of that version's page tree as a new `manual` version labelled
       "Restored from vN". Needs the editing lock. Publishes nothing. 422 when the
-      old version holds an unsafe address, property name, element name or block ID.
+      old version holds an unsafe address, property name, element name or block ID,
+      or a simulation from a site that isn't on the list of simulation sites.
     roles: [signed-in]
     access: Whoever may edit the tutorial, holding its lock.
     errors: [403, 404, 423]
@@ -492,6 +494,26 @@ operations:
     responses:
       "200":
         schema: {$ref: '#/components/schemas/WsTicket'}
+
+  # ── Simulation sites ─────────────────────────────────────────────────────
+  GET /api/v1/tutorials/simulation-sites:
+    summary: The sites simulation blocks may show
+    description: |
+      Host names. An address is allowed when its host is one of them or a
+      subdomain of one. `is_default` is true until an admin first saves the
+      list; until then a built-in list of common simulation sites applies.
+      Saving or restoring a page tree with a simulation from any other site
+      answers 422.
+    roles: [signed-in]
+
+  PUT /api/v1/tutorials/simulation-sites:
+    summary: Replace the list of simulation sites
+    description: |
+      Each entry is a host name such as `falstad.com`: no scheme, path, port or
+      IP address. Stored lower case, without duplicates, sorted; at most 100.
+      An empty list refuses every simulation. 422 for anything else.
+    roles: [admin]
+    errors: [403]
 
   # ── Tracks ───────────────────────────────────────────────────────────────
   GET /api/v1/tracks:

@@ -10,11 +10,11 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 *Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* pass, with FLOW-19
 
-1. Open `/register`. Enter a username, a new e-mail address and a password that meets the rules; confirm the password.
+1. Open `/register`. Enter a username, a new e-mail address and a password that meets the rules; confirm the password; tick "I am 16 or older".
 2. Read the code in the e-mail "Verify your TechLearn email" and enter it.
 3. Choose the button on the last step.
 
-**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role student. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). A welcome e-mail arrives. *Changes with* Security SD-12: sign-up asks the person to confirm they are 16 or older.
+**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role student. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). A welcome e-mail arrives. Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12).
 
 ### TC-ACC-02 A wrong code is refused, and repeated wrong codes stop
 
@@ -49,7 +49,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 1. Sign up with the seed student's e-mail address and a new username.
 2. Sign up with a new address and the seed student's username.
 
-**Expected:** Today both show "Email or username already taken." and no code is sent. *Changes with* Security SD-11: a taken address gets the same "check your e-mail" answer as a new one, and the e-mail says an account exists; a taken username is still reported.
+**Expected:** Step 1 moves on to the code step exactly as for a new address; no code is sent, and the address's owner gets the e-mail "You already have a TechLearn account" with links to sign in and reset the password (at most one in 15 minutes). Step 2 shows "That username is taken. Choose another." and nothing is sent (Security SD-11).
 
 ### TC-ACC-06 Password and username rules
 
@@ -160,15 +160,25 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 ## ACC-5 Protection from password guessing
 
-### TC-ACC-17 Repeated failures lock the account for 15 minutes
+### TC-ACC-17 Repeated failures lock the account for 15 minutes, from that address only
 
 *Proves* ACC-5 · *Run* auto, J-3 and API tests · *As* student · *Today* pass, with FLOW-12
 
-1. Sign in with a wrong password 10 times within 15 minutes (from addresses that avoid the per-address limit, or at API level).
-2. Sign in with the right password.
-3. After 15 minutes (clock control), sign in with the right password.
+1. Sign in with a wrong password 10 times within 15 minutes from one address (at API level, or slowly enough to stay under the per-address limit of 5 a minute).
+2. Sign in with the right password from the same address.
+3. Sign in with the right password from another address.
+4. After 15 minutes (clock control), sign in with the right password from the first address.
 
-**Expected:** Step 2 is refused: the API answers `429` with "Account locked due to too many failed attempts" and `Retry-After`; the page shows "Invalid email or password" (FLOW-12). Step 3 succeeds.
+**Expected:** Step 2 is refused: the API answers `429` with "Account locked due to too many failed attempts" and `Retry-After`; the page shows "Invalid email or password" (FLOW-12). Steps 3 and 4 succeed: the lockout counts failures per account and address, so someone else can't lock the owner out (Security SC-2).
+
+### TC-ACC-23 Many failed sign-ins in a day e-mail the owner
+
+*Proves* ACC-5 · *Run* API tests · *As* student · *Today* pass
+
+1. At API level, fail to sign in 100 times in a day from many addresses, fewer than 10 from each.
+2. Sign in with the right password.
+
+**Expected:** At the 100th failure the owner gets one e-mail, "Many failed sign-ins to your TechLearn account", with a link to change the password; no second one that day. Step 2 succeeds: the account isn't locked for it (Security SC-2).
 
 ### TC-ACC-18 Too many attempts from one address
 

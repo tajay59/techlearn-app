@@ -28,7 +28,12 @@ operations:
     description: |
       The URL must be `mqtt://host[:port]` or `mqtts://host[:port]` (TLS, with the
       broker's certificate checked against the system CAs); anything else is a
-      422. The subscriber picks up an active broker within 10 seconds.
+      422. So is a host at a private, loopback, link-local, multicast or other
+      non-public address, checked on every address its name resolves to
+      (development can allow them with `MQTT_ALLOW_PRIVATE_BROKERS`). The
+      subscriber picks up an active broker within 10 seconds, and checks the
+      address again before each connection: a refused broker's state is
+      `refused_address`.
     roles: [admin]
     responses:
       "201":
@@ -57,8 +62,9 @@ operations:
   POST /api/v1/mqtt/brokers/{broker_id}/test:
     summary: Try connecting to a broker
     description: |
-      Connects with the stored credentials, waiting at most 5 seconds. A failure
-      is a 200 with `status: error`, not an error status.
+      Connects with the stored credentials, waiting at most 5 seconds. A failure,
+      including a host that isn't at a public address, is a 200 with
+      `status: error`, not an error status.
     roles: [admin]
     errors: [404]
     responses:
@@ -182,7 +188,7 @@ schemas:
       url: {type: string}
       bridge_enabled: {type: boolean}
       active: {type: boolean}
-      state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url]}
+      state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url, refused_address]}
       tls_version: {type: [string, 'null']}
       topics: {type: integer, description: Messages counted in the last day.}
       throughput_pm: {type: number, description: Messages in the current minute.}

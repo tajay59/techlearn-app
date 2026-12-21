@@ -1,0 +1,157 @@
+<#
+.SYNOPSIS
+Copies TechLearn's encrypted backups off the server to this Windows PC.
+
+.DESCRIPTION
+Run by a Task Scheduler task, daily and at logon (scripts/backup/README.md).
+Over SFTP, read-only, as the server's techlearn-pull account. Of the server's
+runs and the copies here together it keeps the newest -Keep. It copies each
+of those this PC doesn't have into a .partial- folder, checks every file
+against the run's SHA256SUMS, and only then gives it its name. It removes the
+older copies only when every copy this time checked out. The copies stay encrypted: the backup key is not
+needed here.
+
+With -PingUrlFile, Healthchecks.io is told how it went. The file holds the
+check's ping URL, which is a secret, so it isn't passed on the command line.
+
+Windows PowerShell 5.1 and the OpenSSH client that comes with Windows.
+
+.EXAMPLE
+powershell -NoProfile -ExecutionPolicy Bypass -File pull-backups.ps1 -From techlearn-pull@server -Dest D:\TechLearnBackups -Key $HOME\.ssh\techlearn_pull -PingUrlFile $HOME\.ssh\techlearn_pull_ping.txt
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$From,
+    [Parameter(Mandatory = $true)][string]$Dest,
+    [int]$Port = 22,
+    [string]$Key = '',
+    [string]$KnownHosts = '',
+    [ValidateRange(1, 1000)][int]$Keep = 7,
+    [int]$MaxAgeHours = 72,
+    [string]$PingUrlFile = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$RunRe = '^20\d{6}T\d{6}Z$'
+$Sftp = Join-Path $env:SystemRoot 'System32\OpenSSH\sftp.exe'
+if (-not (Test-Path $Sftp)) { $Sftp = 'sftp.exe' }
+
+# Write-Host, not Write-Output: inside a function, output would become part of
+# what the function returns.
+function Write-Log([string]$Message) {
+    Write-Host ('{0} {1}' -f [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'), $Message)
+}
+
+$PingUrl = ''
+if ($PingUrlFile) { $PingUrl = (Get-Content -Raw -Path $PingUrlFile).Trim() }
+
+# Healthchecks.io: '' = success, 'start', 'fail'. Never fails the run, never prints the URL.
+function Send-Ping([string]$Suffix, [string]$Body) {
+    if (-not $PingUrl) { return }
+    $u = $PingUrl.TrimEnd('/')
+    if ($Suffix) { $u = "$u/$Suffix" }
+    try {
+        Invoke-WebRequest -Uri $u -Method Post -Body $Body -UseBasicParsing -TimeoutSec 10 | Out-Null
+    } catch {
+        Write-Log "warning: couldn't reach Healthchecks.io"
+    }
+}
+
+function Stop-Run([string]$Message) {
+    Write-Log "ERROR: $Message"
+    Send-Ping 'fail' $Message
+    exit 1
+}
+
+# Runs sftp with the given batch commands; returns its exit code and output.
+function Invoke-SftpBatch([string[]]$Commands) {
+    $batch = [System.IO.Path]::GetTempFileName()
+    [System.IO.File]::WriteAllLines($batch, $Commands)
+    $sargs = @('-b', $batch, '-q', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-P', "$Port")
+    if ($Key) { $sargs += @('-i', $Key, '-o', 'IdentitiesOnly=yes') }
+    if ($KnownHosts) { $sargs += @('-o', "UserKnownHostsFile=$KnownHosts") }
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $out = & $Sftp @sargs $From 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $old
+    Remove-Item -LiteralPath $batch -Force
+    return @{ Code = $code; Out = @($out) }
+}
+
+# Every file SHA256SUMS lists is there and matches, and it lists at least one.
+function Test-Run([string]$Dir) {
+    $sums = Join-Path $Dir 'SHA256SUMS'
+    if (-not (Test-Path -LiteralPath $sums)) { Write-Log "$(Split-Path $Dir -Leaf): no SHA256SUMS"; return $false }
+    $n = 0
+    foreach ($line in Get-Content -LiteralPath $sums) {
+        if (-not $line.Trim()) { continue }
+        if ($line -notmatch '^([0-9a-fA-F]{64}) [ *](?:\./)?(.+)$') { Write-Log "bad line in SHA256SUMS: $line"; return $false }
+        $file = Join-Path $Dir $Matches[2]
+        $want = $Matches[1].ToLower()
+        if (-not (Test-Path -LiteralPath $file)) { Write-Log "missing $($Matches[2])"; return $false }
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $want) { Write-Log "checksum differs: $($Matches[2])"; return $false }
+        $n++
+    }
+    return ($n -gt 0)
+}
+
+function Get-LocalRuns {
+    @(Get-ChildItem -LiteralPath $Dest -Directory | Where-Object { $_.Name -match $RunRe } | Sort-Object Name | ForEach-Object { $_.Name })
+}
+
+New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+Send-Ping 'start' ''
+
+$list = Invoke-SftpBatch @('ls -1')
+if ($list.Code -ne 0) { Stop-Run "couldn't list the server's backups: $($list.Out | Select-Object -Last 1)" }
+$remote = @($list.Out | ForEach-Object { $_.Trim() -replace '^\./', '' } | Where-Object { $_ -match $RunRe } | Sort-Object)
+if ($remote.Count -eq 0) { Stop-Run 'the server lists no backups' }
+
+# The newest -Keep of the server's runs and the copies here together.
+$keepSet = @(@($remote) + @(Get-LocalRuns) | Sort-Object -Unique | Select-Object -Last $Keep)
+
+Get-ChildItem -LiteralPath $Dest -Directory -Filter '.partial-*' | Remove-Item -Recurse -Force
+$pulled = 0
+$failed = 0
+foreach ($run in $remote) {
+    if (Test-Path -LiteralPath (Join-Path $Dest $run)) { continue }
+    if ($keepSet -notcontains $run) { continue }
+    $tmp = Join-Path $Dest ".partial-$run"
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    # sftp reads a backslash in quotes as an escape: give it forward slashes.
+    $get = Invoke-SftpBatch @(('lcd "{0}"' -f $tmp.Replace('\', '/')), ('get -R "{0}"' -f $run))
+    if ($get.Code -eq 0 -and (Test-Run (Join-Path $tmp $run))) {
+        Move-Item -LiteralPath (Join-Path $tmp $run) -Destination (Join-Path $Dest $run)
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+        $pulled++
+        Write-Log "copied $run"
+    } else {
+        $failed++
+        Write-Log "couldn't copy $run"
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+    }
+}
+
+$local = Get-LocalRuns
+if ($local.Count -eq 0) { Stop-Run "no copy here after the run ($failed failed)" }
+$newest = $local[-1]
+$newestTime = [DateTime]::ParseExact($newest, "yyyyMMdd'T'HHmmss'Z'", [Globalization.CultureInfo]::InvariantCulture,
+    [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)
+$ageH = [int][Math]::Floor(([DateTime]::UtcNow - $newestTime).TotalHours)
+
+$removed = 0
+if ($failed -eq 0) {
+    foreach ($old in $local) {
+        if ($keepSet -contains $old) { continue }
+        Remove-Item -LiteralPath (Join-Path $Dest $old) -Recurse -Force
+        $removed++
+        Write-Log "removed old copy $old"
+    }
+}
+
+$msg = "copied $pulled, failed $failed, removed $removed; $((Get-LocalRuns).Count) copies here, the newest $newest ($ageH h old)"
+if ($failed -gt 0) { Stop-Run "$msg. Old copies kept because a copy failed" }
+if ($ageH -gt $MaxAgeHours) { Stop-Run "$msg. That is older than $MaxAgeHours h: is the server still making backups?" }
+Write-Log $msg
+Send-Ping '' $msg
