@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
