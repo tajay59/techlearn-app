@@ -516,6 +516,24 @@ wheels = [
 ]
 
 [[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
+
+[[package]]
 name = "techlearn-mqtt-svc"
 version = "0.0.0"
 source = { virtual = "." }
@@ -526,9 +544,9 @@ dependencies = [
     { name = "motor" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "redis" },
     { name = "sentry-sdk" },
+    { name = "techlearn-common" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -545,9 +563,9 @@ requires-dist = [
     { name = "motor" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "redis" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
+    { name = "techlearn-common", editable = "../../libs/techlearn-common" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 

@@ -8,7 +8,7 @@ from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import encrypt, decrypt
-from utils.auth import get_current_user
+from utils.auth import get_current_user, require_admin
 
 broker_router = APIRouter()   # /api/v1/mqtt/brokers — JWT protected
 public_router  = APIRouter()  # /api/v1/mqtt          — public endpoints
@@ -68,11 +68,6 @@ async def _require_public_address(url: str) -> None:
         raise HTTPException(status_code=422, detail=str(exc))
 
 
-async def _require_admin(role: str):
-    if role != "admin":
-        raise HTTPException(status_code=403, detail="Admin only")
-
-
 # ── Broker CRUD ────────────────────────────────────────────────────────────────
 
 @broker_router.get("")
@@ -91,7 +86,7 @@ async def create_broker(
     db=Depends(get_db),
 ):
     user_id, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     await _require_public_address(body.url)
     doc = {
         "name": body.name,
@@ -119,7 +114,7 @@ async def update_broker(
     db=Depends(get_db),
 ):
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     if "url" in updates:
         await _require_public_address(updates["url"])
@@ -143,7 +138,7 @@ async def delete_broker(
     db=Depends(get_db),
 ):
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     broker = await db.mqtt_brokers.find_one({"_id": ObjectId(broker_id)})
     if not broker:
         raise HTTPException(status_code=404)
@@ -160,7 +155,7 @@ async def test_broker(
 ):
     """Attempt a live connection to the broker and return status."""
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     broker = await db.mqtt_brokers.find_one({"_id": ObjectId(broker_id)})
     if not broker:
         raise HTTPException(status_code=404)
@@ -193,7 +188,7 @@ async def get_internal_stats(
     figures from the broker's $SYS topics come with that work. Until then this
     says so, instead of the placeholder figures it used to return (TAD RISK-26)."""
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     return {
         "status":          "closed",
         "message":         "Anonymous access is off. Devices can connect once device credentials are built (ADR-0013).",
@@ -217,7 +212,7 @@ async def get_bridge_states(
 ):
     """Return connection state and live stats for each external bridge."""
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     brokers = await db.mqtt_brokers.find({"type": "external"}).sort("created_at", 1).to_list(100)
     result = []
     for b in brokers:
@@ -247,7 +242,7 @@ async def list_topics(
 ):
     """Return topics seen in Redis with subscriber counts."""
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     # Keys: mqtt:latest:{broker_id}:{topic}
     keys = await redis.keys("mqtt:latest:*")
     topic_counts: dict[str, int] = {}
@@ -269,7 +264,7 @@ async def payload_tail(
 ):
     """Return the most recent N MQTT messages from the tail list in Redis."""
     _, role = current_user
-    await _require_admin(role)
+    require_admin(role)
     raw = await redis.lrange("mqtt:tail", 0, limit - 1)
     messages = []
     for item in raw:

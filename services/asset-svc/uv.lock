@@ -600,13 +600,13 @@ dependencies = [
     { name = "fastapi" },
     { name = "pillow" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo" },
     { name = "python-magic" },
     { name = "python-multipart" },
     { name = "redis" },
     { name = "sentry-sdk" },
     { name = "structlog" },
+    { name = "techlearn-common" },
     { name = "uvicorn" },
 ]
 
@@ -624,14 +624,32 @@ requires-dist = [
     { name = "fastapi" },
     { name = "pillow" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo", extras = ["srv"] },
     { name = "python-magic" },
     { name = "python-multipart" },
     { name = "redis", extras = ["asyncio"] },
     { name = "sentry-sdk", extras = ["fastapi"] },
     { name = "structlog" },
+    { name = "techlearn-common", editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
+
+[[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
 ]
 
 [package.metadata.requires-dev]

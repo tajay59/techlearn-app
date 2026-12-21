@@ -261,7 +261,7 @@ Today the only automated tests are the smoke test of each service (the app loads
 
 - **The shared server, until ENV-1.** TechLearn must stay inside its memory slice and use no port but its own. Run plain `docker compose` with no `-f`, and never a plain `docker compose pull`, because some image tags are shared with other projects. Deploys use `scripts/deploy/deploy.sh`, which pulls only TechLearn's images and upstream images pinned by digest (deployment.md, RB-1, RB-3). After DEP-8, TechLearn uses `mongo:9.0` and only the Redis and Kong tags are shared.
 - **One MongoDB node.** There is no automatic failover. This is one reason the availability target is 99.5%.
-- **No shared Python package.** `utils/auth.py`, `db/mongodb.py` and the Kafka producer are copied into each service, so a fix to one usually belongs in all of them.
+- **A shared Python package, in progress.** The token check is in `libs/techlearn-common` (ADR-0028); `db/mongodb.py` and the Kafka producer are still copied into each service, so a fix to one of those usually belongs in all of them.
 - **Edited on Windows, run on Linux.** Line endings are forced to LF, because scripts and configs are mounted into Linux containers.
 
 ## 14. Questions

@@ -129,6 +129,8 @@ services:
     build:
       context: ./services/auth-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-auth-svc
     expose:
       - "8001"
@@ -159,6 +161,8 @@ services:
     build:
       context: ./services/user-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-user-svc
     expose:
       - "8002"
@@ -185,6 +189,8 @@ services:
     build:
       context: ./services/tutorial-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-tutorial-svc
     volumes:
       - ./services/tutorial-svc:/app
@@ -227,6 +233,8 @@ services:
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-asset-svc
     expose:
       - "8004"
@@ -254,6 +262,8 @@ services:
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-asset-celery-worker
     command: celery -A celery_app worker --loglevel=info --concurrency=4
     # The image's HTTP healthcheck is for asset-svc; a worker has no web server.
@@ -285,6 +295,8 @@ services:
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-asset-celery-beat
     command: celery -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
     healthcheck:
@@ -307,6 +319,8 @@ services:
     build:
       context: ./services/settings-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-settings-svc
     expose:
       - "8005"
@@ -338,6 +352,8 @@ services:
     build:
       context: ./services/search-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-search-svc
     expose:
       - "8006"
@@ -361,6 +377,8 @@ services:
     build:
       context: ./services/mqtt-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-mqtt-svc
     expose:
       - "8007"
@@ -393,6 +411,8 @@ services:
     build:
       context: ./services/shop-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-shop-svc
     expose:
       - "8010"
@@ -420,6 +440,8 @@ services:
     build:
       context: ./services/notif-svc
       dockerfile: Dockerfile
+      additional_contexts:
+        common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-notif-svc
     expose:
       - "8008"

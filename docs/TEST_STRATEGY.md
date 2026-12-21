@@ -89,7 +89,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 | Static | ruff (MIT), vue-tsc (MIT), gitleaks (MIT); osv-scanner and Trivy (Apache 2.0, Security SC-9) | Code errors, types, secrets, vulnerable dependencies and images | Config files | Every pull request; Trivy also on release images | Yes (scanners: Critical or High with a fix) |
 | Backend unit | pytest (MIT), pytest-asyncio (Apache 2.0), coverage.py (Apache 2.0) | Pure rules: transitions, validators, extraction, slug and token helpers | `services/<name>/tests/unit/` | Every pull request | Yes |
 | API | pytest, httpx (BSD-3), real MongoDB and Redis, fake Kafka (TD-1) | Each route: status codes, roles, database effects, events published | `services/<name>/tests/api/` | Every pull request | Yes |
-| Shared auth tests | pytest | The token checks copied into every service behave the same everywhere | `tests/service_auth/`, run from each service's folder like the smoke test | Every pull request | Yes |
+| Shared auth tests | pytest | The token check of the shared package, and every service's `utils/auth.py` that configures it ([ADR-0028](adr/0028-shared-python-package.md)) | `libs/techlearn-common/tests/`, run in the package and from each service's folder (`TL_AUTH_IMPL=service`) | Every pull request | Yes |
 | Frontend unit | Vitest (MIT), @vue/test-utils (MIT), happy-dom (MIT), fake-indexeddb (Apache 2.0) | Stores, utilities, composables | `frontend/src/**/*.spec.ts` | Every pull request | Yes |
 | Contract | pytest and Vitest | The frontend and backend agree: block types, routes in Kong, the committed OpenAPI files (section 4.3) | `tests/contracts/` | Every pull request | Yes |
 | Stack | `stack-smoke-test.sh`, `workflow_check.py` | As today, plus a fault test: published tutorials still load with Kafka, mqtt-svc, notif-svc, search-svc and the Celery worker stopped (TRD AVL-5) | `scripts/ci/` | Every pull request and release | Yes |
@@ -107,7 +107,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 - **MongoDB and Redis (TD-1).** In CI, the service's job starts `mongo` and `redis` as service containers, pinned to the production versions. Locally, `docker compose -f tests/compose.test.yml up -d` starts the same two on spare ports. Each test gets its own database name and drops it afterwards; Redis is flushed between tests. The service's index creation runs in the fixture, so unique and TTL indexes behave as they do live.
 - **Kafka (TD-1).** The producer copied into each service sends to Kafka and falls back to the `event_outbox` collection. A fixture replaces its send step with a recorder and turns the outbox drain off. A test then asserts on the recorded events, for example: publishing emits `tutorial.published` with the version it pinned. Consumers are tested by calling their handler functions with a recorded event.
 - **Tokens.** A fixture mints access tokens for each role with the test signing key, the same way auth-svc does. One helper per role keeps tests short.
-- **The copied code.** `utils/auth.py`, `db/mongodb.py` and the producer are copied into every service (CLAUDE.md). Their tests live once in `tests/service_auth/` and `tests/service_common/`, and CI runs them from every service's folder, as it does the smoke test, so a fix missed in one copy fails.
+- **The shared and the copied code.** The token check is in the shared package `libs/techlearn-common` (ADR-0028); its tests run in the package and, through each service's `utils/auth.py`, from every service's folder. `db/mongodb.py` and the producer are still copied into every service (CLAUDE.md); their tests will live once in `tests/service_common/`, and CI will run them from every service's folder, as it does the smoke test, so a fix missed in one copy fails.
 
 ### 4.2 Unit tests in the frontend
 
@@ -389,7 +389,7 @@ Each can be changed; none was asked about.
 
 | ID | Default |
 |---|---|
-| TC-1 | Test files: `services/<name>/tests/{unit,api}/`, `tests/service_auth/`, `tests/contracts/`, `tests/seed/`, `frontend/src/**/*.spec.ts`, `e2e/`, `load/`, `security/` |
+| TC-1 | Test files: `services/<name>/tests/{unit,api}/`, `libs/techlearn-common/tests/`, `tests/contracts/`, `tests/seed/`, `frontend/src/**/*.spec.ts`, `e2e/`, `load/`, `security/` |
 | TC-2 | Frontend unit tests use happy-dom (MIT) rather than jsdom, and fake-indexeddb for the builder's local storage |
 | TC-3 | The end-to-end suite runs inside the stack test's job, after the workflow checks, so the stack boots once per run |
 | TC-4 | Mailpit catches e-mail in the test stack; a second Mosquitto with a password is the test broker; both come from a test-only Compose layer |

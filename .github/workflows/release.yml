@@ -85,7 +85,8 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.image == 'frontend' && 'frontend' || format('services/{0}', matrix.image) }}
-          build-contexts: ${{ matrix.image == 'frontend' && 'nginx=./nginx' || '' }}
+          # The services also get the shared package as context "common" (ADR-0028).
+          build-contexts: ${{ matrix.image == 'frontend' && 'nginx=./nginx' || 'common=./libs/techlearn-common' }}
           # The browser's error reports (TRD OPS-2): off unless the repository
           # variable SENTRY_DSN_BROWSER is set. A browser DSN is public by design.
           build-args: ${{ matrix.image == 'frontend' && format('VITE_SENTRY_DSN={0}', vars.SENTRY_DSN_BROWSER) || '' }}

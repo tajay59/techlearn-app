@@ -481,6 +481,24 @@ wheels = [
 ]
 
 [[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
+
+[[package]]
 name = "techlearn-user-svc"
 version = "0.0.0"
 source = { virtual = "." }
@@ -491,11 +509,11 @@ dependencies = [
     { name = "email-validator" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo" },
     { name = "python-multipart" },
     { name = "sentry-sdk" },
     { name = "structlog" },
+    { name = "techlearn-common" },
     { name = "uvicorn" },
 ]
 
@@ -512,11 +530,11 @@ requires-dist = [
     { name = "email-validator" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo", extras = ["srv"] },
     { name = "python-multipart" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
     { name = "structlog" },
+    { name = "techlearn-common", editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

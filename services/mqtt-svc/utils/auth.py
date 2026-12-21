@@ -1,34 +1,11 @@
-"""Bearer-token check. The same file is copied into every service that checks
-tokens (there is no shared package yet: TAD RISK-19), so change all copies.
+"""Bearer-token check, from the shared package (libs/techlearn-common, ADR-0028).
 
-Only access tokens are accepted. A refresh token has the same signature but
-`type: "refresh"`, and must never work as a Bearer token (TAD RISK-8).
+Only access tokens are accepted; a refresh token never works as a Bearer token
+(TAD RISK-8). The routers import `get_current_user` from here.
 """
-import jwt
-from fastapi import Header, HTTPException, status
+from techlearn_common.auth import AccessTokenVerifier, require_admin  # noqa: F401
 from config import settings
 
-ALGORITHM = "HS256"
-
-
-def decode_access_token(token: str) -> dict:
-    """Return the claims of a valid, unexpired access token, or raise 401."""
-    try:
-        payload = jwt.decode(
-            token,
-            settings.secret_key,
-            algorithms=[ALGORITHM],
-            options={"require": ["exp", "sub"]},
-        )
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    if payload.get("type") != "access" or not payload.get("role"):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    return payload
-
-
-def get_current_user(authorization: str = Header(default=None)) -> tuple[str, str]:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
-    payload = decode_access_token(authorization.split(" ", 1)[1])
-    return payload["sub"], payload["role"]
+verifier = AccessTokenVerifier(settings.secret_key)
+decode_access_token = verifier.decode
+get_current_user = verifier.current_user

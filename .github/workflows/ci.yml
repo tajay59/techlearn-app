@@ -104,6 +104,46 @@ jobs:
           paths=(../../tests/service_smoke)
           if [ -d tests ]; then paths+=(tests); fi
           uv run --frozen python -m pytest "${paths[@]}" -q -p no:cacheprovider
+      - name: Shared token tests through utils/auth.py
+        # A service that checks tokens configures the shared package (ADR-0028)
+        # in utils/auth.py; the package's token tests run through that file. A
+        # run of its own, so the tests set the key before config.py loads.
+        if: hashFiles(format('services/{0}/utils/auth.py', matrix.service)) != ''
+        run: TL_AUTH_IMPL=service uv run --frozen python -m pytest ../../libs/techlearn-common/tests -q -p no:cacheprovider
+
+  common-test:
+    name: Shared package
+    # libs/techlearn-common (ADR-0028). Every service that uses it also runs
+    # these token tests through its own utils/auth.py (the service jobs above).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: libs/techlearn-common
+    steps:
+      - uses: actions/checkout@v7
+      - name: Python and uv versions of the service images
+        id: v
+        working-directory: services/tutorial-svc
+        run: |
+          py=$(sed -nE 's/^FROM python:([0-9]+\.[0-9]+).*/\1/p' Dockerfile | head -1)
+          uv=$(sed -nE 's|^COPY --from=ghcr.io/astral-sh/uv:([0-9.]+) .*|\1|p' Dockerfile | head -1)
+          [ -n "$py" ] && [ -n "$uv" ] || { echo "::error::no Python or uv version in services/tutorial-svc/Dockerfile"; exit 1; }
+          echo "python=$py" >> "$GITHUB_OUTPUT"
+          echo "uv=$uv" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.v.outputs.python }}
+      # setup-uv publishes no floating major tag; pinned to v10.4.2 by commit (Dependabot updates it).
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.v.outputs.uv }}
+          enable-cache: true
+          cache-dependency-glob: libs/techlearn-common/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen --python "${{ steps.v.outputs.python }}"
+      - name: Run tests
+        run: uv run --frozen python -m pytest tests -q -p no:cacheprovider
 
   frontend:
     name: Frontend
@@ -169,7 +209,7 @@ jobs:
     name: Stack smoke test
     if: github.event_name == 'pull_request' || inputs.stack-smoke
     # Only spend ~10 minutes building images once the quick checks pass.
-    needs: [python-lint, python-test, frontend, secret-scan, dependency-scan]
+    needs: [python-lint, python-test, common-test, frontend, secret-scan, dependency-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -27,7 +27,7 @@ trap 'rm -rf "$tmp"' EXIT
 status=0
 for s in "${SERVICES[@]}"; do
   echo "── $s"
-  docker build -q -t "techlearn-openapi-$s" "services/$s" >/dev/null
+  docker build -q --build-context common=./libs/techlearn-common -t "techlearn-openapi-$s" "services/$s" >/dev/null
   docker run -i --rm -w /app "techlearn-openapi-$s" python - < scripts/api/export_openapi.py > "$tmp/$s.json"
   "${py[@]}" scripts/api/build_openapi.py "$s" "$tmp/$s.json" $check || status=1
 done

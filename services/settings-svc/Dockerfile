@@ -9,10 +9,16 @@ ENV UV_COMPILE_BYTECODE=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-WORKDIR /app
-
+# Install from a copy of the repository layout, so the shared package's
+# path in pyproject.toml (../../libs/techlearn-common, ADR-0028) resolves.
+# It comes from the build context named "common", and --no-editable installs
+# it into the venv like any other package, so /build can go.
+COPY --from=common . /build/libs/techlearn-common
+WORKDIR /build/services/app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-cache
+RUN uv sync --frozen --no-dev --no-cache --no-editable && rm -rf /build
+
+WORKDIR /app
 
 COPY . .
 
