@@ -6,6 +6,15 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Added
+
+- **Series** (PRD SER-1 to SER-10), in tutorial-svc under `/api/v1/series`, routed by Kong with 600 reads and 60 writes a minute per client address:
+  - Public: `GET /series/published`, `GET /series/by-slug/{slug}`, `GET /series/for-tutorial/{tutorial_id}`.
+  - Authors, editors and admins: `GET`/`POST /series`, `GET /series/addable-tutorials`, `GET /series/{series_id}`, `PUT /series/{series_id}/content` (409 when `base_version_number` isn't the latest), `GET /series/{series_id}/versions`, `GET /series/{series_id}/preview`, and the workflow `POST /series/{series_id}/submit|request-changes|approve|publish|unpublish|archive|push-live`. Admins: `DELETE /series/{series_id}`.
+- `series` in the answer of `GET /api/v1/search`: up to 6 matching published series on page 1, an empty list on later pages and with a tag filter.
+
+No new events.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

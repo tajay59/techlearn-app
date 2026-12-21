@@ -9,7 +9,7 @@ info:
     Tutorials and their metadata, page trees and versions, the editing lock, the
     review and publishing workflow, tracks, learners' progress and in-app
     notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
-    `/api/v1/notifications` and `/api/v1/tracks`. It also serves both WebSockets,
+    `/api/v1/notifications`, `/api/v1/tracks` and `/api/v1/series`. It also serves both WebSockets,
     `/ws/notifications` and `/ws/mqtt`, described in
     [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
     by Kong.
@@ -1189,7 +1189,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PushLiveIn'
+              $ref: '#/components/schemas/routers__publishing__PushLiveIn'
       responses:
         '200':
           description: Successful Response
@@ -2164,6 +2164,864 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/series/published:
+    get:
+      tags:
+      - series
+      summary: Published series, newest first
+      description: |
+        For the home page and tracks (PRD SER-4). `track` is a track's name, as a
+        tutorial's `category` is. Kong limits reads to 600 a minute per client address.
+      operationId: list_published_api_v1_series_published_get
+      x-source: services/tutorial-svc/routers/series.py:list_published
+      x-roles:
+      - anyone
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security: []
+      parameters:
+      - name: track
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Track
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 12
+          title: Per Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesCardPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/by-slug/{slug}:
+    get:
+      tags:
+      - series
+      summary: A series page
+      description: |
+        The published version only (SER-1). Each part is a published tutorial,
+        with its slug, or "coming soon" (`available: false`, no slug) under the
+        title copied into the approved version (SER-5). Archived and deleted
+        tutorials are left out and the parts numbered without them. `total_minutes`
+        is added up from the tutorials' reading times.
+      operationId: get_by_slug_api_v1_series_by_slug__slug__get
+      x-source: services/tutorial-svc/routers/series.py:get_by_slug
+      x-roles:
+      - anyone
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSeries'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/for-tutorial/{tutorial_id}:
+    get:
+      tags:
+      - series
+      summary: The series a published tutorial is part of
+      description: |
+        The same answer as by-slug, for the series bar on a tutorial's page (SER-2).
+        404 when the tutorial isn't published or no published series lists it.
+      operationId: get_for_tutorial_api_v1_series_for_tutorial__tutorial_id__get
+      x-source: services/tutorial-svc/routers/series.py:get_for_tutorial
+      x-roles:
+      - anyone
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSeries'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/addable-tutorials:
+    get:
+      tags:
+      - series
+      summary: Tutorials the caller may add to a series
+      description: |
+        An author's own tutorials, or any for editors and admins (SER-6, SER-10),
+        archived ones left out, newest first, at most 200. Those already in a
+        series are listed with their `series_id`. `q` matches the title.
+      operationId: addable_tutorials_api_v1_series_addable_tutorials_get
+      x-source: services/tutorial-svc/routers/series.py:addable_tutorials
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          default: ''
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AddableTutorialOut'
+                title: Response Addable Tutorials Api V1 Series Addable Tutorials Get
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series:
+    get:
+      tags:
+      - series
+      summary: Series to work on
+      description: Authors get their own; editors and admins all. At most 200, latest change first.
+      operationId: list_series_api_v1_series_get
+      x-source: services/tutorial-svc/routers/series.py:list_series
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeriesSummaryOut'
+                title: Response List Series Api V1 Series Get
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - series
+      summary: Create a series
+      description: |
+        A draft with its first version. The slug is made from the title when left
+        out and can't change afterwards. Each tutorial named is claimed for the
+        series (`tutorials.series_id`); one in another series is 409, another
+        author's is 403 for an author.
+      operationId: create_series_api_v1_series_post
+      x-source: services/tutorial-svc/routers/series.py:create_series
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeriesCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesEditorOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}:
+    get:
+      tags:
+      - series
+      summary: The latest version, for the series editor
+      description: With each tutorial's status and author as they are now.
+      operationId: get_series_api_v1_series__series_id__get
+      x-source: services/tutorial-svc/routers/series.py:get_series
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesEditorOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - series
+      summary: Delete a series
+      description: Its versions go too; its tutorials stay, out of any series.
+      operationId: delete_series_api_v1_series__series_id__delete
+      x-source: services/tutorial-svc/routers/series.py:delete_series
+      x-roles:
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/content:
+    put:
+      tags:
+      - series
+      summary: Save a new version
+      description: |
+        Allowed in every status; it never changes the version under review,
+        approved or published (ADR-0009). `base_version_number` names the version
+        the editor started from: if another save came first, 409. Tutorials added
+        are claimed for the series; a tutorial taken out is given back once
+        neither the latest version nor the one that may reach readers lists it.
+        Kong limits writes to 60 a minute per client address.
+      operationId: save_series_api_v1_series__series_id__content_put
+      x-source: services/tutorial-svc/routers/series.py:save_series
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeriesSave'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesSavedOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/versions:
+    get:
+      tags:
+      - series
+      summary: The series' versions, newest first
+      description: At most 50, without their content.
+      operationId: list_versions_api_v1_series__series_id__versions_get
+      x-source: services/tutorial-svc/routers/series.py:list_versions
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeriesVersionOut'
+                title: Response List Versions Api V1 Series  Series Id  Versions Get
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/preview:
+    get:
+      tags:
+      - series
+      summary: A version as readers would see it
+      description: |
+        `version` is `latest`, `review`, `approved`, `published` or a version's ID.
+        The answer has the shape of by-slug, with `preview_version_number`.
+      operationId: preview_api_v1_series__series_id__preview_get
+      x-source: services/tutorial-svc/routers/series.py:preview
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 24
+          default: latest
+          title: Version
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSeries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/submit:
+    post:
+      tags:
+      - series
+      summary: Submit the series page for review
+      description: |
+        Pins the latest version for review (SER-8). Only the series' own author,
+        whatever their role. The version needs a title, a summary and at least one
+        tutorial (422).
+      operationId: submit_api_v1_series__series_id__submit_post
+      x-source: services/tutorial-svc/routers/series.py:submit
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/request-changes:
+    post:
+      tags:
+      - series
+      summary: Send the series page back to its author
+      operationId: request_changes_api_v1_series__series_id__request_changes_post
+      x-source: services/tutorial-svc/routers/series.py:request_changes
+      x-roles:
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/approve:
+    post:
+      tags:
+      - series
+      summary: Approve the version under review
+      description: Approves the series page only; no tutorial in it changes status (SER-9).
+      operationId: approve_api_v1_series__series_id__approve_post
+      x-source: services/tutorial-svc/routers/series.py:approve
+      x-roles:
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/publish:
+    post:
+      tags:
+      - series
+      summary: Publish the approved version
+      description: Readers see it from now on, with unpublished parts as "coming soon".
+      operationId: publish_api_v1_series__series_id__publish_post
+      x-source: services/tutorial-svc/routers/series.py:publish
+      x-roles:
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/unpublish:
+    post:
+      tags:
+      - series
+      summary: Take the series page away from readers
+      operationId: unpublish_api_v1_series__series_id__unpublish_post
+      x-source: services/tutorial-svc/routers/series.py:unpublish
+      x-roles:
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/push-live:
+    post:
+      tags:
+      - series
+      summary: Publish a newer version without a new review
+      description: As push-live for tutorials (PRD PUB-5); the body names the version.
+      operationId: push_live_api_v1_series__series_id__push_live_post
+      x-source: services/tutorial-svc/routers/series.py:push_live
+      x-roles:
+      - editor
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/models__series__PushLiveIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/archive:
+    post:
+      tags:
+      - series
+      summary: Archive a series
+      operationId: archive_api_v1_series__series_id__archive_post
+      x-source: services/tutorial-svc/routers/series.py:archive
+      x-roles:
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/health:
     get:
       summary: Health of tutorial-svc (the public health check)
@@ -2318,6 +3176,41 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AddableTutorialOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        slug:
+          type: string
+          title: Slug
+        status:
+          type: string
+          title: Status
+        author_id:
+          type: string
+          title: Author Id
+        author_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Name
+        series_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Series Id
+      type: object
+      required:
+      - id
+      - title
+      - slug
+      - status
+      - author_id
+      title: AddableTutorialOut
     Analytics:
       type: object
       required:
@@ -2854,6 +3747,104 @@ components:
           title: Time Spent Seconds
       type: object
       title: ProgressUpdate
+    PublicPart:
+      properties:
+        number:
+          type: integer
+          title: Number
+        tutorial_id:
+          type: string
+          title: Tutorial Id
+        title:
+          type: string
+          title: Title
+        slug:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Slug
+        available:
+          type: boolean
+          title: Available
+        read_time_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Read Time Minutes
+        difficulty:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Difficulty
+      type: object
+      required:
+      - number
+      - tutorial_id
+      - title
+      - available
+      title: PublicPart
+      description: One tutorial on the public series page (SER-1, SER-5).
+    PublicSeries:
+      properties:
+        id:
+          type: string
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+          default: ''
+        what_you_build:
+          type: string
+          title: What You Build
+          default: ''
+        cover_asset_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cover Asset Id
+        difficulty:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Difficulty
+        track:
+          anyOf:
+          - $ref: '#/components/schemas/TrackRef'
+          - type: 'null'
+        total_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Minutes
+        parts:
+          items:
+            $ref: '#/components/schemas/PublicPart'
+          type: array
+          title: Parts
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        preview_version_number:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Preview Version Number
+      type: object
+      required:
+      - id
+      - slug
+      - title
+      - parts
+      title: PublicSeries
     PublicStats:
       type: object
       required:
@@ -2891,15 +3882,6 @@ components:
             $ref: '#/components/schemas/TutorialListItem'
         meta:
           $ref: '#/components/schemas/PageMeta'
-    PushLiveIn:
-      properties:
-        version_id:
-          type: string
-          title: Version Id
-      type: object
-      required:
-      - version_id
-      title: PushLiveIn
     QuizRecorded:
       type: object
       properties:
@@ -2995,6 +3977,464 @@ components:
           type: integer
         version_id:
           type: string
+    SeriesCard:
+      properties:
+        id:
+          type: string
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+          default: ''
+        cover_asset_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cover Asset Id
+        difficulty:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Difficulty
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        tutorial_count:
+          type: integer
+          title: Tutorial Count
+          default: 0
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+      type: object
+      required:
+      - id
+      - slug
+      - title
+      title: SeriesCard
+      description: 'A published series in a list: home page, search (SER-4).'
+    SeriesCardPage:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/SeriesCard'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/SeriesPageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: SeriesCardPage
+    SeriesContentIn:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 2000
+          title: Summary
+          default: ''
+        what_you_build:
+          type: string
+          maxLength: 2000
+          title: What You Build
+          default: ''
+        cover_asset_id:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-fA-F-]{1,64}$
+          - type: 'null'
+          title: Cover Asset Id
+        difficulty:
+          anyOf:
+          - type: string
+            enum:
+            - beginner
+            - intermediate
+            - advanced
+          - type: 'null'
+          title: Difficulty
+        track_id:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{24}$
+          - type: 'null'
+          title: Track Id
+        items:
+          items:
+            $ref: '#/components/schemas/SeriesItemIn'
+          type: array
+          maxItems: 50
+          title: Items
+      type: object
+      required:
+      - title
+      title: SeriesContentIn
+      description: |-
+        What the series page says. The tutorials' titles are copied in by the
+        server when the snapshot is saved, so they aren't sent.
+    SeriesContentOut:
+      properties:
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+          default: ''
+        what_you_build:
+          type: string
+          title: What You Build
+          default: ''
+        cover_asset_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cover Asset Id
+        difficulty:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Difficulty
+        track_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Track Id
+        items:
+          items:
+            $ref: '#/components/schemas/SeriesItemOut'
+          type: array
+          title: Items
+          default: []
+      type: object
+      required:
+      - title
+      title: SeriesContentOut
+    SeriesCreate:
+      properties:
+        slug:
+          anyOf:
+          - type: string
+            maxLength: 100
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          - type: 'null'
+          title: Slug
+        content:
+          $ref: '#/components/schemas/SeriesContentIn'
+      type: object
+      required:
+      - content
+      title: SeriesCreate
+    SeriesEditorOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        author_id:
+          type: string
+          title: Author Id
+        status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - approved
+          - published
+          - archived
+          title: Status
+        workflow:
+          $ref: '#/components/schemas/SeriesWorkflowOut'
+        version_number:
+          type: integer
+          title: Version Number
+        version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version Id
+        content:
+          $ref: '#/components/schemas/SeriesContentOut'
+        items:
+          items:
+            $ref: '#/components/schemas/SeriesTutorialState'
+          type: array
+          title: Items
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - slug
+      - author_id
+      - status
+      - workflow
+      - version_number
+      - content
+      - items
+      - created_at
+      - updated_at
+      title: SeriesEditorOut
+    SeriesItemIn:
+      properties:
+        tutorial_id:
+          type: string
+          pattern: ^[0-9a-f]{24}$
+          title: Tutorial Id
+      type: object
+      required:
+      - tutorial_id
+      title: SeriesItemIn
+    SeriesItemOut:
+      properties:
+        tutorial_id:
+          type: string
+          title: Tutorial Id
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - tutorial_id
+      - title
+      title: SeriesItemOut
+    SeriesPageMeta:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        per_page:
+          type: integer
+          title: Per Page
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - total
+      - page
+      - per_page
+      - pages
+      title: SeriesPageMeta
+    SeriesSave:
+      properties:
+        base_version_number:
+          type: integer
+          minimum: 0.0
+          title: Base Version Number
+        label:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Label
+        content:
+          $ref: '#/components/schemas/SeriesContentIn'
+      type: object
+      required:
+      - base_version_number
+      - content
+      title: SeriesSave
+    SeriesSavedOut:
+      properties:
+        version_id:
+          type: string
+          title: Version Id
+        version_number:
+          type: integer
+          title: Version Number
+      type: object
+      required:
+      - version_id
+      - version_number
+      title: SeriesSavedOut
+    SeriesSummaryOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        author_id:
+          type: string
+          title: Author Id
+        status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - approved
+          - published
+          - archived
+          title: Status
+        title:
+          type: string
+          title: Title
+        tutorial_count:
+          type: integer
+          title: Tutorial Count
+        latest_version_number:
+          type: integer
+          title: Latest Version Number
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - slug
+      - author_id
+      - status
+      - title
+      - tutorial_count
+      - latest_version_number
+      - updated_at
+      title: SeriesSummaryOut
+      description: One series in the author's or editor's list.
+    SeriesTutorialState:
+      properties:
+        tutorial_id:
+          type: string
+          title: Tutorial Id
+        title:
+          type: string
+          title: Title
+        current_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current Title
+        slug:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Slug
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+        author_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Id
+        author_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Name
+        read_time_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Read Time Minutes
+      type: object
+      required:
+      - tutorial_id
+      - title
+      title: SeriesTutorialState
+      description: A tutorial named in the editor's version, as it is now.
+    SeriesVersionOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        version_number:
+          type: integer
+          title: Version Number
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Label
+      type: object
+      required:
+      - id
+      - version_number
+      - created_at
+      title: SeriesVersionOut
+    SeriesWorkflowOut:
+      properties:
+        status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - approved
+          - published
+          - archived
+          title: Status
+        review_version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Version Id
+        approved_version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved Version Id
+        published_version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published Version Id
+      type: object
+      required:
+      - status
+      title: SeriesWorkflowOut
     SimulationSitesIn:
       properties:
         sites:
@@ -3031,6 +4471,23 @@ components:
       - name
       - slug
       title: TrackCreate
+    TrackRef:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        slug:
+          type: string
+          title: Slug
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      title: TrackRef
     TrackResponse:
       properties:
         id:
@@ -3467,3 +4924,22 @@ components:
         expires_in:
           type: integer
           description: Seconds (30).
+    models__series__PushLiveIn:
+      properties:
+        version_id:
+          type: string
+          pattern: ^[0-9a-f]{24}$
+          title: Version Id
+      type: object
+      required:
+      - version_id
+      title: PushLiveIn
+    routers__publishing__PushLiveIn:
+      properties:
+        version_id:
+          type: string
+          title: Version Id
+      type: object
+      required:
+      - version_id
+      title: PushLiveIn

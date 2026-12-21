@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-130 operations in 9 services.
+148 operations in 9 services.
 
 ## auth-svc
 
@@ -48,7 +48,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 52 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 70 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -103,6 +103,24 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/tracks` | Create a track | editor, admin | — |
 | PUT | `/api/v1/tracks/{track_id}` | Change a track | editor, admin | — |
 | DELETE | `/api/v1/tracks/{track_id}` | Delete a track | admin | — |
+| GET | `/api/v1/series/published` | Published series, newest first | anyone | 600 a minute per client IP |
+| GET | `/api/v1/series/by-slug/{slug}` | A series page | anyone | 600 a minute per client IP |
+| GET | `/api/v1/series/for-tutorial/{tutorial_id}` | The series a published tutorial is part of | anyone | 600 a minute per client IP |
+| GET | `/api/v1/series/addable-tutorials` | Tutorials the caller may add to a series | author, editor, admin | 600 a minute per client IP |
+| GET | `/api/v1/series` | Series to work on | author, editor, admin | 600 a minute per client IP |
+| POST | `/api/v1/series` | Create a series | author, editor, admin | 60 a minute per client IP |
+| GET | `/api/v1/series/{series_id}` | The latest version, for the series editor | author, editor, admin | 600 a minute per client IP |
+| DELETE | `/api/v1/series/{series_id}` | Delete a series | admin | 60 a minute per client IP |
+| PUT | `/api/v1/series/{series_id}/content` | Save a new version | author, editor, admin | 60 a minute per client IP |
+| GET | `/api/v1/series/{series_id}/versions` | The series' versions, newest first | author, editor, admin | 600 a minute per client IP |
+| GET | `/api/v1/series/{series_id}/preview` | A version as readers would see it | author, editor, admin | 600 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/submit` | Submit the series page for review | author, editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/request-changes` | Send the series page back to its author | editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/publish` | Publish the approved version | admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/unpublish` | Take the series page away from readers | admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/push-live` | Publish a newer version without a new review | editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/archive` | Archive a series | admin | 60 a minute per client IP |
 | GET | `/api/v1/health` | Health of tutorial-svc (the public health check) | anyone | — |
 
 ## asset-svc
