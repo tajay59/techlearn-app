@@ -52,6 +52,7 @@ env/
 .ruff_cache/
 .coverage
 htmlcov/
+/frontend/coverage/
 
 # Pre-downloaded wheels (local offline-build cache only; CI installs from PyPI).
 # The .gitkeep keeps the folder so `COPY wheels/` in the Dockerfiles still works.

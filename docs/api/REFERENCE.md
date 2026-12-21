@@ -32,7 +32,7 @@ The reference itself isn't written by hand. FastAPI builds an OpenAPI schema fro
 
 - **The reference is the nine `*.openapi.yaml` files in this folder**, plus [ENDPOINTS.md](ENDPOINTS.md) as a one-page list. They are generated from the code and a reviewed supplement per service ([README](README.md) section 3), so they say more than FastAPI's own `/docs` pages: who may call each route, its rate limit and its error responses.
 - **Developers read them with any local viewer** (GR-1). Don't paste them into online editors: the contract is private until 1.0.0.
-- **A pull request that changes a route rebuilds the files** (Contribution Guide CD-8). A CI check that fails when they are out of date is decided (API A-1) but not built yet (REF-2).
+- **A pull request that changes a route rebuilds the files** (Contribution Guide CD-8). A CI check fails when they are out of date (API A-1; since 2026-12-21).
 - **With contract 1.0.0 the whole contract is published on the site** (GR-2), built from the same files, so the public-API policy has a public reference from its first day.
 - **The services' built-in `/docs`, `/redoc` and `/openapi.json` pages are turned off in production** and stay on in development (GR-3).
 
@@ -118,7 +118,7 @@ The build runs each service's `app.openapi()` inside that service's own image, s
 - a supplement describes a request or response shape that the code already declares (the code wins, so the entry must go);
 - a reference points nowhere, or two schemas share a name.
 
-**Catching drift in CI (planned, REF-2).** API decision A-1 calls for the check on every pull request. It runs `CHECK=1 scripts/api/build-all.sh` in the stack smoke-test job, after that job has built the service images, so it adds no image builds (GD-1). It runs when a pull request changes `services/`, `kong/` or `docs/api/`. Until it exists, whoever changes a route runs the build by hand.
+**Catching drift in CI (REF-2, since 2026-12-21).** API decision A-1 calls for the check on every pull request. Each service's test job exports the schema from the environment it already has and compares it with the committed file, and the shared package's job checks `ENDPOINTS.md`. That adds no image builds (GD-1 planned it in the stack smoke-test job for that reason) and takes a few seconds per service. When it fails, run the build by hand and commit the result.
 
 **What "current" means.** The files describe the code at the commit named in [README](README.md) section 3. When the build is rerun on a newer `main`, that commit changes with it. Between `07cb12e` and `c6ca915` no route, response model or Kong route changed (PR #22 changed only storage, Kafka and index code), so the files still describe `main`.
 
@@ -161,7 +161,7 @@ This is defence in depth: anything that gets inside the network (a compromised c
 | ID | Severity | Status | Finding | Effect | Fix |
 |---|---|---|---|---|---|
 | REF-1 | Low | Fixed in #50 | All nine services serve `/docs`, `/redoc` and `/openapi.json` in production. `/docs` pulls Swagger UI from a CDN | Anything inside the network can read the full schema; one more page loads third-party scripts | GR-3 (section 7; roadmap P1-12) |
-| REF-2 | Medium | Open | The drift check of API decision A-1 isn't in CI | A pull request can change a route without updating the reference, and nothing fails | The CI step of section 5 (roadmap P1-23) |
+| REF-2 | Medium | Fixed 2026-12-21 (P1-20) | The drift check of API decision A-1 wasn't in CI | A pull request can change a route without updating the reference, and nothing fails | The CI step of section 5 (roadmap P1-23) |
 | REF-3 | Medium | Open | No reference is published, though the public-API policy starts at contract 1.0.0 | Integrators would have no reference to rely on | GR-2 (section 6; roadmap P1-23) |
 | REF-4 | Low | Open | 93 of the 127 operations declare no response model, so the code's own schema doesn't say what they return (API-5) | The supplements have to describe those responses by hand | New and changed routes declare one (Contribution Guide, section 5.3); the rest as they are touched |
 

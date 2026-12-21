@@ -166,6 +166,7 @@ As built:
 | tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify. `sessions`: whether a WebSocket's session is still open | None |
 | search-svc | `versions` (the published version); `tutorials` (search) | `tutorials.search_text` |
 | asset-svc | `tutorials`: titles for "where used" | None |
+| mqtt-svc | `tutorials` (status and version pointers), `versions` (each tutorial's latest, published, review and approved versions): the MQTT topics in use (SD-2) | None |
 | user-svc | None | `sessions`: ends a person's sessions on a role change, a deactivation and a deletion. Indexes only, on `sessions`, `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
 | Every service | `event_outbox`: each producer sends any queued event, whichever service queued it | `event_outbox` (producers, and asset-svc's Celery worker); `event_dead_letters` (consumers) |
 | `scripts/seed-admin.py` | `users` | `users`: inserts the first admin |
@@ -548,7 +549,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `qos_default` | int | ✓ | 0–2 by convention; not checked |
 | `reconnect_delay_ms` | int | ✓ | |
 | `bridge_enabled` | bool | ✓ | Saved by the admin page; nothing uses it (DATA-16) |
-| `active` | bool | ✓ | The subscriber connects to active brokers; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
+| `active` | bool | ✓ | The subscriber connects to active brokers that have a topic in use; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
 | `created_by` | ObjectId | ✓ | |
 | `created_at` | date | ✓ | There is no `updated_at` |
 
@@ -1000,7 +1001,9 @@ Which instance each service uses:
 | `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
 | `mqtt:tail` | Cache | mqtt-svc | A list of the 200 latest message envelopes | None |
 | `mqtt:subscriber:leader` | Cache | mqtt-svc | Which worker runs the MQTT subscriber; renewed while that worker lives | 30 s |
-| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected` or `invalid_url`; counters | 120–300 s; 24 h; 60 s |
+| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address` or `idle` (no topic in use); counters | 60–300 s; 24 h; 60 s |
+| `mqtt:topics:rev` | Cache | tutorial-svc | A counter, raised when the topics in use may have changed; mqtt-svc then rebuilds its list | None |
+| `mqtt:topics:requested` | Cache | tutorial-svc | A sorted set of the broker and topic pairs authors, editors and admins opened, by time; mqtt-svc drops those older than 6 hours | None |
 | `mqtt:bridge:{id}:tls_version` | Cache | mqtt-svc | Read by the admin page, never written (DATA-16) | None |
 | Kong rate-limiting counters | Cache | Kong | Per route, client address and window | The window |
 | Planned: `poll:totals:{tutorial_id}:{block_id}` | Cache | tutorial-svc | Cached vote counts | 30 s |
@@ -1269,7 +1272,7 @@ stateDiagram-v2
 ### 12.4 Others
 
 - **E-mail log:** `pending` → `sent` or `error`.
-- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`.
+- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`.
 - **Series** (planned): the same states and transitions as tutorials.
 
 ---

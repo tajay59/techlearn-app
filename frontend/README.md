@@ -31,6 +31,8 @@ The dev server sends `/api` and `/media` to Kong on `localhost:8000`, and `/ws/`
 |---|---|
 | `npm run dev` | The Vite dev server, with hot reload |
 | `npm run type-check` | `vue-tsc --noEmit` in strict mode. CI blocks on it |
+| `npm run test`, `npm run test:watch` | The unit tests (Vitest, `src/**/*.spec.ts`), once or as you edit |
+| `npm run test:coverage` | The unit tests, with the coverage thresholds of `vitest.config.mts`. CI blocks on it |
 | `npm run build` | Type-check, then build into `dist/`. The nginx image serves `dist/` |
 | `npm run preview` | Serve `dist/` locally |
 

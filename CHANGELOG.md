@@ -9,8 +9,27 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Nothing to run before the deploy. Deploy the services and the frontend together, as `deploy.sh` does. Afterwards:
+  - **Open a published tutorial with an HTML embed and check that it shows.** `curl -sI https://<site>/embed-code.html | grep -i -E 'x-frame-options|frame-ancestors'` must print nothing: a proxy in front of TechLearn that adds either header leaves embeds empty.
+  - Open the MQTT admin page: a broker whose topics no tutorial uses shows "No topics in use" instead of "Connected", which is expected.
+- **Authors: check HTML embeds with links.** A link to another site inside an HTML embed no longer opens in the embed's frame; in Chrome and Edge, following one leaves an error in the embed until the page is reloaded. Put such links in the tutorial's text or in a button block. Links within the embed (`#section`) still work. The builder now warns about links to other sites too.
+
+### Added
+
+- API tests can run against a real MongoDB and Redis with a fake Kafka: shared pytest fixtures in `techlearn_common.testing`, and `tests/compose.test.yml` to start the two databases beside the development stack. The first tests cover tutorial-svc's review and publishing workflow and user-svc's invitations. [P1-20, TD-1]
+- Frontend unit tests with Vitest (`npm run test`): the block migrations, the contrast checks, the token refresh, and the builder's undo, crash recovery and editing lock. [P1-20]
+- CI fails when the test coverage of a critical file group falls below its floor (`tests/coverage-critical.toml`, `frontend/vitest.config.mts`), and shows each service's coverage in the job's summary. The target is 90%. [P1-20, TD-2]
+- CI checks that every block in the builder's palette, with its default settings, is accepted on save, and that the OpenAPI files match the code. [P1-20, A-1]
+
 ### Changed
 
+- mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
+  - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
+  - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
+  - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
+- HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 - The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
 - The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
 - Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").

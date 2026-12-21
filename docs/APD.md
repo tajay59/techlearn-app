@@ -312,7 +312,7 @@ flowchart TD
 flowchart TD
   admin["/admin/mqtt: Add broker"] -->|"name, mqtt:// or mqtts:// URL, username, password, QoS"| savebr{"POST /mqtt/brokers"}
   savebr --> test["Test connection; the page shows connection state, topics seen and the latest messages"]
-  test --> active["Active broker: mqtt-svc reads every topic"]
+  test --> active["Active broker: mqtt-svc reads the topics in use"]
   active --> author["Builder: MQTT Value, Gauge, Chart or Sensor feed block"]
   author --> panel["Block settings: Broker ID typed by hand, topic, JSON key"]
   panel --> noid["The broker's ID isn't shown anywhere in the app (FLOW-6)"]

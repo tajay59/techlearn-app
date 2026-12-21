@@ -79,7 +79,7 @@ CHECK=1 scripts/api/build-all.sh    # only check: fails and shows the difference
 
 The files describe the code at `07cb12e`. Run the build on a branch that contains that commit: the `docs/prd` branch, where this folder was written, has older services and an older `kong.yml`.
 
-As routes gain Pydantic response models in the code, their response entries in the supplements are deleted (API-5). A CI step that runs the check on every pull request is part of A-1 but is not built yet; until it is, whoever changes a route runs the build and commits the result.
+As routes gain Pydantic response models in the code, their response entries in the supplements are deleted (API-5). CI runs the check on every pull request, in each service's job and without Docker (since 2026-12-21); whoever changes a route runs the build and commits the result.
 
 **AsyncAPI.** [events.asyncapi.yaml](events.asyncapi.yaml) is written from the producers and consumers in the code, which name their topics in one place each (`kafka/producer.py`, `kafka/consumer.py`). It was validated with the official parser, `@asyncapi/parser` 3.6.6, with no errors, warnings or hints.
 
@@ -389,7 +389,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 
 ### 9.4 MQTT
 
-- **External brokers** are registered by admins in mqtt-svc (`mqtt://` or `mqtts://`, credentials encrypted with `FERNET_KEY`). One mqtt-svc worker, the leader, subscribes to `#` on each active broker, keeps each topic's latest value for an hour (`mqtt:latest:{broker_id}:{topic}`) and the last 200 messages (`mqtt:tail`), and publishes each value to `mqtt:{broker_id}:{topic}`. Values are passed on as text, without de-duplication. TechLearn imposes no topic convention: the topics are the devices' own, and authors type them into live-data blocks.
+- **External brokers** are registered by admins in mqtt-svc (`mqtt://` or `mqtts://`, credentials encrypted with `FERNET_KEY`). One mqtt-svc worker, the leader, subscribes on each active broker to the topics in use (those of live-data blocks in tutorials that aren't archived, and those an author, editor or admin opened in the last 6 hours), keeps each topic's latest value for an hour (`mqtt:latest:{broker_id}:{topic}`) and the last 200 messages (`mqtt:tail`), and publishes each value to `mqtt:{broker_id}:{topic}`. Values are passed on as text, without de-duplication. TechLearn imposes no topic convention: the topics are the devices' own, and authors type them into live-data blocks.
 - **The internal Mosquitto** is closed: no client can connect (ADR-0013, step 1). ADR-0013's step 2 plans device credentials that may only publish to `devices/{username}/#`, over `wss://…/ws/mqtt-broker/`; the release that builds it adds it to the event file.
 
 ## 10. Change policy

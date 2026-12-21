@@ -209,7 +209,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | Integration | Used for | Requirement | Status |
 |---|---|---|---|
 | SMTP server | Account e-mails, sent by notif-svc (PRD NTF-7); every send is logged in `email_logs` | Encrypted connection; credentials only in `.env` | Live |
-| External MQTT brokers | Live-data blocks; mqtt-svc subscribes to `#` on every active broker | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
+| External MQTT brokers | Live-data blocks; mqtt-svc subscribes on every active broker to the topics tutorials use, and those authors have open (SD-2) | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
 | Cloudflare R2 (S3-compatible) | Uploads and videos, when `STORAGE_BACKEND=s3`; `scripts/verify_r2.py` checks the setup | Adopted when CAP-3's limit is reached, with a CDN in front | Supported, off |
 | YouTube and Vimeo | Video embeds (PRD MED-4) | | Live |
 | Simulation sites | Simulation blocks embed pages from other sites, only from the sites an admin allows (Security SD-7; built in #53, not merged) | SEC-7 | Live, not isolated |
@@ -237,7 +237,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-2 | Each Python service has a lock file with the exact version of every package, including the packages they depend on. Images install from it, and Dependabot proposes updates as pull requests (the pip ecosystem is added to its configuration) | Planned |
 | DEP-3 | Frontend packages are locked in `package-lock.json` and installed with `npm ci`. `legacy-peer-deps` stays until `@vee-validate/zod` accepts Zod 4 | Met |
 | DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
-| DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service, vue-tsc in strict mode, the Vite build and gitleaks | Met |
+| DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service and its own tests, vue-tsc in strict mode, the frontend's unit tests, the Vite build and gitleaks | Met |
 | DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
 | DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: the 8.0 step is built (`mongo:8.0`; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is still on 7.0, and 9.0 is the next step |
@@ -248,7 +248,7 @@ Risk for DEP-1: Python 3.15 came out in October 2026, and some libraries may pub
 
 ## 12. Testing
 
-Today the only automated tests are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). There are no unit or end-to-end tests. The Test Strategy (documentation index #10) will cover unit and API tests; this section sets the end-to-end requirements.
+Today the tests of the whole application are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). The tools for unit and API tests, and the first of them, exist since 2026-12-21; there are no end-to-end tests. The [Test Strategy](TEST_STRATEGY.md) covers unit and API tests; this section sets the end-to-end requirements.
 
 | ID | Requirement | Status |
 |---|---|---|
