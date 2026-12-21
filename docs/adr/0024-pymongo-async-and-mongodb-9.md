@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Partly built: eight services use PyMongo's async API; `mqtt-svc` uses Motor; MongoDB is 7 |
+| **Implementation** | Partly built: eight services use PyMongo's async API; `mqtt-svc` uses Motor. MongoDB: the 8.0 step is built (issue #30), with a check in `deploy.sh` that refuses a skipped step or a feature compatibility version not yet raised; 9.0 is the next step |
 | **Date** | 2026-12-15 (TRD DEP-7, DEP-8) |
 | **Deciders** | tajay59 (product owner) |
 | **Requirements** | TRD DEP-7, DEP-8, AVL-2 |

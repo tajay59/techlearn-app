@@ -7,6 +7,8 @@ After=docker.service
 [Service]
 Type=oneshot
 EnvironmentFile=-/etc/techlearn-backup/backup.env
+# HC_BACKUP_URL and HC_DISK_URL, the Healthchecks.io ping URLs (chmod 600).
+EnvironmentFile=-/etc/techlearn-backup/healthchecks.env
 ExecStart=/opt/techlearn/scripts/backup/techlearn-backup.sh
 Nice=10
 IOSchedulingClass=idle

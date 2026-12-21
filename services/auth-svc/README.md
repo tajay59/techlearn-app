@@ -8,7 +8,7 @@ Sign-in, token refresh, sign-out and `/me`; sign-up with an 8-digit e-mail code;
 | **Routes** | `/api/v1/auth/*`. Kong gives sign-in, sign-up and password reset their own, stricter rate limits |
 | **Owns** | No collection of its own. Reads and writes [`users`](../../docs/DATA_SCHEMA.md#53-users) (sign-up, passwords, last sign-in); reads `open_registration` from [`platform_settings`](../../docs/DATA_SCHEMA.md#512-platform_settings) |
 | **Redis** | The durable instance: sign-in rate limits and failures, pending sign-ups, codes and their attempt counters, reset tokens, the refresh-token blocklist ([Data Schema, section 7](../../docs/DATA_SCHEMA.md#7-redis-keys)) |
-| **Kafka** | Publishes `email.otp`, `user.created` |
+| **Kafka** | Publishes `email.otp`, `email.account_notice`, `user.created` |
 | **Documents** | TAD · [OpenAPI](../../docs/api/auth-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

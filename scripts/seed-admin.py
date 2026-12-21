@@ -34,11 +34,11 @@ async def main() -> None:
         sys.exit("ERROR: MONGO_URI is not set. Copy .env.example to .env and fill it in.")
 
     try:
-        import bcrypt
+        from argon2 import PasswordHasher, profiles
         from pymongo import AsyncMongoClient
         from pymongo.errors import PyMongoError
     except ImportError:
-        sys.exit("Missing dependencies. Run: pip install pymongo[srv] bcrypt python-dotenv")
+        sys.exit("Missing dependencies. Run: pip install pymongo[srv] argon2-cffi python-dotenv")
 
     # Check the connection before asking for credentials, and fail in seconds, not 30.
     client: AsyncMongoClient = AsyncMongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
@@ -63,7 +63,8 @@ async def main() -> None:
         await client.close()
         sys.exit("All fields are required.")
 
-    hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    # As services/auth-svc/utils/passwords.py: Argon2id, RFC 9106's second profile (TRD SEC-2).
+    hashed = PasswordHasher.from_parameters(profiles.RFC_9106_LOW_MEMORY).hash(password)
 
     existing = await db.users.find_one({"$or": [{"email": email}, {"username": username}]})
     if existing:

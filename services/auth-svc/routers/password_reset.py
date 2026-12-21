@@ -1,14 +1,13 @@
-import asyncio
 import random
 import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
-import bcrypt
 from db.mongodb import get_db
 from db.redis import get_redis
 from config import settings
 from kafka.producer import publish
+from utils.passwords import hash_password
 
 router = APIRouter()
 
@@ -96,9 +95,7 @@ async def reset_password( body: ResetPasswordRequest, db=Depends(get_db), redis=
             detail="Invalid or expired reset token",
         )
 
-    hashed = await asyncio.get_event_loop().run_in_executor(
-        None, lambda: bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt(rounds=12)).decode()
-    )
+    hashed = await hash_password(body.new_password)
     result = await db.users.update_one(
         {"email": email, "is_active": True},
         {"$set": {"hashed_password": hashed, "updated_at": datetime.now(timezone.utc)}},

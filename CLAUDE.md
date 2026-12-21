@@ -17,7 +17,7 @@ docker compose up -d --build tutorial-svc    # rebuild one service after editing
 cd frontend && npm ci && npm run dev         # http://localhost:5173
 ```
 
-- Vite proxies `/api`, `/media` and `/ws/` to Kong on `localhost:8000`, so the backend must run in Docker. Services can't be run on the host behind Kong, because Kong routes to container names (`http://auth-svc:8001`, …).
+- Vite proxies `/api`, `/media` and `/ws/` to Kong on `127.0.0.1:8000`, so the backend must run in Docker. Services can't be run on the host behind Kong, because Kong routes to container names (`http://auth-svc:8001`, …).
 - No service runs with `--reload`. After a backend change, rebuild that container (tutorial-svc bind-mounts its source, but still needs a restart).
 - nginx on `:80` serves `frontend/dist`, which is empty until you build it. Use Vite on 5173 for development.
 - First admin account: `python scripts/seed-admin.py`. It is interactive and reads `MONGO_URI` from `.env`. From the host, point it at `localhost:27017`, not `mongodb:27017`.
@@ -36,11 +36,15 @@ uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::te
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
+
+python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'   # the PR title and changelog rules
+PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py title
 ```
 
 - The service smoke test (`tests/service_smoke/`) imports `main.app` and checks that the OpenAPI schema builds, that `GET /api/v1/health` exists and that no route is duplicated. It needs no MongoDB, Redis or Kafka; `conftest.py` sets throwaway env vars. It must be run from inside `services/<name>/` so that `import main` resolves to that service. asset-svc also needs the system library `libmagic`.
 - Unit tests live in `services/<name>/tests/` (tutorial-svc, search-svc and shop-svc have them); CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. The frontend has no unit tests and no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) is the only frontend gate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
+- `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
 - Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.
 
 ## Architecture
@@ -146,13 +150,13 @@ The security model, the architecture document (TAD), the infrastructure descript
 - **Deploys are manual. Never deploy automatically.** Production runs only version tags (`TECHLEARN_TAG=X.Y.Z`). A release is a `chore(release): vX.Y.Z` pull request that moves the changelog's *Unreleased* section under the version; its merge commit is tagged and deployed.
 - **Every pull request adds its changes to [CHANGELOG.md](CHANGELOG.md) under *Unreleased***, written for the people they affect. Only changes no reader would notice are left out (label `no-changelog`), and Dependabot's are summarised in the release pull request.
 - Compose layers:
-  - `docker-compose.yml`: development. Builds from source and publishes Mongo, Redis and Kong ports.
-  - `docker-compose.prod.yml`: GHCR images, no host ports except nginx. Its `!reset` needs Compose ≥ 2.24.
+  - `docker-compose.yml`: development. Builds from source and publishes nginx, Kong, Mongo and Redis ports on `127.0.0.1` only (`DEV_BIND` in `.env` changes it).
+  - `docker-compose.prod.yml`: GHCR images, no host ports except nginx, on every address (`HTTP_BIND` narrows it). Its `!reset` needs Compose ≥ 2.24.
   - `docker-compose.shared-host.yml`: the production server, which TechLearn shares with other projects. 1 worker per service, memory caps, `techlearn.slice`, nginx bound to `172.19.0.1:8490` behind the server's edge nginx.
 - **The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server** (run book: docs/deployment.md). It checks, backs up, checks out the tag, sets `TECHLEARN_TAG`, runs `up --wait` and logs the run. `--check` changes nothing; `--rollback` goes back to the previous version. Never run it, or any deploy step, yourself.
 - **On the production server, run plain `docker compose` with no `-f` flags, and never a plain `docker compose pull`.**
   - The server's `.env` sets `COMPOSE_FILE` to all three layers. Adding `-f` drops the shared-host layer: nginx would try to bind `:80`, which another project owns, and the memory limits would be lost.
-  - Another project on the server uses the same `mongo:7`, `redis:7-alpine` and `kong:3.9` tags. `docker-compose.yml` pins every upstream image by digest, which doesn't move those tags; keep it that way (Dependabot proposes new digests). The script pulls only TechLearn's images and pinned digests.
+  - Another project on the server uses the same `redis:7-alpine` and `kong:3.9` tags, and `mongo:7`, which TechLearn left for `mongo:8.0`. `docker-compose.yml` pins every upstream image by digest, which doesn't move those tags; keep it that way (Dependabot proposes new digests). The script pulls only TechLearn's images and pinned digests.
   - The server's checkout stays on the release's tag (detached `HEAD`); don't `git pull` there.
 - Keep schema changes additive so the previous release still runs after a rollback.
 - `.gitattributes` forces LF: scripts and configs are mounted into Linux containers, and CRLF breaks them. This repository is edited on Windows.
