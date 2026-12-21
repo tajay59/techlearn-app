@@ -12,14 +12,17 @@
 # Each service signs in to MongoDB as its own user (mongo/init/), with
 # readWrite on the TechLearn database only.
 #
-# Upstream images (Kong, MongoDB, Redis, Kafka, ZooKeeper, Mosquitto) are
+# Upstream images (Kong, MongoDB, Redis, Kafka, Mosquitto) are
 # pinned by digest. Development, CI and production then run the same bytes,
-# and pulling them on the shared server never moves a tag such as mongo:7 that
+# and pulling them on the shared server never moves a tag such as redis:7-alpine that
 # other projects there use. Dependabot proposes new digests (major versions
-# are planned work: TRD DEP-6, DEP-8); see docs/deployment.md.
+# are planned work: TRD DEP-8); see docs/deployment.md.
 # ---------------------------------------------------------------------------
 
 x-common-env: &common-env
+  # Built-in /docs, /redoc and /openapi.json pages (API reference GR-3); the
+  # production layer turns them off.
+  API_DOCS_ENABLED: "true"
   MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   # Error reports (TRD OPS-2): off unless SENTRY_DSN is set; personal data is
@@ -56,6 +59,7 @@ volumes:
   techlearn_assets:
   techlearn_videos:
   mosquitto_data:
+  kafka_data:          # Kafka's log and KRaft metadata (events in flight)
 
 services:
 
@@ -65,8 +69,11 @@ services:
   nginx:
     image: nginx:1.31-alpine
     container_name: techlearn-nginx
+    # Host ports listen on this computer only: DEV_BIND, 127.0.0.1 unless
+    # .env sets it (0.0.0.0 to reach the stack from a phone on the same
+    # network). docker-compose.prod.yml sets its own for nginx.
     ports:
-      - "80:80"
+      - "${DEV_BIND:-127.0.0.1}:80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./frontend/dist:/usr/share/nginx/html:ro
@@ -103,7 +110,7 @@ services:
       redis-cache:
         condition: service_healthy
     ports:
-      - "8000:8000"   # expose Kong proxy to host for Vite dev server
+      - "${DEV_BIND:-127.0.0.1}:8000:8000"   # Kong, for the Vite dev server
     expose:
       - "8001"   # admin API (internal only)
     networks:
@@ -131,6 +138,7 @@ services:
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis:6379
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
     depends_on:
@@ -159,6 +167,7 @@ services:
       SERVICE_PORT: "8002"
       MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
     depends_on:
       mongodb:
@@ -363,6 +372,9 @@ services:
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
       FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
       MQTT_INTERNAL_URL: mqtt://mosquitto:1883
+      # Brokers at private addresses (Docker, the local network) are allowed in
+      # development only; docker-compose.prod.yml turns this off (Security SC-11).
+      MQTT_ALLOW_PRIVATE_BROKERS: ${MQTT_ALLOW_PRIVATE_BROKERS:-true}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -457,12 +469,16 @@ services:
   # MongoDB
   # ---------------------------------------------------------------------------
   mongodb:
-    image: mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
+    # One major version per release, 7.0 -> 8.0 -> 9.0 (TRD DEP-8): MongoDB
+    # can't skip one, and a data volume must be at feature compatibility
+    # version 7.0 before 8.0 starts on it. deploy.sh checks this on the server;
+    # an old development volume: see CHANGELOG.md's Upgrade steps.
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
     container_name: techlearn-mongodb
     expose:
       - "27017"
     ports:
-      - "27017:27017"
+      - "${DEV_BIND:-127.0.0.1}:27017:27017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
@@ -500,7 +516,7 @@ services:
     expose:
       - "6379"
     ports:
-      - "6379:6379"
+      - "${DEV_BIND:-127.0.0.1}:6379:6379"
     command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
     volumes:
       - redis_data:/data
@@ -533,28 +549,10 @@ services:
       retries: 5
 
   # ---------------------------------------------------------------------------
-  # Zookeeper (required by Kafka)
-  # ---------------------------------------------------------------------------
-  zookeeper:
-    image: zookeeper:3.9.6@sha256:bbf678337a9242fcb6e49e51193855078ec515251cf11fe0bcfabae6a10e040a
-    container_name: techlearn-zookeeper
-    expose:
-      - "2181"
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    networks:
-      - techlearn
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "zkServer.sh", "status"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-
-  # ---------------------------------------------------------------------------
-  # Kafka
+  # Kafka, in KRaft mode (ADR-0023): one node is broker and controller, with
+  # no ZooKeeper. Its log and metadata live on the kafka_data volume.
+  # CLUSTER_ID names this cluster's storage and isn't a secret; a volume
+  # formatted with another ID refuses to start (kafka-storage random-uuid).
   # ---------------------------------------------------------------------------
   kafka:
     image: confluentinc/cp-kafka:7.9.11@sha256:f7a89f291c0e151783240d3a87f1469b0cdbffd32a18330d5a0ecd3efb120305
@@ -562,14 +560,22 @@ services:
     expose:
       - "9092"
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      CLUSTER_ID: hDFZOFmXTZ6U5q0UvdYjUw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-    depends_on:
-      zookeeper:
-        condition: service_healthy
+    volumes:
+      - kafka_data:/var/lib/kafka/data
     networks:
       - techlearn
     restart: unless-stopped

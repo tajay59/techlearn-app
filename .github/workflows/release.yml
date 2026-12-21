@@ -116,6 +116,11 @@ jobs:
         env:
           IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
           TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}
+      - name: Scan the pushed images (Trivy; fails on High or Critical with a fix)
+        run: scripts/ci/scan-images.sh
+        env:
+          IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
+          TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}
 
   promote:
     name: Promote to :main

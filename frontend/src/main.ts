@@ -9,6 +9,7 @@ import AppIcon from './components/AppIcon.vue'
 import router from './router'
 import { useThemeStore } from './stores/theme'
 import { loadExtrasFor } from './plugins/extras'
+import { useLocalIcons } from './utils/icons'
 
 // The script policy (nginx.conf) doesn't allow eval, which Zod would otherwise
 // try once per page before falling back.
@@ -30,6 +31,7 @@ if (sentryDsn) {
   import('./utils/errorReporting').then(m => m.startErrorReporting(app, sentryDsn)).catch(() => {})
 }
 
+useLocalIcons()
 app.component('AppIcon', AppIcon)
 app.mount('#app')
 

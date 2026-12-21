@@ -12,7 +12,8 @@ dependencies = [
     "aiokafka",
     "pydantic-settings",
     "PyJWT",
-    "bcrypt",
+    "argon2-cffi",
+    "bcrypt",          # to check hashes stored before Argon2id
     "python-multipart",
     "email-validator",
     "structlog",

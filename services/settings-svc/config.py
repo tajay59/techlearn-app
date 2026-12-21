@@ -3,6 +3,9 @@ from pydantic import Field
 
 
 class Settings(BaseSettings):
+    # The built-in /docs, /redoc and /openapi.json pages (API reference GR-3):
+    # off unless API_DOCS_ENABLED is true, as docker-compose.yml sets it.
+    api_docs_enabled: bool = False
     mongo_uri: str = "mongodb://mongodb:27017"
     mongo_db_name: str = "techlearn"
     redis_url: str = "redis://redis:6379"

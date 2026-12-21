@@ -53,7 +53,7 @@ interface BridgeState {
   url: string
   bridge_enabled: boolean
   active: boolean
-  state: 'connected' | 'reconnecting' | 'disconnected'
+  state: 'connected' | 'reconnecting' | 'disconnected' | 'refused_address'
   tls_version: string | null
   topics: number
   throughput_pm: number
@@ -262,13 +262,20 @@ async function deleteBroker(id: string) {
 function stateClasses(state: string) {
   if (state === 'connected')    return 'bg-emerald-50 text-emerald-700 border-emerald-200'
   if (state === 'reconnecting') return 'bg-amber-50 text-amber-700 border-amber-200'
+  if (state === 'refused_address') return 'bg-red-50 text-red-700 border-red-200'
   return 'bg-gray-100 text-gray-500 border-gray-200'
 }
 
 function stateDot(state: string) {
   if (state === 'connected')    return 'bg-emerald-500'
   if (state === 'reconnecting') return 'bg-amber-400'
+  if (state === 'refused_address') return 'bg-red-500'
   return 'bg-gray-400'
+}
+
+// mqtt-svc connects only to brokers at public internet addresses.
+function stateLabel(state: string) {
+  return state === 'refused_address' ? 'NOT A PUBLIC ADDRESS' : state.toUpperCase()
 }
 
 function topicColor(topic: string): string {
@@ -434,9 +441,9 @@ function topicColor(topic: string): string {
                     <span v-else class="text-[11px] text-gray-400">none</span>
                   </td>
                   <td class="px-4 py-3">
-                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="stateClasses(b.state)">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border" :class="stateClasses(b.state)" :title="b.state === 'refused_address' ? 'TechLearn connects only to brokers at public internet addresses. Change the address, or delete this broker.' : undefined">
                       <span class="w-1.5 h-1.5 rounded-full inline-block" :class="stateDot(b.state)"></span>
-                      {{ b.state.toUpperCase() }}
+                      {{ stateLabel(b.state) }}
                     </span>
                   </td>
                   <td class="px-4 py-3 text-right font-mono text-xs text-gray-600">{{ b.topics }}</td>
