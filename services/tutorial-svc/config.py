@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     redis_cache_url: str = ""
     kafka_bootstrap_servers: str = "kafka:9092"
     service_port: int = 8003
-    secret_key: str = Field(min_length=32)  # required: an empty key would let anyone sign tokens
+    # The public key(s) that check access tokens; they can't sign (ADR-0029).
+    # Comma-separated during a key change. Required.
+    token_public_keys: str = Field(min_length=43)
     ws_allowed_origins: str = "http://localhost:5173,http://localhost:4173"
 
     class Config:

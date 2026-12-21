@@ -13,6 +13,7 @@ from kafka.producer import publish
 from models.user import UserCreate, UserInvite, UserUpdate, UserResponse, EditorPrefs
 from utils.auth import get_current_user
 from utils.passwords import hash_password
+from techlearn_common.sessions import end_sessions
 
 log = structlog.get_logger()
 
@@ -198,13 +199,21 @@ async def update_user( user_id: str, body: UserUpdate, current_user: tuple = Dep
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
-    result = await db.users.find_one_and_update(
+    # The account as it was, to see what this change changed.
+    before = await db.users.find_one_and_update(
         {"_id": ObjectId(user_id)},
         {"$set": update},
-        return_document=ReturnDocument.AFTER,
+        return_document=ReturnDocument.BEFORE,
     )
-    if not result:
+    if not before:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    result = {**before, **update}
+    # A token carries the role it was issued with, so a new role or a
+    # deactivation signs the person out everywhere (ADR-0030).
+    if before.get("is_active") and not result["is_active"]:
+        await end_sessions(db, publish, user_id, "deactivated")
+    elif result["role"] != before["role"]:
+        await end_sessions(db, publish, user_id, "role_changed")
     await publish("user.updated", {"user_id": user_id, "changes": update})
     return _serialize(result)
 
@@ -217,4 +226,5 @@ async def delete_user( user_id: str, current_user: tuple = Depends(get_current_u
     result = await db.users.delete_one({"_id": ObjectId(user_id)})
     if result.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    await end_sessions(db, publish, user_id, "account_deleted")
     await publish("user.deleted", {"user_id": user_id})

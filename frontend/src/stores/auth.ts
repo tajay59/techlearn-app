@@ -21,10 +21,24 @@ function noSession() {
   try { localStorage.setItem(CHECKED, '1') } catch { /* storage blocked */ }
 }
 
+// Tabs share the refresh cookie, so they take turns: a tab that waited sends
+// the cookie the other one has just been given. Without the lock (an older
+// browser, plain HTTP) the server gives both the same new token.
+function takeTurns<T>(fn: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('tl_refresh', fn) as Promise<T> : fn()
+}
+
+// A token this close to its end may expire on the way to the server
+const RENEW_BEFORE_MS = 30_000
+
+interface TokenAnswer { access_token: string; expires_in: number }
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const accessToken = ref<string | null>(null)
   const initialized = ref(false)
+  let expiresAt = 0                              // by this device's clock
+  let refreshing: Promise<void> | null = null    // one refresh at a time
 
   const isAuthenticated = computed(() => accessToken.value !== null)
   const role = computed<Role | null>(() => user.value?.role ?? null)
@@ -33,13 +47,30 @@ export const useAuthStore = defineStore('auth', () => {
     return role.value !== null && roles.includes(role.value)
   }
 
+  function setToken(answer: TokenAnswer) {
+    accessToken.value = answer.access_token
+    expiresAt = Date.now() + answer.expires_in * 1000
+  }
+
+  /** Signed out on this page; says nothing to the server. */
+  function clear() {
+    user.value = null
+    accessToken.value = null
+    expiresAt = 0
+  }
+
   async function login(email: string, password: string): Promise<void> {
     const form = new FormData()
     form.append('username', email)
     form.append('password', password)
 
     const res = await axios.post('/api/v1/auth/login', form, { withCredentials: true })
-    accessToken.value = res.data.access_token
+    await signedIn(res.data)
+  }
+
+  /** The answer of a sign-in, sign-up or accepted invitation. */
+  async function signedIn(answer: TokenAnswer): Promise<void> {
+    setToken(answer)
     await fetchMe()
   }
 
@@ -50,13 +81,29 @@ export const useAuthStore = defineStore('auth', () => {
       { token, password, full_name: fullName || null },
       { withCredentials: true },
     )
-    accessToken.value = res.data.access_token
-    await fetchMe()
+    await signedIn(res.data)
   }
 
-  async function refresh(): Promise<void> {
-    const res = await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true })
-    accessToken.value = res.data.access_token
+  /** Gets a new access token. A 401 means the session is over: signs out here.
+   *  Any other failure (offline, a restarting server) leaves things as they are. */
+  function refresh(): Promise<void> {
+    refreshing ??= takeTurns(() => axios.post('/api/v1/auth/refresh', {}, { withCredentials: true }))
+      .then((res) => setToken(res.data))
+      .catch((err) => {
+        if (err?.response?.status === 401) { clear(); noSession() }
+        throw err
+      })
+      .finally(() => { refreshing = null })
+    return refreshing
+  }
+
+  /** The access token, renewed first if it is about to expire. For requests
+   *  that don't go through `api`, which can't be repeated after a 401. */
+  async function freshToken(): Promise<string | null> {
+    if (accessToken.value && expiresAt && Date.now() > expiresAt - RENEW_BEFORE_MS) {
+      try { await refresh() } catch { /* the request itself will tell */ }
+    }
+    return accessToken.value
   }
 
   async function fetchMe(): Promise<void> {
@@ -75,20 +122,26 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await refresh()
       await fetchMe()
-    } catch (err: any) {
-      // No valid refresh token — user is logged out, that's fine
-      if (err?.response?.status === 401) noSession()
-    }
+    } catch { /* no session, or the server can't be reached: signed out */ }
   }
 
   async function logout(): Promise<void> {
     try {
       await axios.post('/api/v1/auth/logout', {}, { withCredentials: true })
     } finally {
-      user.value = null
-      accessToken.value = null
+      clear()
     }
   }
 
-  return { user, accessToken, isAuthenticated, initialized, role, hasRole, login, acceptInvite, refresh, fetchMe, init, logout }
+  /** Ends every session of this account, on every device. Throws if the server
+   *  didn't do it; then nothing changed. */
+  async function logoutEverywhere(): Promise<void> {
+    await axios.post('/api/v1/auth/logout-all', {}, {
+      headers: { Authorization: `Bearer ${await freshToken()}` },
+      withCredentials: true,
+    })
+    clear()
+  }
+
+  return { user, accessToken, isAuthenticated, initialized, role, hasRole, mayHaveSession, login, signedIn, acceptInvite, refresh, freshToken, fetchMe, init, logout, logoutEverywhere }
 })

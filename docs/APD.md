@@ -206,7 +206,7 @@ flowchart TD
 - **Sign-in failures** all show "Invalid email or password": a wrong password, a locked account (10 failures in 15 minutes), a deactivated account, or no network (FLOW-12). Kong's rate limit says "Too many attempts. Wait N seconds, then try again.", from its `Retry-After`.
 - **Password reset** never says whether the address has an account. The page moves on to the code step after 2 seconds whatever happened. The code has 8 digits and is valid for 15 minutes.
 - **Log out** (site header or admin sidebar) signs out on the server and opens `/login`.
-- **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and requests that were waiting for the renewal never finish (FLOW-14).
+- **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and the waiting requests fail (FLOW-14). If the server can't be reached, it stays signed in.
 - Opening `/login` while signed in shows the form again.
 
 **Decided:** Data Schema D-12: when someone signs in on a device that holds reading progress, the app asks "Add the reading progress on this device to your account?". Not built.
@@ -367,7 +367,7 @@ flowchart TD
 | Task | Where | Flow |
 |---|---|---|
 | Invite someone | Admin › Users › Invite | Name, e-mail, role → invitation e-mail with a 7-day link (5.2) |
-| Change a role | Admin › Users | Pick the role → confirm. Takes effect at the person's next token renewal, within 60 minutes |
+| Change a role | Admin › Users | Pick the role → confirm. Signs the person out everywhere; the new role applies when they sign in again, and the old one stops within 15 minutes |
 | Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting archives the person's tutorials (DATA-7; D-2 decided otherwise) |
 | Release a lock | Admin › Overview, or Admin › Tutorials › Locks | Force-release. If the author's builder is still open, it takes the lock back at its next renewal, within 5 minutes, unless someone else took it first (FLOW-20). The author isn't notified (PRD NTF-5) |
 | Publish, unpublish, archive, delete | Admin › Tutorials, Dashboard, Review | 5.5 |
@@ -433,8 +433,9 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **States:** checking; link missing, invalid or expired → "Ask an administrator to send a new one" and a Log in link; password problems inline.
 
 #### 6.10 Profile `/profile`
-- **Who:** signed in. **From:** nothing links here (FLOW-4); F-2 makes it "My learning".
+- **Who:** signed in. **From:** the Dashboard's header; F-2 makes it "My learning" (FLOW-4).
 - **Shows:** the tutorials the person has started, with progress, time spent and quiz results → each tutorial. Read-only: no name, e-mail or password change, although PRD ACC-6 is marked Live (FLOW-17).
+- **Actions:** Sign out everywhere → confirm → signed out on every device → `/login`. Other devices can stay signed in for up to 15 minutes.
 - **States:** loading; a tutorial that was deleted or can't be read is left out.
 
 #### 6.11 Dashboard `/dashboard`
@@ -477,7 +478,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 | **Empty** | Most lists say so ("No tutorials yet", "No results") | |
 | **Error** | A toast on most pages. Some fail silently: Home's sections, the shop's catalogue, Search (shows "No results", except when it is busy) | |
 | **Offline** | Not detected anywhere. Requests fail as errors, or silently. The builder keeps changes in the browser while offline, but Save fails without a message (FLOW-15) | Default C-5: a banner "You're offline; changes are kept on this device" while offline |
-| **Session ended** | Signed out silently; the page stays; waiting requests never finish (FLOW-14) | Default C-6: say "Your session has ended", and offer Log in with a redirect back |
+| **Session ended** | Signed out silently; the page stays; waiting requests fail (FLOW-14) | Default C-6: say "Your session has ended", and offer Log in with a redirect back |
 | **Locked by someone else** | Builder only: the locked screen (6.13). The Dashboard and tutorial pages don't say a tutorial is being edited | |
 | **Wrong role** | Sent to Home without a word (section 8) | F-3: a "You don't have access" page that says which role is needed |
 | **Not found** | Unknown address or missing tutorial: a "Page not found" page with search, Learn and Home (F-3) | As now |
@@ -525,7 +526,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-11 | Medium | Open | Buttons for actions the server refuses: Submit for editors and admins (builder, Dashboard), Push live for authors (builder), Edit for authors on others' tutorials | "Submit failed" or "Push to live failed" after a save, or "Could not open builder" | Show actions only to roles that may take them (C-3) |
 | FLOW-12 | Low | Partly fixed | Every sign-in failure says "Invalid email or password". Kong's rate limit now says how long to wait, on every page | A locked or deactivated person, or someone offline, retries in vain and may lock the account | Say when the account is locked (and for how long), deactivated, or the network is down |
 | FLOW-13 | Low | Open | Password rules differ: Register and Reset ask for 8 characters, an uppercase letter and a symbol, in the browser only; the invitation page asks for 8 to 72 bytes; the server checks 8 to 72 everywhere | People meet different rules on different pages; the stricter ones aren't enforced | One rule, checked by the server and shown the same way on every page |
-| FLOW-14 | Medium | Open | When the session can't be renewed, the app signs out silently, and requests queued during the renewal never finish | Spinners that never stop; work in progress fails without explanation | Reject the queued requests, say the session ended, offer Log in with a redirect (C-6) |
+| FLOW-14 | Medium | Partly fixed | When the session can't be renewed, the app signs out silently. Requests queued during the renewal now fail instead of never finishing | Work in progress fails without explanation | Say the session ended, offer Log in with a redirect (C-6) |
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |
 | FLOW-16 | Low | Fixed on `main` (2026-12-20); closes when deployed | Links whose target ignored them: Home's track cards (`/search?track=…`) and hardware cards (`/shop?sku=…`) | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
 | FLOW-17 | Low | Open | Profile is read-only, although PRD ACC-6 ("edit my profile") is marked Live | People can't change their name; a password changes only through "Forgot password" | Add account settings to the profile, or correct the PRD |

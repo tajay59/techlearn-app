@@ -78,7 +78,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Database driver | PyMongo's async client (`AsyncMongoClient`); mqtt-svc still uses Motor (DEP-7) | Unpinned |
 | Messaging | redis-py (asyncio), aiokafka, aiomqtt, wsproto | Unpinned |
 | Media | Celery (worker and beat) with FFmpeg (H.264, CRF 23, preset medium); Pillow (images resized to fit 1920 × 1920, served as WebP); python-magic (type checks by content, needs libmagic); boto3 for S3 or R2 | Unpinned |
-| Security | PyJWT (HS256); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
+| Security | PyJWT with cryptography (EdDSA, Ed25519; ADR-0029); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
 | E-mail | fastapi-mail over SMTP | Unpinned |
 | Logging and errors | structlog; sentry-sdk in every service (`error_reporting.py`), off unless `SENTRY_DSN` is set | Unpinned |
 
@@ -87,7 +87,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Purpose | Technology | Image |
 |---|---|---|
 | Database | MongoDB, one node, database `techlearn`; on its way to 9.0 (DEP-8) | `mongo:8.0` |
-| Cache, pub/sub, locks, rate-limit counters, refresh-token blocklist | Redis | `redis:7-alpine` |
+| Cache, pub/sub, locks, rate-limit counters | Redis | `redis:7-alpine` |
 | Events between services | Kafka in KRaft mode: one node, broker and controller, no ZooKeeper (ADR-0023); topics created automatically; data on the `kafka_data` volume | `confluentinc/cp-kafka:7.9.11` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
 | Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, request bodies up to 2 GB | `nginx:1.27-alpine` |
@@ -178,7 +178,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 
 | ID | Requirement | Status | PRD |
 |---|---|---|---|
-| SEC-1 | Access tokens are HS256 JWTs valid for 60 minutes. Refresh tokens are valid for 7 days, travel only in an httponly, `SameSite=strict`, secure cookie, and are rotated on use; the old one is blocklisted in Redis. For 30 seconds a replaced token is answered with its replacement (two tabs, a retry); signing out blocks both | Met | ACC-3 |
+| SEC-1 | Access tokens are JWTs signed with Ed25519 (EdDSA) by auth-svc, the only service with the private key; the others check them with the public key named in `kid` and accept no other algorithm ([ADR-0029](adr/0029-ed25519-token-signing.md)). They are valid for 15 minutes. Each sign-in is a session record in MongoDB ([ADR-0030](adr/0030-session-records-and-short-access-tokens.md)), which ends 30 days after the sign-in or after 7 days without use. Refresh tokens travel only in an httponly, `SameSite=strict`, secure cookie and are replaced on use, atomically. For 30 seconds a replaced token is answered with its replacement (two tabs, a reload); used again later, it ends the session. Signing out ends the session; a password reset, a role change, a deactivation and "Sign out everywhere" end all of the person's sessions | Met | ACC-3 |
 | SEC-2 | Passwords are hashed with Argon2id: 64 MiB of memory, 3 passes and 4 lanes (RFC 9106's second recommended profile), wherever a password is set: sign-up, password reset, and accounts an admin creates in user-svc. An existing bcrypt hash is checked once and replaced with an Argon2id hash at the user's next successful login. The dummy hash that evens out login timing for unknown e-mail addresses is Argon2id too. Ten failed logins lock the account; the count expires after 15 minutes. Sign-up and password-reset codes expire after 15 minutes | Met: Argon2id in auth-svc, user-svc and `scripts/seed-admin.py` (`utils/passwords.py`); a bcrypt hash is replaced at its owner's next sign-in, and accounts whose owners don't sign in keep theirs. `PASSWORD_HASH=bcrypt` keeps writing bcrypt, for a deploy that must be able to go back. The lockout and code expiry are met | ACC-1, ACC-4, ACC-5 |
 | SEC-3 | Kong limits requests from each client per minute: login 10, start of sign-up 5, forgotten password 5, code check 10, password reset 10, tutorial reads 60, page-tree saves 30, shop reads 120, shop changes 30 | Met | ACC-5 |
 | SEC-4 | Uploads are checked by their content, not their name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM and PDF only. Videos are at most the size the admin sets; nginx refuses bodies over 2 GB | Partial: uploads are checked against a server setting (500 MB), not the admin setting | MED-3 |

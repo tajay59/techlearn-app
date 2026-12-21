@@ -34,6 +34,26 @@ The proposal of README section 11, to be confirmed route by route in the release
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
 
+## [0.5.0] - 2026-12-21
+
+Ships with TechLearn 0.8.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- `POST /api/v1/auth/logout-all` (Bearer token) ends every session of the caller and deletes the cookies. Answers 204.
+- `expires_in` (seconds, 900) in every answer that holds an `access_token`.
+- `sid`, the session's ID, among the access token's claims.
+- Kafka event `session.ended`: `user_id`, `session_id` (null for all of the person's sessions), `reason`. tutorial-svc closes the session's WebSockets.
+- Close code `4401` on `/ws/notifications` and `/ws/mqtt`: the sign-in session that opened the socket has ended. Refresh; on a 401, sign in again.
+
+### Changed
+
+- **Access tokens last 15 minutes**, not 60, and are signed with EdDSA (Ed25519), with a `kid` header. A client that treats the token as opaque has only to refresh in time.
+- **The refresh token is opaque**, no longer a JWT. Everyone signs in again once. A session ends 30 days after the sign-in, or 7 days after its last refresh; the cookie's `Max-Age` is what is left.
+- **A replaced refresh token ends the session** when it is sent again more than 30 seconds after its replacement. Within 30 seconds it gets the same replacement, as before.
+- A refused refresh deletes both cookies.
+- `PUT /api/v1/users/{user_id}` that changes the role or deactivates, `DELETE /api/v1/users/{user_id}` and `POST /api/v1/auth/reset-password` end all of the person's sessions. (API-13)
+
 ## [0.4.0] - 2026-12-21
 
 Ships with TechLearn 0.5.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.

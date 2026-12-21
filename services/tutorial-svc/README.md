@@ -8,7 +8,7 @@ Tutorials and their page trees; versions, compare and restore; editing locks; th
 | **Routes** | `/api/v1/tutorials/*`, `/api/v1/progress/*`, `/api/v1/notifications/*`, `/api/v1/tracks` through Kong; the two WebSockets straight from nginx |
 | **Owns** | [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials), [`versions`](../../docs/DATA_SCHEMA.md#55-versions), [`tracks`](../../docs/DATA_SCHEMA.md#56-tracks), [`progress`](../../docs/DATA_SCHEMA.md#57-progress), [`notifications`](../../docs/DATA_SCHEMA.md#58-notifications) |
 | **Redis** | Editing locks, caches of published tutorials and categories, and pub/sub for notifications and live MQTT data |
-| **Kafka** | Publishes `tutorial.saved`, `tutorial.submitted`, `tutorial.approved`, `tutorial.published`, `tutorial.unpublished`. Consumes the workflow events, `asset.ready`, `asset.failed` and `user.deleted`, and turns them into notifications |
+| **Kafka** | Publishes `tutorial.saved`, `tutorial.submitted`, `tutorial.approved`, `tutorial.published`, `tutorial.unpublished`. Consumes the workflow events, `asset.ready`, `asset.failed`, `user.deleted` and `session.ended` (closes WebSockets), and turns them into notifications |
 | **Documents** | TAD · [OpenAPI](../../docs/api/tutorial-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

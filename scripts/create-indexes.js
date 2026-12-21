@@ -8,6 +8,10 @@ db.users.createIndex({ email: 1 }, { unique: true });
 db.users.createIndex({ username: 1 }, { unique: true });
 db.users.createIndex({ role: 1 });
 
+// sessions (ADR-0030)
+db.sessions.createIndex({ user_id: 1, ended_at: 1 });
+db.sessions.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
+
 // tutorials
 db.tutorials.createIndex({ slug: 1 }, { unique: true });
 db.tutorials.createIndex({ status: 1 });

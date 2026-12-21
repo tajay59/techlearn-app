@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from pydantic import field_validator
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -10,7 +10,10 @@ class Settings(BaseSettings):
     mongo_db_name: str = "techlearn"
     redis_url: str = "redis://redis:6379"
     kafka_bootstrap_servers: str = "kafka:9092"
-    secret_key: str = ""
+    # The public key(s) that check access tokens; they can't sign (ADR-0029).
+    # Comma-separated during a key change. Required. The Celery worker reads
+    # this file too, so it holds no key that can sign.
+    token_public_keys: str = Field(min_length=43)
     assets_path: str = "/var/techlearn/assets"
     videos_path: str = "/var/techlearn/videos"
     video_max_upload_mb: int = 500
@@ -25,13 +28,6 @@ class Settings(BaseSettings):
     storage_quota_gb: float = 100.0
     # Per uploader, admins excepted; 0 turns it off (TAD RISK-27)
     storage_quota_per_user_gb: float = 20.0
-
-    @field_validator("secret_key")
-    @classmethod
-    def secret_key_must_be_strong(cls, v: str) -> str:
-        if not v or len(v) < 32:
-            raise ValueError("SECRET_KEY must be set and at least 32 characters long")
-        return v
 
     class Config:
         env_file = ".env"

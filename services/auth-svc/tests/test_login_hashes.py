@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import bcrypt
 import pytest
+from fakes import Collection
 from fastapi import BackgroundTasks, HTTPException, Response
 
 from routers.auth import login as login_route
@@ -75,7 +76,7 @@ class Redis:
 @pytest.fixture
 def stack():
     users = Users([])
-    db = SimpleNamespace(users=users)
+    db = SimpleNamespace(users=users, sessions=Collection())
     return users, SimpleNamespace(db=db, redis=Redis())
 
 

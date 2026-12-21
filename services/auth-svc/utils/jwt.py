@@ -1,39 +1,39 @@
-import uuid
+"""The access tokens this service signs (ADR-0029). Refresh tokens are not JWTs:
+they belong to a session record (utils/sessions.py).
+
+Access tokens are signed with the Ed25519 private key that only auth-svc
+holds, and name it in the `kid` header. The other services check them with the
+public key (techlearn_common.auth).
+"""
 from datetime import datetime, timedelta, timezone
+
 import jwt
-from fastapi import HTTPException, status
+
 from config import settings
+from models.auth import TokenResponse
+from techlearn_common.auth import ALGORITHM, key_id, load_private_key
 
-ALGORITHM = "HS256"
+ISSUER = "techlearn-jwt"
 
-
-def create_access_token(data: dict) -> str:
-    payload = data.copy()
-    payload["iss"] = "techlearn-jwt"
-    payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    payload["type"] = "access"
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+_signing_key = load_private_key(settings.token_signing_key)
+_headers = {"kid": key_id(_signing_key)}
 
 
-def create_refresh_token(data: dict) -> str:
-    payload = data.copy()
-    payload["iss"] = "techlearn-jwt"
-    payload["exp"] = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
-    payload["type"] = "refresh"
-    # Unique per token. Without it two refreshes in the same second made the
-    # same token, and retiring the old one then retired the new one.
-    payload["jti"] = uuid.uuid4().hex
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+def create_access_token(user_id: str, role: str, session_id: str) -> str:
+    claims = {
+        "sub":  user_id,
+        "role": role,
+        "sid":  session_id,
+        "type": "access",
+        "iss":  ISSUER,
+        "exp":  datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes),
+    }
+    return jwt.encode(claims, _signing_key, algorithm=ALGORITHM, headers=_headers)
 
 
-def decode_token(token: str) -> dict:
-    try:
-        return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.InvalidSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.DecodeError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+def token_response(user_id: str, role: str, session_id: str) -> TokenResponse:
+    return TokenResponse(
+        access_token=create_access_token(user_id, role, session_id),
+        token_type="bearer",
+        expires_in=settings.access_token_expire_minutes * 60,
+    )
