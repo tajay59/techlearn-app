@@ -263,7 +263,7 @@ Kong's own errors (no route, its rate limit) are formatted the same way through 
 
 | | Access token | Refresh token |
 |---|---|---|
-| Form | JWT, HS256, signed with `SECRET_KEY` | JWT in the `refresh_token` cookie |
+| Form | JWT, EdDSA (Ed25519), signed by auth-svc; the `kid` header names the key ([ADR-0029](../adr/0029-ed25519-token-signing.md)) | JWT in the `refresh_token` cookie |
 | Lifetime | 60 minutes | 7 days |
 | Where | Response body of sign-in and refresh; the SPA keeps it in memory only | `HttpOnly; Secure; SameSite=Strict`, no `Path`, so the browser sends it only to `/api/v1/auth/...` |
 | Sent as | `Authorization: Bearer <token>` | The cookie, automatically |
@@ -273,7 +273,7 @@ Kong's own errors (no route, its rate limit) are formatted the same way through 
 - **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active; the old refresh token is blocklisted in Redis. The SPA refreshes once on a `401` and retries the request, and refreshes silently on the first page load.
 - **Sign out:** `POST /api/v1/auth/logout` blocklists the refresh token and clears the cookie.
 - **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `student` account and signs in.
-- Each service checks the access token itself (`utils/auth.py`); Kong doesn't. A role change reaches the token at the next refresh, so it takes effect within 60 minutes.
+- Each service checks the access token itself, with auth-svc's public key (`utils/auth.py`); Kong doesn't. A role change reaches the token at the next refresh, so it takes effect within 60 minutes.
 - A password reset doesn't end existing sessions, and a deactivated account keeps its access token until it expires (API-13).
 
 **Short-lived tickets** for connections that can't send a header:

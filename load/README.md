@@ -47,7 +47,7 @@ From a clean checkout of the release, with no `.env` (as for the stack smoke tes
    printf 'listener 1883\nallow_anonymous true\n' > $OUT/loadbroker.conf
    docker run -d --name loadbroker --network <project>_techlearn \
      -v $OUT/loadbroker.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
-   docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T tutorial-svc \
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T auth-svc \
      python - < $LOAD/seed.py > $OUT/seed.json
    ```
 

@@ -6,7 +6,8 @@ _transform: true
 #
 # Auth strategy:
 #   Kong is a pure proxy — it does NOT validate JWTs.
-#   Each FastAPI service decodes the Bearer token itself using SECRET_KEY
+#   Each FastAPI service checks the Bearer token itself with auth-svc's
+#   public key (ADR-0029)
 #   and extracts sub/role from the claims directly.
 #
 # Path note: Kong 3.x issues 307 redirects for bare prefix paths. All paths

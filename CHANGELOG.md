@@ -9,8 +9,25 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- **Before the deploy, make the token key pair** (ADR-0029). The new version doesn't start without it, and `deploy.sh --check` says so. On the server, with `X.Y.Z` the version to deploy:
+
+  ```sh
+  cd /opt/techlearn
+  git fetch -q --tags origin
+  git show vX.Y.Z:scripts/ops/gen-token-keys.sh > /tmp/gen-token-keys.sh
+  bash /tmp/gen-token-keys.sh .env && rm /tmp/gen-token-keys.sh
+  grep -c '^TOKEN_SIGNING_KEY=.\{43\}$' .env   # 1
+  ```
+
+  It adds `TOKEN_SIGNING_KEY` (secret, for auth-svc only) and `TOKEN_PUBLIC_KEYS` to `.env`. Leave `SECRET_KEY` there until going back to the earlier version is ruled out, then delete the line: nothing reads it any more.
+- **Everyone signs in again once** after the deploy, and once more after a rollback: tokens signed the old way are not accepted. Drafts are saved on the server, but tell people who are editing to save before the deploy.
+- Development: run `scripts/ops/gen-token-keys.sh .env` once, then `docker compose up -d --build`.
+
 ### Changed
 
+- **Access tokens are signed with Ed25519** (EdDSA) by auth-svc only (ADR-0029, roadmap P1-7). Every other service checks them with the public key and holds nothing that could sign one; `SECRET_KEY` is gone. Tokens name their key (`kid`), so the key can be replaced without signing anyone out.
 - The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
 - The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.
 

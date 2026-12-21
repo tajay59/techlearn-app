@@ -33,13 +33,13 @@ As built:
 
 - **nginx** (in the `frontend` image) is the only container that publishes a port. It serves the SPA with history-mode fallback, sends `/api/` and `/media/` to Kong, and sends WebSockets straight to their services: `/ws/mqtt` and `/ws/notifications` to `tutorial-svc`, `/ws/mqtt-broker/` to Mosquitto. It resolves upstream names per request through Docker's DNS, so it starts even if a service isn't up yet (PR #13).
 - **Kong 3.9, DB-less**, reads `kong/kong.yml`. Routes are regular-expression path prefixes (`~/api/v1/...`; the `~` avoids Kong 3's 307 redirects) with a list of HTTP methods. Rate limits are set per route, counted in Redis (TAD section 5.2).
-- **Kong does not check tokens.** Each service decodes the Bearer token itself with the shared `SECRET_KEY` (`utils/auth.py`, `get_current_user`) and checks roles inline in each route.
+- **Kong does not check tokens.** Each service decodes the Bearer token itself with auth-svc's public key ([ADR-0029](0029-ed25519-token-signing.md); before that, with a shared `SECRET_KEY`) (`utils/auth.py`, `get_current_user`) and checks roles inline in each route.
 
 ## Consequences
 
 - Kong's configuration is a file in git, reviewed like code, and needs no database.
 - **A route missing from `kong.yml` fails only in production-like setups.** The service works when called directly; through Kong it answers `404 no Route matched`. Two such gaps exist: `/api/v1/tracks` (TAD RISK-1, confirmed in production) and `PATCH /api/v1/assets/{id}` (RISK-2). The stack smoke test should call one route per prefix and method.
-- **Every service holds `SECRET_KEY`**, so a compromised service can mint a token for any role. Token checks are copied code, and a flaw in one copy (RISK-8) has to be fixed in nine places.
+- **Every service held `SECRET_KEY`** until [ADR-0029](0029-ed25519-token-signing.md), so a compromised service could mint a token for any role; now only auth-svc can sign. Token checks are copied code, and a flaw in one copy (RISK-8) has to be fixed in nine places.
 - A request makes two proxy hops (nginx, then Kong), and Kong costs 256 MB on the shared server.
 - `GET /api/v1/health`, `/docs` and `/openapi.json` are not routed, so they can only be reached inside the Docker network (RISK-18).
 - WebSockets bypass Kong, so Kong's rate limits don't apply to them.

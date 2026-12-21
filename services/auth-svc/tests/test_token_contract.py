@@ -1,29 +1,29 @@
-"""auth-svc signs tokens; every other service checks them with the shared
-package (libs/techlearn-common, ADR-0028). The two must agree: an access token
-from here passes the shared check, and a refresh token never does (TAD RISK-8).
-
-auth-svc doesn't depend on the shared package, so the test loads it from the
-repository; it runs wherever the repository layout is there (CI, a checkout).
+"""auth-svc signs tokens with its private key; every other service checks them
+with the public key and the shared package (ADR-0028, ADR-0029). The two must
+agree: an access token from here passes another service's check, names its key,
+and a refresh token never passes (TAD RISK-8).
 """
-import sys
-from pathlib import Path
-
+import jwt
 import pytest
 from fastapi import HTTPException
 
-_COMMON = Path(__file__).resolve().parents[3] / "libs" / "techlearn-common" / "src"
-if not _COMMON.is_dir():
-    pytest.skip("libs/techlearn-common is not next to services/", allow_module_level=True)
-sys.path.insert(0, str(_COMMON))
-
-from config import settings  # noqa: E402
-from techlearn_common.auth import AccessTokenVerifier  # noqa: E402
-from utils.jwt import create_access_token, create_refresh_token  # noqa: E402
+from config import settings
+from techlearn_common.auth import AccessTokenVerifier, key_id, load_private_key, load_public_key
+from utils.jwt import create_access_token, create_refresh_token
 
 
 @pytest.fixture
 def verifier():
-    return AccessTokenVerifier(settings.secret_key)
+    # What another service configures: only the public key.
+    return AccessTokenVerifier(settings.token_public_keys)
+
+
+def test_the_test_pair_matches_and_the_token_names_its_key():
+    token = create_access_token({"sub": "user-1", "role": "editor"})
+    header = jwt.get_unverified_header(token)
+    assert header["alg"] == "EdDSA"
+    assert header["kid"] == key_id(load_private_key(settings.token_signing_key))
+    assert header["kid"] == key_id(load_public_key(settings.token_public_keys))
 
 
 def test_access_token_from_auth_svc_passes_the_shared_check(verifier):

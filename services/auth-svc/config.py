@@ -10,7 +10,13 @@ class Settings(BaseSettings):
     mongo_db_name: str = "techlearn"
     redis_url: str = "redis://redis:6379"
     kafka_bootstrap_servers: str = "kafka:9092"
-    secret_key: str = Field(min_length=32)  # required: an empty key would let anyone sign tokens
+    # The Ed25519 private key that signs access tokens: only this service holds
+    # it (ADR-0029). base64url of the 32 raw bytes (scripts/ops/gen-token-keys.sh).
+    # Required.
+    token_signing_key: str = Field(min_length=43)
+    # Extra public keys that tokens may still be checked against during a key
+    # change; this service's own public key is always accepted.
+    token_public_keys: str = ""
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
     service_port: int = 8001

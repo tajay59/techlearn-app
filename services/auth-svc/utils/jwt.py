@@ -1,39 +1,40 @@
+"""The tokens this service signs (ADR-0029).
+
+Access tokens are signed with the Ed25519 private key that only auth-svc
+holds, and name it in the `kid` header. The other services check them with the
+public key (techlearn_common.auth).
+"""
 import uuid
 from datetime import datetime, timedelta, timezone
-import jwt
-from fastapi import HTTPException, status
-from config import settings
 
-ALGORITHM = "HS256"
+import jwt
+
+from config import settings
+from techlearn_common.auth import ALGORITHM, key_id, load_private_key
+from utils.auth import verifier
+
+ISSUER = "techlearn-jwt"
+
+_signing_key = load_private_key(settings.token_signing_key)
+_headers = {"kid": key_id(_signing_key)}
+
+
+def _sign(claims: dict, lifetime: timedelta) -> str:
+    payload = {**claims, "iss": ISSUER, "exp": datetime.now(timezone.utc) + lifetime}
+    return jwt.encode(payload, _signing_key, algorithm=ALGORITHM, headers=_headers)
 
 
 def create_access_token(data: dict) -> str:
-    payload = data.copy()
-    payload["iss"] = "techlearn-jwt"
-    payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    payload["type"] = "access"
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+    return _sign({**data, "type": "access"}, timedelta(minutes=settings.access_token_expire_minutes))
 
 
 def create_refresh_token(data: dict) -> str:
-    payload = data.copy()
-    payload["iss"] = "techlearn-jwt"
-    payload["exp"] = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
-    payload["type"] = "refresh"
-    # Unique per token. Without it two refreshes in the same second made the
-    # same token, and retiring the old one then retired the new one.
-    payload["jti"] = uuid.uuid4().hex
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+    # jti: unique per token. Without it two refreshes in the same second made
+    # the same token, and retiring the old one then retired the new one.
+    return _sign({**data, "type": "refresh", "jti": uuid.uuid4().hex},
+                 timedelta(days=settings.refresh_token_expire_days))
 
 
 def decode_token(token: str) -> dict:
-    try:
-        return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.InvalidSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.DecodeError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    """The claims of an unexpired token this service signed, access or refresh."""
+    return verifier.decode_signed(token)

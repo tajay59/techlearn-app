@@ -13,7 +13,7 @@ Sign-in, token refresh, sign-out and `/me`; sign-up with an 8-digit e-mail code;
 
 ## Worth knowing
 
-- Access tokens are HS256 JWTs signed with `SECRET_KEY`, returned in the response body. The refresh token is an httponly, `SameSite=strict` cookie, rotated on each use; the old one goes on the blocklist. Ed25519 signing in this service only, session records and 15-minute access tokens are planned (Security SD-1, SD-9; roadmap P1-6, P1-7).
+- Access tokens are JWTs signed with Ed25519, returned in the response body. Only this service has the private key (`TOKEN_SIGNING_KEY`, made with `scripts/ops/gen-token-keys.sh`); the others check tokens with the public key ([ADR-0029](../../docs/adr/0029-ed25519-token-signing.md)). The refresh token is an httponly, `SameSite=strict` cookie, rotated on each use; the old one goes on the blocklist. Session records and 15-minute access tokens are planned (roadmap P1-6).
 - Passwords are hashed with bcrypt (12 rounds) until Argon2id replaces it (roadmap P1-9).
 - It sends no e-mail itself: it publishes `email.otp`, and notif-svc sends it ([ADR-0017](../../docs/adr/0017-account-email-through-notif-svc.md)). `utils/email.py` is unused.
 - **All of this service is on the security-critical list**: run `/security-review` on every change ([CONTRIBUTING, CC-12](../../docs/CONTRIBUTING.md#17-defaults-chosen-while-writing)).

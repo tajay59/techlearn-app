@@ -1083,7 +1083,8 @@ components:
       bearerFormat: JWT
       description: |
         The access token returned by sign-in, refresh, sign-up and accepting an
-        invitation. HS256, signed with `SECRET_KEY`; claims `sub` (user ID), `role`,
+        invitation. EdDSA (Ed25519), signed by auth-svc; the `kid` header names the
+        key. Claims `sub` (user ID), `role`,
         `type: access`, `iss: techlearn-jwt`, `exp`. Valid for 60 minutes
         (`ACCESS_TOKEN_EXPIRE_MINUTES`). Every service checks it itself; Kong doesn't.
         The role is read from the token, so a role change or a deactivation takes

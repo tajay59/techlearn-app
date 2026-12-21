@@ -1,11 +1,12 @@
 import time
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status, Response, Cookie, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status, Response, Cookie
 from fastapi.security import OAuth2PasswordRequestForm
 from bson import ObjectId
 from datetime import datetime, timezone
 import structlog
 from db.mongodb import get_db
 from db.redis import get_redis
+from utils.auth import get_current_user
 from utils.jwt import create_access_token, create_refresh_token, decode_token
 from models.auth import TokenResponse
 from utils.account_notices import record_daily_failure
@@ -202,13 +203,9 @@ async def logout( response: Response, refresh_token: str = Cookie(default=None),
 
 
 @router.get("/me")
-async def me( authorization: str = Header(default=None), db=Depends(get_db), ):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
-    payload = decode_token(authorization.split(" ", 1)[1])
-    if payload.get("type") != "access":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
-    user = await db.users.find_one({"_id": ObjectId(payload["sub"]), "is_active": True})
+async def me(current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+    user_id, _ = current_user
+    user = await db.users.find_one({"_id": ObjectId(user_id), "is_active": True})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return {
