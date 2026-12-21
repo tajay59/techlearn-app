@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
+import { cleanDiagramSvg } from '@/utils/diagramSvg'
 
 const props = defineProps<{
   source: string
@@ -43,16 +44,21 @@ async function render() {
       theme: props.theme || 'neutral',
       // Authors write the source: no click handlers (Security model TH-14,
       // SC-3). Labels are always SVG text: mermaid 13 has no HTML labels, so
-      // the htmlLabels option is gone.
+      // the htmlLabels option is gone. No <img> in labels either.
       securityLevel: 'strict',
+      imageLabels: false,
       // The source can't change these in a directive or front matter. The keys
       // apply at any depth.
-      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS'],
+      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS', 'imageLabels'],
       suppressErrorRendering: true,
     })
     const id = `mermaid-${props.blockId.replace(/[^a-z0-9]/gi, '')}-${mine}`
     const { svg } = await mermaid.render(id, props.source)
-    if (mine === turn) svgHtml.value = svg
+    if (mine !== turn) return
+    // Links checked, images and HTML removed (diagramSvg.ts).
+    const clean = cleanDiagramSvg(svg)
+    if (clean) svgHtml.value = clean
+    else errMsg.value = 'This diagram can\'t be shown safely in this browser.'
   } catch (e: any) {
     if (mine === turn) errMsg.value = e?.message ?? 'Diagram error'
   }
