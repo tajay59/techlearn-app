@@ -50,6 +50,7 @@ class FakeDb:
         self.tracks = FakeTracks({"_id": TRACK_ID, "name": "IoT", "slug": "iot", "color": "#133250",
                                   "description": "", "order": 2})
         self.tutorials = FakeTutorials()
+        self.series = FakeTutorials()
 
 
 class FakeCache:
@@ -76,6 +77,8 @@ def test_renaming_a_track_renames_its_tutorials_and_clears_the_lists():
     assert query == {"$or": [{"track_id": TRACK_ID}, {"track_id": None, "category": "IoT"}]}
     assert change == {"$set": {"category": "Internet of Things", "track_id": TRACK_ID}}
     assert "tutorials:published:x" in cache.deleted and "tracks:list" in cache.deleted
+    # Published series carry the track's name for search (SER-4).
+    assert db.series.updates == [({"listing.track_id": TRACK_ID}, {"$set": {"listing.category": "Internet of Things"}})]
 
 
 def test_changing_only_the_description_leaves_the_tutorials_alone():
@@ -89,3 +92,4 @@ def test_deleting_a_track_unlinks_its_tutorials():
     db = FakeDb()
     asyncio.run(routes.delete_track(str(TRACK_ID), ("u", "admin"), db, FakeCache()))
     assert db.tutorials.updates == [({"track_id": TRACK_ID}, {"$set": {"track_id": None}})]
+    assert db.series.updates == [({"listing.track_id": TRACK_ID}, {"$set": {"listing.track_id": None, "listing.category": None}})]
