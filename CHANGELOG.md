@@ -48,6 +48,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Dependabot no longer offers TypeScript 7: vue-tsc can't run on it yet, so the type check and the frontend build would fail. The frontend stays on TypeScript 5 until vue-tsc supports 7.
 - mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
   - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
   - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
