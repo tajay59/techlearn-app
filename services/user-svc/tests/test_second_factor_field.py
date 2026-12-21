@@ -1,5 +1,5 @@
 """What the user API tells about a second factor: that there is one, and
-nothing else of it (ADR-0031, TC-ACC-33)."""
+nothing else of it (ADR-0031, TC-ACC-34)."""
 from bson import ObjectId
 
 from routers.users import _serialize

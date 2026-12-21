@@ -210,13 +210,13 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [ACC-1](cases/accounts.md#acc-1-sign-up) | TC-ACC-01, TC-ACC-02, TC-ACC-03, TC-ACC-04, TC-ACC-05, TC-ACC-06, TC-NTF-11 | J-2, J-3, J-15 | — |
 | [ACC-2](cases/accounts.md#acc-2-self-sign-up-on-and-off) | TC-ACC-07 | J-15 | — |
 | [ACC-3](cases/accounts.md#acc-3-log-in-stay-logged-in-log-out) | TC-ACC-08, TC-ACC-09, TC-ACC-10, TC-ACC-11, TC-ACC-12, TC-ADM-03 | J-2, J-15 | TC-ACC-12 |
-| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-NTF-11 | J-2, J-3, J-15 | — |
-| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18 | J-2, J-3 | — |
+| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-ACC-31, TC-NTF-11 | J-2, J-3, J-15 | — |
+| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18, TC-ACC-28 | J-2, J-3 | — |
 | [ACC-6](cases/accounts.md#acc-6-edit-my-profile) | TC-ACC-19 | J-17 | TC-ACC-19 |
 | ACC-7 | Written when it is built | — | — |
 | [ACC-8](cases/accounts.md#acc-8-invitations) | TC-ACC-20, TC-ACC-21, TC-ACC-22, TC-NTF-11 | J-2, J-3, J-15 | — |
 | ACC-9 | Written when it is built | — | — |
-| ACC-10 | Written when it is built | — | — |
+| [ACC-10](cases/accounts.md#acc-10-two-step-sign-in) | TC-ACC-24, TC-ACC-25, TC-ACC-29, TC-ACC-32, TC-ACC-33 | — | — |
 | [BLD-1](cases/builder.md#bld-1-create-a-tutorial) | TC-BLD-01, TC-BLD-02, TC-BLD-03, TC-BLD-04 | J-4 | TC-BLD-02, TC-BLD-03 |
 | [BLD-2](cases/builder.md#bld-2-blocks-on-a-page-grid) | TC-BLD-05, TC-BLD-06, TC-BLD-07 | J-4 | — |
 | [BLD-3](cases/builder.md#bld-3-settings-without-code) | TC-BLD-08 | J-4 | — |

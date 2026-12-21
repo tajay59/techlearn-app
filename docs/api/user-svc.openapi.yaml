@@ -716,6 +716,10 @@ components:
           - disabled
           title: Invite Status
           default: active
+        second_factor:
+          type: boolean
+          title: Second Factor
+          default: false
         created_at:
           type: string
           format: date-time

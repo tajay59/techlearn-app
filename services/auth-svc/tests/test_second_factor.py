@@ -1,7 +1,7 @@
 """The second factor (TRD SEC-9, PRD ACC-10, ADR-0031): who must have one, the
 two steps of a sign-in, what a code and a challenge are worth, recovery codes,
 settings, resets, and that a password reset doesn't go around it (TC-ACC-24 to
-TC-ACC-33). The routes are called as FastAPI calls them, against in-memory
+TC-ACC-34). The routes are called as FastAPI calls them, against in-memory
 stand-ins and a clock the tests move; a phone is `App`."""
 import asyncio
 import base64
@@ -157,10 +157,12 @@ def notes(s):
 @pytest.mark.parametrize("at,code", [   # RFC 6238 appendix B, SHA-1; the last 6 of its 8 digits
     (59, "287082"), (1111111109, "081804"), (1111111111, "050471"), (1234567890, "005924"), (2000000000, "279037"),
 ])
+# TC-ACC-27
 def test_codes_match_the_rfc(at, code):
     assert second_factor.code_at(b"12345678901234567890", at // 30) == code
 
 
+# TC-ACC-27
 @pytest.mark.parametrize("drift,ok", [(-30, True), (0, True), (30, True), (-60, False), (60, False)])
 def test_a_phone_clock_may_be_half_a_minute_off(s, drift, ok):
     user_id, app, _ = add(s, "admin", app=True)
@@ -168,6 +170,7 @@ def test_a_phone_clock_may_be_half_a_minute_off(s, drift, ok):
     assert (code_step(s, challenge(s, user_id), app.code())[0] == 200) is ok
 
 
+# TC-ACC-24
 def test_the_app_gets_the_same_secret_as_text_and_in_the_qr_code(s):
     user_id, _, _ = add(s, "admin")
     _, step, _ = password_step(s, user_id)
@@ -178,6 +181,7 @@ def test_the_app_gets_the_same_secret_as_text_and_in_the_qr_code(s):
 
 # --- who must have one -----------------------------------------------------------------
 
+# TC-ACC-30
 @pytest.mark.parametrize("role,required", ROLES.items())
 def test_a_role_that_must_have_one_gets_no_session_from_the_password(s, role, required):
     user_id, _, _ = add(s, role)
@@ -190,6 +194,7 @@ def test_a_role_that_must_have_one_gets_no_session_from_the_password(s, role, re
         assert answer.access_token and jar["refresh_token"].value and len(s.db.sessions.docs) == 1
 
 
+# TC-ACC-25
 @pytest.mark.parametrize("role", ROLES)
 def test_whoever_has_one_gets_no_session_from_the_password(s, role):
     user_id, app, _ = add(s, role, app=True)
@@ -202,6 +207,7 @@ def test_whoever_has_one_gets_no_session_from_the_password(s, role):
     assert s.db.sessions.docs[0]["second_factor"] is True
 
 
+# TC-ACC-30
 def test_a_session_without_one_ends_at_the_next_refresh_after_a_promotion(s):
     # user-svc ends the sessions at a role change; this holds even if that failed,
     # and for sessions from before the rule.
@@ -217,12 +223,14 @@ def test_a_session_without_one_ends_at_the_next_refresh_after_a_promotion(s):
     assert password_step(s, user_id)[1].second_step == "setup"
 
 
+# TC-ACC-25
 def test_a_session_with_one_goes_on_refreshing(s):
     user_id, app, _ = add(s, "admin", app=True)
     _, token = signed_in(s, user_id, app)
     assert refresh(s, token) == 200
 
 
+# TC-ACC-30
 def test_finishing_a_sign_in_without_the_second_step_is_refused_in_code(s):
     from utils.sign_in import finish_sign_in
     user_id, _, _ = add(s, "admin")
@@ -232,6 +240,7 @@ def test_finishing_a_sign_in_without_the_second_step_is_refused_in_code(s):
 
 # --- setting it up at the first sign-in ---------------------------------------------------
 
+# TC-ACC-24
 def test_setting_up_at_sign_in(s):
     user_id, _, _ = add(s, "admin")
     _, step, _ = password_step(s, user_id)
@@ -248,6 +257,7 @@ def test_setting_up_at_sign_in(s):
     assert code_step(s, challenge(s, user_id), app.code())[0] == 200
 
 
+# TC-ACC-24
 def test_an_old_bcrypt_password_survives_both_steps(s):
     # The first sign-in after the deploy: the hash is renewed on the way.
     user_id, _, _ = add(s, "editor")
@@ -258,6 +268,7 @@ def test_an_old_bcrypt_password_survives_both_steps(s):
     assert code_step(s, step.challenge, app.code(), route=routes.login_with_setup)[0] == 200
 
 
+# TC-ACC-24
 def test_wrong_setup_codes_end_the_setup_without_locking_the_account(s):
     user_id, _, _ = add(s, "admin")
     _, step, _ = password_step(s, user_id)
@@ -268,6 +279,7 @@ def test_wrong_setup_codes_end_the_setup_without_locking_the_account(s):
     assert "mfa" not in account(s, user_id) and password_step(s, user_id)[0] == 200
 
 
+# TC-ACC-24
 def test_two_setups_at_once_leave_one_app(s):
     user_id, _, _ = add(s, "admin")
     steps = [password_step(s, user_id)[1] for _ in range(2)]
@@ -277,6 +289,7 @@ def test_two_setups_at_once_leave_one_app(s):
     assert second_factor.decrypt(account(s, user_id)["mfa"]["totp_secret_enc"]) == apps[0].secret
 
 
+# TC-ACC-24
 def test_an_invited_editor_sets_it_up_before_the_first_session(s):
     token = "invitation-token-of-20-or-more"
     pending = {"is_active": False, "invite_status": "pending", "hashed_password": "",
@@ -293,6 +306,7 @@ def test_an_invited_editor_sets_it_up_before_the_first_session(s):
 
 # --- a challenge -------------------------------------------------------------------------
 
+# TC-ACC-26
 def test_a_challenge_works_once(s):
     user_id, app, codes = add(s, "admin", app=True)
     token = challenge(s, user_id)
@@ -303,6 +317,7 @@ def test_a_challenge_works_once(s):
     assert len(s.db.sessions.docs) == 1
 
 
+# TC-ACC-26
 def test_a_challenge_expires(s):
     user_id, app, _ = add(s, "admin", app=True)
     token = challenge(s, user_id)
@@ -313,6 +328,7 @@ def test_a_challenge_expires(s):
     assert s.db.sessions.docs == []
 
 
+# TC-ACC-28
 def test_a_challenge_ends_after_five_wrong_codes(s):
     user_id, app, codes = add(s, "admin", app=True)
     token = challenge(s, user_id)
@@ -320,6 +336,7 @@ def test_a_challenge_ends_after_five_wrong_codes(s):
     assert code_step(s, token, app.code())[0] == 401 and code_step(s, token, codes[0])[0] == 401
 
 
+# TC-ACC-26
 def test_a_challenge_is_no_token_and_isnt_stored_readably(s):
     user_id, _, _ = add(s, "admin", app=True)
     token = challenge(s, user_id)
@@ -329,12 +346,14 @@ def test_a_challenge_is_no_token_and_isnt_stored_readably(s):
     assert token not in str(s.redis.data)
 
 
+# TC-ACC-26
 @pytest.mark.parametrize("made_up", ["x" * 43, "0" * 64])
 def test_a_made_up_challenge_is_refused(s, made_up):
     _, app, _ = add(s, "admin", app=True)
     assert code_step(s, made_up, app.code())[0] == 401
 
 
+# TC-ACC-26
 def test_a_challenge_works_only_for_its_own_step(s):
     new, _, _ = add(s, "admin")
     old, app, _ = add(s, "editor", app=True)
@@ -342,6 +361,7 @@ def test_a_challenge_works_only_for_its_own_step(s):
     assert code_step(s, challenge(s, old), app.code(), route=routes.login_with_setup)[0] == 401
 
 
+# TC-ACC-26
 @pytest.mark.parametrize("change", [{"is_active": False}, {"hashed_password": "$2b$04$other"}, {"mfa": None}])
 def test_a_challenge_ends_when_the_account_changes(s, change):
     user_id, app, _ = add(s, "admin", app=True)
@@ -352,6 +372,7 @@ def test_a_challenge_ends_when_the_account_changes(s, change):
 
 # --- a code works once ----------------------------------------------------------------------
 
+# TC-ACC-27
 def test_a_code_cannot_be_used_twice(s):
     user_id, app, _ = add(s, "admin", app=True)
     code = app.code()
@@ -362,6 +383,7 @@ def test_a_code_cannot_be_used_twice(s):
     assert code_step(s, challenge(s, user_id), app.code())[0] == 200
 
 
+# TC-ACC-27
 def test_an_older_code_is_refused_after_a_newer_one(s):
     user_id, app, _ = add(s, "admin", app=True)
     older = app.code()
@@ -370,6 +392,7 @@ def test_an_older_code_is_refused_after_a_newer_one(s):
     assert code_step(s, challenge(s, user_id), older)[0] == 400
 
 
+# TC-ACC-27
 @pytest.mark.parametrize("same_challenge", [True, False])
 def test_the_same_code_sent_at_once_starts_one_session(s, same_challenge):
     user_id, app, _ = add(s, "admin", app=True)
@@ -385,6 +408,7 @@ def test_the_same_code_sent_at_once_starts_one_session(s, same_challenge):
 
 # --- guessing -------------------------------------------------------------------------------
 
+# TC-ACC-28
 def test_wrong_codes_lock_like_wrong_passwords_and_the_password_does_not_clear_them(s):
     user_id, app, _ = add(s, "admin", app=True)
     for _ in range(2):
@@ -396,6 +420,7 @@ def test_wrong_codes_lock_like_wrong_passwords_and_the_password_does_not_clear_t
     assert code_step(s, challenge(s, user_id), app.code())[0] == 200
 
 
+# TC-ACC-28
 def test_a_lockout_covers_an_open_challenge(s):
     user_id, app, _ = add(s, "admin", app=True)
     token = challenge(s, user_id)
@@ -414,6 +439,7 @@ def spread_guesses(s, user_id, app, count):
     return done
 
 
+# TC-ACC-28
 def test_wrong_codes_from_many_addresses_stop_app_codes_but_not_recovery_codes(s):
     user_id, app, codes = add(s, "admin", app=True)
     spread_guesses(s, user_id, app, 20)
@@ -425,6 +451,7 @@ def test_wrong_codes_from_many_addresses_stop_app_codes_but_not_recovery_codes(s
     assert code_step(s, challenge(s, user_id), app.code())[0] == 200
 
 
+# TC-ACC-28
 def test_a_stranger_without_the_password_cannot_use_up_the_code_limit(s):
     user_id, app, _ = add(s, "admin", app=True)
     for i in range(60):
@@ -441,6 +468,7 @@ def reset_password(s, user_id, password):
     assert call(password_reset.reset_password, body, request(), db=s.db, redis=s.redis)[0] == 200
 
 
+# TC-ACC-31
 def test_a_password_reset_keeps_the_second_factor(s):
     user_id, app, _ = add(s, "admin", app=True)
     before = copy.deepcopy(account(s, user_id)["mfa"])
@@ -453,6 +481,7 @@ def test_a_password_reset_keeps_the_second_factor(s):
     assert (status, answer.second_step) == (200, "code") and not jar
 
 
+# TC-ACC-31
 def test_a_password_reset_gives_no_new_guesses(s):
     user_id, app, _ = add(s, "admin", app=True)
     spread_guesses(s, user_id, app, 20)
@@ -462,6 +491,7 @@ def test_a_password_reset_gives_no_new_guesses(s):
 
 # --- recovery codes ------------------------------------------------------------------------
 
+# TC-ACC-29
 @pytest.mark.parametrize("typed", [str, str.lower, lambda c: c.replace("-", ""), lambda c: f" {c.replace('-', ' ')} "])
 def test_a_recovery_code_signs_in_once(s, typed):
     user_id, _, codes = add(s, "admin", app=True)
@@ -472,6 +502,7 @@ def test_a_recovery_code_signs_in_once(s, typed):
     assert code_step(s, challenge(s, user_id), codes[4])[0] == 200
 
 
+# TC-ACC-29
 def test_a_recovery_code_sent_twice_at_once_starts_one_session(s):
     user_id, _, codes = add(s, "admin", app=True)
     tokens = [challenge(s, user_id) for _ in range(3)]
@@ -483,6 +514,7 @@ def test_a_recovery_code_sent_twice_at_once_starts_one_session(s):
     assert sorted(status for status, _ in asyncio.run(together())) == [200, 400, 400]
 
 
+# TC-ACC-29
 def test_recovery_codes_still_work_when_the_key_is_lost(s, monkeypatch):
     user_id, app, codes = add(s, "admin", app=True)
     monkeypatch.setattr(second_factor, "_fernet", Fernet(Fernet.generate_key()))
@@ -508,6 +540,7 @@ def turn_on(s, claims, **body):
     return status, answer, app
 
 
+# TC-ACC-32
 def test_an_author_turns_it_on_and_off(s):
     user_id, _, _ = add(s, "author")
     claims, here = signed_in(s, user_id)
@@ -525,6 +558,7 @@ def test_an_author_turns_it_on_and_off(s):
     assert notes(s) == ["second_factor_on", "second_factor_off"]
 
 
+# TC-ACC-32
 @pytest.mark.parametrize("role", ["admin", "editor"])
 def test_a_role_that_must_have_one_cannot_turn_it_off(s, role):
     user_id, app, _ = add(s, role, app=True)
@@ -533,6 +567,7 @@ def test_a_role_that_must_have_one_cannot_turn_it_off(s, role):
     assert account(s, user_id)["mfa"]
 
 
+# TC-ACC-32
 @pytest.mark.parametrize("route", [routes.disable, routes.new_recovery_codes, routes.start_setup])
 @pytest.mark.parametrize("password,good_code", [("wrong", True), (PASSWORD, False)])
 def test_changes_need_the_password_and_a_code(s, route, password, good_code):
@@ -546,6 +581,7 @@ def test_changes_need_the_password_and_a_code(s, route, password, good_code):
     assert int(s.redis.data[f"login_fail:{user_id}:203.0.113.7"][0]) == 1
 
 
+# TC-ACC-32
 def test_replacing_the_app_needs_a_code_and_stops_the_old_one(s):
     user_id, old, codes = add(s, "admin", app=True)
     claims, _ = signed_in(s, user_id, old)
@@ -557,6 +593,7 @@ def test_replacing_the_app_needs_a_code_and_stops_the_old_one(s):
     assert code_step(s, challenge(s, user_id), new.code())[0] == 200
 
 
+# TC-ACC-29
 def test_new_recovery_codes_replace_the_old(s):
     user_id, app, old = add(s, "editor", app=True)
     claims, _ = signed_in(s, user_id, app)
@@ -566,6 +603,7 @@ def test_new_recovery_codes_replace_the_old(s):
     assert code_step(s, challenge(s, user_id), answer.recovery_codes[0])[0] == 200
 
 
+# TC-ACC-32
 def test_a_setup_belongs_to_the_session_that_started_it(s):
     mine, _, _ = add(s, "author")
     other, _, _ = add(s, "author")
@@ -583,6 +621,7 @@ def test_a_setup_belongs_to_the_session_that_started_it(s):
 
 # --- resets -------------------------------------------------------------------------------------
 
+# TC-ACC-33
 def test_an_admin_resets_someone_elses(s):
     boss, app, _ = add(s, "admin", app=True)
     lost, phone, codes = add(s, "editor", app=True)
@@ -599,6 +638,7 @@ def test_an_admin_resets_someone_elses(s):
     assert settings_call(s, routes.reset, claims, ResetRequest(user_id="0" * 24))[0] == 404
 
 
+# TC-ACC-33
 def test_nobody_resets_their_own(s):
     user_id, app, _ = add(s, "admin", app=True)
     claims, _ = signed_in(s, user_id, app)
@@ -606,6 +646,7 @@ def test_nobody_resets_their_own(s):
     assert account(s, user_id)["mfa"]
 
 
+# TC-ACC-33
 @pytest.mark.parametrize("role", ["editor", "author", "viewer", "student"])
 def test_only_admins_reset(s, role):
     user_id, app, _ = add(s, role, app=True)
@@ -615,6 +656,7 @@ def test_only_admins_reset(s, role):
     assert account(s, target)["mfa"]
 
 
+# TC-ACC-33
 def test_an_admin_demoted_meanwhile_resets_nobody(s):
     boss, app, _ = add(s, "admin", app=True)
     target, _, _ = add(s, "editor", app=True)
@@ -623,6 +665,7 @@ def test_an_admin_demoted_meanwhile_resets_nobody(s):
     assert settings_call(s, routes.reset, claims, ResetRequest(user_id=str(target)))[0] == 403
 
 
+# TC-ACC-33
 def test_the_command_for_the_last_admin(s, monkeypatch):
     user_id, app, _ = add(s, "admin", app=True)
     _, token = signed_in(s, user_id, app)
@@ -642,6 +685,7 @@ def test_the_command_for_the_last_admin(s, monkeypatch):
 
 # --- nothing secret in logs or e-mails -----------------------------------------------------------
 
+# TC-ACC-34
 def test_logs_and_events_hold_no_secrets_or_codes(s):
     user_id, _, _ = add(s, "admin")
     _, step, _ = password_step(s, user_id)

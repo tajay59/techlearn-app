@@ -8,10 +8,19 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### Next 0.x release
 
+#### Added
+
+- **Two-step sign-in** (ADR-0031). `POST /api/v1/auth/login/code` and `POST /api/v1/auth/login/setup` (`{challenge, code}`) finish a sign-in; `login/setup` also returns `recovery_codes`. For people who are signed in: `GET /api/v1/auth/second-factor` (`enabled`, `required`, `enrolled_at`, `recovery_codes_left`), and `POST` to `/second-factor/setup` (`{password, code?}`, returns a `SecondStep`), `/confirm` (`{challenge, code}`, returns `recovery_codes`), `/recovery-codes` and `/disable` (`{password, code}`). Admins: `POST /api/v1/auth/second-factor/reset` (`{user_id}`), 204. Kong limits the new POST routes to 10 a minute per address.
+- `second_factor` (bool) in the user objects of user-svc: whether the person has an authenticator app.
+- `email.account_notice` kinds `second_factor_on`, `second_factor_off`, `second_factor_reset`, `recovery_code_used`, `recovery_codes_new`, `second_factor_guessing`.
+
 #### Changed
 
 - mqtt-svc subscribes only to the broker and topic pairs in use, not to `#`. `GET /api/v1/mqtt/brokers/topics`, `GET /api/v1/mqtt/brokers/payload-tail` and `GET /api/v1/mqtt/latest` cover only those pairs. A topic an author, editor or admin opens in `/ws/mqtt` is subscribed to within about 10 seconds, so its first value can take that long.
 - The bridge state in `GET /api/v1/mqtt/brokers/bridges/state` can be `idle`: no topic of the broker is in use, so it isn't connected to. A client shows that state rather than treating it as unknown.
+- **`POST /api/v1/auth/login` and `POST /api/v1/auth/invite/accept` may answer with a `SecondStep`** instead of a token: `{second_step: "code" | "setup", challenge, expires_in, secret, otpauth_uri}`, still 200, with no cookie. A client must check for `second_step` and finish at `login/code` or `login/setup`. Admins and editors always get one; others when they have turned two-step sign-in on.
+- `POST /api/v1/auth/refresh` answers 401 for an admin's or editor's session that began without a second step, and ends it.
+- Wrong second-step codes count towards the sign-in lockout per account and address (429).
 
 ### 1.0.0 (planned)
 
