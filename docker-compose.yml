@@ -14,7 +14,7 @@
 #
 # Upstream images (Kong, MongoDB, Redis, Kafka, Mosquitto) are
 # pinned by digest. Development, CI and production then run the same bytes,
-# and pulling them on the shared server never moves a tag such as mongo:7 that
+# and pulling them on the shared server never moves a tag such as redis:7-alpine that
 # other projects there use. Dependabot proposes new digests (major versions
 # are planned work: TRD DEP-8); see docs/deployment.md.
 # ---------------------------------------------------------------------------
@@ -459,7 +459,11 @@ services:
   # MongoDB
   # ---------------------------------------------------------------------------
   mongodb:
-    image: mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
+    # One major version per release, 7.0 -> 8.0 -> 9.0 (TRD DEP-8): MongoDB
+    # can't skip one, and a data volume must be at feature compatibility
+    # version 7.0 before 8.0 starts on it. deploy.sh checks this on the server;
+    # an old development volume: see CHANGELOG.md's Upgrade steps.
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
     container_name: techlearn-mongodb
     expose:
       - "27017"

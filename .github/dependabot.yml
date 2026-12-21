@@ -64,3 +64,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # A MongoDB minor version (8.2, 8.3) is a feature compatibility step of
+      # its own, and 9.0 upgrades from 8.0: stay on 8.0's patches.
+      - dependency-name: "mongo"
+        update-types: ["version-update:semver-minor"]
