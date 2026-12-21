@@ -14,9 +14,23 @@ import pytest
 SERVICE = os.environ.get("TL_IMPL") == "service"
 if SERVICE:
     pytest.importorskip("pytest_asyncio")  # a service without the API test tools skips these
-from techlearn_common.testing import KafkaRecorder, fake_kafka, kafka_events, mint_access_token  # noqa: E402,F401
+from techlearn_common.testing import (  # noqa: E402,F401
+    TEST_SIGNING_KEY,
+    KafkaRecorder,
+    fake_kafka,
+    kafka_events,
+    mint_access_token,
+)
 
-KEY = "testing-helper-secret-not-for-production-0123456789"
+
+def service_keys():
+    """The key pair the service checks with: the one test_auth.py has set if it
+    ran first, or the test key."""
+    from techlearn_common.auth import load_private_key, public_key_text
+
+    key = os.environ.setdefault("TOKEN_SIGNING_KEY", TEST_SIGNING_KEY)
+    os.environ.setdefault("TOKEN_PUBLIC_KEYS", public_key_text(load_private_key(key)))
+    return key
 
 
 def decoder():
@@ -24,15 +38,15 @@ def decoder():
     if SERVICE:
         if not Path("utils/auth.py").is_file():
             pytest.skip("this service doesn't check tokens")
-        os.environ.setdefault("SECRET_KEY", KEY)
-        from config import settings
+        key = service_keys()
         from utils import auth
 
-        return auth.decode_access_token, settings.secret_key
+        return auth.decode_access_token, key
     pytest.importorskip("jwt")
-    from techlearn_common.auth import AccessTokenVerifier
+    from techlearn_common.auth import AccessTokenVerifier, load_private_key, public_key_text
 
-    return AccessTokenVerifier(KEY).decode, KEY
+    public = public_key_text(load_private_key(TEST_SIGNING_KEY))
+    return AccessTokenVerifier(public).decode, TEST_SIGNING_KEY
 
 
 @pytest.mark.parametrize("role", ["admin", "editor", "author", "viewer", "student"])
@@ -60,7 +74,7 @@ def faked(monkeypatch, request):
     if SERVICE:
         if not Path("kafka/producer.py").is_file():
             pytest.skip("this service doesn't publish events")
-        os.environ.setdefault("SECRET_KEY", KEY)
+        service_keys()
         from kafka import producer
 
         return producer.events, producer.publish, request.getfixturevalue("kafka_events")

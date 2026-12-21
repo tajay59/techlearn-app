@@ -12,10 +12,11 @@ from bson import ObjectId
 
 from db.mongodb import get_db
 from kafka.runner import start_consumer
-from websockets.hub import send_to_role, send_to_user
+from websockets.hub import close_sessions, send_to_role, send_to_user
 
 TOPICS = [
     "user.deleted",
+    "session.ended",
     "tutorial.submitted",
     "tutorial.approved",
     "tutorial.published",
@@ -58,6 +59,11 @@ async def _handle_user_deleted(payload: dict):
         {"author_id": payload["user_id"]},
         {"$set": {"status": "archived"}},
     )
+
+
+async def _handle_session_ended(payload: dict):
+    """Close the WebSockets of a session that ended (ADR-0030)."""
+    await close_sessions(payload["user_id"], payload.get("session_id"))
 
 
 async def _notify_roles(roles: list[str], notification: dict) -> None:
@@ -184,6 +190,7 @@ async def _store_notification_for_roles(roles: list[str], payload: dict):
 
 _HANDLERS = {
     "user.deleted": _handle_user_deleted,
+    "session.ended": _handle_session_ended,
     "tutorial.submitted": _handle_submitted,
     "tutorial.approved": _handle_approved,
     "tutorial.published": _handle_published,

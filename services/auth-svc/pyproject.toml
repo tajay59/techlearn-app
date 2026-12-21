@@ -8,11 +8,10 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "pymongo[srv]",
-    "techlearn-common[kafka,mongo]",
+    "techlearn-common[auth,kafka,mongo]",
     "redis[asyncio]",
     "aiokafka",
     "pydantic-settings",
-    "PyJWT",
     "argon2-cffi",
     "bcrypt",          # to check hashes stored before Argon2id
     "python-multipart",

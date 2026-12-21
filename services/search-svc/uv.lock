@@ -442,7 +442,7 @@ mongo = [
 requires-dist = [
     { name = "aiokafka", marker = "extra == 'kafka'" },
     { name = "fastapi" },
-    { name = "pyjwt", marker = "extra == 'auth'" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
 ]
 provides-extras = ["auth", "kafka", "mongo"]

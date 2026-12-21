@@ -15,7 +15,8 @@ import os
 # Throwaway values so each service's config.Settings() validates.
 # Overridden unconditionally so the run is hermetic, whatever the shell has set.
 _SMOKE_ENV = {
-    "SECRET_KEY": "smoke-test-secret-not-for-production",
+    "TOKEN_SIGNING_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # the all-zero test key
+    "TOKEN_PUBLIC_KEYS": "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik",
     "FERNET_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",  # valid shape, test only
     "MONGO_URI": "mongodb://127.0.0.1:1/techlearn-smoke",
     "REDIS_URL": "redis://127.0.0.1:1/0",

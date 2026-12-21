@@ -75,7 +75,7 @@ const shellStyle = computed(() => {
         <div class="flex-1 min-w-0">
           <p class="font-medium text-gray-900 text-sm truncate">{{ label || 'Download' }}</p>
           <p v-if="description" class="text-xs text-gray-500 mt-0.5 truncate">{{ description }}</p>
-          <p v-if="sizeHint" class="text-[11px] text-gray-400 mt-0.5">{{ sizeHint }}</p>
+          <p v-if="sizeHint" class="text-[11px] text-gray-600 mt-0.5">{{ sizeHint }}</p>
         </div>
 
         <!-- Button -->

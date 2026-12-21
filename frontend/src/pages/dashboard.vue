@@ -133,6 +133,7 @@ function formatDate(iso?: string | null) {
         </div>
         <div class="flex items-center gap-3">
           <RouterLink v-if="auth.hasRole('admin')" to="/admin" class="text-sm text-gray-500 hover:text-gray-900 transition-colors">Admin</RouterLink>
+          <RouterLink to="/profile" class="text-sm text-gray-500 hover:text-gray-900 transition-colors">Profile</RouterLink>
           <button
             class="px-4 py-1.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors flex items-center gap-1.5"
             @click="openNew()"

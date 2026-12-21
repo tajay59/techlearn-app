@@ -39,7 +39,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 | Role | Who | In the app |
 |---|---|---|
 | Anonymous | Anyone without an account, most readers | Reads published tutorials, searches, browses the shop. Progress is kept on the device |
-| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus quizzes, polls and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
+| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus polls, saved quiz scores and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
 | Author | Writes tutorials, often an invited instructor | Creates and edits their own tutorials, submits them for review |
 | Editor | Reviews content | Edits any tutorial, approves or sends back, pushes fixes live, manages files and tracks |
 | Admin | Runs the platform | Everything: publishing, people, settings, theme, brokers, shop, analytics |
@@ -105,7 +105,7 @@ flowchart LR
   search --> tut
   shop --> tut
   tut -->|"Edit (authors and up)"| builder
-  tut -->|"quiz: Log in to participate"| login
+  tut -->|"quiz: Sign in to save your score"| login
   login --> register & forgot
   forgot --> reset --> login
   dash --> builder & review & tut
@@ -206,7 +206,7 @@ flowchart TD
 - **Sign-in failures** all show "Invalid email or password": a wrong password, a locked account (10 failures in 15 minutes), a deactivated account, or no network (FLOW-12). Kong's rate limit says "Too many attempts. Wait N seconds, then try again.", from its `Retry-After`.
 - **Password reset** never says whether the address has an account. The page moves on to the code step after 2 seconds whatever happened. The code has 8 digits and is valid for 15 minutes.
 - **Log out** (site header or admin sidebar) signs out on the server and opens `/login`.
-- **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and requests that were waiting for the renewal never finish (FLOW-14).
+- **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and the waiting requests fail (FLOW-14). If the server can't be reached, it stays signed in.
 - Opening `/login` while signed in shows the form again.
 
 **Decided:** Data Schema D-12: when someone signs in on a device that holds reading progress, the app asks "Add the reading progress on this device to your account?". Not built.
@@ -221,9 +221,10 @@ flowchart TD
   tut -->|"not published or no such tutorial"| learn["Page not found (F-3)"]
   tut --> read["Reading: progress bar; place and percentage kept on this device"]
   read --> quiz["Quiz block: the reader picks answers"]
-  quiz -->|"Log in to participate"| login["/login?redirect=/tutorial/:slug"]
+  quiz -->|"Check answers"| result["Score and explanations shown; nothing saved"]
+  quiz -->|"Sign in to save your score"| login["/login?redirect=/tutorial/:slug"]
   login -->|"signed in"| tut2["Back at the tutorial, scrolled to the last block; answers gone (FLOW-18)"]
-  tut2 -->|"Submit answers"| score["Score shown; result saved to the account"]
+  tut2 -->|"Check answers"| score["Score shown; result saved to the account"]
   class learn broken
   classDef broken stroke:#c62828,stroke-width:3px
 ```
@@ -366,7 +367,7 @@ flowchart TD
 | Task | Where | Flow |
 |---|---|---|
 | Invite someone | Admin › Users › Invite | Name, e-mail, role → invitation e-mail with a 7-day link (5.2) |
-| Change a role | Admin › Users | Pick the role → confirm. Takes effect at the person's next token renewal, within 60 minutes |
+| Change a role | Admin › Users | Pick the role → confirm. Signs the person out everywhere; the new role applies when they sign in again, and the old one stops within 15 minutes |
 | Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting archives the person's tutorials (DATA-7; D-2 decided otherwise) |
 | Release a lock | Admin › Overview, or Admin › Tutorials › Locks | Force-release. If the author's builder is still open, it takes the lock back at its next renewal, within 5 minutes, unless someone else took it first (FLOW-20). The author isn't notified (PRD NTF-5) |
 | Publish, unpublish, archive, delete | Admin › Tutorials, Dashboard, Review | 5.5 |
@@ -409,7 +410,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.5 Tutorial `/tutorial/:slug`
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
-- **Actions:** read; quizzes and polls (signed in; otherwise "Log in to participate" → Log in and back); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
+- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (meant for signed-in readers, PRD LRN-5); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
 - **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
 #### 6.6 Log in `/login`
@@ -431,8 +432,9 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **States:** checking; link missing, invalid or expired → "Ask an administrator to send a new one" and a Log in link; password problems inline.
 
 #### 6.10 Profile `/profile`
-- **Who:** signed in. **From:** nothing links here (FLOW-4); F-2 makes it "My learning".
+- **Who:** signed in. **From:** the Dashboard's header; F-2 makes it "My learning" (FLOW-4).
 - **Shows:** the tutorials the person has started, with progress, time spent and quiz results → each tutorial. Read-only: no name, e-mail or password change, although PRD ACC-6 is marked Live (FLOW-17).
+- **Actions:** Sign out everywhere → confirm → signed out on every device → `/login`. Other devices can stay signed in for up to 15 minutes.
 - **States:** loading; a tutorial that was deleted or can't be read is left out.
 
 #### 6.11 Dashboard `/dashboard`
@@ -475,7 +477,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 | **Empty** | Most lists say so ("No tutorials yet", "No results") | |
 | **Error** | A toast on most pages. Some fail silently: Home's sections, the shop's catalogue, Search (shows "No results", except when it is busy) | |
 | **Offline** | Not detected anywhere. Requests fail as errors, or silently. The builder keeps changes in the browser while offline, but Save fails without a message (FLOW-15) | Default C-5: a banner "You're offline; changes are kept on this device" while offline |
-| **Session ended** | Signed out silently; the page stays; waiting requests never finish (FLOW-14) | Default C-6: say "Your session has ended", and offer Log in with a redirect back |
+| **Session ended** | Signed out silently; the page stays; waiting requests fail (FLOW-14) | Default C-6: say "Your session has ended", and offer Log in with a redirect back |
 | **Locked by someone else** | Builder only: the locked screen (6.13). The Dashboard and tutorial pages don't say a tutorial is being edited | |
 | **Wrong role** | Sent to Home without a word (section 8) | F-3: a "You don't have access" page that says which role is needed |
 | **Not found** | Unknown address or missing tutorial: a "Page not found" page with search, Learn and Home (F-3) | As now |
@@ -523,11 +525,11 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-11 | Medium | Open | Buttons for actions the server refuses: Submit for editors and admins (builder, Dashboard), Push live for authors (builder), Edit for authors on others' tutorials | "Submit failed" or "Push to live failed" after a save, or "Could not open builder" | Show actions only to roles that may take them (C-3) |
 | FLOW-12 | Low | Partly fixed | Every sign-in failure says "Invalid email or password". Kong's rate limit now says how long to wait, on every page | A locked or deactivated person, or someone offline, retries in vain and may lock the account | Say when the account is locked (and for how long), deactivated, or the network is down |
 | FLOW-13 | Low | Open | Password rules differ: Register and Reset ask for 8 characters, an uppercase letter and a symbol, in the browser only; the invitation page asks for 8 to 72 bytes; the server checks 8 to 72 everywhere | People meet different rules on different pages; the stricter ones aren't enforced | One rule, checked by the server and shown the same way on every page |
-| FLOW-14 | Medium | Open | When the session can't be renewed, the app signs out silently, and requests queued during the renewal never finish | Spinners that never stop; work in progress fails without explanation | Reject the queued requests, say the session ended, offer Log in with a redirect (C-6) |
+| FLOW-14 | Medium | Partly fixed | When the session can't be renewed, the app signs out silently. Requests queued during the renewal now fail instead of never finishing | Work in progress fails without explanation | Say the session ended, offer Log in with a redirect (C-6) |
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |
 | FLOW-16 | Low | Fixed on `main` (2026-12-20); closes when deployed | Links whose target ignored them: Home's track cards (`/search?track=…`) and hardware cards (`/shop?sku=…`) | The reader lands on an unfiltered page | Read `track` in Search, or link differently |
 | FLOW-17 | Low | Open | Profile is read-only, although PRD ACC-6 ("edit my profile") is marked Live | People can't change their name; a password changes only through "Forgot password" | Add account settings to the profile, or correct the PRD |
-| FLOW-18 | Low | Open | A reader can pick quiz answers before signing in; signing in reloads the page and the answers are gone | A small annoyance at the moment the app asks for an account | Keep the answers on the device across the sign-in, or ask before answering |
+| FLOW-18 | Low | Open | A reader who picks quiz answers and then signs in to save the score finds the answers gone, because signing in reloads the page | A small annoyance, and smaller since 2026-12-21: the quiz can be answered without an account | Keep the answers on the device across the sign-in |
 | FLOW-19 | Low | Open | The last sign-up step's "Go to dashboard" leads to Home, and learners have no dashboard | Misleading label | "Start learning", to Learn or the tutorial the person came from |
 | FLOW-20 | Medium | Open | A force-released lock is taken back silently: when the author's builder renews the lock and finds it gone, it acquires it again | Releasing a lock left by an open, forgotten tab lasts at most 5 minutes; the editor who needed it is locked out again unless they open the tutorial first | When a renewal finds the lock gone, stop and show the lock-lost banner instead of re-acquiring; notify the author (PRD NTF-5) |
 
@@ -565,7 +567,7 @@ Made by the product owner on 2026-12-16 while this document was written.
 |---|---|
 | Site map from `frontend/src/pages/`: public, signed-in and admin pages | Sections 2 and 3 |
 | Register → OTP e-mail → verify → signed in | 5.1 |
-| Anonymous reader → search → tutorial → quiz → prompt to log in | 5.3 |
+| Anonymous reader → search → tutorial → quiz → result, with an offer to sign in and save it | 5.3 |
 | Author → new tutorial → builder (lock acquired) → save → submit for review | 5.4 |
 | Editor → review → request changes or approve → admin publishes → author notified | 5.5 |
 | Admin → add MQTT broker → author places an MQTT block → reader sees live values | 5.6 |

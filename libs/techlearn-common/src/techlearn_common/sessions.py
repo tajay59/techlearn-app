@@ -1,0 +1,31 @@
+"""Ending a person's sign-in sessions (ADR-0030).
+
+auth-svc owns the `sessions` collection: it creates a record at each sign-in
+and changes it at each refresh. Two services end sessions: auth-svc (sign-out,
+"Sign out everywhere", a password reset) and user-svc (a role change, a
+deactivation, a deletion). Both do it here, so an ended session looks the same
+whoever ended it, and its WebSockets are always closed.
+"""
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
+
+SESSION_ENDED = "session.ended"
+
+Publish = Callable[[str, dict], Awaitable[None]]
+
+
+async def end_sessions(db, publish: Publish, user_id: str, reason: str,
+                       session_id: str | None = None) -> int:
+    """End one session of a person, or all of them, and return how many ended.
+
+    The refresh token of an ended session stops working at once. Its access
+    token runs out within 15 minutes. The event makes tutorial-svc close the
+    WebSockets that the session opened.
+    """
+    query: dict = {"user_id": user_id, "ended_at": None}
+    if session_id is not None:
+        query["_id"] = session_id
+    result = await db.sessions.update_many(
+        query, {"$set": {"ended_at": datetime.now(timezone.utc), "end_reason": reason}})
+    await publish(SESSION_ENDED, {"user_id": user_id, "session_id": session_id, "reason": reason})
+    return result.modified_count

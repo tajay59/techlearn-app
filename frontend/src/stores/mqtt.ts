@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
+import { CLOSE_SESSION_ENDED } from '@/utils/socketCodes'
 
 interface MqttMessage {
   broker_id: string
@@ -121,6 +122,10 @@ export const useMqttStore = defineStore('mqtt', () => {
         status.value.set(key, 'error')
         return
       }
+
+      // The session ended (signed out elsewhere, a new role): the refresh
+      // finds out, and the reconnect below goes on as an anonymous reader.
+      if (event.code === CLOSE_SESSION_ENDED) void useAuthStore().refresh().catch(() => {})
 
       // Intentional close (unsubscribe) — do not reconnect
       if (closingKeys.value.has(key)) {

@@ -82,7 +82,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
       class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-10"
     >
       <AppIcon icon="table_view" class="text-4xl text-gray-300" />
-      <span class="text-xs text-gray-400">No columns configured</span>
+      <span class="text-xs text-gray-600">No columns configured</span>
     </div>
 
     <template v-else>
@@ -144,7 +144,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
                 {{ row.label }}
                 <span
                   v-if="showUnits && row.unit"
-                  class="text-[11px] text-gray-400 ml-1"
+                  class="text-[11px] text-gray-600 ml-1"
                 >{{ row.unit }}</span>
               </td>
 
@@ -177,7 +177,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
             <tr v-if="rows.length === 0">
               <td
                 :colspan="columns.length + 1"
-                class="text-center text-xs text-gray-400 italic py-8"
+                class="text-center text-xs text-gray-600 italic py-8"
               >No data</td>
             </tr>
           </tbody>

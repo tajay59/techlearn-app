@@ -16,6 +16,7 @@ ENSURE_TOPICS: dict[str, dict[str, str]] = {
     "user.updated": {},
     "user.deleted": {},
     "user.invited": {},
+    "session.ended": {},
     # E-mail events carry addresses and invitation links: one day is enough for
     # notif-svc to catch up after an outage (TAD RISK-11).
     "email.user_created": {"retention.ms": str(24 * 60 * 60 * 1000)},

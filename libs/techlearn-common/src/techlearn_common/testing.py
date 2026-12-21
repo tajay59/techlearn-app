@@ -41,25 +41,35 @@ import pytest_asyncio
 MONGO_ENV = "TEST_MONGO_URI"
 REDIS_ENV = "TEST_REDIS_URL"
 
+# The private half of the TOKEN_PUBLIC_KEYS in the conftests: an all-zero key,
+# so nobody mistakes it for a secret.
+TEST_SIGNING_KEY = "A" * 43
+
 
 # ---------------------------------------------------------------- tokens
 
 def mint_access_token(key: str, role: str, sub: str | None = None, *,
-                      minutes: int = 15, algorithm: str = "HS256", **claims) -> str:
+                      minutes: int = 15, **claims) -> str:
     """An access token like the one auth-svc issues at sign-in
-    (`utils/jwt.py` create_access_token): sub, role, iss, type and exp.
+    (`utils/jwt.py` create_access_token): sub, role, sid, iss, type and exp,
+    signed with the private key `key` (ADR-0029).
     Extra claims override these, for tests of refused tokens."""
     import jwt
 
+    from techlearn_common.auth import ALGORITHM, key_id, load_private_key
+
+    private = load_private_key(key)
     payload = {
         "sub": sub or new_user_id(),
         "role": role,
+        "sid": secrets.token_hex(16),
         "iss": "techlearn-jwt",
         "type": "access",
         "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
         **claims,
     }
-    return jwt.encode(payload, key, algorithm=algorithm)
+    return jwt.encode(payload, private, algorithm=ALGORITHM,
+                      headers={"kid": key_id(private.public_key())})
 
 
 def new_user_id() -> str:
@@ -81,13 +91,11 @@ class TestUser:
 
 
 class Tokens:
-    """Mints tokens with the service's own key, read when called (the
-    conftests set different test keys)."""
+    """Mints tokens with the test key pair, read when called. Services other
+    than auth-svc have only the public key, so it can't come from settings."""
 
     def key(self) -> str:
-        from config import settings   # the service's settings, from its folder
-
-        return settings.secret_key
+        return os.environ.get("TOKEN_SIGNING_KEY") or TEST_SIGNING_KEY
 
     def user(self, role: str, sub: str | None = None, **claims) -> TestUser:
         sub = sub or new_user_id()

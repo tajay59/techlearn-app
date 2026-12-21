@@ -4,8 +4,9 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 
 | Module | Extra | What it holds |
 |---|---|---|
-| `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check and the `get_current_user` dependency; `require_admin` |
+| `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check with auth-svc's public keys (EdDSA only, [ADR-0029](../../docs/adr/0029-ed25519-token-signing.md)) and the `get_current_user` dependency; `require_admin`; reading the Ed25519 keys and computing their IDs |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
+| `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
 | `techlearn_common.testing` | none: the service's dev group has what it needs | Pytest fixtures for the services' API tests (Test Strategy 4.1): `api`, `db`, `kafka_events`, `tokens`. Loaded by a service's `tests/conftest.py`; never imported by a service |
 
@@ -26,7 +27,7 @@ The service configures each part in a short module of its own, and the rest of i
 from techlearn_common.auth import AccessTokenVerifier, require_admin
 from config import settings
 
-verifier = AccessTokenVerifier(settings.secret_key)
+verifier = AccessTokenVerifier(settings.token_public_keys)
 decode_access_token = verifier.decode
 get_current_user = verifier.current_user
 ```

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted. Its signing is replaced by [ADR-0029](0029-ed25519-token-signing.md), and its refresh tokens, blocklist and 60 minutes by [ADR-0030](0030-session-records-and-short-access-tokens.md), once accepted |
 | **Implementation** | Built |
 | **Date** | Decided during the build, before 2026-12-15; recorded 2026-12-15 |
 | **Deciders** | tajay59 |

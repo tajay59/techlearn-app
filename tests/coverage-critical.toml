@@ -13,8 +13,8 @@
 # from its folder (TL_IMPL=service). Every other file is reported, not enforced.
 
 [auth-svc]
-floor = 56
-files = ["utils/jwt.py", "routers/auth.py"]
+floor = 90
+files = ["utils/jwt.py", "routers/auth.py", "utils/sessions.py"]
 
 [user-svc]
 floor = 90

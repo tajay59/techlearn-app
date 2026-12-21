@@ -27,6 +27,7 @@ const saved = [api.defaults.adapter, axios.defaults.adapter]
 beforeEach(() => {
   setActivePinia(createPinia())
   requests = []
+  localStorage.clear() // the store's note that there is no session
   api.defaults.adapter = server
   axios.defaults.adapter = server // the auth store calls axios itself
 })
@@ -79,13 +80,10 @@ describe('the api client', () => {
     await expect(api.get('/tutorials/1')).rejects.toMatchObject({ response: { status: 401 } })
     await vi.waitFor(() => expect(auth.accessToken).toBeNull())
     expect(count(REFRESH)).toBe(1)
-    expect(count(LOGOUT)).toBe(1)
+    expect(count(LOGOUT)).toBe(0) // the server has ended the session itself
   })
 
-  // Known bug: requests that wait for a refresh are never answered when it is
-  // refused. Once fixed, this fails: change it.fails to it. A module of its own,
-  // because the requests stay in the client's queue.
-  it.fails('refuses the waiting requests too when the refresh is refused', async () => {
+  it('refuses the waiting requests too when the refresh is refused', async () => {
     vi.resetModules()
     const { default: fresh } = await import('./useApi')
     fresh.defaults.adapter = server
@@ -93,6 +91,7 @@ describe('the api client', () => {
     const all = Promise.allSettled([fresh.get('/a'), fresh.get('/b')])
     const late = new Promise((resolve) => { setTimeout(resolve, 200, 'still waiting') })
     expect(await Promise.race([all, late])).not.toBe('still waiting')
+    expect(count(REFRESH)).toBe(1)
   })
 
   it.each([403, 404, 500])('passes a %i on without a refresh', async (status) => {
