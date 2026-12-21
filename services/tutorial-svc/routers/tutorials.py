@@ -218,7 +218,10 @@ async def list_published(
         {"$project": _LIST_PROJECTION},
         {"$facet": {
             "items": [
-                {"$sort": {"published_at": -1}},
+                # _id settles ties: tutorials published in the same instant (a
+                # bulk import) otherwise change order between pages, and the
+                # pages repeat some and never show others.
+                {"$sort": {"published_at": -1, "_id": -1}},
                 {"$skip": skip},
                 {"$limit": per_page},
             ],

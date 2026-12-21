@@ -58,9 +58,9 @@ Cases for PRD section 6.1 (READ-1 to READ-6). The format, the seed and the meani
 
 1. Open `/learn`.
 2. Choose a track in the track filter.
-3. Choose "all" again.
+3. Choose "All" again.
 
-**Expected:** Step 2 lists only that track's published tutorials and says how many ("n tutorials in *track*"). Each card shows its difficulty where the tutorial has one. Step 3 lists every published tutorial again.
+**Expected:** Step 2 lists only that track's published tutorials, under the track's name, and says how many; the count beside "All" stays the whole library's. Reloading the page, or opening a tutorial and going back, keeps the track. Each card shows its difficulty where the tutorial has one. Step 3 lists every published tutorial again.
 
 ### TC-READ-07 Learn pages through long lists
 

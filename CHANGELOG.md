@@ -9,6 +9,16 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
+- The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+
+### Fixed
+
+- Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
+- The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
+
 ## [0.6.0] - 2026-12-21
 
 Images `0.6.0` · [app#67] · API and events: contract 0.4.0 (unchanged)
