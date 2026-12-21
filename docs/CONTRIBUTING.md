@@ -71,6 +71,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 |---|---|---|
 | `frontend/` | The Vue 3 web app | `src/pages/` (one file per route), `src/components/{builder,viewer,admin,shared}/`, `src/stores/` (Pinia), `src/composables/`, `src/types/`, `src/utils/`, `src/schemas/`, `src/styles/`. `npm` with `package-lock.json` |
 | `services/<name>-svc/` | One FastAPI service each (nine) | `main.py`, `config.py`, `db/`, `kafka/`, `routers/`, `models/`, `utils/`, `pyproject.toml` with `uv.lock`, `Dockerfile`. Each folder is its own Docker build context. Tests go in `tests/` (Test Strategy 4.1) |
+| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check today. Services use it as a path dependency; each image gets the folder as the build context `common`. Its tests run in CI, and every service runs the token tests through its own `utils/auth.py` |
 | `kong/kong.yml` | The API gateway: routes, methods, rate limits | DB-less; every API path prefix needs a route here (section 5.3) |
 | `nginx/` | The front door: the SPA, `/api`, `/media`, the WebSockets | |
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
@@ -222,7 +223,7 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - Every route is under `/api/v1/<prefix>` and is registered with `include_router` in `main.py`. **A new prefix also needs a route in `kong/kong.yml`, with all its HTTP methods in that route's `methods` list**; otherwise Kong answers 404 while the service itself works.
 - **Typed request and response models.** Request bodies are Pydantic v2 models, with limits on the fields (lengths, ranges, patterns) instead of checks in the handler. Every new or changed route declares its response with `response_model` or a return type, so that its OpenAPI entry is generated from the code ([API README](api/README.md) A-1). When it does, its response entry in `docs/api/supplements/` is deleted (API-5).
-- **Roles.** Each route gets the caller from `get_current_user` (`(user_id, role)`) and checks the role itself, as the routers do today; the shared package will offer a helper (roadmap P1-4). The frontend's route guards are only for convenience: the service always checks.
+- **Roles.** Each route gets the caller from `get_current_user` (`(user_id, role)`) and checks the role itself. An admin-only route calls `require_admin(role)`, which `utils/auth.py` takes from the shared package. The frontend's route guards are only for convenience: the service always checks.
 - **Errors.** Use the status codes of [API README](api/README.md) section 5.1. Until contract 1.0.0, errors are `HTTPException` with a readable `detail`. From 1.0.0 they are problem details (`application/problem+json`) with a stable `type`, made by the shared helper (A-2, A-5; roadmap P1-23). A response never contains an exception's text or a stack trace.
 - **Identifiers, times and lists.** IDs are ObjectIds, sent as 24 hex digits; a malformed ID is a `404`. Times are timezone-aware UTC (`datetime.now(timezone.utc)`) and are sent as RFC 3339 with the offset. New lists use `page` and `per_page` and answer `{data, meta}` (A-6). Every list has a maximum page size.
 - **Changes to the contract** follow the change policy ([API README](api/README.md) section 10): additions are fine; removals and renames need a deprecation, or `/api/v2`, once 1.0.0 is out. Every change goes in [docs/api/CHANGELOG.md](api/CHANGELOG.md).
@@ -259,7 +260,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 ### 5.8 Code copied into every service
 
-`utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` are copied into each service until the shared package exists (roadmap P1-4). **A fix to one copy goes into every copy in the same pull request.** The shared tests in `tests/service_auth/` and `tests/service_common/` run from every service's folder, so a missed copy fails (Test Strategy 4.1).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check is there: a service's `utils/auth.py` only configures it with the service's key, and every service runs the package's token tests through that file in CI. A change to the package reaches every service, so run every service's tests; a new dependency goes into every service's lock (`uv lock` in each folder).
+
+`db/mongodb.py` and `kafka/producer.py` are still copied into each service. **A fix to one copy goes into every copy in the same pull request.**
 
 ### 5.9 Logging
 

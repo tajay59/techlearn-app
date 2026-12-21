@@ -61,6 +61,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Ten wrong passwords lock an account for 15 minutes only from the address they came from; the owner can still sign in from anywhere else. Failures from many addresses don't lock it; at 100 in a day the owner is e-mailed.
 - Readers who aren't signed in, and students, get live MQTT values only for the broker and topic pairs that published tutorials use; other topics are refused, and the block stops retrying. Authors, editors and admins still see any topic, in the builder and in review: the page asks for a single-use ticket first.
 - `GET /api/v1/mqtt/latest` is for authors, editors and admins. The site doesn't use it.
+- The services check access tokens with one shared package, `libs/techlearn-common` (ADR-0028), instead of six copies of `utils/auth.py`; what they accept and refuse is unchanged. Each service image is built with the folder as a second build context, `common`, which `docker compose build` and the release workflow pass; to build one image by hand, add `--build-context common=./libs/techlearn-common`.
 
 ### Fixed
 

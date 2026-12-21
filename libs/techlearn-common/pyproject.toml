@@ -1,0 +1,18 @@
+# Code shared by TechLearn's Python services (ADR-0028). Each service lists it
+# as a path dependency; its own uv.lock pins everything this package needs.
+# Change this list, then run `uv lock` here and in every service folder.
+[project]
+name = "techlearn-common"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "fastapi",
+    "PyJWT",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx2"]
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"

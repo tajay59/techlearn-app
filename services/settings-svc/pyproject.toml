@@ -11,7 +11,7 @@ dependencies = [
     "redis[asyncio]",
     "aiokafka",
     "pydantic-settings",
-    "PyJWT",
+    "techlearn-common",
     "python-multipart",
     "structlog",
     "sentry-sdk[fastapi]>=3.1.0",
@@ -23,3 +23,8 @@ dev = ["pytest"]
 [tool.uv]
 # An application, not a library: install the dependencies only.
 package = false
+
+[tool.uv.sources]
+# Shared code (ADR-0028). The images install it from a copy of the
+# repository layout under /build (see the Dockerfile).
+techlearn-common = { path = "../../libs/techlearn-common", editable = true }

@@ -33,6 +33,8 @@ uv sync --frozen                                                # installs uv.lo
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
+cd libs/techlearn-common && uv run pytest -q                    # the shared package (ADR-0028)
+
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
@@ -75,12 +77,12 @@ browser ─► nginx :80 ─┬─ /            SPA (history-mode fallback to in
 | notif-svc | 8008 | Kafka consumer that sends SMTP e-mail (fastapi-mail) and logs each send to `email_logs` |
 | shop-svc | 8010 | hardware product catalogue |
 
-Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Redis and Kafka, `SecurityHeadersMiddleware`, `GET /api/v1/health`), `config.py` (pydantic-settings), `db/`, `kafka/`, `routers/`, `models/`, `utils/auth.py`. Each one is its own Docker build context with its own `pyproject.toml` and `uv.lock` (ADR-0022): change dependencies with `uv add` / `uv lock` in that folder, never by hand, and commit the lock file. Images install with `uv sync --frozen` and run as the non-root user `app` (uid 10001); asset images start as root only to fix volume ownership, then drop to it. Each container gets only the variables `docker-compose.yml` lists for it, not the whole `.env`. **There is no shared Python package**: `utils/auth.py`, `db/mongodb.py` and the Kafka producer are copied into each service, so a fix to one usually belongs in all of them.
+Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Redis and Kafka, `SecurityHeadersMiddleware`, `GET /api/v1/health`), `config.py` (pydantic-settings), `db/`, `kafka/`, `routers/`, `models/`, `utils/auth.py`. Each one is its own Docker build context, plus `libs/techlearn-common` as the second context `common`, with its own `pyproject.toml` and `uv.lock` (ADR-0022): change dependencies with `uv add` / `uv lock` in that folder, never by hand, and commit the lock file. Images install with `uv sync --frozen` and run as the non-root user `app` (uid 10001); asset images start as root only to fix volume ownership, then drop to it. Each container gets only the variables `docker-compose.yml` lists for it, not the whole `.env`. **The shared package** `libs/techlearn-common` (ADR-0028, roadmap P1-4) holds the token check; services list it as an editable path dependency and their `utils/auth.py` configures it. `db/mongodb.py` and the Kafka producer are still copied into each service, so a fix to one of those usually belongs in all of them. To build one image by hand: `docker build --build-context common=./libs/techlearn-common services/<name>`.
 
 ### Auth
 
 - auth-svc issues HS256 JWTs signed with `SECRET_KEY`. The access token is returned in the response body. The refresh token goes in an httponly, `SameSite=strict` cookie; it is rotated on use, and the old one is blocklisted in Redis.
-- Each service decodes the Bearer token itself (`utils/auth.py` → `get_current_user` returns `(user_id, role)`), and accepts only tokens with `type: "access"`. Role checks are written inline in routers; there is no shared `require_role`. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
+- Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.
 - Roles: `admin`, `author`, `editor`, `viewer`, `student` (`frontend/src/types/user.ts`).
 - Frontend: the access token lives only in memory (Pinia `stores/auth.ts`). `composables/useApi.ts` is the axios instance (base `/api/v1`); on a 401 it refreshes once and retries. The router guard calls `auth.init()` (a silent refresh) on the first navigation.

@@ -10,7 +10,7 @@ dependencies = [
     "pymongo[srv]",
     "aiokafka",
     "pydantic-settings",
-    "PyJWT",
+    "techlearn-common",
     "argon2-cffi",
     "bcrypt",          # to check hashes stored before Argon2id
     "python-multipart",
@@ -25,3 +25,8 @@ dev = ["pytest"]
 [tool.uv]
 # An application, not a library: install the dependencies only.
 package = false
+
+[tool.uv.sources]
+# Shared code (ADR-0028). The images install it from a copy of the
+# repository layout under /build (see the Dockerfile).
+techlearn-common = { path = "../../libs/techlearn-common", editable = true }

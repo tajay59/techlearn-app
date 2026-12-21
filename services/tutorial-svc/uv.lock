@@ -368,6 +368,27 @@ wheels = [
 ]
 
 [[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "pyjwt" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx2" },
+    { name = "pytest" },
+]
+
+[[package]]
 name = "techlearn-tutorial-svc"
 version = "0.0.0"
 source = { virtual = "." }
@@ -375,13 +396,13 @@ dependencies = [
     { name = "aiokafka" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo" },
     { name = "python-multipart" },
     { name = "python-slugify" },
     { name = "redis" },
     { name = "sentry-sdk" },
     { name = "structlog" },
+    { name = "techlearn-common" },
     { name = "uvicorn" },
     { name = "wsproto" },
 ]
@@ -396,13 +417,13 @@ requires-dist = [
     { name = "aiokafka" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "pymongo" },
     { name = "python-multipart" },
     { name = "python-slugify" },
     { name = "redis" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
     { name = "structlog" },
+    { name = "techlearn-common", editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
     { name = "wsproto" },
 ]
