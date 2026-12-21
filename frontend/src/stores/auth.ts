@@ -100,7 +100,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** The access token, renewed first if it is about to expire. For requests
    *  that don't go through `api`, which can't be repeated after a 401. */
   async function freshToken(): Promise<string | null> {
-    if (accessToken.value && Date.now() > expiresAt - RENEW_BEFORE_MS) {
+    if (accessToken.value && expiresAt && Date.now() > expiresAt - RENEW_BEFORE_MS) {
       try { await refresh() } catch { /* the request itself will tell */ }
     }
     return accessToken.value
