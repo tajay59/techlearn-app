@@ -6,7 +6,7 @@
 |---|---|
 | **Port** | 8006, inside the Docker network only |
 | **Routes** | `/api/v1/search` |
-| **Owns** | No collection of its own. Writes `search_text` in [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials); reads [`versions`](../../docs/DATA_SCHEMA.md#55-versions) |
+| **Owns** | No collection of its own. Writes `search_text` in [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials); reads [`versions`](../../docs/DATA_SCHEMA.md#55-versions) and `series.listing` ([5.20](../../docs/DATA_SCHEMA.md#520-series-and-series_versions)) |
 | **Redis** | None |
 | **Kafka** | Consumes `tutorial.saved` and `tutorial.published` |
 | **Documents** | TAD · [OpenAPI](../../docs/api/search-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
@@ -14,7 +14,7 @@
 ## Worth knowing
 
 - The text comes from the block props listed in `TEXT_BEARING_PROPS` (`kafka/extract.py`). **A new block type that holds text must be added there**, or its text can't be found (PRD READ-4; roadmap P2-17).
-- Search uses MongoDB's text index on `tutorials`, created by user-svc.
+- Search uses MongoDB's text index on `tutorials`, created by user-svc. Published series come from the `series_text` index on `series`, created by tutorial-svc: up to six, on the first page only, none when a tag is chosen.
 
 ## Run and test
 

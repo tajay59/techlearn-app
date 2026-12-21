@@ -64,7 +64,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 
 ## 3. Site map
 
-The pages come from `frontend/src/pages/` (file-based routes): 24 pages.
+The pages come from `frontend/src/pages/` (file-based routes): 24 pages, and 26 with branch `feat/series`, which adds the series page and the series editor (5.10).
 
 ```mermaid
 flowchart LR
@@ -74,6 +74,7 @@ flowchart LR
     search["/search Search"]
     shop["/shop Shop"]
     tut["/tutorial/:slug Tutorial"]
+    ser["/series/:slug Series"]
   end
   subgraph ACC["Account: full-screen, no header"]
     login["/login"]
@@ -87,6 +88,7 @@ flowchart LR
     dash["/dashboard Dashboard"]
     builder["/builder/:id Builder"]
     review["/review/:id Review"]
+    sered["/series/edit/:id Series editor"]
   end
   subgraph ADM["Admin: sidebar layout"]
     aover["/admin Overview"]
@@ -104,6 +106,11 @@ flowchart LR
   learn --> tut
   search --> tut
   shop --> tut
+  home & search --> ser
+  ser --> tut
+  tut -->|"series bar"| ser
+  dash --> sered
+  sered -->|"preview"| ser
   tut -->|"Edit (authors and up)"| builder
   tut -->|"quiz: Sign in to save your score"| login
   login --> register & forgot
@@ -379,6 +386,27 @@ flowchart TD
 | Usage | Admin › Analytics | Readers, completions and time per tutorial (signed-in learners only) |
 | History | Admin › Audit log | Workflow notifications, read as a history (DATA-11) |
 
+### 5.10 Series (branch `feat/series`)
+
+```mermaid
+flowchart TD
+  dash["/dashboard: Series, New series"] --> new["/series/edit/new: title, address, summary, what readers build, difficulty, track, cover, parts"]
+  new -->|"Save"| ed["/series/edit/:id"]
+  ed -->|"Save: refused if someone saved first"| ed
+  ed -->|"Submit for review (the series' author)"| rev["in review"]
+  rev -->|"Request changes (editors, admins)"| ed
+  rev -->|"Approve (editors, admins)"| appr["approved"]
+  appr -->|"Publish (admins)"| pub["published: /series/:slug"]
+  pub -->|"Push changes live (editors, admins)"| pub
+  pub --> part["/tutorial/:slug of a part, with the series bar"]
+```
+
+- **Parts.** The editor lists the author's own tutorials (editors and admins see all) to add, with Move up, Move down and Remove. A tutorial already in another series can't be added. An author can't add another author's tutorial; an editor or admin can.
+- **Publishing the series doesn't publish its tutorials.** A part that isn't published shows as "Coming soon", without a link; a part that is archived or deleted is left out.
+- **Readers** reach a series from Home's series section, the Series results in Search, and the series bar on each published part. The bar at the top says "Part n of m", links to the series, and notes an earlier part not finished yet; the bar at the bottom links to the previous and next parts, and from the last part back to the series.
+- **Preview.** The editor shows the latest saved version, the one under review, or what readers see, in the public page's layout.
+- No notification is sent when a series is submitted, approved or published.
+
 ## 6. Screens
 
 For each screen: who can open it, how people get there, what they can do and where that leads, and its states. States not listed behave as section 7 describes.
@@ -387,7 +415,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone. **Header:** site header.
 - **From:** the logo and Home links; after signing in without a redirect; after signing up.
 - **Actions:** banner → its link; search → Search; tutorial card → the tutorial; track card → `/search?track=…`, which shows that track's tutorials; hardware card → `/shop?sku=…`, which marks that part; Resume → the last tutorial read (or Search); Write a tutorial (authors and up) → `/builder/new` (FLOW-3).
-- **Sections:** banners; the hero, with the library's counts beside it; the four newest tutorials ("all" → Learn); the tracks that have tutorials; parts; up to four beginner tutorials from the tracks; an invitation to write. The full, filterable library is the Learn page.
+- **Sections:** banners; the hero, with the library's counts beside it; up to four published series ("Build a project, part by part"; branch `feat/series`); the four newest tutorials ("all" → Learn); the tracks that have tutorials; parts; up to four beginner tutorials from the tracks; an invitation to write. The full, filterable library is the Learn page.
 - **States:** loading placeholders; "no tutorials" with a Start a tutorial link for authors; a failed tutorial list says so and offers to try again; another failed section stays empty without a message.
 
 #### 6.2 Learn `/learn`
@@ -400,7 +428,8 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone. **Header:** its own bar, back to Home.
 - **From:** header search box and link, `Ctrl`/`⌘`+`K`, Home.
 - **Actions:** words, category, difficulty, tags (kept in the address, so a search can be shared) → results → the tutorial; paging; clear filters.
-- **States:** before any filter, a prompt; loading; "No results" (also when the search failed).
+- **Series** (branch `feat/series`): on the first page, up to six matching series above the tutorials → the series page. None when a tag is chosen.
+- **States:** before any filter, a prompt; loading; "No results" (also when the search failed) when neither tutorials nor series match.
 
 #### 6.4 Shop `/shop`
 - **Who:** everyone. **Header:** site header.
@@ -410,6 +439,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.5 Tutorial `/tutorial/:slug`
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
+- **Series bar** (branch `feat/series`): when the tutorial is a part of a published series, a bar at the top ("Part n of m", the series link, a note when an earlier part isn't finished) and previous and next links at the end (5.10).
 - **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (meant for signed-in readers, PRD LRN-5); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
 - **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
@@ -441,6 +471,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** authors, editors, admins. **From:** site header; after accepting an invitation; the builder's exits.
 - **Shows:** the tutorials the person may work on, with status.
 - **Actions:** New tutorial (dialog) → Builder; Edit → Builder; Submit (drafts; shown to editors and admins too, FLOW-11); Review → Review page; Approve, Request changes (editors, admins); Publish, Unpublish (admins); View → the tutorial; Delete (admins, any status: DATA-8).
+- **Series** (branch `feat/series`): a Series section above the tutorials, with New series and, per series, Edit (or Review, for editors and admins when it is in review) and View when published → the series editor or page.
 - **States:** loading; "No tutorials yet"; action results and errors as toasts.
 
 #### 6.12 Review `/review/:id`
@@ -468,6 +499,19 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Asset library** (editors, admins): files with filters, details panel with "used in", bulk delete (API-26), trash, video processing state.
 - **Products, Users, Audit log, MQTT brokers, Theme, Settings, Analytics** (admins): section 5.9.
 - **States:** failures shown as toasts on most pages; Analytics shows its empty state on failure.
+
+#### 6.15 Series `/series/:slug` (branch `feat/series`)
+- **Who:** everyone; only published series. **Header:** site header.
+- **From:** Home, Search, the series bar on a tutorial, the editor's View.
+- **Shows:** title, summary, track, difficulty, number of parts and total reading time; what readers will build; the parts in order, each marked Done (read to the end on this device, or completed on the account), or Coming soon.
+- **Actions:** Start or Continue → the first published part not finished; a part → the tutorial; the track → `/search?track=…`.
+- **States:** loading; not found → "Page not found"; other errors → a message with Try again.
+
+#### 6.16 Series editor `/series/edit/:id` and `/series/edit/new` (branch `feat/series`)
+- **Who:** authors (their own series), editors, admins. **From:** Dashboard.
+- **Shows:** the latest version's fields and parts, the status and what happens next.
+- **Actions:** Save (the address is set when the series is created and never changes); Add, Move up, Move down, Remove parts; Preview (the latest saved version, the one under review, what readers see); View the series page once published; Submit, Request changes, Approve, Publish, Unpublish, Push changes live, Archive, by role and status (5.10). Leaving with unsaved changes asks first.
+- **States:** loading; not allowed or not found → a message; "Someone saved this series meanwhile" when a save is refused; field errors from the service shown in the page.
 
 ## 7. States every screen shares
 
@@ -498,6 +542,7 @@ Each page states who may open it in a `<route lang="json">` block at its top, re
 | `/dashboard` | true | author, editor, admin |
 | `/builder/:id`, `/builder/new` | true | author, editor, admin |
 | `/review/:id` | true | editor, admin |
+| `/series/edit/:id`, `/series/edit/new` (branch `feat/series`) | true | author, editor, admin |
 | `/admin/tutorials`, `/admin/assets` | true | editor, admin |
 | `/admin`, `/admin/analytics`, `/admin/audit`, `/admin/mqtt`, `/admin/products`, `/admin/settings`, `/admin/theme`, `/admin/users` | true | admin |
 | `/shop` | false | |

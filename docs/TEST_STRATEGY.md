@@ -203,6 +203,7 @@ The Playwright suite covers every live or partial PRD journey (TRD TST-1). The j
 | J-15 | Administration: people and roles, invitations, self sign-up on and off, theme, site name and banners, tracks, the workflow record, usage figures | ADM-1 to 4, 6; ACC-2, 8; PUB-7 | Admin | | 3 |
 | J-16 | The shop: browse and filter, from a part to its tutorials; products and stock | SHOP-1, 2, 4 | Anonymous, admin | Yes | 3 |
 | J-17 | Profile editing | ACC-6 | Student | | 3 |
+| J-18 | Series: create one with a draft and a published tutorial, order them, submit, approve, publish; readers see the parts that aren't published as coming soon, the series bar and previous/next on each tutorial, and the series on the home page and in search | SER-1 to SER-10 | Author, editor, admin, anonymous | Yes | 2 |
 | Later | Notifications bell (APD F-1), admin sign-in with a second factor (SEC-9), series (PRD 6.5), shared poll results, page previews for search engines (READ-6) | | | | When each is built |
 
 Every journey asserts the result a person would see, not only the absence of errors. Each page visited is also checked by axe (section 4.5). The step-by-step cases each journey automates are in the [test cases](testing/README.md#6-coverage-of-the-prd); a test's title starts with its case ID.
