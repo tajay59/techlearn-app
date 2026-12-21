@@ -144,6 +144,8 @@ services:
       # Only auth-svc gets the private key that signs access tokens (ADR-0029).
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
+      # Encrypts the secrets of people's authenticator apps; only auth-svc gets it (ADR-0031).
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?run scripts/ops/gen-mfa-key.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       # Days a session lasts without being used; 30 days in any case (ADR-0030)
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}

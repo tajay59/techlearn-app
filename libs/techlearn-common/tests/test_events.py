@@ -124,6 +124,7 @@ def h():
             pytest.skip("this service doesn't publish events")
         os.environ.setdefault("TOKEN_SIGNING_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")  # the all-zero test key
         os.environ.setdefault("TOKEN_PUBLIC_KEYS", "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik")
+        os.environ.setdefault("MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")
         from kafka import producer  # the service's own module, from its folder
 
         ev = producer.events

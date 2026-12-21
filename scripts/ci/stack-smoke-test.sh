@@ -73,6 +73,7 @@ MONGO_PW="$(openssl rand -hex 24)"
 set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
 set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
 bash scripts/ops/gen-token-keys.sh .env   # a throwaway Ed25519 pair (ADR-0029)
+bash scripts/ops/gen-mfa-key.sh .env      # and a throwaway second-factor key (ADR-0031)
 set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
 set_env MONGO_ROOT_USERNAME "smoke_admin"
 set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
