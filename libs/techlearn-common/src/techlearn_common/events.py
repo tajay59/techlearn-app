@@ -1,0 +1,180 @@
+"""The Kafka producer every publishing service uses, with a fallback outbox
+(TAD RISK-14, ADR-0028).
+
+publish() is called after a database write has succeeded, so it never raises:
+a change that was saved must not answer 500.
+
+- It sends the event and waits for Kafka's acknowledgement, for at most
+  SEND_TIMEOUT seconds.
+- If Kafka can't take it (down, slow, or not connected yet), the event goes into
+  the `event_outbox` collection instead.
+- A background task in every worker sends what is in the outbox once Kafka is
+  back. Each entry is leased before it is sent, so two workers never send the
+  same entry at the same time. An entry can still arrive twice if a worker dies
+  between sending and deleting it; consumers must tolerate that.
+
+The service starts without waiting for Kafka; the producer connects in the
+background and keeps retrying. A service's `kafka/producer.py` makes one
+EventProducer with its own topics and exposes start, stop, publish and
+drain_once.
+"""
+import asyncio
+import json
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+
+from aiokafka import AIOKafkaProducer
+from aiokafka.admin import AIOKafkaAdminClient, NewTopic
+from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
+
+log = logging.getLogger("kafka.producer")
+
+
+def _serialize(value) -> bytes:
+    return json.dumps(value, default=str).encode()
+
+
+class EventProducer:
+    SEND_TIMEOUT = 5          # seconds to wait for Kafka's acknowledgement
+    DRAIN_INTERVAL = 15       # seconds between outbox passes
+    LEASE = timedelta(seconds=60)
+
+    def __init__(self, bootstrap_servers: str, get_db: Callable,
+                 ensure_topics: dict[str, dict[str, str]] | None = None):
+        """`get_db` is called when the outbox is needed, so it may be the
+        service's own, before the database is connected. `ensure_topics` holds
+        the topics this service creates with explicit settings, as
+        {topic: {config: value}}; other topics are created by the broker on
+        first use, with its defaults."""
+        self.bootstrap_servers = bootstrap_servers
+        self.get_db = get_db
+        self.ensure_topics = ensure_topics if ensure_topics is not None else {}
+        self._producer: AIOKafkaProducer | None = None
+        self._ready = False
+        self._tasks: list[asyncio.Task] = []
+
+    async def _ensure_topics(self) -> None:
+        if not self.ensure_topics:
+            return
+        admin = AIOKafkaAdminClient(bootstrap_servers=self.bootstrap_servers)
+        await admin.start()
+        try:
+            existing = set(await admin.list_topics())
+            missing = [
+                NewTopic(name=t, num_partitions=1, replication_factor=1, topic_configs=cfg or None)
+                for t, cfg in self.ensure_topics.items() if t not in existing
+            ]
+            if missing:
+                await admin.create_topics(missing)
+            present = [
+                ConfigResource(ConfigResourceType.TOPIC, t, configs=cfg)
+                for t, cfg in self.ensure_topics.items() if cfg and t in existing
+            ]
+            if present:
+                await admin.alter_configs(present)
+        finally:
+            await admin.close()
+
+    async def _connect(self) -> None:
+        delay = 1
+        while True:
+            producer = AIOKafkaProducer(
+                bootstrap_servers=self.bootstrap_servers,
+                value_serializer=_serialize,
+            )
+            try:
+                await producer.start()
+            except Exception as exc:
+                log.warning("kafka_producer_unavailable error=%r retry_in=%ss", exc, delay)
+                try:
+                    await producer.stop()
+                except Exception:
+                    pass
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 30)
+                continue
+            self._producer, self._ready = producer, True
+            log.info("kafka_producer_connected")
+            try:
+                await self._ensure_topics()
+            except Exception as exc:
+                log.warning("kafka_ensure_topics_failed error=%r", exc)
+            return
+
+    async def start(self) -> None:
+        self._tasks.append(asyncio.create_task(self._connect()))
+        self._tasks.append(asyncio.create_task(self._drain_forever()))
+
+    async def stop(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        self._tasks.clear()
+        self._ready = False
+        if self._producer:
+            await self._producer.stop()
+
+    async def _send(self, topic: str, payload: dict) -> bool:
+        if not self._ready:
+            return False
+        try:
+            await asyncio.wait_for(self._producer.send_and_wait(topic, payload), self.SEND_TIMEOUT)
+            return True
+        except Exception as exc:
+            log.warning("kafka_send_failed topic=%s error=%r", topic, exc)
+            return False
+
+    async def publish(self, topic: str, payload: dict) -> None:
+        """Send an event; if Kafka can't take it now, queue it in the outbox."""
+        if await self._send(topic, payload):
+            return
+        now = datetime.now(timezone.utc)
+        entry = {
+            "topic": topic,
+            "payload": payload,
+            "created_at": now,
+            "next_attempt_at": now,
+            "attempts": 0,
+        }
+        # Keep a queued event no longer than Kafka would keep it. E-mail events
+        # carry one-time codes and invitation links (DATA-22); a TTL index on
+        # expires_at removes them.
+        retention_ms = self.ensure_topics.get(topic, {}).get("retention.ms")
+        if retention_ms:
+            entry["expires_at"] = now + timedelta(milliseconds=int(retention_ms))
+        try:
+            await self.get_db().event_outbox.insert_one(entry)
+            log.warning("kafka_event_queued topic=%s", topic)
+        except Exception as exc:
+            # Kafka and MongoDB both failing: nothing left to keep the event in.
+            log.error("kafka_publish_failed topic=%s error=%r", topic, exc)
+
+    async def drain_once(self) -> int:
+        """Send queued events, oldest first. Stops at the first failure."""
+        if not self._ready:
+            return 0
+        db = self.get_db()
+        sent = 0
+        while True:
+            now = datetime.now(timezone.utc)
+            entry = await db.event_outbox.find_one_and_update(
+                {"next_attempt_at": {"$lte": now}},
+                {"$set": {"next_attempt_at": now + self.LEASE}, "$inc": {"attempts": 1}},
+                sort=[("created_at", 1)],
+            )
+            if entry is None:
+                return sent
+            if not await self._send(entry["topic"], entry["payload"]):
+                return sent   # still unhealthy; the lease brings it back later
+            await db.event_outbox.delete_one({"_id": entry["_id"]})
+            sent += 1
+
+    async def _drain_forever(self) -> None:
+        while True:
+            await asyncio.sleep(self.DRAIN_INTERVAL)
+            try:
+                sent = await self.drain_once()
+                if sent:
+                    log.info("kafka_outbox_drained sent=%s", sent)
+            except Exception as exc:
+                log.warning("kafka_outbox_drain_failed error=%r", exc)

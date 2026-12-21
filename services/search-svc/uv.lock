@@ -329,6 +329,31 @@ wheels = [
 ]
 
 [[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+]
+
+[package.optional-dependencies]
+mongo = [
+    { name = "pymongo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiokafka", marker = "extra == 'kafka'" },
+    { name = "fastapi" },
+    { name = "pyjwt", marker = "extra == 'auth'" },
+    { name = "pymongo", marker = "extra == 'mongo'" },
+]
+provides-extras = ["auth", "kafka", "mongo"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
+
+[[package]]
 name = "techlearn-search-svc"
 version = "0.0.0"
 source = { virtual = "." }
@@ -339,6 +364,7 @@ dependencies = [
     { name = "pymongo" },
     { name = "sentry-sdk" },
     { name = "structlog" },
+    { name = "techlearn-common", extra = ["mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -355,6 +381,7 @@ requires-dist = [
     { name = "pymongo", extras = ["srv"] },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
     { name = "structlog" },
+    { name = "techlearn-common", extras = ["mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

@@ -71,7 +71,7 @@ app.include_router(font_pairings_router.router, prefix="/api/v1/font-pairings", 
 async def health():
     checks: dict[str, str] = {}
     try:
-        await mongodb.client.admin.command("ping")
+        await mongodb.ping()
         checks["mongodb"] = "ok"
     except Exception:
         checks["mongodb"] = "error"

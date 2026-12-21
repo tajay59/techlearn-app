@@ -57,7 +57,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 async def health():
     checks: dict[str, str] = {}
     try:
-        await mongodb.client.admin.command("ping")
+        await mongodb.ping()
         checks["mongodb"] = "ok"
     except Exception:
         checks["mongodb"] = "error"

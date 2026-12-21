@@ -728,7 +728,7 @@ Indexes: `{slug: 1}` unique; `{status: 1, published_at: -1}`; `{"listing.track_i
 
 ### 5.22 `event_outbox` and `event_dead_letters`
 
-Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through its copies of `kafka/producer.py` and `kafka/runner.py`; user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
+Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through the shared producer (`techlearn_common.events`, configured in `kafka/producer.py`) and its copy of `kafka/runner.py`; user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
 
 `event_outbox` holds an event that Kafka didn't accept within 5 seconds.
 

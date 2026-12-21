@@ -33,7 +33,7 @@ uv sync --frozen                                                # installs uv.lo
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
-cd libs/techlearn-common && uv run pytest -q                    # the shared package (ADR-0028)
+cd libs/techlearn-common && uv run --all-extras pytest -q       # the shared package (ADR-0028)
 
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 
@@ -82,6 +82,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 ### Auth
 
 - auth-svc issues HS256 JWTs signed with `SECRET_KEY`. The access token is returned in the response body. The refresh token goes in an httponly, `SameSite=strict` cookie; it is rotated on use, and the old one is blocklisted in Redis.
+- Each service's `db/mongodb.py` configures the shared `MongoConnection` (`libs/techlearn-common`) and exposes `connect`, `disconnect`, `get_db` and `ping`; mqtt-svc's own module still uses Motor.
 - Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.
 - Roles: `admin`, `author`, `editor`, `viewer`, `student` (`frontend/src/types/user.ts`).
@@ -89,7 +90,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Events and real time
 
-- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through `kafka/runner.py`: commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
+- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through `kafka/runner.py`: commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
   - `tutorial.saved` / `tutorial.published` → search-svc
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc
