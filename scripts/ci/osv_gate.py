@@ -6,12 +6,16 @@ but don't fail the check.
     python scripts/ci/osv_gate.py osv.json
 
 "High" means a CVSS score of 7.0 or more, as osv-scanner reports it for each
-group of aliases (max_severity).
+group of aliases (max_severity). An advisory with no score is judged by its
+database's label (GitHub's CRITICAL, HIGH, MODERATE, LOW); one with neither but
+a fix fails too, so that nothing slips through unread.
 """
 import json
 import sys
 
 HIGH = 7.0
+LABELS = {"CRITICAL": 9.0, "HIGH": 7.0, "MODERATE": 4.0, "MEDIUM": 4.0, "LOW": 1.0}
+UNKNOWN = None
 
 
 def fixed_versions(vuln: dict) -> list[str]:
@@ -32,9 +36,14 @@ def findings(report: dict):
             vulns = {v["id"]: v for v in pkg.get("vulnerabilities", [])}
             for group in pkg.get("groups", []):
                 try:
-                    score = float(group.get("max_severity") or 0)
+                    score = float(group.get("max_severity") or "")
                 except ValueError:
-                    score = 0.0
+                    labels = [
+                        LABELS.get(str((vulns[vid].get("database_specific") or {}).get("severity", "")).upper())
+                        for vid in group["ids"] if vid in vulns
+                    ]
+                    known = [x for x in labels if x is not None]
+                    score = max(known) if known else UNKNOWN
                 fixes = sorted({f for vid in group["ids"] if vid in vulns for f in fixed_versions(vulns[vid])})
                 yield source, name, version, group["ids"][0], score, fixes
 
@@ -43,13 +52,14 @@ def main(path: str) -> int:
     with open(path, encoding="utf-8") as f:
         report = json.load(f)
     blocking = 0
-    for source, name, version, vid, score, fixes in sorted(findings(report), key=lambda x: -x[4]):
-        block = score >= HIGH and bool(fixes)
+    for source, name, version, vid, score, fixes in sorted(findings(report), key=lambda x: -(x[4] if x[4] is not None else 99)):
+        block = bool(fixes) and (score is None or score >= HIGH)
         blocking += block
         mark = "FAIL" if block else "note"
-        print(f"{mark}  {score:4.1f}  {name} {version}  {vid}  fixed in {', '.join(fixes) or 'nothing yet'}  ({source})")
+        shown = "  ?  " if score is None else f"{score:4.1f}"
+        print(f"{mark}  {shown}  {name} {version}  {vid}  fixed in {', '.join(fixes) or 'nothing yet'}  ({source})")
     if blocking:
-        print(f"\n{blocking} High or Critical vulnerabilities have a fix: update those packages.")
+        print(f"\n{blocking} High, Critical or unrated vulnerabilities have a fix: update those packages.")
         return 1
     print("\nNo High or Critical vulnerability with a fix.")
     return 0

@@ -13,12 +13,12 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - Nothing to run. Two things behave differently after this deploy:
   - nginx allows at most 20 open live-data and notification connections from one address at a time; the 21st is refused with 429 until one closes. Each open tutorial page with live data uses up to two. If many readers share one address (a classroom behind one router), watch nginx's log for `limiting connections` after the deploy.
-  - mqtt-svc refuses brokers at private, loopback, link-local or Docker-network addresses. A broker saved earlier at such an address stops connecting, and its state becomes `refused_address`; give it a public address, or delete it.
+  - mqtt-svc refuses brokers at private, loopback, link-local or Docker-network addresses. A broker saved earlier at such an address stops connecting, and its state becomes `refused_address` (shown as "Not a public address" on the MQTT admin page); give it a public address, or delete it.
 
 ### Security
 
 - The services' built-in `/docs`, `/redoc` and `/openapi.json` pages are off in production (`API_DOCS_ENABLED`, off unless set; development turns it on). `app.openapi()` and `scripts/api/` still build the schema in code.
-- MQTT brokers must be at public internet addresses: saving, changing or testing a broker at a private, loopback, link-local, multicast or Docker-network address is refused (422), checked on every address the name resolves to, and the subscriber checks again before every connection. Development allows private brokers (`MQTT_ALLOW_PRIVATE_BROKERS`, `true` in `docker-compose.yml`, `false` in production whatever `.env` says).
+- MQTT brokers must be at public internet addresses: saving or changing a broker at a private, loopback, link-local, multicast or Docker-network address is refused (422) and testing one reports an error, checked on every address the name resolves to, and the subscriber checks again before every connection. Development allows private brokers (`MQTT_ALLOW_PRIVATE_BROKERS`, `true` in `docker-compose.yml`, `false` in production whatever `.env` says).
 - nginx limits each address to 20 open WebSocket connections (`limit_conn`, answered with 429).
 - CI scans for vulnerable dependencies: osv-scanner over the lock files (new "Dependency scan" job) and Trivy over the built images (in the stack smoke test, and over the release's images before they are promoted). Both fail on a High or Critical vulnerability that has a fix. `.trivyignore` lists findings that don't apply, with reasons.
 - The frontend image takes Alpine's latest security updates at build time, and the frontend's build-only `immutable` package is 5.2.1.

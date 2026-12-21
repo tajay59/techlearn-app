@@ -6,6 +6,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Changed
+
+- `POST /api/v1/mqtt/brokers` and `PUT /api/v1/mqtt/brokers/{broker_id}` answer `422` for a broker whose host isn't at a public internet address; `POST /api/v1/mqtt/brokers/{broker_id}/test` answers `status: error`. The bridge state can be `refused_address`. A client shows that state rather than treating it as unknown.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
