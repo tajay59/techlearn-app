@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Added
+
+- Pull requests are checked for a title in the commit convention and for a `CHANGELOG.md` line when they change more than documentation (label `no-changelog` to skip it). A pull-request template and an `.editorconfig` are added, and `.gitignore` covers a local `docker-compose.override.yml`. [P1-24, CC-11, CL-6, CON-9]
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
