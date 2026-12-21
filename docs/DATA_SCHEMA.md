@@ -876,7 +876,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `mqtt_gauge` | ✓ | `brokerId`, `topic`, `label`, `unit`, `min`, `max`, `decimals`, `colorLow`, `colorMid`, `colorHigh` | No |
 | `sensor_feed` | ✓ | `brokerId`, `topics`, `displayMode`, `maxMessages`, `showTimestamps` | No |
 | **Simulations** | | | |
-| `sim_electronics`, `sim_physics`, `sim_embedded`, `sim_signal`, `sim_weather`, `sim_control` | ✓ | `type`, `src` (the frame's URL, https only), `title`, `height`, `allowFullscreen`. The frame is sandboxed (`allow-scripts allow-forms`) | No |
+| `sim_electronics`, `sim_physics`, `sim_embedded`, `sim_signal`, `sim_weather`, `sim_control` | ✓ | `src` (the frame's URL, https only; older blocks may have `embed_src`, which the viewer also reads), `title` (names the frame), `height` (`"640px"`, 200 to 1200, 480 when unset), `allowFullscreen` (default `true`: the frame may go fullscreen). The block's own type is the simulation type; older blocks may carry an unread `type` prop. The frame is sandboxed (`allow-scripts allow-forms`) | No |
 | **Planned** | | | |
 | `parts_list` | P | `title`; `items[]` (`id`, `product_id`, `quantity` of 1 or more, `note`); `show_prices` (D-9) | No |
 | 3D viewer (name to be set) | P | A GLB asset ID, camera, auto-rotation, background, hotspots ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md)) | No |

@@ -499,9 +499,11 @@ export type SimulationBlockType =
   | 'sim_control'
 
 export interface SimulationProps {
+  /** Older blocks only: the panel's choice was kept here, unread. The block's own `type` is the simulation type. */
   type?: SimulationBlockType
   src?: string
   title?: string
+  /** "640px": 200 to 1200 pixels, 480 when unset (utils/simulation.ts). */
   height?: string
   allowFullscreen?: boolean
 }

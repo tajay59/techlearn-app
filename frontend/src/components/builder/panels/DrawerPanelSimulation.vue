@@ -4,6 +4,7 @@ import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
+import { simHeight, SIM_HEIGHT } from '@/utils/simulation'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -11,6 +12,14 @@ const p = computed(() => props.block.props as Record<string, any>)
 function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
 
 const tab = ref('component')
+
+// The height readers see: the stored value brought into range, as the viewer reads it.
+const height = computed(() => simHeight(p.value.height))
+function setHeight(input: HTMLInputElement) {
+  const px = simHeight(input.value)
+  update('height', `${px}px`)
+  input.value = String(px)  // show what was kept when the value was out of range
+}
 
 const SIM_TYPES = [
   { value: 'sim_electronics', label: 'Electronics'       },
@@ -39,8 +48,9 @@ const SIM_TYPES = [
                 <button
                   v-for="st in SIM_TYPES" :key="st.value"
                   class="px-3 py-2 rounded-lg border text-xs font-medium transition-colors text-left"
-                  :class="(p.type ?? 'sim_electronics') === st.value ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'"
-                  @click="update('type', st.value)"
+                  :class="block.type === st.value ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'"
+                  :aria-pressed="block.type === st.value"
+                  @click="builder.setSimulationType(block.id, st.value)"
                 >{{ st.label }}</button>
               </div>
             </div>
@@ -59,14 +69,17 @@ const SIM_TYPES = [
             </div>
 
             <div>
-              <label class="field-label">Height</label>
-              <input :value="p.height ?? '500px'" type="text" class="sid-input" placeholder="500px"
-                @input="update('height', ($event.target as HTMLInputElement).value)" />
+              <label class="field-label" for="sim-height">Height (pixels)</label>
+              <input id="sim-height" :value="height" type="number" inputmode="numeric" class="sid-input"
+                :min="SIM_HEIGHT.min" :max="SIM_HEIGHT.max" step="20"
+                @change="setHeight($event.target as HTMLInputElement)" />
+              <p class="field-hint">{{ SIM_HEIGHT.min }} to {{ SIM_HEIGHT.max }}.</p>
             </div>
 
             <div class="flex items-center justify-between">
-              <label class="field-label mb-0">Allow fullscreen</label>
-              <button class="w-9 h-5 rounded-full transition-colors relative" :class="(p.allowFullscreen ?? true) ? 'bg-blue-500' : 'bg-gray-200'" @click="update('allowFullscreen', !(p.allowFullscreen ?? true))">
+              <span id="sim-fullscreen" class="field-label mb-0">Allow fullscreen</span>
+              <button type="button" role="switch" :aria-checked="p.allowFullscreen ?? true" aria-labelledby="sim-fullscreen"
+                class="w-9 h-5 rounded-full transition-colors relative" :class="(p.allowFullscreen ?? true) ? 'bg-blue-500' : 'bg-gray-200'" @click="update('allowFullscreen', !(p.allowFullscreen ?? true))">
                 <span class="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform" :class="(p.allowFullscreen ?? true) ? 'translate-x-4' : 'translate-x-0.5'" />
               </button>
             </div>
@@ -84,4 +97,5 @@ const SIM_TYPES = [
 .sid-input { width:100%; padding:.375rem .625rem; border-radius:.5rem; border:1px solid #e5e7eb; font-size:.75rem; outline:none; transition:border-color .15s; }
 .sid-input:focus { border-color:#60a5fa; box-shadow:0 0 0 2px #dbeafe; }
 .field-label { display:block; font-size:.75rem; color:#4b5563; margin-bottom:.25rem; }
+.field-hint { font-size:.6875rem; color:#4b5563; margin-top:.25rem; }
 </style>

@@ -35,6 +35,7 @@ import ViewerAnnotatedCode from './blocks/ViewerAnnotatedCode.vue'
 import ViewerSerialMonitor from './blocks/ViewerSerialMonitor.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import { declaredProps } from '@/utils/blockProps'
+import { simHeight } from '@/utils/simulation'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 
@@ -271,11 +272,12 @@ function simSrc(src: unknown): string {
     <div
       v-else-if="SIM_TYPES.includes(block.type)"
       class="w-full rounded-xl overflow-hidden border border-gray-200"
-      style="height: 480px"
+      :style="{ height: `${simHeight(p.height)}px` }"
     >
       <iframe
         sandbox="allow-scripts allow-forms"
         referrerpolicy="no-referrer"
+        :allow="p.allowFullscreen === false ? undefined : 'fullscreen'"
         class="w-full h-full border-none"
         :title="p.title || 'Simulation'"
         :src="simSrc(p.src || p.embed_src)"
