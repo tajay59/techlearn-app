@@ -13,6 +13,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
 - The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+- Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab.
 
 ### Fixed
 
