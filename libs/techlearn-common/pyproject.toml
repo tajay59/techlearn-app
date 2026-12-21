@@ -12,7 +12,7 @@ dependencies = [
 # Each service asks only for the parts it uses, for example
 # "techlearn-common[auth,kafka,mongo]", so none gets a library it doesn't need.
 [project.optional-dependencies]
-auth = ["PyJWT"]
+auth = ["PyJWT[crypto]"]
 kafka = ["aiokafka"]
 mongo = ["pymongo"]
 

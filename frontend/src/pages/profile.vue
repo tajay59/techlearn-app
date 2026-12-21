@@ -74,6 +74,24 @@ const sorted = computed(() => {
   })
 })
 
+// ── Sign out everywhere ──────────────────────────────────────────────────────
+const askSignOut  = ref(false)
+const signingOut  = ref(false)
+const signOutError = ref('')
+
+async function signOutEverywhere() {
+  signingOut.value = true
+  signOutError.value = ''
+  try {
+    await auth.logoutEverywhere()
+    router.push('/login')
+  } catch {
+    signOutError.value = 'Signing out didn’t work. You are still signed in on every device; try again.'
+  } finally {
+    signingOut.value = false
+  }
+}
+
 // ── Stats ────────────────────────────────────────────────────────────────────
 const totalStarted   = computed(() => cards.value.length)
 const totalCompleted = computed(() => cards.value.filter(c => c.completed).length)
@@ -268,7 +286,32 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           </div>
         </div>
       </div>
+
+      <!-- Sign-in -->
+      <section class="mt-10 pt-6 border-t border-gray-100" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title" class="font-semibold text-gray-900">Sign-in</h2>
+        <p class="text-sm text-gray-600 mt-1 mb-4 max-w-prose">
+          Lost a device, or used a shared computer? Sign out everywhere, this browser included.
+          Other devices can stay signed in for up to 15 minutes.
+        </p>
+        <VBtn variant="outlined" class="text-none" @click="signOutError = ''; askSignOut = true">Sign out everywhere</VBtn>
+      </section>
     </div>
+
+    <VDialog v-model="askSignOut" max-width="440" :persistent="signingOut" aria-labelledby="sign-out-title">
+      <VCard rounded="lg">
+        <VCardTitle id="sign-out-title" class="pt-5 px-6">Sign out everywhere?</VCardTitle>
+        <VCardText class="px-6 pt-2 pb-4">
+          <VAlert v-if="signOutError" type="error" color="#b91c1c" variant="tonal" density="compact" class="mb-4">{{ signOutError }}</VAlert>
+          You’ll need your password to sign in again on each device. Save open work on them first.
+        </VCardText>
+        <VCardActions class="px-6 pb-5">
+          <VSpacer />
+          <VBtn variant="text" class="text-none" :disabled="signingOut" @click="askSignOut = false">Cancel</VBtn>
+          <VBtn color="#b91c1c" variant="flat" class="text-none" :loading="signingOut" @click="signOutEverywhere">Sign out everywhere</VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </div>
 </template>
 

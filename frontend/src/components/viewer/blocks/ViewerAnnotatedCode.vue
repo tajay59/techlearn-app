@@ -229,7 +229,7 @@ watch(activeId, id => {
             >
               <AppIcon icon="chevron_left" class="text-[14px]" />
             </VBtn>
-            <span class="text-[10px] font-mono tabular-nums" :style="{ color: isDark ? '#6b7280' : '#9ca3af' }">
+            <span class="text-[11px] font-mono tabular-nums" :style="{ color: isDark ? '#d1d5db' : '#4b5563' }">
               {{ activeId ? stepIndex + 1 : '–' }}/{{ sortedAnnotations.length }}
             </span>
             <VBtn
@@ -283,7 +283,7 @@ watch(activeId, id => {
               >
                 <div class="relative group/pill" @mouseenter="tooltipAnn = ann" @mouseleave="tooltipAnn = null">
                   <span
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-default select-none shadow-sm transition-transform hover:scale-105"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-default select-none shadow-sm transition-transform hover:scale-105"
                     :style="{ backgroundColor: ann.color, color: '#fff' }"
                   >
                     <AppIcon icon="label" class="text-[10px]" />

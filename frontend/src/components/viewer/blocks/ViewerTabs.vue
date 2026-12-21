@@ -47,7 +47,7 @@ const tabsColor = 'primary'
   <div class="rounded-2xl border border-gray-200 overflow-hidden">
 
     <!-- Empty state -->
-    <div v-if="!tabs.length" class="px-5 py-8 text-center text-gray-400">
+    <div v-if="!tabs.length" class="px-5 py-8 text-center text-gray-600">
       <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
       <span class="text-xs">No tabs configured</span>
     </div>
@@ -92,7 +92,7 @@ const tabsColor = 'primary'
                 :tutorial-id="tutorialId"
               />
             </template>
-            <div v-else class="py-8 w-full text-center text-gray-400">
+            <div v-else class="py-8 w-full text-center text-gray-600">
               <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
               <span class="text-xs">No content in this tab</span>
             </div>

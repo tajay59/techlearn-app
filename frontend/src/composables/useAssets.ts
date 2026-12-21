@@ -139,21 +139,21 @@ export function useAssets() {
     await fetchPage({ ...opts, cursor: nextCursor.value, sort: opts.sort })
   }
 
-  function uploadAsset(file: File): Promise<Asset> {
+  async function uploadAsset(file: File): Promise<Asset> {
     uploading.value     = true
     uploadProgress.value = 0
     uploadFileName.value = file.name
+    const token = await useAuthStore().freshToken()
 
     return new Promise((resolve, reject) => {
-      const auth  = useAuthStore()
       const form  = new FormData()
       form.append('file', file)
 
       const xhr = new XMLHttpRequest()
       _currentXhr = xhr
       xhr.open('POST', '/api/v1/assets')
-      if (auth.accessToken) {
-        xhr.setRequestHeader('Authorization', `Bearer ${auth.accessToken}`)
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`)
       }
 
       xhr.upload.onprogress = (e) => {

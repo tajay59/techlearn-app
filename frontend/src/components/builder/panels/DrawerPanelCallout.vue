@@ -21,7 +21,10 @@ const VARIANTS = [
   { value: 'important', label: 'Important', dot: '#f87171' },
 ]
 
+// '' = outlined all round, the default (viewer ViewerCallout.vue).
+const accentSide = computed(() => (p.value.accentSide as string | undefined) ?? (p.value.accentWidth ? 'left' : ''))
 const ACCENT_SIDES = [
+  { value: '',       label: 'All'    },
   { value: 'left',   label: 'Left'   },
   { value: 'right',  label: 'Right'  },
   { value: 'top',    label: 'Top'    },
@@ -102,7 +105,7 @@ const TOOLBAR = [
           <div>
             <div class="text-[10px] text-gray-400 mb-1">Side</div>
             <VBtnToggle
-              :model-value="p.accentSide ?? 'left'"
+              :model-value="accentSide"
               mandatory density="compact" variant="outlined" divided rounded="lg" class="w-full"
               @update:model-value="v => update('accentSide', v)"
             >
@@ -111,7 +114,7 @@ const TOOLBAR = [
               </VBtn>
             </VBtnToggle>
           </div>
-          <div>
+          <div v-if="accentSide">
             <div class="text-[10px] text-gray-400 mb-1">Width</div>
             <VTextField
               :model-value="(p.accentWidth as string) ?? ''"

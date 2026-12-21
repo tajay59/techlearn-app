@@ -5,7 +5,7 @@
 # the whole .env. Values come from .env through ${...} below.
 #
 # Two Redis instances (ADR-0027):
-#   redis        durable: locks, codes, refresh blocklist, socket tickets,
+#   redis        durable: locks, codes, socket tickets,
 #                the video queue. noeviction + append-only file.
 #   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
 #
@@ -35,7 +35,9 @@ x-asset-env: &asset-env
   <<: *common-env
   MONGO_URI: mongodb://asset_svc:${MONGO_PASSWORD_ASSET_SVC:?set MONGO_PASSWORD_ASSET_SVC in .env}@mongodb:27017/?authSource=admin
   REDIS_URL: redis://redis:6379
-  SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+  # Checks access tokens; can't sign them (ADR-0029). The Celery worker
+  # shares these settings, so it holds no signing key either.
+  TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
   ASSETS_PATH: /var/techlearn/assets
   VIDEOS_PATH: /var/techlearn/videos
   VIDEO_MAX_UPLOAD_MB: ${VIDEO_MAX_UPLOAD_MB:-500}
@@ -139,9 +141,11 @@ services:
       SERVICE_PORT: "8001"
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis:6379
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      # Only auth-svc gets the private key that signs access tokens (ADR-0029).
+      TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      # Days a session lasts without being used; 30 days in any case (ADR-0030)
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
     depends_on:
       mongodb:
@@ -170,7 +174,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8002"
       MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
     depends_on:
@@ -202,7 +206,7 @@ services:
       MONGO_URI: mongodb://tutorial_svc:${MONGO_PASSWORD_TUTORIAL_SVC:?set MONGO_PASSWORD_TUTORIAL_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis:6379
       REDIS_CACHE_URL: redis://redis-cache:6379
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
     depends_on:
       mongodb:
@@ -329,7 +333,7 @@ services:
       SERVICE_PORT: "8005"
       MONGO_URI: mongodb://settings_svc:${MONGO_PASSWORD_SETTINGS_SVC:?set MONGO_PASSWORD_SETTINGS_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis-cache:6379
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       SITE_NAME: ${SITE_NAME:-TechLearn}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-Interactive Engineering Tutorials}
       VIDEO_MAX_UPLOAD_MB: ${VIDEO_MAX_UPLOAD_MB:-500}
@@ -387,7 +391,7 @@ services:
       SERVICE_PORT: "8007"
       MONGO_URI: mongodb://mqtt_svc:${MONGO_PASSWORD_MQTT_SVC:?set MONGO_PASSWORD_MQTT_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis-cache:6379
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
       MQTT_INTERNAL_URL: mqtt://mosquitto:1883
       # Brokers at private addresses (Docker, the local network) are allowed in
@@ -421,7 +425,7 @@ services:
       SERVICE_PORT: "8010"
       MONGO_URI: mongodb://shop_svc:${MONGO_PASSWORD_SHOP_SVC:?set MONGO_PASSWORD_SHOP_SVC in .env}@mongodb:27017/?authSource=admin
       REDIS_URL: redis://redis-cache:6379
-      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
     depends_on:
       mongodb:
         condition: service_healthy

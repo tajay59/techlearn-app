@@ -154,7 +154,8 @@ async function processQueue() {
   queueRunning.value = false
 }
 
-function xhrUpload(row: QueueRow): Promise<Asset> {
+async function xhrUpload(row: QueueRow): Promise<Asset> {
+  const token = await auth.freshToken()
   return new Promise((resolve, reject) => {
     const form  = new FormData()
     form.append('file', row.file)
@@ -162,8 +163,8 @@ function xhrUpload(row: QueueRow): Promise<Asset> {
     const xhr = new XMLHttpRequest()
     _queueXhr = xhr
     xhr.open('POST', '/api/v1/assets')
-    if (auth.accessToken) {
-      xhr.setRequestHeader('Authorization', `Bearer ${auth.accessToken}`)
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
     }
 
     xhr.upload.onprogress = (e) => {

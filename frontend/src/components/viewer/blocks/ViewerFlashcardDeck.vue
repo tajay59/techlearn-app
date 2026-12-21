@@ -140,7 +140,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
   >
 
     <!-- Empty state -->
-    <div v-if="!allCards.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-400">
+    <div v-if="!allCards.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600">
       <AppIcon icon="style" class="text-4xl block mb-2 text-gray-300" />
       <span class="text-sm">No cards configured</span>
     </div>
@@ -157,16 +157,16 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           <button
             v-if="known.size > 0 && !isComplete"
             class="text-[11px] px-2 py-0.5 rounded-full border transition-colors"
-            :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-400 hover:border-gray-300'"
+            :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
             @click="reviewOnly = !reviewOnly; currentIdx = 0; isFlipped = false"
           >{{ reviewOnly ? 'All cards' : 'Review only' }}</button>
-          <span class="text-xs text-gray-400 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
+          <span class="text-xs text-gray-600 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
         </div>
       </div>
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false" class="mb-4 px-1">
-        <div class="flex items-center justify-between text-[10px] text-gray-400 mb-1">
+        <div class="flex items-center justify-between text-[11px] text-gray-600 mb-1">
           <span>{{ known.size }} / {{ allCards.length }} known</span>
           <span>{{ Math.round((known.size / allCards.length) * 100) }}%</span>
         </div>
@@ -225,13 +225,13 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <div class="mt-4">
                 <button
                   v-if="currentCard.hint && !showHint"
-                  class="text-xs text-gray-400 hover:text-gray-600 underline transition-colors"
+                  class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
                   @click.stop="showHint = true"
                 >Show hint</button>
                 <p v-if="showHint" class="text-xs text-gray-500 italic mt-1">{{ currentCard.hint }}</p>
               </div>
 
-              <p class="text-[11px] text-gray-300 mt-6">Click to reveal answer</p>
+              <p class="text-[11px] text-gray-600 mt-6">Click to reveal answer</p>
             </div>
 
             <!-- Back -->
@@ -286,7 +286,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           </VBtn>
 
           <button
-            class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-400 hover:border-blue-300 hover:text-blue-500 transition-colors"
+            class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-600 hover:border-blue-300 hover:text-blue-500 transition-colors"
             @click="flip"
           >{{ isFlipped ? 'Hide answer' : 'Reveal answer' }}</button>
 

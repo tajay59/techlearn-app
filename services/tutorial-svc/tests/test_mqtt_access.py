@@ -184,21 +184,40 @@ def socket_env(monkeypatch):
     return tickets
 
 
+def may_read(broker, topic, ticket):
+    claims = run(ws._redeem(ticket)) if ticket else None
+    return run(ws._may_read(broker, topic, claims))
+
+
 @pytest.mark.parametrize("ticket", [None, "s"])
 def test_anonymous_and_students_read_only_published_topics(socket_env, ticket):
-    assert run(ws._may_read("b1", "lab/temp", ticket))
-    assert not run(ws._may_read("b1", "lab/secret", "s" if ticket else None))
+    assert may_read("b1", "lab/temp", ticket)
+    assert not may_read("b1", "lab/secret", "s" if ticket else None)
 
 
 @pytest.mark.parametrize("ticket", ["a", "e", "d"])
 def test_authors_editors_and_admins_read_any_topic(socket_env, ticket):
-    assert run(ws._may_read("b9", "any/topic", ticket))
+    assert may_read("b9", "any/topic", ticket)
 
 
 def test_a_ticket_works_once(socket_env):
-    assert run(ws._may_read("b9", "any/topic", "a"))
-    assert not run(ws._may_read("b9", "any/topic", "a"))
-    assert not run(ws._may_read("b1", "lab/temp", "made-up"))  # a bad ticket is refused, not read as anonymous
+    assert may_read("b9", "any/topic", "a")
+    assert run(ws._redeem("a")) is None
+
+
+def test_a_bad_ticket_is_refused_not_read_as_anonymous(socket_env):
+    class Browser:
+        headers, code = {}, None
+
+        async def accept(self):
+            pass
+
+        async def close(self, code):
+            self.code = code
+
+    browser = Browser()
+    run(ws.mqtt_ws(browser, "b1", "lab/temp", "made-up"))   # a topic anyone may read
+    assert browser.code == 4003
 
 
 # --- what mqtt-svc is told (techlearn_common.live_topics) ---------------------------
@@ -221,10 +240,10 @@ class TopicsCache:
 def test_an_authors_topic_is_requested_and_a_readers_is_not(socket_env, monkeypatch):
     cache = TopicsCache()
     monkeypatch.setattr(ws, "get_cache", lambda: cache)
-    assert run(ws._may_read("b9", "typed/in/builder", "a"))
+    assert may_read("b9", "typed/in/builder", "a")
     assert set(cache.requested) == {pair("b9", "typed/in/builder")}
-    assert not run(ws._may_read("b9", "anything", None))
-    assert not run(ws._may_read("b9", "anything", "s"))
+    assert not may_read("b9", "anything", None)
+    assert not may_read("b9", "anything", "s")
     assert set(cache.requested) == {pair("b9", "typed/in/builder")}
 
 

@@ -4,19 +4,18 @@
 openapi: 3.1.0
 info:
   title: TechLearn Auth Service API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
     reset; accepting an invitation. Every route is under `/api/v1/auth`.
 
     The access token comes back in the body and lives only in the SPA's memory. The
     refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
-    SameSite=Strict`, 7 days). Every route that sets it also sets `tl_signed_in=1`
+    SameSite=Strict`, 7 days, and never longer than 30 days after the sign-in). Every route that sets it also sets `tl_signed_in=1`
     (readable by scripts, otherwise the same), so the SPA skips the refresh call for
-    a visitor with no session. Sign-out deletes both; a failed refresh deletes
-    neither.
+    a visitor with no session. Sign-out and a refused refresh delete both.
 
-    **Contract version** 0.4.0 describes the code as released in 0.5.0. Conventions,
+    **Contract version** 0.5.0 describes the code as released in 0.8.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
@@ -68,7 +67,7 @@ paths:
                 $ref: '#/components/schemas/TokenResponse'
           headers:
             Set-Cookie:
-              description: '`refresh_token=<JWT>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
+              description: '`refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
               schema:
                 type: string
         '401':
@@ -88,15 +87,17 @@ paths:
       summary: Get a new access token
       description: |
         Exchanges the `refresh_token` cookie for a new access token and a new cookie.
-        The old refresh token is blocked for the rest of its life. For 30 seconds
-        after that, sending it again (a second tab, a retry) answers with the token
-        that replaced it, unless that one has been signed out. The role in the new
-        token is read from the database, so role changes take effect here.
+        For 30 seconds, sending the old refresh token again (a second tab, a
+        reload) answers with the same replacement. After that, or once the
+        replacement has itself been replaced, sending it again ends the session: a
+        copy of it is in use. The session also ends 30 days after the sign-in and
+        after 7 days without a refresh. A 401 deletes both cookies. The role in the
+        new token is read from the database.
       operationId: refresh_api_v1_auth_refresh_post
       x-source: services/auth-svc/routers/auth.py:refresh
       x-roles:
       - signed-in
-      x-access: Needs a valid, unblocked refresh token of an active account.
+      x-access: Needs the current refresh token of an open session of an active account.
       x-kong-route: auth-routes
       security:
       - refreshCookie: []
@@ -126,10 +127,10 @@ paths:
       - auth
       summary: Sign out
       description: |
-        Blocks the refresh token in the cookie, if there is one, and any token that
-        replaced it in the last 30 seconds, and deletes the
-        `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
-        expire.
+        Ends the session of the refresh token in the cookie, if there is one, and
+        deletes the `refresh_token` and `tl_signed_in` cookies. Always answers 204.
+        The session's WebSockets close; an access token already issued stays valid
+        until it expires, at most 15 minutes.
       operationId: logout_api_v1_auth_logout_post
       x-source: services/auth-svc/routers/auth.py:logout
       x-roles:
@@ -146,6 +147,33 @@ paths:
       responses:
         '204':
           description: Signed out; both cookies are deleted.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/logout-all:
+    post:
+      tags:
+      - auth
+      summary: Sign out everywhere
+      description: |
+        Ends every session of the caller's account, this one included, and deletes
+        the `refresh_token` and `tl_signed_in` cookies. WebSockets close; access
+        tokens already issued stay valid until they expire, at most 15 minutes.
+      operationId: logout_all_api_v1_auth_logout_all_post
+      x-source: services/auth-svc/routers/auth.py:logout_all
+      x-roles:
+      - signed-in
+      x-kong-route: auth-routes
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Every session is ended; both cookies are deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           description: Validation Error
           content:
@@ -269,9 +297,7 @@ paths:
       tags:
       - auth
       summary: Set a new password
-      description: |
-        Uses the `reset_token` from `verify-otp`. Sessions already signed in stay
-        signed in (finding API-13).
+      description: Uses the `reset_token` from `verify-otp`. Ends every session of the account.
       operationId: reset_password_api_v1_auth_reset_password_post
       x-source: services/auth-svc/routers/password_reset.py:reset_password
       x-roles:
@@ -514,20 +540,21 @@ components:
       bearerFormat: JWT
       description: |
         The access token returned by sign-in, refresh, sign-up and accepting an
-        invitation. HS256, signed with `SECRET_KEY`; claims `sub` (user ID), `role`,
-        `type: access`, `iss: techlearn-jwt`, `exp`. Valid for 60 minutes
-        (`ACCESS_TOKEN_EXPIRE_MINUTES`). Every service checks it itself; Kong doesn't.
-        The role is read from the token, so a role change or a deactivation takes
-        effect when the token is next refreshed, at most 60 minutes later.
+        invitation. EdDSA (Ed25519), signed by auth-svc; the `kid` header names the
+        key. Claims `sub` (user ID), `role`, `sid` (session ID), `type: access`,
+        `iss: techlearn-jwt`, `exp`. Valid for 15 minutes. Every service checks it
+        itself; Kong doesn't. The role is read from the token: a role change or a
+        deactivation ends the person's sessions, and a token already issued works
+        until it expires.
     refreshCookie:
       type: apiKey
       in: cookie
       name: refresh_token
       description: |
-        The refresh token: an HS256 JWT with `type: refresh`, valid for 7 days
-        (`REFRESH_TOKEN_EXPIRE_DAYS`), in an `HttpOnly; Secure; SameSite=Strict`
-        cookie set by sign-in, refresh, sign-up and accepting an invitation. Each
-        refresh replaces it and blocks the old one in Redis.
+        The refresh token: an opaque value that belongs to a session record, in an
+        `HttpOnly; Secure; SameSite=Strict` cookie set by sign-in, refresh, sign-up
+        and accepting an invitation. Valid for 7 days (`REFRESH_TOKEN_EXPIRE_DAYS`),
+        and never longer than 30 days after the sign-in. Each refresh replaces it.
   responses:
     BadRequest:
       description: The request can't be carried out, for a reason given in `detail`.
@@ -923,9 +950,13 @@ components:
           type: string
           title: Token Type
           default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
       type: object
       required:
       - access_token
+      - expires_in
       title: TokenResponse
     ValidationError:
       properties:

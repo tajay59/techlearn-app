@@ -11,26 +11,39 @@ Channels, all on the cache Redis:
     notifications:{user_id}      one user
     notifications:role:{role}    every signed-in user with that role
     mqtt:{broker_id}:{topic}     live values published by mqtt-svc
+    sessions:ended:{user_id}     not for browsers: closes that person's sockets
+
+A socket opened with a ticket belongs to a sign-in session. When the session
+ends (ADR-0030), the Kafka event session.ended reaches one worker, which
+publishes on the last channel; every worker then closes the sockets it holds,
+with code 4401. A socket opened after that is refused the same way: an access
+token outlives its session by up to 15 minutes and could still get a ticket.
 """
 import asyncio
 import json
 import logging
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from fastapi import WebSocket
 
 from config import settings
+from db.mongodb import get_db
 from db.redis import get_cache
 
 log = logging.getLogger(__name__)
 
 QUEUE_SIZE = 100
+SESSION_ENDED_CODE = 4401
+_ENDED_PREFIX = "sessions:ended:"
 _KEEPALIVE_CHANNEL = "ws:hub:keepalive"   # keeps the subscription open when no socket is
 
 
 class _Socket:
-    def __init__(self, ws: WebSocket):
+    def __init__(self, ws: WebSocket, session_id: str | None = None):
         self.ws = ws
+        self.session_id = session_id
+        self.ended = asyncio.Event()
         self.queue: asyncio.Queue[str] = asyncio.Queue(maxsize=QUEUE_SIZE)
 
     def offer(self, data: str) -> None:
@@ -75,8 +88,19 @@ async def _read() -> None:
             continue
         if not message or message.get("type") != "message":
             continue
-        for sock in list(_channels.get(message["channel"], ())):
-            sock.offer(message["data"])
+        _deliver(message["channel"], message["data"])
+
+
+def _deliver(channel: str, data: str) -> None:
+    socks = list(_channels.get(channel, ()))
+    if channel.startswith(_ENDED_PREFIX):
+        ended = json.loads(data)["session_id"]   # None: all of the person's sessions
+        for sock in socks:
+            if ended is None or sock.session_id == ended:
+                sock.ended.set()
+        return
+    for sock in socks:
+        sock.offer(data)
 
 
 async def _register(channels: list[str], sock: _Socket) -> None:
@@ -102,10 +126,38 @@ async def _unregister(channels: list[str], sock: _Socket) -> None:
                     pass
 
 
-async def serve(ws: WebSocket, channels: list[str], first: str | None = None) -> None:
-    """Stream the channels' messages to an accepted socket until it closes."""
-    sock = _Socket(ws)
+async def _session_seconds_left(session_id: str | None) -> float:
+    """How long the session may still last; 0 when it has ended."""
+    session = await get_db().sessions.find_one({"_id": session_id, "ended_at": None}, {"expires_at": 1})
+    if not session:
+        return 0
+    expires_at = session["expires_at"]
+    if expires_at.tzinfo is None:   # PyMongo returns naive datetimes in UTC
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return max(0, (expires_at - datetime.now(timezone.utc)).total_seconds())
+
+
+async def serve(ws: WebSocket, channels: list[str], first: str | None = None,
+                ticket: dict | None = None) -> None:
+    """Stream the channels' messages to an accepted socket until it closes, or
+    until the session of the ticket that opened it ends."""
+    sock = _Socket(ws, (ticket or {}).get("session_id"))
+    if ticket:
+        channels = [*channels, f"{_ENDED_PREFIX}{ticket['user_id']}"]
     await _register(channels, sock)
+    seconds_left = None
+    if ticket:
+        # After registering: a session that ends from here on is announced on
+        # the channel, so nothing falls between the check and the listening.
+        try:
+            seconds_left = await _session_seconds_left(sock.session_id)
+        except Exception as exc:
+            log.warning("ws_hub_session_check_failed: %s", exc)
+            seconds_left = 0
+        if not seconds_left:
+            await _unregister(channels, sock)
+            await ws.close(code=SESSION_ENDED_CODE)
+            return
     if first:
         sock.offer(first)
 
@@ -113,14 +165,24 @@ async def serve(ws: WebSocket, channels: list[str], first: str | None = None) ->
         while True:
             await ws.send_text(await sock.queue.get())
 
-    pump = asyncio.create_task(_pump())
-    try:
+    async def _receive() -> None:
         while True:
             await ws.receive_text()   # clients send nothing; this ends when they close
+
+    pump = asyncio.create_task(_pump())
+    waits = [asyncio.create_task(_receive()), asyncio.create_task(sock.ended.wait())]
+    try:
+        done, _ = await asyncio.wait(waits, timeout=seconds_left, return_when=asyncio.FIRST_COMPLETED)
+        if sock.ended.is_set() or not done:   # ended, or its 30 days are over
+            pump.cancel()
+            await ws.close(code=SESSION_ENDED_CODE)
     except Exception:
         pass
     finally:
-        pump.cancel()
+        for task in (pump, *waits):
+            task.cancel()
+        # Their errors (the browser went away) are the normal end.
+        await asyncio.gather(pump, *waits, return_exceptions=True)
         await _unregister(channels, sock)
 
 
@@ -138,3 +200,8 @@ async def send_to_user(user_id: str, payload: dict) -> None:
 
 async def send_to_role(role: str, payload: dict) -> None:
     await get_cache().publish(f"notifications:role:{role}", json.dumps(payload))
+
+
+async def close_sessions(user_id: str, session_id: str | None) -> None:
+    """Close the sockets of one ended session, or of all of a person's sessions."""
+    await get_cache().publish(f"{_ENDED_PREFIX}{user_id}", json.dumps({"session_id": session_id}))

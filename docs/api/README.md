@@ -5,7 +5,7 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](../PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 13). No questions remain open |
-| **Contract version** | 0.4.0: the API and events as built for TechLearn 0.5.0. 1.0.0 is planned (section 11) |
+| **Contract version** | 0.5.0: the API and events as built for TechLearn 0.8.0. 1.0.0 is planned (section 11) |
 | **Describes** | `main` at `07cb12e` (2026-12-16, PR #16). Written from the code, with every route checked against `kong/kong.yml`. PR #22 (open) changes no route or event |
 | **Related** | Documentation index #5 · TAD · [Data Schema](../DATA_SCHEMA.md) · [TRD](../TRD.md) · [CLAUDE.md](../../CLAUDE.md) · [EngSpec v2](../../TechLearn_EngSpec_v2_final.md) §21 |
 
@@ -53,7 +53,7 @@ Open them with a viewer that runs on your own machine, not by pasting them into 
 | Services with an HTTP API | 9 |
 | HTTP operations | 127: 119 reached through Kong, 8 internal (the health checks of every service except tutorial-svc) |
 | Operations that need no sign-in | 34, nine of them health checks |
-| Kafka topics | 20: 11 with a consumer, 9 without (API-16); 3 of them never actually sent (API-1) |
+| Kafka topics | 22: 13 with a consumer, 9 without (API-16); 3 of them never actually sent (API-1) |
 | Kafka consumer groups | 3: `tutorial-svc`, `search-svc`, `notif-svc` |
 | Redis pub/sub channel patterns | 4 |
 | WebSockets | 2: `/ws/notifications` (ticket), `/ws/mqtt` (published topics; any topic with an author's ticket) |
@@ -87,7 +87,7 @@ As routes gain Pydantic response models in the code, their response entries in t
 
 ## 4. Conventions
 
-These describe contract 0.4.0, the code as built. Section 11 lists what changes in 1.0.0.
+These describe contract 0.5.0, the code as built. Section 11 lists what changes in 1.0.0.
 
 ### 4.1 Base URL and routing
 
@@ -263,18 +263,18 @@ Kong's own errors (no route, its rate limit) are formatted the same way through 
 
 | | Access token | Refresh token |
 |---|---|---|
-| Form | JWT, HS256, signed with `SECRET_KEY` | JWT in the `refresh_token` cookie |
-| Lifetime | 60 minutes | 7 days |
+| Form | JWT, EdDSA (Ed25519), signed by auth-svc; the `kid` header names the key ([ADR-0029](../adr/0029-ed25519-token-signing.md)) | Opaque, `<session ID>.<secret>.<secret>`, in the `refresh_token` cookie |
+| Lifetime | 15 minutes (`expires_in` in the answer) | 7 days from the last refresh, at most 30 days from the sign-in |
 | Where | Response body of sign-in and refresh; the SPA keeps it in memory only | `HttpOnly; Secure; SameSite=Strict`, no `Path`, so the browser sends it only to `/api/v1/auth/...` |
 | Sent as | `Authorization: Bearer <token>` | The cookie, automatically |
-| Claims | `sub` (user ID), `role`, `type: access`, `iss: techlearn-jwt`, `exp` | `sub`, `type: refresh`, `iss`, `exp` |
+| Claims | `sub` (user ID), `role`, `sid` (session ID), `type: access`, `iss: techlearn-jwt`, `exp` | None |
 
 - **Sign in:** `POST /api/v1/auth/login` returns `{"access_token": "...", "token_type": "bearer"}` and sets the cookie.
-- **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active; the old refresh token is blocklisted in Redis. The SPA refreshes once on a `401` and retries the request, and refreshes silently on the first page load.
-- **Sign out:** `POST /api/v1/auth/logout` blocklists the refresh token and clears the cookie.
+- **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active. The old refresh token gets the same new one for 30 seconds; sent later, it ends the session ([ADR-0030](../adr/0030-session-records-and-short-access-tokens.md)). A refused refresh deletes the cookies. The SPA refreshes shortly before the access token expires, once more on a `401`, and silently on the first page load.
+- **Sign out:** `POST /api/v1/auth/logout` ends the session and clears the cookies. `POST /api/v1/auth/logout-all` ends all of the person's sessions.
 - **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `student` account and signs in.
-- Each service checks the access token itself (`utils/auth.py`); Kong doesn't. A role change reaches the token at the next refresh, so it takes effect within 60 minutes.
-- A password reset doesn't end existing sessions, and a deactivated account keeps its access token until it expires (API-13).
+- Each service checks the access token itself, with auth-svc's public key (`utils/auth.py`); Kong doesn't.
+- A password reset, a role change, a deactivation and a deletion end all of the person's sessions, which also closes their WebSockets. An access token already issued works until it expires, at most 15 minutes.
 
 **Short-lived tickets** for connections that can't send a header:
 
@@ -359,6 +359,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 | `user.invited` | user-svc | Nobody | 7 days |
 | `user.updated` | user-svc | Nobody | 7 days |
 | `user.deleted` | user-svc | tutorial-svc (archives the person's tutorials) | 7 days |
+| `session.ended` | auth-svc, user-svc | tutorial-svc (closes the session's WebSockets) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
 | `email.account_notice` | auth-svc | notif-svc | 1 day |
 | `email.user_created` | user-svc | notif-svc | 1 day |
@@ -383,7 +384,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 | Who | Signed in, with a ticket | Anyone, for the topics published tutorials use; authors, editors and admins, with a ticket, for any topic | The uploader, an editor or an admin, with a token |
 | Query | `ticket` | `broker_id`, `topic`, optional `ticket` | `token` |
 | Sends | The person's and their role's notifications | The cached value, then each new value of one topic | Progress until `ready` or `failed` |
-| Checks | `Origin` in `WS_ALLOWED_ORIGINS` (close `4000`); no ticket `4001`; bad ticket `4003` | `Origin` (close `4000`); a topic this reader may not read, or a bad ticket, `4003` | Token: `401`, `403`; asset: `404` |
+| Checks | `Origin` in `WS_ALLOWED_ORIGINS` (close `4000`); no ticket `4001`; bad ticket `4003`; the session ended `4401` | `Origin` (close `4000`); a topic this reader may not read, or a bad ticket, `4003`; the ticket's session ended `4401` | Token: `401`, `403`; asset: `404` |
 | Notes | No replay of missed messages; no ID on messages (API-25) | No wildcards. The published pairs are cached for 10 minutes and rebuilt when a tutorial is published, unpublished or deleted | Not used by the SPA yet, which polls instead |
 
 ### 9.4 MQTT

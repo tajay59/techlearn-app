@@ -17,6 +17,7 @@ ENSURE_TOPICS: dict[str, dict[str, str]] = {
     "email.otp": {"retention.ms": str(60 * 60 * 1000)},
     # Holds an e-mail address; a day is enough to send it.
     "email.account_notice": {"retention.ms": str(24 * 60 * 60 * 1000)},
+    "session.ended": {},
 }
 
 events = EventProducer(settings.kafka_bootstrap_servers, get_db, ENSURE_TOPICS)

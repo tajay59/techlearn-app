@@ -189,12 +189,12 @@ const showBar = computed(() => props.showToolbar !== false)
         <span class="text-sm select-none" :style="{ color: th.dim }">●</span>
         <span class="text-xs font-semibold" :style="{ color: th.text }">Serial Monitor</span>
         <span
-          class="text-[10px] px-1.5 py-0.5 rounded font-mono"
+          class="text-[11px] px-1.5 py-0.5 rounded font-mono"
           :style="{ backgroundColor: th.border, color: th.dim }"
         >{{ baudLabel }}</span>
         <span
           v-if="state === 'done'"
-          class="text-[10px] px-1.5 py-0.5 rounded font-mono"
+          class="text-[11px] px-1.5 py-0.5 rounded font-mono"
           :style="{ backgroundColor: th.border, color: th.accent }"
         >DONE</span>
       </div>

@@ -90,7 +90,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 1. Sign in, then reload the page.
 2. Close the browser context, keeping cookies, and open the site again.
 
-**Expected:** Both times the person is still signed in without seeing the Log in page. The sign-in lasts up to 7 days without a visit.
+**Expected:** Both times the person is still signed in without seeing the Log in page. The sign-in lasts up to 7 days without a visit, and at most 30 days in all.
 
 ### TC-ACC-10 Log out
 
@@ -117,7 +117,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 1. Sign in as the seed student and open `/profile`.
 2. As an admin, deactivate the student. Wait for the student's access token to expire (or expire it in the test), then reload data on the student's page.
 
-**Expected:** The student is told the session has ended and offered Log in, with a way back to the page. Today the app signs out silently and the waiting requests never finish (FLOW-14; APD default C-6).
+**Expected:** The student is told the session has ended and offered Log in, with a way back to the page. Today the app signs out silently (FLOW-14; APD default C-6).
 
 ## ACC-4 Reset a forgotten password
 

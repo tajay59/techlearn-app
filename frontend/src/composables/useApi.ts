@@ -7,50 +7,33 @@ const api: AxiosInstance = axios.create({
   withCredentials: true, // send refresh_token cookie automatically
 })
 
-// Attach access token from authStore on every request
-api.interceptors.request.use((config) => {
-  const auth = useAuthStore()
-  if (auth.accessToken) {
-    config.headers.Authorization = `Bearer ${auth.accessToken}`
-  }
+// Attach the access token on every request, a new one if it is about to
+// expire (it lasts 15 minutes)
+api.interceptors.request.use(async (config) => {
+  const token = await useAuthStore().freshToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
 // A rate limit's 429 says how long to wait (utils/rateLimit.ts)
 addRateLimitDetail(api)
 
-// On 401: attempt silent refresh, retry once, then logout
-let isRefreshing = false
-let queue: Array<() => void> = []
-
+// On 401: get a new access token once and repeat the request. If the session
+// is over, the store signs out; if the server can't be reached, it doesn't.
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
-    const original = error.config as AxiosRequestConfig & { _retry?: boolean }
+    const original = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
+    const auth = useAuthStore()
 
-    if (error.response?.status === 401 && !original._retry) {
-      if (isRefreshing) {
-        return new Promise<void>((resolve) => {
-          queue.push(resolve)
-        }).then(() => api(original))
-      }
-
+    if (error.response?.status === 401 && original && !original._retry && auth.mayHaveSession()) {
       original._retry = true
-      isRefreshing = true
-
       try {
-        const auth = useAuthStore()
-        await auth.refresh()
-        queue.forEach((cb) => cb())
-        queue = []
-        return api(original)
+        await auth.refresh()   // shared by every request that failed meanwhile
       } catch {
-        const auth = useAuthStore()
-        auth.logout()
         return Promise.reject(error)
-      } finally {
-        isRefreshing = false
       }
+      return api(original)
     }
 
     return Promise.reject(error)

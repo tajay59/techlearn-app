@@ -96,7 +96,7 @@ const shellStyle = computed(() => {
         class="flex flex-col items-center justify-center gap-2 py-12 bg-gray-50"
       >
         <AppIcon icon="html" class="text-4xl text-gray-300" />
-        <span class="text-xs text-gray-400">No HTML content</span>
+        <span class="text-xs text-gray-600">No HTML content</span>
       </div>
 
       <!-- Always sandboxed with scripts only, never allow-same-origin: the
