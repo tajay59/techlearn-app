@@ -152,7 +152,7 @@ The security model, the architecture document (TAD), the infrastructure descript
 - **The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server** (run book: docs/deployment.md). It checks, backs up, checks out the tag, sets `TECHLEARN_TAG`, runs `up --wait` and logs the run. `--check` changes nothing; `--rollback` goes back to the previous version. Never run it, or any deploy step, yourself.
 - **On the production server, run plain `docker compose` with no `-f` flags, and never a plain `docker compose pull`.**
   - The server's `.env` sets `COMPOSE_FILE` to all three layers. Adding `-f` drops the shared-host layer: nginx would try to bind `:80`, which another project owns, and the memory limits would be lost.
-  - Another project on the server uses the same `mongo:7`, `redis:7-alpine` and `kong:3.9` tags. `docker-compose.yml` pins every upstream image by digest, which doesn't move those tags; keep it that way (Dependabot proposes new digests). The script pulls only TechLearn's images and pinned digests.
+  - Another project on the server uses the same `redis:7-alpine` and `kong:3.9` tags, and `mongo:7`, which TechLearn left for `mongo:8.0`. `docker-compose.yml` pins every upstream image by digest, which doesn't move those tags; keep it that way (Dependabot proposes new digests). The script pulls only TechLearn's images and pinned digests.
   - The server's checkout stays on the release's tag (detached `HEAD`); don't `git pull` there.
 - Keep schema changes additive so the previous release still runs after a rollback.
 - `.gitattributes` forces LF: scripts and configs are mounted into Linux containers, and CRLF breaks them. This repository is edited on Windows.

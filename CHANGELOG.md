@@ -9,6 +9,19 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- MongoDB moves from 7.0 to 8.0, the first of two steps to 9.0. There is no going back to 7.0 once step 3 below is done, except by restoring a backup, so:
+  1. **Before the deploy, make a backup and check that it restores.** On the server, `systemctl start techlearn-backup.service` (install it first if it isn't there: `scripts/backup/README.md`). Then, on your own machine, restore it into a throwaway container and compare the counts with production's ("To check a backup" in the same README). Every collection should be there, with counts that differ only by what changed since the backup.
+  2. **Deploy.** MongoDB restarts once, on 8.0, and keeps its data. `deploy.sh` first checks that production's MongoDB is 7 with feature compatibility version 7.0, and stops, changing nothing, if not.
+  3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"8.0\", confirm: true })"'` answers `{ ok: 1 }`. The release that brings 9.0 can't be deployed before this.
+- Going back: until step 3, `deploy.sh --rollback` works and starts MongoDB 7 on the same data, with a warning, because MongoDB doesn't support this for its Community edition (it worked when tried). After step 3, `deploy.sh` refuses: MongoDB 7 can't read the data any more. Then going back means restoring the backup from step 1, and losing what changed since: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back, which starts MongoDB 7 on an empty volume with the service users, and restore the backup into it ("Restore" in `scripts/backup/README.md`).
+- Development: a database from before runs on 8.0 as it is. Raise its feature compatibility version the same way before 9.0 arrives, or start from an empty one.
+
+### Changed
+
+- MongoDB 8.0, from 7.0: the first of two steps to 9.0 (TRD DEP-8, ADR-0024). `deploy.sh` refuses a MongoDB that skips a major version, or that would start on data whose feature compatibility version doesn't allow it, before anything changes. Dependabot no longer proposes MongoDB's minor versions (8.2, 8.3), which are steps of their own.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

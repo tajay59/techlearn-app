@@ -19,7 +19,7 @@
 # the tag, sets TECHLEARN_TAG, runs `docker compose up --wait`, checks
 # /healthz, writes a line to the deploy log and removes old TechLearn images.
 # It pulls only TechLearn's images and upstream images pinned by digest: a
-# shared tag such as mongo:7 is never pulled, because other projects on the
+# shared tag such as redis:7-alpine is never pulled, because other projects on the
 # server use it.
 #
 # The run book is docs/deployment.md.
@@ -106,6 +106,41 @@ upgrade_steps() {
 self_cmd() {
   if [ -f "$ROOT/scripts/deploy/deploy.sh" ]; then echo "scripts/deploy/deploy.sh"
   else echo "bash <(git show origin/main:scripts/deploy/deploy.sh)"; fi
+}
+
+# Whether the running MongoDB may be replaced by image $1 (TRD DEP-8). MongoDB
+# moves up one major version at a time, and only once its feature
+# compatibility version (FCV) equals the running version: otherwise the new
+# mongod refuses the data files ("UPGRADE PROBLEM", exit 62). Going back one
+# major works only while the FCV hasn't been raised yet (tried with 8.0 -> 7.0
+# and 9.0 -> 8.0; MongoDB doesn't support it for Community, so it warns);
+# after that it takes a restore from backup. Prints why not, or nothing when
+# the change may go ahead or there's no MongoDB container. The major comes
+# from the container's image, the FCV from mongod itself.
+mongo_major() { case "$1" in mongo:[0-9]*) local v=${1#mongo:}; echo "${v%%[@.]*}" ;; esac; }
+mongo_step_problem() {
+  local image=${1%%@*} to id from running fcv steps
+  to=$(mongo_major "$image")
+  id=$(docker compose ps -aq mongodb 2>/dev/null || true)
+  [ -n "$to" ] && [ -n "$id" ] || return 0
+  from=$(mongo_major "$(docker inspect "$id" --format '{{.Config.Image}}' 2>/dev/null)")
+  [ -n "$from" ] && [ "$to" != "$from" ] || return 0
+  running="$from.0"
+  steps="CHANGELOG.md, the Upgrade steps of the version that moved MongoDB to $(( to > from ? to - 1 : from ))"
+  if [ "$to" -gt $(( from + 1 )) ] || [ "$to" -lt $(( from - 1 )) ]; then
+    echo "MongoDB $running runs now and this version uses $image. MongoDB changes one major version at a time: deploy a version with MongoDB $(( to > from ? from + 1 : from - 1 )) first."
+    return 0
+  fi
+  fcv=$(docker exec "$id" sh -c 'exec mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "print(db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version)"' 2>/dev/null) || true
+  if [ -z "$fcv" ]; then
+    echo "couldn't read the feature compatibility version of the running MongoDB $running, so can't tell whether $image may start on its data. Is it running and healthy (docker compose ps mongodb)?"
+  elif [ "$to" -gt "$from" ] && [ "$fcv" != "$running" ]; then
+    echo "MongoDB $running runs with feature compatibility version $fcv, and $image needs $running. Check the app on $running, then raise it ($steps)."
+  elif [ "$to" -lt "$from" ] && [ "$fcv" != "$to.0" ]; then
+    echo "MongoDB $running runs with feature compatibility version $fcv, so $image can't start on its data any more. Restore the backup taken before the upgrade into a new volume instead ($steps)."
+  elif [ "$to" -lt "$from" ]; then
+    warn "MongoDB goes back from $running to $to.0 on the same data. Its feature compatibility version is still $fcv, so this works, but MongoDB doesn't support it for Community: check the app afterwards, and keep the backup from before the upgrade."
+  fi
 }
 
 main() {
@@ -213,6 +248,15 @@ main() {
     s && /^  [^ ]/ { name = $1; sub(/:$/, "", name) }
     s && /^    image: / { print name, $2 }')
   [ "${#pull[@]}" -gt 0 ] || die "found no TechLearn images in $TAG's Compose files"
+
+  # --- MongoDB's version step (TRD DEP-8) -------------------------------------
+  local mongo_problem
+  mongo_problem=$(mongo_step_problem "$(printf '%s\n' "$config" | awk '
+    /^services:/ { s = 1; next }
+    s && /^[^ ]/ { s = 0 }
+    s && /^  [^ ]/ { name = $1; sub(/:$/, "", name) }
+    s && name == "mongodb" && /^    image: / { print $2; exit }')")
+  [ -z "$mongo_problem" ] || die "$mongo_problem Nothing changed."
 
   # --- room on the server ---------------------------------------------------
   local docker_root free_gb used
