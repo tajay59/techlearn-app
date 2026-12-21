@@ -62,9 +62,10 @@ def subscribable(topic: str) -> bool:
     """Whether a topic may be subscribed to as it is. A block's topic is free
     text: a wildcard (`#`, `+`) would subscribe to many topics, so the narrowing
     would be lost for every reader. /ws/mqtt reads exact topics only, so a
-    wildcard topic never showed values anyway."""
+    wildcard topic never showed values anyway. Topics that start with `$` are the
+    broker's own figures (`$SYS/...`), which `#` never included either."""
     if not isinstance(topic, str) or not topic:
         return False
-    if "#" in topic or "+" in topic or "\x00" in topic:
+    if topic.startswith("$") or "#" in topic or "+" in topic or "\x00" in topic:
         return False
     return len(topic.encode("utf-8")) <= MAX_TOPIC_BYTES

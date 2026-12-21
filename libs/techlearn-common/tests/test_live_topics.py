@@ -40,11 +40,11 @@ def test_a_pair_splits_back():
         assert split(bad) is None
 
 
-@pytest.mark.parametrize("topic", ["lab/temp", "a", "/leading/slash", "$SYS-like/name", "ünïcode/topic"])
+@pytest.mark.parametrize("topic", ["lab/temp", "a", "/leading/slash", "price/$", "ünïcode/topic"])
 def test_exact_topics_may_be_subscribed(topic):
     assert subscribable(topic)
 
 
-@pytest.mark.parametrize("topic", ["#", "lab/#", "+", "lab/+/temp", "", "nul\x00byte", "x" * 65536, None, 5])
+@pytest.mark.parametrize("topic", ["$SYS/broker/clients/total", "#", "lab/#", "+", "lab/+/temp", "", "nul\x00byte", "x" * 65536, None, 5])
 def test_wildcards_and_bad_topics_may_not(topic):
     assert not subscribable(topic)
