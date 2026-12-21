@@ -42,7 +42,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Database driver | PyMongo's async API in every service; Motor goes | DEP-7 |
 | Database version | MongoDB 9, upgraded in place 7 → 8 → 9 on the current server, before the move | DEP-8 |
 | Password hashing | Argon2id with 64 MiB of memory, 3 passes and 4 lanes, from the start | SEC-2, SEC-10 |
-| Admin sign-in | Password plus a code from an authenticator app, with recovery codes; required for every admin | SEC-9 |
+| Admin and editor sign-in | Password plus a code from an authenticator app, with recovery codes; required for every admin and editor | SEC-9 |
 | UI library | PrimeVue and PrimeIcons removed; Vuetify only | DEP-4 |
 | End-to-end tests | Playwright; the full suite on every pull request, and a failure blocks merging | TST-1 to TST-4 |
 
@@ -108,7 +108,7 @@ The EngSpec's stack (§7.1) also named Highcharts, Paho MQTT.js, Prism.js and Ta
 | Error tracking everywhere | OPS-2 | Sentry SDKs for Vue and Python, reporting to hosted Sentry | |
 | Lock files | DEP-2 | uv: a `pyproject.toml` and `uv.lock` in each service ([ADR-0022](adr/0022-python-lock-files-with-uv.md)) | |
 | Argon2id password hashing | SEC-2, SEC-10 | argon2-cffi | Replaces bcrypt in auth-svc and user-svc |
-| Admin MFA | SEC-9 | TOTP (RFC 6238), for example with pyotp; a QR code for enrolment | |
+| Admin and editor MFA | SEC-9 | TOTP (RFC 6238) from `cryptography`, already a dependency; the QR code drawn in the browser by the npm package `qr` ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)) | |
 | End-to-end tests | TST-1 to TST-4 | `@playwright/test`, with Chromium, Firefox and WebKit | |
 
 ---
@@ -186,7 +186,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | SEC-6 | All public traffic uses HTTPS, and certificates renew without stopping any site | Met | |
 | SEC-7 | Embedded content is isolated: simulation and HTML-embed frames never get both `allow-scripts` and `allow-same-origin`, and authors can't switch the sandbox off | Not met | PLT-2 |
 | SEC-8 | Secrets live only in the server's `.env`, never in git; gitleaks scans every pull request | Partial: `seed_tutorials.py` has had no default database address since 0.4.0, but the old default password stays in the git history until it is changed | |
-| SEC-9 | Admins sign in with their password and a 6-digit code from an authenticator app (TOTP, RFC 6238, 30-second codes; a code can't be used twice). An admin without a second factor enrols at their next sign-in by scanning a QR code, and receives 10 one-time recovery codes, stored hashed. No token with the admin role is issued until the second step succeeds. TOTP secrets are encrypted at rest with Fernet. Wrong codes count toward the lockout in SEC-2. If an admin loses both the app and the recovery codes, another admin resets the second factor; an admin can't reset their own, every reset is in the audit log, and the admin enrols again at the next sign-in. So keep at least two admin accounts | Planned | ACC-10 |
+| SEC-9 | Admins and editors sign in with their password and a 6-digit code from an authenticator app (TOTP, RFC 6238, 30-second codes; a code can't be used twice). Others may turn it on. An admin or editor without a second factor sets it up at their next sign-in by scanning a QR code, and receives 10 one-time recovery codes, stored hashed. No token and no session is issued until the second step succeeds. TOTP secrets are encrypted at rest with Fernet, under a key only auth-svc holds. Wrong codes count toward the lockout in SEC-2. If someone loses both the app and the recovery codes, an admin resets the second factor; an admin can't reset their own, every reset is in the audit log, and the person sets it up again at the next sign-in. So keep at least two admin accounts; for the last admin there is a command on the server ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)) | Partial: everything is built except the audit log (Data Schema D-3); until it exists, resets are in the service log with who did them | ACC-10 |
 | SEC-10 | Password hashing stays inside the memory limits. At most 2 Argon2id hashes run at once in each auth-svc and user-svc process; further logins wait their turn rather than fail. On the shared server, the memory limits of auth-svc and user-svc go from 160 MB to 320 MB | Partial: both are built (a semaphore of 2 in `utils/passwords.py`, 320 MB in `docker-compose.shared-host.yml`); the load test of sign-in hasn't run | |
 
 ## 8. Environments

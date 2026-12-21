@@ -2,15 +2,16 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from bson import ObjectId
-from datetime import datetime, timezone
 import structlog
 from db.mongodb import get_db
 from db.redis import get_redis
 from utils.auth import get_current_user
 from utils.jwt import token_response
-from utils.sessions import SessionRefused, client_ip, end_all_sessions, rotate_session, sign_out, start_session
-from models.auth import TokenResponse
-from utils.account_notices import record_daily_failure
+from utils.sessions import SessionRefused, client_ip, end_all_sessions, end_session, rotate_session, sign_out
+from models.auth import SecondStep, TokenResponse
+from utils import second_factor
+from utils.lockout import check_lockout, clear_failures, record_wrong_password
+from utils.sign_in import ask_second_step, finish_sign_in, second_step
 from utils.session_cookies import set_session_cookies, clear_session_cookies
 from utils.passwords import upgrade_hash, verify_password
 
@@ -20,13 +21,6 @@ log = structlog.get_logger()
 _LOGIN_RATE_PREFIX    = "login_rl:"
 _LOGIN_RATE_LIMIT     = 5     # max attempts per window per IP
 _LOGIN_RATE_WINDOW    = 60    # seconds
-
-# The lockout counts failures per account *and* address (Security model SC-2):
-# someone who knows an address can lock it only for their own address, not for
-# its owner.
-_LOCKOUT_PREFIX       = "login_fail:"
-_LOCKOUT_THRESHOLD    = 10    # failed attempts before lockout
-_LOCKOUT_WINDOW       = 900   # 15 minutes
 
 
 async def _check_login_rate(ip: str, redis) -> None:
@@ -43,38 +37,7 @@ async def _check_login_rate(ip: str, redis) -> None:
         )
 
 
-def _lockout_key(user_id: str, ip: str) -> str:
-    return f"{_LOCKOUT_PREFIX}{user_id}:{ip}"
-
-
-async def _check_lockout(user_id: str, redis, ip: str) -> None:
-    key = _lockout_key(user_id, ip)
-    count = await redis.get(key)
-    if count and int(count) >= _LOCKOUT_THRESHOLD:
-        ttl = await redis.ttl(key)
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Account locked due to too many failed attempts. Try again in {ttl}s.",
-            headers={"Retry-After": str(ttl)},
-        )
-
-
-async def _record_failure(user_id: str, redis, ip: str, email: str) -> None:
-    key = _lockout_key(user_id, ip)
-    pipe = redis.pipeline()
-    pipe.incr(key)
-    pipe.expire(key, _LOCKOUT_WINDOW)
-    await pipe.execute()
-    # From every address together: at the daily ceiling the owner is
-    # e-mailed, and the account isn't locked (SC-2).
-    await record_daily_failure(user_id, email, redis)
-
-
-async def _clear_failures(user_id: str, redis, ip: str) -> None:
-    await redis.delete(_lockout_key(user_id, ip))
-
-
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | SecondStep)
 async def login(
     request: Request,
     response: Response,
@@ -92,7 +55,7 @@ async def login(
     # is acceptable; it does not reveal existence to someone who didn't register.
     if user:
         user_id = str(user["_id"])
-        await _check_lockout(user_id, redis, client_ip(request))
+        await check_lockout(user_id, redis, client_ip(request))
 
     # Always check a hash, to equalise response time for unknown vs wrong-password paths.
     # An account without a password (an invitation not yet accepted, then
@@ -102,25 +65,28 @@ async def login(
 
     if not user or not pw_ok:
         if user:
-            await _record_failure(user_id, redis, client_ip(request), user["email"])
+            await record_wrong_password(user_id, redis, client_ip(request), user["email"])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    await _clear_failures(user_id, redis, client_ip(request))
-    session = await start_session(db, user_id, request)
+    if second_step(user):
+        # The challenge is tied to the stored password, so a hash that is due
+        # for renewal is renewed before it, not after the answer.
+        if needs_rehash:
+            await upgrade_hash(db.users, user["_id"], stored_hash, form.password, log)
+            user = await db.users.find_one({"_id": user["_id"]}) or user
+        # The failures stay counted until the second step succeeds: a known
+        # password must not buy more guesses at the code.
+        return await ask_second_step(redis, user, request)
 
-    # Fire-and-forget — last_login update is not load-bearing for the response
-    background_tasks.add_task(
-        db.users.update_one,
-        {"_id": user["_id"]},
-        {"$set": {"last_login": datetime.now(timezone.utc)}},
-    )
+    await clear_failures(user_id, redis, client_ip(request))
+    answer = await finish_sign_in(db, user, request, response, with_code=False)
+
     # A bcrypt hash (or one with older settings) becomes Argon2id now that the
     # password is known; after the response, and never failing the sign-in.
     if needs_rehash:
         background_tasks.add_task(upgrade_hash, db.users, user["_id"], stored_hash, form.password, log)
 
-    set_session_cookies(response, session.refresh_token, session.max_age)
-    return token_response(user_id, user["role"], session.session_id)
+    return answer
 
 
 def _session_over(detail: str) -> JSONResponse:
@@ -145,6 +111,12 @@ async def refresh(request: Request, response: Response, refresh_token: str = Coo
     if not user:
         await end_all_sessions(db, session.user_id, "account_inactive", request)
         return _session_over("User not found")
+
+    # A role that must have a second factor is never given to a session without
+    # one, such as one from before the rule (ADR-0031).
+    if second_factor.is_required(user["role"]) and not session.second_factor:
+        await end_session(db, session.user_id, session.session_id, "second_factor_required", request)
+        return _session_over("Sign in again with your second factor")
 
     set_session_cookies(response, session.refresh_token, session.max_age)
     return token_response(session.user_id, user["role"], session.session_id)

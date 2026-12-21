@@ -152,7 +152,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | Status | Meaning in TechLearn |
 |---|---|
 | `400` | The request is malformed in a way the service checks itself: an invalid file, an unknown filter, a bad ID in the shop |
-| `401` | No access token, or it is invalid or expired. The SPA then refreshes once and retries. Also: a wrong or used WebSocket ticket or stream token |
+| `401` | No access token, or it is invalid or expired. The SPA then refreshes once and retries. Also: a wrong or used WebSocket ticket or stream token, and a two-step sign-in challenge that has ended (`login/code`, `login/setup`): the SPA asks for the password again |
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
 | `409` | The request conflicts with the current state: the tutorial changed meanwhile, the file is used by tutorials, the name is taken |
@@ -270,6 +270,7 @@ Kong's own errors (no route, its rate limit) are formatted the same way through 
 | Claims | `sub` (user ID), `role`, `sid` (session ID), `type: access`, `iss: techlearn-jwt`, `exp` | None |
 
 - **Sign in:** `POST /api/v1/auth/login` returns `{"access_token": "...", "token_type": "bearer"}` and sets the cookie.
+- **Two-step sign-in** ([ADR-0031](../adr/0031-second-factor-for-admins-and-editors.md)): for admins, editors and whoever has turned it on, sign-in returns `{"second_step": "code" | "setup", "challenge": "...", ...}` instead, with no cookie. `POST /api/v1/auth/login/code` (or `login/setup`, after setting up an app) with the challenge and a code signs in. The challenge works once and lasts 5 minutes (15 for a setup).
 - **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active. The old refresh token gets the same new one for 30 seconds; sent later, it ends the session ([ADR-0030](../adr/0030-session-records-and-short-access-tokens.md)). A refused refresh deletes the cookies. The SPA refreshes shortly before the access token expires, once more on a `401`, and silently on the first page load.
 - **Sign out:** `POST /api/v1/auth/logout` ends the session and clears the cookies. `POST /api/v1/auth/logout-all` ends all of the person's sessions.
 - **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `student` account and signs in.

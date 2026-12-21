@@ -6,10 +6,8 @@ from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
 from db.mongodb import get_db
 from db.redis import get_redis
-from utils.session_cookies import set_session_cookies
 from kafka.producer import publish
-from utils.jwt import token_response
-from utils.sessions import start_session
+from utils.sign_in import finish_sign_in
 from utils.passwords import hash_password
 from fastapi import Request, Response
 from utils.account_notices import notify_existing_account
@@ -172,6 +170,4 @@ async def verify_register( body: VerifyRegisterRequest, request: Request, respon
         "email":    pending["email"],
     })
 
-    session = await start_session(db, user_id, request)
-    set_session_cookies(response, session.refresh_token, session.max_age)
-    return token_response(user_id, "student", session.session_id)
+    return await finish_sign_in(db, {**doc, "_id": result.inserted_id}, request, response, with_code=False)

@@ -15,6 +15,26 @@ Every release of TechLearn that has reached production, newest first, and the ch
   - **Open a published tutorial with an HTML embed and check that it shows.** `curl -sI https://<site>/embed-code.html | grep -i -E 'x-frame-options|frame-ancestors'` must print nothing: a proxy in front of TechLearn that adds either header leaves embeds empty.
   - Open the MQTT admin page: a broker whose topics no tutorial uses shows "No topics in use" instead of "Connected", which is expected.
 - **Authors: check HTML embeds with links.** A link to another site inside an HTML embed no longer opens in the embed's frame; in Chrome and Edge, following one leaves an error in the embed until the page is reloaded. Put such links in the tutorial's text or in a button block. Links within the embed (`#section`) still work. The builder now warns about links to other sites too.
+- **Two-step sign-in for admins and editors** (ADR-0031). After the deploy, admins and editors set up an authenticator app at their next sign-in; nobody is locked out, but they can't work until they have done it. Before the deploy:
+  1. Check that at least two admin accounts are active and that their owners know their passwords. One admin can then reset the other's second factor.
+  2. Check that the server's clock is synchronised, as codes are accepted only within 30 seconds of it: `timedatectl show -p NTPSynchronized --value` prints `yes`.
+  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. With `X.Y.Z` the version to deploy:
+
+     ```sh
+     cd /opt/techlearn
+     git fetch -q --tags origin
+     git show vX.Y.Z:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
+     bash /tmp/gen-mfa-key.sh .env && rm /tmp/gen-mfa-key.sh
+     grep -c '^MFA_ENCRYPTION_KEY=.\{44\}$' .env   # 1
+     ```
+
+     It adds `MFA_ENCRYPTION_KEY` (secret, for auth-svc only) and refuses to replace one that exists. Keep it: without it, nobody with two-step sign-in can sign in. It is in the encrypted copy of `.env` in each backup.
+  4. Tell admins and editors to have an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, 2FAS or another).
+
+  After the deploy, each admin and editor is signed out at their next page load (an access token from before the deploy works for at most 15 minutes more), signs in again, scans the QR code, enters a code and saves the 10 recovery codes. Ask them to do it the same day. Admin › Users shows who hasn't ("not set up" in the Two-step column).
+- **If an admin loses both the phone and the recovery codes**, another admin resets it in Admin › Users. If no admin can sign in, on the server: `docker compose exec auth-svc python reset_second_factor.py <admin e-mail>`; the admin then signs in with their password and sets up a new app.
+- **On a rollback** to an earlier version, everyone signs in with the password alone again, and the apps and recovery codes stay in the database. Leave `MFA_ENCRYPTION_KEY` in `.env`. When this version is deployed again, admins' and editors' sessions from the rollback end at their next page load, and they sign in with their codes as before.
+- Development: run `scripts/ops/gen-mfa-key.sh .env` once. The smoke admin and editor (`scripts/ci/seed_smoke_users.py`) have an app with a fixed test secret; scripts that sign in as them work out the code.
 
 ### Added
 
@@ -22,6 +42,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Frontend unit tests with Vitest (`npm run test`): the block migrations, the contrast checks, the token refresh, and the builder's undo, crash recovery and editing lock. [P1-20]
 - CI fails when the test coverage of a critical file group falls below its floor (`tests/coverage-critical.toml`, `frontend/vitest.config.mts`), and shows each service's coverage in the job's summary. The target is 90%. [P1-20, TD-2]
 - CI checks that every block in the builder's palette, with its default settings, is accepted on save, and that the OpenAPI files match the code. [P1-20, A-1]
+- **Two-step sign-in** with an authenticator app (PRD ACC-10, TRD SEC-9, ADR-0031, roadmap P1-8). Admins and editors must use it; anyone else can turn it on in their profile. Setting it up shows a QR code, drawn in the page, and the key as text, and asks for a code before it counts. Ten recovery codes, shown once, with Copy and Download; the profile warns when 3 or fewer are left and makes new ones. Sign-in asks for the code after the password, or a recovery code instead. (P1-8)
+- Admin › Users shows who has two-step sign-in, and an admin can reset another person's when they have lost their phone. `reset_second_factor.py` does it on the server for the last admin. (P1-8)
+- E-mails to the account's owner when two-step sign-in is turned on, turned off or reset, when a recovery code is used, when new recovery codes are made, and when app codes are refused after many wrong ones. (P1-8)
 
 ### Changed
 
@@ -30,6 +53,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
   - A broker with no topic in use isn't connected to; its state is `idle` ("No topics in use"). The connection test works as before.
   - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
 - HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
+- For an admin or editor, a right password no longer signs in by itself: the session starts after the code. Wrong codes count towards the sign-in lockout like wrong passwords. A session of an admin or editor that began without a code ends at its next refresh. Turning two-step sign-in on or moving to another app signs the person out on their other devices. (P1-8)
 
 ## [0.8.0] - 2026-12-21
 

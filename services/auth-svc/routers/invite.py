@@ -3,7 +3,8 @@
 user-svc creates an invited account inactive and without a password, and keeps
 only the SHA-256 of a random token; the invitation e-mail links to
 /accept-invite?token=... Here the invited person checks the link and sets a
-password, which activates the account and signs them in.
+password, which activates the account and signs them in; an admin or editor
+sets up the second factor first (ADR-0031).
 
 Both routes are POST, so the token never sits in a URL that a server logs, and
 Kong limits them to 10 a minute per IP.
@@ -16,10 +17,9 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from db.mongodb import get_db
-from models.auth import TokenResponse
-from utils.jwt import token_response
-from utils.session_cookies import set_session_cookies
-from utils.sessions import start_session
+from db.redis import get_redis
+from models.auth import SecondStep, TokenResponse
+from utils.sign_in import ask_second_step, finish_sign_in, second_step
 from utils.passwords import hash_password
 
 router = APIRouter()
@@ -56,8 +56,10 @@ async def check_invite(body: InviteCheck, db=Depends(get_db)):
     return {"email": user["email"], "full_name": user.get("full_name") or "", "role": user["role"]}
 
 
-@router.post("/accept", response_model=TokenResponse)
-async def accept_invite(body: InviteAccept, request: Request, response: Response, db=Depends(get_db)):
+@router.post("/accept", response_model=TokenResponse | SecondStep)
+async def accept_invite(
+    body: InviteAccept, request: Request, response: Response, db=Depends(get_db), redis=Depends(get_redis),
+):
     user = await _find_invite(db, body.token)
     hashed = await hash_password(body.password)
     now = datetime.now(timezone.utc)
@@ -67,7 +69,6 @@ async def accept_invite(body: InviteAccept, request: Request, response: Response
             "is_active": True,
             "invite_status": "active",
             "activated_at": now,
-            "last_login": now,
         },
         "$unset": {"invite_token_hash": "", "invite_expires_at": ""},
     }
@@ -82,7 +83,7 @@ async def accept_invite(body: InviteAccept, request: Request, response: Response
     if not activated:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID)
 
-    user_id = str(activated["_id"])
-    session = await start_session(db, user_id, request)
-    set_session_cookies(response, session.refresh_token, session.max_age)
-    return token_response(user_id, activated["role"], session.session_id)
+    # An invited admin or editor sets up the second factor before the first session.
+    if second_step(activated):
+        return await ask_second_step(redis, activated, request)
+    return await finish_sign_in(db, activated, request, response, with_code=False)

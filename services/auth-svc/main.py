@@ -7,7 +7,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from db import mongodb, redis
 from kafka import producer
-from routers import auth, invite, password_reset, register
+from routers import auth, invite, password_reset, register, second_factor
 from config import settings
 
 structlog.configure(
@@ -68,6 +68,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(password_reset.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(register.router, prefix="/api/v1/auth/register", tags=["auth"])
+app.include_router(second_factor.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(invite.router, prefix="/api/v1/auth/invite", tags=["auth"])
 
 

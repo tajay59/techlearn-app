@@ -88,6 +88,7 @@ async def main() -> None:
     await client.close()
 
     print(f"Admin user created: {username} ({email})  [id: {result.inserted_id}]")
+    print("At the first sign-in you'll set up an authenticator app: have your phone at hand.")
 
 
 if __name__ == "__main__":
