@@ -1,0 +1,254 @@
+"""Pytest fixtures for the services' API tests (Test Strategy section 4.1, TD-1).
+
+A service loads them in its `tests/conftest.py`:
+
+    pytest_plugins = ["techlearn_common.testing"]
+
+and an API test module marks itself `pytestmark = pytest.mark.asyncio`.
+
+- `api`: an `httpx.AsyncClient` that calls the service's app in-process. The
+  app's lifespan runs against a real MongoDB, in a database of its own that is
+  dropped afterwards, and a real Redis, flushed before and after. Kafka is
+  faked (`kafka_events`), and the service's Kafka consumer is not started.
+- `db`: that test database, for setting up data and checking effects.
+- `kafka_events`: the fake Kafka. The service's `EventProducer` records each
+  event instead of sending it, never connects, and never drains the outbox.
+  Set `kafka_events.down = True` to make sends fail, so events go to the real
+  `event_outbox` collection as they would with Kafka down.
+- `tokens`: access tokens for a role, signed the way auth-svc signs them
+  (`tokens.user("author").headers`).
+
+MongoDB and Redis come from TEST_MONGO_URI and TEST_REDIS_URL: service
+containers in CI, `tests/compose.test.yml` locally. There are no defaults, so a
+test can never drop a database of a running stack by accident. Unset, the API
+tests skip; unset in CI (where CI is set), they fail.
+
+Run from a service's folder (`import main` is that service). This module is a
+test helper: it ships in the package but no service imports it, and the
+libraries it needs beyond pytest are imported only when a fixture runs.
+"""
+import copy
+import importlib
+import os
+import secrets
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+import pytest
+import pytest_asyncio
+
+MONGO_ENV = "TEST_MONGO_URI"
+REDIS_ENV = "TEST_REDIS_URL"
+
+
+# ---------------------------------------------------------------- tokens
+
+def mint_access_token(key: str, role: str, sub: str | None = None, *,
+                      minutes: int = 15, algorithm: str = "HS256", **claims) -> str:
+    """An access token like the one auth-svc issues at sign-in
+    (`utils/jwt.py` create_access_token): sub, role, iss, type and exp.
+    Extra claims override these, for tests of refused tokens."""
+    import jwt
+
+    payload = {
+        "sub": sub or new_user_id(),
+        "role": role,
+        "iss": "techlearn-jwt",
+        "type": "access",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
+        **claims,
+    }
+    return jwt.encode(payload, key, algorithm=algorithm)
+
+
+def new_user_id() -> str:
+    """A fresh id in the shape of a MongoDB ObjectId, as user ids are."""
+    return secrets.token_hex(12)
+
+
+@dataclass
+class TestUser:
+    __test__ = False   # not a test class, despite its name
+
+    id: str
+    role: str
+    token: str
+    headers: dict = field(init=False)
+
+    def __post_init__(self):
+        self.headers = {"Authorization": f"Bearer {self.token}"}
+
+
+class Tokens:
+    """Mints tokens with the service's own key, read when called (the
+    conftests set different test keys)."""
+
+    def key(self) -> str:
+        from config import settings   # the service's settings, from its folder
+
+        return settings.secret_key
+
+    def user(self, role: str, sub: str | None = None, **claims) -> TestUser:
+        sub = sub or new_user_id()
+        return TestUser(sub, role, mint_access_token(self.key(), role, sub, **claims))
+
+
+@pytest.fixture
+def tokens() -> Tokens:
+    return Tokens()
+
+
+# ---------------------------------------------------------------- fake Kafka
+
+class KafkaRecorder:
+    """What the code published, in order, as (topic, payload) pairs."""
+
+    def __init__(self):
+        self.events: list[tuple[str, dict]] = []
+        self.down = False
+
+    @property
+    def topics(self) -> list[str]:
+        return [topic for topic, _ in self.events]
+
+    def payloads(self, topic: str) -> list[dict]:
+        return [payload for t, payload in self.events if t == topic]
+
+    def clear(self) -> None:
+        self.events.clear()
+
+
+def _optional_module(name: str):
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name and name.startswith(exc.name):
+            return None   # the service has no such module
+        raise
+
+
+async def _nothing(*_args, **_kwargs) -> None:
+    return None
+
+
+def fake_kafka(monkeypatch, events, recorder: KafkaRecorder | None = None) -> KafkaRecorder:
+    """Make one `EventProducer` record its events instead of sending them,
+    and never connect or drain the outbox."""
+    recorder = recorder or KafkaRecorder()
+
+    async def send(topic: str, payload: dict) -> bool:
+        if recorder.down:
+            return False
+        recorder.events.append((topic, copy.deepcopy(payload)))
+        return True
+
+    # publish() and drain_once() call these through self, so the aliases the
+    # routers imported (publish = events.publish) see the fakes too.
+    monkeypatch.setattr(events, "_send", send)
+    monkeypatch.setattr(events, "_connect", _nothing)
+    monkeypatch.setattr(events, "_drain_forever", _nothing)
+    return recorder
+
+
+@pytest.fixture
+def kafka_events(monkeypatch) -> KafkaRecorder:
+    """The fake Kafka for the service's producer (`kafka/producer.py`,
+    `events`). The consumer in `kafka/consumer.py`, if any, isn't started:
+    test its handlers directly."""
+    recorder = KafkaRecorder()
+    producer = _optional_module("kafka.producer")
+    events = getattr(producer, "events", None)
+    if events is not None:
+        fake_kafka(monkeypatch, events, recorder)
+    consumer = _optional_module("kafka.consumer")
+    if consumer is not None:
+        for name in ("start", "stop"):
+            if hasattr(consumer, name):
+                monkeypatch.setattr(consumer, name, _nothing)
+    return recorder
+
+
+# ---------------------------------------------------------------- MongoDB, Redis, the app
+
+def _required_url(env: str) -> str:
+    url = os.environ.get(env, "")
+    if not url:
+        message = (f"{env} is not set: start tests/compose.test.yml and set {MONGO_ENV} and "
+                   f"{REDIS_ENV} (docs/CONTRIBUTING.md) to run the API tests")
+        if os.environ.get("CI"):
+            pytest.fail(message)
+        pytest.skip(message)
+    return url
+
+
+@pytest.fixture
+def test_database(monkeypatch) -> str:
+    """Point the service's settings and MongoDB connection at a database of
+    this test's own, and its Redis settings at the test Redis."""
+    mongo_uri = _required_url(MONGO_ENV)
+    redis_url = _required_url(REDIS_ENV)
+    name = f"test_{uuid.uuid4().hex[:16]}"
+
+    from config import settings   # the service's settings, from its folder
+
+    monkeypatch.setattr(settings, "mongo_uri", mongo_uri)
+    monkeypatch.setattr(settings, "mongo_db_name", name)
+    for attr in ("redis_url", "redis_cache_url"):
+        if hasattr(settings, attr):
+            monkeypatch.setattr(settings, attr, redis_url)
+    mongodb = importlib.import_module("db.mongodb")
+    connection = getattr(mongodb, "mongo", None)   # techlearn_common.mongo.MongoConnection
+    if connection is not None:
+        # Made at import, from the settings of that moment.
+        monkeypatch.setattr(connection, "_uri", mongo_uri)
+        monkeypatch.setattr(connection, "_db_name", name)
+    return name
+
+
+async def _flush_redis() -> None:
+    url = os.environ.get(REDIS_ENV, "")
+    try:
+        import redis.asyncio as aioredis
+    except ModuleNotFoundError:
+        return   # the service doesn't use Redis
+    client = aioredis.from_url(url)
+    try:
+        await client.flushdb()
+    finally:
+        await client.aclose()
+
+
+async def _drop_database(name: str) -> None:
+    from pymongo import AsyncMongoClient
+
+    client = AsyncMongoClient(os.environ[MONGO_ENV], serverSelectionTimeoutMS=5000)
+    try:
+        await client.drop_database(name)
+    finally:
+        await client.close()
+
+
+@pytest_asyncio.fixture
+async def api(test_database, kafka_events):
+    """The service's app, started, behind an httpx client."""
+    import httpx
+
+    main = importlib.import_module("main")   # the service in the current folder
+    app = main.app
+    await _flush_redis()
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                yield client
+    finally:
+        await _drop_database(test_database)
+        await _flush_redis()
+
+
+@pytest_asyncio.fixture
+async def db(api):
+    """The test database, through the service's own connection."""
+    mongodb = importlib.import_module("db.mongodb")
+    return mongodb.get_db()

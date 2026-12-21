@@ -7,6 +7,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check and the `get_current_user` dependency; `require_admin` |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
+| `techlearn_common.testing` | none: the service's dev group has what it needs | Pytest fixtures for the services' API tests (Test Strategy 4.1): `api`, `db`, `kafka_events`, `tokens`. Loaded by a service's `tests/conftest.py`; never imported by a service |
 
 ## Using it in a service
 

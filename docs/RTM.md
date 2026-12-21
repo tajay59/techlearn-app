@@ -37,18 +37,18 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
 | Verified | 0 | 0 | 0 |
-| Partly automated | 0 | 0 | 0 |
-| Not yet verified | 42 | 5 | 47 |
+| Partly automated | 2 | 0 | 2 |
+| Not yet verified | 40 | 5 | 45 |
 | By hand | 0 | 0 | 0 |
 | Failing | 28 | 2 | 30 |
 | No case | 29 | 43 | 72 |
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
-181 test cases; 0 of them have an automated test.
+181 test cases; 2 of them have an automated test.
 <!-- /rtm:summary -->
 
-- **Nothing is verified by a test yet.** No Playwright journey and no API test exists, so every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
+- **Almost nothing is verified by a test yet.** No Playwright journey exists, and only the first API tests do (P1-20: TC-PUB-02 and TC-PUB-04), so nearly every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
 - **Every live or partial PRD requirement has cases.** The PRD requirements with no case are all planned. Most TRD requirements have none, because load tests, drills, reports and the infrastructure prove them instead; the Evidence column says how each will be shown.
 - **Section 7 lists requirements the PRD or TRD calls Live or Met although a case is expected to fail.** The PRD's owner decides, row by row, whether the status or the case is wrong.
 - **Section 8 lists requirements that aren't done and that no roadmap item changes.** Section 9 adds known work with no roadmap item where the row also has other work.
@@ -265,12 +265,12 @@ PRD [section 6.8](PRD.md#68-review-and-publishing).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| PUB-1 | Submit for review; get it back with changes requested | Must | Live | TAD 10.3; ADR-0009; APD 5.4, F-5, F-6 | `POST /tutorials/{tutorial_id}/submit`, `…/request-changes`; `tutorial.submitted` | Initial build; P2-8 (FLOW-7, FLOW-8) | [TC-PUB-01](testing/cases/publishing.md#tc-pub-01-an-author-submits-a-saved-draft), [TC-PUB-02](testing/cases/publishing.md#tc-pub-02-submitting-a-tutorial-that-was-never-saved), [TC-PUB-03](testing/cases/publishing.md#tc-pub-03-changes-requested-then-resubmitted), [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits) | Not yet verified |
+| PUB-1 | Submit for review; get it back with changes requested | Must | Live | TAD 10.3; ADR-0009; APD 5.4, F-5, F-6 | `POST /tutorials/{tutorial_id}/submit`, `…/request-changes`; `tutorial.submitted` | Initial build; P2-8 (FLOW-7, FLOW-8) | [TC-PUB-01](testing/cases/publishing.md#tc-pub-01-an-author-submits-a-saved-draft), [TC-PUB-02](testing/cases/publishing.md#tc-pub-02-submitting-a-tutorial-that-was-never-saved), [TC-PUB-03](testing/cases/publishing.md#tc-pub-03-changes-requested-then-resubmitted), [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits) | Partly automated (2 of 4) |
 | PUB-2 | Review, then approve or send back | Must | Live | TAD 10.3; APD 5.5 | `/review/[id]`; `POST …/approve`, `POST …/request-changes`; `tutorial.approved` | Initial build | [TC-PUB-03](testing/cases/publishing.md#tc-pub-03-changes-requested-then-resubmitted), [TC-PUB-05](testing/cases/publishing.md#tc-pub-05-an-editor-reviews-and-approves), [TC-PUB-06](testing/cases/publishing.md#tc-pub-06-an-action-on-a-tutorial-in-the-wrong-status), [TC-PUB-07](testing/cases/publishing.md#tc-pub-07-authors-and-learners-cant-review) | Not yet verified |
 | PUB-3 | Publish, unpublish, archive | Must | Live | TAD 10.3; Data Schema 12.1; API A-8 | `/admin/tutorials`; `POST …/publish`, `…/unpublish`, `…/archive`; `tutorial.published`, `tutorial.unpublished` | Initial build; P1-23 (409 for a wrong state) | [TC-PUB-06](testing/cases/publishing.md#tc-pub-06-an-action-on-a-tutorial-in-the-wrong-status), [TC-PUB-07](testing/cases/publishing.md#tc-pub-07-authors-and-learners-cant-review), [TC-PUB-08](testing/cases/publishing.md#tc-pub-08-an-admin-publishes-an-approved-tutorial), [TC-PUB-09](testing/cases/publishing.md#tc-pub-09-editors-cant-publish), [TC-PUB-10](testing/cases/publishing.md#tc-pub-10-unpublish), [TC-PUB-11](testing/cases/publishing.md#tc-pub-11-archive-from-any-status) | Not yet verified |
 | PUB-4 | Readers see only reviewed content | Must | Partial | ADR-0009; TAD RISK-6, TQ-4 | The published-version pointer; `PUT /tutorials/{tutorial_id}` changes the title and description at once | P2-15 | [TC-PUB-08](testing/cases/publishing.md#tc-pub-08-an-admin-publishes-an-approved-tutorial), [TC-PUB-10](testing/cases/publishing.md#tc-pub-10-unpublish), [TC-PUB-12](testing/cases/publishing.md#tc-pub-12-saving-during-review-doesnt-change-what-readers-get), [TC-PUB-13](testing/cases/publishing.md#tc-pub-13-settings-outside-the-page-tree-on-a-published-tutorial), [TC-READ-03](testing/cases/reading.md#tc-read-03-an-unpublished-tutorial-is-never-shown) | Not yet verified |
 | PUB-5 | Push fixes live without a new review | Must | Live | ADR-0009 | `POST …/push-live` | Initial build | [TC-PUB-14](testing/cases/publishing.md#tc-pub-14-an-editor-pushes-a-fix-live), [TC-PUB-15](testing/cases/publishing.md#tc-pub-15-authors-cant-push-live) | Not yet verified |
-| PUB-6 | Authors edit only their own tutorials | Must | Live | TAD 9.3; Security 6 | Access checks in tutorial-svc | Initial build; P2-8 (FLOW-11) | [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits), [TC-PUB-16](testing/cases/publishing.md#tc-pub-16-an-author-edits-only-their-own-tutorials), [TC-PUB-17](testing/cases/publishing.md#tc-pub-17-editors-and-admins-edit-any-tutorial) | Not yet verified |
+| PUB-6 | Authors edit only their own tutorials | Must | Live | TAD 9.3; Security 6 | Access checks in tutorial-svc | Initial build; P2-8 (FLOW-11) | [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits), [TC-PUB-16](testing/cases/publishing.md#tc-pub-16-an-author-edits-only-their-own-tutorials), [TC-PUB-17](testing/cases/publishing.md#tc-pub-17-editors-and-admins-edit-any-tutorial) | Partly automated (1 of 3) |
 | PUB-7 | A record of who did what | Should | Partial | Data Schema 5.18, D-3 | `/admin/audit`; `GET /notifications/admin/audit` | P2-10 | [TC-PUB-18](testing/cases/publishing.md#tc-pub-18-see-who-did-what) | Failing: TC-PUB-18 (DATA-11) |
 
 ### 5.9 Notifications

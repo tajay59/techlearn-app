@@ -1,0 +1,39 @@
+# MongoDB and Redis for the services' API tests (Test Strategy section 4.1,
+# TD-1), on ports of their own so they run beside the development stack:
+#
+#   docker compose -f tests/compose.test.yml up -d --wait
+#   export TEST_MONGO_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6380/0
+#   docker compose -f tests/compose.test.yml down
+#
+# CI starts the same file (.github/workflows/ci.yml, python-test). The images
+# are those of docker-compose.yml, so the tests meet the versions production
+# runs; CI fails if they differ, and Dependabot updates both together.
+#
+# Nothing is kept: the data is in memory, and there is no login. The tests drop
+# their databases and flush Redis, so point them only at these containers.
+name: techlearn-tests
+
+services:
+  mongo:
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+    ports:
+      - "127.0.0.1:${TEST_MONGO_PORT:-27018}:27017"
+    tmpfs:
+      - /data/db
+      - /data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: redis-server --save "" --appendonly no
+    ports:
+      - "127.0.0.1:${TEST_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

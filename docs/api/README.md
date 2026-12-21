@@ -79,7 +79,7 @@ CHECK=1 scripts/api/build-all.sh    # only check: fails and shows the difference
 
 The files describe the code at `07cb12e`. Run the build on a branch that contains that commit: the `docs/prd` branch, where this folder was written, has older services and an older `kong.yml`.
 
-As routes gain Pydantic response models in the code, their response entries in the supplements are deleted (API-5). A CI step that runs the check on every pull request is part of A-1 but is not built yet; until it is, whoever changes a route runs the build and commits the result.
+As routes gain Pydantic response models in the code, their response entries in the supplements are deleted (API-5). CI runs the check on every pull request, in each service's job and without Docker (since 2026-12-21); whoever changes a route runs the build and commits the result.
 
 **AsyncAPI.** [events.asyncapi.yaml](events.asyncapi.yaml) is written from the producers and consumers in the code, which name their topics in one place each (`kafka/producer.py`, `kafka/consumer.py`). It was validated with the official parser, `@asyncapi/parser` 3.6.6, with no errors, warnings or hints.
 

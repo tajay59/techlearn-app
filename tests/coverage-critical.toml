@@ -1,0 +1,61 @@
+# The critical modules of Test Strategy section 5, per service, and the coverage
+# CI enforces on them (TD-2), read by scripts/ci/coverage_gate.py.
+#
+# The target is 90%. Until the tests for a module exist (roadmap P1-21), `floor`
+# is the coverage measured when the gate was added (P1-20, 2026-12-21), rounded
+# down: CI fails if a change lowers it. Raise a floor when tests raise the
+# coverage, never lower it; at 90 it stays at 90. Paths are relative to the
+# service's folder. A pull request that adds a critical module adds it here
+# and to section 5.
+#
+# The figure is coverage.py's branch measure (statements and branches
+# together), over the service's own tests plus the shared package's tests run
+# from its folder (TL_IMPL=service). Every other file is reported, not enforced.
+
+[auth-svc]
+floor = 56
+files = ["utils/jwt.py", "routers/auth.py"]
+
+[user-svc]
+floor = 90
+files = ["utils/auth.py"]
+
+[tutorial-svc]
+floor = 60
+files = [
+    "routers/publishing.py",
+    "models/page_tree.py",
+    "routers/locks.py",
+    "utils/access.py",
+    "routers/versions.py",
+    "utils/auth.py",
+]
+
+[asset-svc]
+floor = 15
+files = ["utils/storage_refs.py", "routers/assets.py", "utils/auth.py"]
+
+[settings-svc]
+floor = 17
+files = ["services/seeder.py", "utils/auth.py"]
+
+[search-svc]
+floor = 90
+files = ["kafka/extract.py"]
+
+[shop-svc]
+floor = 24
+files = ["services/seeder.py", "utils/auth.py"]
+
+[mqtt-svc]
+floor = 90
+files = ["utils/auth.py"]
+
+[notif-svc]
+# No critical module yet; its coverage is reported only.
+files = []
+
+# The shared package (libs/techlearn-common), measured in its own CI job.
+[techlearn-common]
+floor = 90
+files = ["src/techlearn_common/events.py", "src/techlearn_common/auth.py"]
