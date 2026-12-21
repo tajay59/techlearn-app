@@ -177,6 +177,9 @@ const page     = computed(() => {
   return Number.isInteger(n) && n > 0 && n < 10_000 ? n : 1
 })
 
+// "/learn/" is this page too, so the name is compared, not the path
+const onThisPage = () => route.name === '/learn'
+
 function listLink(cat: string, n = 1) {
   return { path: '/learn', query: { ...(cat && { category: cat }), ...(n > 1 && { page: String(n) }) } }
 }
@@ -205,7 +208,9 @@ async function load(alongside?: Promise<unknown>): Promise<void> {
     await alongside
     if (request !== latest) return  // the reader has moved on
     const lastPage = Math.max(1, Math.ceil(data.meta.total / PER_PAGE))
-    if (asked.page > lastPage) {  // an old link to a page that is gone
+    // An old link to a page that is gone. With no tutorials at all the track may
+    // only be misspelt: loadTracks corrects it, and the page still counts.
+    if (data.meta.total && asked.page > lastPage) {
       await router.replace(listLink(asked.category, lastPage))
       return
     }
@@ -277,9 +282,10 @@ async function loadTracks() {
   if (stats.status === 'fulfilled') libraryTotal.value = stats.value.data.tutorial_count
   tracksReady.value = true
   // A link typed by hand may spell the track in other capitals; the filter is exact
-  const asked = category.value.toLowerCase()
-  const track = tracks.value.find(t => t.category.toLowerCase() === asked)
-  if (track && track.category !== category.value && route.path === '/learn') router.replace(listLink(track.category, page.value))
+  const asked = category.value
+  if (!onThisPage() || tracks.value.some(t => t.category === asked)) return
+  const track = tracks.value.find(t => t.category.toLowerCase() === asked.toLowerCase())
+  if (track) router.replace(listLink(track.category, page.value))
 }
 
 // ── The featured tutorial ──────────────────────────────────────────────────────
@@ -301,6 +307,10 @@ async function findPick(): Promise<Tutorial | null> {
     for (const slug of slugs) {
       const found = published.data.find(t => t.slug === slug)
       if (found) return found
+      if (published.meta.total <= published.data.length) continue  // not published
+      try {
+        return (await api.get<Tutorial>(`/tutorials/by-slug/${slug}`)).data
+      } catch { /* not published: the next slide */ }
     }
   } catch { /* the page works without it */ }
   return null
@@ -359,8 +369,14 @@ function takePlace(): Place | null {
   }
 }
 
+// Once the reader scrolls, types or clicks, the page no longer moves by itself
+let busy = false
+const READER_EVENTS = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
+const onReader = () => { busy = true }
+
 async function returnTo(place: Place) {
   await nextTick()
+  if (busy) return
   window.scrollTo(0, place.top)
   if (!place.href) return
   const link = [...document.querySelectorAll<HTMLElement>('main a[href]')].find(a => a.getAttribute('href') === place.href)
@@ -378,24 +394,42 @@ function describePage() {
   )
 }
 
-watch([category, page], async ([cat], [oldCat]) => {
-  if (route.path !== '/learn') return  // leaving the page
-  describePage()
+let listed = ''  // the track and page last asked for
+
+watch(() => route.fullPath, async () => {
+  if (!onThisPage()) return  // leaving the page
+  const [oldCategory, oldPage] = JSON.parse(listed) as [string, number]
+  listed = JSON.stringify([category.value, page.value])
+  const sameTrack = category.value === oldCategory
   const place = takePlace()
-  const paging = !place && cat === oldCat  // another page of the same list
+  const path  = route.fullPath
+  busy = false
+  describePage()
+
+  const paging = !place && sameTrack && page.value !== oldPage
   if (paging) goToResults()
-  const landed = window.scrollY
-  await load()
-  if (paging && window.scrollY === landed) {
-    await nextTick()
-    resultsHeading.value?.scrollIntoView()  // the featured line may be back above it
+  else if (!place && (resultsHeading.value?.getBoundingClientRect().top ?? 0) < 0) window.scrollTo(0, 0)
+  if (sameTrack && page.value === oldPage) {  // only the address is spelt another way
+    if (place) await returnTo(place)
+    return
   }
-  if (place && place.path === route.fullPath) await returnTo(place)
+
+  const hadFocus = document.activeElement !== document.body
+  await load()
+  if (path !== route.fullPath) return
+  if (place) return returnTo(place)
+  await nextTick()
+  if (busy) return
+  if (paging) resultsHeading.value?.scrollIntoView()  // the featured line may be back above it
+  // The link that was used may have gone with the old list
+  if (hadFocus && document.activeElement === document.body) resultsHeading.value?.focus({ preventScroll: true })
 })
 
 onMounted(async () => {
   window.addEventListener('scroll', trackTop, { passive: true })
   window.addEventListener('pagehide', onPageHide)
+  READER_EVENTS.forEach(e => window.addEventListener(e, onReader, { passive: true, capture: true }))
+  listed = JSON.stringify([category.value, page.value])
   describePage()
   const place = takePlace()
   if (!place) window.scrollTo(0, 0)
@@ -412,6 +446,7 @@ onUnmounted(() => {
   clearTimeout(slowTimer)
   window.removeEventListener('scroll', trackTop)
   window.removeEventListener('pagehide', onPageHide)
+  READER_EVENTS.forEach(e => window.removeEventListener(e, onReader, { capture: true }))
 })
 </script>
 
