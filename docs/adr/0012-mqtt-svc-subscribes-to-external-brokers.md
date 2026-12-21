@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Built. Since 2026-12-16: TLS for `mqtts://`, one subscriber per service (TAD RISK-10, RISK-15). Amended 2026-12-21: only the topics in use, not `#` (see "Amendment"; proposed, for the owner to accept) |
+| **Implementation** | Built. Since 2026-12-16: TLS for `mqtts://`, one subscriber per service (TAD RISK-10, RISK-15). Amended 2026-12-21: only the topics in use, not `#` (see "Amendment", accepted 2026-12-21) |
 | **Date** | Decided during the build, before 2026-12-15; recorded 2026-12-15 |
 | **Deciders** | tajay59 |
 | **Requirements** | PRD LIVE-1 to LIVE-5; TRD SEC-5, PERF-7 |
@@ -37,7 +37,7 @@ Option 2, as built:
 - **No TLS.** A broker URL starting `mqtts://` is accepted, but the connection is made without TLS, so it fails and the username and password cross the network unencrypted (RISK-10). Fix: connect with TLS for `mqtts://`, and refuse a plain connection to a broker that has a password, except on the internal network.
 - `mqtt-svc` still uses Motor ([ADR-0024](0024-pymongo-async-and-mongodb-9.md)).
 
-## Amendment 2026-12-21: only the topics in use (proposed)
+## Amendment 2026-12-21: only the topics in use
 
 Security SD-2 decided that mqtt-svc subscribes only to the topics in use. How that is built:
 
