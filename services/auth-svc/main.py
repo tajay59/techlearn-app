@@ -75,7 +75,7 @@ app.include_router(invite.router, prefix="/api/v1/auth/invite", tags=["auth"])
 async def health():
     checks: dict[str, str] = {}
     try:
-        await mongodb.client.admin.command("ping")
+        await mongodb.ping()
         checks["mongodb"] = "ok"
     except Exception:
         checks["mongodb"] = "error"

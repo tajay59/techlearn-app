@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
+
 ## [0.5.0] - 2026-12-21
 
 Images `0.5.0` · [app#42] to [app#65] · API and events: contract 0.4.0

@@ -141,7 +141,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: libs/techlearn-common/uv.lock
       - name: Install dependencies
-        run: uv sync --frozen --python "${{ steps.v.outputs.python }}"
+        run: uv sync --frozen --all-extras --python "${{ steps.v.outputs.python }}"
       - name: Run tests
         run: uv run --frozen python -m pytest tests -q -p no:cacheprovider
 

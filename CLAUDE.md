@@ -82,6 +82,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 ### Auth
 
 - auth-svc issues HS256 JWTs signed with `SECRET_KEY`. The access token is returned in the response body. The refresh token goes in an httponly, `SameSite=strict` cookie; it is rotated on use, and the old one is blocklisted in Redis.
+- Each service's `db/mongodb.py` configures the shared `MongoConnection` (`libs/techlearn-common`) and exposes `connect`, `disconnect`, `get_db` and `ping`; mqtt-svc's own module still uses Motor.
 - Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.
 - Roles: `admin`, `author`, `editor`, `viewer`, `student` (`frontend/src/types/user.ts`).

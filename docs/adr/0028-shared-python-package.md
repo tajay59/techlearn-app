@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted 2026-12-21 |
-| **Implementation** | Started 2026-12-21: `libs/techlearn-common` with the token check (roadmap P1-4). Database and Kafka helpers, logging and the health endpoint follow |
+| **Implementation** | Started 2026-12-21: `libs/techlearn-common` with the token check, then the MongoDB connection (roadmap P1-4). The Kafka producer, logging and the health endpoint follow |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |
 | **Requirements** | TAD RISK-8, RISK-19 |
@@ -35,7 +35,7 @@ Accepted on 2026-12-21: option 2.
 - The package lives in `libs/techlearn-common` (source in `src/techlearn_common/`), with its own tests and lock file for its CI job.
 - Each service that uses it lists it as an editable path dependency, so tests in a checkout always run the current code.
 - Every service image gets the folder as the build context `common`: `additional_contexts` in `docker-compose.yml`, `build-contexts` in the release workflow, `--build-context` in `scripts/api/build-all.sh`. The Dockerfile copies it to `/build/libs/techlearn-common`, installs the dependencies from `/build/services/app` (so the relative path resolves) with `--no-editable`, then deletes `/build`. The service itself stays in `/app`.
-- The package takes what differs between services as arguments (the signing key, the algorithms) instead of reading their settings. Each service keeps a short module, such as `utils/auth.py`, that configures it; the routers import from there as before.
+- The package takes what differs between services as arguments (the signing key, the database address and name) instead of reading their settings. Its dependencies are split into extras (`auth`, `mongo`), so a service installs only the libraries of the parts it uses. Each service keeps a short module, such as `utils/auth.py` or `db/mongodb.py`, that configures it; the routers import from there as before.
 
 ## Consequences
 

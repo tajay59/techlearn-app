@@ -590,6 +590,30 @@ wheels = [
 ]
 
 [[package]]
+name = "techlearn-common"
+version = "0.1.0"
+source = { editable = "../../libs/techlearn-common" }
+dependencies = [
+    { name = "fastapi" },
+]
+
+[package.optional-dependencies]
+mongo = [
+    { name = "pymongo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "pyjwt", marker = "extra == 'auth'" },
+    { name = "pymongo", marker = "extra == 'mongo'" },
+]
+provides-extras = ["auth", "mongo"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest" }]
+
+[[package]]
 name = "techlearn-notif-svc"
 version = "0.0.0"
 source = { virtual = "." }
@@ -600,6 +624,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pymongo" },
     { name = "sentry-sdk" },
+    { name = "techlearn-common", extra = ["mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -616,6 +641,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pymongo", extras = ["srv"] },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
+    { name = "techlearn-common", extras = ["mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

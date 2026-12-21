@@ -71,7 +71,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 |---|---|---|
 | `frontend/` | The Vue 3 web app | `src/pages/` (one file per route), `src/components/{builder,viewer,admin,shared}/`, `src/stores/` (Pinia), `src/composables/`, `src/types/`, `src/utils/`, `src/schemas/`, `src/styles/`. `npm` with `package-lock.json` |
 | `services/<name>-svc/` | One FastAPI service each (nine) | `main.py`, `config.py`, `db/`, `kafka/`, `routers/`, `models/`, `utils/`, `pyproject.toml` with `uv.lock`, `Dockerfile`. Each folder is its own Docker build context. Tests go in `tests/` (Test Strategy 4.1) |
-| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check today. Services use it as a path dependency; each image gets the folder as the build context `common`. Its tests run in CI, and every service runs the token tests through its own `utils/auth.py` |
+| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check and the MongoDB connection today. Services use it as a path dependency, asking for the parts they use (`techlearn-common[auth,mongo]`); each image gets the folder as the build context `common`. Its tests run in CI, and every service runs the token tests through its own `utils/auth.py` |
 | `kong/kong.yml` | The API gateway: routes, methods, rate limits | DB-less; every API path prefix needs a route here (section 5.3) |
 | `nginx/` | The front door: the SPA, `/api`, `/media`, the WebSockets | |
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
@@ -260,9 +260,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 ### 5.8 Code copied into every service
 
-The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check is there: a service's `utils/auth.py` only configures it with the service's key, and every service runs the package's token tests through that file in CI. A change to the package reaches every service, so run every service's tests; a new dependency goes into every service's lock (`uv lock` in each folder).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check and the MongoDB connection are there: a service's `utils/auth.py` only configures the check with the service's key, and `db/mongodb.py` the connection with its address and database name. Every service runs the package's tests through those files in CI. A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `mongo`) and into every service's lock (`uv lock` in each folder).
 
-`db/mongodb.py` and `kafka/producer.py` are still copied into each service. **A fix to one copy goes into every copy in the same pull request.**
+`kafka/producer.py` is still copied into each service that publishes, and mqtt-svc keeps its own `db/mongodb.py` until it moves from Motor to PyMongo. **A fix to one copy goes into every copy in the same pull request.**
 
 ### 5.9 Logging
 
