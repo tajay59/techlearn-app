@@ -6,11 +6,13 @@ import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { gsap } from 'gsap'
 import api from '@/composables/useApi'
+import { isGatewayRateLimit } from '@/utils/rateLimit'
 import InputText from 'primevue/inputtext'
 
 const router = useRouter()
 
 const submitState = ref<'idle' | 'loading' | 'sent'>('idle')
+const limitError  = ref('')
 const card        = ref<HTMLElement | null>(null)
 const formEl      = ref<HTMLElement | null>(null)
 const heroHeading = ref<HTMLElement | null>(null)
@@ -25,10 +27,17 @@ const [email, emailAttrs] = defineField('email')
 
 const onSubmit = handleSubmit(async (values) => {
   submitState.value = 'loading'
+  limitError.value = ''
   try {
     await api.post('/auth/forgot-password', { email: values.email })
-  } catch {
-    // Always show success — backend never leaks registration status
+  } catch (err: any) {
+    // Otherwise always show success — backend never leaks registration status.
+    // A rate limit sent no code for any address, so it says so.
+    if (isGatewayRateLimit(err)) {
+      limitError.value = err.response.data.detail
+      submitState.value = 'idle'
+      return
+    }
   }
   submitState.value = 'sent'
   setTimeout(() => router.push(`/reset-password?email=${encodeURIComponent(values.email)}`), 2200)
@@ -121,6 +130,10 @@ onMounted(async () => {
                 <AppIcon icon="error" class="text-[13px]" />{{ errors.email }}
               </small>
             </div>
+
+            <p v-if="limitError" role="alert" class="text-red-500 text-xs flex items-center gap-1">
+              <AppIcon icon="error" class="text-[13px]" />{{ limitError }}
+            </p>
 
             <div class="form-field pt-2">
               <button

@@ -6,6 +6,7 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/auth'
+import { isGatewayRateLimit } from '@/utils/rateLimit'
 import { gsap } from 'gsap'
 import InputText from 'primevue/inputtext'
 
@@ -45,9 +46,10 @@ const onSubmit = handleSubmit(async (values) => {
       scale: 1.01, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out',
       onComplete: () => router.push((route.query.redirect as string) ?? '/'),
     })
-  } catch {
+  } catch (err: any) {
     submitState.value = 'error'
-    toast.add({ severity: 'error', summary: 'Login failed', detail: 'Invalid email or password', life: 4000 })
+    const detail = isGatewayRateLimit(err) ? err.response.data.detail : 'Invalid email or password'
+    toast.add({ severity: 'error', summary: 'Login failed', detail, life: 4000 })
     gsap.to(formEl.value, {
       keyframes: { x: [-10, 10, -7, 7, -4, 4, 0] },
       duration: 0.45,
