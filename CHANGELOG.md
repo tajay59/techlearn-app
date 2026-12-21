@@ -9,8 +9,15 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+Images `0.4.0` · [app#6] to [app#18] · API and events: contract 0.3.0
+
+**Release notes.** The home page is new. It says what TechLearn is, then shows the newest tutorials, the tracks that have published tutorials, tutorials for beginners and parts from the shop, with only real figures. The site takes a navy colour palette, has a menu and a search button on phones, and its carousels can be paused. In the banner editor, admins see when a slide leads to a tutorial or part that isn't published, and choose which part of a picture stays in view when it is cropped; such a slide is no longer shown. Tutorials keep their track when it is renamed. The shop is a catalogue for now: nothing can be ordered. Opening TechLearn in two tabs no longer signs you out, and a page that doesn't exist says so.
+
 ### Upgrade
 
+- During the deploy, Kong and MongoDB restart once, on newer builds of the same versions (3.9 and 7), and keep their data.
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
 - After the deploy, line the tracks up with the tutorials and add the new Vue and Security tutorials for review. On the server, from `/opt/techlearn`: `docker exec -i techlearn-tutorial-svc python - --author <your username> < scripts/data/home_tracks_2026_12.py` shows what it would do; add `--apply` to do it. It renames no tutorial, retires the Pedagogy, Writing and Platform tracks unless a published tutorial is filed under one, and adds three tutorials as drafts waiting for review. Running it twice changes nothing.
 - Then link the tutorials to their tracks by ID: `docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0001-tutorial-track-id.py` shows what it would do; add `--apply` to do it. Track counts are right before and after; until it runs, renaming a track still leaves its older tutorials behind.
@@ -52,6 +59,8 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - The Learn, shop and "page not found" pages have no small label above their heading. The Learn page's carousel opens with "Featured", as the home page's does.
 - Tutorial cards put the track and the date on one line and minutes and difficulty on the next, so neither wraps, even with a long track name or four cards across a small screen.
 - The home page's beginner tutorials make a full row of four when the library has them, and the parts shown are the ones most tutorials use, one per kind.
+- Kong 3.9 and MongoDB 7 run newer builds of the same versions. ([app#6])
+- The web app's libraries take their minor and patch updates: Vuetify 4.4.1, Vue Router 5.7.5, Pinia 4.1.1, Sentry 11.28.0, highlight.js 11.13.0, the Material Symbols icons, and for building it Vite 8.4.4 and vue-tsc 3.4.3. ([app#11])
 
 ### Fixed
 
@@ -299,7 +308,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tajay59/techlearn-app/tree/v0.3.0
 [0.2.1]: https://github.com/tajay59/techlearn/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/tajay59/techlearn/compare/v0.1.1...v0.2.0
@@ -330,3 +340,6 @@ Defaults chosen while writing, which can be changed:
 [#61]: https://github.com/tajay59/techlearn/pull/61
 [#62]: https://github.com/tajay59/techlearn/pull/62
 [#63]: https://github.com/tajay59/techlearn/pull/63
+[app#6]: https://github.com/tajay59/techlearn-app/pull/6
+[app#11]: https://github.com/tajay59/techlearn-app/pull/11
+[app#18]: https://github.com/tajay59/techlearn-app/pull/18

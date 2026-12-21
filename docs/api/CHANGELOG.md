@@ -6,17 +6,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
-### Added
-
-- `GET /media/{asset_id}` and `GET /api/v1/assets/{asset_id}/serve` take `variant=w640` and `variant=w960`: an image at most that wide, as WebP, for `srcset`. The first request makes it. Their ETag is the ID followed by `-w640` or `-w960`.
-- `PUT /api/v1/settings/banners`: each slide takes an optional `media_position`, `top`, `center` or `bottom`, saying which part of a cropped picture stays in view. `GET /api/v1/settings/banners` returns it when set.
-- Signing in, signing up, accepting an invitation and refreshing also set the cookie `tl_signed_in=1`, readable by scripts. Signing out deletes it with `refresh_token`. A client can skip `POST /api/v1/auth/refresh` when it is missing.
-
-### Changed
-
-- `POST /api/v1/auth/refresh`: refresh tokens carry a unique `jti`, so two issued in the same second differ. For 30 seconds after a token is replaced, sending it again answers `200` with the token that replaced it (unless that one was signed out) instead of `401`.
-- `POST /api/v1/auth/logout`: also blocks any token that replaced the signed-out one in the last 30 seconds.
-
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
@@ -44,6 +33,21 @@ The proposal of README section 11, to be confirmed route by route in the release
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.3.0] - 2026-12-21
+
+Ships with TechLearn 0.4.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- `GET /media/{asset_id}` and `GET /api/v1/assets/{asset_id}/serve` take `variant=w640` and `variant=w960`: an image at most that wide, as WebP, for `srcset`. The first request makes it. Their ETag is the ID followed by `-w640` or `-w960`.
+- `PUT /api/v1/settings/banners`: each slide takes an optional `media_position`, `top`, `center` or `bottom`, saying which part of a cropped picture stays in view. `GET /api/v1/settings/banners` returns it when set.
+- Signing in, signing up, accepting an invitation and refreshing also set the cookie `tl_signed_in=1`, readable by scripts. Signing out deletes it with `refresh_token`. A client can skip `POST /api/v1/auth/refresh` when it is missing.
+
+### Changed
+
+- `POST /api/v1/auth/refresh`: refresh tokens carry a unique `jti`, so two issued in the same second differ. For 30 seconds after a token is replaced, sending it again answers `200` with the token that replaced it (unless that one was signed out) instead of `401`.
+- `POST /api/v1/auth/logout`: also blocks any token that replaced the signed-out one in the last 30 seconds.
 
 ## [0.2.0] - 2026-12-20
 
