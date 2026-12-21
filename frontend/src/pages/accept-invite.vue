@@ -5,6 +5,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import SecondStepForm from '@/components/account/SecondStepForm.vue'
+import type { SecondStep } from '@/types/secondFactor'
 
 const route  = useRoute()
 const router = useRouter()
@@ -20,6 +22,8 @@ const password  = ref('')
 const confirmPw = ref('')
 const saving    = ref(false)
 const error     = ref('')
+const secondStep = ref<SecondStep | null>(null)   // admins and editors set up an app first
+const ended     = ref('')
 
 const INVALID_LINK = 'This invitation link is invalid or has expired. Ask an administrator to send a new one.'
 
@@ -52,13 +56,23 @@ onMounted(async () => {
   }
 })
 
+async function enter() {
+  await router.replace(role.value === 'student' || role.value === 'viewer' ? '/learn' : '/dashboard')
+}
+
+/** The invitation is used by now, so the way on is the sign-in page. */
+function endStep() {
+  secondStep.value = null
+  ended.value = 'Your password is set. Sign in with it to go on.'
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   error.value = ''
   try {
-    await auth.acceptInvite(token, password.value, fullName.value.trim() || undefined)
-    await router.replace(role.value === 'student' || role.value === 'viewer' ? '/learn' : '/dashboard')
+    secondStep.value = await auth.acceptInvite(token, password.value, fullName.value.trim() || undefined)
+    if (!secondStep.value) await enter()
   } catch (err: any) {
     const detail = err?.response?.data?.detail
     error.value = typeof detail === 'string' ? detail : 'Could not set your password. Try again.'
@@ -71,9 +85,18 @@ async function submit() {
 <template>
   <div class="min-h-screen bg-gray-100 flex items-center justify-center p-4">
     <main class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
-      <h1 class="text-2xl font-bold text-gray-900 mb-1">Join TechLearn</h1>
+      <h1 v-if="!secondStep" class="text-2xl font-bold text-gray-900 mb-1">Join TechLearn</h1>
 
-      <p v-if="checking" class="text-sm text-gray-500" role="status">Checking your invitation…</p>
+      <SecondStepForm v-if="secondStep" :step="secondStep" @done="enter" @restart="endStep" />
+
+      <template v-else-if="ended">
+        <p class="text-sm text-gray-700 mt-4" role="status">{{ ended }}</p>
+        <RouterLink to="/login" class="inline-block mt-6 text-sm font-medium text-blue-700 hover:underline">
+          Go to sign-in
+        </RouterLink>
+      </template>
+
+      <p v-else-if="checking" class="text-sm text-gray-500" role="status">Checking your invitation…</p>
 
       <template v-else-if="invalid">
         <p class="text-sm text-red-600 mt-4" role="alert">{{ invalid }}</p>

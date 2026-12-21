@@ -3,10 +3,11 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { errorText } from '@/utils/secondFactor'
 
 const auth  = useAuthStore()
 
@@ -44,6 +45,7 @@ interface User {
   invite_status: 'active' | 'pending' | 'disabled'
   created_at: string
   last_login: string | null
+  second_factor: boolean
 }
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -74,6 +76,11 @@ const deleting  = ref(false)
 // Deactivate confirm
 const deactivateTarget = ref<User | null>(null)
 const deactivating     = ref(false)
+
+// Two-step sign-in reset
+const resetTarget = ref<User | null>(null)
+const resetting   = ref(false)
+const resetCancel = ref<HTMLButtonElement | null>(null)
 
 const ROLES: User['role'][] = ['admin', 'editor', 'author', 'student']
 
@@ -216,6 +223,36 @@ async function confirmDeactivate() {
     showToast('Failed to deactivate', 'err')
   } finally {
     deactivating.value = false
+  }
+}
+
+// ── Two-step sign-in reset ─────────────────────────────────────────────────
+
+/** Whether this person must have a second factor and has none yet (ADR-0031). */
+function lacksSecondFactor(user: User): boolean {
+  return !user.second_factor && (user.role === 'admin' || user.role === 'editor')
+}
+
+async function askReset(user: User) {
+  resetTarget.value = user
+  menuOpen.value = null
+  await nextTick()
+  resetCancel.value?.focus()
+}
+
+async function confirmReset() {
+  const target = resetTarget.value
+  if (!target) return
+  resetting.value = true
+  try {
+    await api.post('/auth/second-factor/reset', { user_id: target.id })
+    users.value = users.value.map(u => (u.id === target.id ? { ...u, second_factor: false } : u))
+    showToast('Two-step sign-in reset', 'ok')
+    resetTarget.value = null
+  } catch (err) {
+    showToast(errorText(err, 'Reset failed'), 'err')
+  } finally {
+    resetting.value = false
   }
 }
 
@@ -366,13 +403,14 @@ async function submitInvite() {
                 <th class="px-4 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Email</th>
                 <th class="px-4 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Role</th>
                 <th class="px-4 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Status</th>
+                <th class="px-4 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Two-step</th>
                 <th class="px-4 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Last seen</th>
                 <th class="px-4 py-3 w-10"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
               <tr v-if="filtered.length === 0">
-                <td colspan="6" class="px-5 py-12 text-center text-sm text-gray-400">No users found</td>
+                <td colspan="7" class="px-5 py-12 text-center text-sm text-gray-400">No users found</td>
               </tr>
               <tr
                 v-for="user in filtered"
@@ -419,6 +457,11 @@ async function submitInvite() {
                   </span>
                 </td>
 
+                <!-- Two-step sign-in -->
+                <td class="px-4 py-3 text-sm" :class="lacksSecondFactor(user) ? 'text-amber-700' : 'text-gray-600'">
+                  {{ user.second_factor ? 'on' : lacksSecondFactor(user) ? 'not set up' : 'off' }}
+                </td>
+
                 <!-- Last seen -->
                 <td class="px-4 py-3 text-sm text-gray-400 tabular-nums">
                   {{ user.invite_status === 'pending' ? 'invited' : fmtAge(user.last_login) }}
@@ -429,6 +472,8 @@ async function submitInvite() {
                   <div class="relative inline-block">
                     <button
                       class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                      :aria-label="`Actions for ${user.full_name}`"
+                      :aria-expanded="menuOpen === user.id"
                       @click.stop="toggleMenu(user.id)"
                     >
                       <span class="w-4 h-4 flex items-center" v-html="SVG.more_horiz"></span>
@@ -444,6 +489,11 @@ async function submitInvite() {
                           class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                           @click="deactivateTarget = user; menuOpen = null"
                         >Deactivate</button>
+                        <button
+                          v-if="user.second_factor && user.id !== auth.user?.id"
+                          class="w-full whitespace-nowrap text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          @click="askReset(user)"
+                        >Reset two-step sign-in</button>
                         <button
                           v-if="user.id !== auth.user?.id"
                           class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
@@ -569,6 +619,37 @@ async function submitInvite() {
               :class="deactivating ? 'bg-amber-300 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600'"
               @click="confirmDeactivate"
             >{{ deactivating ? 'Deactivating…' : 'Deactivate' }}</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ── Two-step sign-in reset ──────────────────────────────────────────── -->
+    <Transition name="modal">
+      <div
+        v-if="resetTarget"
+        class="fixed inset-0 z-40 flex items-center justify-center bg-black/40"
+        @click.self="resetTarget = null"
+        @keydown.esc="resetTarget = null"
+      >
+        <div role="dialog" aria-modal="true" aria-labelledby="reset-title" class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden" @click.stop>
+          <div class="p-6">
+            <h2 id="reset-title" class="font-semibold text-gray-900 mb-1">Reset two-step sign-in?</h2>
+            <p class="text-sm text-gray-600">
+              Do this when <strong class="text-gray-700">{{ resetTarget.full_name }}</strong> has lost both the phone and the
+              recovery codes. Check first that the request really comes from them. They are signed out everywhere and get an
+              e-mail about it.
+              <template v-if="resetTarget.role === 'admin' || resetTarget.role === 'editor'">They set up a new app at their next sign-in.</template>
+            </p>
+          </div>
+          <div class="px-6 pb-5 flex justify-end gap-2">
+            <button ref="resetCancel" class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition-colors" @click="resetTarget = null">Cancel</button>
+            <button
+              :disabled="resetting"
+              class="px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors"
+              :class="resetting ? 'bg-red-300 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'"
+              @click="confirmReset"
+            >{{ resetting ? 'Resetting…' : 'Reset' }}</button>
           </div>
         </div>
       </div>

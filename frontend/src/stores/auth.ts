@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 import type { User, Role } from '@/types/user'
+import type { SecondStep } from '@/types/secondFactor'
 import { addRateLimitDetail } from '@/utils/rateLimit'
 
 // Sign-in and the other calls here use axios itself, not the api instance
@@ -59,13 +60,34 @@ export const useAuthStore = defineStore('auth', () => {
     expiresAt = 0
   }
 
-  async function login(email: string, password: string): Promise<void> {
+  /** Signs in, or returns the second step that must follow (ADR-0031). */
+  async function login(email: string, password: string): Promise<SecondStep | null> {
     const form = new FormData()
     form.append('username', email)
     form.append('password', password)
 
     const res = await axios.post('/api/v1/auth/login', form, { withCredentials: true })
+    return passwordAccepted(res.data)
+  }
+
+  async function passwordAccepted(answer: TokenAnswer | SecondStep): Promise<SecondStep | null> {
+    if ('second_step' in answer) return answer
+    await signedIn(answer)
+    return null
+  }
+
+  /** The second step: a code from the app, or a recovery code. */
+  async function finishWithCode(challenge: string, code: string): Promise<void> {
+    const res = await axios.post('/api/v1/auth/login/code', { challenge, code }, { withCredentials: true })
     await signedIn(res.data)
+  }
+
+  /** The second step for someone who sets up the app now. Returns the recovery codes. */
+  async function finishWithSetup(challenge: string, code: string): Promise<string[]> {
+    const res = await axios.post('/api/v1/auth/login/setup', { challenge, code }, { withCredentials: true })
+    // The codes are shown only once: a failing /auth/me must not lose them.
+    await signedIn(res.data).catch(() => {})
+    return res.data.recovery_codes
   }
 
   /** The answer of a sign-in, sign-up or accepted invitation. */
@@ -74,14 +96,15 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchMe()
   }
 
-  /** Accepts an invitation: sets the password and signs in (PRD ACC-8). */
-  async function acceptInvite(token: string, password: string, fullName?: string): Promise<void> {
+  /** Accepts an invitation: sets the password and signs in (PRD ACC-8), or
+   *  returns the second step that must follow. */
+  async function acceptInvite(token: string, password: string, fullName?: string): Promise<SecondStep | null> {
     const res = await axios.post(
       '/api/v1/auth/invite/accept',
       { token, password, full_name: fullName || null },
       { withCredentials: true },
     )
-    await signedIn(res.data)
+    return passwordAccepted(res.data)
   }
 
   /** Gets a new access token. A 401 means the session is over: signs out here.
@@ -143,5 +166,5 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
   }
 
-  return { user, accessToken, isAuthenticated, initialized, role, hasRole, mayHaveSession, login, signedIn, acceptInvite, refresh, freshToken, fetchMe, init, logout, logoutEverywhere }
+  return { user, accessToken, isAuthenticated, initialized, role, hasRole, mayHaveSession, login, finishWithCode, finishWithSetup, signedIn, acceptInvite, refresh, freshToken, fetchMe, init, logout, logoutEverywhere }
 })

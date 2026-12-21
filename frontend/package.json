@@ -100,6 +100,7 @@
     "pinia": "^4.1.1",
     "primeicons": "^7.0.0",
     "primevue": "^4.0.0",
+    "qr": "^0.7.2",
     "shiki": "^4.6.1",
     "unplugin-vue-router": "^0.19.2",
     "vee-validate": "^4.14.7",
