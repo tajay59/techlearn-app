@@ -13,8 +13,13 @@
 # The private key is not on the server, so a copy of these files alone
 # reveals nothing. Keeps the newest $KEEP runs.
 #
-# Only guards against mistakes and corruption on this server. A copy off the
-# server (the NAS pull in the TRD) is still to be set up.
+# Copies leave the server by being pulled: pull-backups.sh (a NAS or any
+# Linux machine) and pull-backups.ps1 (Windows) copy the runs over SFTP as
+# the read-only $PULL_GROUP account. A complete run is made readable to that
+# group just before it appears; the server holds no credentials for them.
+#
+# With HC_BACKUP_URL set (in /etc/techlearn-backup/healthchecks.env), each run
+# tells Healthchecks.io when it starts and whether it worked.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 umask 077
@@ -26,9 +31,29 @@ KEEP="${KEEP:-7}"
 MIN_FREE_GB="${MIN_FREE_GB:-10}"      # keep at least this much free after the backup
 MONGO_CONTAINER="${MONGO_CONTAINER:-techlearn-mongodb}"
 ASSET_CONTAINER="${ASSET_CONTAINER:-techlearn-asset-svc}"
+PULL_GROUP="${PULL_GROUP:-techlearn-pull}"
+HC_BACKUP_URL="${HC_BACKUP_URL:-}"
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
-die() { log "ERROR: $*" >&2; exit 1; }
+fail_msg=""
+die() { fail_msg="$*"; log "ERROR: $*" >&2; exit 1; }
+
+# Healthchecks.io: "" = success, start, fail; $2 is shown there. A failed
+# ping never fails the backup, and the URL (a secret: anyone with it can
+# report "all good") is never printed.
+hc() {
+  [[ -n "$HC_BACKUP_URL" ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "${2:-}" "${HC_BACKUP_URL%/}${1:+/$1}" 2>/dev/null \
+    || log "warning: couldn't reach Healthchecks.io (${1:-success} ping)"
+}
+work=""
+finish() {
+  local rc=$?
+  [[ -z "$work" ]] || rm -rf "$work"
+  if (( rc == 0 )); then hc; else hc fail "${fail_msg:-the backup stopped with exit code $rc}"; fi
+}
+trap finish EXIT
+hc start
 
 command -v age >/dev/null || die "age is not installed"
 [[ -s "$AGE_RECIPIENTS" ]] || die "no age recipients in $AGE_RECIPIENTS"
@@ -38,8 +63,15 @@ docker inspect "$ASSET_CONTAINER" >/dev/null 2>&1 || die "container $ASSET_CONTA
 mkdir -p "$BACKUP_DIR"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 work="$BACKUP_DIR/.partial-$stamp"
-trap 'rm -rf "$work"' EXIT
 mkdir "$work"
+
+# The folder is the pull account's SFTP root (sshd's ChrootDirectory): it
+# must stay owned by root and writable by root only.
+pull_gid=""
+if getent group "$PULL_GROUP" >/dev/null; then
+  pull_gid=$PULL_GROUP
+  chown root:"$pull_gid" "$BACKUP_DIR" && chmod 750 "$BACKUP_DIR"
+fi
 
 encrypt() { age --encrypt -R "$AGE_RECIPIENTS" -o "$1"; }
 
@@ -70,9 +102,16 @@ encrypt "$work/env.age" < "$TECHLEARN_DIR/.env"
 git -C "$TECHLEARN_DIR" rev-parse HEAD > "$work/COMMIT" 2>/dev/null || true
 (cd "$work" && sha256sum ./*.age > SHA256SUMS)
 
+# The pull account may read a run once it is complete. The run's folder
+# appears under its final name with these rights already set; a .partial-*
+# folder is never pulled.
+if [[ -n "$pull_gid" ]]; then
+  chgrp -R "$pull_gid" "$work" && chmod -R g+rX "$work"
+fi
+
 # A run counts only once it is complete.
 mv "$work" "$BACKUP_DIR/$stamp"
-trap - EXIT
+work=""
 log "backup written to $BACKUP_DIR/$stamp ($(du -sh "$BACKUP_DIR/$stamp" | cut -f1))"
 
 # Keep the newest $KEEP complete runs; remove leftovers of failed runs.

@@ -37,6 +37,10 @@ services:
         nginx: ./nginx
     # SPA and nginx.conf are baked into the image; no host mounts.
     volumes: !reset []
+    # Every address, as before: DEV_BIND is for development only. HTTP_BIND
+    # narrows it ("127.0.0.1:80"); the shared server's file replaces it.
+    ports: !override
+      - "${HTTP_BIND:-80}:80"
     logging: *default-logging
 
   kong:
@@ -113,9 +117,6 @@ services:
     logging: *default-logging
 
   redis-cache:
-    logging: *default-logging
-
-  zookeeper:
     logging: *default-logging
 
   kafka:
