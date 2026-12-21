@@ -4,13 +4,13 @@
 openapi: 3.1.0
 info:
   title: TechLearn Settings Service API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Platform settings (one document), the global theme, the home page's banner
     slides, and font pairings for the builder. Prefixes `/api/v1/settings` and
     `/api/v1/font-pairings`.
 
-    **Contract version** 0.5.0 describes the code as released in 0.8.0. Conventions,
+    **Contract version** 0.6.0 describes the code as released in 0.9.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
