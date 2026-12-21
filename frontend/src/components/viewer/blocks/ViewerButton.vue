@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 import { safeLink } from '@/utils/safeUrl'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
 
 const props = defineProps<{ block: AnyBlock }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
 
 const wrapperClass = computed(() => {
   if (p.value.block) return 'w-full'
@@ -20,7 +22,7 @@ const wrapperClass = computed(() => {
   <div :class="wrapperClass">
     <VBtn
       :variant="p.variant || 'elevated'"
-      :color="p.color || 'primary'"
+      :color="colour(p.color)"
       :size="p.size || 'default'"
       :rounded="p.rounded || undefined"
       :elevation="p.elevation ?? undefined"

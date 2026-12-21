@@ -3,11 +3,13 @@ import { computed, type CSSProperties } from 'vue'
 // Cells are sanitised, and escaped if sanitising isn't possible (Security model TH-13).
 import { renderInlineMarkdown } from '@/utils/markdown'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
 import type { ComparisonColumn, ComparisonRow, ComparisonCell } from '@/types/blocks'
 
 const props = defineProps<{ block: AnyBlock }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
 
 const columns  = computed<ComparisonColumn[]>(() => p.value.columns ?? [])
 const rows     = computed<ComparisonRow[]>(() => p.value.rows ?? [])
@@ -123,7 +125,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
                   <span v-if="col.subtitle" class="text-[11px] leading-tight" style="color: #9ca3af;">{{ col.subtitle }}</span>
                   <VChip
                     v-if="col.badge"
-                    :color="col.badge_color || 'primary'"
+                    :color="colour(col.badge_color)"
                     size="x-small"
                     variant="tonal"
                     class="mt-0.5"
