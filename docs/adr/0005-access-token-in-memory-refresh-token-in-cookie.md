@@ -38,4 +38,4 @@ Option 3, as built:
 - **Services don't check `type`**, so a refresh token is accepted as a Bearer token, with the default role `learner` (TAD RISK-8). Fix: reject anything but `type: "access"` in every `utils/auth.py` and in the WebSocket check.
 - Tokens in WebSocket URLs are written to nginx access logs, TechLearn's and the edge's (RISK-12).
 - One signing key for everything: rotating `SECRET_KEY` signs everyone out.
-- Planned: admins confirm sign-in with an authenticator code, and no token with the `admin` role is issued until they do (TRD SEC-9).
+- Admins and editors confirm sign-in with an authenticator code, and no token is issued until they do (TRD SEC-9, [ADR-0031](0031-second-factor-for-admins-and-editors.md)).

@@ -11,7 +11,7 @@ Docs: docs/DOCUMENTATION_INDEX.md lists every document and its status. Where doc
 ### Run locally
 
 ```sh
-cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
+cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
 docker compose up -d --build                 # whole stack, built from source
 docker compose up -d --build tutorial-svc    # rebuild one service after editing it
 cd frontend && npm ci && npm run dev         # http://localhost:5173
@@ -89,6 +89,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 ### Auth
 
 - auth-svc signs access tokens with Ed25519 (EdDSA, ADR-0029) and is the only service with the private key (`TOKEN_SIGNING_KEY`); the others check them with `TOKEN_PUBLIC_KEYS`, by the `kid` header, and accept no other algorithm. The access token is returned in the response body. The access token lasts 15 minutes. Each sign-in is a record in the `sessions` collection (`utils/sessions.py`, ADR-0030); the refresh token is an opaque value in an httponly, `SameSite=strict` cookie, replaced on use, and an old one used again ends the session. Whatever must sign a person out everywhere (a password change, a role change, a deactivation) calls `techlearn_common.sessions.end_sessions`, which also closes their WebSockets through the `session.ended` event.
+- Admins and editors sign in in two steps (ADR-0031): a right password gives a challenge (`second_step: code|setup`), not a session; `POST /auth/login/code` or `/auth/login/setup` finishes it. Only auth-svc has `MFA_ENCRYPTION_KEY`. The smoke admin and editor have a fixed test secret (`scripts/ci/seed_smoke_users.py`); scripts that sign in as them compute the code.
 - Each service's `db/mongodb.py` configures the shared `MongoConnection` (`libs/techlearn-common`) and exposes `connect`, `disconnect`, `get_db` and `ping`; mqtt-svc's own module still uses Motor.
 - Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.

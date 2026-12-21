@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     # Extra public keys that tokens may still be checked against during a key
     # change; this service's own public key is always accepted.
     token_public_keys: str = ""
+    # Encrypts the secrets of people's authenticator apps (ADR-0031): a Fernet
+    # key that only this service holds, apart from FERNET_KEY
+    # (scripts/ops/gen-mfa-key.sh). Required. During a key change, several
+    # separated by commas: the first encrypts.
+    mfa_encryption_key: str = Field(min_length=44)
+    # How long someone has for the code after the password, and to set up an app.
+    second_factor_code_seconds: int = 300
+    second_factor_setup_seconds: int = 900
     # Not taken from .env by docker-compose.yml: 15 minutes is how long an ended
     # session's access token can still work (ADR-0030).
     access_token_expire_minutes: int = 15

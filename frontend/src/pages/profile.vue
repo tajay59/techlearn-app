@@ -7,6 +7,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import TwoStepSettings from '@/components/account/TwoStepSettings.vue'
 import type { Tutorial } from '@/types/tutorial'
 
 const router = useRouter()
@@ -287,8 +288,10 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
         </div>
       </div>
 
+      <TwoStepSettings class="mt-10 pt-6 border-t border-gray-100" />
+
       <!-- Sign-in -->
-      <section class="mt-10 pt-6 border-t border-gray-100" aria-labelledby="sign-in-title">
+      <section class="mt-8 pt-6 border-t border-gray-100" aria-labelledby="sign-in-title">
         <h2 id="sign-in-title" class="font-semibold text-gray-900">Sign-in</h2>
         <p class="text-sm text-gray-600 mt-1 mb-4 max-w-prose">
           Lost a device, or used a shared computer? Sign out everywhere, this browser included.

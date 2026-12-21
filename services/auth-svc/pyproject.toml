@@ -13,6 +13,7 @@ dependencies = [
     "aiokafka",
     "pydantic-settings",
     "argon2-cffi",
+    "cryptography",    # Fernet and TOTP, for the second factor (ADR-0031)
     "bcrypt",          # to check hashes stored before Argon2id
     "python-multipart",
     "email-validator",

@@ -133,7 +133,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 - **Data (TRD TST-4).** Each run starts from an empty database loaded with the seed data in section 7.2, and no test depends on another having run first. Tests that change shared data create their own tutorial or user.
 - **E-mail.** In the test stack, notif-svc sends to Mailpit; tests read the sign-up and reset codes through Mailpit's API.
 - **Live data.** A second Mosquitto container acts as the test broker, with a password; tests publish to it and expect the value in the browser within 2 seconds (LIVE-3).
-- **Authenticator codes.** Once admin sign-in with a second factor exists (TRD SEC-9), the seed admin has a known secret and tests compute codes with otplib.
+- **Authenticator codes.** Admins and editors sign in with a second factor (TRD SEC-9, ADR-0031). The smoke admin and editor have a known secret (`scripts/ci/seed_smoke_users.py`, RFC 6238's test secret), and scripts work the codes out with the standard library, as `scripts/ci/workflow_check.py` does. A code works once per account, so a script that signs in as the same person twice within 30 seconds waits for the next code. Nothing turns the requirement off for tests.
 - **Failures (TRD TST-4).** Traces, screenshots and video are kept as CI artifacts for 14 days. A failed test is retried at most twice in CI; a test that passes only on a retry is reported as flaky (section 8.3).
 - **Production check (TD-5).** Tests tagged `@prod` are read-only and need no account: the home page, a published tutorial, search, the sign-in page and the live-data WebSocket. They run from the owner's PC against production after each deploy.
 
@@ -218,7 +218,7 @@ The Playwright suite covers every live or partial PRD journey (TRD TST-1). The j
 | J-15 | Administration: people and roles, invitations, self sign-up on and off, theme, site name and banners, tracks, the workflow record, usage figures | ADM-1 to 4, 6; ACC-2, 8; PUB-7 | Admin | | 3 |
 | J-16 | The shop: browse and filter, from a part to its tutorials; products and stock | SHOP-1, 2, 4 | Anonymous, admin | Yes | 3 |
 | J-17 | Profile editing | ACC-6 | Student | | 3 |
-| Later | Notifications bell (APD F-1), admin sign-in with a second factor (SEC-9), series (PRD 6.5), shared poll results, page previews for search engines (READ-6) | | | | When each is built |
+| Later | Notifications bell (APD F-1), series (PRD 6.5), shared poll results, page previews for search engines (READ-6) | | | | When each is built |
 
 Every journey asserts the result a person would see, not only the absence of errors. Each page visited is also checked by axe (section 4.5). The step-by-step cases each journey automates are in the [test cases](testing/README.md#6-coverage-of-the-prd); a test's title starts with its case ID.
 
@@ -246,7 +246,7 @@ One script, `tests/seed/seed.py`, loads the same data for the stack test, the en
 
 | Data | Contents |
 |---|---|
-| Users | One active user per role (admin, editor, author, viewer, student), plus an inactive one and an invited one, with known passwords. Once SEC-9 exists, the admin has a known authenticator secret |
+| Users | One active user per role (admin, editor, author, viewer, student), plus an inactive one and an invited one, with known passwords. The admin and editor have a known authenticator secret (SEC-9); one editor has none, to test setting it up |
 | Tutorials | One in each status (draft, in review, approved, published, archived), with a short page tree; one published tutorial with every block type |
 | Tracks and settings | Two tracks; a theme; the five home-page banner slides (the settings service accepts exactly five) |
 | Media | A small PNG, a 5-second MP4 and a one-page PDF, committed under `tests/seed/files/` |
@@ -390,7 +390,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 | Document | Change | Owner |
 |---|---|---|
 | [TRD](TRD.md) TST-3 | Pull requests run the suite in Chromium; Firefox and WebKit run on every merge to `main` and stop the release when they fail (TD-7). TST-2 still holds: every test runs in all three engines before a release | The TAD session (owner of the TRD) |
-| [TRD](TRD.md) section 12 | The Test Strategy now exists; TST-4's admin authenticator secret waits for SEC-9 | Same |
+| [TRD](TRD.md) section 12 | The Test Strategy now exists; TST-4's admin authenticator secret exists since SEC-9 was built | Same |
 | Infrastructure Plan section 14 | The minutes estimate grows to about 1,750 a month for TechLearn (section 10); review the budget after the first full month | This strategy's author |
 | deployment.md | The deploy check becomes the `@prod` Playwright run; the manual pass is a pre-deploy step | Whoever builds the `@prod` tests |
 | [CLAUDE.md](../CLAUDE.md) "Checks" | New commands (`npm run test`, the API test containers, Playwright) once they exist | Whoever adds them |

@@ -34,6 +34,7 @@ class UserResponse(BaseModel):
     role: Role
     is_active: bool
     invite_status: InviteStatus = "active"
+    second_factor: bool = False   # has an authenticator app set up (ADR-0031)
     created_at: datetime
     last_login: Optional[datetime] = None
 

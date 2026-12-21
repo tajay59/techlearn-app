@@ -9,6 +9,8 @@ import { useAuthStore } from '@/stores/auth'
 import { isGatewayRateLimit } from '@/utils/rateLimit'
 import { gsap } from 'gsap'
 import InputText from 'primevue/inputtext'
+import SecondStepForm from '@/components/account/SecondStepForm.vue'
+import type { SecondStep } from '@/types/secondFactor'
 
 const router = useRouter()
 const route  = useRoute()
@@ -17,6 +19,8 @@ const auth   = useAuthStore()
 
 const showPassword = ref(false)
 const submitState  = ref<'idle' | 'loading' | 'success' | 'error'>('idle')
+const secondStep   = ref<SecondStep | null>(null)   // the password was right, more is needed
+const notice       = ref('')
 
 const card         = ref<HTMLElement | null>(null)
 const formEl       = ref<HTMLElement | null>(null)
@@ -31,21 +35,23 @@ const schema = toTypedSchema(
   }),
 )
 
-const { handleSubmit, defineField, errors, isSubmitting } = useForm({ validationSchema: schema })
+const { handleSubmit, defineField, errors, isSubmitting, setFieldValue } = useForm({ validationSchema: schema })
 
 const [email,    emailAttrs]    = defineField('email')
 const [password, passwordAttrs] = defineField('password')
 
 const onSubmit = handleSubmit(async (values) => {
   submitState.value = 'loading'
+  notice.value = ''
   try {
-    await auth.login(values.email, values.password)
+    secondStep.value = await auth.login(values.email, values.password)
+    if (secondStep.value) {
+      submitState.value = 'idle'
+      return
+    }
     submitState.value = 'success'
     await nextTick()
-    gsap.to(card.value, {
-      scale: 1.01, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out',
-      onComplete: () => router.push((route.query.redirect as string) ?? '/'),
-    })
+    gsap.to(card.value, { scale: 1.01, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out', onComplete: enter })
   } catch (err: any) {
     submitState.value = 'error'
     const detail = isGatewayRateLimit(err) ? err.response.data.detail : 'Invalid email or password'
@@ -58,6 +64,19 @@ const onSubmit = handleSubmit(async (values) => {
     })
   }
 })
+
+function enter() {
+  router.push((route.query.redirect as string) ?? '/')
+}
+
+/** Back to the password: the person asked for it, or the sign-in has ended. */
+async function restart(message: string) {
+  secondStep.value = null
+  notice.value = message
+  setFieldValue('password', '', false)
+  await nextTick()
+  document.getElementById('password')?.focus()
+}
 
 onMounted(async () => {
   await nextTick()
@@ -113,7 +132,9 @@ onMounted(async () => {
 
         <!-- Form container -->
         <div ref="formEl" class="max-w-sm w-full mx-auto flex flex-col justify-center flex-grow py-8">
+          <SecondStepForm v-if="secondStep" :step="secondStep" @done="enter" @restart="restart" />
 
+          <template v-else>
           <!-- Logo + heading -->
           <div class="text-center mb-8 form-field">
             <div class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg">
@@ -135,6 +156,8 @@ onMounted(async () => {
               Login
             </span>
           </div>
+
+          <p class="text-sm text-red-700" :class="notice ? 'mb-4' : ''" role="alert">{{ notice }}</p>
 
           <!-- Form -->
           <form class="space-y-4" novalidate @submit.prevent="onSubmit">
@@ -213,6 +236,7 @@ onMounted(async () => {
             Don't have an account?
             <RouterLink to="/register" class="text-gray-900 font-semibold hover:underline">Sign up</RouterLink>
           </p>
+          </template>
 
         </div>
       </div>
