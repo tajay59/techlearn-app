@@ -9,6 +9,13 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Added
+
+- API tests can run against a real MongoDB and Redis with a fake Kafka: shared pytest fixtures in `techlearn_common.testing`, and `tests/compose.test.yml` to start the two databases beside the development stack. The first tests cover tutorial-svc's review and publishing workflow and user-svc's invitations. [P1-20, TD-1]
+- Frontend unit tests with Vitest (`npm run test`): the block migrations, the contrast checks, the token refresh, and the builder's undo, crash recovery and editing lock. [P1-20]
+- CI fails when the test coverage of a critical file group falls below its floor (`tests/coverage-critical.toml`, `frontend/vitest.config.mts`), and shows each service's coverage in the job's summary. The target is 90%. [P1-20, TD-2]
+- CI checks that every block in the builder's palette, with its default settings, is accepted on save, and that the OpenAPI files match the code. [P1-20, A-1]
+
 ## [0.8.0] - 2026-12-21
 
 Images `0.8.0` · [app#74] · API and events: contract 0.5.0

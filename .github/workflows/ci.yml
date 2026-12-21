@@ -2,8 +2,11 @@
 # CI — runs on every pull request, and is reused by release.yml on main.
 #
 #   python-lint      ruff (rules in ruff.toml)
-#   python-test      per-service import smoke test (tests/service_smoke)
-#   frontend         vue-tsc type-check + vite build
+#   python-test      per service: import smoke test (tests/service_smoke), its
+#                    own unit and API tests, coverage of its critical files, and
+#                    its OpenAPI file against the code
+#   common-test      the shared package's tests, and docs/api/ENDPOINTS.md
+#   frontend         vue-tsc type-check + Vitest + vite build
 #   secret-scan      gitleaks over the full git history
 #   dependency-scan  osv-scanner over the lock files the images use
 #   stack-smoke      build every image, boot the production compose stack,
@@ -98,18 +101,42 @@ jobs:
         # Exactly what uv.lock pins, as in the image, plus the dev group (pytest).
         # --frozen fails if pyproject.toml and uv.lock disagree.
         run: uv sync --frozen --python "${{ steps.py.outputs.version }}"
+      - name: MongoDB and Redis for the API tests
+        # Real ones, as in production (Test Strategy TD-1), from the same file
+        # developers use; only for a service that has API tests. Without the
+        # addresses, an API test fails in CI rather than skip.
+        if: hashFiles(format('services/{0}/tests/api/**', matrix.service)) != ''
+        working-directory: .
+        run: |
+          images() { grep -oE 'image: (mongo|redis):[^ ]+' "$1" | sort -u; }
+          if ! diff <(images docker-compose.yml) <(images tests/compose.test.yml); then
+            echo "::error::tests/compose.test.yml must use docker-compose.yml's MongoDB and Redis images"; exit 1
+          fi
+          docker compose -f tests/compose.test.yml up -d --wait --quiet-pull
+          echo "TEST_MONGO_URI=mongodb://127.0.0.1:27018" >> "$GITHUB_ENV"
+          echo "TEST_REDIS_URL=redis://127.0.0.1:6380/0" >> "$GITHUB_ENV"
       - name: Run tests
         # Shared smoke test, plus the service's own tests/ once it has some.
         run: |
           paths=(../../tests/service_smoke)
           if [ -d tests ]; then paths+=(tests); fi
-          uv run --frozen python -m pytest "${paths[@]}" -q -p no:cacheprovider
+          uv run --frozen python -m pytest "${paths[@]}" -q -p no:cacheprovider --cov --cov-report=
       - name: Shared package tests through the service's modules
         # A service configures the shared package (ADR-0028) in utils/auth.py,
         # db/mongodb.py and kafka/producer.py; the package's tests run through
         # those it has and skip the others. A run of its own, so the tests set
         # the key before config.py loads.
-        run: TL_IMPL=service uv run --frozen python -m pytest ../../libs/techlearn-common/tests -q -p no:cacheprovider
+        run: TL_IMPL=service uv run --frozen python -m pytest ../../libs/techlearn-common/tests -q -p no:cacheprovider --cov --cov-append --cov-report=
+      - name: Coverage of the critical files
+        # Both runs together (Test Strategy TD-2, tests/coverage-critical.toml).
+        run: uv run --frozen python ../../scripts/ci/coverage_gate.py "${{ matrix.service }}"
+      - name: The OpenAPI file matches the code
+        # As scripts/api/build-all.sh does, without Docker (docs/api/README.md,
+        # section 3). To fix a failure, run that script and commit the result.
+        run: |
+          uv run --frozen python ../../scripts/api/export_openapi.py > "$RUNNER_TEMP/openapi.json"
+          uv run --no-project --with 'pyyaml>=6,<7' python ../../scripts/api/build_openapi.py \
+            "${{ matrix.service }}" "$RUNNER_TEMP/openapi.json" --check
 
   common-test:
     name: Shared package
@@ -143,7 +170,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --all-extras --python "${{ steps.v.outputs.python }}"
       - name: Run tests
-        run: uv run --frozen python -m pytest tests -q -p no:cacheprovider
+        run: uv run --frozen python -m pytest tests -q -p no:cacheprovider --cov --cov-report=
+      - name: Coverage of the critical files
+        run: uv run --frozen python ../../scripts/ci/coverage_gate.py techlearn-common
+      - name: The endpoint list matches the OpenAPI files
+        working-directory: .
+        run: uv run --no-project --with 'pyyaml>=6,<7' python scripts/api/build_openapi.py --index --check
 
   frontend:
     name: Frontend
@@ -170,6 +202,14 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check
         run: npm run type-check
+      - name: Unit tests
+        # Vitest, with the coverage thresholds of vitest.config.mts (Test
+        # Strategy TD-2). In CI a contract file that is out of date fails.
+        run: npm run test:coverage
+      - name: Coverage summary
+        run: |
+          jq -r '"### Coverage: frontend\n\nStores, utilities and composables: **\(.total.branches.pct)%** of branches, \(.total.lines.pct)% of lines (reported, not enforced)."' \
+            coverage/coverage-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build
         run: npx vite build
       - name: nginx config starts without its upstreams
