@@ -11,6 +11,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
+- When the gateway turns a form away for being sent too often, the page now says to wait, and for how long. Before, sign-up said "Registration failed", sign-in said "Invalid email or password", and the forgot-password page said a code was on its way when none was sent.
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.
 - A simulation block's other settings work. The type picker changes the block's type (and can be undone), the height readers see is the one set, from 200 to 1200 pixels (480 when unset, as before), and "Allow fullscreen", on unless switched off, lets the simulation go fullscreen. Before, every frame was 480 pixels high and none could go fullscreen.
 

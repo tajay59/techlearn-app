@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { addRateLimitDetail } from '@/utils/rateLimit'
 
 const api: AxiosInstance = axios.create({
   baseURL: '/api/v1',
@@ -14,6 +15,9 @@ api.interceptors.request.use((config) => {
   }
   return config
 })
+
+// A rate limit's 429 says how long to wait (utils/rateLimit.ts)
+addRateLimitDetail(api)
 
 // On 401: attempt silent refresh, retry once, then logout
 let isRefreshing = false
