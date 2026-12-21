@@ -25,6 +25,10 @@
   --font-sans:    var(--brand-font);
   --font-mono:    'JetBrains Mono', ui-monospace, monospace;
 
+  /* Longest line for reading text: about 75 characters. Set in em, not ch:
+     ch is the width of "0", which Geist draws wide, so 75ch ran to ~95. */
+  --reading-measure: 36em;
+
   /* Legacy aliases kept for other pages that still use them */
   --brand-secondary:  #34a853;
   --brand-accent:     #fbbc04;
@@ -51,6 +55,9 @@ body {
 .tutorial-canvas {
   font-family: var(--tutorial-body-font, inherit);
 }
+/* No lone word on a paragraph's last line; headings wrap into even lines. */
+.tutorial-canvas p,
+.tutorial-canvas li { text-wrap: pretty; }
 .tutorial-canvas h1,
 .tutorial-canvas h2,
 .tutorial-canvas h3,
@@ -58,11 +65,18 @@ body {
 .tutorial-canvas h5,
 .tutorial-canvas h6 {
   font-family: var(--tutorial-heading-font, inherit);
+  text-wrap: balance;
 }
 
 /* ── Reduced motion (design brief 3.8) ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .banner-fade, .banner-prog, .feat-prog, .animate-pulse { animation: none !important; }
+}
+
+/* ── Code shows the characters a reader types ──────────────────────────────── */
+/* JetBrains Mono's ligatures would draw >= as ≥, << as ≪ and |= as one glyph. */
+code, pre, kbd, samp, .font-mono {
+  font-variant-ligatures: none;
 }
 
 /* ── Utility classes used across multiple pages ────────────────────────────── */

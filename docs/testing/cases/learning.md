@@ -94,7 +94,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 *Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* pass
 
 1. Signed in as the seed student, open the every-block tutorial and answer its quiz, with some answers wrong.
-2. Submit.
+2. Choose "Check answers".
 
 **Expected:** The score is shown as a percentage, with whether it passes the quiz's pass mark (70% unless the author set another). Right and wrong answers are marked, unless the author turned that off. The result is saved to the account: Profile's card for the tutorial says "*n*/*m* quizzes passed".
 
@@ -109,14 +109,14 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ## LRN-5 Signed-out readers on quizzes and polls
 
-### TC-LRN-12 A signed-out reader sees "Log in to participate" on a quiz
+### TC-LRN-12 A signed-out reader answers a quiz
 
-*Proves* LRN-5, PLT-1 · *Run* auto, J-12 · *As* anonymous · *Today* pass, with FLOW-18
+*Proves* LRN-4, LRN-5, PLT-1 · *Run* auto, J-12 · *As* anonymous · *Today* pass, with FLOW-18
 
-1. Signed out, open the every-block tutorial and go to the quiz.
-2. Choose "Log in to participate" and sign in as the seed student.
+1. Signed out, open the every-block tutorial, answer its quiz and choose "Check answers".
+2. Reload, go to the quiz, choose "Sign in" under it and sign in as the seed student.
 
-**Expected:** Step 1 shows "Log in to participate" instead of a Submit that fails; no error. Step 2 returns to the tutorial, at the quiz, signed in, and the quiz can be submitted. Answers picked before signing in are lost (FLOW-18).
+**Expected:** Step 1 shows the score, the right and wrong answers and the explanations; no error, and nothing is sent to the server. Before checking, the quiz says "Sign in to save your score". Step 2 returns to the tutorial signed in, and the next result is saved to the account. Answers picked before signing in are lost (FLOW-18).
 
 ### TC-LRN-13 A signed-out reader sees "Log in to participate" on a poll
 

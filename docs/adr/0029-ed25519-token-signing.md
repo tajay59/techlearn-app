@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed 2026-12-21 |
+| **Status** | Accepted 2026-12-21 |
 | **Implementation** | Built 2026-12-21 with roadmap P1-7 |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |

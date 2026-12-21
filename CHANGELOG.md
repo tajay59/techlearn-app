@@ -39,12 +39,53 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Access tokens last 15 minutes instead of 60. The web app renews them before they expire, and signs out only when the session is over, not when the server can't be reached.
 - A WebSocket closes when the sign-in session that opened it ends.
 - **Access tokens are signed with Ed25519** (EdDSA) by auth-svc only (ADR-0029, roadmap P1-7). Every other service checks them with the public key and holds nothing that could sign one; `SECRET_KEY` is gone. Tokens name their key (`kid`), so the key can be replaced without signing anyone out.
-- The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
-- The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.
 
 ### Fixed
 
 - When a sign-in couldn't be renewed, the requests waiting for it never finished. Now they fail like any other request. (Part of FLOW-14)
+
+## [0.7.0] - 2026-12-21
+
+Images `0.7.0` · [app#69] · API and events: contract 0.4.0 (unchanged)
+
+**Release notes.** Anyone can now answer a tutorial's quiz and see the explanations, without an account; signing in saves the score. Tutorials are easier to read: lines of text stop at a comfortable length, small text is darker, code shows exactly the characters to type, and tables and code fit phones better. Callouts now have a thin border all round unless their author chose a side or a width.
+
+### Upgrade
+
+- Nothing to run beyond the deploy: from `/opt/techlearn`, `scripts/deploy/deploy.sh 0.7.0`. Going back to 0.6.0 with `deploy.sh --rollback` works.
+
+### Added
+
+- The content of AVR Basics, a series of seven tutorials on the ATtiny2313, in `scripts/data/avr_basics/`, with a loader that saves them as drafts. Nothing is loaded or published by this release; the series waits for series pages (PRD 6.5).
+
+### Changed
+
+- Anyone can answer a tutorial's quiz and see the explanations; signing in only saves the score. The button says "Check answers". (AVR-T4 audit)
+- Callouts have a full thin border in their colour. The side bar appears only when the author picks a side in the builder, or had set a width.
+- In tutorials, paragraphs, callouts and procedure steps stop at about 75 characters a line, and headings wrap into even lines. Tables, code and pictures keep the full width.
+
+### Fixed
+
+- Pictures added through a tutorial's content files (`asset_id`) show for readers, and no picture is wider than the screen. Pictures load as they come into view. (AVR-T4 audit)
+- Captions, step counters, quiz notes, code line numbers, section numbers and other small text in tutorials are dark enough to read (WCAG AA), and none is smaller than 11 px.
+- Screen readers name each procedure step's checkbox and each code block's copy button, and announce "Code copied". The copy button is big enough to tap.
+- Code shows the characters you type: `>=`, `<<` and `|=` are no longer drawn as single symbols such as ≥.
+- On phones, a code block's file name wraps instead of being cut off, table headings wrap between words, and tables and code inside an accordion have more room. (AVR-T5–T7)
+
+## [0.6.0] - 2026-12-21
+
+Images `0.6.0` · [app#67] · API and events: contract 0.4.0 (unchanged)
+
+**Release notes.** Nothing changes for authors, editors or admins. The services now share one copy of their database and event code, so later fixes reach all of them at once.
+
+### Upgrade
+
+- Nothing to run beyond the deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.6.0:scripts/deploy/deploy.sh) 0.6.0`. MongoDB stays on 8.0. Going back to 0.5.0 with `deploy.sh --rollback` works.
+
+### Changed
+
+- The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
+- The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.
 
 ## [0.5.0] - 2026-12-21
 
@@ -424,7 +465,9 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tajay59/techlearn-app/tree/v0.3.0
@@ -464,3 +507,5 @@ Defaults chosen while writing, which can be changed:
 [app#58]: https://github.com/tajay59/techlearn-app/pull/58
 [app#61]: https://github.com/tajay59/techlearn-app/pull/61
 [app#65]: https://github.com/tajay59/techlearn-app/pull/65
+[app#67]: https://github.com/tajay59/techlearn-app/pull/67
+[app#69]: https://github.com/tajay59/techlearn-app/pull/69

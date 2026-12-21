@@ -145,7 +145,7 @@ function simSrc(src: unknown): string {
     <ViewerImage
       v-else-if="block.type === 'image'"
       v-bind="declaredProps(ViewerImage, p)"
-      :asset-id="p.asset_id"
+      :asset-id="p.asset_id ?? p.assetId"
       :bg-override="bgOverride"
     />
 
@@ -154,7 +154,7 @@ function simSrc(src: unknown): string {
       v-bind="declaredProps(ViewerVideo, p)"
       :source-type="p.source_type"
       :embed-url="p.embed_url"
-      :asset-id="p.asset_id"
+      :asset-id="p.asset_id ?? p.assetId"
       :bg-override="bgOverride"
     />
 
@@ -179,7 +179,7 @@ function simSrc(src: unknown): string {
     <ViewerPdfViewer
       v-else-if="block.type === 'pdf_viewer'"
       v-bind="declaredProps(ViewerPdfViewer, p)"
-      :asset-id="p.asset_id"
+      :asset-id="p.asset_id ?? p.assetId"
       :initial-page="p.initial_page"
       :show-toolbar="p.show_toolbar"
       :allow-download="p.allow_download"
@@ -190,7 +190,7 @@ function simSrc(src: unknown): string {
     <ViewerDownload
       v-else-if="block.type === 'download'"
       v-bind="declaredProps(ViewerDownload, p)"
-      :asset-id="p.asset_id"
+      :asset-id="p.asset_id ?? p.assetId"
       :bg-override="bgOverride"
     />
 
@@ -386,7 +386,7 @@ function simSrc(src: unknown): string {
     <!-- ── Unknown / fallback ───────────────────────────────────────────────── -->
     <div
       v-else
-      class="p-6 rounded-xl border border-dashed border-gray-200 text-center text-gray-400"
+      class="p-6 rounded-xl border border-dashed border-gray-200 text-center text-gray-600"
     >
       <AppIcon icon="widgets" class="text-2xl block mb-1 text-gray-300" />
       <p class="text-sm">{{ block.type }}</p>

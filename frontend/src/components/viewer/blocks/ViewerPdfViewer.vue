@@ -141,7 +141,7 @@ const shellStyle = computed(() => {
         class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-12"
       >
         <AppIcon icon="picture_as_pdf" size="48" class="text-red-300" />
-        <span class="text-xs text-gray-400">No PDF selected</span>
+        <span class="text-xs text-gray-600">No PDF selected</span>
       </div>
 
       <template v-else>
@@ -229,7 +229,7 @@ const shellStyle = computed(() => {
           <!-- Loading overlay — sits on top until @rendered fires -->
           <div
             v-if="isLoading"
-            class="absolute inset-0 flex items-center justify-center gap-2 text-gray-400 bg-gray-100 z-10"
+            class="absolute inset-0 flex items-center justify-center gap-2 text-gray-600 bg-gray-100 z-10"
           >
             <AppIcon icon="progress_activity" size="24" class="animate-spin" />
             <span class="text-sm">Loading PDF…</span>

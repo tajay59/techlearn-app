@@ -109,8 +109,26 @@ async function loadProgress() {
   if (lastBlockId.value) {
     await nextTick()
     const el = document.querySelector(`[data-block-id="${lastBlockId.value}"]`)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (el) {
+      await loadImagesAbove(el)
+      // Don't pull back a reader who has already started to scroll.
+      if (window.scrollY < 50) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
   }
+}
+
+// Lazy images have no height until they load, so ones above the target would
+// push it down after the scroll. Load them first, for at most 3 seconds.
+async function loadImagesAbove(el: Element) {
+  const above = [...document.querySelectorAll<HTMLImageElement>('.tutorial-canvas img')]
+    .filter((img) => !img.complete && img.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+  if (!above.length) return
+  const loaded = above.map((img) => new Promise<void>((resolve) => {
+    img.addEventListener('load', () => resolve(), { once: true })
+    img.addEventListener('error', () => resolve(), { once: true })
+    img.loading = 'eager'
+  }))
+  await Promise.race([Promise.all(loaded), new Promise((resolve) => setTimeout(resolve, 3000))])
 }
 
 // ── Progress — save ──────────────────────────────────────────────────────────
@@ -258,7 +276,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
                 :style="{ width: `${readPct}%` }"
               />
             </div>
-            <span class="text-xs text-gray-400 tabular-nums" aria-hidden="true">{{ readPct }}%</span>
+            <span class="text-xs text-gray-600 tabular-nums" aria-hidden="true">{{ readPct }}%</span>
           </div>
 
           <!-- Edit button -->
@@ -332,25 +350,25 @@ function safeCssValue(v: string | null | undefined): string | undefined {
           <span
             v-for="tag in tutorial.tags"
             :key="tag"
-            class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-500"
+            class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700"
           >#{{ tag }}</span>
         </div>
 
-        <h1 class="text-4xl font-bold text-gray-900 leading-tight mb-3">{{ tutorial.title }}</h1>
-        <p v-if="tutorial.subtitle" class="text-xl text-gray-500 mb-4">{{ tutorial.subtitle }}</p>
-        <p v-if="tutorial.description" class="text-gray-500 leading-relaxed mb-6">{{ tutorial.description }}</p>
+        <h1 class="text-4xl font-bold text-gray-900 leading-tight mb-3 text-balance">{{ tutorial.title }}</h1>
+        <p v-if="tutorial.subtitle" class="text-xl text-gray-500 mb-4 max-w-(--reading-measure) text-pretty">{{ tutorial.subtitle }}</p>
+        <p v-if="tutorial.description" class="text-gray-500 leading-relaxed mb-6 max-w-(--reading-measure) text-pretty">{{ tutorial.description }}</p>
 
-        <div class="flex flex-wrap items-center gap-4 text-xs text-gray-400">
+        <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600">
           <span v-if="tutorial.published_at">Published {{ formatDate(tutorial.published_at) }}</span>
           <span v-if="tutorial.metadata?.read_time_minutes">
             {{ tutorial.metadata.read_time_minutes }} min read
           </span>
           <!-- Resume indicator -->
-          <span v-if="readPct > 0 && readPct < 100" class="flex items-center gap-1 text-blue-500">
+          <span v-if="readPct > 0 && readPct < 100" class="flex items-center gap-1 text-blue-700">
             <AppIcon icon="bookmark" class="text-[13px]" aria-hidden="true" />
             Resuming at {{ readPct }}%
           </span>
-          <span v-else-if="readPct >= 100" class="flex items-center gap-1 text-green-600">
+          <span v-else-if="readPct >= 100" class="flex items-center gap-1 text-green-700">
             <AppIcon icon="check_circle" class="text-[13px]" aria-hidden="true" />
             Completed
           </span>
@@ -387,9 +405,9 @@ function safeCssValue(v: string | null | undefined): string | undefined {
         <div v-if="readPct >= 100" class="mb-6">
           <AppIcon icon="check_circle" class="text-4xl text-green-500 block mb-2" aria-hidden="true" />
           <p class="font-semibold text-gray-900">Tutorial complete!</p>
-          <p class="text-sm text-gray-400 mt-1">Well done — you've read everything.</p>
+          <p class="text-sm text-gray-600 mt-1">Well done — you've read everything.</p>
         </div>
-        <p v-else class="text-sm text-gray-400 mb-6">
+        <p v-else class="text-sm text-gray-600 mb-6">
           {{ readPct }}% read — keep going!
         </p>
         <RouterLink
