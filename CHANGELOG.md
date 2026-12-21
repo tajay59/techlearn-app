@@ -9,6 +9,12 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+Images `0.5.0` · [app#42] to [app#65] · API and events: contract 0.4.0
+
+**Release notes.** Signing up now asks you to confirm you are 16 or older, and it no longer says whether an address already has an account: the owner of that address gets an e-mail instead. Ten wrong passwords lock an account only from the address they came from, so its owner can still sign in elsewhere. When a form is sent too often, the page says how long to wait. Simulation blocks show their simulation, at the height set and with fullscreen when allowed; they may come only from sites on a list that admins keep under Settings, Simulation sites. Readers who aren't signed in see live data only from topics that published tutorials use, and MQTT brokers must be at public internet addresses. Tutorial fonts and icons come from TechLearn itself; text in Cyrillic or Greek shows in the fallback font. Passwords are stored in a stronger format, converted the next time each person signs in.
+
 ### Upgrade
 
 - Passwords are now stored with Argon2id, which earlier versions can't read. After going back to an earlier version, anyone who signed in, signed up or reset their password since this deploy can't sign in until they reset it again. To keep going back safe for the first days, set `PASSWORD_HASH=bcrypt` in `.env` before deploying, which keeps writing the old format; remove it once the release has proven itself.
@@ -18,7 +24,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Going back to an earlier version with `deploy.sh --rollback` works: it removes the KRaft Kafka container first, because the earlier Kafka can't read its data. That Kafka starts empty too, so check for waiting events first here as well.
 - MongoDB moves from 7.0 to 8.0, the first of two steps to 9.0. There is no going back to 7.0 once step 3 below is done, except by restoring a backup, so:
   1. **Before the deploy, make a backup and check that it restores.** On the server, `systemctl start techlearn-backup.service` (install it first if it isn't there: `scripts/backup/README.md`). Then, on your own machine, restore it into a throwaway container and compare the counts with production's ("To check a backup" in the same README). Every collection should be there, with counts that differ only by what changed since the backup.
-  2. **Check that MongoDB is ready for the step, then deploy with this release's copy of `deploy.sh`.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `7.0`. Then `git fetch -q --tags && bash <(git show vX.Y.Z:scripts/deploy/deploy.sh) X.Y.Z` with this version: the copy in the server's checkout is the running version's, which doesn't check MongoDB yet. This one stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 8.0, and keeps its data. Later versions use the checkout's copy again.
+  2. **Check that MongoDB is ready for the step, then deploy with this release's copy of `deploy.sh`.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `7.0`. Then `git fetch -q --tags && bash <(git show v0.5.0:scripts/deploy/deploy.sh) 0.5.0`: the copy in the server's checkout is the running version's, which doesn't check MongoDB yet. This one stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 8.0, and keeps its data. Later versions use the checkout's copy again.
   3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"8.0\", confirm: true })"'` answers `{ ok: 1 }`. The release that brings 9.0 can't be deployed before this.
 - Going back: until step 3, `deploy.sh --rollback` works and starts MongoDB 7 on the same data, with a warning, because MongoDB doesn't support this for its Community edition (it worked when tried). After step 3, `deploy.sh` refuses: MongoDB 7 can't read the data any more. Then going back means restoring the backup from step 1, and losing what changed since: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup` (the backup can't run without MongoDB), which starts MongoDB 7 on an empty volume with the service users, and restore the backup into it ("Restore" in `scripts/backup/README.md`).
 - Development: a database from before runs on 8.0 as it is. Raise its feature compatibility version the same way before 9.0 arrives, or start from an empty one.
@@ -62,6 +68,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Readers who aren't signed in, and students, get live MQTT values only for the broker and topic pairs that published tutorials use; other topics are refused, and the block stops retrying. Authors, editors and admins still see any topic, in the builder and in review: the page asks for a single-use ticket first.
 - `GET /api/v1/mqtt/latest` is for authors, editors and admins. The site doesn't use it.
 - The services check access tokens with one shared package, `libs/techlearn-common` (ADR-0028), instead of six copies of `utils/auth.py`; what they accept and refuse is unchanged. Each service image is built with the folder as a second build context, `common`, which `docker compose build` and the release workflow pass; to build one image by hand, add `--build-context common=./libs/techlearn-common`.
+- Sass 2 builds the web app's styles; the CSS it makes is the same. ([app#61])
+- The web app takes Vue 3.5.48 and, for building it, @vitejs/plugin-vue 6.1.2. ([app#58])
+- The services take their minor and patch updates: FastAPI 0.168.3, Uvicorn 0.58.0, python-multipart 0.0.37, fastapi-mail 1.6.9, and boto3 1.45.3 with botocore 1.45.5. ([app#65])
 
 ### Fixed
 
@@ -378,7 +387,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tajay59/techlearn-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tajay59/techlearn-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tajay59/techlearn-app/tree/v0.3.0
 [0.2.1]: https://github.com/tajay59/techlearn/compare/v0.2.0...v0.2.1
@@ -413,3 +423,7 @@ Defaults chosen while writing, which can be changed:
 [app#6]: https://github.com/tajay59/techlearn-app/pull/6
 [app#11]: https://github.com/tajay59/techlearn-app/pull/11
 [app#18]: https://github.com/tajay59/techlearn-app/pull/18
+[app#42]: https://github.com/tajay59/techlearn-app/pull/42
+[app#58]: https://github.com/tajay59/techlearn-app/pull/58
+[app#61]: https://github.com/tajay59/techlearn-app/pull/61
+[app#65]: https://github.com/tajay59/techlearn-app/pull/65

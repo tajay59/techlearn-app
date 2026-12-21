@@ -7,13 +7,13 @@ asyncapi: 3.1.0
 id: urn:techlearn:events
 info:
   title: TechLearn Events and Real-Time API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Everything TechLearn sends that is not a plain HTTP request and response: Kafka
     events between services, Redis pub/sub channels, the two WebSockets, the video
     progress stream (server-sent events) and MQTT.
 
-    **Contract version** 0.3.0 describes the code as released in 0.4.0, as the
+    **Contract version** 0.4.0 describes the code as released in 0.5.0, as the
     OpenAPI files in this folder do. The conventions, findings (`API-n`), decisions
     (`A-n`) and the change policy are in [README.md](README.md).
 
