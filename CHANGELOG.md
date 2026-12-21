@@ -25,6 +25,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- `seed_tutorials.py`, which fills a development database with 20 example tutorials, runs inside the tutorial-svc container and checks each page as the builder does. Elsewhere it needs `MONGO_URI`; it has no default address.
 - Tutorials are linked to their track by ID as well as by name, so renaming a track keeps its tutorials, which take the new name. Deleting a track unlinks its tutorials. (DATA_SCHEMA C-2)
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
@@ -46,6 +47,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
+- The example tutorials from `seed_tutorials.py` show their paragraphs, tables, quizzes, tabs, diagrams, timelines and flashcards; they were written with settings the viewer doesn't read. Their pictures don't exist, so those blocks are left out, as are the live-data and simulation blocks, which need a broker or a simulation address.
 - Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
 - Small grey, green and amber text on the home, Learn, shop and Search pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
 - When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts, and Search for its results.
