@@ -9,6 +9,18 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Nothing to run by hand. tutorial-svc creates the indexes of the new `series` and `series_versions` collections, and one on `tutorials.series_id`, when it starts. The previous version ignores them, so `deploy.sh --rollback` still works; series made meanwhile are kept but not shown.
+- **After the deploy, restart Kong** so it reads the new `/api/v1/series` routes in `kong/kong.yml`: from `/opt/techlearn`, `docker compose restart kong` (plain `docker compose`, no `-f`). `deploy.sh` recreates only containers whose definition changed, and Kong's didn't, so it keeps the old routes until restarted; until then series pages answer "Page not found". Do the same after a rollback.
+
+### Added
+
+- **Series** (PRD section 6.5, SER-1 to SER-10): one project in several tutorials, with a page of its own. Authors create a series from the Dashboard, give it a title, web address, summary, what readers will build, difficulty, track and cover image, and add their tutorials in the order they choose, drafts included; editors and admins can add any author's tutorial. A tutorial is in one series at most.
+- A series page is reviewed like a tutorial: its author submits it, an editor or admin approves it or sends it back, and an admin publishes it. Approving it publishes no tutorial: each tutorial is still reviewed and published on its own. Once a series is published, later changes reach readers when an editor or admin pushes them live.
+- Readers get a series page at `/series/<address>` listing the parts in order, with the total time; parts not published yet show as "coming soon" and can't be opened. Each published tutorial in a series shows "Part 2 of 7", a link to the series page, links to the previous and next parts, and the earlier parts the reader hasn't finished on this device or account.
+- Published series appear on the home page and above the results in search, including a track's search; each of their tutorials is still listed on its own.
+
 ## [0.8.0] - 2026-12-21
 
 Images `0.8.0` · [app#74] · API and events: contract 0.5.0
