@@ -50,6 +50,46 @@ services:
               error_code: 429
               error_message: "Too many login attempts. Please wait and try again."
 
+      # The second step of a sign-in (code or setup, ADR-0031): 10/min/IP. auth-svc
+      # also limits the tries per sign-in and per account.
+      - name: auth-login-step-route
+        paths:
+          - "~/api/v1/auth/login/"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many attempts. Please wait before trying again."
+
+      # Second-factor settings: 10/min/IP, because they check the password. The
+      # status (GET) goes through auth-routes.
+      - name: auth-second-factor-route
+        paths:
+          - "~/api/v1/auth/second-factor/"
+        methods: ["POST"]
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: redis
+              redis_host: redis-cache
+              redis_port: 6379
+              redis_database: 0
+              limit_by: ip
+              hide_client_headers: false
+              error_code: 429
+              error_message: "Too many attempts. Please wait before trying again."
+
       # Registration pre-check — rate-limited to slow email enumeration via 409 responses
       - name: auth-register-pre-route
         paths:

@@ -166,6 +166,7 @@ As built:
 | tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify. `sessions`: whether a WebSocket's session is still open | None |
 | search-svc | `versions` (the published version); `tutorials` (search) | `tutorials.search_text` |
 | asset-svc | `tutorials`: titles for "where used" | None |
+| mqtt-svc | `tutorials` (status and version pointers), `versions` (each tutorial's latest, published, review and approved versions): the MQTT topics in use (SD-2) | None |
 | user-svc | None | `sessions`: ends a person's sessions on a role change, a deactivation and a deletion. Indexes only, on `sessions`, `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
 | Every service | `event_outbox`: each producer sends any queued event, whichever service queued it | `event_outbox` (producers, and asset-svc's Celery worker); `event_dead_letters` (consumers) |
 | `scripts/seed-admin.py` | `users` | `users`: inserts the first admin |
@@ -202,10 +203,11 @@ Accounts. The owner is user-svc; auth-svc also writes sign-ups, password resets 
 | `updated_at` | date | ○ | Written only by password reset and the seed script |
 | `editor_prefs` | object | ○ | The builder's panel state, written by the user: `collapsed_sections` (`"<block type>.<section>": bool`), `pinned_fields` (`"<block type>": [field paths]`), `extra` (free-form) |
 | `preferences` | object | ○ | `{}`, written only by `scripts/seed-admin.py`; unused (DATA-16) |
-| `mfa.totp_secret_enc` | string | P | An admin's authenticator-app secret (TRD SEC-9), encrypted with Fernet under its own key, `MFA_ENCRYPTION_KEY`, which only auth-svc holds (C-8) |
-| `mfa.enrolled_at` | date | P | |
-| `mfa.last_step` | int | P | The last 30-second step accepted, so a code can't be used twice |
-| `mfa.recovery_codes[]` | object | P | 10 codes, each with `hash` (Argon2id) and `used_at` (date or null) |
+| `mfa` | object | ○ | Two-step sign-in ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md), TRD SEC-9). Admins and editors must have it, others may. Written and read only by auth-svc; user-svc returns only `second_factor`, whether it exists. Removed when it is turned off or reset |
+| `mfa.totp_secret_enc` | string | ✓ in `mfa` | The authenticator app's secret (20 random bytes), encrypted with Fernet under its own key, `MFA_ENCRYPTION_KEY`, which only auth-svc holds (C-8) |
+| `mfa.enrolled_at` | date | ✓ in `mfa` | When the present app was set up |
+| `mfa.last_step` | int | ✓ in `mfa` | The last 30-second step accepted. Only a later step is accepted, so a code can't be used twice |
+| `mfa.recovery_codes[]` | object | ✓ in `mfa` | 10 codes, each with `hash` (Argon2id; one salt for the set) and `used_at` (date or null). New codes replace the whole list |
 | `deleted_at` | date | P | Set on the minimal record kept after an account is deleted (D-2, section 13.3) |
 
 ```js
@@ -549,7 +551,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `qos_default` | int | ✓ | 0–2 by convention; not checked |
 | `reconnect_delay_ms` | int | ✓ | |
 | `bridge_enabled` | bool | ✓ | Saved by the admin page; nothing uses it (DATA-16) |
-| `active` | bool | ✓ | The subscriber connects to active brokers; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
+| `active` | bool | ✓ | The subscriber connects to active brokers that have a topic in use; it checks the list every 10 seconds. It runs in one worker at a time, chosen through the Redis key `mqtt:subscriber:leader` |
 | `created_by` | ObjectId | ✓ | |
 | `created_at` | date | ✓ | There is no `updated_at` |
 
@@ -796,7 +798,8 @@ One document per sign-in ([ADR-0030](adr/0030-session-records-and-short-access-t
 | `expires_at` | date | ✓ | 30 days after `created_at`; never moved |
 | `device` | string | ✓ | Browser and system in words, such as "Firefox on Windows". The full User-Agent isn't kept |
 | `ended_at` | date or null | ✓ | When it was ended; null while it is open |
-| `end_reason` | string or null | ✓ | `signed_out`, `signed_out_everywhere`, `password_reset`, `replayed`, `account_inactive`, `role_changed`, `deactivated`, `account_deleted` |
+| `end_reason` | string or null | ✓ | `signed_out`, `signed_out_everywhere`, `password_reset`, `replayed`, `account_inactive`, `role_changed`, `deactivated`, `account_deleted`, `second_factor_on` (the person turned two-step sign-in on or changed the app elsewhere), `second_factor_reset`, `second_factor_required` (an admin's or editor's session that began without a second step) |
+| `second_factor` | bool | ○ | True when the sign-in finished with a second step (ADR-0031). Missing on sessions from before it: read as false |
 
 - No usable token is stored: only hashes, and a salt that is worth nothing without the current secret.
 - Indexes: `{user_id: 1, ended_at: 1}`; `{expires_at: 1}`, a TTL index that deletes the record when its 30 days are over, ended or not. Created by user-svc (C-5).
@@ -989,7 +992,10 @@ Which instance each service uses:
 | `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |
 | `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`, `session_id`. Opens one WebSocket | 30 s |
 | `login_rl:{ip}` | Durable | auth-svc | Counter; refuses after 5 a minute | 60 s |
-| `login_fail:{user_id}` | Durable | auth-svc | Counter; locks the account at 10 | 900 s |
+| `login_fail:{user_id}:{ip}` | Durable | auth-svc | Counter of wrong passwords and wrong second-step codes; locks the account from that address at 10 | 900 s |
+| `mfa_challenge:{sha256 of token}` | Durable | auth-svc | JSON: `kind` (`code`, `setup`, `change`), `user_id`, `session_id`, a hash of the password hash, the new app's encrypted secret for a setup. The second step of a sign-in or a setup; deleted when used (ADR-0031) | 300 s (`code`), 900 s (setup) |
+| `mfa_challenge_tries:{sha256 of token}` | Durable | auth-svc | Counter; the challenge ends at 5 (`code`) or 10 (setup) | As the challenge |
+| `mfa_code_fail:{user_id}` | Durable | auth-svc | Counter of wrong app codes from any address; at 20 app codes are refused, recovery codes still work. Deleted when a new app is set up or reset | 4 h |
 | `reg_pending:{email}` | Durable | auth-svc | JSON: `username`, `email`, `hashed_password` | 300 s |
 | `reg_otp:{email}`, `reg_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 300 s |
 | `pwd_otp:{email}`, `pwd_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 900 s |
@@ -1004,11 +1010,12 @@ Which instance each service uses:
 | `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
 | `mqtt:tail` | Cache | mqtt-svc | A list of the 200 latest message envelopes | None |
 | `mqtt:subscriber:leader` | Cache | mqtt-svc | Which worker runs the MQTT subscriber; renewed while that worker lives | 30 s |
-| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected` or `invalid_url`; counters | 120–300 s; 24 h; 60 s |
+| `mqtt:bridge:{id}:state`, `:topics`, `:throughput_pm` | Cache | mqtt-svc | `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address` or `idle` (no topic in use); counters | 60–300 s; 24 h; 60 s |
+| `mqtt:topics:rev` | Cache | tutorial-svc | A counter, raised when the topics in use may have changed; mqtt-svc then rebuilds its list | None |
+| `mqtt:topics:requested` | Cache | tutorial-svc | A sorted set of the broker and topic pairs authors, editors and admins opened, by time; mqtt-svc drops those older than 6 hours | None |
 | `mqtt:bridge:{id}:tls_version` | Cache | mqtt-svc | Read by the admin page, never written (DATA-16) | None |
 | Kong rate-limiting counters | Cache | Kong | Per route, client address and window | The window |
 | Planned: `poll:totals:{tutorial_id}:{block_id}` | Cache | tutorial-svc | Cached vote counts | 30 s |
-| Planned: the second step of an admin's sign-in (TRD SEC-9) | Durable | auth-svc | Pending sign-in, attempts | About 300 s |
 
 `07cb12e` removed `mqtt:dedup:*`, which a single subscriber no longer needs, and the `mqtt:internal:*` keys that the admin page read but nothing wrote.
 
@@ -1273,7 +1280,7 @@ stateDiagram-v2
 ### 12.4 Others
 
 - **E-mail log:** `pending` → `sent` or `error`.
-- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`.
+- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`.
 - **Series** (branch `feat/series`): the same states and transitions as tutorials, except that the series' own author submits it whatever their role.
 
 ---
@@ -1515,7 +1522,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | C-5 | Each owner service creates its own indexes and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |
 | C-6 | A file's uses are worked out from `versions.asset_ids`, `shop_products.image_ids` and banner `media_url`s. `asset_refs` and `storage_files` are retired. A file is deleted only when no asset document holds it | DATA-1, DATA-3; uses stay correct without bookkeeping in the browser | 5.5, 8.3, 13.5 |
 | C-7 | `audit_log` is written directly by the service that acts (inserts only) and owned by tutorial-svc. It also covers tracks, font pairings and shop products | An audit entry must exist exactly when the action happened; events can arrive twice or end up as dead letters | 5.18 |
-| C-8 | Admins' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |
+| C-8 | Admins' and editors' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |
 | C-9 | Page-tree schema 1.9 gives poll options stable IDs and adds `results_visibility` | Votes must survive edits to a poll (D-7); PRD LRN-6 | 6.6 |
 | C-10 | Series membership is `tutorials.series_id`. Series saves use an optimistic check, not a lock | Enforces one series per tutorial (SER-7); series pages are small forms | 5.20 |
 | C-11 | `tutorials.published_parts` is worked out by tutorial-svc from the published version | The shop and series pages read parts without opening page trees (D-9) | 5.4 |

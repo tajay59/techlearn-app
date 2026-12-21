@@ -7,7 +7,13 @@ info:
   version: 0.5.0
   description: |
     Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
-    reset; accepting an invitation. Every route is under `/api/v1/auth`.
+    reset; accepting an invitation; two-step sign-in. Every route is under
+    `/api/v1/auth`.
+
+    Two-step sign-in (ADR-0031): for an account with an authenticator app, a right
+    password answers with a `SecondStep` and no token or cookie, and the sign-in
+    finishes at `login/code`. Admins and editors must have an app; one who has none
+    yet gets a `SecondStep` of kind `setup` and finishes at `login/setup`.
 
     The access token comes back in the body and lives only in the SPA's memory. The
     refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
@@ -41,6 +47,11 @@ paths:
         OAuth2 password form: `username` is the e-mail address. Returns an access
         token and sets the `refresh_token` cookie. Only active accounts can sign in.
         An unknown e-mail and a wrong password give the same 401, in the same time.
+
+        If the account has an authenticator app, or its role (admin, editor) needs
+        one, a right password returns a `SecondStep` instead: no token and no
+        cookie. Finish with `login/code` (`second_step: code`) or `login/setup`
+        (`second_step: setup`, with the new app's `secret` and `otpauth_uri`).
       operationId: login_api_v1_auth_login_post
       x-source: services/auth-svc/routers/auth.py:login
       x-roles:
@@ -48,9 +59,9 @@ paths:
       x-kong-route: auth-login-route
       x-rate-limit:
       - 10 a minute per client IP
-      - 5 attempts a minute per client IP; 10 failed attempts from one IP lock the account for 15 minutes
-        from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the
-        owner is e-mailed and the account isn't locked
+      - 5 attempts a minute per client IP; 10 failed attempts (wrong passwords and wrong second-step codes
+        together) from one IP lock the account for 15 minutes from that IP only (429, with Retry-After);
+        at 100 failed attempts in a day, from any IPs, the owner is e-mailed and the account isn't locked
       security: []
       requestBody:
         content:
@@ -60,11 +71,15 @@ paths:
         required: true
       responses:
         '200':
-          description: Signed in. The `refresh_token` cookie is set.
+          description: Signed in, and the `refresh_token` cookie is set; or a `SecondStep`, and nothing
+            is set.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                anyOf:
+                - $ref: '#/components/schemas/TokenResponse'
+                - $ref: '#/components/schemas/SecondStep'
+                title: Response Login Api V1 Auth Login Post
           headers:
             Set-Cookie:
               description: '`refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`'
@@ -92,7 +107,9 @@ paths:
         replacement has itself been replaced, sending it again ends the session: a
         copy of it is in use. The session also ends 30 days after the sign-in and
         after 7 days without a refresh. A 401 deletes both cookies. The role in the
-        new token is read from the database.
+        new token is read from the database. An admin's or editor's session that
+        began without a second step (from before ADR-0031, or before a promotion)
+        ends here with a 401.
       operationId: refresh_api_v1_auth_refresh_post
       x-source: services/auth-svc/routers/auth.py:refresh
       x-roles:
@@ -297,7 +314,9 @@ paths:
       tags:
       - auth
       summary: Set a new password
-      description: Uses the `reset_token` from `verify-otp`. Ends every session of the account.
+      description: |
+        Uses the `reset_token` from `verify-otp`. Ends every session of the account.
+        Signs nobody in: the next sign-in asks for the second step as usual.
       operationId: reset_password_api_v1_auth_reset_password_post
       x-source: services/auth-svc/routers/password_reset.py:reset_password
       x-roles:
@@ -425,6 +444,389 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/login/code:
+    post:
+      tags:
+      - auth
+      summary: Finish a sign-in with a code
+      description: |
+        The second step of a sign-in: the `challenge` from `login` or
+        `invite/accept` and a 6-digit code from the authenticator app, or one of
+        the recovery codes (spaces and hyphens are ignored). A code from the app
+        works once, and the codes of the 30 seconds before and after are accepted
+        too. A recovery code works once, and the owner is e-mailed. On success the
+        challenge is used up, and the answer is that of a sign-in.
+
+        400: the code is wrong. 401: the challenge is unknown, used, expired (5
+        minutes), out of tries, or the password changed meanwhile: sign in again.
+      operationId: login_with_code_api_v1_auth_login_code_post
+      x-source: services/auth-svc/routers/second_factor.py:login_with_code
+      x-roles:
+      - anyone
+      x-kong-route: auth-login-step-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - 5 tries per challenge; wrong codes count towards the sign-in lockout (10 per account and IP in
+        15 minutes, 429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes
+        are refused for the rest of the 4 hours (429, with Retry-After) and the owner is e-mailed; recovery
+        codes still work
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Signed in. The `refresh_token` cookie is set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            Set-Cookie:
+              description: The refresh token, as for sign-in.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/login/setup:
+    post:
+      tags:
+      - auth
+      summary: Finish a sign-in by setting up an app
+      description: |
+        For an admin or editor without an authenticator app: the `challenge` of a
+        `SecondStep` of kind `setup` (15 minutes) and the first code of the app set
+        up with its `secret`. Turns two-step sign-in on, signs in, and returns ten
+        recovery codes, shown only this once. The owner is e-mailed. Codes sent here
+        don't count towards the lockout.
+      operationId: login_with_setup_api_v1_auth_login_setup_post
+      x-source: services/auth-svc/routers/second_factor.py:login_with_setup
+      x-roles:
+      - anyone
+      x-kong-route: auth-login-step-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - 10 tries per challenge
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupResponse'
+          headers:
+            Set-Cookie:
+              description: The refresh token, as for sign-in.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/second-factor:
+    get:
+      tags:
+      - auth
+      summary: Two-step sign-in of the caller
+      description: |
+        Whether it is on, whether the caller's role needs it, since when, and how
+        many recovery codes are left.
+      operationId: second_factor_status_api_v1_auth_second_factor_get
+      x-source: services/auth-svc/routers/second_factor.py:second_factor_status
+      x-roles:
+      - signed-in
+      x-kong-route: auth-routes
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondFactorStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/second-factor/setup:
+    post:
+      tags:
+      - auth
+      summary: Start setting up an app
+      description: |
+        Turns nothing on yet. Needs the password, and a code (from the app or a
+        recovery code) when two-step sign-in is already on: then this moves to
+        another app, and the present one works until `confirm`. Returns a
+        `SecondStep` of kind `setup` with the new `secret` and `otpauth_uri`, valid
+        15 minutes, for this session only.
+      operationId: start_setup_api_v1_auth_second_factor_setup_post
+      x-source: services/auth-svc/routers/second_factor.py:start_setup
+      x-roles:
+      - signed-in
+      x-kong-route: auth-second-factor-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - As for sign-in, per account and IP
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupRequest'
+      responses:
+        '200':
+          description: The setup has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondStep'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/second-factor/confirm:
+    post:
+      tags:
+      - auth
+      summary: Turn on the new app
+      description: |
+        The `challenge` from `setup` and the new app's first code. Turns two-step
+        sign-in on (or switches to the new app), returns ten new recovery codes,
+        and ends the caller's other sessions; this session stays. The owner is
+        e-mailed. 409: the setup is over (expired, out of tries, or started in
+        another session); start again.
+      operationId: confirm_setup_api_v1_auth_second_factor_confirm_post
+      x-source: services/auth-svc/routers/second_factor.py:confirm_setup
+      x-roles:
+      - signed-in
+      x-kong-route: auth-second-factor-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - 10 tries per setup
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/second-factor/recovery-codes:
+    post:
+      tags:
+      - auth
+      summary: Make new recovery codes
+      description: |
+        Needs the password and a code. Returns ten new recovery codes, shown only
+        this once; the old ones stop working. Sessions stay. The owner is e-mailed.
+      operationId: new_recovery_codes_api_v1_auth_second_factor_recovery_codes_post
+      x-source: services/auth-svc/routers/second_factor.py:new_recovery_codes
+      x-roles:
+      - signed-in
+      x-kong-route: auth-second-factor-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - A wrong password or code counts towards the sign-in lockout (10 per account and IP in 15 minutes,
+        429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes are refused
+        for the rest of the 4 hours (429, with Retry-After); recovery codes still work
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordAndCode'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/second-factor/disable:
+    post:
+      tags:
+      - auth
+      summary: Turn two-step sign-in off
+      description: |
+        Needs the password and a code. Removes the app and the recovery codes.
+        Sessions stay. The owner is e-mailed. Admins and editors can't (403).
+      operationId: disable_api_v1_auth_second_factor_disable_post
+      x-source: services/auth-svc/routers/second_factor.py:disable
+      x-roles:
+      - signed-in
+      x-kong-route: auth-second-factor-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      - A wrong password or code counts towards the sign-in lockout (10 per account and IP in 15 minutes,
+        429); after 20 wrong app codes for one account in 4 hours, from any IPs, app codes are refused
+        for the rest of the 4 hours (429, with Retry-After); recovery codes still work
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordAndCode'
+      responses:
+        '204':
+          description: Two-step sign-in is off.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/second-factor/reset:
+    post:
+      tags:
+      - auth
+      summary: Reset someone's two-step sign-in
+      description: |
+        For a person who has lost both the app and the recovery codes. Removes
+        their app and recovery codes, ends all their sessions, and e-mails them. An
+        admin or editor then sets up a new app at the next sign-in. Not for one's
+        own account (400): another admin does it, or, for the last admin, the
+        command on the server (`reset_second_factor.py`, services/auth-svc README).
+        409: the person has no app.
+      operationId: reset_api_v1_auth_second_factor_reset_post
+      x-source: services/auth-svc/routers/second_factor.py:reset
+      x-roles:
+      - admin
+      x-kong-route: auth-second-factor-route
+      x-rate-limit:
+      - 10 a minute per client IP
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetRequest'
+      responses:
+        '204':
+          description: Removed; the person is signed out everywhere.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/auth/invite/check:
     post:
       tags:
@@ -472,6 +874,8 @@ paths:
       description: |
         Sets the password (and optionally the name), activates the account, returns
         an access token and sets the `refresh_token` cookie. The token works once.
+        An invited admin or editor gets a `SecondStep` of kind `setup` instead, as
+        at sign-in.
       operationId: accept_invite_api_v1_auth_invite_accept_post
       x-source: services/auth-svc/routers/invite.py:accept_invite
       x-roles:
@@ -488,11 +892,14 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
+          description: Signed in, or a `SecondStep` (nothing set).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                anyOf:
+                - $ref: '#/components/schemas/TokenResponse'
+                - $ref: '#/components/schemas/SecondStep'
+                title: Response Accept Invite Api V1 Auth Invite Accept Post
           headers:
             Set-Cookie:
               description: The refresh token, as for sign-in.
@@ -728,6 +1135,24 @@ components:
       - username
       - password
       title: Body_login_api_v1_auth_login_post
+    CodeRequest:
+      properties:
+        challenge:
+          type: string
+          maxLength: 100
+          minLength: 20
+          title: Challenge
+        code:
+          type: string
+          maxLength: 20
+          minLength: 6
+          title: Code
+          description: A 6-digit code from the app, or a recovery code. Spaces and hyphens don't matter
+      type: object
+      required:
+      - challenge
+      - code
+      title: CodeRequest
     Detail:
       type: object
       description: A plain acknowledgement.
@@ -871,6 +1296,24 @@ components:
             since:
               type: string
               format: date-time
+    PasswordAndCode:
+      properties:
+        password:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Password
+        code:
+          type: string
+          maxLength: 20
+          minLength: 6
+          title: Code
+          description: A 6-digit code from the app, or a recovery code. Spaces and hyphens don't matter
+      type: object
+      required:
+      - password
+      - code
+      title: PasswordAndCode
     PreRegisterRequest:
       properties:
         username:
@@ -898,6 +1341,18 @@ components:
       - email
       - password
       title: PreRegisterRequest
+    RecoveryCodes:
+      properties:
+        recovery_codes:
+          items:
+            type: string
+          type: array
+          title: Recovery Codes
+          description: Ten codes, shown only this once
+      type: object
+      required:
+      - recovery_codes
+      title: RecoveryCodes
     RegistrationStarted:
       type: object
       required:
@@ -925,6 +1380,16 @@ components:
       - reset_token
       - new_password
       title: ResetPasswordRequest
+    ResetRequest:
+      properties:
+        user_id:
+          type: string
+          pattern: ^[0-9a-f]{24}$
+          title: User Id
+      type: object
+      required:
+      - user_id
+      title: ResetRequest
     ResetToken:
       type: object
       required:
@@ -941,6 +1406,108 @@ components:
       - editor
       - viewer
       - student
+    SecondFactorStatus:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+        required:
+          type: boolean
+          title: Required
+          description: The account's role must have a second factor
+        enrolled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Enrolled At
+        recovery_codes_left:
+          type: integer
+          title: Recovery Codes Left
+      type: object
+      required:
+      - enabled
+      - required
+      - recovery_codes_left
+      title: SecondFactorStatus
+    SecondStep:
+      properties:
+        second_step:
+          type: string
+          enum:
+          - code
+          - setup
+          title: Second Step
+        challenge:
+          type: string
+          title: Challenge
+        expires_in:
+          type: integer
+          title: Expires In
+          description: Seconds the challenge lasts
+        secret:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Secret
+          description: 'For a setup: the app''s secret, as base32 text'
+        otpauth_uri:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Otpauth Uri
+          description: 'For a setup: what the QR code holds'
+      type: object
+      required:
+      - second_step
+      - challenge
+      - expires_in
+      title: SecondStep
+      description: The password was right, and nobody is signed in yet (ADR-0031).
+    SetupRequest:
+      properties:
+        password:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Password
+        code:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Code
+          description: A 6-digit code from the app, or a recovery code. Spaces and hyphens don't matter.
+            Needed when the account already has a second factor
+      type: object
+      required:
+      - password
+      title: SetupRequest
+    SetupResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        recovery_codes:
+          items:
+            type: string
+          type: array
+          title: Recovery Codes
+          description: Ten codes, shown only this once
+      type: object
+      required:
+      - access_token
+      - expires_in
+      - recovery_codes
+      title: SetupResponse
+      description: Signed in, after setting up the second factor.
     TokenResponse:
       properties:
         access_token:

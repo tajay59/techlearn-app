@@ -42,7 +42,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Database driver | PyMongo's async API in every service; Motor goes | DEP-7 |
 | Database version | MongoDB 9, upgraded in place 7 → 8 → 9 on the current server, before the move | DEP-8 |
 | Password hashing | Argon2id with 64 MiB of memory, 3 passes and 4 lanes, from the start | SEC-2, SEC-10 |
-| Admin sign-in | Password plus a code from an authenticator app, with recovery codes; required for every admin | SEC-9 |
+| Admin and editor sign-in | Password plus a code from an authenticator app, with recovery codes; required for every admin and editor | SEC-9 |
 | UI library | PrimeVue and PrimeIcons removed; Vuetify only | DEP-4 |
 | End-to-end tests | Playwright; the full suite on every pull request, and a failure blocks merging | TST-1 to TST-4 |
 
@@ -108,7 +108,7 @@ The EngSpec's stack (§7.1) also named Highcharts, Paho MQTT.js, Prism.js and Ta
 | Error tracking everywhere | OPS-2 | Sentry SDKs for Vue and Python, reporting to hosted Sentry | |
 | Lock files | DEP-2 | uv: a `pyproject.toml` and `uv.lock` in each service ([ADR-0022](adr/0022-python-lock-files-with-uv.md)) | |
 | Argon2id password hashing | SEC-2, SEC-10 | argon2-cffi | Replaces bcrypt in auth-svc and user-svc |
-| Admin MFA | SEC-9 | TOTP (RFC 6238), for example with pyotp; a QR code for enrolment | |
+| Admin and editor MFA | SEC-9 | TOTP (RFC 6238) from `cryptography`, already a dependency; the QR code drawn in the browser by the npm package `qr` ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)) | |
 | End-to-end tests | TST-1 to TST-4 | `@playwright/test`, with Chromium, Firefox and WebKit | |
 
 ---
@@ -186,7 +186,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | SEC-6 | All public traffic uses HTTPS, and certificates renew without stopping any site | Met | |
 | SEC-7 | Embedded content is isolated: simulation and HTML-embed frames never get both `allow-scripts` and `allow-same-origin`, and authors can't switch the sandbox off | Not met | PLT-2 |
 | SEC-8 | Secrets live only in the server's `.env`, never in git; gitleaks scans every pull request | Partial: `seed_tutorials.py` has had no default database address since 0.4.0, but the old default password stays in the git history until it is changed | |
-| SEC-9 | Admins sign in with their password and a 6-digit code from an authenticator app (TOTP, RFC 6238, 30-second codes; a code can't be used twice). An admin without a second factor enrols at their next sign-in by scanning a QR code, and receives 10 one-time recovery codes, stored hashed. No token with the admin role is issued until the second step succeeds. TOTP secrets are encrypted at rest with Fernet. Wrong codes count toward the lockout in SEC-2. If an admin loses both the app and the recovery codes, another admin resets the second factor; an admin can't reset their own, every reset is in the audit log, and the admin enrols again at the next sign-in. So keep at least two admin accounts | Planned | ACC-10 |
+| SEC-9 | Admins and editors sign in with their password and a 6-digit code from an authenticator app (TOTP, RFC 6238, 30-second codes; a code can't be used twice). Others may turn it on. An admin or editor without a second factor sets it up at their next sign-in by scanning a QR code, and receives 10 one-time recovery codes, stored hashed. No token and no session is issued until the second step succeeds. TOTP secrets are encrypted at rest with Fernet, under a key only auth-svc holds. Wrong codes count toward the lockout in SEC-2. If someone loses both the app and the recovery codes, an admin resets the second factor; an admin can't reset their own, every reset is in the audit log, and the person sets it up again at the next sign-in. So keep at least two admin accounts; for the last admin there is a command on the server ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)) | Partial: everything is built except the audit log (Data Schema D-3); until it exists, resets are in the service log with who did them | ACC-10 |
 | SEC-10 | Password hashing stays inside the memory limits. At most 2 Argon2id hashes run at once in each auth-svc and user-svc process; further logins wait their turn rather than fail. On the shared server, the memory limits of auth-svc and user-svc go from 160 MB to 320 MB | Partial: both are built (a semaphore of 2 in `utils/passwords.py`, 320 MB in `docker-compose.shared-host.yml`); the load test of sign-in hasn't run | |
 
 ## 8. Environments
@@ -209,7 +209,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | Integration | Used for | Requirement | Status |
 |---|---|---|---|
 | SMTP server | Account e-mails, sent by notif-svc (PRD NTF-7); every send is logged in `email_logs` | Encrypted connection; credentials only in `.env` | Live |
-| External MQTT brokers | Live-data blocks; mqtt-svc subscribes to `#` on every active broker | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
+| External MQTT brokers | Live-data blocks; mqtt-svc subscribes on every active broker to the topics tutorials use, and those authors have open (SD-2) | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
 | Cloudflare R2 (S3-compatible) | Uploads and videos, when `STORAGE_BACKEND=s3`; `scripts/verify_r2.py` checks the setup | Adopted when CAP-3's limit is reached, with a CDN in front | Supported, off |
 | YouTube and Vimeo | Video embeds (PRD MED-4) | | Live |
 | Simulation sites | Simulation blocks embed pages from other sites, only from the sites an admin allows (Security SD-7; built in #53, not merged) | SEC-7 | Live, not isolated |
@@ -237,7 +237,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-2 | Each Python service has a lock file with the exact version of every package, including the packages they depend on. Images install from it, and Dependabot proposes updates as pull requests (the pip ecosystem is added to its configuration) | Planned |
 | DEP-3 | Frontend packages are locked in `package-lock.json` and installed with `npm ci`. `legacy-peer-deps` stays until `@vee-validate/zod` accepts Zod 4 | Met |
 | DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
-| DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service, vue-tsc in strict mode, the Vite build and gitleaks | Met |
+| DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service and its own tests, vue-tsc in strict mode, the frontend's unit tests, the Vite build and gitleaks | Met |
 | DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
 | DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: the 8.0 step is built (`mongo:8.0`; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is still on 7.0, and 9.0 is the next step |
@@ -248,7 +248,7 @@ Risk for DEP-1: Python 3.15 came out in October 2026, and some libraries may pub
 
 ## 12. Testing
 
-Today the only automated tests are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). There are no unit or end-to-end tests. The Test Strategy (documentation index #10) will cover unit and API tests; this section sets the end-to-end requirements.
+Today the tests of the whole application are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). The tools for unit and API tests, and the first of them, exist since 2026-12-21; there are no end-to-end tests. The [Test Strategy](TEST_STRATEGY.md) covers unit and API tests; this section sets the end-to-end requirements.
 
 | ID | Requirement | Status |
 |---|---|---|

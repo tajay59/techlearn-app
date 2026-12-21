@@ -1,0 +1,637 @@
+{
+  "schema_version": "1.0",
+  "layout": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "hero",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 0,
+      "visible": true,
+      "props": {
+        "title": "Hero Title",
+        "subtitle": "Subtitle text",
+        "subtitleVisible": true,
+        "ctaVisible": true,
+        "cta_label": "Get started"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "section_heading",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 1,
+      "visible": true,
+      "props": {
+        "number": "01",
+        "text": "Section title",
+        "level": "h2"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "heading",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 2,
+      "visible": true,
+      "props": {
+        "text": "Heading",
+        "level": "h2",
+        "alignment": "left"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "type": "paragraph",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 3,
+      "visible": true,
+      "props": {
+        "text": "Your paragraph text here…",
+        "alignment": "left"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "callout",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 4,
+      "visible": true,
+      "props": {
+        "variant": "note",
+        "header": "NOTE",
+        "body": "Add your note here."
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "type": "note",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 5,
+      "visible": true,
+      "props": {
+        "variant": "note",
+        "badge": "NOTE",
+        "subtitle": "",
+        "body": "Add your note here."
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "type": "image",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 6,
+      "visible": true,
+      "props": {
+        "asset_id": null,
+        "alt": "",
+        "fit": "cover",
+        "caption": ""
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "video",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 7,
+      "visible": true,
+      "props": {
+        "source_type": "external",
+        "embed_url": "",
+        "controls": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "type": "table",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 8,
+      "visible": true,
+      "props": {
+        "columns": [],
+        "rows": [],
+        "sortable": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "type": "pdf_viewer",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 9,
+      "visible": true,
+      "props": {
+        "asset_id": null,
+        "initial_page": 1,
+        "zoom": 100,
+        "show_toolbar": true,
+        "allow_download": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "type": "download",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 10,
+      "visible": true,
+      "props": {
+        "asset_id": null,
+        "label": "Download",
+        "description": ""
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "type": "carousel",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 11,
+      "visible": true,
+      "props": {
+        "slides": [],
+        "direction": "horizontal",
+        "carouselHeight": "400px",
+        "showArrows": true,
+        "showDelimiters": true,
+        "progressBar": false,
+        "cycle": false,
+        "interval": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "type": "code_block",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 12,
+      "visible": true,
+      "props": {
+        "language": "python",
+        "code": "",
+        "filename": "",
+        "line_numbers": true,
+        "copy_button": true,
+        "theme": "dark-plus",
+        "highlight_lines": [],
+        "line_height": 1.65
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "type": "annotated_code",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 13,
+      "visible": true,
+      "props": {
+        "language": "python",
+        "code": "",
+        "filename": "",
+        "theme": "dark-plus",
+        "line_numbers": true,
+        "annotations": [],
+        "annotation_style": "sidebar",
+        "line_height": 1.65
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "type": "serial_monitor",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 14,
+      "visible": true,
+      "props": {
+        "lines": [],
+        "baud_rate": 9600,
+        "char_delay_ms": 18,
+        "line_delay_ms": 80,
+        "typewriter": true,
+        "cursor_style": "block",
+        "loop": false,
+        "auto_play": false,
+        "show_toolbar": true,
+        "height": "300px",
+        "theme": "dark",
+        "font_size": 13
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000016",
+      "type": "mermaid",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 15,
+      "visible": true,
+      "props": {
+        "diagram_source": "graph TD\n  A --> B"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "type": "math_equation",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 16,
+      "visible": true,
+      "props": {
+        "latex_source": "E = mc^2",
+        "display_mode": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "type": "html_embed",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 17,
+      "visible": true,
+      "props": {
+        "html": "",
+        "css": "",
+        "js": ""
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000019",
+      "type": "quiz",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 18,
+      "visible": true,
+      "props": {
+        "questions": [],
+        "pass_score": 70,
+        "show_answers": true,
+        "retry": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "type": "poll",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 19,
+      "visible": true,
+      "props": {
+        "question": "",
+        "options": [],
+        "show_results_after": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "type": "image_hotspot",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 20,
+      "visible": true,
+      "props": {
+        "pins": [],
+        "pin_style": "dot",
+        "tooltip_side": "auto"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "type": "comparison_table",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 21,
+      "visible": true,
+      "props": {
+        "columns": [],
+        "rows": [],
+        "show_highlight": true,
+        "highlight_best_color": "#dcfce7",
+        "highlight_worst_color": "#fee2e2",
+        "sticky_label_col": true,
+        "striped": false,
+        "show_units": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "type": "flashcard_deck",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 22,
+      "visible": true,
+      "props": {
+        "cards": [],
+        "title": "Flashcards",
+        "shuffle": false,
+        "show_progress": true,
+        "show_tags": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000024",
+      "type": "procedure",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 23,
+      "visible": true,
+      "props": {
+        "steps": [],
+        "title": "",
+        "numbered": true,
+        "connector": true,
+        "allow_check_off": true,
+        "show_progress": true,
+        "persist_progress": true
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000025",
+      "type": "tabs",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 24,
+      "visible": true,
+      "props": {
+        "tabs": [
+          {
+            "id": "tab_0hr6qm0",
+            "label": "Tab 1",
+            "align": "start",
+            "blockIds": []
+          },
+          {
+            "id": "tab_0zidh80",
+            "label": "Tab 2",
+            "align": "start",
+            "blockIds": []
+          }
+        ],
+        "tab_style": "underline"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "type": "accordion",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 25,
+      "visible": true,
+      "props": {
+        "items": [],
+        "multiple": true,
+        "default_open": []
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000027",
+      "type": "timeline",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 26,
+      "visible": true,
+      "props": {
+        "events": [],
+        "card_style": "plain"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000028",
+      "type": "button",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 27,
+      "visible": true,
+      "props": {
+        "label": "Click me",
+        "action_type": "url",
+        "variant": "elevated",
+        "color": "primary"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000029",
+      "type": "mqtt_chart",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 28,
+      "visible": true,
+      "props": {
+        "broker_id": "",
+        "topic": "",
+        "qos": 1,
+        "chart_type": "line",
+        "window_seconds": 60
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000030",
+      "type": "mqtt_value",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 29,
+      "visible": true,
+      "props": {
+        "broker_id": "",
+        "topic": "",
+        "label": "",
+        "unit": "",
+        "decimal_places": 2
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000031",
+      "type": "mqtt_gauge",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 30,
+      "visible": true,
+      "props": {
+        "broker_id": "",
+        "topic": "",
+        "min": 0,
+        "max": 100,
+        "label": ""
+      },
+      "children": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000032",
+      "type": "sensor_feed",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "display_order": 31,
+      "visible": true,
+      "props": {
+        "broker_id": "",
+        "topics": [],
+        "display_mode": "table"
+      },
+      "children": []
+    }
+  ]
+}

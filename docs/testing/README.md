@@ -30,9 +30,9 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 ## 1. Summary
 
-- **196 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built on branch `feat/series` but still marked Planned until they are deployed (17 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
+- **210 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built on branch `feat/series` but still marked Planned until they are deployed (17 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **188 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **202 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
 - **47 cases are expected to fail today** (section 9), three of them because the behaviour isn't built yet. Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
@@ -43,7 +43,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | TP-1 | Where do the test cases live? | **A catalogue in `docs/testing/cases/`**, one Markdown file per PRD area. Every case has an ID and the PRD IDs it proves. A case that is automated names its Playwright test, which carries the case ID in its title, and is no longer run by hand | One list of everything that must be true. The steps aren't written twice: the case is the specification of its test |
 | TP-2 | Where are a release's plan and results recorded? | **A GitHub issue per release**, from the template in section 5.3, labelled `release-test`. Results are ticked there; failures link the bug issues they raise. The issue closes when the release is deployed and the production check has passed | Fits the issues and milestones the roadmap uses (Roadmap RD-4). Nothing is committed per deploy |
-| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 196 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
+| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 210 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
 
 ## 3. Scope
 
@@ -211,13 +211,13 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [ACC-1](cases/accounts.md#acc-1-sign-up) | TC-ACC-01, TC-ACC-02, TC-ACC-03, TC-ACC-04, TC-ACC-05, TC-ACC-06, TC-NTF-11 | J-2, J-3, J-15 | — |
 | [ACC-2](cases/accounts.md#acc-2-self-sign-up-on-and-off) | TC-ACC-07 | J-15 | — |
 | [ACC-3](cases/accounts.md#acc-3-log-in-stay-logged-in-log-out) | TC-ACC-08, TC-ACC-09, TC-ACC-10, TC-ACC-11, TC-ACC-12, TC-ADM-03 | J-2, J-15 | TC-ACC-12 |
-| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-NTF-11 | J-2, J-3, J-15 | — |
-| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18 | J-2, J-3 | — |
+| [ACC-4](cases/accounts.md#acc-4-reset-a-forgotten-password) | TC-ACC-13, TC-ACC-14, TC-ACC-15, TC-ACC-16, TC-ACC-31, TC-NTF-11 | J-2, J-3, J-15 | — |
+| [ACC-5](cases/accounts.md#acc-5-protection-from-password-guessing) | TC-ACC-02, TC-ACC-15, TC-ACC-17, TC-ACC-18, TC-ACC-28 | J-2, J-3 | — |
 | [ACC-6](cases/accounts.md#acc-6-edit-my-profile) | TC-ACC-19 | J-17 | TC-ACC-19 |
 | ACC-7 | Written when it is built | — | — |
 | [ACC-8](cases/accounts.md#acc-8-invitations) | TC-ACC-20, TC-ACC-21, TC-ACC-22, TC-NTF-11 | J-2, J-3, J-15 | — |
 | ACC-9 | Written when it is built | — | — |
-| ACC-10 | Written when it is built | — | — |
+| [ACC-10](cases/accounts.md#acc-10-two-step-sign-in) | TC-ACC-24, TC-ACC-25, TC-ACC-29, TC-ACC-32, TC-ACC-33 | — | — |
 | [BLD-1](cases/builder.md#bld-1-create-a-tutorial) | TC-BLD-01, TC-BLD-02, TC-BLD-03, TC-BLD-04 | J-4 | TC-BLD-02, TC-BLD-03 |
 | [BLD-2](cases/builder.md#bld-2-blocks-on-a-page-grid) | TC-BLD-05, TC-BLD-06, TC-BLD-07 | J-4 | — |
 | [BLD-3](cases/builder.md#bld-3-settings-without-code) | TC-BLD-08 | J-4 | — |

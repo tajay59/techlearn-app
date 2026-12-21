@@ -73,6 +73,7 @@ MONGO_PW="$(openssl rand -hex 24)"
 set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
 set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
 bash scripts/ops/gen-token-keys.sh .env   # a throwaway Ed25519 pair (ADR-0029)
+bash scripts/ops/gen-mfa-key.sh .env      # and a throwaway second-factor key (ADR-0031)
 set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
 set_env MONGO_ROOT_USERNAME "smoke_admin"
 set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
@@ -142,6 +143,10 @@ grep -i '^content-security-policy:' <<<"$headers" | grep -q "script-src 'self' '
 embed="$(curl -fsS -D - "$BASE_URL/embed-frame.html")"
 grep -i '^content-security-policy:' <<<"$embed" | grep -q "default-src 'none'.*sandbox allow-scripts" || fail "embed frame policy"
 grep -q 'techlearn:embed-ready' <<<"$embed" || fail "embed frame page not served"
+grep -i '^content-security-policy:' <<<"$embed" | grep -q "frame-src [^ ;]*/embed-code.html;" || fail "embed frame may show other pages"
+embed="$(curl -fsS -D - "$BASE_URL/embed-code.html")"
+grep -i '^content-security-policy:' <<<"$embed" | grep -q "default-src 'none'.*sandbox allow-scripts" || fail "embed code policy"
+grep -q 'document.write' <<<"$embed" || fail "embed code page not served"
 pass "script policy and embed frame"
 
 # Kong counts each client separately, by the address the proxy chain reports

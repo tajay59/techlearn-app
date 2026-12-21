@@ -195,6 +195,11 @@ flowchart TD
   any(["Any page"]) -->|"Log in, or a page that needs an account"| login["/login (?redirect=page)"]
   login -->|"Log in"| post{"POST /auth/login"}
   post -->|"200"| back["The redirect page, or Home"]
+  post -->|"200, second step: code"| code["Enter your code (or a recovery code)"]
+  code -->|"POST /auth/login/code"| back
+  post -->|"200, second step: setup (admin or editor without an app)"| setup["Set up two-step sign-in: QR code, key, first code"]
+  setup -->|"POST /auth/login/setup"| codes["Save your recovery codes"] --> back
+  code -->|"Back, or the sign-in ended"| login
   post -->|"any failure"| invalid["Toast: Invalid email or password (FLOW-12)"]
   login -->|"Forgot password?"| forgot["/forgot-password: e-mail"]
   forgot -->|"Send (looks sent unless rate-limited)"| reset["/reset-password?email=… step 1: code"]
@@ -203,6 +208,7 @@ flowchart TD
   mail(["Invitation e-mail"]) --> inv["/accept-invite?token=…"]
   inv -->|"link invalid or expired"| invbad["Ask an administrator for a new one; Log in link"]
   inv -->|"name and password; POST /auth/invite/accept"| invok{"Role?"}
+  invok -->|"editor or admin: set up two-step sign-in first"| setup
   invok -->|"student or viewer"| learn["/learn"]
   invok -->|"author, editor or admin"| dash["/dashboard"]
   class invalid broken
@@ -212,6 +218,7 @@ flowchart TD
 - **Staying signed in.** The first navigation after the app loads asks for a new access token with the refresh cookie, so a returning person is signed in without seeing the Log in page. A page that needs an account sends a signed-out person to `/login?redirect=…`, and back there after signing in.
 - **Sign-in failures** all show "Invalid email or password": a wrong password, a locked account (10 failures in 15 minutes), a deactivated account, or no network (FLOW-12). Kong's rate limit says "Too many attempts. Wait N seconds, then try again.", from its `Retry-After`.
 - **Password reset** never says whether the address has an account. The page moves on to the code step after 2 seconds whatever happened. The code has 8 digits and is valid for 15 minutes.
+- **Two-step sign-in** ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)). After a right password, an admin, an editor, or anyone who turned it on gets a code step on the same page; admins and editors without an app set one up there first. A wrong code is said under the field and the field keeps the focus. "Use a recovery code instead" switches the field. When the step is over (5 minutes, or 5 wrong codes), the form asks for the password again with the reason. The profile has a "Two-step sign-in" part (turn on, another app, new recovery codes, turn off where the role allows it), and Admin › Users a "Two-step" column and "Reset two-step sign-in".
 - **Log out** (site header or admin sidebar) signs out on the server and opens `/login`.
 - **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and the waiting requests fail (FLOW-14). If the server can't be reached, it stays signed in.
 - Opening `/login` while signed in shows the form again.
@@ -319,7 +326,7 @@ flowchart TD
 flowchart TD
   admin["/admin/mqtt: Add broker"] -->|"name, mqtt:// or mqtts:// URL, username, password, QoS"| savebr{"POST /mqtt/brokers"}
   savebr --> test["Test connection; the page shows connection state, topics seen and the latest messages"]
-  test --> active["Active broker: mqtt-svc reads every topic"]
+  test --> active["Active broker: mqtt-svc reads the topics in use"]
   active --> author["Builder: MQTT Value, Gauge, Chart or Sensor feed block"]
   author --> panel["Block settings: Broker ID typed by hand, topic, JSON key"]
   panel --> noid["The broker's ID isn't shown anywhere in the app (FLOW-6)"]

@@ -146,7 +146,7 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | ACC-7 | user | delete my account and its data myself | Should | Planned | Only an admin can delete an account today |
 | ACC-8 | admin | invite people by e-mail with a role, including outside instructors as authors | Must | Live | Since 2026-12-16 the invitation e-mail has a link, valid for 7 days, where the invited person sets a password. Before, the account had no password and an admin had to step in (TAD RISK-24) |
 | ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Sign-up gives `student` today; `student` is removed and existing student accounts become viewers |
-| ACC-10 | admin | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Planned | Decision of 2026-12-15. How it works: [TRD](TRD.md) SEC-9 |
+| ACC-10 | admin or editor | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Live | Decision of 2026-12-15; editors too, and anyone may turn it on. How it works: [TRD](TRD.md) SEC-9, [ADR-0031](adr/0031-second-factor-for-admins-and-editors.md) |
 
 ### 6.4 Authoring
 

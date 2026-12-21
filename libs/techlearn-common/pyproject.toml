@@ -17,8 +17,14 @@ kafka = ["aiokafka"]
 mongo = ["pymongo"]
 
 [dependency-groups]
-dev = ["pytest"]
+# pytest-asyncio and httpx: techlearn_common.testing, the services' API test
+# fixtures; pytest-cov: coverage (TD-2).
+dev = ["pytest", "pytest-asyncio", "pytest-cov", "httpx"]
 
 [build-system]
-requires = ["uv_build>=0.13.15,<0.14"]
+requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
+
+[tool.coverage.run]
+branch = true
+source = ["techlearn_common"]

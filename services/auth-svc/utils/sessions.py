@@ -47,6 +47,7 @@ class SignIn:
     user_id: str
     refresh_token: str
     max_age: int   # seconds: how long the browser should keep the cookie
+    second_factor: bool   # signed in with one (ADR-0031)
 
 
 def client_ip(request: Request) -> str:
@@ -100,7 +101,7 @@ def device(user_agent: str) -> str:
     return f"{browser} on {system}"
 
 
-async def start_session(db, user_id: str, request: Request) -> SignIn:
+async def start_session(db, user_id: str, request: Request, second_factor: bool = False) -> SignIn:
     """Record a sign-in and return its first refresh token."""
     now = datetime.now(timezone.utc)
     session_id, family, current = secrets.token_hex(16), secrets.token_urlsafe(24), secrets.token_urlsafe(32)
@@ -116,17 +117,23 @@ async def start_session(db, user_id: str, request: Request) -> SignIn:
         "last_used":     now,
         "expires_at":    expires_at,
         "device":        device(request.headers.get("user-agent", "")),
+        "second_factor": second_factor,
         "ended_at":      None,
         "end_reason":    None,
     })
-    log.info("session_created", user_id=user_id, session_id=session_id, address=client_ip(request))
-    return SignIn(session_id, user_id, f"{session_id}.{family}.{current}", _max_age(expires_at, now))
+    log.info("session_created", user_id=user_id, session_id=session_id, second_factor=second_factor,
+             address=client_ip(request))
+    return SignIn(session_id, user_id, f"{session_id}.{family}.{current}", _max_age(expires_at, now), second_factor)
 
 
 def _live(doc: dict | None, now: datetime) -> bool:
     return bool(doc and doc["ended_at"] is None
                 and _aware(doc["expires_at"]) > now
                 and _aware(doc["last_used"]) > now - _idle_limit())
+
+
+def _second_factor(doc: dict) -> bool:
+    return doc.get("second_factor") is True   # missing in sessions from before ADR-0031
 
 
 async def rotate_session(db, token: str | None, request: Request) -> SignIn:
@@ -154,7 +161,7 @@ async def rotate_session(db, token: str | None, request: Request) -> SignIn:
     )
     if rotated:
         log.info("session_refreshed", user_id=doc["user_id"], session_id=session_id, address=client_ip(request))
-        return SignIn(session_id, doc["user_id"], renewed, _max_age(doc["expires_at"], now))
+        return SignIn(session_id, doc["user_id"], renewed, _max_age(doc["expires_at"], now), _second_factor(doc))
 
     # Not the current token. Read again: the refresh that won may be newer
     # than the first read.
@@ -164,7 +171,7 @@ async def rotate_session(db, token: str | None, request: Request) -> SignIn:
     just_replaced = (doc["previous_hash"] == _hash(current)
                      and now - _aware(doc["last_used"]) < timedelta(seconds=GRACE_SECONDS))
     if just_replaced and doc["token_hash"] == _hash(following):
-        return SignIn(session_id, doc["user_id"], renewed, _max_age(doc["expires_at"], now))
+        return SignIn(session_id, doc["user_id"], renewed, _max_age(doc["expires_at"], now), _second_factor(doc))
 
     await end_sessions(db, publish, doc["user_id"], "replayed", session_id)
     log.warning("refresh_token_replayed", user_id=doc["user_id"], session_id=session_id, address=client_ip(request))
@@ -183,6 +190,19 @@ async def sign_out(db, token: str | None, request: Request) -> None:
     await end_sessions(db, publish, doc["user_id"], "signed_out", doc["_id"])
     log.info("session_ended", user_id=doc["user_id"], session_id=doc["_id"], reason="signed_out",
              address=client_ip(request))
+
+
+async def end_session(db, user_id: str, session_id: str, reason: str, request: Request) -> None:
+    await end_sessions(db, publish, user_id, reason, session_id)
+    log.info("session_ended", user_id=user_id, session_id=session_id, reason=reason, address=client_ip(request))
+
+
+async def end_other_sessions(db, user_id: str, keep: str | None, reason: str, request: Request) -> None:
+    """End all but one, each by itself, so the kept one's WebSockets stay open."""
+    open_sessions = await db.sessions.find({"user_id": user_id, "ended_at": None}, {"_id": 1}).to_list(None)
+    for doc in open_sessions:
+        if doc["_id"] != keep:
+            await end_session(db, user_id, doc["_id"], reason, request)
 
 
 async def end_all_sessions(db, user_id: str, reason: str, request: Request) -> int:
