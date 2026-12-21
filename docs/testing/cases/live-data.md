@@ -90,7 +90,17 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 1. Signed out, open the tutorial from TC-LIVE-07 in a fresh browser.
 
-**Expected:** Values arrive as in TC-LIVE-07; nothing asks the reader to sign in. *Changes with* Security SD-2: anonymous readers get only the broker and topic pairs used by published tutorials, so a topic that no published block uses gets no data.
+**Expected:** Values arrive as in TC-LIVE-07; nothing asks the reader to sign in.
+
+### TC-LIVE-11 Signed-out readers get only the topics published tutorials use
+
+*Proves* LIVE-4, PLT-2 · *Run* auto, API tests and J-14 · *As* anonymous, student, author · *Today* pass
+
+1. Signed out, open `/ws/mqtt` for the broker and topic of a block in a published tutorial, and for a topic no published block uses.
+2. Unpublish the tutorial and open the first socket again.
+3. As an author, open the builder of a draft with a live-data block on an unpublished topic.
+
+**Expected:** Step 1: the first socket stays open and sends values; the second closes with `4003`, and the block shows the retry state without retrying by itself. Step 2: it closes with `4003` too. Step 3: the block shows values: the builder asks for a ticket first. A student is treated as signed out. `GET /api/v1/mqtt/latest` answers `401` when signed out and `403` to a student (Security SD-2).
 
 ## LIVE-5 Check that data is arriving
 

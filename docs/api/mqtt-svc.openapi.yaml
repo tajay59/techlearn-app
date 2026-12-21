@@ -386,14 +386,19 @@ paths:
       - mqtt-public
       summary: The latest value of a topic
       description: |
-        Public. The value cached for an hour after each message. 404 when there is
-        none. The SPA doesn't use it: `/ws/mqtt` sends the cached value first.
+        For authors, editors and admins. The value cached for an hour after each
+        message. 404 when there is none. The SPA doesn't use it: `/ws/mqtt` sends the
+        cached value first, and limits other readers to the topics published
+        tutorials use.
       operationId: get_latest_api_v1_mqtt_latest_get
       x-source: services/mqtt-svc/routers/brokers.py:get_latest
       x-roles:
-      - anyone
+      - author
+      - editor
+      - admin
       x-kong-route: mqtt-routes
-      security: []
+      security:
+      - bearerAuth: []
       parameters:
       - name: broker_id
         in: query
@@ -426,6 +431,10 @@ paths:
                   value:
                     type: string
                     description: The payload as text.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':

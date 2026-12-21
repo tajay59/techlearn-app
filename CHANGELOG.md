@@ -58,6 +58,8 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Saving a tutorial, or restoring a version, is refused when a simulation comes from a site that isn't on the list. The message names the block and the site.
 - Sign-up answers the same for an address that already has an account as for a new one: the next step asks for the code, and the owner gets the e-mail above instead of a code. A taken username is still reported, as "That username is taken."
 - Ten wrong passwords lock an account for 15 minutes only from the address they came from; the owner can still sign in from anywhere else. Failures from many addresses don't lock it; at 100 in a day the owner is e-mailed.
+- Readers who aren't signed in, and students, get live MQTT values only for the broker and topic pairs that published tutorials use; other topics are refused, and the block stops retrying. Authors, editors and admins still see any topic, in the builder and in review: the page asks for a single-use ticket first.
+- `GET /api/v1/mqtt/latest` is for authors, editors and admins. The site doesn't use it.
 
 ### Fixed
 

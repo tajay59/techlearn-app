@@ -79,7 +79,8 @@ async def create_ws_ticket(
     current_user: tuple = Depends(get_current_user),
     redis=Depends(get_redis),
 ):
-    """A single-use, 30-second ticket for opening /ws/notifications.
+    """A single-use, 30-second ticket for opening /ws/notifications, or /ws/mqtt
+    with an author's, editor's or admin's right to read any topic.
 
     Browsers can't send headers when opening a WebSocket, so the socket URL has
     to carry the credential, and URLs end up in access logs. A ticket that is

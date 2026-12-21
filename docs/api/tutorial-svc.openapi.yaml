@@ -1991,11 +1991,12 @@ paths:
     post:
       tags:
       - notifications
-      summary: Get a ticket for the notifications WebSocket
+      summary: Get a ticket for a WebSocket
       description: |
         A single-use ticket, valid for 30 seconds, to open
         `/ws/notifications?ticket=...` (browsers can't send headers on a WebSocket,
-        and a token in the URL would be logged).
+        and a token in the URL would be logged). An author's, editor's or admin's
+        ticket also opens `/ws/mqtt?...&ticket=...` for any topic.
       operationId: create_ws_ticket_api_v1_notifications_ws_ticket_post
       x-source: services/tutorial-svc/routers/notifications.py:create_ws_ticket
       x-roles:

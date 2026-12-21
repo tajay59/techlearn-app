@@ -104,9 +104,10 @@ async def ws_mqtt(
     websocket: WebSocket,
     broker_id: str = Query(...),
     topic: str = Query(...),
+    ticket: str | None = Query(default=None),
 ):
     from websockets.mqtt_ws import mqtt_ws
-    await mqtt_ws(websocket, broker_id, topic)
+    await mqtt_ws(websocket, broker_id, topic, ticket)
 
 
 @app.get("/api/v1/health")

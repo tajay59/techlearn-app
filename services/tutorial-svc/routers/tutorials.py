@@ -13,7 +13,7 @@ from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from utils.slug import generate_slug
 from utils.access import get_editable_tutorial, oid
-from utils import home_counts
+from utils import home_counts, mqtt_access
 from utils.details import check_may_change_details, details_update, field_error, resolve_track
 from utils.auth import get_current_user
 
@@ -45,6 +45,7 @@ async def invalidate_published_cache(cache) -> None:
     try:
         keys = [key async for key in cache.scan_iter(match="tutorials:published:*", count=100)]
         keys += [PUBLISHED_CATS_CACHE_KEY, home_counts.TRACKS_CACHE_KEY, home_counts.PUBLIC_STATS_CACHE_KEY]
+        keys.append(mqtt_access.PUBLIC_KEY)  # the live topics readers may see (SD-2)
         await cache.delete(*keys)
     except Exception:
         pass

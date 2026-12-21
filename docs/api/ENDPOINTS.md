@@ -97,7 +97,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | PUT | `/api/v1/notifications/{notification_id}/read` | Mark a notification read | signed-in | — |
 | PUT | `/api/v1/notifications/read-all` | Mark all the caller's notifications read | signed-in | — |
 | GET | `/api/v1/notifications/admin/audit` | Workflow history (from everyone's notifications) | admin | — |
-| POST | `/api/v1/notifications/ws-ticket` | Get a ticket for the notifications WebSocket | signed-in | — |
+| POST | `/api/v1/notifications/ws-ticket` | Get a ticket for a WebSocket | signed-in | — |
 | GET | `/api/v1/tracks` | Learning tracks, in display order | anyone | — |
 | POST | `/api/v1/tracks` | Create a track | editor, admin | — |
 | PUT | `/api/v1/tracks/{track_id}` | Change a track | editor, admin | — |
@@ -175,7 +175,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/mqtt/brokers/bridges/state` | Connection state of each external broker | admin | — |
 | GET | `/api/v1/mqtt/brokers/topics` | The 20 topics with the most cached values | admin | — |
 | GET | `/api/v1/mqtt/brokers/payload-tail` | The newest messages from all brokers | admin | — |
-| GET | `/api/v1/mqtt/latest` | The latest value of a topic | anyone | — |
+| GET | `/api/v1/mqtt/latest` | The latest value of a topic | author, editor, admin | — |
 | GET | `/api/v1/health` | Health of mqtt-svc | anyone | internal only |
 
 ## notif-svc

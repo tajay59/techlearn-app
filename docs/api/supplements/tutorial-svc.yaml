@@ -484,11 +484,12 @@ operations:
           items: {$ref: '#/components/schemas/Notification'}
 
   POST /api/v1/notifications/ws-ticket:
-    summary: Get a ticket for the notifications WebSocket
+    summary: Get a ticket for a WebSocket
     description: |
       A single-use ticket, valid for 30 seconds, to open
       `/ws/notifications?ticket=...` (browsers can't send headers on a WebSocket,
-      and a token in the URL would be logged).
+      and a token in the URL would be logged). An author's, editor's or admin's
+      ticket also opens `/ws/mqtt?...&ticket=...` for any topic.
     roles: [signed-in]
     responses:
       "200":
