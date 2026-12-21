@@ -134,7 +134,7 @@ def _session_over(detail: str) -> JSONResponse:
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(request: Request, response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db)):
     if not refresh_token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No refresh token")
+        return _session_over("No refresh token")
     try:
         session = await rotate_session(db, refresh_token, request)
     except SessionRefused as exc:

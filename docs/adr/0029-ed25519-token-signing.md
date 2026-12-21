@@ -6,7 +6,7 @@
 | **Implementation** | Built 2026-12-21 with roadmap P1-7 |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |
-| **Requirements** | TRD SEC-1, SEC-5; TAD RISK-8 |
+| **Requirements** | TRD SEC-1, SEC-5 |
 | **Related** | [ADR-0004](0004-nginx-and-kong-in-front-services-check-tokens.md), [ADR-0005](0005-access-token-in-memory-refresh-token-in-cookie.md) (whose signing this replaces), [ADR-0028](0028-shared-python-package.md), [ADR-0030](0030-session-records-and-short-access-tokens.md) |
 
 ## Context

@@ -182,10 +182,9 @@ def test_a_made_up_token_is_refused_and_cannot_end_the_session(s, forge):
     assert s.events == [] and refresh(s, signed_in.refresh_token)[0] == 200
 
 
-def test_no_cookie_is_401(s):
-    with pytest.raises(HTTPException) as e:
-        refresh(s, None)
-    assert e.value.status_code == 401
+def test_no_cookie_is_401_and_clears_the_signed_in_flag(s):
+    status, _, _, jar = refresh(s, None)
+    assert status == 401 and jar["tl_signed_in"].value == ""
 
 
 # --- limits ---------------------------------------------------------------------------
