@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Proposed 2026-12-21 |
+| **Status** | Accepted 2026-12-21 |
 | **Implementation** | Started 2026-12-21: `libs/techlearn-common` with the token check (roadmap P1-4). Database and Kafka helpers, logging and the health endpoint follow |
 | **Date** | 2026-12-21 |
-| **Deciders** | Awaiting the product owner |
+| **Deciders** | The product owner |
 | **Requirements** | TAD RISK-8, RISK-19 |
 | **Related** | [ADR-0002](0002-services-by-domain-with-kafka-events.md) (which named this as the first step if copied code became the bigger cost), [ADR-0022](0022-python-lock-files-with-uv.md) |
 
@@ -30,7 +30,7 @@ Constraints:
 
 ## Decision
 
-Proposed: option 2.
+Accepted on 2026-12-21: option 2.
 
 - The package lives in `libs/techlearn-common` (source in `src/techlearn_common/`), with its own tests and lock file for its CI job.
 - Each service that uses it lists it as an editable path dependency, so tests in a checkout always run the current code.
