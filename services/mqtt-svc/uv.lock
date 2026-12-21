@@ -530,11 +530,12 @@ auth = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiokafka", marker = "extra == 'kafka'" },
     { name = "fastapi" },
     { name = "pyjwt", marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
 ]
-provides-extras = ["auth", "mongo"]
+provides-extras = ["auth", "kafka", "mongo"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]

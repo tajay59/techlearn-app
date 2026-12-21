@@ -11,7 +11,7 @@ dependencies = [
     "redis[asyncio]",
     "aiokafka",
     "pydantic-settings",
-    "techlearn-common[auth,mongo]",
+    "techlearn-common[auth,kafka,mongo]",
     "structlog",
     "sentry-sdk[fastapi]>=3.1.0",
 ]

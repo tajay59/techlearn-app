@@ -12,6 +12,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Changed
 
 - The services open MongoDB through the shared package (`techlearn_common.mongo`, ADR-0028) instead of eight copies of `db/mongodb.py`; the timeouts and pool sizes are unchanged. auth-svc, notif-svc and search-svc now use the package too. The package's dependencies are split into extras, so a service installs only what the parts it uses need.
+- The services publish events through the shared package (`techlearn_common.events`, ADR-0028) instead of six copies of `kafka/producer.py`; each keeps its topics in its own `kafka/producer.py`. Sending, the outbox fallback and its draining are unchanged, and now have tests.
 
 ## [0.5.0] - 2026-12-21
 

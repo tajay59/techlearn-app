@@ -2,9 +2,13 @@
 
 These pin what the copied `db/mongodb.py` files did: the client options, the
 database name, `get_db()` before `connect()`, and closing. No server is needed:
-PyMongo's client connects in the background, so nothing here reaches one.
+PyMongo's client connects in the background, so nothing here reaches one. With
+TL_IMPL=service, run from a service's folder, the last test checks that the
+service's `db/mongodb.py` configures the package with its settings.
 """
 import asyncio
+import os
+from pathlib import Path
 
 import pytest
 
@@ -105,3 +109,20 @@ def test_ping_raises_when_the_server_does():
     conn.client = Client()
     with pytest.raises(RuntimeError):
         run(conn.ping())
+
+
+@pytest.mark.skipif(os.environ.get("TL_IMPL") != "service", reason="run from a service's folder")
+def test_the_services_module_configures_the_package():
+    if not Path("db/mongodb.py").is_file():
+        pytest.skip("this service has no db/mongodb.py")
+    os.environ.setdefault("SECRET_KEY", "auth-tests-secret-not-for-production-0123456789")
+    from config import settings
+    from db import mongodb
+
+    if not hasattr(mongodb, "mongo"):
+        pytest.skip("this service's db/mongodb.py doesn't use the package (mqtt-svc: Motor)")
+    conn = mongodb.mongo
+    assert isinstance(conn, MongoConnection)
+    assert (conn._uri, conn._db_name) == (settings.mongo_uri, settings.mongo_db_name)
+    for name in ("connect", "disconnect", "get_db", "ping"):
+        assert getattr(mongodb, name) == getattr(conn, name)

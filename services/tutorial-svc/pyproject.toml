@@ -12,7 +12,7 @@ dependencies = [
     "redis",
     "aiokafka",
     "pydantic-settings",
-    "techlearn-common[auth,mongo]",
+    "techlearn-common[auth,kafka,mongo]",
     "python-slugify",
     "python-multipart",
     "structlog",

@@ -506,7 +506,7 @@ dependencies = [
     { name = "redis" },
     { name = "sentry-sdk" },
     { name = "structlog" },
-    { name = "techlearn-common", extra = ["mongo"] },
+    { name = "techlearn-common", extra = ["kafka", "mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -529,7 +529,7 @@ requires-dist = [
     { name = "redis", extras = ["asyncio"] },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
     { name = "structlog" },
-    { name = "techlearn-common", extras = ["mongo"], editable = "../../libs/techlearn-common" },
+    { name = "techlearn-common", extras = ["kafka", "mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 
@@ -545,17 +545,21 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+kafka = [
+    { name = "aiokafka" },
+]
 mongo = [
     { name = "pymongo" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "aiokafka", marker = "extra == 'kafka'" },
     { name = "fastapi" },
     { name = "pyjwt", marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
 ]
-provides-extras = ["auth", "mongo"]
+provides-extras = ["auth", "kafka", "mongo"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]

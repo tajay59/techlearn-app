@@ -8,7 +8,7 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "pymongo[srv]",
-    "techlearn-common[mongo]",
+    "techlearn-common[kafka,mongo]",
     "redis[asyncio]",
     "aiokafka",
     "pydantic-settings",

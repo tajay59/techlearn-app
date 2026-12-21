@@ -71,7 +71,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 |---|---|---|
 | `frontend/` | The Vue 3 web app | `src/pages/` (one file per route), `src/components/{builder,viewer,admin,shared}/`, `src/stores/` (Pinia), `src/composables/`, `src/types/`, `src/utils/`, `src/schemas/`, `src/styles/`. `npm` with `package-lock.json` |
 | `services/<name>-svc/` | One FastAPI service each (nine) | `main.py`, `config.py`, `db/`, `kafka/`, `routers/`, `models/`, `utils/`, `pyproject.toml` with `uv.lock`, `Dockerfile`. Each folder is its own Docker build context. Tests go in `tests/` (Test Strategy 4.1) |
-| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check and the MongoDB connection today. Services use it as a path dependency, asking for the parts they use (`techlearn-common[auth,mongo]`); each image gets the folder as the build context `common`. Its tests run in CI, and every service runs the token tests through its own `utils/auth.py` |
+| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check, the MongoDB connection and the Kafka producer. Services use it as a path dependency, asking for the parts they use (`techlearn-common[auth,kafka,mongo]`); each image gets the folder as the build context `common`. Its tests run in CI, and every service runs them through its own modules that configure it |
 | `kong/kong.yml` | The API gateway: routes, methods, rate limits | DB-less; every API path prefix needs a route here (section 5.3) |
 | `nginx/` | The front door: the SPA, `/api`, `/media`, the WebSockets | |
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
@@ -215,7 +215,7 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - Type hints on every new or changed function's parameters and return value. Avoid `Any`; when it can't be avoided, say why in a comment.
 - Names follow PEP 8: `snake_case` for functions and variables, `PascalCase` for classes and Pydantic models, `UPPER_CASE` for module constants.
-- A module whose purpose isn't obvious starts with a docstring that says what it does and why (as `kafka/producer.py` does). Comments explain *why*, not *what*.
+- A module whose purpose isn't obvious starts with a docstring that says what it does and why (as `techlearn_common/events.py` does). Comments explain *why*, not *what*.
 - Small functions with one job; return early instead of nesting.
 - No wildcard imports, no mutable default arguments, no bare `except:`. Catch the narrowest exception that can happen, and log or re-raise it, never swallow it silently.
 
@@ -233,7 +233,7 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - Never block the event loop (ruff's `ASYNC` rules catch the common cases). Slow or blocking library calls go to a thread with `asyncio.to_thread`: password hashing, Pillow, large file reads. Long jobs, such as video, go to Celery.
 - Every network call has a timeout: the MongoDB client (already set in `db/mongodb.py`), the Redis clients (not set yet, CON-10), outbound HTTP (`httpx.AsyncClient(timeout=...)`), MQTT and SMTP.
-- Background tasks started in the lifespan are kept in a list and cancelled on shutdown, as `kafka/producer.py` does.
+- Background tasks started in the lifespan are kept in a list and cancelled on shutdown, as the shared producer (`techlearn_common.events`) does.
 
 ### 5.5 Configuration
 
@@ -260,9 +260,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 ### 5.8 Code copied into every service
 
-The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check and the MongoDB connection are there: a service's `utils/auth.py` only configures the check with the service's key, and `db/mongodb.py` the connection with its address and database name. Every service runs the package's tests through those files in CI. A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `mongo`) and into every service's lock (`uv lock` in each folder).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check, the MongoDB connection and the Kafka producer are there: a service's `utils/auth.py` only configures the check with the service's key, `db/mongodb.py` the connection with its address and database name, and `kafka/producer.py` the producer with the service's topics (`ENSURE_TOPICS`). Every service runs the package's tests through those files in CI (`TL_IMPL=service`). A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `kafka`, `mongo`) and into every service's lock (`uv lock` in each folder).
 
-`kafka/producer.py` is still copied into each service that publishes, and mqtt-svc keeps its own `db/mongodb.py` until it moves from Motor to PyMongo. **A fix to one copy goes into every copy in the same pull request.**
+Still copied: the security-headers middleware and the health endpoint in each `main.py`, `error_reporting.py`, and the consumer runner (`kafka/runner.py`) in the services that consume. mqtt-svc keeps its own `db/mongodb.py` until it moves from Motor to PyMongo. **A fix to one copy goes into every copy in the same pull request.**
 
 ### 5.9 Logging
 

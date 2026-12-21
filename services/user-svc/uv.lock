@@ -492,17 +492,21 @@ dependencies = [
 auth = [
     { name = "pyjwt" },
 ]
+kafka = [
+    { name = "aiokafka" },
+]
 mongo = [
     { name = "pymongo" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "aiokafka", marker = "extra == 'kafka'" },
     { name = "fastapi" },
     { name = "pyjwt", marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
 ]
-provides-extras = ["auth", "mongo"]
+provides-extras = ["auth", "kafka", "mongo"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]
@@ -522,7 +526,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "sentry-sdk" },
     { name = "structlog" },
-    { name = "techlearn-common", extra = ["auth", "mongo"] },
+    { name = "techlearn-common", extra = ["auth", "kafka", "mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -543,7 +547,7 @@ requires-dist = [
     { name = "python-multipart" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
     { name = "structlog" },
-    { name = "techlearn-common", extras = ["auth", "mongo"], editable = "../../libs/techlearn-common" },
+    { name = "techlearn-common", extras = ["auth", "kafka", "mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

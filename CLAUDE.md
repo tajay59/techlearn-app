@@ -90,7 +90,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Events and real time
 
-- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through `kafka/runner.py`: commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
+- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through `kafka/runner.py`: commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
   - `tutorial.saved` / `tutorial.published` → search-svc
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc
