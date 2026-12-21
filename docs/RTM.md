@@ -402,7 +402,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | SEC-1 | Access and refresh tokens | Met | TAD 9.2; ADR-0005; Security SD-1, SD-9 | auth-svc; `utils/auth.py` in every service | Initial build; P1-6 (15-minute tokens); P1-7 | Code review; API tests (P1-21) | — | No case |
-| SEC-2 | Argon2id password hashing | Partial | Security 7.1 | bcrypt, 12 rounds | P1-9 | Code review | — | No case |
+| SEC-2 | Argon2id password hashing | Met | Security 7.1 | `utils/passwords.py` in auth-svc and user-svc; `scripts/seed-admin.py` | P1-9 | Code review | — | No case |
 | SEC-3 | Rate limits in Kong | Met | TAD 5.2 | `kong/kong.yml` | Initial build | `kong/kong.yml`; the stack smoke test | — | No case |
 | SEC-4 | Uploads checked by their content | Partial | Security 7.4 | asset-svc (content sniffing; 500 MB server setting) | P2-20 | API tests | — | No case |
 | SEC-5 | Broker passwords encrypted, never returned | Met | ADR-0012; Security 7.5 | mqtt-svc (`FERNET_KEY`) | Initial build | Code review | [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again) | Not yet verified |
@@ -410,7 +410,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | SEC-7 | Embedded content isolated | Not met | ADR-0010; Security 7.3 | `sandbox` on the embed and simulation frames | P1-11 | Playwright checks of the frame attributes (J-4) | — | No case |
 | SEC-8 | Secrets only in `.env`; gitleaks | Partial | Security 7.8 | gitleaks in CI | P1-12 (TH-51) | gitleaks on every pull request | — | No case |
 | SEC-9 | Admins confirm sign-in with TOTP | Planned | Security SD-10 | — | P1-8 | API tests | — | No case |
-| SEC-10 | Password hashing within the memory limits | Planned | Security 7.1 | — | P1-9 | A load test of sign-in | — | No case |
+| SEC-10 | Password hashing within the memory limits | Partial | Security 7.1 | `utils/passwords.py` (2 at once); `docker-compose.shared-host.yml` (320 MB) | P1-9 | A load test of sign-in | — | No case |
 
 ### 6.6 Environments
 

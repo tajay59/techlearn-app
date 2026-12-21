@@ -40,12 +40,12 @@ services:
   auth-svc:
     <<: *shared
     environment: *one-worker
-    mem_limit: 160m
+    mem_limit: 320m   # two Argon2id hashes at once, 64 MiB each (TRD SEC-10)
 
   user-svc:
     <<: *shared
     environment: *one-worker
-    mem_limit: 160m
+    mem_limit: 320m   # two Argon2id hashes at once, 64 MiB each (TRD SEC-10)
 
   tutorial-svc:
     <<: *shared
