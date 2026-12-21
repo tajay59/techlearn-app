@@ -3,8 +3,10 @@
 // pages only PrimeVue: on a slow phone the rest would hold up the first paint
 // or compete with the page's own code and pictures.
 
-import { ref, type App } from 'vue'
+import { ref, watch, type App } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
+import { useThemeStore } from '@/stores/theme'
+import { tokenColours } from './vuetifyTheme'
 
 /** Pages that need none of Vuetify, the icon font and PrimeVue. */
 const LIST_PAGES = new Set(['/', '/learn', '/search', '/shop', '/[...path]'])
@@ -36,17 +38,24 @@ function loadVuetify(app: App) {
       import('vuetify/blueprints'),
       import('./vuetifyStyles'),
     ])
-    app.use(createVuetify({
+    const v = createVuetify({
       blueprint: md3,
       theme: {
         defaultTheme: 'light',
         utilities: false,
+        themes: { light: { colors: tokenColours() } },
       },
       display: {
         mobileBreakpoint: 'md',
         thresholds: { xs: 0, sm: 600, md: 960, lg: 1280, xl: 1920, xxl: 2560 },
       },
-    }))
+    })
+    app.use(v)
+    // The site's theme may arrive after Vuetify: follow its brand colour.
+    const themeStore = useThemeStore()
+    watch(() => themeStore.theme, () => {
+      Object.assign(v.theme.themes.value.light.colors, tokenColours())
+    })
   })(), () => { vuetify = null }))
 }
 

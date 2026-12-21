@@ -21,6 +21,18 @@
   --b-sky:       #80b5d7;  /* highlights and selected fills; never text */
   --b-mauve:     #e6dfe4;  /* one featured panel per screen */
 
+  /* Status colours (design brief 3.2, DC-16): the strong colour is for text,
+     icons, dots and borders, the tint for backgrounds. Each strong colour
+     passes 4.5:1 on cards and on its own tint. */
+  --st-info:         #1f5fcc;
+  --st-info-tint:    #eef4ff;
+  --st-success:      #1b7a48;
+  --st-success-tint: #ecf7f0;
+  --st-warning:      #9a5700;
+  --st-warning-tint: #fff5e3;
+  --st-danger:       #c0262d;
+  --st-danger-tint:  #fdeeee;
+
   --font-display: 'Inter Tight', var(--brand-font);
   --font-sans:    var(--brand-font);
   --font-mono:    'JetBrains Mono', ui-monospace, monospace;

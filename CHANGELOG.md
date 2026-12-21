@@ -31,6 +31,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
   - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
 - HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 
+### Fixed
+
+- **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events and buttons in tutorials show the colour the author chose. All of them pass WCAG AA.
+- Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
+
 ## [0.8.0] - 2026-12-21
 
 Images `0.8.0` · [app#74] · API and events: contract 0.5.0

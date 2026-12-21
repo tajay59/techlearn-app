@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
+import { contrastRatio } from '@/utils/wcagContrast'
 
 const props = defineProps<{ block: AnyBlock }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
+
+/** A filled title strip in the event's colour, with white or ink text, whichever reads. */
+function filled(name: string | undefined) {
+  const bg = colour(name) ?? ''
+  return { backgroundColor: bg, color: (contrastRatio('#ffffff', bg) ?? 21) >= 4.5 ? '#ffffff' : 'var(--b-ink)' }
+}
 const events = computed(() => p.value.events ?? [])
 const cardStyle = computed(() => p.value.card_style ?? 'plain')
 </script>
@@ -24,12 +33,12 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
       :density="p.density || undefined"
       :truncate-line="p.truncate_line || undefined"
       :line-inset="p.line_inset || undefined"
-      :line-color="p.line_color || undefined"
+      :line-color="p.line_color ? colour(p.line_color, 'var(--b-border-2)') : undefined"
     >
       <VTimelineItem
         v-for="event in events"
         :key="event.id"
-        :dot-color="event.dot_color || undefined"
+        :dot-color="event.dot_color ? colour(event.dot_color) : undefined"
         :size="event.dot_size || 'small'"
         :fill-dot="event.fill_dot || false"
         :icon="event.icon || undefined"
@@ -37,7 +46,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
       >
         <!-- Opposite slot (date / label) -->
         <template v-if="event.opposite" #opposite>
-          <span :style="event.dot_color ? `color: rgb(var(--v-theme-${event.dot_color}))` : ''">
+          <span :style="event.dot_color ? { color: colour(event.dot_color) } : undefined">
             {{ event.opposite }}
           </span>
         </template>
@@ -56,7 +65,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
             </div>
           </div>
           <div v-else>
-            <strong v-if="event.title" :style="event.dot_color ? `color: rgb(var(--v-theme-${event.dot_color}))` : ''">
+            <strong v-if="event.title" :style="event.dot_color ? { color: colour(event.dot_color) } : undefined">
               {{ event.title }}
             </strong>
             <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">{{ event.body }}</div>
@@ -72,7 +81,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
         <!-- ── alert ──────────────────────────────────────────────── -->
         <VAlert
           v-else-if="cardStyle === 'alert'"
-          :color="event.dot_color || 'primary'"
+          :color="colour(event.dot_color)"
           :icon="event.icon ? `$${event.icon}` : undefined"
           :model-value="true"
           density="compact"
@@ -84,7 +93,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
         <!-- ── colored-card ───────────────────────────────────────── -->
         <VCard v-else-if="cardStyle === 'colored-card'">
           <VCardTitle
-            :class="event.dot_color ? `bg-${event.dot_color}` : 'bg-primary'"
+            :style="filled(event.dot_color)"
             class="d-flex align-center gap-3"
           >
             <AppIcon :icon="event.icon" class="text-[20px]" v-if="event.icon" />
