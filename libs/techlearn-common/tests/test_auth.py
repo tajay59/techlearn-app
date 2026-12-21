@@ -1,8 +1,10 @@
 """The access-token check every service uses (TAD RISK-8, RISK-19).
 
-These tests pin the behaviour the nine copied `utils/auth.py` files had, so the
-shared package behaves exactly as they did. With TL_AUTH_IMPL=legacy (run from
-a service's folder) they run against that service's old copy instead.
+These tests pinned the behaviour of the copied `utils/auth.py` files before the
+shared package replaced them, and passed against both. With TL_AUTH_IMPL=service,
+run from a service's folder, they test that service's `utils/auth.py`, which
+configures the package with the service's key (CI does this for every service
+that has one, in a run of its own so the key is set before `config` loads).
 """
 import os
 import time
@@ -10,7 +12,6 @@ import time
 import jwt
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.testclient import TestClient
 
 KEY = "auth-tests-secret-not-for-production-0123456789"
 OTHER_KEY = "another-secret-not-for-production-0123456789ab"
@@ -19,9 +20,9 @@ OTHER_KEY = "another-secret-not-for-production-0123456789ab"
 @pytest.fixture(scope="module")
 def impl():
     """(decode_access_token, get_current_user) of the implementation under test."""
-    if os.environ.get("TL_AUTH_IMPL") == "legacy":
+    if os.environ.get("TL_AUTH_IMPL") == "service":
         os.environ["SECRET_KEY"] = KEY
-        from utils import auth  # the service's own copy, from its folder
+        from utils import auth  # the service's own module, from its folder
 
         return auth.decode_access_token, auth.get_current_user
     from techlearn_common.auth import AccessTokenVerifier
@@ -81,47 +82,41 @@ def test_garbage_is_rejected(impl, garbage):
 
 
 @pytest.fixture(scope="module")
-def client(impl):
-    _, current_user = impl
+def current_user(impl):
+    return impl[1]
+
+
+def test_bearer_header_gives_user_and_role(current_user):
+    assert current_user(authorization=f"Bearer {token(role='admin')}") == ("user-1", "admin")
+
+
+@pytest.mark.parametrize("header", [None, "", "Basic abc", "bearer " + "x", "Token abc"])
+def test_missing_or_other_scheme_answers_missing_token(current_user, header):
+    assert detail_of(current_user, header) == (401, "Missing token")
+
+
+def test_bearer_with_bad_token_answers_invalid_token(current_user):
+    assert detail_of(current_user, f"Bearer {token(type='refresh')}") == (401, "Invalid token")
+
+
+def test_dependency_reads_only_the_authorization_header(current_user):
+    # The OpenAPI document of every service shows this one header parameter;
+    # the shared dependency must keep it, or the drift check fails.
     app = FastAPI()
 
     @app.get("/me")
     def me(user: tuple = Depends(current_user)):
         return {"user_id": user[0], "role": user[1]}
 
-    return TestClient(app)
-
-
-def test_bearer_header_gives_user_and_role(client):
-    r = client.get("/me", headers={"Authorization": f"Bearer {token(role='admin')}"})
-    assert r.status_code == 200 and r.json() == {"user_id": "user-1", "role": "admin"}
-
-
-@pytest.mark.parametrize("header", [None, "", "Basic abc", "bearer " + "x", "Token abc"])
-def test_missing_or_other_scheme_answers_missing_token(client, header):
-    headers = {} if header is None else {"Authorization": header}
-    r = client.get("/me", headers=headers)
-    assert r.status_code == 401 and r.json() == {"detail": "Missing token"}
-
-
-def test_bearer_with_bad_token_answers_invalid_token(client):
-    r = client.get("/me", headers={"Authorization": f"Bearer {token(type='refresh')}"})
-    assert r.status_code == 401 and r.json() == {"detail": "Invalid token"}
-
-
-def test_dependency_reads_only_the_authorization_header(client):
-    # The OpenAPI document of every service shows this one header parameter;
-    # the shared dependency must keep it, or the drift check fails.
-    schema = client.app.openapi()
-    params = schema["paths"]["/me"]["get"]["parameters"]
+    params = app.openapi()["paths"]["/me"]["get"]["parameters"]
     assert [(p["name"], p["in"], p.get("required", False)) for p in params] == [
         ("authorization", "header", False)]
 
 
 # ── Only in the shared package ────────────────────────────────────────────────
 
-shared_only = pytest.mark.skipif(os.environ.get("TL_AUTH_IMPL") == "legacy",
-                                 reason="not in the old copies")
+shared_only = pytest.mark.skipif(os.environ.get("TL_AUTH_IMPL") == "service",
+                                 reason="tests the package itself")
 
 
 @shared_only

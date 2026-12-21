@@ -78,7 +78,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `mosquitto/` | The development MQTT broker | |
 | `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.shared-host.yml` | The development stack, the production images, the shared server's limits | Selected by `COMPOSE_FILE` on the server (Infrastructure Plan section 6) |
 | `scripts/` | `seed-admin.py`, `create-indexes.js`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
-| `tests/` | Tests shared by every service (`service_smoke/` today) | Later `service_auth/`, `service_common/`, `contracts/` and the end-to-end suite (Test Strategy section 4) |
+| `tests/` | Tests shared by every service (`service_smoke/` today) | Later `service_common/`, `contracts/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
 | `.github/` | Workflows (`ci.yml`, `release.yml`) and Dependabot | |

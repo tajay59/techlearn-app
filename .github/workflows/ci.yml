@@ -104,6 +104,12 @@ jobs:
           paths=(../../tests/service_smoke)
           if [ -d tests ]; then paths+=(tests); fi
           uv run --frozen python -m pytest "${paths[@]}" -q -p no:cacheprovider
+      - name: Shared token tests through utils/auth.py
+        # A service that checks tokens configures the shared package (ADR-0028)
+        # in utils/auth.py; the package's token tests run through that file. A
+        # run of its own, so the tests set the key before config.py loads.
+        if: hashFiles(format('services/{0}/utils/auth.py', matrix.service)) != ''
+        run: TL_AUTH_IMPL=service uv run --frozen python -m pytest ../../libs/techlearn-common/tests -q -p no:cacheprovider
 
   common-test:
     name: Shared package
