@@ -15,6 +15,12 @@
 # Needs Docker Compose >= 2.24 (for the !reset tag).
 # ---------------------------------------------------------------------------
 
+# The services' built-in /docs, /redoc and /openapi.json pages are off in
+# production (API reference GR-3). docker-compose.yml turns them on for
+# development and this file layers over it, so it turns them off again.
+x-api-docs-off: &api-docs-off
+  API_DOCS_ENABLED: "false"
+
 x-logging: &default-logging
   driver: json-file
   options:
@@ -45,20 +51,24 @@ services:
 
   auth-svc:
     image: ${IMAGE_REGISTRY}/techlearn-auth-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   user-svc:
     image: ${IMAGE_REGISTRY}/techlearn-user-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   tutorial-svc:
     image: ${IMAGE_REGISTRY}/techlearn-tutorial-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     # Dev bind-mounts the source tree for live edits; production runs the image as built.
     volumes: !reset []
     logging: *default-logging
 
   asset-svc:
     image: ${IMAGE_REGISTRY}/techlearn-asset-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   asset-celery-worker:
@@ -71,22 +81,30 @@ services:
 
   settings-svc:
     image: ${IMAGE_REGISTRY}/techlearn-settings-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   search-svc:
     image: ${IMAGE_REGISTRY}/techlearn-search-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   mqtt-svc:
     image: ${IMAGE_REGISTRY}/techlearn-mqtt-svc:${TECHLEARN_TAG}
+    environment:
+      <<: *api-docs-off
+      # Brokers only at public addresses (Security SC-11), whatever .env says.
+      MQTT_ALLOW_PRIVATE_BROKERS: "false"
     logging: *default-logging
 
   shop-svc:
     image: ${IMAGE_REGISTRY}/techlearn-shop-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   notif-svc:
     image: ${IMAGE_REGISTRY}/techlearn-notif-svc:${TECHLEARN_TAG}
+    environment: *api-docs-off
     logging: *default-logging
 
   # Datastores: never publish to the host in production (Redis has no password).

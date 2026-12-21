@@ -22,6 +22,17 @@ Every release of TechLearn that has reached production, newest first, and the ch
   3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"8.0\", confirm: true })"'` answers `{ ok: 1 }`. The release that brings 9.0 can't be deployed before this.
 - Going back: until step 3, `deploy.sh --rollback` works and starts MongoDB 7 on the same data, with a warning, because MongoDB doesn't support this for its Community edition (it worked when tried). After step 3, `deploy.sh` refuses: MongoDB 7 can't read the data any more. Then going back means restoring the backup from step 1, and losing what changed since: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup` (the backup can't run without MongoDB), which starts MongoDB 7 on an empty volume with the service users, and restore the backup into it ("Restore" in `scripts/backup/README.md`).
 - Development: a database from before runs on 8.0 as it is. Raise its feature compatibility version the same way before 9.0 arrives, or start from an empty one.
+- Optional, and only on the server, not part of the deploy: copies of the backups off the server, and alerts. Follow "Off-site copies" and "Healthchecks.io and the disk check" in `scripts/backup/README.md`:
+  1. Create the read-only `techlearn-pull` account.
+  2. Set up the pull on your PC.
+  3. Create the Healthchecks.io checks and put their ping URLs in `/etc/techlearn-backup/healthchecks.env`.
+  4. Install the disk check's timer.
+
+  Until then, nothing changes: the backup runs as before, and makes its runs readable to the `techlearn-pull` group only once that group exists. If `techlearn-backup.service` is installed, copy it again (`cp /opt/techlearn/scripts/backup/techlearn-backup.service /etc/systemd/system/ && systemctl daemon-reload`) so it reads `healthchecks.env`.
+
+- Nothing to run. Two things behave differently after this deploy:
+  - nginx allows at most 20 open live-data and notification connections from one address at a time; the 21st is refused with 429 until one closes. Each open tutorial page with live data uses up to two. If many readers share one address (a classroom behind one router), watch nginx's log for `limiting connections` after the deploy.
+  - mqtt-svc refuses brokers at private, loopback, link-local or Docker-network addresses. A broker saved earlier at such an address stops connecting, and its state becomes `refused_address` (shown as "Not a public address" on the MQTT admin page); give it a public address, or delete it.
 
 ### Added
 
@@ -33,12 +44,6 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - In development, the ports the stack publishes (nginx 80, Kong 8000, MongoDB 27017, Redis 6379) listen on `127.0.0.1` only, so other computers on the network can't reach the database. `DEV_BIND=0.0.0.0` in `.env` opens them again, for testing from a phone. Production is unchanged; `HTTP_BIND` can narrow nginx's port there. The Vite dev server reaches Kong at `127.0.0.1:8000`.
 - Kafka runs without ZooKeeper, in KRaft mode, and keeps its data on the `kafka_data` volume, so events not yet handled survive Kafka's container being recreated. One container fewer, and 256 MB less memory on the shared server. (TRD DEP-6, ADR-0023)
 - MongoDB 8.0, from 7.0: the first of two steps to 9.0 (TRD DEP-8, ADR-0024). `deploy.sh` refuses a MongoDB that skips a major version, or that would start on data whose feature compatibility version doesn't allow it, before anything changes. Dependabot no longer proposes MongoDB's minor versions (8.2, 8.3), which are steps of their own.
-- Optional, and only on the server, not part of the deploy: copies of the backups off the server, and alerts. Follow "Off-site copies" and "Healthchecks.io and the disk check" in `scripts/backup/README.md`:
-  1. Create the read-only `techlearn-pull` account.
-  2. Set up the pull on your PC.
-  3. Create the Healthchecks.io checks and put their ping URLs in `/etc/techlearn-backup/healthchecks.env`.
-  4. Install the disk check's timer.
-  Until then, nothing changes: the backup runs as before, and makes its runs readable to the `techlearn-pull` group only once that group exists. If `techlearn-backup.service` is installed, copy it again (`cp /opt/techlearn/scripts/backup/techlearn-backup.service /etc/systemd/system/ && systemctl daemon-reload`) so it reads `healthchecks.env`.
 
 ### Fixed
 
@@ -48,6 +53,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Security
 
 - Passwords are stored with Argon2id (64 MiB of memory, 3 passes, 4 lanes; TRD SEC-2). A password stored in the older bcrypt format still works and is converted the next time its owner signs in. Password checks no longer hold up other requests to the sign-in service, and at most two run at once.
+- The services' built-in `/docs`, `/redoc` and `/openapi.json` pages are off in production (`API_DOCS_ENABLED`, off unless set; development turns it on). `app.openapi()` and `scripts/api/` still build the schema in code.
+- MQTT brokers must be at public internet addresses: saving or changing a broker at a private, loopback, link-local, multicast or Docker-network address is refused (422) and testing one reports an error, checked on every address the name resolves to, and the subscriber checks again before every connection. Development allows private brokers (`MQTT_ALLOW_PRIVATE_BROKERS`, `true` in `docker-compose.yml`, `false` in production whatever `.env` says).
+- nginx limits each address to 20 open WebSocket connections (`limit_conn`, answered with 429).
+- CI scans for vulnerable dependencies: osv-scanner over the lock files (new "Dependency scan" job) and Trivy over the built images (in the stack smoke test, and over the release's images before they are promoted). Both fail on a High or Critical vulnerability that has a fix. `.trivyignore` lists findings that don't apply, with reasons.
+- The frontend image takes Alpine's latest security updates at build time, and the frontend's build-only `immutable` package is 5.2.1.
 
 ## [0.4.0] - 2026-12-21
 

@@ -20,6 +20,9 @@
 # ---------------------------------------------------------------------------
 
 x-common-env: &common-env
+  # Built-in /docs, /redoc and /openapi.json pages (API reference GR-3); the
+  # production layer turns them off.
+  API_DOCS_ENABLED: "true"
   MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
@@ -365,6 +368,9 @@ services:
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
       FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
       MQTT_INTERNAL_URL: mqtt://mosquitto:1883
+      # Brokers at private addresses (Docker, the local network) are allowed in
+      # development only; docker-compose.prod.yml turns this off (Security SC-11).
+      MQTT_ALLOW_PRIVATE_BROKERS: ${MQTT_ALLOW_PRIVATE_BROKERS:-true}
     depends_on:
       mongodb:
         condition: service_healthy

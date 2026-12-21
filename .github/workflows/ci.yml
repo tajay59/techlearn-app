@@ -5,8 +5,10 @@
 #   python-test      per-service import smoke test (tests/service_smoke)
 #   frontend         vue-tsc type-check + vite build
 #   secret-scan      gitleaks over the full git history
+#   dependency-scan  osv-scanner over the lock files the images use
 #   stack-smoke      build every image, boot the production compose stack,
-#                    wait for all healthchecks, run end-to-end checks
+#                    wait for all healthchecks, run end-to-end checks,
+#                    then scan the images with Trivy
 # ---------------------------------------------------------------------------
 name: CI
 
@@ -154,11 +156,20 @@ jobs:
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
             "zricethezav/gitleaks:${GITLEAKS_VERSION}" git /repo --redact --no-banner -v
 
+  dependency-scan:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: osv-scanner (fails on High or Critical with a fix)
+        run: scripts/ci/osv-scan.sh
+
   stack-smoke:
     name: Stack smoke test
     if: github.event_name == 'pull_request' || inputs.stack-smoke
     # Only spend ~10 minutes building images once the quick checks pass.
-    needs: [python-lint, python-test, frontend, secret-scan]
+    needs: [python-lint, python-test, frontend, secret-scan, dependency-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -166,3 +177,5 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - name: Build images, boot the production stack, run end-to-end checks
         run: scripts/ci/stack-smoke-test.sh build
+      - name: Scan the images (Trivy; fails on High or Critical with a fix)
+        run: scripts/ci/scan-images.sh

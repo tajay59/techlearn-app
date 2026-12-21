@@ -20,6 +20,9 @@ RUN npm run build
 
 
 FROM nginx:1.31-alpine
+# Take Alpine's security fixes that came out after the base image was built,
+# so the image scan (scripts/ci/scan-images.sh) sees a current system.
+RUN apk upgrade --no-cache
 COPY --from=nginx nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
