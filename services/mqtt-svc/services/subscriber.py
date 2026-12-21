@@ -1,7 +1,15 @@
 """aiomqtt subscriber (ADR-0012).
 
-For each active external broker in the database, keeps one subscription to all
-topics (#). Each message is:
+For each active external broker in the database, subscribes to the topics in use
+(Security model SD-2), never to every topic (`#`). In use are the topics of the
+live blocks in every tutorial that isn't archived (the version readers see, the
+latest save, and the versions under review or approved), and the topics an
+author, editor or admin opened in the last few hours, as the builder does before
+a save (techlearn_common.live_topics). The list is built again when tutorial-svc
+says it may have changed, and every REFRESH_EVERY seconds. When it can't be
+built, the subscriptions stay as they are.
+
+Each message is:
   1. cached as the latest value: mqtt:latest:{broker_id}:{topic} (1 hour);
   2. published on mqtt:{broker_id}:{topic}, which tutorial-svc's /ws/mqtt
      fans out to browsers;
@@ -17,6 +25,7 @@ LEADER_TTL seconds.
 import asyncio
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -26,12 +35,16 @@ from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt
+from techlearn_common import live_topics
 
 log = logging.getLogger(__name__)
 
 LEADER_KEY = "mqtt:subscriber:leader"
 LEADER_TTL = 30          # seconds
 SUPERVISE_EVERY = 10     # seconds
+REFRESH_EVERY = 300      # seconds: rebuild the topics in use even if nothing said they changed
+RETRY_EVERY = 60         # seconds: ask again for a topic the broker refused
+MAX_REQUESTED = 500      # of the pairs authors opened, the most recent ones
 
 # Renew the key only if this process still holds it.
 _RENEW = """
@@ -51,6 +64,13 @@ _instance = uuid.uuid4().hex
 _tasks: dict[str, asyncio.Task] = {}   # broker_id → running task
 _supervisor_task: asyncio.Task | None = None
 _running = False
+
+# broker_id → topics in use. None until the first build succeeds: unknown is
+# not the same as none.
+_wanted: dict[str, set[str]] | None = None
+_rev_seen: str | None = None
+_built_at = 0.0
+_changed: dict[str, asyncio.Event] = {}   # broker_id → set when the topics in use change
 
 
 async def start():
@@ -75,6 +95,7 @@ def _stop_all():
     for task in _tasks.values():
         task.cancel()
     _tasks.clear()
+    _changed.clear()
 
 
 async def _is_leader() -> bool:
@@ -99,26 +120,145 @@ async def _supervisor():
         await asyncio.sleep(SUPERVISE_EVERY)
 
 
-async def _reconcile():
-    db = get_db()
-    brokers = await db.mqtt_brokers.find({"active": True, "type": "external"}).to_list(100)
-    active_ids = {str(b["_id"]) for b in brokers}
+async def topics_in_use(db, redis) -> dict[str, set[str]]:
+    """The topics to subscribe to, per broker. Raises if MongoDB or Redis can't
+    be read; the caller then keeps what it has."""
+    tutorials = await db.tutorials.find(
+        {"status": {"$ne": "archived"}},
+        {"status": 1, "published_version_id": 1,
+         "workflow.review_version_id": 1, "workflow.approved_version_id": 1},
+    ).to_list(length=None)
+    known = {t["_id"] for t in tutorials}
+    ids = set()
+    for t in tutorials:
+        workflow = t.get("workflow") or {}
+        ids |= {workflow.get("review_version_id"), workflow.get("approved_version_id")}
+        if t.get("status") == "published":
+            ids.add(t.get("published_version_id"))
+    # The latest save of each tutorial, from the index on (tutorial_id, version_number).
+    async for row in db.versions.aggregate([
+        {"$sort": {"tutorial_id": 1, "version_number": -1}},
+        {"$group": {"_id": "$tutorial_id", "latest": {"$first": "$_id"}}},
+    ]):
+        if row["_id"] in known:
+            ids.add(row["latest"])
+    ids.discard(None)
 
-    # Stop tasks for removed/deactivated brokers
+    pairs: set[str] = set()
+    if ids:
+        async for version in db.versions.find({"_id": {"$in": list(ids)}}, {"page_tree.layout": 1}):
+            pairs |= live_topics.tree_pairs((version.get("page_tree") or {}).get("layout") or [])
+
+    oldest = int(time.time()) - live_topics.REQUESTED_TTL
+    await redis.zremrangebyscore(live_topics.REQUESTED_KEY, "-inf", oldest)
+    pairs |= set(await redis.zrevrange(live_topics.REQUESTED_KEY, 0, MAX_REQUESTED - 1))
+
+    wanted: dict[str, set[str]] = {}
+    for value in pairs:
+        found = live_topics.split(value)
+        if found and live_topics.subscribable(found[1]):
+            wanted.setdefault(found[0], set()).add(found[1])
+    return wanted
+
+
+async def _refresh_topics(db, redis) -> None:
+    """Rebuild the topics in use if tutorial-svc raised the counter, or after
+    REFRESH_EVERY seconds. On an error the subscriptions stay as they are."""
+    global _wanted, _rev_seen, _built_at
+    try:
+        rev = await redis.get(live_topics.REV_KEY)
+        if _wanted is not None and rev == _rev_seen and time.monotonic() - _built_at < REFRESH_EVERY:
+            return
+        # The counter was read first, so a change during the build is seen next time.
+        wanted = await topics_in_use(db, redis)
+    except Exception as exc:
+        log.warning("MQTT topics in use unknown, keeping the current subscriptions: %s", exc)
+        return
+    _rev_seen, _built_at = rev, time.monotonic()
+    if wanted != _wanted:
+        log.info("MQTT topics in use: %d on %d brokers", sum(map(len, wanted.values())), len(wanted))
+        _wanted = wanted
+        for bid, event in _changed.items():
+            if bid in wanted:   # otherwise _reconcile() closes the connection
+                event.set()
+
+
+def _wanted_for(broker_id: str) -> set[str]:
+    return (_wanted or {}).get(broker_id, set())
+
+
+async def _reconcile():
+    db, redis = get_db(), get_redis()
+    await _refresh_topics(db, redis)
+    if _wanted is None:
+        return   # what to subscribe to isn't known yet
+    brokers = await db.mqtt_brokers.find({"active": True, "type": "external"}).to_list(100)
+    # A broker none of whose topics are in use isn't connected to at all.
+    needed = {str(b["_id"]): b for b in brokers if _wanted_for(str(b["_id"]))}
+
+    # Stop tasks for removed, deactivated and unused brokers
     for bid in list(_tasks.keys()):
-        if bid not in active_ids:
+        if bid not in needed:
             _tasks[bid].cancel()
             del _tasks[bid]
+            _changed.pop(bid, None)
 
     # Start tasks for new brokers
-    for broker in brokers:
-        bid = str(broker["_id"])
+    for bid, broker in needed.items():
         if bid not in _tasks or _tasks[bid].done():
             _tasks[bid] = asyncio.create_task(_subscribe(bid, broker))
 
+    for broker in brokers:
+        if str(broker["_id"]) not in needed:
+            await redis.set(f"mqtt:bridge:{broker['_id']}:state", "idle", ex=60)
+
+
+def _refused(result) -> bool:
+    """Whether a SUBACK refused the topic (a code of 128 or more)."""
+    return any(getattr(code, "is_failure", False) or (isinstance(code, int) and code >= 128)
+               for code in result or ())
+
+
+async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -> bool:
+    """Make the open connection's subscriptions match the topics in use, one
+    topic at a time, so a topic the broker refuses doesn't stop the others.
+    Returns whether the two match now."""
+    wanted = _wanted_for(broker_id)
+    complete = True
+    for topic in sorted(subscribed - wanted):
+        try:
+            await client.unsubscribe(topic)
+            subscribed.discard(topic)
+        except Exception as exc:
+            complete = False
+            log.warning("MQTT broker %s: can't unsubscribe from %r: %s", broker_id, topic, exc)
+    for topic in sorted(wanted - subscribed):
+        try:
+            if _refused(await client.subscribe(topic, qos=qos)):
+                raise aiomqtt.MqttError("refused by the broker")
+            subscribed.add(topic)
+        except Exception as exc:
+            complete = False
+            log.warning("MQTT broker %s: can't subscribe to %r: %s", broker_id, topic, exc)
+    return complete
+
+
+async def _follow_topics(client, broker_id: str, qos: int) -> None:
+    """Runs beside the message loop of one connection: subscribes when it opens,
+    and again whenever the topics in use change."""
+    subscribed: set[str] = set()
+    changed = _changed.setdefault(broker_id, asyncio.Event())
+    while True:
+        changed.clear()
+        complete = await _sync_topics(client, broker_id, subscribed, qos)
+        try:
+            await asyncio.wait_for(changed.wait(), timeout=None if complete else RETRY_EVERY)
+        except asyncio.TimeoutError:
+            pass
+
 
 async def _subscribe(broker_id: str, broker: dict):
-    """Subscribe to all topics on a single broker and publish to Redis."""
+    """Subscribe to one broker's topics in use and publish what arrives to Redis."""
     try:
         target = connection_args(broker["url"])
     except ValueError as exc:
@@ -152,10 +292,17 @@ async def _subscribe(broker_id: str, broker: dict):
                          target["hostname"], target["port"], "tls_context" in target)
                 redis = get_redis()
                 await redis.set(f"mqtt:bridge:{broker_id}:state", "connected", ex=120)
-                await client.subscribe("#", qos=broker.get("qos_default", 1))
-                async for message in client.messages:
-                    await redis.set(f"mqtt:bridge:{broker_id}:state", "connected", ex=120)
-                    await _handle_message(broker_id, str(message.topic), message.payload)
+                follower = asyncio.create_task(
+                    _follow_topics(client, broker_id, broker.get("qos_default", 1)))
+                try:
+                    async for message in client.messages:
+                        await redis.set(f"mqtt:bridge:{broker_id}:state", "connected", ex=120)
+                        topic = str(message.topic)
+                        # Not one that was on its way when its topic was dropped.
+                        if topic in _wanted_for(broker_id):
+                            await _handle_message(broker_id, topic, message.payload)
+                finally:
+                    follower.cancel()
         except asyncio.CancelledError:
             try:
                 await get_redis().set(f"mqtt:bridge:{broker_id}:state", "disconnected", ex=300)

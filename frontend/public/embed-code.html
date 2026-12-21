@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Embedded content</title>
+<!--
+  The page an HTML embed's own code runs in (Security model SD-3, ADR-0010),
+  framed by embed-frame.html. It is a page of its own, not a srcdoc frame,
+  because a srcdoc frame inherits the policy of the page around it, and in one
+  "#section" links and TechLearn's own pictures don't work in every browser.
+  nginx gives it a policy under which the author's code runs, but can't request
+  anything from other sites.
+
+  It waits for the author's code from the page that frames it.
+-->
+<script>
+addEventListener('message', function receive(event) {
+  if (parent === window || event.source !== parent) return
+  if (!event.data || event.data.type !== 'techlearn:embed') return
+  removeEventListener('message', receive)
+  document.open()
+  document.write(String(event.data.html))
+  document.close()
+})
+if (parent !== window) parent.postMessage({ type: 'techlearn:embed-ready' }, '*')
+</script>
+</head>
+<body></body>
+</html>

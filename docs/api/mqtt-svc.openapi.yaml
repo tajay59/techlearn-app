@@ -274,7 +274,9 @@ paths:
       tags:
       - mqtt-brokers
       summary: Connection state of each external broker
-      description: Return connection state and live stats for each external bridge.
+      description: |
+        `idle` means that no tutorial uses a topic of this broker, so the subscriber
+        doesn't connect to it.
       operationId: get_bridge_states_api_v1_mqtt_brokers_bridges_state_get
       x-source: services/mqtt-svc/routers/brokers.py:get_bridge_states
       x-roles:
@@ -306,7 +308,9 @@ paths:
       tags:
       - mqtt-brokers
       summary: The 20 topics with the most cached values
-      description: Reads Redis with `KEYS`, which scans every key in the instance.
+      description: |
+        Only topics in use, the ones the subscriber asks for. Reads Redis with `KEYS`,
+        which scans every key in the instance.
       operationId: list_topics_api_v1_mqtt_brokers_topics_get
       x-source: services/mqtt-svc/routers/brokers.py:list_topics
       x-roles:
@@ -344,7 +348,7 @@ paths:
       tags:
       - mqtt-brokers
       summary: The newest messages from all brokers
-      description: Up to `limit` (at most 100) of the last 200 messages kept.
+      description: Up to `limit` (at most 100) of the last 200 messages kept, on topics in use.
       operationId: payload_tail_api_v1_mqtt_brokers_payload_tail_get
       x-source: services/mqtt-svc/routers/brokers.py:payload_tail
       x-roles:
@@ -616,6 +620,7 @@ components:
           - disconnected
           - invalid_url
           - refused_address
+          - idle
         tls_version:
           type:
           - string

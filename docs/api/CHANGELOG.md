@@ -6,6 +6,13 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Next 0.x release
+
+#### Changed
+
+- mqtt-svc subscribes only to the broker and topic pairs in use, not to `#`. `GET /api/v1/mqtt/brokers/topics`, `GET /api/v1/mqtt/brokers/payload-tail` and `GET /api/v1/mqtt/latest` cover only those pairs. A topic an author, editor or admin opens in `/ws/mqtt` is subscribed to within about 10 seconds, so its first value can take that long.
+- The bridge state in `GET /api/v1/mqtt/brokers/bridges/state` can be `idle`: no topic of the broker is in use, so it isn't connected to. A client shows that state rather than treating it as unknown.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

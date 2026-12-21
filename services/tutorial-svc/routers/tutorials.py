@@ -49,6 +49,7 @@ async def invalidate_published_cache(cache) -> None:
         await cache.delete(*keys)
     except Exception:
         pass
+    await mqtt_access.topics_changed(cache)  # and the ones mqtt-svc subscribes to
 
 
 async def _cache_get(cache, key: str):
@@ -460,6 +461,8 @@ async def delete_tutorial(
         raise HTTPException(status_code=404)
     if deleted.get("status") == "published":
         await invalidate_published_cache(cache)
+    else:
+        await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
 
 
 @router.patch("/{tutorial_id}/theme", response_model=TutorialResponse)

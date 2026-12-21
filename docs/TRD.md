@@ -209,7 +209,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | Integration | Used for | Requirement | Status |
 |---|---|---|---|
 | SMTP server | Account e-mails, sent by notif-svc (PRD NTF-7); every send is logged in `email_logs` | Encrypted connection; credentials only in `.env` | Live |
-| External MQTT brokers | Live-data blocks; mqtt-svc subscribes to `#` on every active broker | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
+| External MQTT brokers | Live-data blocks; mqtt-svc subscribes on every active broker to the topics tutorials use, and those authors have open (SD-2) | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
 | Cloudflare R2 (S3-compatible) | Uploads and videos, when `STORAGE_BACKEND=s3`; `scripts/verify_r2.py` checks the setup | Adopted when CAP-3's limit is reached, with a CDN in front | Supported, off |
 | YouTube and Vimeo | Video embeds (PRD MED-4) | | Live |
 | Simulation sites | Simulation blocks embed pages from other sites, only from the sites an admin allows (Security SD-7; built in #53, not merged) | SEC-7 | Live, not isolated |

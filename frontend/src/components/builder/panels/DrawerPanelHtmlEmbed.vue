@@ -16,6 +16,7 @@ const tab = ref('component')
 const REMOTE = [
   /<(?:script|link|iframe|audio|video|source|object|embed)\b[^>]*\b(?:src|href|data)\s*=\s*["']?\s*(?:https?:)?\/\//i,
   /<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i,
+  /<a\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i,
   /<form\b[^>]*\baction\s*=/i,
   /(?:@import\s+(?:url\()?|url\()\s*["']?\s*(?:https?:)?\/\//i,
   /\b(?:fetch|importScripts|import)\s*\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker)\b/,
@@ -44,7 +45,7 @@ const needsNetwork = computed(() => {
       <VTabsWindowItem value="component">
         <VAlert v-if="needsNetwork" type="warning" variant="tonal" density="compact" class="ma-2 text-xs">
           This code seems to load or send something over the network. Embeds can't: libraries, fonts,
-          pictures and forms from other sites won't work. Paste the code in here, and use pictures
+          pictures and forms from other sites, and links to them, won't work. Paste the code in here, and use pictures
           uploaded to TechLearn.
         </VAlert>
         <VExpansionPanels multiple :model-value="[0, 1, 2, 3]">
