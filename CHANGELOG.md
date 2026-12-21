@@ -21,6 +21,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Added
 
 - pre-commit (`.pre-commit-config.yaml`): ruff check, LF line endings and no file over 1 MB on each commit, and gitleaks over what is staged. CI runs the same hooks over every file. Install once per clone: `uv tool install pre-commit`, then `pre-commit install`. [P1-24, CD-7]
+- The `main-red` report (`.github/workflows/main-red.yml`): when the Release run on `main` fails, an issue labelled `main-red` is opened, or commented on, naming the run and the commit; it is closed when `main` is green again. [P1-24, CC-10]
 
 ### Changed
 
