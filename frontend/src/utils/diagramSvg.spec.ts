@@ -75,6 +75,34 @@ describe('cleanDiagramSvg', () => {
     expect(rect.getAttribute('onload')).toBeNull()
   })
 
+  it('keeps only #fragment addresses on elements other than links', () => {
+    const out = parse(cleanDiagramSvg(svg(
+      '<defs><linearGradient id="g"/><pattern id="p" href="https://tracker.example/x.svg#p"/>'
+      + '<linearGradient id="g2" xlink:href="#g"/></defs>'
+      + '<use href="https://tracker.example/y.svg#z"/><use href="#g"/>'
+      + '<filter id="f"><feImage href="https://tracker.example/i.png"/></filter>',
+    )))
+    expect(out.querySelector('pattern')?.getAttribute('href') ?? null).toBeNull()
+    expect(out.querySelector('#g2')?.getAttributeNS(XLINK, 'href')).toBe('#g')
+    // DOMPurify removes <use> altogether.
+    expect(out.querySelector('use')).toBeNull()
+    expect(out.querySelector('feImage, feimage')).toBeNull()
+  })
+
+  it('takes fetches out of the CSS, in style attributes and the <style> element', () => {
+    const out = parse(cleanDiagramSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://tracker.example/a.css); #d .n{fill:url(#grad);background:url("https://tracker.example/b.png")}</style>'
+      + '<rect style="mask-image:url(https://tracker.example/c.png);fill:#dbeafe"/>'
+      + '<rect style="background:image-set(&quot;https://tracker.example/d.png&quot; 1x)"/>'
+      + '<rect style="background:u\\72l(https://tracker.example/e.png)"/></svg>',
+    ))
+    // Nothing left that fetches: the escaped u\\72l( loses its escape and becomes ul(.
+    expect(out.innerHTML).not.toMatch(/url\(\s*['"]?[^#'")\s]|image-set|@import/i)
+    expect(out.innerHTML).toContain('ul(https://tracker.example/e.png)')
+    expect(out.querySelector('style')?.textContent).toContain('fill:url(#grad)')
+    expect(out.querySelector('rect')?.getAttribute('style')).toContain('fill:#dbeafe')
+  })
+
   it('leaves Markdown\'s sanitising alone', async () => {
     cleanDiagramSvg(svg('<a href="http://evil.example"><text>go</text></a>'))
     const { renderInlineMarkdown } = await import('./markdown')

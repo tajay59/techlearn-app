@@ -67,7 +67,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Security
 
-- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
+- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, nothing in it loads from another site (an `href` or a CSS `url()`), and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
 
 ## [0.8.0] - 2026-12-21
 
