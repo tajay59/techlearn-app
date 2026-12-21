@@ -206,6 +206,16 @@
       </div>
     </section>
 
+    <!-- ══ SERIES: projects in several parts (PRD SER-4) ═══════════════════════════ -->
+    <section v-if="seriesCards.length" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-12 pb-2" aria-labelledby="home-series-heading">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-5">
+        <h2 id="home-series-heading" class="display text-[28px] font-semibold text-b-ink">Build a project, part by part</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        <SeriesCard v-for="s in seriesCards" :key="s.id" :series="s" />
+      </div>
+    </section>
+
     <!-- ══ TRACKS: only those with published tutorials ═══════════════════════════ -->
     <section v-if="!failed && (loading || liveTracks.length)" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-12 pb-2">
       <h2 class="display text-[28px] font-semibold text-b-ink mb-5">Pick a track</h2>
@@ -297,6 +307,8 @@ import type { Tutorial, Track, ResumeProgress } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import TutorialCard from '@/components/TutorialCard.vue'
+import SeriesCard from '@/components/series/SeriesCard.vue'
+import type { SeriesCardData } from '@/types/series'
 import { useCarousel } from '@/composables/useCarousel'
 import { BANNER_SIZES, mediaSrcset } from '@/utils/media'
 import { slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
@@ -549,13 +561,22 @@ const shopRequest: Promise<Product[] | null> = api
   .then(res => res.data.items)
   .catch(() => null)
 
+// Published series, newest first; the section stays hidden without any
+const seriesCards = ref<SeriesCardData[]>([])
+async function fetchSeries() {
+  try {
+    const res = await api.get<{ data: SeriesCardData[] }>('/series/published', { params: { page: 1, per_page: 4 } })
+    seriesCards.value = res.data.data
+  } catch { /* the section stays hidden */ }
+}
+
 async function fetchParts() {
   products.value = (await shopRequest) ?? []
 }
 
 onMounted(async () => {
   setPageMeta()
-  await Promise.all([fetchAll(), fetchResume(), fetchBanners(), fetchParts()])
+  await Promise.all([fetchAll(), fetchResume(), fetchBanners(), fetchParts(), fetchSeries()])
 })
 </script>
 

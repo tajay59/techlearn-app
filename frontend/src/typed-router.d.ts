@@ -184,6 +184,20 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/series/[slug]': RouteRecordInfo<
+      '/series/[slug]',
+      '/series/:slug',
+      { slug: ParamValue<true> },
+      { slug: ParamValue<false> },
+      | never
+    >,
+    '/series/edit/[id]': RouteRecordInfo<
+      '/series/edit/[id]',
+      '/series/edit/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/shop': RouteRecordInfo<
       '/shop',
       '/shop',
@@ -346,6 +360,18 @@ declare module 'vue-router/auto-routes' {
     'src/pages/search.vue': {
       routes:
         | '/search'
+      views:
+        | never
+    }
+    'src/pages/series/[slug].vue': {
+      routes:
+        | '/series/[slug]'
+      views:
+        | never
+    }
+    'src/pages/series/edit/[id].vue': {
+      routes:
+        | '/series/edit/[id]'
       views:
         | never
     }
