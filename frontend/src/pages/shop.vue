@@ -150,10 +150,6 @@ function heroSrc(p: Product): string | null {
     <section class="tl-shop-hero">
       <div class="tl-shop-hero-inner">
         <div class="tl-shop-hero-text">
-          <p class="tl-shop-eyebrow">
-            <span class="tl-shop-eyebrow-dot"></span>
-            SHOP · PARTS
-          </p>
           <h1 class="tl-shop-title">Parts for following the tutorials.</h1>
           <p class="tl-shop-sub">Microcontrollers, sensors, carrier PCBs, cables and tools, with links to the tutorials that use them. This is a catalogue for now: you can’t order here yet.</p>
         </div>
@@ -430,23 +426,6 @@ function heroSrc(p: Product): string | null {
   grid-template-columns: 1fr 320px;
   gap: 48px;
   align-items: start;
-}
-.tl-shop-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: #5B6573;
-  text-transform: uppercase;
-  margin: 0 0 24px;
-}
-.tl-shop-eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand-primary);
 }
 .tl-shop-title {
   font-size: 52px;

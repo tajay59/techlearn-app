@@ -66,16 +66,6 @@ body {
 }
 
 /* ── Utility classes used across multiple pages ────────────────────────────── */
-.kicker {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--b-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-}
 .display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;

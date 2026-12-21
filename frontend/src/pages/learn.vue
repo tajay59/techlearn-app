@@ -9,10 +9,7 @@
       <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
 
         <div class="flex items-center gap-3 mb-3.5">
-          <span class="kicker">
-            <span class="inline-block w-[5px] h-[5px] rounded-full mr-1.5" :style="{ background: 'var(--brand-primary)' }" />
-            featured
-          </span>
+          <span class="text-[13px] font-semibold text-b-ink">Featured</span>
           <span class="flex-1 h-px bg-b-border" />
           <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
             {{ String(featIndex + 1).padStart(2, '0') }}/{{ String(featuredTutorials.length).padStart(2, '0') }} · {{ featPaused ? 'paused' : 'auto 5.5s' }}
@@ -23,26 +20,21 @@
 
           <!-- LEFT: featured tutorial details -->
           <article class="flex flex-col">
-            <div class="flex items-center gap-2 mb-3">
-              <code class="font-mono text-[10px] font-semibold text-b-subtle tracking-wider">
-                TUT-{{ String(featIndex + 1).padStart(3, '0') }}
-              </code>
-              <span class="h-px flex-1 bg-b-border" />
+            <h1 class="display text-[28px] font-bold leading-snug text-b-ink mb-2.5 banner-fade" :key="featured.id">
+              {{ featured.title }}
+            </h1>
+            <div v-if="featured.category || difficultyLabel(featured)" class="flex items-center gap-2 mb-3">
               <span v-if="featured.category"
-                class="text-[10.5px] font-bold px-2 py-0.5 rounded"
+                class="text-[11px] font-bold px-2 py-0.5 rounded"
                 :style="{ color: readable(categoryColor(featured.category)), background: categoryColor(featured.category) + '18' }">
                 {{ featured.category }}
               </span>
               <span v-if="difficultyLabel(featured)"
-                class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
+                class="text-[11px] font-semibold px-1.5 py-0.5 rounded border"
                 :style="{ color: difficultyText(difficultyLabel(featured)) }">
                 {{ difficultyLabel(featured) }}
               </span>
             </div>
-
-            <h1 class="display text-[28px] font-bold leading-snug text-b-ink mb-2 banner-fade" :key="featured.id">
-              {{ featured.title }}
-            </h1>
             <p class="text-[13.5px] text-b-muted leading-relaxed mb-5 line-clamp-2">{{ featured.description }}</p>
 
             <div class="flex items-center gap-4 mb-5">
@@ -151,7 +143,6 @@
         <!-- header row -->
         <div class="flex items-start justify-between mb-4">
           <div>
-            <p class="font-mono text-[10.5px] text-b-subtle mb-1">/ learn</p>
             <h2 class="display text-[22px] font-bold text-b-ink">{{ trackFilter ? trackFilter : 'All tutorials' }}</h2>
             <p class="text-[12.5px] text-b-muted mt-0.5">
               {{ trackFilter ? `${total} tutorial${total === 1 ? '' : 's'} in ${trackFilter}` : `Across ${categories.length} disciplines.` }}

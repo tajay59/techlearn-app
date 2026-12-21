@@ -16,7 +16,6 @@ onMounted(() => {
   <div class="min-h-screen bg-b-surface font-sans text-b-ink">
     <SiteNav />
     <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-16 md:py-24">
-      <p class="kicker mb-4">404</p>
       <h1 class="display text-[26px] sm:text-[32px] leading-[1.15] font-semibold max-w-[560px]">
         {{ tutorial ? 'That tutorial isn’t available.' : 'There’s no page at this address.' }}
       </h1>

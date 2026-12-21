@@ -160,7 +160,7 @@ Colour is quiet and cool. Deep navy does the work of ink and action, sky marks t
 **Key Characteristics:**
 - Full-width bands closed by thin lines, not floating sections
 - One dark action colour, navy
-- Mono labels above plain, tight headings
+- Plain, tight headings with mono facts beside or below them, never a label above
 - Flat at rest, with borders doing the work of shadows
 - Dense cards with small corners
 
@@ -205,15 +205,15 @@ A cool, ink-led palette: one deep navy, one clear sky, and three pale tints that
 **Character:** Tight, plain headings over a neutral reading face, with mono carrying everything a machine would recognise.
 
 ### Hierarchy
-- **Display** (600, 52px, 1.04): the home page hero, at most 720px wide. It drops to 36px at 640px and below.
+- **Display** (600, 52px, 1.04): the home page hero, at most 720px wide. It is 44px from 600px to 959px and 36px below 600px.
 - **Headline** (600, 28px, 1.5): section headings. The hardware section uses 24px and banners 30px.
-- **Title** (600, 14.5px, 1.375): card titles, limited to two lines.
+- **Title** (600, 16px, 1.375): card titles, limited to two lines. Track titles are 19px.
 - **Data** (600, 26px, 1): figures in the stats bar and reading panels, with the unit beside them in 11px mono.
 - **Lead** (400, 16px, 1.55): the paragraph under a hero heading, at most 560px wide.
 - **Body** (400, 14px, 1.55): interface text and section descriptions.
-- **Body small** (400, 12px, 1.625): card descriptions.
+- **Body small** (400, 13px, 1.625): card descriptions, limited to two lines.
 - **Action** (600, 13.5px, 1.5): button labels.
-- **Label** (400, 11px, 0.06em, uppercase): the mono label above a heading, joined by " · ".
+- **Label** (400, 11px mono): tags, minutes, dates, counts and part numbers. 11px is the smallest text on public pages. A label never sits above a heading: the heading speaks for itself.
 
 ### Named Rules
 **The Mono Means Data Rule.** Part numbers, topics, slugs, units, dates and counts are mono. Sentences never are.
@@ -224,9 +224,9 @@ A cool, ink-led palette: one deep navy, one clear sky, and three pale tints that
 
 Each section is a full-width band holding content at most 1280px wide, with 28px side padding. Bands alternate between card white and the notebook page, closed by a hairline, with 36px to 64px of padding above.
 
-A section opens with a mono label and a headline on one baseline, and often a mono "all →" link at the far right. Cards sit in four columns for tutorials and hardware, and three for tracks, with 10px to 16px between them.
+A section opens with its headline, sometimes a one-line description under it, and often an underlined link such as "Browse all tutorials →" at the far right. Cards sit in four columns for tutorials and hardware, and three for tracks, with 10px to 16px between them.
 
-The home page steps down at 1024px, where card grids go to two columns and the hero to one, and at 640px, where cards go to one column. The design system's shared breakpoints are 600, 960, 1280, 1920 and 2560px. Below 960px the site header folds its links into a menu, and the home page’s banner puts its picture above its text.
+The home page uses the shared breakpoints: card grids have one column below 600px, two from 600px, and four (three for tracks) from 960px; the hero puts the library panel beside the text from 1025px. The design system's shared breakpoints are 600, 960, 1280, 1920 and 2560px. Below 960px the site header folds its links into a menu.
 
 ## Elevation & Depth
 
@@ -277,13 +277,17 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 ### Navigation
 - **Header:** a 48px white bar that stays at the top, closed by a hairline
 - **Links:** 13px in pencil; hover adds a pale grey background; the current page is semibold with no background
+- **Account:** from 960px, "Sign in" as a white button with a hairline border and "Sign up" in navy, both in words; signed in, "Dashboard" and an icon button to sign out
 - **Below 960px:** the logo, a search button and a menu button, each 44px. The menu opens under the header as a list of links, with the account buttons last; Escape closes it
 
 ### Reading Panel
-The signature component. A bordered panel with a white header strip holding a mono name, then a two-column grid of cells divided by hairlines. Each cell has a mono label, a large figure and a small mono note. The home page shows the library's own counts in it. Show real readings, never invented ones; add a status dot and a topic only for data that is live.
+The signature component. A bordered panel with a white header strip holding a mono name, then a two-column grid of cells divided by hairlines. Each cell has a large figure with a short label under it. The home page shows the library's own counts in it. Show real readings, never invented ones; add a status dot and a topic only for data that is live.
+
+### Tutorial Card
+A bordered card with no picture: the title (two lines at most), a two-line summary, then a hairline and two lines of mono facts: the track as a tab-grey tag with, for new tutorials, the date at the right; then minutes and difficulty. Neither line wraps, so every card's footer has the same height; a long track name is cut short. The title underlines while the pointer is over the card. One component (`TutorialCard.vue`) serves every list on the home page.
 
 ### Banner
-A bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. Below it are previous and next buttons and one tab per slide; the current tab is filled with sky. The card itself is the mauve featured panel. Slides fade over 450ms and change every 6.5 seconds.
+A band on the grey page colour at the top of the home page, opened by a plain "Featured" label and a mono counter. Inside it, a bordered card at least 440px tall, with a picture on the left and a 460px text column on the right. The card itself is the mauve featured panel. The column holds the title, the description, one mono line of facts taken from the tutorial or product it names, and a white secondary button with a hairline border: "Read the tutorial", "See it in the shop" or "Browse the tutorials". The page's one navy button stays in the hero below. Below the card are previous, pause and next buttons and one tab per slide, named by kind and title; the current tab is filled with sky. Slides fade over 450ms and change every 6.5 seconds. A slide whose tutorial isn't published or whose part isn't in the shop is not shown, and with none left the band is hidden.
 
 ## Do's and Don'ts
 

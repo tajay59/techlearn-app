@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import bcrypt
 from db.mongodb import get_db
 from db.redis import get_redis
+from utils.session_cookies import set_session_cookies
 from kafka.producer import publish
 from utils.jwt import create_access_token, create_refresh_token
 from fastapi import Response
@@ -161,14 +162,6 @@ async def verify_register( body: VerifyRegisterRequest, response: Response, db=D
     access_token  = create_access_token({"sub": user_id, "role": "student"})
     refresh_token = create_refresh_token({"sub": user_id})
 
-    from config import settings
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        samesite="strict",
-        secure=True,
-        max_age=settings.refresh_token_expire_days * 86400,
-    )
+    set_session_cookies(response, refresh_token)
 
     return {"access_token": access_token, "token_type": "bearer"}

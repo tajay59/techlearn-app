@@ -8,6 +8,7 @@ from db.redis import get_cache
 from models.tutorial import TrackCreate, TrackUpdate, TrackResponse
 from utils.auth import get_current_user
 from utils import home_counts
+from routers.tutorials import invalidate_published_cache
 
 router = APIRouter()
 
@@ -26,13 +27,13 @@ async def list_tracks(db=Depends(get_db), cache=Depends(get_cache)):
         return json.loads(cached)
     try:
         tracks = await db.tracks.find({}).sort("order", 1).max_time_ms(home_counts.HEAVY_QUERY_MS).to_list(length=100)
-        counts = await home_counts.published_counts_by_category(db)
+        counts = await home_counts.published_counts_by_track(db)
     except ExecutionTimeout:
         raise HTTPException(status_code=503, detail="The site is busy. Try again in a moment.")
     result = []
     for t in tracks:
         track = _serialize(t)
-        track["tutorial_count"] = home_counts.track_count(counts, track["name"])
+        track["tutorial_count"] = counts.of(track)
         result.append(TrackResponse(**track).model_dump())
     await home_counts.cache_set(cache, home_counts.TRACKS_CACHE_KEY, result)
     return result
@@ -76,13 +77,25 @@ async def update_track(
         raise HTTPException(status_code=403)
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     update["updated_at"] = datetime.now(timezone.utc)
+    oid = ObjectId(track_id)
     result = await db.tracks.find_one_and_update(
-        {"_id": ObjectId(track_id)},
+        {"_id": oid},
         {"$set": update},
-        return_document=True,
+        return_document=False,  # the track as it was, for its old name
     )
     if not result:
         raise HTTPException(status_code=404)
+    old_name = result["name"]
+    result.update(update)
+    if result["name"] != old_name:
+        # The track's tutorials carry its name as their category, which lists,
+        # the Learn page and search filter on: they follow the rename. Those
+        # without an ID yet are found by the old name and get the ID too.
+        await db.tutorials.update_many(
+            {"$or": [{"track_id": oid}, {"track_id": None, "category": old_name}]},
+            {"$set": {"category": result["name"], "track_id": oid}},
+        )
+        await invalidate_published_cache(cache)
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)
     serialized = _serialize(result)
     # (This used the name as a pattern unescaped, so a name such as "C++"
@@ -90,8 +103,8 @@ async def update_track(
     # if counting takes too long, the response has no count, and the admin
     # page reloads the list.
     try:
-        counts = await home_counts.published_counts_by_category(db)
-        serialized["tutorial_count"] = home_counts.track_count(counts, serialized["name"])
+        counts = await home_counts.published_counts_by_track(db)
+        serialized["tutorial_count"] = counts.of(serialized)
     except ExecutionTimeout:
         pass
     return serialized
@@ -107,7 +120,10 @@ async def delete_track(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    result = await db.tracks.delete_one({"_id": ObjectId(track_id)})
+    oid = ObjectId(track_id)
+    result = await db.tracks.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404)
+    # Its tutorials lose the link (decision C-2); their category stays as text.
+    await db.tutorials.update_many({"track_id": oid}, {"$set": {"track_id": None}})
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)

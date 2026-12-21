@@ -65,6 +65,8 @@ class BannerSlide(BaseModel):
     accentDot:   Optional[str] = None
     media_url:   Optional[str] = Field(None, pattern=r"^(https?://|/).*")
     media_type:  Optional[str] = None
+    # Which part of the picture stays in view when the frame crops it
+    media_position: Optional[str] = Field(None, pattern="^(top|center|bottom)$")
 
 
 @router.get("/theme")

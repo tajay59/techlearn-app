@@ -14,6 +14,7 @@ db.tutorials.createIndex({ status: 1 });
 db.tutorials.createIndex({ author_id: 1 });
 db.tutorials.createIndex({ tags: 1 });
 db.tutorials.createIndex({ category: 1 });
+db.tutorials.createIndex({ track_id: 1 });
 db.tutorials.createIndex(
   { title: 'text', subtitle: 'text', description: 'text', tags: 'text', search_text: 'text' },
   {

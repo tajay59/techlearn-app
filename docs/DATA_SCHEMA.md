@@ -248,7 +248,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `title` | string | ✓ | |
 | `subtitle` | string | ✓ | Default `""` |
 | `description` | string | ✓ | Default `""` |
-| `category` | string | ✓ | The **name** of a track: free text, may be `""`. Tracks find their tutorials by matching it (DATA-5). Planned: replaced by `track_id` (C-2) |
+| `category` | string | ✓ | A copy of the track's **name**, which lists, the Learn page and search show and filter on. Renaming the track rewrites it. Older tutorials may have free text, or `""`. The link itself is `track_id` (C-2) |
 | `tags` | array of string | ✓ | |
 | `author_id` | string | ✓ | `users._id` stored as a string (DATA-4). Planned: ObjectId |
 | `status` | enum | ✓ | `draft`, `in_review`, `approved`, `published`, `archived` (section 12.1) |
@@ -270,7 +270,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.pushed_live_at`, `workflow.pushed_live_by` | date; string | ○ | The latest push live |
 | `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
 | `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
-| `track_id` | ObjectId or null | P | → `tracks` (C-2) |
+| `track_id` | ObjectId or null | | → `tracks` (C-2, since 0.3.1). Set with `category` when a track is chosen; cleared when the track is deleted. Older tutorials get it from `scripts/migrations/0001-tutorial-track-id.py`; until then they count for the track that has their category's name |
 | `series_id` | ObjectId or null | P | → `series`. A tutorial is in at most one series (PRD SER-7, C-10) |
 | `published_parts[]` | object | P | `product_id` (ObjectId) and `quantity` (int): the `parts_list` items of the published version, summed per product. tutorial-svc writes it whenever `published_version_id` changes (D-9, C-11) |
 
@@ -310,10 +310,11 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `{author_id: 1}` | | user-svc | An author's tutorials |
 | `{tags: 1}` | | user-svc | Tag filters |
 | `{category: 1}` | | user-svc | Track filters |
-| `{status: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
+| `{track_id: 1}` | | user-svc | A renamed or deleted track's tutorials (C-2) |
+| `{status: 1, category: 1}`, `{status: 1, track_id: 1, category: 1}`, `{status: 1, author_id: 1}` | | user-svc | The home page's counts by track and of authors (PR #60) |
 | `full_text_search` | text: `title` (weight 10), `tags` (5), `subtitle` (3), `description` (2), `search_text` (1) | user-svc | search-svc |
 | Planned: `{status: 1, published_at: -1}` | | tutorial-svc | The published list sorts by date (DATA-12) |
-| Planned: `{track_id: 1}`, `{series_id: 1}`, `{"published_parts.product_id": 1}` | | tutorial-svc | Tracks, series, the shop's "used in" |
+| Planned: `{series_id: 1}`, `{"published_parts.product_id": 1}` | | tutorial-svc | Tracks, series, the shop's "used in" |
 
 Each `workflow` field keeps only the latest event of its kind; `audit_log` will keep the history (section 5.18).
 
@@ -353,7 +354,7 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `name` | string | ✓ | Shown on the home page. Today it is also the link to tutorials (`tutorials.category`, DATA-5) |
+| `name` | string | ✓ | Shown on the home page. Its tutorials keep a copy in `tutorials.category`, which a rename rewrites (C-2) |
 | `slug` | string | ✓ | Unique |
 | `color` | string | ✓ | Hex colour; default `#1f8a5b` |
 | `description` | string | ✓ | |
@@ -361,8 +362,9 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | `created_at`, `updated_at` | date | ✓ | |
 
 - Index: `{slug: 1}`, unique, created by tutorial-svc.
-- Six tracks (Vue, IoT, Security, Pedagogy, Writing, Platform) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15).
-- The API adds `tutorial_count`. It counts published tutorials whose `category` matches the track's name, case-insensitively, with one query per track (DATA-5).
+- Six tracks (Electronics Basics, IoT, MQTT, Computer Algorithms, Vue, Security; `utils/default_tracks.py`) are seeded at every start, by upsert on `slug`. So a default track an admin deletes comes back at the next restart (DATA-15). Their names match the published tutorials' categories. Until 0.3.1 the defaults were Vue, IoT, Security, Pedagogy, Writing and Platform; `scripts/data/home_tracks_2026_12.py` updates a site seeded with those, once.
+- The home page shows only tracks with at least one published tutorial.
+- The API adds `tutorial_count`: published tutorials with the track's `track_id`, plus those without one whose `category` matches the track's name, ignoring case. One pass for all tracks (C-2).
 
 ### 5.7 `progress`
 
@@ -439,6 +441,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `optimized_size_bytes` | int or null | ✓ | Images: the size of the WebP copy |
 | `storage_path` | string | ✓ | The original file. With the local backend, a stored reference is an absolute path inside the container; with S3/R2 it is the object key (section 8) |
 | `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
+| `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`), each added when first requested |
 | `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
 | `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
 | `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
@@ -505,7 +508,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |
-| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`. `href` and `media_url` must start with `http://`, `https://` or `/` |
+| `banners[]` | object | ✓ | Exactly 5 home-page slides: `id`, `kind` (`tutorial` or `product`), `eyebrow`, `tag`, `title`, `desc`, `cta`, `href`, `meta`, `accentDot`, `media_url`, `media_type`, `media_position` (`top`, `center` or `bottom`: which part of the picture stays in view when it is cropped; optional, centre when missing). `href` and `media_url` must start with `http://`, `https://` or `/`. Since 0.3.1 the home page shows only `kind`, `tag`, `title`, `desc`, `href`, `media_url`, `media_type` and `media_position`; `eyebrow`, `cta`, `meta` and `accentDot` are kept but not shown |
 | `updated_at` | date | ✓ | |
 | `updated_by` | string or null | ✓ | (DATA-4) |
 | `map_tiles.url`, `map_tiles.attribution` | string | P | The tile source for the map block ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md), TAD TQ-1) |
@@ -513,6 +516,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 
 - **Seeding:** at startup, with a fixed `_id`, so workers starting together create only one document.
   - The seeded banners are placeholders that link to tutorials and products that don't exist.
+  - The home page checks each slide when it shows it: a slide whose tutorial isn't published, or whose product isn't in the shop, is left out, and with no slide left the band is hidden. The slide's facts (track, minutes and difficulty, or part number, price and stock) and its button words come from that tutorial or product, not from the stored slide.
   - At each start, banner `media_url`s in the old `/assets/…` form are rewritten to `/media/{id}`.
 - **Caches:** the theme and banners are cached in Redis (`cache:theme` for 1 hour, `cache:banners` for 5 minutes).
 
@@ -942,6 +946,7 @@ Which instance each service uses:
 | `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |
 | `ws_ticket:{ticket}` | Durable | tutorial-svc | JSON: `user_id`, `role`. Opens `/ws/notifications` once | 30 s |
 | `blocklist:{refresh token}` | Durable | auth-svc | `"1"`; the whole token is in the key (DATA-18) | The rest of the token's life, up to 7 days |
+| `rotated:{refresh token}` | Durable | auth-svc | The refresh token that replaced the one in the key, given to a second tab or a retry that sends the old one; sign-out blocks it too. Both tokens are whole (DATA-18) | 30 s |
 | `login_rl:{ip}` | Durable | auth-svc | Counter; refuses after 5 a minute | 60 s |
 | `login_fail:{user_id}` | Durable | auth-svc | Counter; locks the account at 10 | 900 s |
 | `reg_pending:{email}` | Durable | auth-svc | JSON: `username`, `email`, `hashed_password` | 300 s |
@@ -976,7 +981,7 @@ Which instance each service uses:
 
 Client addresses in keys: since `07cb12e`, nginx takes the visitor's address from the edge proxy's `X-Forwarded-For`, and Kong trusts nginx's `X-Real-IP`. Per-IP keys and counters therefore hold each visitor's own address (DATA-2).
 
-Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
+Sensitive values: one-time codes in plain text, pending sign-ups' password hashes, and whole refresh tokens inside key names and, for 30 seconds, as values. All are in the durable instance, whose append-only file keeps them on disk (DATA-18). Neither instance has a password; both can be reached only inside the Docker network.
 
 ---
 
@@ -999,15 +1004,15 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 - **Volumes:** `/var/techlearn/assets` is the `techlearn_assets` volume, and `/var/techlearn/videos` is `techlearn_videos`.
 - **S3/R2:** the backend stores object keys without the mount point (`images/originals/{id}{ext}`, `videos/transcoded/{id}.mp4`, …).
-- **Moving to R2** ([ADR-0015](adr/0015-pluggable-file-storage.md)) means copying the files and rewriting the four path fields in `assets`. The documents store absolute local paths, so this is a data migration.
+- **Moving to R2** ([ADR-0015](adr/0015-pluggable-file-storage.md)) means copying the files and rewriting the four path fields and `sized_paths` in `assets`. The documents store absolute local paths, so this is a data migration.
 
 ### 8.2 Serving
 
 - **`GET /media/{id}`**, for everyone:
   - No sign-in is needed. Any asset that isn't in the trash is served, whether or not a published tutorial uses it.
-  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID.
+  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640` or `-w960` for those variants).
   - `?variant=`:
-    - images: `optimized` (the default) or `original`;
+    - images: `optimized` (the default), `original`, or `w640` and `w960`, copies at most that wide, made on the first request and kept in `sized_paths`;
     - videos: the transcoded file (or the original until it exists), or `thumbnail`;
     - PDFs: the original.
 - **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins.
@@ -1059,7 +1064,7 @@ erDiagram
   users ||--o{ notifications : "user_id (string)"
   users ||--o{ assets : "uploaded_by (string)"
   users ||--o{ mqtt_brokers : "created_by"
-  tracks ||--o{ tutorials : "category = tracks.name"
+  tracks ||--o{ tutorials : "track_id (category: copy of the name)"
   tutorials ||--o{ versions : "tutorial_id"
   tutorials |o--o| versions : "published_version_id"
   tutorials |o--o| versions : "workflow review and approved pins"
@@ -1097,7 +1102,7 @@ What happens to each reference when its target goes:
 | Reference | Type today | When the target is deleted, today | Decided |
 |---|---|---|---|
 | `tutorials.author_id` → `users` | string | The tutorials are archived | The minimal record stays; tutorials are unchanged (D-2) |
-| `tutorials.category` → `tracks.name` | name | The link silently breaks, also on rename | `track_id`; deleting a track clears it on its tutorials (C-2) |
+| `tutorials.track_id` → `tracks` (and `category`, a copy of the name) | ObjectId, since 0.3.1 | `track_id` is cleared; `category` stays as text. A rename rewrites `category` | Built (C-2) |
 | `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
 | `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Left pointing at nothing | Point at the minimal record (D-2) |
 | `versions.tutorial_id` → `tutorials` | ObjectId | Orphaned | Deleted with the tutorial (D-5) |
@@ -1360,7 +1365,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 2. Convert string references to ObjectId (DATA-4, C-1). Production has little data, so this is cheap now.
 3. Lower-case e-mail addresses, after checking for clashes (DATA-13, C-3). Then replace the `users` unique indexes with partial ones (C-4).
 4. `student` → `viewer` (PRD ACC-9).
-5. Fill `tutorials.track_id` from `category` by matching track names (C-2).
+5. Fill `tutorials.track_id` from `category` by matching track names (C-2): `scripts/migrations/0001-tutorial-track-id.py`, written for 0.3.1.
 6. Fill `versions.pinned_by` and `versions.asset_ids` (D-1, C-6). Then retire `asset_refs` and `storage_files`.
 7. `email_logs`: remove `payload` from documents written before `07cb12e`. Add the TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22).
 8. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
@@ -1459,7 +1464,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | ID | Default | Why | Section |
 |---|---|---|---|
 | C-1 | A reference has the same BSON type as the `_id` it points to | Ends silent misses (DATA-3, DATA-4) | 3.2 |
-| C-2 | `tutorials.track_id` replaces `category`. Deleting a track clears it on its tutorials | Renaming a track stops breaking links (DATA-5) | 5.4 |
+| C-2 | `tutorials.track_id` links a tutorial to its track; `category` stays as a copy of the name. Deleting a track clears it on its tutorials. Built in 0.3.1 | Renaming a track stops breaking links (DATA-5) | 5.4 |
 | C-3 | E-mail addresses are lower-cased on write and lookup | DATA-13 | 5.3 |
 | C-4 | The unique indexes on `users.email` and `users.username` become partial | Many deleted accounts' records can exist without either field (D-2) | 5.3 |
 | C-5 | Each owner service creates its own indexes and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |

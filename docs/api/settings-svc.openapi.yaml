@@ -525,6 +525,12 @@ components:
           - type: string
           - type: 'null'
           title: Media Type
+        media_position:
+          anyOf:
+          - type: string
+            pattern: ^(top|center|bottom)$
+          - type: 'null'
+          title: Media Position
       type: object
       required:
       - id

@@ -4,8 +4,8 @@
 Each used to scan every tutorial or progress record on every request: six
 case-insensitive pattern counts for the tracks, a `distinct` that loaded every
 author and learner ID into memory for the stats. Now each is one pass over an
-index (`db/indexes.py` in user-svc: tutorials {status, category} and
-{status, author_id}, progress {last_accessed, user_id, time_spent_seconds}),
+index (`db/indexes.py` in user-svc: tutorials {status, track_id, category}
+and {status, author_id}, progress {last_accessed, user_id, time_spent_seconds}),
 bounded by HEAVY_QUERY_MS, and the results are cached in redis-cache.
 """
 from __future__ import annotations
@@ -43,30 +43,44 @@ async def cache_delete(cache, *keys: str) -> None:
         pass
 
 
-async def published_counts_by_category(db) -> dict[str, int]:
-    """Published tutorials per category, keyed by the category in lower case.
+class TrackCounts:
+    """Published tutorials per track: by the track's ID, and by name for
+    tutorials that don't have an ID yet (decision C-2; until the migration
+    `scripts/migrations/0001-tutorial-track-id.py` has run, and for older
+    free-text categories)."""
 
-    One pass over the {status, category} index, instead of one pattern count
-    per track. Lower case keeps the old case-insensitive match between a
-    track's name and its tutorials' category. It is folded here, with the
-    same str.lower() as track_count: MongoDB's $toLower folds ASCII only, so
-    "Électronique" wouldn't have matched its own track."""
+    def __init__(self, by_id: dict[str, int], by_name: dict[str, int]):
+        self.by_id, self.by_name = by_id, by_name
+
+    def of(self, track: dict) -> int:
+        track_id = str(track.get("_id") or track.get("id") or "")
+        return self.by_id.get(track_id, 0) + self.by_name.get(track["name"].lower(), 0)
+
+
+async def published_counts_by_track(db) -> TrackCounts:
+    """One pass over the {status, track_id, category} index, instead of one
+    pattern count per track. A tutorial with a track ID counts for that track
+    only. One without counts for the track whose name its category has,
+    ignoring case: folded here with str.lower(), because MongoDB's $toLower
+    folds ASCII only, so "Électronique" wouldn't have matched its own track."""
     cursor = await db.tutorials.aggregate(
         [
-            {"$match": {"status": "published", "category": {"$type": "string"}}},
-            {"$group": {"_id": "$category", "n": {"$sum": 1}}},
+            {"$match": {"status": "published"}},
+            {"$group": {"_id": {"track": "$track_id", "category": "$category"}, "n": {"$sum": 1}}},
         ],
         maxTimeMS=HEAVY_QUERY_MS,
     )
-    counts: dict[str, int] = {}
+    by_id: dict[str, int] = {}
+    by_name: dict[str, int] = {}
     for row in await cursor.to_list(length=None):
-        key = row["_id"].lower()
-        counts[key] = counts.get(key, 0) + row["n"]
-    return counts
-
-
-def track_count(counts: dict[str, int], track_name: str) -> int:
-    return counts.get(track_name.lower(), 0)
+        key, n = row["_id"], row["n"]
+        if key.get("track"):
+            k = str(key["track"])
+            by_id[k] = by_id.get(k, 0) + n
+        elif isinstance(key.get("category"), str) and key["category"]:
+            k = key["category"].lower()
+            by_name[k] = by_name.get(k, 0) + n
+    return TrackCounts(by_id, by_name)
 
 
 async def _count_distinct(collection, match: dict, field: str) -> int:

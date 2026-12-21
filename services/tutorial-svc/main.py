@@ -8,19 +8,9 @@ from db import mongodb, redis
 from kafka import producer, consumer
 from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks
 from websockets import hub
+from utils.default_tracks import DEFAULT_TRACKS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-
-
-DEFAULT_TRACKS = [
-    {"name": "Vue",      "slug": "vue",      "color": "#2e62e8", "description": "Reactivity, composables, component patterns and real-time data bindings for Vue 3.", "order": 1},
-    {"name": "IoT",      "slug": "iot",      "color": "#2e62e8", "description": "MQTT, sensor protocols, ESP32 firmware and browser dashboards for live instrument data.", "order": 2},
-    {"name": "Security", "slug": "security", "color": "#dc2626", "description": "Auth flows, JWT hardening, secrets management and OWASP top-10 mitigations in practice.", "order": 3},
-    {"name": "Pedagogy", "slug": "pedagogy", "color": "#1e9a4a", "description": "How we design tutorials — progress metrics, block-first authoring and reader feedback loops.", "order": 4},
-    {"name": "Writing",  "slug": "writing",  "color": "#d97706", "description": "Technical writing craft: tone, structure, code-prose balance and the Mainline style guide.", "order": 5},
-    {"name": "Platform", "slug": "platform", "color": "#7c3aed", "description": "The internals of TechLearn — builder, MQTT bridges, asset pipeline and platform architecture.", "order": 6},
-]
-
 
 
 async def _ensure_tracks(db):

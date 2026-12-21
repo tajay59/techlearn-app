@@ -6,7 +6,10 @@ description: |
 
   The access token comes back in the body and lives only in the SPA's memory. The
   refresh token is set as the `refresh_token` cookie (`HttpOnly; Secure;
-  SameSite=Strict`, 7 days).
+  SameSite=Strict`, 7 days). Every route that sets it also sets `tl_signed_in=1`
+  (readable by scripts, otherwise the same), so the SPA skips the refresh call for
+  a visitor with no session. Sign-out deletes both; a failed refresh deletes
+  neither.
 
 operations:
   POST /api/v1/auth/login:
@@ -32,7 +35,9 @@ operations:
     summary: Get a new access token
     description: |
       Exchanges the `refresh_token` cookie for a new access token and a new cookie.
-      The old refresh token is blocked for the rest of its life. The role in the new
+      The old refresh token is blocked for the rest of its life. For 30 seconds
+      after that, sending it again (a second tab, a retry) answers with the token
+      that replaced it, unless that one has been signed out. The role in the new
       token is read from the database, so role changes take effect here.
     roles: [signed-in]
     auth: refresh-cookie
@@ -48,13 +53,14 @@ operations:
   POST /api/v1/auth/logout:
     summary: Sign out
     description: |
-      Blocks the refresh token in the cookie, if there is one, and deletes the
-      cookie. Always answers 204. Access tokens already issued stay valid until they
+      Blocks the refresh token in the cookie, if there is one, and any token that
+      replaced it in the last 30 seconds, and deletes the
+      `refresh_token` and `tl_signed_in` cookies. Always answers 204. Access tokens already issued stay valid until they
       expire.
     roles: [anyone]
     responses:
       "204":
-        description: Signed out; the cookie is deleted.
+        description: Signed out; both cookies are deleted.
 
   GET /api/v1/auth/me:
     summary: The signed-in user (auth-svc copy)

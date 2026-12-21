@@ -2,10 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import * as Sentry from '@sentry/vue'
 import { config as configureZod } from 'zod/v4/core'
-import { createVuetify } from 'vuetify'
-import { md3 } from 'vuetify/blueprints'
 import './styles/layers.css'
-import 'vuetify/styles'
 import './styles/tailwind.css'
 import './assets/main.css'
 import App from './App.vue'
@@ -18,25 +15,14 @@ import { loadExtrasFor } from './plugins/extras'
 // try once per page before falling back.
 configureZod({ jitless: true })
 
-const vuetify = createVuetify({
-  blueprint: md3,
-  theme: {
-    defaultTheme: 'light',
-    utilities: false,
-  },
-  display: {
-    mobileBreakpoint: 'md',
-    thresholds: { xs: 0, sm: 600, md: 960, lg: 1280, xl: 1920, xxl: 2560 },
-  },
-})
-
 const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
-app.use(vuetify)
-// PrimeVue and the icon font load only for the pages that use them
+// Vuetify, PrimeVue and the icon font load only for the pages that use them
 router.beforeEach(to => loadExtrasFor(app, to))
+// Start on the first page's now, not after the router's sign-in check
+loadExtrasFor(app, router.resolve(location.pathname + location.search + location.hash)).catch(() => {})
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {

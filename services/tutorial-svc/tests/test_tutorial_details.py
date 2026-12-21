@@ -48,12 +48,15 @@ class FakeTutorials:
         return type("R", (), {"inserted_id": ObjectId()})()
 
 
+IOT_ID = ObjectId()
+
+
 class FakeTracks:
     def find(self, *a):
         return self
 
     async def to_list(self, length=None):
-        return [{"name": "IoT"}, {"name": "C++"}, {"name": "Robotics "}]
+        return [{"_id": IOT_ID, "name": "IoT"}, {"_id": ObjectId(), "name": "C++"}, {"_id": ObjectId(), "name": "Robotics "}]
 
 
 class FakeDb:
@@ -183,8 +186,13 @@ def test_null_clears_description_track_and_tags():
     assert (result["description"], result["category"], result["tags"]) == ("", "", [])
 
 
-def test_a_track_is_stored_as_admins_wrote_it():
-    assert change(tutorial(), {"category": "iot"})[0]["category"] == "IoT"
+def test_a_track_is_stored_as_admins_wrote_it_with_its_id():
+    result = change(tutorial(), {"category": "iot"})[0]
+    assert result["category"] == "IoT" and result["track_id"] == str(IOT_ID)
+
+
+def test_choosing_no_track_clears_the_id():
+    assert change(tutorial(track_id=IOT_ID, category="IoT"), {"category": None})[0]["track_id"] is None
 
 
 def test_a_track_saved_with_a_space_can_be_chosen():
@@ -195,7 +203,8 @@ def test_a_track_saved_with_a_space_can_be_chosen():
 def test_an_unknown_track_is_refused_unless_the_tutorial_already_has_it():
     error = refused(tutorial(), {"category": "Nonsense"})
     assert error.status_code == 422 and error.detail[0]["loc"] == ["body", "category"]
-    assert change(tutorial(), {"category": "Electronics Basics"})[0]["category"] == "Electronics Basics"
+    kept = change(tutorial(), {"category": "Electronics Basics"})[0]
+    assert kept["category"] == "Electronics Basics" and kept["track_id"] is None
 
 
 # --- the address ------------------------------------------------------------------
@@ -259,7 +268,7 @@ def create(monkeypatch, body):
 
 def test_create_keeps_the_difficulty_and_checks_the_track(monkeypatch):
     doc = create(monkeypatch, {"title": "T", "category": "iot", "metadata": {"difficulty": "beginner"}})
-    assert doc["category"] == "IoT" and doc["metadata"] == {"difficulty": "beginner"}
+    assert doc["category"] == "IoT" and doc["track_id"] == str(IOT_ID) and doc["metadata"] == {"difficulty": "beginner"}
     with pytest.raises(HTTPException) as e:
         create(monkeypatch, {"title": "T", "category": "Nonsense"})
     assert e.value.status_code == 422

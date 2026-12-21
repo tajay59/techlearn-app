@@ -12,7 +12,9 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Upgrade
 
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
-- Check where the home page's banners lead, in the banner editor. A banner that names a tutorial nobody has published now opens "That tutorial isn't available" instead of an empty page. New sites' example banners open the Learn page.
+- After the deploy, line the tracks up with the tutorials and add the new Vue and Security tutorials for review. On the server, from `/opt/techlearn`: `docker exec -i techlearn-tutorial-svc python - --author <your username> < scripts/data/home_tracks_2026_12.py` shows what it would do; add `--apply` to do it. It renames no tutorial, retires the Pedagogy, Writing and Platform tracks unless a published tutorial is filed under one, and adds three tutorials as drafts waiting for review. Running it twice changes nothing.
+- Then link the tutorials to their tracks by ID: `docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0001-tutorial-track-id.py` shows what it would do; add `--apply` to do it. Track counts are right before and after; until it runs, renaming a track still leaves its older tutorials behind.
+- Check where the home page's banners lead, in the banner editor, which now says when a link names a tutorial or part that isn't published. Such a slide is no longer shown on the home page; until a tutorial is published, only the product slides appear. Stored banners are not rewritten: their small label, button words and meta line are kept but no longer shown. Their titles and descriptions still show as typed, so read them too: the old example banners' descriptions claim savings, such as "Bundle saves $9". New sites' example banners open the Learn page.
 
 ### Added
 
@@ -23,9 +25,17 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- `seed_tutorials.py`, which fills a development database with 20 example tutorials, runs inside the tutorial-svc container and checks each page as the builder does. Elsewhere it needs `MONGO_URI`; it has no default address.
+- Tutorials are linked to their track by ID as well as by name, so renaming a track keeps its tutorials, which take the new name. Deleting a track unlinks its tutorials. (DATA_SCHEMA C-2)
+- A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
-- The home page no longer repeats the Learn page: its "Browse the library" section, whose first page showed the same four tutorials as "Fresh from the team", is gone, and "all" leads to Learn.
-- The list pages load faster on slow phones: PrimeVue, the icon font and the maths styles load only on the pages that use them, and the banner picture is fetched first. (DES-5, in part)
+- Banner pictures come in phone- and tablet-sized copies, which the browser picks by screen and pixel density: 35 KB or 59 KB instead of 95 KB where the screen allows. The first request for a size makes it, and a picture deleted for good takes its copies with it. (DES-5, in part)
+- Below the banner, the home page says what TechLearn is and where to start: the headline and "Browse" come next. Below them: the newest four tutorials, the tracks, parts from the shop, beginner tutorials from the tracks, and one line for people who want to write. No tutorial appears twice.
+- Tutorial cards on the home page show what a reader chooses by: title, summary, track, minutes, difficulty and date. The blue covers with four-letter stubs and made-up TUT numbers are gone.
+- The tracks follow the tutorials: Electronics Basics, IoT, MQTT, Computer Algorithms, Vue and Security. The home page shows only tracks that have published tutorials, so none leads to "No results". Pedagogy, Writing and Platform, which described TechLearn itself, are retired. (DD-1)
+- The library panel counts what a reader can use: tutorials, tracks, beginner tutorials and authors, instead of learners and reading hours. It is hidden when the tutorials can't be loaded.
+- The smallest text on the home page is 11px; dates, minutes and counts were 10px.
+- Pages load faster on slow phones: Vuetify, PrimeVue, the icon font and the maths styles load only on the pages that use them, the icon font after the page's own code, and the home page's banner picture is fetched first at the size the screen needs. (DES-5, in part)
 - A new colour palette led by navy, with sky, blue-grey, mauve and light grey, in the shared colours, the home page and the shop. Navy is the default brand colour for new sites. (DD-11)
 - The home and Learn pages share one footer, which lists only pages that exist. The made-up status, uptime and build lines and the links that led nowhere are gone. (DD-1)
 - Selected items on the Learn page are navy.
@@ -34,14 +44,23 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - The Theme page no longer shows an invented number of clients, and its OKLCH values are real. (DES-4, DES-15)
 - The interface fonts and Fira Code come from TechLearn itself. A tutorial's other fonts still come from Google, but only the ones it uses; before, every page asked for about 60 font families. Icon and maths styles no longer hold up the first paint. (DES-5, in part)
 - `PRODUCT.md` and `DESIGN.md` describe the product and its visual design.
+- The home page's banner sits on the grey page colour, opened by "Featured". Each slide shows facts from the tutorial or part it names, and a white button whose words say where it goes, so the hero's "Browse" is the page's one navy button. The slide's small label, its typed button words and its meta line, where the made-up prices, stock and "Add to cart" were, are no longer shown. New sites' example banners make no such claims. A slide's title and description still show as typed.
+- In the banner editor, an admin chooses which part of a picture stays in view when it is cropped, and sees how it will be cropped on a phone and on a computer. The editor says when a slide's link names a tutorial or part that isn't published.
+- The site header says "Sign in" and "Sign up" in words on computers.
+- The Learn, shop and "page not found" pages have no small label above their heading. The Learn page's carousel opens with "Featured", as the home page's does.
+- Tutorial cards put the track and the date on one line and minutes and difficulty on the next, so neither wraps, even with a long track name or four cards across a small screen.
+- The home page's beginner tutorials make a full row of four when the library has them, and the parts shown are the ones most tutorials use, one per kind.
 
 ### Fixed
 
+- The example tutorials from `seed_tutorials.py` show their paragraphs, tables, quizzes, tabs, diagrams, timelines and flashcards; they were written with settings the viewer doesn't read. Their pictures don't exist, so those blocks are left out, as are the live-data and simulation blocks, which need a broker or a simulation address.
+- Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
 - Small grey, green and amber text on the home, Learn, shop and Search pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
 - When the tutorials can't be loaded, the home page says so and offers to try again, instead of "Browse 0 tutorials". The shop does the same for its parts, and Search for its results.
 - On phones, the home page's banner picture shows at full size and the pages no longer scroll sideways.
 - Search has a page heading and labels for its search box and back link, for screen readers.
 - A track card on the home page opens Search with that track's tutorials, and says so when the track has none yet. It used to open Search with nothing chosen. (FLOW-16)
+- The home page's banner leaves out slides whose tutorial isn't published or whose part isn't in the shop, and hides itself when none is left.
 - Old `/learn/<tutorial>` links open the tutorial, and a shop link to one part scrolls to it and marks it.
 - In the banner editor, a picture or video goes to the slide whose button was clicked, even if the carousel moves on while the file window is open. The carousel now waits while a slide is being edited, and the same file can be chosen for more than one slide.
 

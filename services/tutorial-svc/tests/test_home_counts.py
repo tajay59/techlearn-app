@@ -84,26 +84,35 @@ def run(coro):
 
 # --- track counts -----------------------------------------------------------
 
-def test_counts_by_category_is_one_bounded_pass_folding_case():
-    rows = [{"_id": "Electronics", "n": 2}, {"_id": "electronics", "n": 1}, {"_id": "iot", "n": 1},
-            {"_id": "Électronique", "n": 5}]
+def test_counts_by_track_is_one_bounded_pass_by_id_then_name():
+    rows = [
+        {"_id": {"track": "a" * 24, "category": "Electronics"}, "n": 2},
+        {"_id": {"track": "a" * 24, "category": "Old name"}, "n": 1},   # the ID wins over the name
+        {"_id": {"category": "electronics"}, "n": 1},                     # not migrated yet: by name
+        {"_id": {"track": None, "category": "Électronique"}, "n": 5},
+        {"_id": {"track": None, "category": ""}, "n": 9},                 # no track at all
+        {"_id": {"track": None, "category": None}, "n": 9},
+    ]
     tutorials = FakeCollection(aggregate_rows=rows)
-    counts = run(home_counts.published_counts_by_category(FakeDb(tutorials=tutorials)))
+    counts = run(home_counts.published_counts_by_track(FakeDb(tutorials=tutorials)))
+    assert counts.of({"_id": "a" * 24, "name": "Electronics"}) == 4
+    assert counts.of({"id": "a" * 24, "name": "ELECTRONICS"}) == 4      # serialised tracks have "id"
     # Folded with str.lower(), as track names are: MongoDB's $toLower leaves "É" alone.
-    assert counts == {"electronics": 3, "iot": 1, "électronique": 5}
-    assert home_counts.track_count(counts, "Électronique") == 5
+    assert counts.of({"_id": "c" * 24, "name": "Électronique"}) == 5
+    assert counts.of({"_id": "d" * 24, "name": "Old name"}) == 0
     (kind, pipeline, kwargs), = tutorials.calls
     assert kind == "aggregate"
     assert pipeline[0]["$match"]["status"] == "published"
-    assert pipeline[1]["$group"]["_id"] == "$category"
+    assert pipeline[1]["$group"]["_id"] == {"track": "$track_id", "category": "$category"}
     assert kwargs["maxTimeMS"] == home_counts.HEAVY_QUERY_MS
     # No pattern matching: a track name is never used as a regular expression.
     assert "$regex" not in json.dumps(pipeline)
 
 
 @pytest.mark.parametrize("name,expected", [("Electronics", 3), ("ELECTRONICS", 3), ("IoT", 1), ("C++", 0), (".*", 0)])
-def test_track_count_matches_the_name_ignoring_case(name, expected):
-    assert home_counts.track_count({"electronics": 3, "iot": 1}, name) == expected
+def test_a_track_without_tutorials_by_id_matches_the_name_ignoring_case(name, expected):
+    counts = home_counts.TrackCounts({}, {"electronics": 3, "iot": 1})
+    assert counts.of({"_id": "e" * 24, "name": name}) == expected
 
 
 def test_list_tracks_is_cached_and_counts_once():
@@ -113,11 +122,11 @@ def test_list_tracks_is_cached_and_counts_once():
         {"_id": "a" * 24, "name": "Electronics", "slug": "electronics", "color": "#fff", "description": "", "order": 1},
         {"_id": "b" * 24, "name": "IoT", "slug": "iot", "color": "#000", "description": "", "order": 2},
     ])
-    tutorials = FakeCollection(aggregate_rows=[{"_id": "electronics", "n": 3}])
+    tutorials = FakeCollection(aggregate_rows=[{"_id": {"track": "b" * 24, "category": "IoT"}, "n": 2}, {"_id": {"category": "electronics"}, "n": 3}])
     db, cache = FakeDb(tracks=tracks, tutorials=tutorials), FakeCache()
 
     first = run(list_tracks(db=db, cache=cache))
-    assert [(t["name"], t["tutorial_count"]) for t in first] == [("Electronics", 3), ("IoT", 0)]
+    assert [(t["name"], t["tutorial_count"]) for t in first] == [("Electronics", 3), ("IoT", 2)]
     assert len(tutorials.calls) == 1  # one aggregation for every track
 
     second = run(list_tracks(db=db, cache=cache))

@@ -1,38 +1,151 @@
 #!/usr/bin/env python3
-"""Seed 20 tutorials into the techlearn MongoDB database."""
-import os, re
+"""Seed 20 tutorials into a local TechLearn database, for development.
+
+It deletes and re-publishes each tutorial by its slug, so never run it against
+a site with real tutorials. Run it inside the tutorial-svc container, which has
+the database settings and checks each page tree as a save from the builder is
+checked:
+
+    docker exec -i techlearn-tutorial-svc python - < seed_tutorials.py
+
+Run elsewhere, it needs MONGO_URI (and DB_NAME if not "techlearn") in the
+environment; it has no default address or password.
+"""
+import os, re, sys
 from datetime import datetime, timezone
 from bson import ObjectId
 from pymongo import MongoClient
 
-MONGO_URI = os.environ.get("MONGO_URI", "mongodb://admin:48b5d0060617b3b6c65a18bc80ed72f0ad1b64563dd5358da9316c7432870311@localhost:27017")
-DB_NAME   = os.environ.get("DB_NAME",   "techlearn")
+sys.path.insert(0, "/app")  # tutorial-svc's code, when run in its container
+try:
+    from config import settings
+    from models.page_tree import PageTreeIn
+except ImportError:
+    settings = PageTreeIn = None
+
+MONGO_URI = os.environ.get("MONGO_URI") or (settings.mongo_uri if settings else "")
+DB_NAME   = os.environ.get("DB_NAME") or (settings.mongo_db_name if settings else "techlearn")
 
 def slugify(t):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", t.lower())).strip("-")
 
+
+# ── The tutorials below are written in a short form; the viewer's blocks
+# (frontend/src/components/viewer/blocks) read other names. scripts/data/
+# home_tracks_2026_12.py converts the same way for its tutorials.
+
+# Blocks left out: their pictures (/images/...) don't exist, and the live-data
+# and simulation blocks need a broker or a simulation address this file can't
+# give. The text around each one still explains it.
+SKIPPED = {"image", "sim_electronics", "sim_signal", "sim_control",
+           "mqtt_chart", "mqtt_value", "mqtt_gauge", "sensor_feed"}
+
+
+def _new_id():
+    return str(ObjectId())
+
+
+def _markdown(html):
+    """The few tags the text below uses, as the Markdown a paragraph block reads."""
+    for tag, mark in (("code", "`"), ("strong", "**"), ("em", "*")):
+        html = re.sub(rf"<{tag}>(.*?)</{tag}>", lambda m, mark=mark: f"{mark}{m.group(1)}{mark}", html)
+    html = re.sub(r"<li>(.*?)</li>", lambda m: f"\n- {m.group(1)}", html)
+    return re.sub(r"</?(p|ul|ol)>", "", html).strip()
+
+
+def _block(kind, props, y=0, h=4, order=0, children=None):
+    return {"id": _new_id(), "type": kind, "grid": {"x": 0, "y": y, "w": 12, "h": h},
+            "display_order": order, "visible": True, "style": None, "props": props, "children": children or []}
+
+
+def _table(headers, rows):
+    keys = [f"c{i}" for i in range(len(headers))]
+    return {"columns": [{"key": k, "label": label} for k, label in zip(keys, headers)],
+            "rows": [dict(zip(keys, row)) for row in rows], "bordered": True}
+
+
+def _accordion(pairs):
+    items, children = [], []
+    for title, body in pairs:
+        child = _block("paragraph", {"text": body})
+        children.append(child)
+        items.append({"id": _new_id(), "title": title, "blockIds": [child["id"]]})
+    return {"items": items, "multiple": True}, children
+
+
+def viewer_block(kind, props):
+    """(type, props, children) as the viewer reads them."""
+    if kind == "hero":
+        return kind, {"title": props.get("title", ""), "subtitle": props.get("subtitle", ""),
+                      "subtitleVisible": True}, []          # a missing Boolean prop reads as false
+    if kind == "callout" and "title" in props:
+        # The callout shows a short badge, not a title: the title leads the text.
+        return kind, {"variant": props.get("variant", "info"), "body": f"**{props['title']}.** {props['body']}"}, []
+    if kind == "paragraph" and "html" in props:
+        return kind, {"text": _markdown(props["html"])}, []
+    if kind == "table" and "headers" in props:
+        return kind, _table(props["headers"], props["rows"]), []
+    if kind == "comparison_table":
+        # Its rows have no labels, so it reads best as a plain table.
+        return "table", _table(props["columns"], props["rows"]), []
+    if kind == "procedure":   # step text is plain, not Markdown
+        return kind, {"steps": [{"title": st["title"], "body": st["body"].replace("`", "").replace("**", "")}
+                                for st in props["steps"]]}, []
+    if kind == "quiz":        # plain text too
+        return kind, {"questions": [
+            {"question_text": q["q"].replace("`", ""),
+             "options": [{"text": o.replace("`", ""), "correct": i == q["answer"]} for i, o in enumerate(q["options"])]}
+            for q in props["questions"]]}, []
+    if kind == "tabs":
+        tabs, children = [], []
+        for tab in props["tabs"]:
+            content = dict(tab["content"])
+            ckind, cprops, cchildren = viewer_block(content.pop("type"), content)
+            child = _block(ckind, cprops, children=cchildren)
+            children.append(child)
+            tabs.append({"id": _new_id(), "label": tab["label"], "blockIds": [child["id"]]})
+        return kind, {"tabs": tabs}, children
+    if kind == "accordion":
+        props, children = _accordion([(i["title"], i["body"]) for i in props["items"]])
+        return kind, props, children
+    if kind == "carousel":     # its pictures don't exist: the slides' text, folded
+        props, children = _accordion([(sl["title"], sl["body"]) for sl in props["slides"]])
+        return "accordion", props, children
+    if kind == "image_hotspot":  # nor does its picture: the pins' text
+        props, children = _accordion([(h["label"], h["body"]) for h in props["hotspots"]])
+        return "accordion", props, children
+    if kind == "mermaid":
+        return kind, {"source": props["code"], "caption": props.get("caption", "")}, []
+    if kind == "timeline":
+        return kind, {"events": [{"id": _new_id(), "title": e["title"], "body": e["body"]} for e in props["items"]]}, []
+    if kind == "flashcard_deck":
+        return kind, {"cards": [{"id": _new_id(), **c} for c in props["cards"]]}, []
+    if kind == "annotated_code":
+        return kind, {"code": props["code"], "language": props["language"], "annotations": [
+            {"id": _new_id(), "line_start": a["line"], "label": a["note"], "color": "#133250"}
+            for a in props["annotations"]]}, []
+    if kind == "serial_monitor":
+        return kind, {"baudRate": props.get("baud_rate", 115200),
+                      "lines": [{"id": _new_id(), "text": props["placeholder"]}] if props.get("placeholder") else []}, []
+    return kind, props, []
+
+
 def blocks(layout):
-    """Auto-assign y positions, display_order, and reshape to the BlockIn schema."""
-    result = []
-    y = 0
-    for i, b in enumerate(layout):
+    """Stack the blocks down the page, as the builder does, in the viewer's form."""
+    kept = [b for b in layout if b["type"] not in SKIPPED]
+    # A heading whose blocks were all left out would stand over nothing.
+    kept = [b for i, b in enumerate(kept)
+            if b["type"] != "section_heading" or (i + 1 < len(kept) and kept[i + 1]["type"] != "section_heading")]
+    result, y, section = [], 0, 0
+    for b in kept:
         b = dict(b)
+        kind = b.pop("type")
         h = b.pop("h", 4)
-        x = b.pop("x", 0)
-        w = b.pop("w", 12)
-        # Remove seed-only fields not in BlockIn
-        b.pop("_id", None)
-        block_id = str(ObjectId())
-        result.append({
-            "id": block_id,
-            "type": b.pop("type"),
-            "grid": {"x": x, "y": y, "w": w, "h": h},
-            "display_order": i,
-            "visible": True,
-            "style": None,
-            "props": b.get("content", {}),
-            "children": [],
-        })
+        kind, props, children = viewer_block(kind, b.get("content", {}))
+        if kind == "section_heading":  # numbered in order; the viewer shows "01" for each otherwise
+            section += 1
+            props = {**props, "number": f"{section:02d}"}
+        result.append(_block(kind, props, y, h, len(result), children))
         y += h
     return result
 
@@ -900,6 +1013,8 @@ def build_all(now, aid):
     ]
 
 def main():
+    if not MONGO_URI:
+        sys.exit("Set MONGO_URI, or run this inside the tutorial-svc container (see the top of this file).")
     client = MongoClient(MONGO_URI)
     db     = client[DB_NAME]
     now    = datetime.now(timezone.utc)
@@ -914,7 +1029,11 @@ def main():
         db.users.insert_one({"_id": aid, "username": "seed_admin", "role": "admin", "email": "seed@techlearn.local", "created_at": now})
         print(f"Created placeholder admin: {aid}")
 
-    tutorials = build_all(now, aid)
+    tutorials = build_all(now, str(aid))
+    if PageTreeIn:  # the checks a save from the builder goes through, before anything changes
+        for item in tutorials:
+            PageTreeIn.model_validate(item["version"]["page_tree"])
+    tracks = {t["name"].strip().lower(): t["_id"] for t in db.tracks.find({}, {"name": 1})}
     inserted = 0
 
     for item in tutorials:
@@ -932,7 +1051,8 @@ def main():
         # Insert version (page_tree embedded)
         db.versions.insert_one(ver)
 
-        # Insert tutorial
+        # Insert tutorial, linked to its track by ID when one has its name
+        t["track_id"] = tracks.get(t["category"].strip().lower())
         db.tutorials.insert_one(t)
         inserted += 1
         print(f"  Inserted [{inserted:02d}/20]: {t['title']}")
