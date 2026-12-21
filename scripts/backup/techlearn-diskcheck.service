@@ -1,0 +1,11 @@
+# Installed to /etc/systemd/system/ (see scripts/backup/README.md).
+[Unit]
+Description=TechLearn disk check: tells Healthchecks.io while the disks are under 80% full
+
+[Service]
+Type=oneshot
+# HC_DISK_URL; DISK_MAX_PCT may be set in backup.env.
+EnvironmentFile=-/etc/techlearn-backup/backup.env
+EnvironmentFile=-/etc/techlearn-backup/healthchecks.env
+ExecStart=/opt/techlearn/scripts/backup/techlearn-diskcheck.sh
+Nice=10

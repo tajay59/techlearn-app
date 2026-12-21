@@ -78,7 +78,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Database driver | PyMongo's async client (`AsyncMongoClient`); mqtt-svc still uses Motor (DEP-7) | Unpinned |
 | Messaging | redis-py (asyncio), aiokafka, aiomqtt, wsproto | Unpinned |
 | Media | Celery (worker and beat) with FFmpeg (H.264, CRF 23, preset medium); Pillow (images resized to fit 1920 × 1920, served as WebP); python-magic (type checks by content, needs libmagic); boto3 for S3 or R2 | Unpinned |
-| Security | PyJWT (HS256); bcrypt (12 rounds) until Argon2id replaces it (SEC-2); cryptography (Fernet) | Unpinned |
+| Security | PyJWT (HS256); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
 | E-mail | fastapi-mail over SMTP | Unpinned |
 | Logging and errors | structlog; sentry-sdk in asset-svc only, off unless `SENTRY_DSN` is set | Unpinned |
 
@@ -86,9 +86,9 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 
 | Purpose | Technology | Image |
 |---|---|---|
-| Database | MongoDB, one node, database `techlearn`; to be upgraded to 9.0 (DEP-8) | `mongo:7` |
+| Database | MongoDB, one node, database `techlearn`; on its way to 9.0 (DEP-8) | `mongo:8.0` |
 | Cache, pub/sub, locks, rate-limit counters, refresh-token blocklist | Redis | `redis:7-alpine` |
-| Events between services | Kafka with ZooKeeper; topics created automatically | `confluentinc/cp-kafka:7.9.11`, `zookeeper:3.9.6` |
+| Events between services | Kafka in KRaft mode: one node, broker and controller, no ZooKeeper (ADR-0023); topics created automatically; data on the `kafka_data` volume | `confluentinc/cp-kafka:7.9.11` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
 | Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, request bodies up to 2 GB | `nginx:1.27-alpine` |
 | API gateway | Kong, DB-less (`kong/kong.yml`): routes by path and applies Redis-backed rate limits. It does not check tokens | `kong:3.9` |
@@ -132,7 +132,7 @@ The EngSpec's stack (§7.1) also named Highcharts, Paho MQTT.js, Prism.js and Ta
 | ID | Requirement | Target | How it is measured | Status |
 |---|---|---|---|---|
 | AVL-1 | Reading is available | ≥ 99.5% of every month (about 3.6 hours of downtime), counting planned maintenance | The uptime check (OPS-1) | Not measured: nothing monitors the site |
-| AVL-2 | Little data is lost (RPO 24 hours) | Every night the server makes encrypted backups of MongoDB, uploads (`techlearn_assets`) and videos (`techlearn_videos`), and the owner's NAS, which is always on, pulls them over SSH; the server holds no credentials for the NAS. Kept: 7 daily, 4 weekly and 6 monthly. An alert fires when a night's backup hasn't arrived. The server's `.env` and secrets are backed up separately and securely | Backup job reports; restore drills (AVL-3) | Not met: nothing is backed up |
+| AVL-2 | Little data is lost (RPO 24 hours) | Every night the server makes encrypted backups of MongoDB, uploads (`techlearn_assets`) and videos (`techlearn_videos`), and the owner's NAS, which is always on, pulls them over SSH; the server holds no credentials for the NAS. Kept: 7 daily, 4 weekly and 6 monthly. An alert fires when a night's backup hasn't arrived. The server's `.env` and secrets are backed up separately and securely | Backup job reports; restore drills (AVL-3) | Partial: nightly encrypted backups (`scripts/backup`); the read-only pull account, the PC and NAS pull scripts with their retention, and the Healthchecks.io pings are built (#49), and the owner sets them up |
 | AVL-3 | Service comes back quickly (RTO 4 hours) | Back within 4 hours, on the same server or a new one, from the backups and the GHCR images. A full restore is rehearsed every 6 months | A timed restore drill | Not met |
 | AVL-4 | A bad release is undone quickly | Back on the previous version tag within 15 minutes. Schema changes are additive, so the previous release still runs | Deploy records (`/var/log/techlearn-deploy.log`) | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 (deployment.md, RB-1, section 8) |
 | AVL-5 | One failing part doesn't stop reading | Published tutorials still load while Kafka, mqtt-svc, notif-svc, search-svc or the Celery worker is down | A fault test added to the stack smoke test | Not measured |
@@ -160,8 +160,8 @@ Memory limits on the shared server (`docker-compose.shared-host.yml`). They add 
 | kong | 256 MB | notif-svc | 128 MB |
 | auth-svc, user-svc, tutorial-svc | 160 MB each | mongodb (cache 0.25 GB) | 512 MB |
 | asset-svc | 320 MB | redis (max 64 MB, LRU) | 96 MB |
-| asset-celery-worker (FFmpeg) | 512 MB | zookeeper | 256 MB |
-| asset-celery-beat | 128 MB | kafka | 512 MB |
+| asset-celery-worker (FFmpeg) | 512 MB | kafka | 512 MB |
+| asset-celery-beat | 128 MB | | |
 | mosquitto | 32 MB | | |
 
 ## 6. Compatibility and accessibility
@@ -179,7 +179,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | ID | Requirement | Status | PRD |
 |---|---|---|---|
 | SEC-1 | Access tokens are HS256 JWTs valid for 60 minutes. Refresh tokens are valid for 7 days, travel only in an httponly, `SameSite=strict`, secure cookie, and are rotated on use; the old one is blocklisted in Redis. For 30 seconds a replaced token is answered with its replacement (two tabs, a retry); signing out blocks both | Met | ACC-3 |
-| SEC-2 | Passwords are hashed with Argon2id: 64 MiB of memory, 3 passes and 4 lanes (RFC 9106's second recommended profile), wherever a password is set: sign-up, password reset, and accounts an admin creates in user-svc. An existing bcrypt hash is checked once and replaced with an Argon2id hash at the user's next successful login. The dummy hash that evens out login timing for unknown e-mail addresses is Argon2id too. Ten failed logins lock the account; the count expires after 15 minutes. Sign-up and password-reset codes expire after 15 minutes | Partial: passwords use bcrypt (12 rounds) today; the lockout and code expiry are met | ACC-1, ACC-4, ACC-5 |
+| SEC-2 | Passwords are hashed with Argon2id: 64 MiB of memory, 3 passes and 4 lanes (RFC 9106's second recommended profile), wherever a password is set: sign-up, password reset, and accounts an admin creates in user-svc. An existing bcrypt hash is checked once and replaced with an Argon2id hash at the user's next successful login. The dummy hash that evens out login timing for unknown e-mail addresses is Argon2id too. Ten failed logins lock the account; the count expires after 15 minutes. Sign-up and password-reset codes expire after 15 minutes | Met: Argon2id in auth-svc, user-svc and `scripts/seed-admin.py` (`utils/passwords.py`); a bcrypt hash is replaced at its owner's next sign-in, and accounts whose owners don't sign in keep theirs. `PASSWORD_HASH=bcrypt` keeps writing bcrypt, for a deploy that must be able to go back. The lockout and code expiry are met | ACC-1, ACC-4, ACC-5 |
 | SEC-3 | Kong limits requests from each client per minute: login 10, start of sign-up 5, forgotten password 5, code check 10, password reset 10, tutorial reads 60, page-tree saves 30, shop reads 120, shop changes 30 | Met | ACC-5 |
 | SEC-4 | Uploads are checked by their content, not their name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM and PDF only. Videos are at most the size the admin sets; nginx refuses bodies over 2 GB | Partial: uploads are checked against a server setting (500 MB), not the admin setting | MED-3 |
 | SEC-5 | Broker passwords are encrypted with Fernet (`FERNET_KEY`) and never returned by the API | Met | LIVE-1 |
@@ -187,7 +187,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | SEC-7 | Embedded content is isolated: simulation and HTML-embed frames never get both `allow-scripts` and `allow-same-origin`, and authors can't switch the sandbox off | Not met | PLT-2 |
 | SEC-8 | Secrets live only in the server's `.env`, never in git; gitleaks scans every pull request | Partial: `seed_tutorials.py` has had no default database address since 0.4.0, but the old default password stays in the git history until it is changed | |
 | SEC-9 | Admins sign in with their password and a 6-digit code from an authenticator app (TOTP, RFC 6238, 30-second codes; a code can't be used twice). An admin without a second factor enrols at their next sign-in by scanning a QR code, and receives 10 one-time recovery codes, stored hashed. No token with the admin role is issued until the second step succeeds. TOTP secrets are encrypted at rest with Fernet. Wrong codes count toward the lockout in SEC-2. If an admin loses both the app and the recovery codes, another admin resets the second factor; an admin can't reset their own, every reset is in the audit log, and the admin enrols again at the next sign-in. So keep at least two admin accounts | Planned | ACC-10 |
-| SEC-10 | Password hashing stays inside the memory limits. At most 2 Argon2id hashes run at once in each auth-svc and user-svc process; further logins wait their turn rather than fail. On the shared server, the memory limits of auth-svc and user-svc go from 160 MB to 320 MB | Planned | |
+| SEC-10 | Password hashing stays inside the memory limits. At most 2 Argon2id hashes run at once in each auth-svc and user-svc process; further logins wait their turn rather than fail. On the shared server, the memory limits of auth-svc and user-svc go from 160 MB to 320 MB | Partial: both are built (a semaphore of 2 in `utils/passwords.py`, 320 MB in `docker-compose.shared-host.yml`); the load test of sign-in hasn't run | |
 
 ## 8. Environments
 
@@ -209,7 +209,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | Integration | Used for | Requirement | Status |
 |---|---|---|---|
 | SMTP server | Account e-mails, sent by notif-svc (PRD NTF-7); every send is logged in `email_logs` | Encrypted connection; credentials only in `.env` | Live |
-| External MQTT brokers | Live-data blocks; mqtt-svc subscribes to `#` on every active broker | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1) | Live |
+| External MQTT brokers | Live-data blocks; mqtt-svc subscribes to `#` on every active broker | Passwords per SEC-5; the connection is tested before it is saved (PRD LIVE-1); only brokers at public internet addresses are accepted and connected to, from #50 (development can allow private ones with `MQTT_ALLOW_PRIVATE_BROKERS`) | Live |
 | Cloudflare R2 (S3-compatible) | Uploads and videos, when `STORAGE_BACKEND=s3`; `scripts/verify_r2.py` checks the setup | Adopted when CAP-3's limit is reached, with a CDN in front | Supported, off |
 | YouTube and Vimeo | Video embeds (PRD MED-4) | | Live |
 | Simulation sites | Simulation blocks embed pages from other sites | SEC-7 | Live, not isolated |
@@ -226,7 +226,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | OPS-1 | An external service checks the home page, a published tutorial and `GET /api/v1/health` every minute, and alerts the owner after two failed checks in a row. Its record is the measure for AVL-1 | Planned |
 | OPS-2 | Errors from the browser and from every service go to one Sentry-compatible error tracker, with personal data removed before sending (PRD PLT-4) | Planned: only the frontend and asset-svc have the hook, both off |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
-| OPS-4 | An alert when the server's disk is 80% full | Planned |
+| OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
 | OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
 
 ## 11. Build and dependencies
@@ -238,9 +238,9 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-3 | Frontend packages are locked in `package-lock.json` and installed with `npm ci`. `legacy-peer-deps` stays until `@vee-validate/zod` accepts Zod 4 | Met |
 | DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
 | DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service, vue-tsc in strict mode, the Vite build and gitleaks | Met |
-| DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Planned |
+| DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
-| DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Planned |
+| DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: the 8.0 step is built (`mongo:8.0`; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is still on 7.0, and 9.0 is the next step |
 
 Risk for DEP-8: nothing is backed up today (AVL-2), so the first step of the upgrade needs a backup made by hand.
 

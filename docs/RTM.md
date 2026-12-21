@@ -293,7 +293,7 @@ PRD [section 6.10](PRD.md#610-live-data-mqtt).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| LIVE-1 | Connect external brokers; passwords encrypted | Must | Live | TAD 10.4; ADR-0012; TRD SEC-5 | `/admin/mqtt`; `POST /mqtt/brokers`, `PUT /mqtt/brokers/{broker_id}`, `DELETE …`, `POST …/test` | Initial build; P1-12 (address check); API-18 not yet placed | [TC-LIVE-01](testing/cases/live-data.md#tc-live-01-add-a-broker-and-test-the-connection), [TC-LIVE-02](testing/cases/live-data.md#tc-live-02-a-wrong-password-or-address), [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again), [TC-LIVE-04](testing/cases/live-data.md#tc-live-04-change-a-brokers-settings) | Failing: TC-LIVE-04 (API-18) |
+| LIVE-1 | Connect external brokers; passwords encrypted | Must | Live | TAD 10.4; ADR-0012; TRD SEC-5 | `/admin/mqtt`; `POST /mqtt/brokers`, `PUT /mqtt/brokers/{broker_id}`, `DELETE …`, `POST …/test` | Initial build; P1-12 (address check, #50); API-18 not yet placed | [TC-LIVE-01](testing/cases/live-data.md#tc-live-01-add-a-broker-and-test-the-connection), [TC-LIVE-02](testing/cases/live-data.md#tc-live-02-a-wrong-password-or-address), [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again), [TC-LIVE-04](testing/cases/live-data.md#tc-live-04-change-a-brokers-settings) | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | Place live-data blocks and pick broker and topic | Must | Live | TAD 10.4; Design Brief 8; APD F-8 | `mqtt_chart`, `mqtt_value`, `mqtt_gauge`, `sensor_feed`; `GET /mqtt/brokers` | P2-8 (FLOW-6); P1-13 (charts) | [TC-BLK-08](testing/cases/blocks.md#tc-blk-08-live-data-blocks), [TC-LIVE-05](testing/cases/live-data.md#tc-live-05-place-a-chart-value-gauge-and-sensor-feed), [TC-LIVE-06](testing/cases/live-data.md#tc-live-06-a-block-with-a-wrong-topic) | Failing: TC-LIVE-05 (FLOW-6) |
 | LIVE-3 | The latest value at once, then live within 2 seconds | Must | Live | TAD 10.4; ADR-0011, ADR-0012; TRD PERF-7 | `/ws/mqtt`; the cached latest values; `GET /mqtt/latest` | Initial build | [TC-LIVE-07](testing/cases/live-data.md#tc-live-07-the-latest-value-at-once-then-updates-within-2-seconds), [TC-LIVE-08](testing/cases/live-data.md#tc-live-08-live-data-after-the-connection-drops) | Not yet verified |
 | LIVE-4 | Live data for readers without an account | Should | Live | Security 7.5, SD-2 | `/ws/mqtt` without sign-in, for any topic | P1-11 (only topics in published tutorials) | [TC-LIVE-09](testing/cases/live-data.md#tc-live-09-signed-out-readers-see-live-data), [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account) | Not yet verified |
@@ -369,7 +369,7 @@ TRD [section 4](TRD.md#4-availability-and-recovery).
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | AVL-1 | Reading is available 99.5% of each month | Not measured | Infrastructure 12 | — | P1-16 | The uptime check (OPS-1) | — | No case |
-| AVL-2 | At most 24 hours of data lost | Not met | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted, kept on the server | PR #16; Roadmap 5 (the PC pulls them); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
+| AVL-2 | At most 24 hours of data lost | Partial | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted; `pull-backups.ps1` (PC) and `pull-backups.sh` (NAS) copy them off over a read-only SFTP account (`sshd-techlearn-pull.conf`) | PR #16; #49 (the pulls); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
 | AVL-3 | Back within 4 hours | Not met | Infrastructure 8, 9 | — | P1-18 | A timed restore drill | — | No case |
 | AVL-4 | A bad release undone in 15 minutes | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 | ADR-0018, ADR-0019; deployment.md | `TECHLEARN_TAG` and pull + up | None yet (a timed rollback) | Deploy records | — | No case |
 | AVL-5 | One failing part doesn't stop reading | Not measured | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | — | No case |
@@ -402,7 +402,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | SEC-1 | Access and refresh tokens | Met | TAD 9.2; ADR-0005; Security SD-1, SD-9 | auth-svc; `utils/auth.py` in every service | Initial build; P1-6 (15-minute tokens); P1-7 | Code review; API tests (P1-21) | — | No case |
-| SEC-2 | Argon2id password hashing | Partial | Security 7.1 | bcrypt, 12 rounds | P1-9 | Code review | — | No case |
+| SEC-2 | Argon2id password hashing | Met | Security 7.1 | `utils/passwords.py` in auth-svc and user-svc; `scripts/seed-admin.py` | P1-9 | Code review | — | No case |
 | SEC-3 | Rate limits in Kong | Met | TAD 5.2 | `kong/kong.yml` | Initial build | `kong/kong.yml`; the stack smoke test | — | No case |
 | SEC-4 | Uploads checked by their content | Partial | Security 7.4 | asset-svc (content sniffing; 500 MB server setting) | P2-20 | API tests | — | No case |
 | SEC-5 | Broker passwords encrypted, never returned | Met | ADR-0012; Security 7.5 | mqtt-svc (`FERNET_KEY`) | Initial build | Code review | [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again) | Not yet verified |
@@ -410,7 +410,7 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | SEC-7 | Embedded content isolated | Not met | ADR-0010; Security 7.3 | `sandbox` on the embed and simulation frames | P1-11 | Playwright checks of the frame attributes (J-4) | — | No case |
 | SEC-8 | Secrets only in `.env`; gitleaks | Partial | Security 7.8 | gitleaks in CI | P1-12 (TH-51) | gitleaks on every pull request | — | No case |
 | SEC-9 | Admins confirm sign-in with TOTP | Planned | Security SD-10 | — | P1-8 | API tests | — | No case |
-| SEC-10 | Password hashing within the memory limits | Planned | Security 7.1 | — | P1-9 | A load test of sign-in | — | No case |
+| SEC-10 | Password hashing within the memory limits | Partial | Security 7.1 | `utils/passwords.py` (2 at once); `docker-compose.shared-host.yml` (320 MB) | P1-9 | A load test of sign-in | — | No case |
 
 ### 6.6 Environments
 
@@ -430,7 +430,7 @@ TRD [section 10](TRD.md#10-operations).
 | OPS-1 | An external check every minute | Planned | Infrastructure 12 | — | P1-16 | Uptime Kuma's history | — | No case |
 | OPS-2 | One error tracker for the browser and every service | Planned | TAD 12.2 | A Sentry hook in the frontend and asset-svc, both off | P1-19 | Test errors seen in the tracker | — | No case |
 | OPS-3 | Logs rotate | Met | Infrastructure 5 | `docker-compose.prod.yml` | PR #1 | The compose file | — | No case |
-| OPS-4 | An alert when the disk is 80% full | Planned | Infrastructure 12 | — | Roadmap 5 (Healthchecks.io) | The alert, tested once | — | No case |
+| OPS-4 | An alert when the disk is 80% full | Partial | Infrastructure 12 | `scripts/backup/techlearn-diskcheck.sh` and its timer | #49 | The alert, tested once | — | No case |
 | OPS-5 | Build once, promote by tag, deploy by hand | Met | ADR-0018, ADR-0019 | `release.yml`; deployment.md | PR #1 | Release runs | — | No case |
 
 ### 6.8 Build and dependencies
@@ -444,9 +444,9 @@ TRD [section 11](TRD.md#11-build-and-dependencies).
 | DEP-3 | Frontend packages locked | Met | — | `frontend/package-lock.json`; `npm ci` | Initial build | CI | — | No case |
 | DEP-4 | PrimeVue removed | Planned | ADR-0025 | PrimeVue still used in 8 files | P2-3 | No `primevue` in `package.json` | — | No case |
 | DEP-5 | The pull-request checks | Met | [Contribution Guide](CONTRIBUTING.md) | `.github/workflows/ci.yml` | PR #1; P1-24 (more checks) | CI | — | No case |
-| DEP-6 | Kafka without ZooKeeper | Planned | ADR-0023 | — | P1-14 | The compose files | — | No case |
+| DEP-6 | Kafka without ZooKeeper | Met | ADR-0023 | `docker-compose.yml` (`kafka`, KRaft); `scripts/deploy/deploy.sh` (going back) | P1-14 | The compose files | — | No case |
 | DEP-7 | PyMongo's async API everywhere | Partial | ADR-0024 | Every service but mqtt-svc, which uses Motor | P2-20 | Code review | — | No case |
-| DEP-8 | MongoDB 9.0 | Planned | ADR-0024 | `mongo:7` | P1-15 | The compose files | — | No case |
+| DEP-8 | MongoDB 9.0 | Partial | ADR-0024 | `mongo:8.0`; the step check in `scripts/deploy/deploy.sh` | P1-15; #47 (8.0) | The compose files; the upgrade tried on a copy of a database (#47) | — | No case |
 
 ### 6.9 Testing
 

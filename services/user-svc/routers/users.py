@@ -7,12 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo import ReturnDocument
 from bson import ObjectId
 from datetime import datetime, timezone
-import bcrypt
 from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import UserCreate, UserInvite, UserUpdate, UserResponse, EditorPrefs
 from utils.auth import get_current_user
+from utils.passwords import hash_password
 
 log = structlog.get_logger()
 
@@ -51,7 +51,7 @@ async def create_user(
     if existing:
         raise HTTPException( status_code=status.HTTP_409_CONFLICT, detail="Email or username already taken", )
 
-    hashed = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt(rounds=12)).decode()
+    hashed = await hash_password(body.password)
     doc = {
         "username":        body.username,
         "email":           body.email,

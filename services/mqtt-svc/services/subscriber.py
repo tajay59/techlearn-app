@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 import aiomqtt
 from db.mongodb import get_db
 from db.redis import get_redis
+from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt
 
@@ -129,6 +130,17 @@ async def _subscribe(broker_id: str, broker: dict):
     reconnect_delay = broker.get("reconnect_delay_ms", 3000) / 1000
 
     while _running:
+        # Before every connection: what the name resolves to can change (SC-11).
+        try:
+            await check_broker_host(target["hostname"], target["port"])
+        except BrokerAddressError as exc:
+            log.warning("MQTT broker %s refused: %s", broker_id, exc)
+            try:
+                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "refused_address", ex=300)
+            except Exception:
+                pass
+            await asyncio.sleep(max(reconnect_delay, 60))
+            continue
         try:
             async with aiomqtt.Client(
                 **target,
