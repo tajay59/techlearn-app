@@ -521,14 +521,21 @@ version = "0.1.0"
 source = { editable = "../../libs/techlearn-common" }
 dependencies = [
     { name = "fastapi" },
+]
+
+[package.optional-dependencies]
+auth = [
     { name = "pyjwt" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "aiokafka", marker = "extra == 'kafka'" },
     { name = "fastapi" },
-    { name = "pyjwt" },
+    { name = "pyjwt", marker = "extra == 'auth'" },
+    { name = "pymongo", marker = "extra == 'mongo'" },
 ]
+provides-extras = ["auth", "kafka", "mongo"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]
@@ -546,7 +553,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "redis" },
     { name = "sentry-sdk" },
-    { name = "techlearn-common" },
+    { name = "techlearn-common", extra = ["auth"] },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -565,7 +572,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "redis" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=3.1.0" },
-    { name = "techlearn-common", editable = "../../libs/techlearn-common" },
+    { name = "techlearn-common", extras = ["auth"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 

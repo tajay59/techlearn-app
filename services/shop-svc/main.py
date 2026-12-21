@@ -68,7 +68,7 @@ app.include_router(products_router.router, prefix="/api/v1/shop", tags=["shop"])
 async def health():
     checks: dict[str, str] = {}
     try:
-        await mongodb.client.admin.command("ping")
+        await mongodb.ping()
         checks["mongodb"] = "ok"
     except Exception:
         checks["mongodb"] = "error"

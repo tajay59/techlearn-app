@@ -1,0 +1,46 @@
+"""The MongoDB connection every service opens at start-up (ADR-0024, ADR-0028).
+
+One `AsyncMongoClient` per service process, with the same timeouts and pool
+sizes everywhere. A service's `db/mongodb.py` makes one `MongoConnection` from
+its settings and exposes `connect`, `disconnect`, `get_db` and `ping`.
+"""
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
+
+# A request waits at most 5 s for a server or a pooled connection, so a
+# database that is down fails health checks and requests quickly instead of
+# holding them for PyMongo's 30 s default.
+CLIENT_OPTIONS = {
+    "serverSelectionTimeoutMS": 5000,
+    "connectTimeoutMS": 5000,
+    "socketTimeoutMS": 10000,
+    "maxPoolSize": 50,
+    "minPoolSize": 5,
+    "waitQueueTimeoutMS": 5000,
+}
+
+
+class MongoConnection:
+    """The service's client and database; `connect()` first, at start-up."""
+
+    def __init__(self, uri: str, db_name: str):
+        self._uri = uri
+        self._db_name = db_name
+        self.client: AsyncMongoClient | None = None
+
+    async def connect(self) -> None:
+        # The client connects in the background; this doesn't wait for a server.
+        self.client = AsyncMongoClient(self._uri, **CLIENT_OPTIONS)
+
+    async def disconnect(self) -> None:
+        if self.client:
+            await self.client.close()
+
+    def get_db(self) -> AsyncDatabase:
+        assert self.client is not None, "MongoDB client not initialised — call connect() first"
+        return self.client[self._db_name]
+
+    async def ping(self) -> None:
+        """Raise unless a server answers (for the health endpoint)."""
+        assert self.client is not None, "MongoDB client not initialised — call connect() first"
+        await self.client.admin.command("ping")

@@ -12,7 +12,7 @@ dependencies = [
     "aiomqtt",
     "pydantic",
     "pydantic-settings",
-    "techlearn-common",
+    "techlearn-common[auth]",
     "cryptography",
     "sentry-sdk[fastapi]>=3.1.0",
 ]

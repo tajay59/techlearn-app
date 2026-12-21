@@ -1,17 +1,23 @@
 """The access-token check every service uses (TAD RISK-8, RISK-19).
 
 These tests pinned the behaviour of the copied `utils/auth.py` files before the
-shared package replaced them, and passed against both. With TL_AUTH_IMPL=service,
+shared package replaced them, and passed against both. With TL_IMPL=service,
 run from a service's folder, they test that service's `utils/auth.py`, which
-configures the package with the service's key (CI does this for every service
-that has one, in a run of its own so the key is set before `config` loads).
+configures the package with the service's key; a service without one skips
+them (CI runs them from every service's folder, in a run of its own so the key
+is set before `config` loads).
 """
 import os
 import time
+from pathlib import Path
 
-import jwt
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
+
+if os.environ.get("TL_IMPL") == "service":
+    jwt = pytest.importorskip("jwt")  # a service without the auth extra skips these
+else:
+    import jwt  # in the package: uv sync --all-extras
 
 KEY = "auth-tests-secret-not-for-production-0123456789"
 OTHER_KEY = "another-secret-not-for-production-0123456789ab"
@@ -20,7 +26,9 @@ OTHER_KEY = "another-secret-not-for-production-0123456789ab"
 @pytest.fixture(scope="module")
 def impl():
     """(decode_access_token, get_current_user) of the implementation under test."""
-    if os.environ.get("TL_AUTH_IMPL") == "service":
+    if os.environ.get("TL_IMPL") == "service":
+        if not Path("utils/auth.py").is_file():
+            pytest.skip("this service doesn't check tokens")
         os.environ["SECRET_KEY"] = KEY
         from utils import auth  # the service's own module, from its folder
 
@@ -115,7 +123,7 @@ def test_dependency_reads_only_the_authorization_header(current_user):
 
 # ── Only in the shared package ────────────────────────────────────────────────
 
-shared_only = pytest.mark.skipif(os.environ.get("TL_AUTH_IMPL") == "service",
+shared_only = pytest.mark.skipif(os.environ.get("TL_IMPL") == "service",
                                  reason="tests the package itself")
 
 
