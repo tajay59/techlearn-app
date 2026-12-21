@@ -112,7 +112,7 @@
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.2",
     "postcss": "^8.4.39",
-    "sass": "^1.109.0",
+    "sass": "^2.1.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^5.4.5",
     "vite": "^8.4.4",
