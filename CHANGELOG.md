@@ -9,6 +9,21 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Optional, and only on the server, not part of the deploy: copies of the backups off the server, and alerts. Follow "Off-site copies" and "Healthchecks.io and the disk check" in `scripts/backup/README.md`:
+  1. Create the read-only `techlearn-pull` account.
+  2. Set up the pull on your PC.
+  3. Create the Healthchecks.io checks and put their ping URLs in `/etc/techlearn-backup/healthchecks.env`.
+  4. Install the disk check's timer.
+
+  Until then, nothing changes: the backup runs as before, and makes its runs readable to the `techlearn-pull` group only once that group exists. If `techlearn-backup.service` is installed, copy it again (`cp /opt/techlearn/scripts/backup/techlearn-backup.service /etc/systemd/system/ && systemctl daemon-reload`) so it reads `healthchecks.env`.
+
+### Added
+
+- Off-site copies of the nightly backups (TRD AVL-2). A read-only SFTP account, `techlearn-pull`, can only copy the encrypted runs. `pull-backups.ps1` (a Windows PC, the newest 7) and `pull-backups.sh` (a NAS or any Linux machine: the newest of each of the last 7 days, 4 weeks and 6 months) copy the runs they will keep and check each file against the run's checksums. They remove old copies only when every copy checked out, and fail when the newest copy is too old.
+- Alerts through Healthchecks.io (TRD OPS-4). The backup reports its start and its result, with the reason when it fails. The pulls report theirs. A new hourly disk check reports a failure as soon as a disk is 80% full.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

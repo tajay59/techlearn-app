@@ -369,7 +369,7 @@ TRD [section 4](TRD.md#4-availability-and-recovery).
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | AVL-1 | Reading is available 99.5% of each month | Not measured | Infrastructure 12 | — | P1-16 | The uptime check (OPS-1) | — | No case |
-| AVL-2 | At most 24 hours of data lost | Not met | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted, kept on the server | PR #16; Roadmap 5 (the PC pulls them); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
+| AVL-2 | At most 24 hours of data lost | Partial | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted; `pull-backups.ps1` (PC) and `pull-backups.sh` (NAS) copy them off over a read-only SFTP account (`sshd-techlearn-pull.conf`) | PR #16; #49 (the pulls); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
 | AVL-3 | Back within 4 hours | Not met | Infrastructure 8, 9 | — | P1-18 | A timed restore drill | — | No case |
 | AVL-4 | A bad release undone in 15 minutes | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 | ADR-0018, ADR-0019; deployment.md | `TECHLEARN_TAG` and pull + up | None yet (a timed rollback) | Deploy records | — | No case |
 | AVL-5 | One failing part doesn't stop reading | Not measured | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | — | No case |
@@ -430,7 +430,7 @@ TRD [section 10](TRD.md#10-operations).
 | OPS-1 | An external check every minute | Planned | Infrastructure 12 | — | P1-16 | Uptime Kuma's history | — | No case |
 | OPS-2 | One error tracker for the browser and every service | Planned | TAD 12.2 | A Sentry hook in the frontend and asset-svc, both off | P1-19 | Test errors seen in the tracker | — | No case |
 | OPS-3 | Logs rotate | Met | Infrastructure 5 | `docker-compose.prod.yml` | PR #1 | The compose file | — | No case |
-| OPS-4 | An alert when the disk is 80% full | Planned | Infrastructure 12 | — | Roadmap 5 (Healthchecks.io) | The alert, tested once | — | No case |
+| OPS-4 | An alert when the disk is 80% full | Partial | Infrastructure 12 | `scripts/backup/techlearn-diskcheck.sh` and its timer | #49 | The alert, tested once | — | No case |
 | OPS-5 | Build once, promote by tag, deploy by hand | Met | ADR-0018, ADR-0019 | `release.yml`; deployment.md | PR #1 | Release runs | — | No case |
 
 ### 6.8 Build and dependencies
