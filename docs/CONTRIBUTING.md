@@ -71,13 +71,14 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 |---|---|---|
 | `frontend/` | The Vue 3 web app | `src/pages/` (one file per route), `src/components/{builder,viewer,admin,shared}/`, `src/stores/` (Pinia), `src/composables/`, `src/types/`, `src/utils/`, `src/schemas/`, `src/styles/`. `npm` with `package-lock.json` |
 | `services/<name>-svc/` | One FastAPI service each (nine) | `main.py`, `config.py`, `db/`, `kafka/`, `routers/`, `models/`, `utils/`, `pyproject.toml` with `uv.lock`, `Dockerfile`. Each folder is its own Docker build context. Tests go in `tests/` (Test Strategy 4.1) |
+| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check today. Services use it as a path dependency; each image gets the folder as the build context `common`. Its tests run in CI, and every service runs the token tests through its own `utils/auth.py` |
 | `kong/kong.yml` | The API gateway: routes, methods, rate limits | DB-less; every API path prefix needs a route here (section 5.3) |
 | `nginx/` | The front door: the SPA, `/api`, `/media`, the WebSockets | |
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
 | `mosquitto/` | The development MQTT broker | |
 | `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.shared-host.yml` | The development stack, the production images, the shared server's limits | Selected by `COMPOSE_FILE` on the server (Infrastructure Plan section 6) |
 | `scripts/` | `seed-admin.py`, `create-indexes.js`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
-| `tests/` | Tests shared by every service (`service_smoke/` today) | Later `service_auth/`, `service_common/`, `contracts/` and the end-to-end suite (Test Strategy section 4) |
+| `tests/` | Tests shared by every service (`service_smoke/` today) | Later `service_common/`, `contracts/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
 | `.github/` | Workflows (`ci.yml`, `release.yml`) and Dependabot | |
@@ -137,7 +138,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/), as 
 - **Breaking changes** to the API or an event add `!` after the type or scope and a `BREAKING CHANGE:` footer. Under the public-API policy, a breaking change needs `/api/v2` or a deprecation first ([API README](api/README.md) section 10).
 - Commits written with Claude Code carry its `Co-Authored-By:` trailer. GitHub keeps co-author trailers in the squash commit.
 
-A CI step checks the pull request's title against this pattern **(planned, CC-11)**.
+CI checks the pull request's title against this pattern (the *PR title* job, CC-11), and again when the title is edited. Dependabot's titles are exempt.
 
 ### 4.4 Pull requests
 
@@ -160,11 +161,11 @@ A CI step checks the pull request's title against this pattern **(planned, CC-11
 | Frontend lint and format | ESLint, `prettier --check` | Planned (CD-1) |
 | Secret scan | gitleaks over the pull request's commits | In CI |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
-| Pull request title | The commit convention (section 4.3) | Planned (CC-11) |
-| Changelog entry | A pull request that changes code, configuration or workflows but not `CHANGELOG.md` fails, unless it carries the `no-changelog` label or comes from Dependabot | Planned (changelog CL-6; P1-24) |
+| Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
+| Changelog entry | A pull request that changes code, configuration or workflows but not `CHANGELOG.md` fails, unless it carries the `no-changelog` label or comes from Dependabot. Documentation alone (Markdown files, or anything under `docs/`) needs no entry | In CI, `pr-checks.yml` (changelog CL-6) |
 | API files up to date | `CHECK=1 scripts/api/build-all.sh` | Planned ([API README](api/README.md) A-1; [API reference](api/REFERENCE.md#5-keeping-it-current) section 5) |
 | Coverage, end-to-end, accessibility | 90% branch coverage on critical modules; Playwright in Chromium with axe | Planned (Test Strategy TD-2, TD-3, TD-7) |
-| Dependency scan | osv-scanner; Trivy on release images | Planned (Security SC-9) |
+| Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
 | pre-commit | The same hooks as on the developer's PC (CD-7) | Planned |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
@@ -222,7 +223,7 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - Every route is under `/api/v1/<prefix>` and is registered with `include_router` in `main.py`. **A new prefix also needs a route in `kong/kong.yml`, with all its HTTP methods in that route's `methods` list**; otherwise Kong answers 404 while the service itself works.
 - **Typed request and response models.** Request bodies are Pydantic v2 models, with limits on the fields (lengths, ranges, patterns) instead of checks in the handler. Every new or changed route declares its response with `response_model` or a return type, so that its OpenAPI entry is generated from the code ([API README](api/README.md) A-1). When it does, its response entry in `docs/api/supplements/` is deleted (API-5).
-- **Roles.** Each route gets the caller from `get_current_user` (`(user_id, role)`) and checks the role itself, as the routers do today; the shared package will offer a helper (roadmap P1-4). The frontend's route guards are only for convenience: the service always checks.
+- **Roles.** Each route gets the caller from `get_current_user` (`(user_id, role)`) and checks the role itself. An admin-only route calls `require_admin(role)`, which `utils/auth.py` takes from the shared package. The frontend's route guards are only for convenience: the service always checks.
 - **Errors.** Use the status codes of [API README](api/README.md) section 5.1. Until contract 1.0.0, errors are `HTTPException` with a readable `detail`. From 1.0.0 they are problem details (`application/problem+json`) with a stable `type`, made by the shared helper (A-2, A-5; roadmap P1-23). A response never contains an exception's text or a stack trace.
 - **Identifiers, times and lists.** IDs are ObjectIds, sent as 24 hex digits; a malformed ID is a `404`. Times are timezone-aware UTC (`datetime.now(timezone.utc)`) and are sent as RFC 3339 with the offset. New lists use `page` and `per_page` and answer `{data, meta}` (A-6). Every list has a maximum page size.
 - **Changes to the contract** follow the change policy ([API README](api/README.md) section 10): additions are fine; removals and renames need a deprecation, or `/api/v2`, once 1.0.0 is out. Every change goes in [docs/api/CHANGELOG.md](api/CHANGELOG.md).
@@ -259,7 +260,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 ### 5.8 Code copied into every service
 
-`utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` are copied into each service until the shared package exists (roadmap P1-4). **A fix to one copy goes into every copy in the same pull request.** The shared tests in `tests/service_auth/` and `tests/service_common/` run from every service's folder, so a missed copy fails (Test Strategy 4.1).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check is there: a service's `utils/auth.py` only configures it with the service's key, and every service runs the package's token tests through that file in CI. A change to the package reaches every service, so run every service's tests; a new dependency goes into every service's lock (`uv lock` in each folder).
+
+`db/mongodb.py` and `kafka/producer.py` are still copied into each service. **A fix to one copy goes into every copy in the same pull request.**
 
 ### 5.9 Logging
 
@@ -475,15 +478,15 @@ Each service lists its direct dependencies in `pyproject.toml`, and `uv.lock` pi
 Roadmap item **P1-24** sets up what this guide decides. In this order, each step in its own pull request:
 
 1. **GitHub settings** (the owner): allow squash merging only, with the pull request's title as the default commit title, and delete branches after merging (CD-3). Delete the remote branches that are already merged (CON-5).
-2. **`.editorconfig`**: UTF-8, LF, a final newline, trimmed trailing spaces; 4 spaces for Python, 2 for everything else (CC-14). Add `.env.*` with `!.env.example`, and `docker-compose.override.yml`, to `.gitignore` (CON-9).
-3. **The pull-request template**: section 14, as `.github/pull_request_template.md`.
+2. **`.editorconfig`** (done): UTF-8, LF, a final newline, trimmed trailing spaces; 4 spaces for Python, TOML, nginx configuration and Dockerfiles, 2 for everything else (CC-14). Add `.env.*` with `!.env.example`, and `docker-compose.override.yml`, to `.gitignore` (CON-9).
+3. **The pull-request template** (done): section 14, as `.github/pull_request_template.md`.
 4. **pre-commit** (CD-7): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
 5. **ruff format** (CD-1): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
 7. **ESLint** (CD-1): `frontend/eslint.config.js`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
 9. **pyright** (CD-6): the configuration, the baseline of today's errors, a CI step in each service's job, and strict mode for the critical modules as their tests land (CC-15).
-10. **CI extras**: the title check (CC-11) and the `main-red` report (CC-10).
+10. **CI extras**: the title check (CC-11, done, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md**: its "Checks" section lists the new commands.
 
 The reformatting pull requests are the only ones allowed to change thousands of lines; merge them when no other branch is open, to avoid conflicts.
@@ -545,10 +548,10 @@ The template, to be saved as `.github/pull_request_template.md`:
 | CON-3 | Low | Open | `ruff.toml` sets `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
 | CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
 | CON-5 | Low | Open | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
-| CON-6 | Low | Open | No pull-request template, `.editorconfig` or pre-commit configuration | The checklist depends on memory | P1-24, steps 2 to 4 |
+| CON-6 | Low | Partly fixed | No pull-request template, `.editorconfig` or pre-commit configuration. The template and `.editorconfig` are added; pre-commit is still to come | The checklist depends on memory | P1-24, steps 2 to 4 |
 | CON-7 | Low | Open | 93 of the 127 operations declare no response model (API-5) | Their OpenAPI shapes are hand-written in the supplements | Section 5.3: new and changed routes declare it; the rest as they are touched |
 | CON-8 | Low | Open | The root holds files the app doesn't use (`run.py`, `HOW TO RUN.txt`, `requirements.txt`, `Docker cmds`) | New contributors may follow them | Delete them in a `chore` pull request (roadmap label `cleanup`) |
-| CON-9 | Low | Open | `.gitignore` covers `.env` and `*.env.local`, but not other variants such as `.env.production`, nor a local `docker-compose.override.yml` | Such a file could be committed by mistake; gitleaks would catch most secrets in it, but not all | Add `.env.*`, `!.env.example` and `docker-compose.override.yml` (P1-24, step 2) |
+| CON-9 | Low | Fixed | `.gitignore` covers `.env` and `*.env.local`, but not other variants such as `.env.production`, nor a local `docker-compose.override.yml` | Such a file could be committed by mistake; gitleaks would catch most secrets in it, but not all | Add `.env.*`, `!.env.example` and `docker-compose.override.yml` (P1-24, step 2) |
 | CON-10 | Low | Open | The Redis clients in all six services that use Redis (`db/redis.py`, and asset-svc's Celery task) set no socket or connect timeouts | A Redis that hangs instead of refusing holds requests open: sign-in, rate limits, the token blocklist, live data | `socket_timeout` and `socket_connect_timeout` on every client, in the shared package (P1-4) |
 
 ---
@@ -579,10 +582,10 @@ The template, to be saved as `.github/pull_request_template.md`:
 | CC-8 | Urgent S1 fixes may be merged before the Claude review, which then runs straight after (section 4.9) |
 | CC-9 | pre-commit is installed with `uv tool install pre-commit` (or `pipx`), so it doesn't depend on a service's environment |
 | CC-10 | The `main-red` report: a job that runs when a workflow on `main` fails and opens (or updates) one issue labelled `main-red`, using the built-in `GITHUB_TOKEN`. Free |
-| CC-11 | The pull-request title check is a short script step in `ci.yml`, a regular expression, rather than a third-party action |
+| CC-11 | The pull-request title check is a short script (`scripts/ci/pr_checks.py`, a regular expression) rather than a third-party action. It runs in its own workflow, `pr-checks.yml`, because `ci.yml` doesn't run when a title is edited, and a rerun there would cancel the full CI run |
 | CC-12 | The security-critical list for `/security-review`: `services/auth-svc/`; `utils/auth.py` in any service; `tutorial-svc/utils/access.py` and `routers/publishing.py`; `tutorial-svc/websockets/`; asset-svc's upload, storage and transcoding code; `services/mqtt-svc/`; the frontend's Markdown, HTML-embed and simulation viewers, `stores/auth.ts`, `composables/useApi.ts` and the router guard; `kong/`, `nginx/`, `docker-compose*.yml`, `mongo/init/`, `mosquitto/`; `.github/workflows/`, `scripts/backup/`, `.gitleaksignore`; and any new dependency that ships in the product |
 | CC-13 | Log levels and field names as in section 5.9 |
-| CC-14 | `.editorconfig`: UTF-8, LF, final newline, trailing spaces trimmed (not in Markdown), 4 spaces for Python, 2 for everything else |
+| CC-14 | `.editorconfig`: UTF-8, LF, final newline, trailing spaces trimmed (not in Markdown), 4 spaces for Python, TOML, nginx configuration and Dockerfiles (as those files are written today), 2 for everything else |
 | CC-15 | pyright runs as basedpyright (MIT, free), a fork of pyright installed with `uv`, without Node. It adds the baseline file CD-6 needs, and in `standard` mode it reports what pyright and Pylance report. One root configuration with an execution environment per service, each using that service's `.venv` |
 
 ---

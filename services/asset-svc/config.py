@@ -3,6 +3,9 @@ from pydantic import field_validator
 
 
 class Settings(BaseSettings):
+    # The built-in /docs, /redoc and /openapi.json pages (API reference GR-3):
+    # off unless API_DOCS_ENABLED is true, as docker-compose.yml sets it.
+    api_docs_enabled: bool = False
     mongo_uri: str = "mongodb://mongodb:27017"
     mongo_db_name: str = "techlearn"
     redis_url: str = "redis://redis:6379"
@@ -22,7 +25,6 @@ class Settings(BaseSettings):
     storage_quota_gb: float = 100.0
     # Per uploader, admins excepted; 0 turns it off (TAD RISK-27)
     storage_quota_per_user_gb: float = 20.0
-    sentry_dsn: str = ""
 
     @field_validator("secret_key")
     @classmethod

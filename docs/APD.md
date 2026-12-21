@@ -190,7 +190,7 @@ flowchart TD
   post -->|"200"| back["The redirect page, or Home"]
   post -->|"any failure"| invalid["Toast: Invalid email or password (FLOW-12)"]
   login -->|"Forgot password?"| forgot["/forgot-password: e-mail"]
-  forgot -->|"Send (always looks sent)"| reset["/reset-password?email=… step 1: code"]
+  forgot -->|"Send (looks sent unless rate-limited)"| reset["/reset-password?email=… step 1: code"]
   reset -->|"POST /auth/verify-otp"| newpw["Step 2: new password"]
   newpw -->|"POST /auth/reset-password"| ok["Step 3: Password changed"] --> login
   mail(["Invitation e-mail"]) --> inv["/accept-invite?token=…"]
@@ -203,7 +203,7 @@ flowchart TD
 ```
 
 - **Staying signed in.** The first navigation after the app loads asks for a new access token with the refresh cookie, so a returning person is signed in without seeing the Log in page. A page that needs an account sends a signed-out person to `/login?redirect=…`, and back there after signing in.
-- **Sign-in failures** all show "Invalid email or password": a wrong password, a locked account (10 failures in 15 minutes), Kong's rate limit, a deactivated account, or no network (FLOW-12).
+- **Sign-in failures** all show "Invalid email or password": a wrong password, a locked account (10 failures in 15 minutes), a deactivated account, or no network (FLOW-12). Kong's rate limit says "Too many attempts. Wait N seconds, then try again.", from its `Retry-After`.
 - **Password reset** never says whether the address has an account. The page moves on to the code step after 2 seconds whatever happened. The code has 8 digits and is valid for 15 minutes.
 - **Log out** (site header or admin sidebar) signs out on the server and opens `/login`.
 - **Session expiry.** When a request gets `401`, the app renews the token once and retries. If renewing fails, it signs out silently: the page stays as it is, and requests that were waiting for the renewal never finish (FLOW-14).
@@ -521,7 +521,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-9 | Medium | Partly fixed: save errors are shown ([PR #60](https://github.com/tajay59/techlearn/pull/60)); the rest decided (F-7) | Save failures show nothing, and the indicator shows nothing once there are unsaved changes after a save | Authors believe work is saved when it isn't | Show "Unsaved changes" and save errors; warn before leaving |
 | FLOW-10 | Low | Open | After the lock is lost, the banner says to save and then refresh, but saving without the lock fails | Confusing; the work is safe in the browser and comes back after refreshing | Say "Refresh to continue; your changes are kept on this device" |
 | FLOW-11 | Medium | Open | Buttons for actions the server refuses: Submit for editors and admins (builder, Dashboard), Push live for authors (builder), Edit for authors on others' tutorials | "Submit failed" or "Push to live failed" after a save, or "Could not open builder" | Show actions only to roles that may take them (C-3) |
-| FLOW-12 | Low | Open | Every sign-in failure says "Invalid email or password" | A locked or deactivated person, or someone offline, retries in vain and may lock the account | Say when the account is locked (and for how long), deactivated, or the network is down |
+| FLOW-12 | Low | Partly fixed | Every sign-in failure says "Invalid email or password". Kong's rate limit now says how long to wait, on every page | A locked or deactivated person, or someone offline, retries in vain and may lock the account | Say when the account is locked (and for how long), deactivated, or the network is down |
 | FLOW-13 | Low | Open | Password rules differ: Register and Reset ask for 8 characters, an uppercase letter and a symbol, in the browser only; the invitation page asks for 8 to 72 bytes; the server checks 8 to 72 everywhere | People meet different rules on different pages; the stricter ones aren't enforced | One rule, checked by the server and shown the same way on every page |
 | FLOW-14 | Medium | Open | When the session can't be renewed, the app signs out silently, and requests queued during the renewal never finish | Spinners that never stop; work in progress fails without explanation | Reject the queued requests, say the session ended, offer Log in with a redirect (C-6) |
 | FLOW-15 | Low | Open | No offline detection | Failures look like bugs | An offline banner (C-5) |

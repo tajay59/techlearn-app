@@ -98,3 +98,6 @@ scripts/node_modules/
 # See .claude/skills/THIRD_PARTY_NOTICES.md. .taste-skill/ is its runtime state.
 .claude/skills/design-taste-frontend/
 .taste-skill/
+
+# Local Compose overrides (CON-9)
+docker-compose.override.yml

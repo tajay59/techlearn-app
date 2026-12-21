@@ -7,13 +7,13 @@ asyncapi: 3.1.0
 id: urn:techlearn:events
 info:
   title: TechLearn Events and Real-Time API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Everything TechLearn sends that is not a plain HTTP request and response: Kafka
     events between services, Redis pub/sub channels, the two WebSockets, the video
     progress stream (server-sent events) and MQTT.
 
-    **Contract version** 0.3.0 describes the code as released in 0.4.0, as the
+    **Contract version** 0.4.0 describes the code as released in 0.5.0, as the
     OpenAPI files in this folder do. The conventions, findings (`API-n`), decisions
     (`A-n`) and the change policy are in [README.md](README.md).
 
@@ -100,10 +100,11 @@ servers:
   kafka:
     host: kafka:9092
     protocol: kafka
-    protocolVersion: '3.6'
+    protocolVersion: '3.9'
     description: |
-      Confluent Platform 7.6 (Kafka 3.6) with ZooKeeper, one broker, plain text on
-      the internal Docker network. Not reachable from outside.
+      Confluent Platform 7.9 (Kafka 3.9) in KRaft mode: one node, broker and
+      controller, without ZooKeeper (ADR-0023). Plain text on the internal Docker
+      network. Not reachable from outside.
     tags:
       - name: kafka
   redisCache:
@@ -433,6 +434,27 @@ channels:
             - delete
           retention.ms: 3600000
         bindingVersion: 0.5.0
+  emailAccountNotice:
+    address: email.account_notice
+    title: email.account_notice
+    description: |
+      A note to an account's owner that they didn't ask for: a sign-up with their
+      address, or many failed sign-ins in a day. Kept for 1 day.
+    servers:
+      - $ref: '#/servers/kafka'
+    messages:
+      emailAccountNotice:
+        $ref: '#/components/messages/EmailAccountNotice'
+    bindings:
+      kafka:
+        topic: email.account_notice
+        partitions: 1
+        replicas: 1
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 86400000
+        bindingVersion: 0.5.0
   emailUserCreated:
     address: email.user_created
     title: email.user_created
@@ -682,9 +704,12 @@ channels:
     title: /ws/mqtt
     description: |
       Live values of one MQTT topic on one external broker, for the live-data blocks
-      in tutorials. **Public:** no sign-in, because the topics an author puts in a
-      tutorial are readable by its readers (see API-23). One exact topic per socket;
-      MQTT wildcards (`+`, `#`) are not supported.
+      in tutorials. Without a ticket, or with a student's, only the broker and topic
+      pairs that published tutorials use; with an author's, editor's or admin's
+      ticket (`POST /api/v1/notifications/ws-ticket`, single use), any topic, for
+      the builder and review. A topic this reader may not read, or an unknown or
+      used ticket, closes the socket with `4003` after it opens. One exact topic per
+      socket; MQTT wildcards (`+`, `#`) are not supported.
 
       The first message is the latest cached value, if mqtt-svc has one from the
       last hour (`cached: true`, `ts: null`); after that every new value as it
@@ -712,6 +737,11 @@ channels:
             topic:
               type: string
               description: The exact MQTT topic, URL-encoded.
+            ticket:
+              type: string
+              description: |
+                Optional. The single-use ticket from `POST /api/v1/notifications/ws-ticket`,
+                for an author, editor or admin to read any topic.
         bindingVersion: 0.1.0
 
   # ---------------------------------------------------------------- Server-sent events
@@ -900,6 +930,21 @@ operations:
     x-source:
       - services/auth-svc/routers/register.py:pre_register
       - services/auth-svc/routers/password_reset.py:forgot_password
+  sendEmailAccountNotice:
+    action: send
+    channel:
+      $ref: '#/channels/emailAccountNotice'
+    title: auth-svc sends email.account_notice
+    description: |
+      `account_exists` when someone signs up with a registered address (at most
+      once in 15 minutes per address; the sign-up answer is the same as for a new
+      address). `failed_sign_ins` when an account reaches 100 failed sign-ins in
+      a day, from any addresses (once a day; the account isn't locked for it).
+    tags:
+      - name: kafka
+    x-source:
+      - services/auth-svc/utils/account_notices.py:notify_existing_account
+      - services/auth-svc/utils/account_notices.py:record_daily_failure
   sendEmailUserCreated:
     action: send
     channel:
@@ -1142,6 +1187,28 @@ operations:
         bindingVersion: 0.5.0
     x-consumer-group: notif-svc
     x-source: services/notif-svc/handlers.py:handle_otp
+  notifReceivesEmailAccountNotice:
+    action: receive
+    channel:
+      $ref: '#/channels/emailAccountNotice'
+    title: notif-svc e-mails the note
+    description: |
+      `account_exists`: says the address already has an account, with links to
+      sign in and to reset the password. `failed_sign_ins`: says there were many
+      failed sign-ins, with a link to change the password. Logged in `email_logs`
+      like the other e-mails. An unknown `kind` fails, so the event is retried and
+      then kept in `event_dead_letters`.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/handlers.py:handle_account_notice
   notifReceivesEmailUserCreated:
     action: receive
     channel:
@@ -1717,6 +1784,37 @@ components:
           payload:
             email: learner@example.com
             otp: '55120398'
+    EmailAccountNotice:
+      name: email.account_notice
+      title: Note to an account's owner
+      payload:
+        type: object
+        required:
+          - email
+          - kind
+        properties:
+          email:
+            type: string
+            format: email
+          kind:
+            type: string
+            enum:
+              - account_exists
+              - failed_sign_ins
+      bindings:
+        kafka:
+          key:
+            $ref: '#/components/schemas/NoKey'
+          bindingVersion: 0.5.0
+      examples:
+        - name: signUpWithRegisteredAddress
+          payload:
+            email: learner@example.com
+            kind: account_exists
+        - name: failedSignIns
+          payload:
+            email: learner@example.com
+            kind: failed_sign_ins
     EmailUserCreated:
       name: email.user_created
       title: Welcome e-mail

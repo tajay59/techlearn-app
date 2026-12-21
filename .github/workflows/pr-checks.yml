@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+# Pull-request checks that read the pull request itself, not the code:
+#
+#   title        the title follows the commit convention (CONTRIBUTING 4.3, CC-11);
+#                with squash merges it becomes the commit on main
+#   changelog    a change to more than documentation lists itself in CHANGELOG.md,
+#                unless labelled `no-changelog` (CONTRIBUTING 4.4, changelog CL-6)
+#
+# Dependabot's pull requests pass both. The rules and their tests are in
+# scripts/ci/pr_checks.py and scripts/ci/test_pr_checks.py.
+#
+# The title and labels reach the script through environment variables only,
+# never through ${{ }} inside `run:`, so a title can't run as shell.
+# ---------------------------------------------------------------------------
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the checks
+        run: python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python3 scripts/ci/pr_checks.py title
+
+  changelog:
+    name: Changelog entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The merge commit and its first parent, main: their difference is what
+      # the pull request changes.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Check CHANGELOG.md
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          CHANGED_FILES="$(git diff --name-only HEAD^1 HEAD)"
+          export CHANGED_FILES
+          python3 scripts/ci/pr_checks.py changelog

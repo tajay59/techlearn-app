@@ -5,6 +5,7 @@ updates:
   - package-ecosystem: uv
     directories:
       - /services/*
+      - /libs/*
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -50,8 +51,9 @@ updates:
         patterns: ["*"]
 
   # Upstream images in docker-compose.yml, pinned by digest: new digests for the
-  # same tag, and minor versions. Major versions are planned work (TRD DEP-6
-  # Kafka without ZooKeeper, DEP-8 MongoDB 8 then 9), not weekly updates.
+  # same tag, and minor versions. Major versions are planned work (TRD DEP-8
+  # MongoDB 8 then 9; Confluent Platform 8, which is Kafka 4 and needs the
+  # KRaft mode of ADR-0023), not weekly updates.
   # They ship in a release like any change (docs/deployment.md).
   - package-ecosystem: docker-compose
     directory: /

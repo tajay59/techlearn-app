@@ -2,6 +2,10 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 import type { User, Role } from '@/types/user'
+import { addRateLimitDetail } from '@/utils/rateLimit'
+
+// Sign-in and the other calls here use axios itself, not the api instance
+addRateLimitDetail(axios)
 
 // auth-svc sets the readable cookie tl_signed_in with the session cookie and
 // removes it on sign-out. Without it there is no session to restore, so a

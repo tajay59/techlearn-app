@@ -5,7 +5,7 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](../PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 13). No questions remain open |
-| **Contract version** | 0.3.0: the API and events as built for TechLearn 0.4.0. 1.0.0 is planned (section 11) |
+| **Contract version** | 0.4.0: the API and events as built for TechLearn 0.5.0. 1.0.0 is planned (section 11) |
 | **Describes** | `main` at `07cb12e` (2026-12-16, PR #16). Written from the code, with every route checked against `kong/kong.yml`. PR #22 (open) changes no route or event |
 | **Related** | Documentation index #5 · TAD · [Data Schema](../DATA_SCHEMA.md) · [TRD](../TRD.md) · [CLAUDE.md](../../CLAUDE.md) · [EngSpec v2](../../TechLearn_EngSpec_v2_final.md) §21 |
 
@@ -56,7 +56,7 @@ Open them with a viewer that runs on your own machine, not by pasting them into 
 | Kafka topics | 20: 11 with a consumer, 9 without (API-16); 3 of them never actually sent (API-1) |
 | Kafka consumer groups | 3: `tutorial-svc`, `search-svc`, `notif-svc` |
 | Redis pub/sub channel patterns | 4 |
-| WebSockets | 2: `/ws/notifications` (ticket), `/ws/mqtt` (public) |
+| WebSockets | 2: `/ws/notifications` (ticket), `/ws/mqtt` (published topics; any topic with an author's ticket) |
 | Server-sent event streams | 1: video transcoding progress |
 | Findings | 29 (section 12): 1 high, 8 medium, 20 low |
 | Decisions | 8, all of 2026-12-16 (section 13) |
@@ -87,7 +87,7 @@ As routes gain Pydantic response models in the code, their response entries in t
 
 ## 4. Conventions
 
-These describe contract 0.3.0, the code as built. Section 11 lists what changes in 1.0.0.
+These describe contract 0.4.0, the code as built. Section 11 lists what changes in 1.0.0.
 
 ### 4.1 Base URL and routing
 
@@ -360,6 +360,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 | `user.updated` | user-svc | Nobody | 7 days |
 | `user.deleted` | user-svc | tutorial-svc (archives the person's tutorials) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
+| `email.account_notice` | auth-svc | notif-svc | 1 day |
 | `email.user_created` | user-svc | notif-svc | 1 day |
 | `email.user_invited` | user-svc | notif-svc | 1 day |
 | `settings.theme_updated` | settings-svc | Nobody | 7 days |
@@ -379,11 +380,11 @@ Events tell other services what happened. The value is a flat JSON object with n
 
 | | `/ws/notifications` | `/ws/mqtt` | `GET /api/v1/assets/{asset_id}/events` |
 |---|---|---|---|
-| Who | Signed in, with a ticket | Anyone | The uploader, an editor or an admin, with a token |
-| Query | `ticket` | `broker_id`, `topic` | `token` |
+| Who | Signed in, with a ticket | Anyone, for the topics published tutorials use; authors, editors and admins, with a ticket, for any topic | The uploader, an editor or an admin, with a token |
+| Query | `ticket` | `broker_id`, `topic`, optional `ticket` | `token` |
 | Sends | The person's and their role's notifications | The cached value, then each new value of one topic | Progress until `ready` or `failed` |
-| Checks | `Origin` in `WS_ALLOWED_ORIGINS` (close `4000`); no ticket `4001`; bad ticket `4003` | `Origin` (close `4000`) | Token: `401`, `403`; asset: `404` |
-| Notes | No replay of missed messages; no ID on messages (API-25) | No wildcards; any topic of any active broker (API-23) | Not used by the SPA yet, which polls instead |
+| Checks | `Origin` in `WS_ALLOWED_ORIGINS` (close `4000`); no ticket `4001`; bad ticket `4003` | `Origin` (close `4000`); a topic this reader may not read, or a bad ticket, `4003` | Token: `401`, `403`; asset: `404` |
+| Notes | No replay of missed messages; no ID on messages (API-25) | No wildcards. The published pairs are cached for 10 minutes and rebuilt when a tutorial is published, unpublished or deleted | Not used by the SPA yet, which polls instead |
 
 ### 9.4 MQTT
 

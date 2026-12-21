@@ -44,17 +44,20 @@ const schema = toTypedSchema(
                 .regex(/[A-Z]/, 'At least one uppercase letter')
                 .regex(/[~`!@#$%^&*()\-_+=[\]{};':"\\|,.<>/?]/, 'At least one special character'),
     confirm:  z.string(),
+    // 16 or older to sign up (Security model SD-12); no date of birth is asked.
+    ageConfirmed: z.boolean().refine(v => v === true, 'You must be 16 or older to create an account'),
   }).refine((d) => d.password === d.confirm, {
     message: 'Passwords do not match',
     path: ['confirm'],
   }),
 )
 
-const { handleSubmit, defineField, errors, isSubmitting } = useForm({ validationSchema: schema })
+const { handleSubmit, defineField, errors, isSubmitting } = useForm({ validationSchema: schema, initialValues: { ageConfirmed: false } })
 const [username, usernameAttrs] = defineField('username')
 const [email,    emailAttrs]    = defineField('email')
 const [password, passwordAttrs] = defineField('password')
 const [confirm,  confirmAttrs]  = defineField('confirm')
+const [ageConfirmed, ageConfirmedAttrs] = defineField('ageConfirmed')
 
 const showPassword = ref(false)
 const showConfirm  = ref(false)
@@ -68,6 +71,7 @@ const onSubmit = handleSubmit(async (values) => {
       username: values.username,
       email:    values.email,
       password: values.password,
+      age_confirmed: values.ageConfirmed,
     })
     pendingEmail.value = values.email
     startCountdown(res.data.ttl ?? 300)
@@ -80,7 +84,7 @@ const onSubmit = handleSubmit(async (values) => {
     const detail = httpStatus === 403
       ? 'Registration is currently closed.'
       : httpStatus === 409
-        ? 'Email or username already taken.'
+        ? 'That username is taken. Choose another.'
         : (err.response?.data?.detail ?? 'Registration failed')
     toast.add({ severity: 'error', summary: 'Error', detail, life: 5000 })
     gsap.to(formEl.value, {
@@ -169,6 +173,7 @@ async function resendOtp() {
       username: username.value,
       email:    pendingEmail.value,
       password: password.value,
+      age_confirmed: true,  // confirmed in step 1
     })
     startCountdown(res.data.ttl ?? 300)
     toast.add({ severity: 'info', summary: 'Code resent', detail: `New code sent to ${pendingEmail.value}`, life: 3000 })
@@ -365,6 +370,25 @@ onMounted(async () => {
                 </div>
                 <small v-if="errors.confirm" class="mt-1 text-red-500 text-xs flex items-center gap-1">
                   <AppIcon icon="error" class="text-[13px]" />{{ errors.confirm }}
+                </small>
+              </div>
+
+              <!-- Age (SD-12) -->
+              <div class="form-field">
+                <label class="flex items-start gap-2 text-sm text-gray-700 cursor-pointer" for="reg-age">
+                  <input
+                    id="reg-age"
+                    v-model="ageConfirmed"
+                    v-bind="ageConfirmedAttrs"
+                    type="checkbox"
+                    class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0"
+                    :aria-invalid="errors.ageConfirmed ? 'true' : undefined"
+                    aria-describedby="reg-age-help"
+                  />
+                  <span>I am 16 or older</span>
+                </label>
+                <small id="reg-age-help" class="mt-1 text-xs flex items-center gap-1" :class="errors.ageConfirmed ? 'text-red-500' : 'text-gray-500'">
+                  <AppIcon v-if="errors.ageConfirmed" icon="error" class="text-[13px]" />{{ errors.ageConfirmed ?? 'Younger learners join by invitation from their school or course.' }}
                 </small>
               </div>
 

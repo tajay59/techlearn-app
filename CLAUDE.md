@@ -17,7 +17,7 @@ docker compose up -d --build tutorial-svc    # rebuild one service after editing
 cd frontend && npm ci && npm run dev         # http://localhost:5173
 ```
 
-- Vite proxies `/api`, `/media` and `/ws/` to Kong on `localhost:8000`, so the backend must run in Docker. Services can't be run on the host behind Kong, because Kong routes to container names (`http://auth-svc:8001`, …).
+- Vite proxies `/api`, `/media` and `/ws/` to Kong on `127.0.0.1:8000`, so the backend must run in Docker. Services can't be run on the host behind Kong, because Kong routes to container names (`http://auth-svc:8001`, …).
 - No service runs with `--reload`. After a backend change, rebuild that container (tutorial-svc bind-mounts its source, but still needs a restart).
 - nginx on `:80` serves `frontend/dist`, which is empty until you build it. Use Vite on 5173 for development.
 - First admin account: `python scripts/seed-admin.py`. It is interactive and reads `MONGO_URI` from `.env`. From the host, point it at `localhost:27017`, not `mongodb:27017`.
@@ -33,14 +33,20 @@ uv sync --frozen                                                # installs uv.lo
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
 
+cd libs/techlearn-common && uv run pytest -q                    # the shared package (ADR-0028)
+
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
+
+python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'   # the PR title and changelog rules
+PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py title
 ```
 
 - The service smoke test (`tests/service_smoke/`) imports `main.app` and checks that the OpenAPI schema builds, that `GET /api/v1/health` exists and that no route is duplicated. It needs no MongoDB, Redis or Kafka; `conftest.py` sets throwaway env vars. It must be run from inside `services/<name>/` so that `import main` resolves to that service. asset-svc also needs the system library `libmagic`.
 - Unit tests live in `services/<name>/tests/` (tutorial-svc, search-svc and shop-svc have them); CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. The frontend has no unit tests and no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) is the only frontend gate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
+- `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
 - Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.
 
 ## Architecture
@@ -71,12 +77,12 @@ browser ─► nginx :80 ─┬─ /            SPA (history-mode fallback to in
 | notif-svc | 8008 | Kafka consumer that sends SMTP e-mail (fastapi-mail) and logs each send to `email_logs` |
 | shop-svc | 8010 | hardware product catalogue |
 
-Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Redis and Kafka, `SecurityHeadersMiddleware`, `GET /api/v1/health`), `config.py` (pydantic-settings), `db/`, `kafka/`, `routers/`, `models/`, `utils/auth.py`. Each one is its own Docker build context with its own `pyproject.toml` and `uv.lock` (ADR-0022): change dependencies with `uv add` / `uv lock` in that folder, never by hand, and commit the lock file. Images install with `uv sync --frozen` and run as the non-root user `app` (uid 10001); asset images start as root only to fix volume ownership, then drop to it. Each container gets only the variables `docker-compose.yml` lists for it, not the whole `.env`. **There is no shared Python package**: `utils/auth.py`, `db/mongodb.py` and the Kafka producer are copied into each service, so a fix to one usually belongs in all of them.
+Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Redis and Kafka, `SecurityHeadersMiddleware`, `GET /api/v1/health`), `config.py` (pydantic-settings), `db/`, `kafka/`, `routers/`, `models/`, `utils/auth.py`. Each one is its own Docker build context, plus `libs/techlearn-common` as the second context `common`, with its own `pyproject.toml` and `uv.lock` (ADR-0022): change dependencies with `uv add` / `uv lock` in that folder, never by hand, and commit the lock file. Images install with `uv sync --frozen` and run as the non-root user `app` (uid 10001); asset images start as root only to fix volume ownership, then drop to it. Each container gets only the variables `docker-compose.yml` lists for it, not the whole `.env`. **The shared package** `libs/techlearn-common` (ADR-0028, roadmap P1-4) holds the token check; services list it as an editable path dependency and their `utils/auth.py` configures it. `db/mongodb.py` and the Kafka producer are still copied into each service, so a fix to one of those usually belongs in all of them. To build one image by hand: `docker build --build-context common=./libs/techlearn-common services/<name>`.
 
 ### Auth
 
 - auth-svc issues HS256 JWTs signed with `SECRET_KEY`. The access token is returned in the response body. The refresh token goes in an httponly, `SameSite=strict` cookie; it is rotated on use, and the old one is blocklisted in Redis.
-- Each service decodes the Bearer token itself (`utils/auth.py` → `get_current_user` returns `(user_id, role)`), and accepts only tokens with `type: "access"`. Role checks are written inline in routers; there is no shared `require_role`. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
+- Each service checks the Bearer token with the shared `AccessTokenVerifier` (`libs/techlearn-common`), configured in its `utils/auth.py` → `get_current_user` returns `(user_id, role)`, and accepts only tokens with `type: "access"`. Admin-only routes call `require_admin(role)` from the same module; other role checks are written inline in routers. In tutorial-svc, `utils/access.py` (`can_edit`, `get_editable_tutorial`) decides who may lock, read the draft of, save or restore a tutorial: its author (role `author`), or an editor or admin.
 - WebSocket URLs never carry the access token: `/ws/notifications` takes a single-use ticket from `POST /api/v1/notifications/ws-ticket` (30 s, in Redis); `/ws/mqtt` is public.
 - Roles: `admin`, `author`, `editor`, `viewer`, `student` (`frontend/src/types/user.ts`).
 - Frontend: the access token lives only in memory (Pinia `stores/auth.ts`). `composables/useApi.ts` is the axios instance (base `/api/v1`); on a 401 it refreshes once and retries. The router guard calls `auth.init()` (a silent refresh) on the first navigation.
@@ -146,8 +152,8 @@ The security model, the architecture document (TAD), the infrastructure descript
 - **Deploys are manual. Never deploy automatically.** Production runs only version tags (`TECHLEARN_TAG=X.Y.Z`). A release is a `chore(release): vX.Y.Z` pull request that moves the changelog's *Unreleased* section under the version; its merge commit is tagged and deployed.
 - **Every pull request adds its changes to [CHANGELOG.md](CHANGELOG.md) under *Unreleased***, written for the people they affect. Only changes no reader would notice are left out (label `no-changelog`), and Dependabot's are summarised in the release pull request.
 - Compose layers:
-  - `docker-compose.yml`: development. Builds from source and publishes Mongo, Redis and Kong ports.
-  - `docker-compose.prod.yml`: GHCR images, no host ports except nginx. Its `!reset` needs Compose ≥ 2.24.
+  - `docker-compose.yml`: development. Builds from source and publishes nginx, Kong, Mongo and Redis ports on `127.0.0.1` only (`DEV_BIND` in `.env` changes it).
+  - `docker-compose.prod.yml`: GHCR images, no host ports except nginx, on every address (`HTTP_BIND` narrows it). Its `!reset` needs Compose ≥ 2.24.
   - `docker-compose.shared-host.yml`: the production server, which TechLearn shares with other projects. 1 worker per service, memory caps, `techlearn.slice`, nginx bound to `172.19.0.1:8490` behind the server's edge nginx.
 - **The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server** (run book: docs/deployment.md). It checks, backs up, checks out the tag, sets `TECHLEARN_TAG`, runs `up --wait` and logs the run. `--check` changes nothing; `--rollback` goes back to the previous version. Never run it, or any deploy step, yourself.
 - **On the production server, run plain `docker compose` with no `-f` flags, and never a plain `docker compose pull`.**

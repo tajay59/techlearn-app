@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import api from '@/composables/useApi'
+import { useAuthStore } from '@/stores/auth'
 
 interface MqttMessage {
   broker_id: string
@@ -14,6 +16,21 @@ type TopicKey = string  // `${broker_id}:${topic}`
 
 const MAX_RETRIES = 5
 const MAX_BACKOFF_MS = 30_000
+// The server refused this topic (Security model SD-2): readers who aren't
+// signed in, and students, may read only the topics published tutorials use.
+const CLOSE_NOT_ALLOWED = 4003
+
+/** A single-use ticket that lets authors, editors and admins read any topic,
+ *  as the builder and review need; nothing for everyone else. */
+async function readerTicket(): Promise<string | null> {
+  if (!useAuthStore().hasRole('author', 'editor', 'admin')) return null
+  try {
+    const res = await api.post<{ ticket: string }>('/notifications/ws-ticket')
+    return res.data.ticket
+  } catch {
+    return null  // read as everyone else does
+  }
+}
 
 export const useMqttStore = defineStore('mqtt', () => {
   const topicData   = ref<Map<TopicKey, MqttMessage>>(new Map())
@@ -24,6 +41,8 @@ export const useMqttStore = defineStore('mqtt', () => {
   const retryTimers = ref<Map<TopicKey, ReturnType<typeof setTimeout>>>(new Map())
   // Keys currently being intentionally closed (unsubscribe) — skip reconnect
   const closingKeys = ref<Set<TopicKey>>(new Set())
+  // Keys waiting for a ticket before their socket opens
+  const opening = new Set<TopicKey>()
 
   function _key(brokerId: string, topic: string): TopicKey {
     return `${brokerId}:${topic}`
@@ -51,16 +70,30 @@ export const useMqttStore = defineStore('mqtt', () => {
     }
   }
 
-  function _openSocket(brokerId: string, topic: string) {
+  async function _openSocket(brokerId: string, topic: string) {
     const key = _key(brokerId, topic)
     // Don't open if already open/connecting
     const existing = connections.value.get(key)
     if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return
+    if (opening.has(key)) return
+
+    status.value.set(key, 'connecting')
+    opening.add(key)
+    let ticket: string | null
+    try {
+      ticket = await readerTicket()
+    } finally {
+      opening.delete(key)
+    }
+    // Unsubscribed while the ticket was fetched.
+    if ((refCounts.value.get(key) ?? 0) <= 0) {
+      status.value.set(key, 'closed')
+      return
+    }
 
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const url = `${proto}://${location.host}/ws/mqtt?broker_id=${encodeURIComponent(brokerId)}&topic=${encodeURIComponent(topic)}`
-
-    status.value.set(key, 'connecting')
+      + (ticket ? `&ticket=${encodeURIComponent(ticket)}` : '')
     const ws = new WebSocket(url)
 
     ws.onopen = () => {
@@ -79,8 +112,15 @@ export const useMqttStore = defineStore('mqtt', () => {
       status.value.set(key, 'error')
     }
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       connections.value.delete(key)
+
+      // Not allowed: retrying won't change that.
+      if (event.code === CLOSE_NOT_ALLOWED) {
+        retries.value.set(key, MAX_RETRIES)
+        status.value.set(key, 'error')
+        return
+      }
 
       // Intentional close (unsubscribe) — do not reconnect
       if (closingKeys.value.has(key)) {

@@ -31,7 +31,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 1. Add simulation blocks pointing at an `https` page on another site, at an `http` page, and at a TechLearn page.
 2. Publish; open the tutorial as a reader and inspect the frames.
 
-**Expected:** The `https` page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`; the other two frames stay empty. *Changes with* Security SD-7: only sites on the allow-list load. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
+**Expected:** The `https` page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`; the other two frames stay empty. A site that isn't on the admin's list of simulation sites can't be saved or restored (Security SD-7); a tutorial saved before the list keeps showing it until it is next saved. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
 
 ### TC-PLT-04 Text from authors can't run scripts in the page
 
@@ -85,7 +85,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 1. Signed out, with no optional extras configured (no R2, CDN or Sentry), open the home page, Learn, search, the shop, and a tutorial with live-data blocks but no embeds, videos from other sites or simulations. Record every network request.
 
-**Expected:** Every request goes to TechLearn's own address. Today pages load fonts from Google Fonts, icons from Iconify's public API, and the Markdown and chart scripts from CDNs (Design Brief DES-5, DES-6), so each reader's address reaches those sites.
+**Expected:** Every request goes to TechLearn's own address. On `main` pages load tutorial fonts from Google Fonts and icons from Iconify's public API (Design Brief DES-5), so each reader's address reaches those sites; #51 serves both from TechLearn (checked on 2026-12-21 against the local stack: the home page, Learn, search, the shop, sign-in and 12 tutorials made no request to another site).
 
 ### TC-PLT-10 Readers' data stays on the server
 

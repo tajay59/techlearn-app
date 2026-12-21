@@ -4,6 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import VueRouter from 'unplugin-vue-router/vite'
 import vuetify from 'vite-plugin-vuetify'
 import { fileURLToPath, URL } from 'node:url'
+import materialSymbols from './vite-material-symbols.mts'
 
 export default defineConfig({
   plugins: [
@@ -14,6 +15,7 @@ export default defineConfig({
     }),
     vue(),
     vuetify({ autoImport: true, styles: { configFile: 'src/styles/settings.scss' } }),
+    materialSymbols(fileURLToPath(new URL('./src', import.meta.url))),
   ],
   resolve: {
     alias: {
@@ -32,9 +34,9 @@ export default defineConfig({
       clientPort: 5173,
     },
     proxy: {
-      '/api': 'http://localhost:8000',
-      '/media': 'http://localhost:8000',
-      '/ws/': { target: 'ws://localhost:8000', ws: true },
+      '/api': 'http://127.0.0.1:8000',
+      '/media': 'http://127.0.0.1:8000',
+      '/ws/': { target: 'ws://127.0.0.1:8000', ws: true },
     },
   },
 })

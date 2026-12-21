@@ -11,13 +11,14 @@ import { loadAllFonts } from '@/utils/tutorialFonts'
 import type { ThemeConfig } from '@/types/theme'
 import { FONT_OPTIONS } from '@/composables/useBlockPanel'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import SimulationSitesPanel from '@/components/admin/SimulationSitesPanel.vue'
 import { MEDIA_POSITIONS, slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
 
 const themeStore = useThemeStore()
 
 // ── Tab ────────────────────────────────────────────────────────────────────────
 
-const activeTab = ref<'theme' | 'banners' | 'font-pairings'>('theme')
+const activeTab = ref<'theme' | 'banners' | 'font-pairings' | 'simulation-sites'>('theme')
 
 // ── Theme ──────────────────────────────────────────────────────────────────────
 
@@ -439,6 +440,11 @@ const SVG: Record<string, string> = {
           <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.font_download"></span>
           Font Pairings
         </button>
+        <button
+          class="px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px"
+          :class="activeTab === 'simulation-sites' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-800'"
+          @click="activeTab = 'simulation-sites'"
+        >Simulation Sites</button>
       </div>
 
       <main class="flex-1 p-8 overflow-auto">
@@ -921,6 +927,13 @@ const SVG: Record<string, string> = {
               </table>
             </section>
 
+          </div>
+        </template>
+
+        <!-- ── SIMULATION SITES TAB (Security model SD-7) ───────────────── -->
+        <template v-else-if="activeTab === 'simulation-sites'">
+          <div class="max-w-4xl space-y-6">
+            <SimulationSitesPanel @toast="showToast" />
           </div>
         </template>
 

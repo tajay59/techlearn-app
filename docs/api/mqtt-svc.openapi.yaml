@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn MQTT Service API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     External MQTT brokers (admin), their connection state, the topics and messages
     seen, and the latest value of a topic. Prefix `/api/v1/mqtt`. The live stream to
@@ -14,7 +14,7 @@ info:
     Broker passwords are encrypted with `FERNET_KEY` and never returned. A
     `broker_id` that isn't a valid ObjectId answers 500 (finding API-6).
 
-    **Contract version** 0.3.0 describes the code as released in 0.4.0. Conventions,
+    **Contract version** 0.4.0 describes the code as released in 0.5.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
@@ -71,7 +71,12 @@ paths:
       description: |
         The URL must be `mqtt://host[:port]` or `mqtts://host[:port]` (TLS, with the
         broker's certificate checked against the system CAs); anything else is a
-        422. The subscriber picks up an active broker within 10 seconds.
+        422. So is a host at a private, loopback, link-local, multicast or other
+        non-public address, checked on every address its name resolves to
+        (development can allow them with `MQTT_ALLOW_PRIVATE_BROKERS`). The
+        subscriber picks up an active broker within 10 seconds, and checks the
+        address again before each connection: a refused broker's state is
+        `refused_address`.
       operationId: create_broker_api_v1_mqtt_brokers_post
       x-source: services/mqtt-svc/routers/brokers.py:create_broker
       x-roles:
@@ -196,8 +201,9 @@ paths:
       - mqtt-brokers
       summary: Try connecting to a broker
       description: |
-        Connects with the stored credentials, waiting at most 5 seconds. A failure
-        is a 200 with `status: error`, not an error status.
+        Connects with the stored credentials, waiting at most 5 seconds. A failure,
+        including a host that isn't at a public address, is a 200 with
+        `status: error`, not an error status.
       operationId: test_broker_api_v1_mqtt_brokers__broker_id__test_post
       x-source: services/mqtt-svc/routers/brokers.py:test_broker
       x-roles:
@@ -380,14 +386,19 @@ paths:
       - mqtt-public
       summary: The latest value of a topic
       description: |
-        Public. The value cached for an hour after each message. 404 when there is
-        none. The SPA doesn't use it: `/ws/mqtt` sends the cached value first.
+        For authors, editors and admins. The value cached for an hour after each
+        message. 404 when there is none. The SPA doesn't use it: `/ws/mqtt` sends the
+        cached value first, and limits other readers to the topics published
+        tutorials use.
       operationId: get_latest_api_v1_mqtt_latest_get
       x-source: services/mqtt-svc/routers/brokers.py:get_latest
       x-roles:
-      - anyone
+      - author
+      - editor
+      - admin
       x-kong-route: mqtt-routes
-      security: []
+      security:
+      - bearerAuth: []
       parameters:
       - name: broker_id
         in: query
@@ -420,6 +431,10 @@ paths:
                   value:
                     type: string
                     description: The payload as text.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -599,6 +614,7 @@ components:
           - reconnecting
           - disconnected
           - invalid_url
+          - refused_address
         tls_version:
           type:
           - string

@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn Auth Service API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Sign-in, token refresh and sign-out; sign-up with an e-mailed code; password
     reset; accepting an invitation. Every route is under `/api/v1/auth`.
@@ -16,7 +16,7 @@ info:
     a visitor with no session. Sign-out deletes both; a failed refresh deletes
     neither.
 
-    **Contract version** 0.3.0 describes the code as released in 0.4.0. Conventions,
+    **Contract version** 0.4.0 describes the code as released in 0.5.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
@@ -49,8 +49,9 @@ paths:
       x-kong-route: auth-login-route
       x-rate-limit:
       - 10 a minute per client IP
-      - 5 attempts a minute per client IP; 10 failed attempts lock the account for 15 minutes (429, with
-        Retry-After)
+      - 5 attempts a minute per client IP; 10 failed attempts from one IP lock the account for 15 minutes
+        from that IP only (429, with Retry-After); at 100 failed attempts in a day, from any IPs, the
+        owner is e-mailed and the account isn't locked
       security: []
       requestBody:
         content:
@@ -312,11 +313,13 @@ paths:
       - auth
       summary: Start signing up
       description: |
-        Checks that open registration is on and that the e-mail and username are
-        free, keeps the details for 5 minutes and publishes `email.otp` with an
-        8-digit code. Calling it again within the 5 minutes sends a new code.
-        The 409 tells the caller that an address is registered; Kong's limit of 5 a
-        minute slows that down.
+        Needs `age_confirmed: true` (16 or older; 422 otherwise). Checks that open
+        registration is on and that the username is free (409), keeps the details
+        for 5 minutes and publishes `email.otp` with an 8-digit code. Calling it
+        again within the 5 minutes sends a new code. For an e-mail address that
+        already has an account the answer is the same 202, nothing is kept, and the
+        owner is sent a note instead of a code (`email.account_notice`, at most once
+        in 15 minutes).
       operationId: pre_register_api_v1_auth_register_pre_post
       x-source: services/auth-svc/routers/register.py:pre_register
       x-roles:
@@ -858,6 +861,10 @@ components:
           maxLength: 72
           minLength: 8
           title: Password
+        age_confirmed:
+          type: boolean
+          title: Age Confirmed
+          default: false
       type: object
       required:
       - username

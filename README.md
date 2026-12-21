@@ -151,7 +151,9 @@ These e-mails really go out, so use only addresses you control. Without an SMTP 
 | 27017 | MongoDB | For tools such as MongoDB Compass; sign in with the root user from `.env` |
 | 6379 | Redis (the durable instance) | |
 
-The services themselves (8001 to 8010), the cache Redis, Kafka, ZooKeeper and Mosquitto have no ports on your machine; they are reached inside the Docker network.
+These ports listen on `127.0.0.1`, so only your own computer reaches them. To open the site to a phone on the same network, set `DEV_BIND=0.0.0.0` in `.env` and run `docker compose up -d` again; MongoDB and Redis are then open to the network too, so do it only on a network you trust.
+
+The services themselves (8001 to 8010), the cache Redis, Kafka and Mosquitto have no ports on your machine; they are reached inside the Docker network.
 
 ## Everyday commands
 
@@ -185,7 +187,7 @@ scripts/ci/stack-smoke-test.sh build           # builds every image, boots the p
 
 - Run the smoke tests from inside `services/<name>/`, so that `import main` finds that service. asset-svc also needs the system library `libmagic`.
 - `stack-smoke-test.sh` refuses to run where a `.env` exists. Run it from a clean worktree: `git worktree add ../techlearn-smoke`.
-- More checks are planned (formatting, ESLint, pyright, pre-commit hooks): [CONTRIBUTING, section 4.5](docs/CONTRIBUTING.md#45-checks).
+- A pull request's title must follow the commit convention, and a change to more than documentation needs a `CHANGELOG.md` line (or the `no-changelog` label). More checks are planned (formatting, ESLint, pyright, pre-commit hooks): [CONTRIBUTING, section 4.5](docs/CONTRIBUTING.md#45-checks).
 
 ## Building and deploying
 
