@@ -36,11 +36,15 @@ uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::te
 cd frontend && npm run type-check && npx vite build             # type-check is a blocking gate
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
+
+python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'   # the PR title and changelog rules
+PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py title
 ```
 
 - The service smoke test (`tests/service_smoke/`) imports `main.app` and checks that the OpenAPI schema builds, that `GET /api/v1/health` exists and that no route is duplicated. It needs no MongoDB, Redis or Kafka; `conftest.py` sets throwaway env vars. It must be run from inside `services/<name>/` so that `import main` resolves to that service. asset-svc also needs the system library `libmagic`.
 - Unit tests live in `services/<name>/tests/` (tutorial-svc, search-svc and shop-svc have them); CI runs that folder automatically where it exists: `uv run --frozen python -m pytest ../../tests/service_smoke tests -q`. The frontend has no unit tests and no linter: `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) is the only frontend gate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
+- `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
 - Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.
 
 ## Architecture

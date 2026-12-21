@@ -45,6 +45,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Admins choose which sites simulation blocks may show, under Settings, Simulation sites. The builder says when an address isn't on the list, and lists the sites that are.
 - Sign-up asks the person to confirm they are 16 or older. Younger learners join by invitation, which doesn't ask. The account records when it was confirmed, not a date of birth.
 - An e-mail to an account's owner when someone signs up with their address ("You already have a TechLearn account", with links to sign in and reset the password; at most one in 15 minutes), and when the account has 100 failed sign-ins in a day ("Many failed sign-ins", with a link to change the password; once a day).
+- Pull requests are checked for a title in the commit convention and for a `CHANGELOG.md` line when they change more than documentation (label `no-changelog` to skip it). A pull-request template and an `.editorconfig` are added, and `.gitignore` covers a local `docker-compose.override.yml`. [P1-24, CC-11, CL-6, CON-9]
 
 ### Changed
 

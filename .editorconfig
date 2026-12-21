@@ -1,0 +1,31 @@
+# Editor settings (CONTRIBUTING CC-14). .gitattributes still decides the line
+# endings git stores; this file makes editors write the same.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Python, and the files already written with four spaces
+[*.{py,toml,conf}]
+indent_size = 4
+
+[{Dockerfile,Dockerfile.*}]
+indent_size = 4
+
+# Two trailing spaces are a line break in Markdown
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+# Generated: written by their tools, not by hand
+[{package-lock.json,uv.lock,*.lock}]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_size = unset
