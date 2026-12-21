@@ -34,7 +34,7 @@ from utils.passwords import PROFILE, in_hash_slot
 
 log = structlog.get_logger()
 
-# Security model SD-10. Everyone else may turn it on.
+# Roles that must have a second factor (ADR-0031). Everyone else may turn it on.
 REQUIRED_ROLES = frozenset({"admin", "editor"})
 
 ISSUER = "TechLearn"

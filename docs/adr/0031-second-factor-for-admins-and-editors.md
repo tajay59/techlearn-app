@@ -58,7 +58,7 @@ For the secret: the existing `FERNET_KEY`, or a key of its own that only auth-sv
 
 ## Consequences
 
-- At the deploy, admins and editors are signed out at their next refresh and set up an app at their next sign-in. They should all sign in and do it straight after the deploy.
+- At the deploy, admins and editors are signed out at their next refresh and set up an app at their next sign-in. They should all sign in and do it straight after the deploy. An access token issued before the deploy works until it expires, at most 15 minutes (ADR-0030).
 - Keep at least two admins: one can reset the other. For the last admin, the command on the server.
 - `MFA_ENCRYPTION_KEY` must be kept with the other secrets. Without it, nobody with a second factor can sign in until an admin or the command removes it.
 - A restored backup brings back the second factors and recovery codes of that moment, used codes included.
