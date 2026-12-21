@@ -8,6 +8,7 @@ from db import mongodb
 from db.indexes import create_indexes
 from kafka import producer
 from routers import users
+from error_reporting import init_error_reporting
 
 structlog.configure(
     processors=[
@@ -43,6 +44,9 @@ async def lifespan(app: FastAPI):
     await producer.stop()
     await mongodb.disconnect()
 
+
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+init_error_reporting("user-svc")
 
 app = FastAPI(title="TechLearn User Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

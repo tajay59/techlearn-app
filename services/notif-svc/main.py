@@ -5,6 +5,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from db import mongodb
 from kafka import consumer
+from error_reporting import init_error_reporting
 
 logging.basicConfig(level=logging.INFO)
 
@@ -30,6 +31,9 @@ async def lifespan(app: FastAPI):
     await consumer.stop()
     await mongodb.disconnect()
 
+
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+init_error_reporting("notif-svc")
 
 app = FastAPI(title="TechLearn Notification Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

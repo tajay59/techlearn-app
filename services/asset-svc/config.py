@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     storage_quota_gb: float = 100.0
     # Per uploader, admins excepted; 0 turns it off (TAD RISK-27)
     storage_quota_per_user_gb: float = 20.0
-    sentry_dsn: str = ""
 
     @field_validator("secret_key")
     @classmethod

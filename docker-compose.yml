@@ -22,6 +22,11 @@
 x-common-env: &common-env
   MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  # Error reports (TRD OPS-2): off unless SENTRY_DSN is set; personal data is
+  # removed before sending (each service's error_reporting.py).
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+  SENTRY_RELEASE: ${TECHLEARN_TAG:-}
 
 x-asset-env: &asset-env
   <<: *common-env
@@ -40,7 +45,6 @@ x-asset-env: &asset-env
   CDN_BASE_URL: ${CDN_BASE_URL:-}
   STORAGE_QUOTA_GB: ${STORAGE_QUOTA_GB:-100}
   STORAGE_QUOTA_PER_USER_GB: ${STORAGE_QUOTA_PER_USER_GB:-20}
-  SENTRY_DSN: ${SENTRY_DSN:-}
 
 networks:
   techlearn:

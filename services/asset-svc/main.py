@@ -7,12 +7,13 @@ from db.mongodb import get_db
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
-from config import settings
+from config import settings  # noqa: F401  (unused since Sentry moved to error_reporting.py; #50 reads it again)
 from utils.logging_config import configure_logging
 
 configure_logging()
 
 import structlog
+from error_reporting import init_error_reporting
 logger = structlog.get_logger()
 
 
@@ -34,16 +35,6 @@ async def lifespan(app: FastAPI):
     # Dedicated pool for CPU-bound image/PDF processing.
     # max_workers=2 keeps the web process responsive under concurrent uploads.
     app.state.image_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="img")
-    if settings.sentry_dsn:
-        import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
-        from sentry_sdk.integrations.starlette import StarletteIntegration
-        sentry_sdk.init(
-            dsn=settings.sentry_dsn,
-            integrations=[StarletteIntegration(), FastApiIntegration()],
-            traces_sample_rate=0.1,
-        )
-        logger.info("sentry_initialized", dsn=settings.sentry_dsn[:20] + "…")
     await mongodb.connect()
     await redis.connect()
     await producer.start()
@@ -101,6 +92,9 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
+
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+init_error_reporting("asset-svc")
 
 app = FastAPI(title="TechLearn Asset Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)

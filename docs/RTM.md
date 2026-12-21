@@ -428,7 +428,7 @@ TRD [section 10](TRD.md#10-operations).
 | ID | Requirement | TRD | Design | Built in | Work | Evidence | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | OPS-1 | An external check every minute | Planned | Infrastructure 12 | — | P1-16 | Uptime Kuma's history | — | No case |
-| OPS-2 | One error tracker for the browser and every service | Planned | TAD 12.2 | A Sentry hook in the frontend and asset-svc, both off | P1-19 | Test errors seen in the tracker | — | No case |
+| OPS-2 | One error tracker for the browser and every service | Partial | TAD 12.2 | `error_reporting.py` in every service, `utils/errorReporting.ts` in the frontend, off unless a DSN is set (#52) | P1-19 | Test errors seen in the tracker; `tests/service_smoke/test_error_reporting.py` checks what each service sends | — | No case |
 | OPS-3 | Logs rotate | Met | Infrastructure 5 | `docker-compose.prod.yml` | PR #1 | The compose file | — | No case |
 | OPS-4 | An alert when the disk is 80% full | Planned | Infrastructure 12 | — | Roadmap 5 (Healthchecks.io) | The alert, tested once | — | No case |
 | OPS-5 | Build once, promote by tag, deploy by hand | Met | ADR-0018, ADR-0019 | `release.yml`; deployment.md | PR #1 | Release runs | — | No case |

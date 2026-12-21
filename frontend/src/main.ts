@@ -1,6 +1,5 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import * as Sentry from '@sentry/vue'
 import { config as configureZod } from 'zod/v4/core'
 import './styles/layers.css'
 import './styles/tailwind.css'
@@ -24,14 +23,11 @@ router.beforeEach(to => loadExtrasFor(app, to))
 // Start on the first page's now, not after the router's sign-in check
 loadExtrasFor(app, router.resolve(location.pathname + location.search + location.hash)).catch(() => {})
 
+// Error reports (TRD OPS-2), only when the image was built with a DSN. The
+// SDK loads in its own file, so pages without it don't download it.
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {
-  Sentry.init({
-    app,
-    dsn: sentryDsn,
-    integrations: [Sentry.browserTracingIntegration({ router })],
-    tracesSampleRate: 0.1,
-  })
+  import('./utils/errorReporting').then(m => m.startErrorReporting(app, sentryDsn)).catch(() => {})
 }
 
 app.component('AppIcon', AppIcon)

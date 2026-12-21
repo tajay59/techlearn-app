@@ -9,6 +9,18 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Upgrade
+
+- Optional: to collect errors, create a Sentry project and set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`, `production` unless set) in the server's `.env`; for the browser, set the repository variable `SENTRY_DSN_BROWSER` before the release is built. Without them nothing is sent.
+
+### Added
+
+- Error reports from every service and from the browser to Sentry (TRD OPS-2), off unless a DSN is set. Only errors are sent, not performance traces. The user, cookies, request bodies, query strings, local variables and all but a few harmless headers are left out; keys that look like secrets or personal data are blanked; e-mail addresses, `token=…`-style secrets and bearer tokens are masked in any text. A smoke test sends an error from each service to a fake Sentry and checks that nothing personal arrives.
+
+### Changed
+
+- The browser loads the Sentry SDK only when the image was built with a DSN, so the main bundle no longer carries it.
+
 ### Fixed
 
 - Simulation blocks show their simulation. The builder saved its address under one name and the viewer looked for another, so readers saw an empty frame. The frame also takes the block's title, for screen readers.

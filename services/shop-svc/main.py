@@ -8,6 +8,7 @@ from kafka import producer
 from routers import products as products_router
 from services.seeder import ensure_indexes, seed_products
 from config import settings
+from error_reporting import init_error_reporting
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -40,6 +41,9 @@ async def lifespan(app: FastAPI):
     await redis.disconnect()
     await mongodb.disconnect()
 
+
+# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
+init_error_reporting("shop-svc")
 
 app = FastAPI(title="TechLearn Shop Service", lifespan=lifespan, redirect_slashes=False)
 app.add_middleware(SecurityHeadersMiddleware)
