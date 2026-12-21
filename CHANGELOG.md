@@ -14,6 +14,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - A site that already has a brand colour in its settings keeps it. To use the new palette, an admin picks navy on the Theme page and saves.
 - After the deploy, line the tracks up with the tutorials and add the new Vue and Security tutorials for review. On the server, from `/opt/techlearn`: `docker exec -i techlearn-tutorial-svc python - --author <your username> < scripts/data/home_tracks_2026_12.py` shows what it would do; add `--apply` to do it. It renames no tutorial, retires the Pedagogy, Writing and Platform tracks unless a published tutorial is filed under one, and adds three tutorials as drafts waiting for review. Running it twice changes nothing.
 - Then link the tutorials to their tracks by ID: `docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0001-tutorial-track-id.py` shows what it would do; add `--apply` to do it. Track counts are right before and after; until it runs, renaming a track still leaves its older tutorials behind.
+- Optional: put the 20 example tutorials in the review queue under your account: from `/opt/techlearn`, `docker exec -i techlearn-tutorial-svc python - --author <your username> < seed_tutorials.py` shows what it would add; add `--apply` to add them. Review and publish the ones you want from the dashboard. Run it after the track script, so each is linked to its track.
 - Check where the home page's banners lead, in the banner editor, which now says when a link names a tutorial or part that isn't published. Such a slide is no longer shown on the home page; until a tutorial is published, only the product slides appear. Stored banners are not rewritten: their small label, button words and meta line are kept but no longer shown. Their titles and descriptions still show as typed, so read them too: the old example banners' descriptions claim savings, such as "Bundle saves $9". New sites' example banners open the Learn page.
 
 ### Added
@@ -25,7 +26,8 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
-- `seed_tutorials.py`, which fills a development database with 20 example tutorials, runs inside the tutorial-svc container and checks each page as the builder does. Elsewhere it needs `MONGO_URI`; it has no default address.
+- `seed_tutorials.py` adds the 20 example tutorials. It runs inside the tutorial-svc container and checks each page as the builder does, and it now needs a mode: `--author <username>` submits them for review, safe on a live site (it skips any that exist and deletes nothing; add `--apply` to make the changes), and `--dev` replaces and publishes them, for development only. Elsewhere it needs `MONGO_URI`; it has no default address.
+- The example tutorials claim only what they show: the Quicksort tutorial no longer says Python's `sort()` uses it, an invented research credit in Securing MQTT is gone, the FFT speed-up is corrected, and descriptions no longer promise simulations, dashboards or topics the text doesn't cover. The ESP32 sketch prints what its steps say it prints, and its serial monitor shows that output.
 - Tutorials are linked to their track by ID as well as by name, so renaming a track keeps its tutorials, which take the new name. Deleting a track unlinks its tutorials. (DATA_SCHEMA C-2)
 - A visitor who has never signed in sends a sign-in check once per browser instead of on every page, and their browser logs that error once. Sign-in sets a second cookie, `tl_signed_in`, that only says a session exists.
 - The home page says what TechLearn is: "Learn electronics, IoT and software by building them." It no longer promises tutorials the library doesn't have. (DD-1)
@@ -53,6 +55,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
+- The example tutorials' diagrams draw (the seed wrote their source under a name the viewer doesn't read, and one had a label Mermaid can't parse), and the ESP32 serial monitor shows its baud rate.
 - The example tutorials from `seed_tutorials.py` show their paragraphs, tables, quizzes, tabs, diagrams, timelines and flashcards; they were written with settings the viewer doesn't read. Their pictures don't exist, so those blocks are left out, as are the live-data and simulation blocks, which need a broker or a simulation address.
 - Opening TechLearn in two tabs at once, or a page retrying its sign-in check, no longer signs you out. Each sign-in token is now unique, and for 30 seconds a just-replaced one is answered with its replacement.
 - Small grey, green and amber text on the home, Learn, shop and Search pages is dark enough to read (WCAG AA), whatever colour a track has. (DES-1, in part)
