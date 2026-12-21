@@ -33,7 +33,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Fixed
 
-- **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events and buttons in tutorials show the colour the author chose. All of them pass WCAG AA.
+- **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
 - Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
 
 ## [0.8.0] - 2026-12-21

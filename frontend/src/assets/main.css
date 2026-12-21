@@ -67,6 +67,14 @@ body {
 .tutorial-canvas {
   font-family: var(--tutorial-body-font, inherit);
 }
+/* Vuetify's tonal buttons, chips and alerts tint their background with 12% of
+   their colour; on that, the status colours fall just short of 4.5:1. 8% keeps
+   them above it on cards and the page (design brief 3.2). Vuetify sets the
+   value again on each themed component, hence the second selector. */
+.tutorial-canvas,
+.tutorial-canvas .v-theme--light {
+  --v-activated-opacity: 0.08;
+}
 /* No lone word on a paragraph's last line; headings wrap into even lines. */
 .tutorial-canvas p,
 .tutorial-canvas li { text-wrap: pretty; }

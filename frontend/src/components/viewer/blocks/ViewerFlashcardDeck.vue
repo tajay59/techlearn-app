@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useSwipe } from '@vueuse/core'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
 import type { FlashCard } from '@/types/blocks'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
@@ -10,6 +11,7 @@ import { blockProgressUrl } from '@/utils/blockId'
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
 const auth = useAuthStore()
 
 // ── Deck ───────────────────────────────────────────────────────────────────────
@@ -172,8 +174,9 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         </div>
         <VProgressLinear
           :model-value="(known.size / allCards.length) * 100"
-          color="success"
-          bg-color="gray-100"
+          :color="colour('success')"
+          bg-color="var(--b-surface-2)"
+          :bg-opacity="1"
           rounded
           height="6"
         />
@@ -185,8 +188,8 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <p class="text-lg font-semibold text-green-800 mb-1">All done!</p>
         <p class="text-sm text-green-600 mb-5">You've marked all {{ allCards.length }} cards as known.</p>
         <div class="flex gap-3 justify-center">
-          <VBtn variant="tonal" color="success" @click="reset">Start over</VBtn>
-          <VBtn variant="outlined" color="warning" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
+          <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
+          <VBtn variant="outlined" :color="colour('warning')" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
             Review again
           </VBtn>
         </div>
@@ -214,7 +217,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
                 size="x-small"
-                color="primary"
+                :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
               >{{ currentCard.tag }}</VChip>
@@ -242,7 +245,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
                 size="x-small"
-                color="primary"
+                :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
               >{{ currentCard.tag }}</VChip>
@@ -255,7 +258,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <!-- Self-assessment (shown after flip) -->
         <div v-if="isFlipped" class="flex gap-3 mb-4">
           <VBtn
-            color="warning"
+            :color="colour('warning')"
             variant="tonal"
             class="flex-1"
             @click="markLearning(currentCard)"
@@ -264,7 +267,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
             Still learning
           </VBtn>
           <VBtn
-            color="success"
+            :color="colour('success')"
             variant="tonal"
             class="flex-1"
             @click="markKnown(currentCard)"
@@ -303,7 +306,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <!-- Known indicator for current card -->
         <div v-if="known.has(currentCard.id) || learning.has(currentCard.id)" class="mt-2 text-center">
           <VChip
-            :color="known.has(currentCard.id) ? 'success' : 'warning'"
+            :color="colour(known.has(currentCard.id) ? 'success' : 'warning')"
             variant="tonal"
             size="x-small"
           >
