@@ -277,7 +277,8 @@ function simSrc(src: unknown): string {
         sandbox="allow-scripts allow-forms"
         referrerpolicy="no-referrer"
         class="w-full h-full border-none"
-        :src="simSrc(p.embed_src)"
+        :title="p.title || 'Simulation'"
+        :src="simSrc(p.src || p.embed_src)"
       />
     </div>
 
