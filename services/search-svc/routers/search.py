@@ -3,7 +3,7 @@ import copy
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pymongo.errors import ExecutionTimeout
+from pymongo.errors import ExecutionTimeout, OperationFailure
 
 from db.mongodb import get_db
 from utils.ttl_cache import TTLCache
@@ -33,12 +33,55 @@ CACHE_SIZE = 512
 results_cache = TTLCache(maxsize=CACHE_SIZE, ttl=CACHE_TTL)
 search_slots = asyncio.Semaphore(SEARCH_CONCURRENCY)
 BUSY = "Search is busy. Try again in a moment."
+# Series shown above the first page of tutorials (PRD SER-4).
+SERIES_LIMIT = 6
 
 
 def cache_key(q: str, category: str | None, tags: str | None, difficulty: str | None,
               page: int, per_page: int) -> str:
     # $text matching ignores case, so the same words in another case share an entry.
     return json.dumps([q.strip().lower(), category, tags, difficulty, page, per_page])
+
+
+async def find_series(db, q: str, category: str | None, tags: str | None,
+                      difficulty: str | None) -> list[dict]:
+    """Published series that match, from the copy of each one's published
+    page that tutorial-svc keeps in `series.listing` (Data Schema 5.20).
+
+    Series have no tags, so a tag filter finds none. A series' text index is
+    made by tutorial-svc at start-up; until it exists (a newer search-svc
+    beside an older tutorial-svc) the search still works, without series."""
+    if tags:
+        return []
+    query: dict = {"status": "published"}
+    if q:
+        query["$text"] = {"$search": q}
+    if category:
+        query["listing.category"] = category
+    if difficulty:
+        query["listing.difficulty"] = difficulty
+    projection = {"slug": 1, "listing": 1, "published_at": 1}
+    sort = [("published_at", -1)]
+    if q:
+        projection["score"] = {"$meta": "textScore"}
+        sort = [("score", {"$meta": "textScore"})]
+    try:
+        docs = await (db.series.find(query, projection).sort(sort).limit(SERIES_LIMIT)
+                      .max_time_ms(SEARCH_MAX_TIME_MS).to_list(length=SERIES_LIMIT))
+    except OperationFailure as e:
+        if isinstance(e, ExecutionTimeout):
+            raise
+        return []
+    out = []
+    for d in docs:
+        listing = d.get("listing") or {}
+        out.append({
+            "id": str(d["_id"]), "slug": d["slug"], "title": listing.get("title") or "",
+            "summary": listing.get("summary") or "", "cover_asset_id": listing.get("cover_asset_id"),
+            "difficulty": listing.get("difficulty"), "category": listing.get("category"),
+            "tutorial_count": listing.get("tutorial_count") or 0, "published_at": d.get("published_at"),
+        })
+    return out
 
 
 @router.get("/search")
@@ -100,6 +143,7 @@ async def search(
                 .max_time_ms(SEARCH_MAX_TIME_MS)
             )
             results = await cursor.to_list(length=per_page)
+        series = await find_series(db, q, category, tags, difficulty) if page == 1 else []
     except ExecutionTimeout:
         raise HTTPException(status_code=503, detail=BUSY)
     finally:
@@ -110,6 +154,8 @@ async def search(
 
     response = {
         "data": results,
+        # Page 1 only: up to SERIES_LIMIT published series (PRD SER-4).
+        "series": series,
         "meta": {
             "total": total,
             # True when there are at least `total` matches, possibly more.
@@ -120,6 +166,6 @@ async def search(
     }
     # An empty answer isn't kept: a tutorial published a moment later should
     # be found at once (the workflow check waits for exactly that).
-    if total:
+    if total or series:
         results_cache.set(key, copy.deepcopy(response))
     return response
