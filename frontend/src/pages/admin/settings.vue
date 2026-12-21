@@ -705,6 +705,7 @@ const SVG: Record<string, string> = {
                     <input
                       type="text"
                       :value="slide.tag"
+                      aria-label="Tag"
                       class="flex-1 px-2 py-1 rounded border border-gray-200 text-xs font-mono focus:outline-none focus:border-blue-400 bg-gray-50"
                       @input="patchSlide({ tag: ($event.target as HTMLInputElement).value })"
                     />
@@ -714,6 +715,7 @@ const SVG: Record<string, string> = {
                     <input
                       type="text"
                       :value="slide.href"
+                      aria-label="Link"
                       class="flex-1 px-2 py-1 rounded border border-gray-200 text-xs font-mono focus:outline-none focus:border-blue-400 bg-gray-50"
                       @input="patchSlide({ href: ($event.target as HTMLInputElement).value })"
                     />

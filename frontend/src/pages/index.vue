@@ -352,7 +352,7 @@ const {
 // A slide is left out only when what it names is known not to exist: a
 // tutorial that isn't published, a part the shop doesn't list. If a check
 // can't be made, the slide shows as typed.
-async function checkSlide(b: BannerSlide, shop: Product[] | null): Promise<ShownSlide | null> {
+async function checkSlide(b: BannerSlide, shop: Product[] | null, published: PublishedPage | null): Promise<ShownSlide | null> {
   if (b.kind === 'product') {
     const sku = slideSku(b)
     const part = shop?.find(p => p.sku === sku)
@@ -366,8 +366,12 @@ async function checkSlide(b: BannerSlide, shop: Product[] | null): Promise<Shown
   }
   const slug = slideTutorialSlug(b)
   if (!slug) return { ...b, sku: '', to: b.href || '/learn', facts: '', cta: slideButton('tutorial', false) }
+  // The published list the page already loads settles most slugs without a
+  // request; only a slug past its first page is looked up on its own.
+  const listed = published?.data.find(t => t.slug === slug)
+  if (!listed && published && published.meta.total <= published.data.length) return null
   try {
-    const { data: t } = await api.get<Tutorial>(`/tutorials/by-slug/${slug}`)
+    const t = listed ?? (await api.get<Tutorial>(`/tutorials/by-slug/${slug}`)).data
     const facts = [t.category, t.metadata?.read_time_minutes ? `${t.metadata.read_time_minutes} min` : '', t.metadata?.difficulty ?? '']
     return { ...b, sku: '', to: `/tutorial/${slug}`, facts: facts.filter(Boolean).join(' · '), cta: slideButton('tutorial', true) }
   } catch (e) {
@@ -477,16 +481,16 @@ function stockLabel(p: Product): string {
 // ── Data fetch ─────────────────────────────────────────────────────────────────
 
 async function fetchAll() {
+  // A retry (after a failure) asks again; the first call uses the shared request
+  if (publishedTried) publishedRequest = requestPublished()
+  publishedTried = true
   loading.value = true
   failed.value  = false
   try {
     // allSettled: one failed call (tracks, stats) must not blank the
     // tutorial list (TAD RISK-1). Only a missing list is reported.
     const [tutRes, tracksRes, statsRes] = await Promise.allSettled([
-      api.get<{ data: Tutorial[]; meta: { total: number } }>(
-        '/tutorials/published',
-        { params: { page: 1, per_page: 100 } },
-      ),
+      publishedRequest,
       api.get<Track[]>('/tracks'),
       api.get<PublicStats>('/tutorials/public/stats'),
     ])
@@ -517,8 +521,12 @@ async function fetchResume() {
 
 async function fetchBanners() {
   try {
-    const [res, shop] = await Promise.all([api.get<BannerSlide[]>('/settings/banners'), shopRequest])
-    const shown = await Promise.all(res.data.map(b => checkSlide(b, shop)))
+    const [res, shop, published] = await Promise.all([
+      api.get<BannerSlide[]>('/settings/banners'),
+      shopRequest,
+      publishedRequest.then(r => r.data, () => null),
+    ])
+    const shown = await Promise.all(res.data.map(b => checkSlide(b, shop, published)))
     bannerSlides.value = shown.filter((b): b is ShownSlide => b !== null)
   } catch {
     // no banners: the section is hidden
@@ -530,6 +538,12 @@ async function fetchBanners() {
 // One available part from each category, up to four, those used in tutorials first
 // The shop's list, read once for the parts and the product slides; null if it
 // couldn't be read (the parts section then stays hidden).
+// The published tutorials, asked for once: the lists and the banner check share them
+type PublishedPage = { data: Tutorial[]; meta: { total: number } }
+const requestPublished = () => api.get<PublishedPage>('/tutorials/published', { params: { page: 1, per_page: 100 } })
+let publishedRequest = requestPublished()
+let publishedTried = false
+
 const shopRequest: Promise<Product[] | null> = api
   .get<{ items: Product[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
   .then(res => res.data.items)
