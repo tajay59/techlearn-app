@@ -167,7 +167,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Coverage | The critical files of each service (`tests/coverage-critical.toml`) and of the frontend (`frontend/vitest.config.mts`) stay at or above their floor; the target is 90% | In CI (Test Strategy TD-2) |
 | End-to-end, accessibility | Playwright in Chromium with axe | Planned (Test Strategy TD-3, TD-7) |
 | Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
-| pre-commit | The same hooks as on the developer's PC (CD-7) | Planned |
+| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check, LF line endings and no file over 1 MB; ruff format, ESLint and Prettier join as P1-24 adds them. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
 
@@ -496,7 +496,7 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 1. **GitHub settings** (the owner): allow squash merging only, with the pull request's title as the default commit title, and delete branches after merging (CD-3). Delete the remote branches that are already merged (CON-5).
 2. **`.editorconfig`** (done): UTF-8, LF, a final newline, trimmed trailing spaces; 4 spaces for Python, TOML, nginx configuration and Dockerfiles, 2 for everything else (CC-14). Add `.env.*` with `!.env.example`, and `docker-compose.override.yml`, to `.gitignore` (CON-9).
 3. **The pull-request template** (done): section 14, as `.github/pull_request_template.md`.
-4. **pre-commit** (CD-7): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
+4. **pre-commit** (CD-7, done): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
 5. **ruff format** (CD-1): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
 7. **ESLint** (CD-1): `frontend/eslint.config.js`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
