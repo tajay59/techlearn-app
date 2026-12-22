@@ -394,8 +394,11 @@ operations:
     description: |
       Creates the record if needed. 100 % marks the tutorial completed; a lower
       value later marks it not completed again. `time_spent_seconds` replaces the
-      stored value. Any tutorial ID is accepted, published or not (DATA-17).
+      stored value. Any tutorial's ID is accepted, published or not (DATA-17). A
+      record for a tutorial that doesn't exist, or that was deleted while the
+      reader had it open, isn't created: 404 (DATA_SCHEMA 13.4).
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Updated'}
@@ -404,8 +407,10 @@ operations:
     summary: Record a quiz result
     description: |
       The browser marks the quiz and sends the score; the server stores it as sent
-      (DATA-17). Each attempt replaces the last and adds one to `attempts`.
+      (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
+      with reading progress, a tutorial that doesn't exist gets no record: 404.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/QuizRecorded'}
@@ -420,7 +425,9 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
     summary: Mark a flashcard known or still being learned
+    description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Recorded'}
@@ -435,7 +442,9 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
     summary: Tick or untick a procedure step
+    description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Recorded'}

@@ -1422,7 +1422,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 9. Page tree 1.9 (C-9), with the DATA-10 fixes.
 10. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
 11. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
-12. Remove the versions, progress and notifications of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`.
+12. Remove the versions, progress and notifications of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`. It can be run again at any time, and should be whenever tutorial-svc logs `tutorial_cleanup_failed`.
 
 ### 13.8 Change history
 

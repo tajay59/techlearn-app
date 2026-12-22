@@ -1,7 +1,9 @@
-"""Deleting a tutorial removes what belongs to it (DATA_SCHEMA 13.4, D-5), and
+"""Deleting a tutorial removes what belongs to it (DATA_SCHEMA 13.4, D-5),
+nothing written about it afterwards brings any of it back, and
 scripts/migrations/0002-tutorial-orphans.py removes what earlier deletions
 left, with a real MongoDB and Redis (Test Strategy TD-1)."""
 import importlib.util
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,6 +137,102 @@ async def test_a_failed_cleanup_still_deletes_the_tutorial(api, db, tokens, monk
     r = await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
     assert r.status_code == 204
     assert await db.tutorials.count_documents({"_id": ObjectId(tutorial_id)}) == 0
+
+
+PROGRESS_WRITES = (
+    ("PUT", "", {"read_percentage": 40}),
+    ("POST", "/quiz", {"quiz_block_id": "q1", "score": 1, "max_score": 2, "passed": False}),
+    ("POST", "/flashcards/b1/progress", {"card_id": "c1", "known": True}),
+    ("POST", "/procedure/b1/progress", {"step_id": "s1", "checked": True}),
+)
+
+
+@pytest.mark.parametrize(("method", "path", "body"), PROGRESS_WRITES)
+async def test_a_reader_with_a_deleted_tutorial_open_brings_no_progress_back(api, db, tokens, method, path, body):
+    author, admin, reader = tokens.user("author"), tokens.user("admin"), tokens.user("student")
+    tutorial_id = await create(api, author)
+    url = f"/api/v1/progress/{tutorial_id}{path}"
+    theirs = {"tutorial_id": ObjectId(tutorial_id)}
+
+    r = await api.request(method, url, json=body, headers=reader.headers)
+    assert r.status_code == 200, r.text
+    assert await db.progress.count_documents(theirs) == 1  # kept while the tutorial is there
+
+    assert (await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)).status_code == 204
+    r = await api.request(method, url, json=body, headers=reader.headers)
+    assert r.status_code == 404
+    assert await db.progress.count_documents(theirs) == 0
+
+
+TUTORIAL_EVENTS = ("tutorial.submitted", "tutorial.approved", "tutorial.published", "tutorial.unpublished")
+
+
+class Sockets:
+    """Stands in for the WebSocket hub: keeps what the consumer sends, and runs
+    `while_sending` as it sends."""
+
+    def __init__(self):
+        self.sent: list = []
+        self.while_sending: Callable[[], Awaitable[None]] | None = None
+
+    async def send(self, *args):
+        self.sent.append(args)
+        if self.while_sending:
+            await self.while_sending()
+
+
+@pytest.fixture
+def sockets(db, monkeypatch):
+    """kafka/consumer.py on the test database, sending to a Sockets."""
+    import kafka.consumer as consumer
+
+    hub = Sockets()
+    monkeypatch.setattr(consumer, "get_db", lambda: db)
+    monkeypatch.setattr(consumer, "send_to_role", hub.send)
+    monkeypatch.setattr(consumer, "send_to_user", hub.send)
+    return hub
+
+
+async def someone_for_the_roles(db) -> None:
+    """Workflow events notify every active editor and admin."""
+    await db.users.insert_one({"role": "admin", "is_active": True})
+
+
+@pytest.mark.parametrize("topic", TUTORIAL_EVENTS)
+async def test_a_late_event_about_a_deleted_tutorial_stores_and_sends_nothing(api, db, tokens, sockets, topic):
+    import kafka.consumer as consumer
+
+    tutorial_id, admin = await create(api, tokens.user("author")), tokens.user("admin")
+    await someone_for_the_roles(db)
+    about = {"tutorial_id": tutorial_id}
+    await consumer._dispatch(topic, about)
+    assert sockets.sent
+    assert await db.notifications.count_documents(about) >= 1  # while the tutorial is there
+
+    assert (await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)).status_code == 204
+    sockets.sent.clear()
+    await consumer._dispatch(topic, about)
+    assert sockets.sent == []
+    assert await db.notifications.count_documents(about) == 0
+
+
+@pytest.mark.parametrize("topic", TUTORIAL_EVENTS)
+async def test_a_notification_stored_as_its_tutorial_goes_is_taken_back(api, db, tokens, sockets, topic):
+    """The tutorial goes after the consumer has looked it up and before it
+    stores the notification, as an admin's delete could."""
+    import kafka.consumer as consumer
+
+    tutorial_id = await create(api, tokens.user("author"))
+    await someone_for_the_roles(db)
+    about = {"tutorial_id": tutorial_id}
+
+    async def delete_it():
+        await db.tutorials.delete_one({"_id": ObjectId(tutorial_id)})
+
+    sockets.while_sending = delete_it
+    await consumer._dispatch(topic, about)
+    assert sockets.sent  # it went on to store, just after sending
+    assert await db.notifications.count_documents(about) == 0
 
 
 def load_migration():

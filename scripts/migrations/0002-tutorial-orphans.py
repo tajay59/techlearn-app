@@ -4,15 +4,19 @@ Deleting a tutorial used to remove only the tutorial: its versions, readers'
 progress and the notifications about it stayed, pointing at nothing. Deleting
 one now removes them too; this removes those that earlier deletions left.
 
-Run once after deploying the release that brings it, from /opt/techlearn:
+Run it after deploying the release that brings it, from /opt/techlearn:
 
     docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0002-tutorial-orphans.py
     docker exec -i techlearn-tutorial-svc python - --apply < scripts/migrations/0002-tutorial-orphans.py
 
-Without --apply it only prints what it would remove. Running it again removes
-nothing more. Each tutorial is looked up again just before its documents are
-removed, so a tutorial created while this runs keeps its own. With --apply it
-records itself in `schema_migrations`.
+Without --apply it only prints what it would remove. It can be run again at
+any time and removes only what is left: run it again whenever tutorial-svc
+logs `tutorial_cleanup_failed`, a delete whose clean-up stopped part way. A
+tutorial's editing lock is not its business: a lock left behind expires by
+itself (LOCK_TTL in services/tutorial-svc/routers/locks.py). Each tutorial is
+looked up again just before its documents are removed, so a tutorial created
+while this runs keeps its own. With --apply it records itself in
+`schema_migrations`.
 """
 import argparse
 import sys

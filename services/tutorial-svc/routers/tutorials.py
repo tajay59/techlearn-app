@@ -457,10 +457,14 @@ async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
     readers' progress, the notifications about it and its editing lock.
 
     The tutorial goes first, so a failure here leaves only documents that
-    nothing reaches; scripts/migrations/0002-tutorial-orphans.py removes them.
-    A save that was under way writes its version, finds the tutorial gone and
-    takes the version back (routers/pages.py, routers/versions.py).
-    Older documents may hold the ID as a string, so both forms are matched."""
+    nothing reaches; scripts/migrations/0002-tutorial-orphans.py, which can be
+    run at any time, removes them. A lock left behind expires by itself
+    (LOCK_TTL in routers/locks.py). A save that was under way writes its
+    version, finds the tutorial gone and takes the version back
+    (routers/pages.py, routers/versions.py); progress and notifications
+    written meanwhile are taken back the same way (routers/progress.py,
+    kafka/consumer.py). Older documents may hold the ID as a string, so both
+    forms are matched."""
     either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
     await db.versions.delete_many(either)
     await db.progress.delete_many(either)
@@ -489,9 +493,12 @@ async def delete_tutorial(
     try:
         await _delete_what_belongs_to(db, redis, deleted["_id"])
     except Exception:
-        # The tutorial is gone either way, so the request succeeds; what is
-        # left, nothing reaches, and the 0002 migration removes it.
-        log.exception("tutorial_cleanup_failed tutorial_id=%s", deleted["_id"])
+        # The tutorial is gone either way, so the request succeeds. Nothing
+        # reaches what is left, and running the 0002 migration removes it.
+        log.exception(
+            "tutorial_cleanup_failed tutorial_id=%s fix=scripts/migrations/0002-tutorial-orphans.py",
+            deleted["_id"],
+        )
 
 
 @router.patch("/{tutorial_id}/theme", response_model=TutorialResponse)
