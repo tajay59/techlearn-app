@@ -4,13 +4,13 @@
 openapi: 3.1.0
 info:
   title: TechLearn Notification Service API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     notif-svc has no API of its own. It consumes the `email.*` Kafka topics, sends
     each e-mail over SMTP and logs the send in `email_logs`; see
     [events.asyncapi.yaml](events.asyncapi.yaml). Only its health check is HTTP.
 
-    **Contract version** 0.7.0 describes the code as released in 0.11.0. Conventions,
+    **Contract version** 0.8.0 describes the code as released in 0.12.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).

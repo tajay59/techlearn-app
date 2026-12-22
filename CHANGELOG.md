@@ -10,6 +10,41 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
+Images `0.12.0` · [app#98], [app#99], [app#100], [app#101], [app#102] · API and events: contract 0.8.0
+
+**Release notes.** Deleting a tutorial now also deletes its versions, its readers' progress, the notifications about it and its editing lock. In the builder, the block palette stays covered until the tutorial is open, so a block can no longer be added and then lost. On the MQTT admin page, a broker whose sensors are quiet no longer shows as disconnected.
+
+### Upgrade
+
+- **From 0.11.0**, which production runs: nothing to run before the deploy. Deploy as usual, `git fetch -q --tags && bash <(git show v0.12.0:scripts/deploy/deploy.sh) 0.12.0`. Kong, nginx and the Compose files are unchanged, so nothing needs a restart afterwards. From 0.10.0, restart Kong after this deploy too, as 0.11.0's Upgrade says.
+- After the deploy, remove what earlier deletions of tutorials left behind. From `/opt/techlearn`, see what would go, then remove it:
+
+  ```sh
+  docker exec -i techlearn-tutorial-svc python - < scripts/migrations/0002-tutorial-orphans.py
+  docker exec -i techlearn-tutorial-svc python - --apply < scripts/migrations/0002-tutorial-orphans.py
+  ```
+
+  It removes only versions, progress and notifications whose tutorial no longer exists, and it can be run again at any time. Run it again whenever tutorial-svc logs `tutorial_cleanup_failed`, which means a delete's clean-up stopped part way. A lock left behind expires by itself.
+
+  `--apply` changes figures people see: Admin › Analytics stops counting the readers of deleted tutorials (its "Unknown" rows go), and readers' profiles leave deleted tutorials out of their totals. Each delete from now on does the same. If the current figures matter, note them first.
+- Going back with `deploy.sh --rollback` works: what the clean-up removed belonged to tutorials that no longer exist, and 0.11.0 doesn't need it. A tutorial deleted while 0.11.0 runs leaves its data behind again; run the clean-up again once 0.12.0 is back.
+
+### Changed
+
+- Every Python file is laid out by `ruff format`, and ruff now also sorts imports (`I`) and asks for the current Python's syntax (`UP`, target Python 3.15); CI and pre-commit check both. Before you push a Python change, run `ruff check --fix` and `ruff format`. (CON-3 fixed; CONTRIBUTING CD-1, P1-24 steps 5 and 8)
+
+### Removed
+
+- **gridstack and interact.js**, which nothing in the frontend used. The builder keeps its blocks in one column and moves them with the browser's own drag and drop. The 0.10.0 notes said the builder's grid came from gridstack 14 ([app#2]); it never did, so their grid check tested that block list, which is what authors use.
+
+### Fixed
+
+- **The builder takes no blocks until the tutorial is open.** The palette stayed clickable above the "Opening builder…" screen and the "Tutorial is locked" notice: a block added before the tutorial's page arrived disappeared when it did, and one added under the locked notice went into this browser's unsaved copy. Both screens now cover the palette, and the builder underneath takes no clicks or keys until the tutorial is open.
+- **Deleting a tutorial no longer leaves its versions, progress and notifications behind.** They stayed in the database, pointing at nothing, although both delete dialogs say the versions and progress go. They are now deleted with the tutorial, and so is its editing lock, as DATA_SCHEMA 13.4 (D-5) decided. A reader who still has the tutorial open no longer brings their progress back by reading on, and a late event about it no longer brings a notification back. Still to come from D-5: deleting only archived tutorials, removing its asset references, an audit entry and a `tutorial.deleted` event.
+- **A broker whose sensors are quiet no longer shows as disconnected** on the MQTT admin page. Its state stayed `connected` only while messages arrived, and lapsed two minutes after the last one; mqtt-svc now keeps it while the connection is open. A lost connection shows `reconnecting` while mqtt-svc keeps trying, as before. (Found in the review of [app#71])
+
 ## [0.11.0] - 2026-12-22
 
 Images `0.11.0` · [app#83], [app#90], [app#91], [app#93], [app#94], [app#95], [app#96] · API and events: contract 0.7.0
@@ -613,7 +648,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
@@ -685,3 +721,8 @@ Defaults chosen while writing, which can be changed:
 [app#94]: https://github.com/tajay59/techlearn-app/pull/94
 [app#95]: https://github.com/tajay59/techlearn-app/pull/95
 [app#96]: https://github.com/tajay59/techlearn-app/pull/96
+[app#98]: https://github.com/tajay59/techlearn-app/pull/98
+[app#99]: https://github.com/tajay59/techlearn-app/pull/99
+[app#100]: https://github.com/tajay59/techlearn-app/pull/100
+[app#101]: https://github.com/tajay59/techlearn-app/pull/101
+[app#102]: https://github.com/tajay59/techlearn-app/pull/102

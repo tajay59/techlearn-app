@@ -6,13 +6,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
-### Next 0.x release
-
-#### Changed
-
-- `DELETE /api/v1/tutorials/{tutorial_id}` also deletes the tutorial's versions, readers' progress, the notifications about it and its editing lock. Workflow events about a tutorial that is gone no longer bring a notification.
-- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` no longer create a record for a tutorial that doesn't exist, as after it was deleted: they answer `404` instead. The SPA ignores errors from these calls, so it needs no change.
-
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
@@ -40,6 +33,19 @@ The proposal of README section 11, to be confirmed route by route in the release
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.8.0] - 2026-12-22
+
+Ships with TechLearn 0.12.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Changed
+
+- `DELETE /api/v1/tutorials/{tutorial_id}` also deletes the tutorial's versions, readers' progress, the notifications about it and its editing lock. Workflow events about a tutorial that is gone no longer bring a notification.
+- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` no longer create a record for a tutorial that doesn't exist, as after it was deleted: they answer `404` instead. The SPA ignores errors from these calls, so it needs no change.
+
+### Fixed
+
+- `GET /api/v1/mqtt/brokers/bridges/state` answers `connected` for a broker whose connection is open, however long its topics are quiet. It answered `disconnected` from two minutes after the last message.
 
 ## [0.7.0] - 2026-12-22
 
