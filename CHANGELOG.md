@@ -9,6 +9,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Changed
+
+- The release tag can be pushed as soon as the release pull request merges: the tag run waits, up to 20 minutes, for `main`'s release run of the same commit to pass, then re-tags its images. Before, it failed if that run hadn't finished.
+- `main` is protected: a pull request merges only when its 18 checks have passed, and auto-merge (`gh pr merge --auto --squash`) is on. See CONTRIBUTING CD-2. (CON-1)
+
 ## [0.10.0] - 2026-12-22
 
 Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [app#87], [app#88] · API and events: contract 0.6.0 (unchanged)
