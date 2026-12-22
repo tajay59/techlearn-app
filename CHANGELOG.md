@@ -10,8 +10,15 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+Images `0.11.0` · [app#83], [app#90], [app#91], [app#93], [app#94], [app#95], [app#96] · API and events: contract 0.7.0
+
+**Release notes.** Authors can now join tutorials that build one project into a **series**, with a page of its own: a title, a summary, what readers will build, and the parts in order. A series page is reviewed like a tutorial: its author submits it, an editor or admin approves it, and an admin publishes it. Readers find published series on the home page and in search, and each part of a series shows where it stands among the others. The builder, admin and profile pages show their colours again: sliders, switches, tabs, selected buttons and the admin avatar were grey, black or missing.
+
 ### Upgrade
 
+- **From 0.10.0**, which production runs: deploy as usual, `git fetch -q --tags && bash <(git show v0.11.0:scripts/deploy/deploy.sh) 0.11.0`, then restart Kong (the last bullet here). If 0.10.0's step 3 isn't finished (MongoDB's feature compatibility version is still `8.0`), finish it after this deploy: do its checks, open the Dashboard's Series list too, and only then raise the version. Until it is raised, `deploy.sh --rollback` can still go back. From 0.9.0, follow 0.10.0's Upgrade steps 1 to 3 (below) with this deploy command instead, restarting Kong straight after it; there is no need to deploy 0.10.0 first.
 - **Series:** nothing to run before the deploy. tutorial-svc creates the indexes of the new `series` and `series_versions` collections, and one on `tutorials.series_id`, when it starts. The previous version ignores them, so `deploy.sh --rollback` still works; series made meanwhile are kept but not shown.
 - **After the deploy, restart Kong** so it reads the new `/api/v1/series` routes in `kong/kong.yml`: from `/opt/techlearn`, `docker compose restart kong` (plain `docker compose`, no `-f`). `deploy.sh` recreates only containers whose definition changed, and Kong's didn't, so it keeps the old routes until restarted; until then series pages answer "Page not found". Do the same after a rollback.
 
@@ -28,10 +35,13 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 - The release tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass, then re-tags its images. Before, it failed if that run hadn't finished.
 - `main` is protected: a pull request merges only when its 18 checks have passed, and auto-merge (`gh pr merge --auto --squash`) is on. See CONTRIBUTING CD-2. (CON-1)
+- A pull request's changelog entry goes in a file of its own, `changelog.d/<branch>.md`, instead of CHANGELOG.md, so pull requests no longer conflict on it; the release pull request joins them into CHANGELOG.md (`scripts/ci/changelog_fragments.py collect`), and its CI fails if one is left behind. Entries already under *Unreleased* stay. (CONTRIBUTING 4.4, 4.8)
+- CI starts the API tests' MongoDB and Redis a second time if the first start fails, after printing their logs.
 
 ### Fixed
 
 - The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
+- **The builder, admin and account pages show their colours.** Sliders, switches, tabs, selected buttons, progress and `type="warning"` alerts in the block panels, the admin sidebar's selected item and avatar, and the profile page's buttons were grey or black, or (the admin avatar) not there at all. They now take the theme's brand and status colours: Vuetify's theme colour classes are switched on. A switch that is on is now a different colour from one that is off (3.84:1 on the panel; both were the same grey). In the reader, only the flashcard deck's arrow buttons change, from ink to the brand colour (13.13:1). The few Vuetify palette names in these pages (`blue-darken-2`, `grey`, `grey-lighten-5`, `purple`) became tokens.
 
 ### Security
 
@@ -603,7 +613,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...v0.8.0
@@ -667,3 +678,10 @@ Defaults chosen while writing, which can be changed:
 [app#85]: https://github.com/tajay59/techlearn-app/pull/85
 [app#87]: https://github.com/tajay59/techlearn-app/pull/87
 [app#88]: https://github.com/tajay59/techlearn-app/pull/88
+[app#83]: https://github.com/tajay59/techlearn-app/pull/83
+[app#90]: https://github.com/tajay59/techlearn-app/pull/90
+[app#91]: https://github.com/tajay59/techlearn-app/pull/91
+[app#93]: https://github.com/tajay59/techlearn-app/pull/93
+[app#94]: https://github.com/tajay59/techlearn-app/pull/94
+[app#95]: https://github.com/tajay59/techlearn-app/pull/95
+[app#96]: https://github.com/tajay59/techlearn-app/pull/96
