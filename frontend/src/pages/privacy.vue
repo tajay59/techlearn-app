@@ -151,10 +151,8 @@ const UPDATED = '22 December 2026'
         <strong>Server and security logs:</strong> until newer entries replace them. The logs have a
         fixed size, not a fixed number of days.
       </li>
-      <li>
-        <strong>The record of e-mails, and notifications:</strong> until your account is deleted. We
-        plan to delete them sooner automatically, and will update this page when we do.
-      </li>
+      <li><strong>The record of e-mails we sent you:</strong> 90 days.</li>
+      <li><strong>Notifications:</strong> 12 months.</li>
       <li>
         <strong>Backups:</strong> encrypted copies, usually replaced within about a week. Something
         you delete stays in them until then.
