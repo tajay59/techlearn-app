@@ -513,8 +513,14 @@ onMounted(async () => {
                 </small>
               </div>
 
-              <!-- Submit -->
+              <!-- Submit; the terms open in a new tab, so what was typed stays -->
               <div class="form-field pt-1">
+                <p class="mb-3 text-xs text-gray-500">
+                  By creating an account you agree to the
+                  <RouterLink to="/terms" target="_blank" class="text-gray-900 underline"
+                    >Terms of Use</RouterLink
+                  >.
+                </p>
                 <button
                   type="submit"
                   :disabled="isSubmitting"

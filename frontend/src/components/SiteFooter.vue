@@ -94,9 +94,16 @@ const groups = computed(() => {
       </nav>
     </div>
     <div class="border-t border-b-border bg-b-surface">
-      <p class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-3 font-mono text-[11px] text-b-muted">
-        © {{ year }} TechLearn
-      </p>
+      <div
+        class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-2 flex flex-wrap items-center justify-between gap-x-6 text-b-muted"
+      >
+        <p class="font-mono text-[11px]">© {{ year }} TechLearn</p>
+        <RouterLink
+          to="/terms"
+          class="inline-block py-1.5 text-[13px] hover:text-b-ink hover:underline no-underline transition-colors"
+          >Terms of Use</RouterLink
+        >
+      </div>
     </div>
   </footer>
 </template>

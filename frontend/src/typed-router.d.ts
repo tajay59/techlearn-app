@@ -205,6 +205,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/terms': RouteRecordInfo<
+      '/terms',
+      '/terms',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/tutorial/[slug]': RouteRecordInfo<
       '/tutorial/[slug]',
       '/tutorial/:slug',
@@ -378,6 +385,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/shop.vue': {
       routes:
         | '/shop'
+      views:
+        | never
+    }
+    'src/pages/terms.vue': {
+      routes:
+        | '/terms'
       views:
         | never
     }
