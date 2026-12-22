@@ -14,6 +14,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
 - pyright type checks in CI for every service and the shared package, in standard mode. Today's 290 errors are a baseline (`tests/pyright-baseline.json`) that may only shrink: a change that adds one fails. [P1-24, CD-6]
 
+### Changed
+
+- The release tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass, then re-tags its images. Before, it failed if that run hadn't finished.
+- `main` is protected: a pull request merges only when its 18 checks have passed, and auto-merge (`gh pr merge --auto --squash`) is on. See CONTRIBUTING CD-2. (CON-1)
+
 ### Fixed
 
 - The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
