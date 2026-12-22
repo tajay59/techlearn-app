@@ -6,7 +6,7 @@ import { idbClear, idbLoad } from '@/composables/useBuilderIDB'
 import type { PageTree } from '@/types/tutorial'
 import { useBuilderStore } from './builder'
 
-const ID = 'tutorial-1'
+const ID = '6b286584829f5dcccca615fe'
 const HEARTBEAT = 5 * 60 * 1000
 const onServer = (): PageTree => ({ schema_version: '1.8', layout: [] })
 
@@ -179,4 +179,14 @@ describe('the editing lock', () => {
     await flushPromises()
     expect(store.lockLost).toBe(true)
   })
+})
+
+describe('the tutorial ID', () => {
+  it.each(['../6b286584829f5dcccca615fe/approve', '6b286584829f5dcccca615fe%2F..', 'new', ''])(
+    'refuses %j and sends nothing', async (id) => {
+      const store = useBuilderStore()
+      await expect(store.loadTutorial(id)).rejects.toThrow('There is no such tutorial.')
+      expect(api.get).not.toHaveBeenCalled()
+      expect(store.tutorialId).toBeNull()
+    })
 })

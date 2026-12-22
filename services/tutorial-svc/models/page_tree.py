@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from models.addresses import check_block_addresses
@@ -69,11 +69,19 @@ class PageTreeIn(BaseModel):
     schema_version: str = "1.0"
     canvas_max_width: str | None = None
     layout: list[BlockIn] = Field(default_factory=list)
-    # Internal save metadata — stripped before persisting
-    _save_type: str | None = None
-    _label: str | None = None
+    # How the version was saved, sent as "_save_type" and "_label" and never
+    # stored in the tree (see tree_doc). A client can't mark its own save as
+    # "published", the type the version panel shows for a published version.
+    save_type: Literal["autosave", "manual"] = Field("autosave", alias="_save_type")
+    label: str | None = Field(None, alias="_label", max_length=200)
 
-    model_config = {"extra": "allow"}
+    # Any other top-level key is dropped, not stored: the readers get only the
+    # three keys above, whatever a client sends (Security model TH-65).
+    model_config = {"extra": "ignore"}
+
+    def tree_doc(self) -> dict[str, Any]:
+        """The tree as it is stored in a version."""
+        return self.model_dump(exclude={"save_type", "label"})
 
     @field_validator("layout")
     @classmethod
