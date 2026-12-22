@@ -43,7 +43,7 @@ def _published_cache_key(
     category: str | None, tags: str | None, page: int, per_page: int
 ) -> str:
     fingerprint = json.dumps([category, tags, page, per_page], sort_keys=True)
-    digest = hashlib.md5(fingerprint.encode()).hexdigest()
+    digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
     return f"tutorials:published:{digest}"
 
 
@@ -184,10 +184,10 @@ async def public_stats(db=Depends(get_db), cache=Depends(get_cache)):
         return json.loads(cached)
     try:
         stats = await home_counts.public_stats(db)
-    except ExecutionTimeout:
+    except ExecutionTimeout as exc:
         raise HTTPException(
             status_code=503, detail="The site is busy. Try again in a moment."
-        )
+        ) from exc
     await home_counts.cache_set(cache, home_counts.PUBLIC_STATS_CACHE_KEY, stats)
     return stats
 
@@ -497,8 +497,10 @@ async def update_tutorial(
             {"$set": update},
             return_document=ReturnDocument.AFTER,
         )
-    except DuplicateKeyError:
-        raise field_error(409, "slug", "Another tutorial already has this address")
+    except DuplicateKeyError as exc:
+        raise field_error(
+            409, "slug", "Another tutorial already has this address"
+        ) from exc
     if result is None:
         raise HTTPException(
             status_code=409,

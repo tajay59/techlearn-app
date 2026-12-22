@@ -177,7 +177,7 @@ def transcode_video(
             "Transcode task crashed for asset %s: %s", asset_id, exc, exc_info=True
         )
         if self.request.retries < self.max_retries:
-            raise self.retry(exc=exc)
+            raise self.retry(exc=exc) from exc
         # All retries exhausted — mark permanently failed
         try:
             db.assets.update_one(

@@ -96,8 +96,10 @@ def _block(kind, props, y=0, h=4, order=0, children=None):
 def _table(headers, rows):
     keys = [f"c{i}" for i in range(len(headers))]
     return {
-        "columns": [{"key": k, "label": label} for k, label in zip(keys, headers)],
-        "rows": [dict(zip(keys, row)) for row in rows],
+        "columns": [
+            {"key": k, "label": label} for k, label in zip(keys, headers, strict=True)
+        ],
+        "rows": [dict(zip(keys, row, strict=False)) for row in rows],
         "bordered": True,
     }
 

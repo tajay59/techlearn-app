@@ -28,7 +28,7 @@ def worker_status() -> dict:
 
 def _probe_duration(input_path: str) -> float | None:
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 - no shell; this service builds each path
             [
                 "ffprobe",
                 "-v",
@@ -81,7 +81,7 @@ def run_ffmpeg(asset_id: str, input_path: str, progress_cb=None) -> tuple[bool, 
         output_path,
     ]
     try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)  # noqa: S603 - no shell; this service builds each path
     except FileNotFoundError:
         return False, "ffmpeg binary not found on this host"
 
@@ -133,7 +133,7 @@ def extract_thumbnail(input_path: str, asset_id: str) -> str | None:
         thumb_path,
     ]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=30)
+        result = subprocess.run(cmd, capture_output=True, timeout=30)  # noqa: S603 - no shell; this service builds each path
         if result.returncode == 0:
             return thumb_path
     except Exception as exc:

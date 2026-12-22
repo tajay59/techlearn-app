@@ -7,3 +7,6 @@
 
 # chore: ruff format every Python file, sort imports, upgrade syntax (#98)
 ad5b401422c4adc65aebc5dfa92f8fe363301b9b
+
+# chore(frontend): format every file with Prettier (#104)
+91a6e42d961aeaf6ffb16032f6f45186627f60f6

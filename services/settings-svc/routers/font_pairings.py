@@ -79,8 +79,8 @@ async def update_pairing(
         raise HTTPException(status_code=403)
     try:
         oid = ObjectId(pairing_id)
-    except Exception:
-        raise HTTPException(status_code=422, detail="Invalid id")
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Invalid id") from exc
     result = await db.font_pairings.update_one(
         {"_id": oid}, {"$set": {"score": body.score}}
     )
@@ -101,8 +101,8 @@ async def delete_pairing(
         raise HTTPException(status_code=403)
     try:
         oid = ObjectId(pairing_id)
-    except Exception:
-        raise HTTPException(status_code=422, detail="Invalid id")
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Invalid id") from exc
     result = await db.font_pairings.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Pairing not found")

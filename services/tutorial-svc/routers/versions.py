@@ -207,7 +207,7 @@ async def restore_version(
     except ValueError as e:
         raise HTTPException(
             status_code=422, detail=f"This version can't be restored: {e}"
-        )
+        ) from e
 
     last = await db.versions.find_one(
         {"tutorial_id": ObjectId(tutorial_id)},

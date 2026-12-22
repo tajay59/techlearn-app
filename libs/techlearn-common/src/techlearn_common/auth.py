@@ -116,8 +116,8 @@ class AccessTokenVerifier:
         """Return the claims of a valid, unexpired access token, or raise 401."""
         try:
             header = jwt.get_unverified_header(token)
-        except jwt.PyJWTError:
-            raise _unauthorized("Invalid token")
+        except jwt.PyJWTError as exc:
+            raise _unauthorized("Invalid token") from exc
         # Checked before any key is used: an HS256 token "signed" with a
         # public key must never reach a verifier (algorithm confusion).
         if header.get("alg") != ALGORITHM:
@@ -132,8 +132,8 @@ class AccessTokenVerifier:
                 algorithms=[ALGORITHM],
                 options={"require": ["exp", "sub"]},
             )
-        except jwt.PyJWTError:
-            raise _unauthorized("Invalid token")
+        except jwt.PyJWTError as exc:
+            raise _unauthorized("Invalid token") from exc
         if payload.get("type") != "access" or not payload.get("role"):
             raise _unauthorized("Invalid token")
         return payload

@@ -64,7 +64,7 @@ class Api:
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return False
-            raise SystemExit(f"GET {path}: HTTP {e.code}")
+            raise SystemExit(f"GET {path}: HTTP {e.code}") from e
 
     def call(self, method: str, path: str, body=None, form=None, files=None):
         headers = {"Accept": "application/json"}
@@ -99,7 +99,7 @@ class Api:
         except urllib.error.HTTPError as e:
             raise SystemExit(
                 f"{method} {path}: HTTP {e.code} {e.read().decode(errors='replace')[:500]}"
-            )
+            ) from e
 
 
 def build_all() -> list[tuple[dict, dict]]:

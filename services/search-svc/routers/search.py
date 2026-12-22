@@ -149,8 +149,8 @@ async def search(
     slots = search_slots
     try:
         await asyncio.wait_for(slots.acquire(), SEARCH_QUEUE_SECONDS)
-    except TimeoutError:
-        raise HTTPException(status_code=503, detail=BUSY)
+    except TimeoutError as exc:
+        raise HTTPException(status_code=503, detail=BUSY) from exc
     try:
         # The search that held the slot may have been this same one.
         cached = results_cache.get(key)
@@ -172,8 +172,8 @@ async def search(
         series = (
             await find_series(db, q, category, tags, difficulty) if page == 1 else []
         )
-    except ExecutionTimeout:
-        raise HTTPException(status_code=503, detail=BUSY)
+    except ExecutionTimeout as exc:
+        raise HTTPException(status_code=503, detail=BUSY) from exc
     finally:
         slots.release()
 

@@ -61,8 +61,8 @@ async def check_broker_host(host: str, port: int) -> None:
         infos = await asyncio.get_running_loop().getaddrinfo(
             host, port, type=socket.SOCK_STREAM
         )
-    except socket.gaierror, UnicodeError:
-        raise BrokerAddressError(f"can't find the address of {host}")
+    except (socket.gaierror, UnicodeError) as exc:
+        raise BrokerAddressError(f"can't find the address of {host}") from exc
     if not infos:
         raise BrokerAddressError(f"can't find the address of {host}")
     for info in infos:

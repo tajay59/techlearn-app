@@ -36,6 +36,6 @@ def create_access_token(user_id: str, role: str, session_id: str) -> str:
 def token_response(user_id: str, role: str, session_id: str) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(user_id, role, session_id),
-        token_type="bearer",
+        token_type="bearer",  # noqa: S106 - the OAuth token type, not a secret
         expires_in=settings.access_token_expire_minutes * 60,
     )

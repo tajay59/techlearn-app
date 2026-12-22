@@ -444,7 +444,7 @@ def _check_refs(spec: dict) -> list[str]:
                     target = target.get(part) if isinstance(target, dict) else None
                 if target is None:
                     bad.append(f"{where}: $ref {ref} points nowhere")
-            for k, v in node.items():
+            for v in node.values():
                 walk(v, where)
         elif isinstance(node, list):
             for v in node:

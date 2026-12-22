@@ -21,7 +21,7 @@ try:
 except ImportError:
     sys.exit("requests not installed — run: pip install requests")
 
-PASS = "\033[32mPASS\033[0m"
+PASS = "\033[32mPASS\033[0m"  # noqa: S105 - the green PASS label, not a password
 FAIL = "\033[31mFAIL\033[0m"
 failures = []
 

@@ -74,7 +74,8 @@ def is_https(value: str) -> bool:
         return False
     try:
         parts = urlsplit(value)
-        parts.port  # an out-of-range or non-numeric port raises, as the browser refuses it
+        # An out-of-range or non-numeric port raises, as the browser refuses it.
+        _ = parts.port
     except ValueError:
         return False
     return (
@@ -106,7 +107,7 @@ def video_embed(value: str) -> str | None:
         return None
     try:
         parts = urlsplit(value)
-        parts.port
+        _ = parts.port  # raises for a port the browser would refuse, as in is_https
     except ValueError:
         return None
     if parts.scheme not in ("https", "http"):

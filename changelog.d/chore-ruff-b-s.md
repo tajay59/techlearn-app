@@ -1,0 +1,3 @@
+### Changed
+
+- ruff also checks for likely bugs (`B`, bugbear) and for a chosen set of security problems (`S`: hard-coded passwords, temp files, `pickle`, `eval`, weak hashes, `verify=False`, unsafe YAML loading, subprocess and shell calls); CI and pre-commit run both. In new code, a `raise` inside an `except` names its cause (`raise ... from exc`) and `zip()` says `strict=`. Ignore a false alarm on its own line, with the reason: `# noqa: S603 - why this call is safe`. Test files are exempt from `S105`, `S106` (a password in the code) and `S603`. Nothing changes in what the services do. `.git-blame-ignore-revs` lists the Prettier commit too. (CONTRIBUTING CC-2, amended; P1-24 step 8)

@@ -67,7 +67,7 @@ async def _require_public_address(url: str) -> None:
     try:
         await check_broker_host(target["hostname"], target["port"])
     except BrokerAddressError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 # ── Broker CRUD ────────────────────────────────────────────────────────────────

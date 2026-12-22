@@ -501,10 +501,10 @@ async def create_series(
     }
     try:
         await db.series.insert_one(doc)
-    except DuplicateKeyError:
+    except DuplicateKeyError as exc:
         raise HTTPException(
             status_code=409, detail="Another series already has this address"
-        )
+        ) from exc
     try:
         claimed = await _claim(
             db, series_id, [str(i["tutorial_id"]) for i in content["items"]]
@@ -605,12 +605,12 @@ async def save_series(
                 "content": content,
             }
         )
-    except DuplicateKeyError:
+    except DuplicateKeyError as exc:
         await _unclaim(db, series["_id"], claimed)
         raise HTTPException(
             status_code=409,
             detail="Someone saved this series meanwhile; reload it and make your changes again",
-        )
+        ) from exc
     await db.series.update_one({"_id": series["_id"]}, {"$set": {"updated_at": _now()}})
     await _release_unlisted(db, series)
     return {"version_id": str(result.inserted_id), "version_number": latest_number + 1}

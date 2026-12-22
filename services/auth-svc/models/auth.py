@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 class TokenResponse(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105 - the OAuth token type, not a secret
     # Seconds until the access token expires, so a client can refresh in time.
     expires_in: int
 

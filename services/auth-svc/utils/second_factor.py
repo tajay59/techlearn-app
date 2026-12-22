@@ -175,13 +175,13 @@ async def _use_app_code(db, redis, user: dict, code: str) -> bool:
         )
     try:
         secret = decrypt(mfa["totp_secret_enc"])
-    except InvalidToken:
+    except InvalidToken as exc:
         # MFA_ENCRYPTION_KEY isn't the one this secret was stored with.
         log.error("second_factor_secret_unreadable", user_id=user_id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Codes from your app can't be checked right now. Use a recovery code.",
-        )
+        ) from exc
     step = matching_step(secret, code, after=mfa["last_step"])
     if step is not None:
         # Conditional: of two requests with the same code, one gets it.

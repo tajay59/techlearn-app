@@ -5,14 +5,14 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 2) and the defaults chosen while writing (section 17). No questions remain open. 2026-12-17: the changelog and release rules added to sections 4.4, 4.5, 4.8, 4.9, 9 and 14, as decided in [CHANGELOG.md](../CHANGELOG.md) (CL-1 to CL-9) |
-| **Describes** | `main` at `c6ca915` (2026-12-16, PR #22): `ruff.toml`, `.github/workflows/`, `.github/dependabot.yml`, `.gitattributes`, `.gitignore`, each service's `pyproject.toml`, `frontend/package.json` and `tsconfig.json`, and the repository's GitHub settings. Most of the tools decided here aren't set up yet; they are roadmap item P1-24 (section 13) |
+| **Describes** | `main` at `c6ca915` (2026-12-16, PR #22): `ruff.toml`, `.github/workflows/`, `.github/dependabot.yml`, `.gitattributes`, `.gitignore`, each service's `pyproject.toml`, `frontend/package.json` and `tsconfig.json`, and the repository's GitHub settings. Roadmap item P1-24 has since set up the tools decided here (section 13); pyright's strict mode is the one still to come |
 | **Related** | [CLAUDE.md](../CLAUDE.md) · TAD · [API and Event Specification](api/README.md) · [Data Schema](DATA_SCHEMA.md) · [Design Brief](DESIGN_BRIEF.md) · Security and Threat Model · [Test Strategy](TEST_STRATEGY.md) · Infrastructure Plan · Roadmap · deployment.md · [ADR-0022](adr/0022-python-lock-files-with-uv.md) · [ADR-0025](adr/0025-vuetify-only-component-library.md) |
 
 This guide sets the rules for writing, reviewing and merging TechLearn's code: the style and the tools that check it, how a change gets from a branch to production, the conventions each part of the code follows, and what never goes into git. It applies to everyone who changes the repository, including Claude Code sessions.
 
 [CLAUDE.md](../CLAUDE.md) stays the quick reference for commands and architecture, and Claude Code loads it in every session. This guide holds the rules. Where the two disagree, this guide wins, and the pull request that finds the difference fixes CLAUDE.md.
 
-A rule marked **(planned)** names a tool that was decided on 2026-12-16 but isn't set up yet. Until roadmap item P1-24 adds it, follow that rule by hand.
+A rule marked **(planned)** names a tool that is decided but isn't set up yet. Until it is, follow that rule by hand.
 
 ## Contents
 
@@ -41,7 +41,7 @@ A rule marked **(planned)** names a tool that was decided on 2026-12-16 but isn'
 
 - **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images; nothing deploys until the owner deploys it by hand (section 4).
 - **Who decides.** Claude Code writes and reviews. Only the owner merges and deploys (CD-5). `main` isn't protected by GitHub on the Free plan, so these rules hold because they are followed (CD-2).
-- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (five rule groups), pyright against its baseline, `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. Still to come: ruff's `B` and `S` rules. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
+- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (six rule groups and a chosen set of security rules), pyright against its baseline, `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
 - **Every pull request brings its tests** (Test Strategy TD-6) **and updates the documents it makes stale** (CD-8).
 - **Dependencies are permissively licensed** if they ship in the product; anything paid needs the owner's approval first (CD-4).
 - **Never in git:** `.env`, keys, tokens, passwords, backups, production data (section 10).
@@ -223,9 +223,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 | Tool | Settings | Status |
 |---|---|---|
-| ruff check | `ruff.toml` at the root, one version for everyone (`0.17.7`, as in CI). Today: `E9`, `F`, `ASYNC`, `I` (import order; each service's folder is a source root, so its own modules sort as first-party) and `UP` (pyupgrade). Next, each at zero findings: `B` (bugbear), then a chosen set of `S` (security) rules (CC-2) | `E9`, `F`, `ASYNC`, `I`, `UP` in CI |
+| ruff check | `ruff.toml` at the root, one version for everyone (`0.17.7`, as in CI). The rule groups: `E9`, `F`, `ASYNC`, `I` (import order; each service's folder is a source root, so its own modules sort as first-party), `UP` (pyupgrade), `B` (bugbear; FastAPI's `Depends()` and its other parameter functions are allowed in a default) and a chosen set of `S` (security) rules (CC-2). Each was added at zero findings. Fix a new finding, or ignore it on its own line with the reason: `# noqa: S603 - why this call is safe` | All in CI |
 | ruff format | The defaults: 88 columns, double quotes. The one reformatting commit is in `.git-blame-ignore-revs` | In CI |
-| pyright | Standard mode everywhere; strict for the critical modules (Test Strategy section 5); a baseline of today's errors that may only shrink (CC-15) | Planned (CD-6) |
+| pyright | Standard mode everywhere; strict for the critical modules (Test Strategy section 5); a baseline of today's errors that may only shrink (CC-15) | In CI (CD-6); strict mode is still to come (CC-15) |
 | Python version | The images' version, `python:3.15-slim`; each service's `requires-python` matches it, and so does `ruff.toml`'s `target-version` (`py315`) | |
 
 ### 5.2 Style
@@ -303,7 +303,7 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 - User-written HTML and Markdown are shown only through the sanitising renderer or the sandboxed embed (section 6.7).
 - Outbound connections to addresses that users give (MQTT brokers, simulation sites) are refused for private, loopback and Docker-network addresses (Security SC-11), or limited to an allow-list (SD-7).
 - Compare secrets with `hmac.compare_digest`. Make random values with `secrets`, never `random`.
-- No `eval`, `exec`, `pickle` of untrusted data, `yaml.load` without `SafeLoader`, `subprocess` with `shell=True`, or `verify=False`.
+- No `eval`, `exec`, `pickle` of untrusted data, `yaml.load` without `SafeLoader`, `subprocess` with `shell=True`, or `verify=False`. ruff's security rules catch all of these but `exec` (section 5.1).
 
 ---
 
@@ -502,10 +502,10 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 5. **ruff format** (CD-1, done): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1, done): `frontend/.prettierrc` with the settings of section 6.1, `frontend/.prettierignore` (generated files, `dist`, `public/`, Markdown), the scripts `format` and `format:check`, `eslint-config-prettier`, the pre-commit hook and the CI step; one reformatting pull request, added to `.git-blame-ignore-revs` by the pull request after it. Its proof: the production build before and after, with component IDs taken from the file path and file names without hashes, differs only in whitespace that isn't displayed (at the edges of text in block elements, between SVG shapes) and in the spacing of inline styles.
 7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
-8. **More ruff rules**: `I` and `UP` (done, with step 5's reformat: both are automatic fixes), then `B` and the `S` set (CC-2).
+8. **More ruff rules** (done): `I` and `UP` with step 5's reformat (both are automatic fixes), then `B` and the `S` set (CC-2), each at zero findings.
 9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
-11. **CLAUDE.md**: its "Checks" section lists the new commands.
+11. **CLAUDE.md** (done, with each step): its "Checks" section lists the new commands.
 
 The reformatting pull requests are the only ones allowed to change thousands of lines; merge them when no other branch is open, to avoid conflicts.
 
@@ -591,7 +591,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 | ID | Default |
 |---|---|
 | CC-1 | The guide lives in `docs/CONTRIBUTING.md`, like the other documents; GitHub shows it from `docs/` as well as from the root |
-| CC-2 | The order of new ruff rule groups: `I`, `UP`, `B`, then from `S`: hard-coded passwords and temp files (`S105` to `S108`), `pickle` (`S301`), `eval` (`S307`), weak hashes (`S324`), `verify=False` (`S501`), unsafe `yaml.load` (`S506`), shell calls (`S602` to `S605`). Each pull request fixes its findings, or ignores one line at a time with a reason |
+| CC-2 | The order of new ruff rule groups: `I`, `UP`, `B`, then from `S`: hard-coded passwords and temp files (`S105` to `S108`), `pickle` (`S301`), `eval` (`S307`), weak hashes (`S324`), `verify=False` (`S501`), unsafe `yaml.load` (`S506`), shell calls (`S602` to `S605`). Each pull request fixes its findings, or ignores one line at a time with a reason. Amended when the `S` rules were added: test files are exempt from `S105`, `S106` and `S603`, and the two scripts that create the smoke-test stack's users and sign in as them from `S105` (the per-file ignores in `ruff.toml`). Tests make up the passwords of the accounts they create and start the program under test, so the same comment on each of those lines would tell a reader nothing |
 | CC-3 | Prettier settings follow the style most files already have, to make the one reformat as small as possible: no semicolons, single quotes, 100 columns |
 | CC-4 | ESLint starts without type-aware rules, which are slow; it can add them later. `eslint-config-prettier` turns off the rules Prettier owns |
 | CC-5 | Branch names are `<type>/<topic>`, with the commit types |
