@@ -9,6 +9,14 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Added
+
+- ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
+
+### Fixed
+
+- The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
+
 ### Security
 
 - A saved page tree keeps only `schema_version`, `canvas_max_width` and `layout`; any other top-level key a client sends is dropped instead of stored. A save's `_save_type` must be `autosave` or `manual` (a client could store `published` before), and its `_label` is at most 200 characters. (TH-65)
