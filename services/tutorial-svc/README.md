@@ -5,8 +5,8 @@ Tutorials and their page trees; versions, compare and restore; editing locks; th
 | | |
 |---|---|
 | **Port** | 8003, inside the Docker network only |
-| **Routes** | `/api/v1/tutorials/*`, `/api/v1/progress/*`, `/api/v1/notifications/*`, `/api/v1/tracks` through Kong; the two WebSockets straight from nginx |
-| **Owns** | [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials), [`versions`](../../docs/DATA_SCHEMA.md#55-versions), [`tracks`](../../docs/DATA_SCHEMA.md#56-tracks), [`progress`](../../docs/DATA_SCHEMA.md#57-progress), [`notifications`](../../docs/DATA_SCHEMA.md#58-notifications) |
+| **Routes** | `/api/v1/tutorials/*`, `/api/v1/progress/*`, `/api/v1/notifications/*`, `/api/v1/tracks`, `/api/v1/series/*` through Kong; the two WebSockets straight from nginx |
+| **Owns** | [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials), [`versions`](../../docs/DATA_SCHEMA.md#55-versions), [`tracks`](../../docs/DATA_SCHEMA.md#56-tracks), [`progress`](../../docs/DATA_SCHEMA.md#57-progress), [`notifications`](../../docs/DATA_SCHEMA.md#58-notifications), [`series`, `series_versions`](../../docs/DATA_SCHEMA.md#520-series-and-series_versions) |
 | **Redis** | Editing locks, caches of published tutorials and categories, and pub/sub for notifications and live MQTT data |
 | **Kafka** | Publishes `tutorial.saved`, `tutorial.submitted`, `tutorial.approved`, `tutorial.published`, `tutorial.unpublished`. Consumes the workflow events, `asset.ready`, `asset.failed`, `user.deleted` and `session.ended` (closes WebSockets), and turns them into notifications |
 | **Documents** | TAD · [OpenAPI](../../docs/api/tutorial-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
@@ -17,8 +17,9 @@ Tutorials and their page trees; versions, compare and restore; editing locks; th
 - **Page trees** are checked on save by `models/page_tree.py`. A block type missing from `KNOWN_BLOCK_TYPES` is refused with 422 ([CONTRIBUTING, section 7](../../docs/CONTRIBUTING.md#7-adding-a-block-type)).
 - uvicorn runs with `--ws wsproto` for the WebSockets. Sockets check `Origin` against `WS_ALLOWED_ORIGINS`.
 - In development its source is mounted into the container, but nothing reloads: run `docker compose restart tutorial-svc` after a change.
-- At start-up it inserts the six default tracks if they are missing.
-- The publishing workflow, `utils/access.py` and `websockets/` are on the security-critical list: run `/security-review` when they change.
+- At start-up it inserts the six default tracks if they are missing, and creates the indexes of `series` and `series_versions` (`db/indexes.py`).
+- **Series** (`routers/series.py`, rules in `utils/series.py`) reuse the tutorial workflow's states and roles. A tutorial's `series_id` is set by a conditional update, so it is in one series at most; saves are refused with 409 when someone saved first. Publishing a series copies its snapshot into `series.listing`, which the public routes and search read.
+- The publishing workflow, the series workflow (`routers/series.py`), `utils/access.py` and `websockets/` are on the security-critical list: run `/security-review` when they change.
 
 ## Run and test
 

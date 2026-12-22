@@ -14,6 +14,11 @@ operations:
       has no `pages`, unlike the published list (finding API-8). Counting stops
       at 1,000 matches: `meta.total_capped` is then true, and pages past that
       are empty. 503 when too many searches run at once.
+
+      On page 1, `series` holds up to 6 published series that match the words,
+      the track (`category`) and the difficulty, from each series' published
+      page (PRD SER-4). Series have no tags, so a tag filter finds none. Later
+      pages have an empty `series`.
     roles: [anyone]
     errors: [503]
     parameters:
@@ -40,8 +45,24 @@ operations:
 schemas:
   SearchPage:
     type: object
-    required: [data, meta]
+    required: [data, series, meta]
     properties:
+      series:
+        type: array
+        maxItems: 6
+        items:
+          type: object
+          required: [id, slug, title, tutorial_count]
+          properties:
+            id: {type: string}
+            slug: {type: string}
+            title: {type: string}
+            summary: {type: string}
+            cover_asset_id: {type: [string, 'null']}
+            difficulty: {type: [string, 'null']}
+            category: {type: [string, 'null'], description: The track's name.}
+            tutorial_count: {type: integer, description: Parts in the published series page.}
+            published_at: {type: [string, 'null'], format: date-time}
       data:
         type: array
         items:

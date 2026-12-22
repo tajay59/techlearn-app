@@ -15,6 +15,8 @@ What it proves:
 - the reviewed version is what gets published, not a later save, and search
   indexes only the published version (ADR-0009, RISK-5, RISK-6)
 - push-live publishes exactly the version named
+- a series page reaches readers only once approved and published, lists an
+  unpublished part as "coming soon", and is found by search (PRD SER-1 to SER-10)
 - deleting one of two identical uploads for good keeps the files the other
   still uses (DATA-1)
 """
@@ -329,6 +331,50 @@ ok("push-live publishes exactly the version named, and search follows")
 
 status, text, _ = call("DELETE", f"/tutorials/{tid}/lock/release", token=tokens["author"])
 expect(status, (200, 204), "author releasing the lock", text)
+
+# --- series (PRD SER-1 to SER-10) ---------------------------------------------
+status, text, _ = call("POST", "/tutorials", token=tokens["author"], body={"title": f"Smoke part two {run}"})
+expect(status, 201, "author creating a second tutorial", text)
+part_two = as_json(text)["id"]
+series_body = {"slug": f"smoke-series-{run}", "content": {
+    "title": f"Smoke series {run}", "summary": f"seriesword{run}",
+    "items": [{"tutorial_id": tid}, {"tutorial_id": part_two}]}}
+status, text, _ = call("POST", "/series", token=tokens["student"], body=series_body)
+expect(status, 403, "student creating a series", text)
+status, text, _ = call("POST", "/series", token=tokens["author"], body=series_body)
+expect(status, 201, "author creating a series with a published tutorial and a draft", text)
+series = as_json(text)
+sid = series["id"]
+status, text, _ = call("POST", "/series", token=tokens["author"],
+                       body={"content": {"title": "Second series", "items": [{"tutorial_id": part_two}]}})
+expect(status, 409, "a tutorial in two series", text)
+status, text, _ = call("GET", f"/series/by-slug/{series_body['slug']}")
+expect(status, 404, "readers opening a series before it is approved", text)
+status, text, _ = call("POST", f"/series/{sid}/submit", token=tokens["author"])
+expect(status, 200, "author submitting the series", text)
+status, text, _ = call("POST", f"/series/{sid}/approve", token=tokens["author"])
+expect(status, 403, "author approving their own series", text)
+status, text, _ = call("POST", f"/series/{sid}/approve", token=tokens["editor"])
+expect(status, 200, "editor approving the series", text)
+status, text, _ = call("POST", f"/series/{sid}/publish", token=tokens["admin"])
+expect(status, 200, "admin publishing the series", text)
+status, text, _ = call("GET", f"/series/by-slug/{series_body['slug']}")
+expect(status, 200, "readers opening the series page", text)
+parts = as_json(text)["parts"]
+if [p["available"] for p in parts] != [True, False] or parts[1].get("slug"):
+    fail(f"the draft part is not 'coming soon': {parts}")
+status, text, _ = call("GET", f"/tutorials/{part_two}", token=tokens["author"])
+if as_json(text).get("status") != "draft":
+    fail("approving the series changed its tutorial's status")
+status, text, _ = call("GET", f"/series/for-tutorial/{tid}")
+expect(status, 200, "the series bar for a published part", text)
+status, text, _ = call("GET", f"/series/for-tutorial/{part_two}")
+expect(status, 404, "the series bar for an unpublished part", text)
+status, text, _ = call("GET", f"/search?q=seriesword{run}")
+expect(status, 200, "searching for the series", text)
+if series_body["slug"] not in [s.get("slug") for s in as_json(text).get("series", [])]:
+    fail(f"search doesn't list the series: {text[:300]}")
+ok("a series is reviewed before readers see it, shows unpublished parts as coming soon, and is found by search")
 
 # --- duplicate uploads share files (DATA-1) -----------------------------------
 

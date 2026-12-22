@@ -4,7 +4,7 @@ description: |
   Tutorials and their metadata, page trees and versions, the editing lock, the
   review and publishing workflow, tracks, learners' progress and in-app
   notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
-  `/api/v1/notifications` and `/api/v1/tracks`. It also serves both WebSockets,
+  `/api/v1/notifications`, `/api/v1/tracks` and `/api/v1/series`. It also serves both WebSockets,
   `/ws/notifications` and `/ws/mqtt`, described in
   [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
   by Kong.
@@ -546,6 +546,137 @@ operations:
     description: A default track comes back at the next restart (DATA-15).
     roles: [admin]
     errors: [404]
+
+  # ── Series (PRD 6.5, Data Schema 5.20) ─────────────────────────────────────
+  GET /api/v1/series/published:
+    summary: Published series, newest first
+    description: |
+      For the home page and tracks (PRD SER-4). `track` is a track's name, as a
+      tutorial's `category` is. Kong limits reads to 600 a minute per client address.
+    roles: [anyone]
+
+  GET /api/v1/series/by-slug/{slug}:
+    summary: A series page
+    description: |
+      The published version only (SER-1). Each part is a published tutorial,
+      with its slug, or "coming soon" (`available: false`, no slug) under the
+      title copied into the approved version (SER-5). Archived and deleted
+      tutorials are left out and the parts numbered without them. `total_minutes`
+      is added up from the tutorials' reading times.
+    roles: [anyone]
+    errors: [404]
+
+  GET /api/v1/series/for-tutorial/{tutorial_id}:
+    summary: The series a published tutorial is part of
+    description: |
+      The same answer as by-slug, for the series bar on a tutorial's page (SER-2).
+      404 when the tutorial isn't published or no published series lists it.
+    roles: [anyone]
+    errors: [404]
+
+  GET /api/v1/series/addable-tutorials:
+    summary: Tutorials the caller may add to a series
+    description: |
+      An author's own tutorials, or any for editors and admins (SER-6, SER-10),
+      archived ones left out, newest first, at most 200. Those already in a
+      series are listed with their `series_id`. `q` matches the title.
+    roles: [author, editor, admin]
+
+  GET /api/v1/series:
+    summary: Series to work on
+    description: Authors get their own; editors and admins all. At most 200, latest change first.
+    roles: [author, editor, admin]
+
+  POST /api/v1/series:
+    summary: Create a series
+    description: |
+      A draft with its first version. The slug is made from the title when left
+      out and can't change afterwards. Each tutorial named is claimed for the
+      series (`tutorials.series_id`); one in another series is 409, another
+      author's is 403 for an author.
+    roles: [author, editor, admin]
+    errors: [403, 409]
+
+  GET /api/v1/series/{series_id}:
+    summary: The latest version, for the series editor
+    description: With each tutorial's status and author as they are now.
+    roles: [author, editor, admin]
+    errors: [403, 404]
+
+  DELETE /api/v1/series/{series_id}:
+    summary: Delete a series
+    description: Its versions go too; its tutorials stay, out of any series.
+    roles: [admin]
+    errors: [404]
+
+  PUT /api/v1/series/{series_id}/content:
+    summary: Save a new version
+    description: |
+      Allowed in every status but archived; it never changes the version under review,
+      approved or published (ADR-0009). `base_version_number` names the version
+      the editor started from: if another save came first, 409. Tutorials added
+      are claimed for the series; a tutorial taken out is given back once
+      neither the latest version nor the one that may reach readers lists it.
+      Kong limits writes to 60 a minute per client address.
+    roles: [author, editor, admin]
+    errors: [403, 404, 409]
+
+  GET /api/v1/series/{series_id}/versions:
+    summary: The series' versions, newest first
+    description: At most 50, without their content.
+    roles: [author, editor, admin]
+    errors: [403, 404]
+
+  GET /api/v1/series/{series_id}/preview:
+    summary: A version as readers would see it
+    description: |
+      `version` is `latest`, `review`, `approved`, `published` or a version's ID.
+      The answer has the shape of by-slug, with `preview_version_number`.
+    roles: [author, editor, admin]
+    errors: [403, 404]
+
+  POST /api/v1/series/{series_id}/submit:
+    summary: Submit the series page for review
+    description: |
+      Pins the latest version for review (SER-8). Only the series' own author,
+      whatever their role. The version needs a title, a summary and at least one
+      tutorial (422).
+    roles: [author, editor, admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/request-changes:
+    summary: Send the series page back to its author
+    roles: [editor, admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/approve:
+    summary: Approve the version under review
+    description: Approves the series page only; no tutorial in it changes status (SER-9).
+    roles: [editor, admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/publish:
+    summary: Publish the approved version
+    description: Readers see it from now on, with unpublished parts as "coming soon".
+    roles: [admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/unpublish:
+    summary: Take the series page away from readers
+    roles: [admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/push-live:
+    summary: Publish a newer version without a new review
+    description: As push-live for tutorials (PRD PUB-5); the body names the version, which must be the latest saved one (409 otherwise).
+    roles: [editor, admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/archive:
+    summary: Archive a series
+    description: Final. The series' tutorials are given back, free to join another series; the series can't be saved any more.
+    roles: [admin]
+    errors: [403, 404, 409]
 
   GET /api/v1/health:
     summary: Health of tutorial-svc (the public health check)

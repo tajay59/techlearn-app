@@ -10,6 +10,7 @@ import { useTutorialStore } from '@/stores/tutorial'
 import api from '@/composables/useApi'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { Track, TutorialStatus } from '@/types/tutorial'
+import type { SeriesSummary } from '@/types/series'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -42,7 +43,18 @@ const confirmDeleteId = ref<string | null>(null)
 // ── Workflow action ──────────────────────────────────────────────────────────
 const actioning = ref<string | null>(null)
 
-onMounted(() => tutorialStore.fetchMine())
+// ── Series ───────────────────────────────────────────────────────────────────
+const seriesList = ref<SeriesSummary[] | null>(null)
+const seriesError = ref(false)
+async function fetchSeries() {
+  try {
+    seriesList.value = (await api.get<SeriesSummary[]>('/series')).data
+  } catch {
+    seriesError.value = true
+  }
+}
+
+onMounted(() => { tutorialStore.fetchMine(); fetchSeries() })
 
 async function createTutorial() {
   if (!newTitle.value.trim()) return
@@ -146,6 +158,33 @@ function formatDate(iso?: string | null) {
     </nav>
 
     <main class="max-w-6xl mx-auto px-6 py-10">
+
+      <!-- Series (PRD SER-6, SER-10): authors see their own, editors and admins all -->
+      <section class="mb-10" aria-labelledby="dash-series-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h2 id="dash-series-heading" class="display text-[20px] font-semibold text-b-ink">Series</h2>
+          <RouterLink to="/series/edit/new" class="dash-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-brand border border-b-border2 bg-b-card text-[13px] font-semibold text-b-ink no-underline hover:bg-b-surface">
+            <AppIcon icon="add" class="text-[16px]" aria-hidden="true" />New series
+          </RouterLink>
+        </div>
+        <p v-if="seriesError" class="text-[13.5px] text-b-muted">The series couldn’t be loaded.</p>
+        <p v-else-if="seriesList && !seriesList.length" class="text-[13.5px] text-b-muted">No series yet. A series puts several tutorials of one project on a page of their own.</p>
+        <ul v-else-if="seriesList" class="border border-b-border rounded-brand bg-b-card divide-y divide-b-border">
+          <li v-for="s in seriesList" :key="s.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+            <span class="font-mono text-[11px] text-b-ink2 w-20 shrink-0">{{ s.status.replace('_', ' ') }}</span>
+            <span class="flex-1 min-w-0 text-[14px] font-semibold text-b-ink truncate">{{ s.title || s.slug }}</span>
+            <span class="font-mono text-[11px] text-b-muted">{{ s.tutorial_count }} {{ s.tutorial_count === 1 ? 'tutorial' : 'tutorials' }} · v{{ s.latest_version_number }}</span>
+            <RouterLink :to="`/series/edit/${s.id}`" class="dash-btn text-[13px] font-semibold text-b-ink underline underline-offset-2 decoration-1">
+              {{ s.status === 'in_review' && auth.hasRole('editor', 'admin') ? 'Review' : 'Edit' }}<span class="sr-only"> {{ s.title }}</span>
+            </RouterLink>
+            <RouterLink v-if="s.status === 'published'" :to="`/series/${s.slug}`" class="dash-btn text-[13px] text-b-ink2 underline underline-offset-2 decoration-1">
+              View<span class="sr-only"> {{ s.title }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+
+      <h2 class="display text-[20px] font-semibold text-b-ink mb-3">Tutorials</h2>
 
       <!-- Loading -->
       <div v-if="tutorialStore.loading" class="space-y-4">
@@ -350,6 +389,7 @@ function formatDate(iso?: string | null) {
 <style scoped>
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .animate-spin { animation: spin 0.8s linear infinite; }
+.dash-btn:focus-visible { outline: 2px solid var(--b-ink); outline-offset: 2px; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

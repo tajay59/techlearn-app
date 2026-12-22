@@ -7,7 +7,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from db import mongodb, redis
 from kafka import producer, consumer
-from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks, simulation_sites
+from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks, simulation_sites, series
+from db.indexes import ensure_series_indexes
 from websockets import hub
 from utils.default_tracks import DEFAULT_TRACKS
 from config import settings
@@ -56,6 +57,7 @@ async def lifespan(app: FastAPI):
     await producer.start()
     await consumer.start()
     await _ensure_tracks(mongodb.get_db())
+    await ensure_series_indexes(mongodb.get_db())
     yield
     await consumer.stop()
     await producer.stop()
@@ -88,6 +90,7 @@ app.include_router(locks.router,         prefix="/api/v1/tutorials",       tags=
 app.include_router(progress.router,      prefix="/api/v1/progress",        tags=["progress"])
 app.include_router(notifications.router, prefix="/api/v1/notifications",   tags=["notifications"])
 app.include_router(tracks.router,        prefix="/api/v1/tracks",          tags=["tracks"])
+app.include_router(series.router,        prefix="/api/v1/series",          tags=["series"])
 
 
 @app.websocket("/ws/notifications")

@@ -36,16 +36,16 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 1 | 1 | 2 |
-| Partly automated | 4 | 0 | 4 |
-| Not yet verified | 38 | 5 | 43 |
+| Verified | 4 | 1 | 5 |
+| Partly automated | 7 | 0 | 7 |
+| Not yet verified | 42 | 5 | 47 |
 | By hand | 0 | 0 | 0 |
 | Failing | 28 | 2 | 30 |
-| No case | 28 | 42 | 70 |
+| No case | 18 | 42 | 60 |
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
-193 test cases; 13 of them have an automated test.
+210 test cases; 23 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **Almost nothing is verified by a test yet.** No Playwright journey exists, and only the first API tests do (P1-20: TC-PUB-02 and TC-PUB-04), so nearly every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
@@ -215,20 +215,20 @@ PRD [section 6.4](PRD.md#64-authoring).
 
 ### 5.5 Series
 
-PRD [section 6.5](PRD.md#65-series). Nothing is built; storage is designed in Data Schema 5.20 and 5.21 (decision D-6).
+PRD [section 6.5](PRD.md#65-series). SER-1 to SER-10 are built in #83, not deployed yet; storage is Data Schema 5.20 (decision D-6). SER-11 to SER-16 aren't built; 5.21 designs their storage.
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| SER-1 | A series page | Must | Planned | Data Schema 5.20 | — | P3-2 | — | No case |
-| SER-2 | "Part 2 of 5" and previous and next links on each tutorial | Must | Planned | Data Schema 5.20 | — | P3-2 | — | No case |
-| SER-3 | Open any tutorial of a series directly, told what came before | Must | Planned | Data Schema 5.7, 5.20 | — | P3-2; P3-3 | — | No case |
-| SER-4 | Series in search, tracks and the home page | Must | Planned | Data Schema 5.20 | — | P3-2 | — | No case |
-| SER-5 | Unpublished parts shown as "coming soon" | Must | Planned | Data Schema 5.20 | — | P3-2 | — | No case |
-| SER-6 | Create a series | Must | Planned | Data Schema 5.20 | — | P3-1 | — | No case |
-| SER-7 | Add, remove and reorder its tutorials | Must | Planned | Data Schema 5.20 | — | P3-1 | — | No case |
-| SER-8 | The series page reviewed before readers see it | Must | Planned | Data Schema 5.20; ADR-0009 | — | P3-1 | — | No case |
-| SER-9 | Each tutorial reviewed and published on its own | Must | Planned | ADR-0009 | — | P3-1 | — | No case |
-| SER-10 | Editors review series and add others' tutorials | Must | Planned | Data Schema 5.20 | — | P3-1 | — | No case |
+| SER-1 | A series page | Must | Planned | Data Schema 5.20 | `GET /series/by-slug/{slug}`; `pages/series/[slug].vue`, `SeriesView.vue` | P3-2; #83 | [TC-SER-01](testing/cases/series.md#tc-ser-01-a-reader-opens-a-published-series-page) | Not yet verified |
+| SER-2 | "Part 2 of 5" and previous and next links on each tutorial | Must | Planned | Data Schema 5.20 | `GET /series/for-tutorial/{tutorial_id}`; `SeriesBar.vue` | P3-2; #83 | [TC-SER-02](testing/cases/series.md#tc-ser-02-a-tutorial-in-a-series-shows-its-place-and-its-neighbours) | Not yet verified |
+| SER-3 | Open any tutorial of a series directly, told what came before | Must | Planned | Data Schema 5.7, 5.20 | `SeriesBar.vue`, `utils/seriesProgress.ts` | P3-2; P3-3; #83 | [TC-SER-04](testing/cases/series.md#tc-ser-04-a-reader-arriving-at-a-later-part-is-told-what-came-before) | Not yet verified |
+| SER-4 | Series in search, tracks and the home page | Must | Planned | Data Schema 5.20 | `GET /series/published`; search-svc `find_series`; `SeriesCard.vue`, `index.vue`, `search.vue` | P3-2; #83 | [TC-SER-13](testing/cases/series.md#tc-ser-13-search-lists-matching-series-above-the-tutorials), [TC-SER-14](testing/cases/series.md#tc-ser-14-the-home-page-shows-published-series) | Partly automated (1 of 2) |
+| SER-5 | Unpublished parts shown as "coming soon" | Must | Planned | Data Schema 5.20 | `utils/series.py` `public_parts` | P3-2; #83 | [TC-SER-03](testing/cases/series.md#tc-ser-03-unpublished-parts-show-as-coming-soon-under-the-reviewed-title) | Verified |
+| SER-6 | Create a series | Must | Planned | Data Schema 5.20 | `POST /series`, `PUT /series/{series_id}/content`; `pages/series/edit/[id].vue` | P3-1; #83 | [TC-SER-05](testing/cases/series.md#tc-ser-05-the-avr-basics-series-page-fits-the-fields), [TC-SER-06](testing/cases/series.md#tc-ser-06-an-author-adds-their-own-tutorials-drafts-included), [TC-SER-17](testing/cases/series.md#tc-ser-17-a-save-made-from-an-older-version-is-refused) | Partly automated (2 of 3) |
+| SER-7 | Add, remove and reorder its tutorials | Must | Planned | Data Schema 5.20 | `routers/series.py` `_claim`, `_release_unlisted`; `SeriesPartsEditor.vue` | P3-1; #83 | [TC-SER-07](testing/cases/series.md#tc-ser-07-a-tutorial-is-in-one-series-at-most), [TC-SER-08](testing/cases/series.md#tc-ser-08-two-series-claiming-one-tutorial-at-once), [TC-SER-16](testing/cases/series.md#tc-ser-16-reorder-and-take-out-from-the-keyboard), [TC-SER-17](testing/cases/series.md#tc-ser-17-a-save-made-from-an-older-version-is-refused) | Partly automated (2 of 4) |
+| SER-8 | The series page reviewed before readers see it | Must | Planned | Data Schema 5.20; ADR-0009 | `POST /series/{series_id}/submit`, `…/approve`, `…/publish`, `…/push-live` | P3-1; #83 | [TC-SER-09](testing/cases/series.md#tc-ser-09-a-series-needs-a-title-a-summary-and-a-tutorial-before-review), [TC-SER-10](testing/cases/series.md#tc-ser-10-only-the-series-author-submits-it), [TC-SER-11](testing/cases/series.md#tc-ser-11-readers-see-a-series-only-once-approved-and-published) | Verified |
+| SER-9 | Each tutorial reviewed and published on its own | Must | Planned | ADR-0009 | `routers/series.py` (changes no tutorial's status) | P3-1; #83 | [TC-SER-15](testing/cases/series.md#tc-ser-15-approving-and-publishing-a-series-publishes-none-of-its-tutorials) | Not yet verified |
+| SER-10 | Editors review series and add others' tutorials | Must | Planned | Data Schema 5.20 | `utils/series.py` `check_items`, `check_transition`; `GET /series/{series_id}/preview` | P3-1; #83 | [TC-SER-11](testing/cases/series.md#tc-ser-11-readers-see-a-series-only-once-approved-and-published), [TC-SER-12](testing/cases/series.md#tc-ser-12-editors-and-admins-add-another-authors-tutorial) | Verified |
 | SER-11 | Progress through a series | Must | Planned | Data Schema 5.7 | — | P3-3 | — | No case |
 | SER-12 | A badge for finishing a series | Should | Planned | Data Schema 5.21 | — | P3-5 | — | No case |
 | SER-13 | Follow a series | Should | Planned | Data Schema 5.21 | — | P3-5 | — | No case |

@@ -30,9 +30,9 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 ## 1. Summary
 
-- **179 cases in 12 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6). The 29 planned requirements get their cases when they are built.
+- **210 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (17 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **171 cases are meant for automation** in the end-to-end journeys (J-1 to J-17) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **202 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
 - **47 cases are expected to fail today** (section 9), three of them because the behaviour isn't built yet. Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
@@ -43,7 +43,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | TP-1 | Where do the test cases live? | **A catalogue in `docs/testing/cases/`**, one Markdown file per PRD area. Every case has an ID and the PRD IDs it proves. A case that is automated names its Playwright test, which carries the case ID in its title, and is no longer run by hand | One list of everything that must be true. The steps aren't written twice: the case is the specification of its test |
 | TP-2 | Where are a release's plan and results recorded? | **A GitHub issue per release**, from the template in section 5.3, labelled `release-test`. Results are ticked there; failures link the bug issues they raise. The issue closes when the release is deployed and the production check has passed | Fits the issues and milestones the roadmap uses (Roadmap RD-4). Nothing is committed per deploy |
-| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 179 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
+| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 210 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
 
 ## 3. Scope
 
@@ -79,6 +79,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 | [shop.md](cases/shop.md) | 6.11 Shop | SHOP-1, SHOP-2, SHOP-4 | 9 |
 | [admin.md](cases/admin.md) | 6.12 Administration | ADM-1 to ADM-6 | 14 |
 | [platform.md](cases/platform.md) | 6.13 Product qualities | PLT-1 to PLT-4 | 11 |
+| [series.md](cases/series.md) | 6.5 Series | SER-1 to SER-10 | 17 |
 
 ### 4.2 A case
 
@@ -93,7 +94,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 **Expected:** The page scrolls back to the last block read and says "Resuming at n%" …
 ```
 
-- **ID.** `TC-<area>-<nn>`, where the area is the PRD prefix: READ, LRN, ACC, BLD, BLK, MED, PUB, NTF, LIVE, SHOP, ADM or PLT. Numbers run in file order and are never reused; a case that is no longer needed keeps its heading, marked "Retired" with the reason. (The Test Strategy's defaults TC-1 to TC-4 have no area and are something else.)
+- **ID.** `TC-<area>-<nn>`, where the area is the PRD prefix: READ, LRN, ACC, BLD, SER, BLK, MED, PUB, NTF, LIVE, SHOP, ADM or PLT. Numbers run in file order and are never reused; a case that is no longer needed keeps its heading, marked "Retired" with the reason. (The Test Strategy's defaults TC-1 to TC-4 have no area and are something else.)
 - **Proves.** The PRD requirements, and sometimes TRD requirements, that the case shows working. A requirement can have several cases; a case can prove several requirements.
 - **Run.**
   - `auto, J-n`: belongs to journey J-n of the [Test Strategy](../TEST_STRATEGY.md#6-end-to-end-journeys) and becomes a Playwright test whose title starts with the case ID, for example `test('TC-LRN-01 an anonymous reader resumes where they stopped', …)`. A failing test therefore names its case.

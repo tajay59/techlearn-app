@@ -95,6 +95,8 @@ async def update_track(
             {"$or": [{"track_id": oid}, {"track_id": None, "category": old_name}]},
             {"$set": {"category": result["name"], "track_id": oid}},
         )
+        # Published series carry the name too, for search's track filter.
+        await db.series.update_many({"listing.track_id": oid}, {"$set": {"listing.category": result["name"]}})
         await invalidate_published_cache(cache)
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)
     serialized = _serialize(result)
@@ -126,4 +128,5 @@ async def delete_track(
         raise HTTPException(status_code=404)
     # Its tutorials lose the link (decision C-2); their category stays as text.
     await db.tutorials.update_many({"track_id": oid}, {"$set": {"track_id": None}})
+    await db.series.update_many({"listing.track_id": oid}, {"$set": {"listing.track_id": None, "listing.category": None}})
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)
