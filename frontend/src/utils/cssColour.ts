@@ -8,13 +8,14 @@
 // - Choosing a text colour for a filled background means measuring it, and
 //   var(), oklch() and colours with alpha can only be measured in the browser.
 
+import { ref } from 'vue'
 import { relativeLuminance } from '@/utils/wcagContrast'
 
 /** [r, g, b] 0-255 and alpha 0-1. */
 export type Rgba = [number, number, number, number]
 
 /** The CSS named colours (CSS Color 4), as hex. */
-const NAMED: Record<string, string> = {
+const NAMES: Record<string, string> = {
   aliceblue: '#f0f8ff', antiquewhite: '#faebd7', aqua: '#00ffff', aquamarine: '#7fffd4', azure: '#f0ffff',
   beige: '#f5f5dc', bisque: '#ffe4c4', black: '#000000', blanchedalmond: '#ffebcd', blue: '#0000ff',
   blueviolet: '#8a2be2', brown: '#a52a2a', burlywood: '#deb887', cadetblue: '#5f9ea0', chartreuse: '#7fff00',
@@ -49,6 +50,8 @@ const NAMED: Record<string, string> = {
   yellowgreen: '#9acd32',
   transparent: '#00000000',
 }
+/** A Map, so that keys such as constructor or __proto__ aren't found on Object.prototype. */
+const NAMED = new Map(Object.entries(NAMES))
 
 /** Values CSS accepts for color that aren't a colour of their own. */
 const NOT_A_COLOUR = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer', 'currentcolor'])
@@ -60,7 +63,7 @@ const COLOUR_SHAPE = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z-]+\(.*\)
 export function isCssColour(value: string | null | undefined): boolean {
   const v = value?.trim().toLowerCase()
   if (!v || NOT_A_COLOUR.has(v)) return false
-  if (v in NAMED) return true
+  if (NAMED.has(v)) return true
   // A word is a colour only if it's one of the names; hex and functions
   // (oklch(), var(), color-mix()...) are checked by the browser.
   if (!COLOUR_SHAPE.test(v)) return false
@@ -71,7 +74,7 @@ export function isCssColour(value: string | null | undefined): boolean {
 /** The colour in a form Vuetify applies as a style: a name becomes its hex value. */
 export function vuetifyColour(value: string): string {
   const v = value.trim()
-  return NAMED[v.toLowerCase()] ?? v
+  return NAMED.get(v.toLowerCase()) ?? v
 }
 
 // ── Measuring ────────────────────────────────────────────────────────────────
@@ -83,7 +86,7 @@ const channel = (s: string, max: number) => clamp(s.endsWith('%') ? (parseFloat(
 /** Reads #hex (with alpha), rgb()/rgba() in either syntax, and colour names. Null for anything else. */
 export function parseRgba(css: string): Rgba | null {
   const s = css.trim().toLowerCase()
-  const hex = (NAMED[s] ?? s).match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/)
+  const hex = (NAMED.get(s) ?? s).match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/)
   if (hex) {
     let h = hex[1]
     if (h.length <= 4) h = [...h].map(c => c + c).join('')
@@ -116,11 +119,19 @@ function paint(css: string): Rgba | null {
 }
 
 /**
+ * Goes up whenever the design tokens on <html> change (stores/theme.ts). Vue
+ * doesn't see getComputedStyle, so measuring reads this to be run again.
+ */
+export const tokenChanges = ref(0)
+
+/**
  * The concrete colour of any CSS colour value, var() and names included, or
  * null if it isn't a colour or can't be measured here (no browser).
  */
 export function resolveRgba(value: string | null | undefined, within: Element | null = globalThis.document?.body ?? null): Rgba | null {
-  if (!value?.trim()) return null
+  // Read, so that a computed or render that measures a var() runs again when the tokens change
+  void tokenChanges.value
+  if (typeof value !== 'string' || !value.trim()) return null
   const direct = parseRgba(value)
   if (direct) return direct
   if (!within || !isCssColour(value)) return null
@@ -183,12 +194,14 @@ export function textOn(fill: string | null | undefined, surface: string, resolve
 /**
  * The colour itself, for text on `surface`, when it reaches 4.5:1 there; else
  * ink: a pale, transparent or unmeasurable colour would leave the text unread.
+ * `tint` is for text on a wash of its own colour, as on Vuetify's tonal chips:
+ * the colour at that opacity over the surface.
  */
-export function readableOn(colour: string | null | undefined, surface: string, resolve: Resolve = inBrowser): string {
+export function readableOn(colour: string | null | undefined, surface: string, tint = 0, resolve: Resolve = inBrowser): string {
   if (!colour) return INK_TEXT
   const fg = resolve(colour)
   const bg = resolve(surface)
   if (!fg || !bg) return INK_TEXT
-  const under = over(bg, WHITE)
+  const under = over([fg[0], fg[1], fg[2], fg[3] * tint], over(bg, WHITE))
   return contrast(over(fg, under), under) >= 4.5 ? colour : INK_TEXT
 }

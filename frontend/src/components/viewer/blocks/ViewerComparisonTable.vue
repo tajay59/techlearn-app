@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { computed, type CSSProperties } from 'vue'
+import { computed, onMounted, ref, type CSSProperties } from 'vue'
 // Cells are sanitised, and escaped if sanitising isn't possible (Security model TH-13).
 import { renderInlineMarkdown } from '@/utils/markdown'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
-import { readableOn } from '@/utils/cssColour'
+import { readableOn, textOn } from '@/utils/cssColour'
 import type { ComparisonColumn, ComparisonRow, ComparisonCell } from '@/types/blocks'
 
 const props = defineProps<{ block: AnyBlock }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
 const colour = useThemeColour()
+
+// A tonal badge's text sits on a wash of its own colour: Vuetify's
+// --v-activated-opacity, 12%, or 8% inside .tutorial-canvas (assets/main.css).
+// Read where the table is; 12%, the harder case, until then.
+const root = ref<HTMLElement>()
+const tonal = ref(0.12)
+onMounted(() => {
+  const value = root.value && parseFloat(getComputedStyle(root.value).getPropertyValue('--v-activated-opacity'))
+  if (value && value > 0 && value <= 1) tonal.value = value
+})
 
 const columns  = computed<ComparisonColumn[]>(() => p.value.columns ?? [])
 const rows     = computed<ComparisonRow[]>(() => p.value.rows ?? [])
@@ -23,6 +33,16 @@ const striped          = computed(() => !!p.value.striped)
 const showUnits        = computed(() => p.value.show_units !== false)
 const headerBg         = computed(() => p.value.header_bg  || '#f9fafb')
 const headerColor      = computed(() => p.value.header_color || '#374151')
+
+/**
+ * A badge's colour, if its text reads on the wash of itself over the header;
+ * else ink or white, whichever reads on the header.
+ */
+function badgeColour(name: string | undefined): string {
+  const c = colour(name)
+  if (c && readableOn(c, headerBg.value, tonal.value) === c) return c
+  return textOn(headerBg.value, 'var(--b-card)')
+}
 
 function cellAt(row: ComparisonRow, ci: number): ComparisonCell {
   return row.cells?.[ci] ?? { value: '' }
@@ -77,7 +97,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
 </script>
 
 <template>
-  <div class="w-full">
+  <div ref="root" class="w-full">
 
     <!-- Empty state -->
     <div
@@ -126,7 +146,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
                   <span v-if="col.subtitle" class="text-[11px] leading-tight" style="color: #9ca3af;">{{ col.subtitle }}</span>
                   <VChip
                     v-if="col.badge"
-                    :color="readableOn(colour(col.badge_color), 'var(--b-card)')"
+                    :color="badgeColour(col.badge_color)"
                     size="x-small"
                     variant="tonal"
                     class="mt-0.5"

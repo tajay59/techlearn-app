@@ -117,16 +117,43 @@ describe('textOn: the text on a filled colour', () => {
 describe('readableOn: text in an author colour on the page', () => {
   const page = 'var(--b-surface)'
   it('keeps colours that read', () => {
-    expect(readableOn('#9a5700', page, resolve)).toBe('#9a5700')
-    expect(readableOn('#133250', page, resolve)).toBe('#133250')
+    expect(readableOn('#9a5700', page, 0, resolve)).toBe('#9a5700')
+    expect(readableOn('#133250', page, 0, resolve)).toBe('#133250')
   })
 
   it('gives ink for pale, transparent, unknown or missing colours', () => {
-    expect(readableOn('var(--b-sky)', page, resolve)).toBe(INK_TEXT)
-    expect(readableOn('#ffff00', page, resolve)).toBe(INK_TEXT)
-    expect(readableOn('#00000000', page, resolve)).toBe(INK_TEXT)
-    expect(readableOn('rgba(0,0,0,0.1)', page, resolve)).toBe(INK_TEXT)
-    expect(readableOn('var(--unknown)', page, resolve)).toBe(INK_TEXT)
-    expect(readableOn(undefined, page, resolve)).toBe(INK_TEXT)
+    expect(readableOn('var(--b-sky)', page, 0, resolve)).toBe(INK_TEXT)
+    expect(readableOn('#ffff00', page, 0, resolve)).toBe(INK_TEXT)
+    expect(readableOn('#00000000', page, 0, resolve)).toBe(INK_TEXT)
+    expect(readableOn('rgba(0,0,0,0.1)', page, 0, resolve)).toBe(INK_TEXT)
+    expect(readableOn('var(--unknown)', page, 0, resolve)).toBe(INK_TEXT)
+    expect(readableOn(undefined, page, 0, resolve)).toBe(INK_TEXT)
+  })
+})
+
+describe('names found on Object.prototype', () => {
+  const KEYS = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']
+  it('are no colour, and measuring them does not throw', () => {
+    for (const key of KEYS) {
+      expect(isCssColour(key), key).toBe(false)
+      expect(vuetifyColour(key), key).toBe(key)
+      expect(parseRgba(key), key).toBeNull()
+      expect(resolveRgba(key), key).toBeNull()
+      expect(textOn(key, '#ffffff'), key).toBe(INK_TEXT)
+      expect(readableOn(key, '#ffffff'), key).toBe(INK_TEXT)
+    }
+  })
+})
+
+describe('readableOn on a tonal wash of its own colour', () => {
+  const card = '#ffffff'
+  it('measures the text on the tint, not on the bare card', () => {
+    // #2e7d5b: 5.0:1 on white, under 4.5:1 on a 12% wash of itself
+    expect(readableOn('#2e7d5b', card, 0, resolve)).toBe('#2e7d5b')
+    expect(readableOn('#2e7d5b', card, 0.12, resolve)).toBe(INK_TEXT)
+    // the danger and info status colours pass on their 8% wash (design brief 3.2)
+    expect(readableOn('#c0262d', card, 0.08, resolve)).toBe('#c0262d')
+    expect(readableOn('#1f5fcc', card, 0.08, resolve)).toBe('#1f5fcc')
+    expect(readableOn('#133250', card, 0.12, resolve)).toBe('#133250')
   })
 })

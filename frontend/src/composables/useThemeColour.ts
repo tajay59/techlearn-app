@@ -22,7 +22,10 @@ export function useThemeColour() {
     const value = name?.trim()
     if (!value) return undefined
     const key = value.toLowerCase()
-    const themed = theme.current.value.colors[ALIASES[key] ?? key]
+    // Own keys only: 'constructor' or '__proto__' must not find Object.prototype
+    const themeName = Object.prototype.hasOwnProperty.call(ALIASES, key) ? ALIASES[key] : key
+    const colours = theme.current.value.colors
+    const themed = Object.prototype.hasOwnProperty.call(colours, themeName) ? colours[themeName] : undefined
     if (typeof themed === 'string') return themed
     return isCssColour(value) ? vuetifyColour(value) : undefined
   }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { tokenChanges } from '@/utils/cssColour'
 
 vi.mock('vuetify', () => ({
   useTheme: () => ({
@@ -74,5 +76,19 @@ describe('ViewerTimeline text in the event colour', () => {
   it('falls back to ink for a transparent colour, so the text stays visible', () => {
     const opposite = render('transparent', 'plain').find('.opp span').element as HTMLElement
     expect(opposite.getAttribute('style')).toContain('var(--b-ink)')
+  })
+})
+
+describe('ViewerTimeline when the tokens change', () => {
+  it('chooses the title text again once the theme signals new tokens', async () => {
+    const root = document.documentElement
+    root.style.setProperty('--event-colour', '#80b5d7')  // light: ink
+    const title = render('var(--event-colour)', 'colored-card').find('.card-title').element as HTMLElement
+    expect(title.getAttribute('style')).toContain('var(--b-ink)')
+    root.style.setProperty('--event-colour', '#133250')  // dark: white
+    tokenChanges.value++
+    await nextTick()
+    expect(WHITE).toContain(title.style.color)
+    root.style.removeProperty('--event-colour')
   })
 })

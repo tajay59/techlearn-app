@@ -50,4 +50,11 @@ describe('useThemeColour', () => {
     expect(colour('grey-lighten-2')).toBe('#133250')
     expect(colour('nonsense', 'var(--b-border-2)')).toBe('var(--b-border-2)')
   })
+
+  it('gives the fallback, without throwing, for names found on Object.prototype', () => {
+    for (const key of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+      expect(colour(key), key).toBe('#133250')
+      expect(colour(key, 'var(--b-border-2)'), key).toBe('var(--b-border-2)')
+    }
+  })
 })

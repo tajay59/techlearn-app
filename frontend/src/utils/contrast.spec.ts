@@ -16,4 +16,9 @@ describe('readable', () => {
   it('gives ink, not the value itself, for a colour it cannot measure', () => {
     expect(readable('nonsense')).toBe('var(--b-ink)')
   })
+
+  it('gives ink, without throwing, for names found on Object.prototype', () => {
+    for (const key of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])
+      expect(readable(key), key).toBe('var(--b-ink)')
+  })
 })

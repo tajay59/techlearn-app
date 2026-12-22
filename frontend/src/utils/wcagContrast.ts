@@ -40,7 +40,7 @@ export function parseRgb(css: string): [number, number, number] | null {
     red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255],
     transparent: [255, 255, 255],
   }
-  return named[s] ?? null
+  return Object.prototype.hasOwnProperty.call(named, s) ? named[s] : null  // not constructor, __proto__...
 }
 
 function _hslToRgb(h: number, s: number, l: number): [number, number, number] {
