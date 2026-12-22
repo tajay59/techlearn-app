@@ -653,7 +653,8 @@ operations:
     summary: Submit the series page for review
     description: |
       Pins the latest version for review (SER-8). Only the series' own author,
-      whatever their role. The version needs a title, a summary and at least one
+      whatever their role, or an admin once the author's account is deleted
+      (`author_gone`). The version needs a title, a summary and at least one
       tutorial (422).
     roles: [author, editor, admin]
     errors: [403, 404, 409]

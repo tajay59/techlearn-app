@@ -2728,7 +2728,8 @@ paths:
       summary: Submit the series page for review
       description: |
         Pins the latest version for review (SER-8). Only the series' own author,
-        whatever their role. The version needs a title, a summary and at least one
+        whatever their role, or an admin once the author's account is deleted
+        (`author_gone`). The version needs a title, a summary and at least one
         tutorial (422).
       operationId: submit_api_v1_series__series_id__submit_post
       x-source: services/tutorial-svc/routers/series.py:submit
@@ -4186,6 +4187,9 @@ components:
         author_id:
           type: string
           title: Author Id
+        author_gone:
+          type: boolean
+          title: Author Gone
         status:
           type: string
           enum:
@@ -4231,6 +4235,7 @@ components:
       - id
       - slug
       - author_id
+      - author_gone
       - status
       - workflow
       - version_number

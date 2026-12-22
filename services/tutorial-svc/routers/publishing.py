@@ -12,7 +12,7 @@ What readers get is exactly what was reviewed (ADR-0009, TAD RISK-5):
 Saving stays allowed in every status and never moves these pointers.
 
 Only the author submits. When the author's account has been deleted, an admin
-does, or the tutorial could never leave draft again (DATA_SCHEMA 13.3).
+does (utils/access.py, author_gone).
 
 Each transition updates the tutorial only if it is still in the status it was
 read in, so two transitions at the same moment can't both succeed (409).
@@ -20,7 +20,6 @@ read in, so two transitions at the same moment can't both succeed (409).
 
 from datetime import UTC, datetime
 
-from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from pymongo import ReturnDocument
@@ -29,7 +28,7 @@ from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
 from routers.tutorials import invalidate_published_cache
-from utils.access import oid
+from utils.access import author_gone, oid
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -87,15 +86,10 @@ def _check(action: str, tutorial: dict, user_id: str, role: str) -> None:
 
 
 async def _check_may_submit(db, tutorial: dict, user_id: str, role: str) -> None:
-    author_id = str(tutorial.get("author_id"))
-    if role == "author" and author_id == user_id:
+    if role == "author" and str(tutorial.get("author_id")) == user_id:
         return
-    if role == "admin":
-        author = ObjectId.is_valid(author_id) and await db.users.find_one(
-            {"_id": ObjectId(author_id)}, {"_id": 1}
-        )
-        if not author:
-            return
+    if role == "admin" and await author_gone(db, tutorial):
+        return
     raise HTTPException(
         status_code=403, detail="Only the tutorial's author can submit it"
     )

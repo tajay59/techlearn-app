@@ -143,6 +143,16 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 **Expected:** Step 1 is refused (403, "Only the series' author can submit it"). Step 2 succeeds: the series' own author submits it, whatever their role.
 
+### TC-SER-18 An admin submits a deleted author's series
+
+*Proves* SER-8 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an admin, open an author's draft series and submit it (through the API: no Submit button is shown). Do the same while the author's account is deactivated.
+2. Delete the author's account. Submit the series as the editor (through the API), then as the admin in the series editor.
+3. As the admin, approve and publish it.
+
+**Expected:** Step 1 and the editor are refused (`403`). In step 2 the admin sees Submit for review and it succeeds; step 3 publishes the series.
+
 ### TC-SER-11 Readers see a series only once approved and published
 
 *Proves* SER-8, SER-10 · *Run* auto, API tests and J-18 · *As* author, editor, admin, anonymous · *Today* pass

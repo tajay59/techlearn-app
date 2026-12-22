@@ -33,7 +33,7 @@ from models.series import (
 )
 from routers.publishing import VALID_TRANSITIONS
 from utils import series as rules
-from utils.access import EDITOR_ROLES, oid
+from utils.access import EDITOR_ROLES, author_gone, oid
 from utils.auth import get_current_user
 from utils.slug import MAX_SLUG_LENGTH
 
@@ -191,6 +191,7 @@ async def _editor(db, series: dict) -> dict:
         "id": str(series["_id"]),
         "slug": series["slug"],
         "author_id": str(series["author_id"]),
+        "author_gone": await author_gone(db, series),
         "status": series["status"],
         "workflow": _workflow_out(series),
         "version_number": latest["version_number"] if latest else 0,
@@ -721,7 +722,8 @@ async def submit(
 ):
     user_id, role = current_user
     series = await _load(db, series_id)
-    rules.check_transition("submit", series, user_id, role)
+    gone = role == "admin" and await author_gone(db, series)
+    rules.check_transition("submit", series, user_id, role, gone)
     latest = await _latest(db, series["_id"])
     if not latest:
         raise HTTPException(

@@ -400,7 +400,7 @@ flowchart TD
   dash["/dashboard: Series, New series"] --> new["/series/edit/new: title, address, summary, what readers build, difficulty, track, cover, parts"]
   new -->|"Save"| ed["/series/edit/:id"]
   ed -->|"Save: refused if someone saved first"| ed
-  ed -->|"Submit for review (the series' author)"| rev["in review"]
+  ed -->|"Submit for review (the series' author, or an admin if the account is deleted)"| rev["in review"]
   rev -->|"Request changes (editors, admins)"| ed
   rev -->|"Approve (editors, admins)"| appr["approved"]
   appr -->|"Publish (admins)"| pub["published: /series/:slug"]

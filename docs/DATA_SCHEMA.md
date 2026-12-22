@@ -1282,7 +1282,7 @@ stateDiagram-v2
 
 - **E-mail log:** `pending` → `sent` or `error`.
 - **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`. The leader refreshes `connected` every 10 s while the connection is open, whether or not messages arrive; a missing key is reported as `disconnected`.
-- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role.
+- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role. Once the author's account is deleted, an admin does.
 
 ---
 
@@ -1372,7 +1372,7 @@ The handlers must be safe to run twice, because Kafka delivers events at least o
 - `user.deleted` carries the person's ID and address. tutorial-svc deletes their progress and notifications; notif-svc deletes the `email_logs` entries with the address and the `event_dead_letters` entries with the address or the ID. A failed `user.deleted` is the exception: it stays until it expires, because it tells whose data is still to be removed. Tutorials are no longer archived.
 - An e-mail to the account that was still waiting when the account went is not sent, and leaves no record.
 - An access token lasts up to 15 minutes after the account is gone. Progress saved with one is taken back, and the save answers `401`.
-- A deleted author's tutorial can still go through review: an admin submits it in the author's place.
+- A deleted author's tutorial or series can still go through review: an admin submits it in the author's place.
 - Still to come: the minimal record, so that bylines keep a name (today the whole user document is deleted, C-4), and deleting the `sessions` records at once instead of within 30 days.
 
 ### 13.4 Deleting a tutorial

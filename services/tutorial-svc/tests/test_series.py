@@ -48,6 +48,15 @@ def status_of(call) -> int:
 # ── Workflow (SER-8, SER-10) ─────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize("role", ["author", "editor", "student"])
+def test_only_an_admin_submits_for_an_author_who_is_gone(role):
+    rules.check_transition("submit", series(), OTHER, "admin", author_gone=True)
+    for user, their_role, gone in ((OTHER, role, True), (OTHER, "admin", False)):
+        with pytest.raises(HTTPException) as e:
+            rules.check_transition("submit", series(), user, their_role, gone)
+        assert e.value.status_code == 403
+
+
 def test_tc_ser_10_only_the_series_author_submits_whatever_their_role():
     """TC-SER-10: the series' author submits; nobody else, even an editor."""
     rules.check_transition("submit", series(), AUTHOR, "author")

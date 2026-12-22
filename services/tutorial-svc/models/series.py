@@ -119,6 +119,7 @@ class SeriesEditorOut(BaseModel):
     id: str
     slug: str
     author_id: str
+    author_gone: bool  # the account was deleted, so an admin submits it
     status: SeriesStatus
     workflow: SeriesWorkflowOut
     version_number: int
