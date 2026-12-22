@@ -1,13 +1,14 @@
-"""Turns workflow and video events into in-app notifications, and archives a
-deleted user's tutorials. Runs through kafka/runner.py (retries, dead letters,
-starts without waiting for Kafka).
+"""Turns workflow and video events into in-app notifications, and removes a
+deleted person's progress and notifications. Runs through kafka/runner.py
+(retries, dead letters, starts without waiting for Kafka).
 
 Handlers can see an event twice (at-least-once delivery), so a notification
 may occasionally be stored twice; nothing else here is affected by repeats.
 
 Deleting a tutorial deletes the notifications about it (DATA_SCHEMA 13.4), so
 an event about a tutorial that is gone stores and sends nothing, and one
-stored while the tutorial was being deleted is taken back.
+stored while the tutorial was being deleted is taken back. The same goes for
+a recipient whose account is gone (13.3): a tutorial keeps its author's ID.
 """
 
 import asyncio
@@ -60,10 +61,15 @@ async def _tutorial(tutorial_id: str, projection: dict) -> dict | None:
 
 
 async def _handle_user_deleted(payload: dict):
-    await get_db().tutorials.update_many(
-        {"author_id": payload["user_id"]},
-        {"$set": {"status": "archived"}},
-    )
+    """Remove what belongs to the person (DATA_SCHEMA 13.3, D-2). Their
+    tutorials, versions and series stay as they are: readers keep them, and
+    PRD PLT-7 promises it. Safe to repeat."""
+    db, user_id = get_db(), payload["user_id"]
+    either: list = [user_id]
+    if ObjectId.is_valid(user_id):
+        either.append(ObjectId(user_id))
+    await db.progress.delete_many({"user_id": {"$in": either}})
+    await db.notifications.delete_many({"user_id": {"$in": either}})
 
 
 async def _handle_session_ended(payload: dict):
@@ -197,6 +203,23 @@ async def _take_back_if_tutorial_gone(
     await get_db().notifications.delete_many({"_id": {"$in": inserted_ids}})
 
 
+async def _take_back_if_people_gone(inserted: dict) -> None:
+    """`inserted` maps each notification's ID to its recipient. Looked up after
+    storing, for the reason above: an account still there now is deleted later,
+    and its user.deleted event removes these with the rest."""
+    ids = [ObjectId(u) for u in inserted.values() if ObjectId.is_valid(u)]
+    db = get_db()
+    there = {
+        str(user["_id"])
+        for user in await db.users.find({"_id": {"$in": ids}}, {"_id": 1}).to_list(
+            length=None
+        )
+    }
+    gone = [_id for _id, user_id in inserted.items() if user_id not in there]
+    if gone:
+        await db.notifications.delete_many({"_id": {"$in": gone}})
+
+
 async def _store_notification(user_id: str, payload: dict):
     result = await get_db().notifications.insert_one(
         {
@@ -209,6 +232,7 @@ async def _store_notification(user_id: str, payload: dict):
         }
     )
     await _take_back_if_tutorial_gone(payload.get("tutorial_id"), [result.inserted_id])
+    await _take_back_if_people_gone({result.inserted_id: user_id})
 
 
 async def _store_notification_for_roles(roles: list[str], payload: dict):
@@ -233,6 +257,12 @@ async def _store_notification_for_roles(roles: list[str], payload: dict):
         ]
     )
     await _take_back_if_tutorial_gone(payload.get("tutorial_id"), result.inserted_ids)
+    await _take_back_if_people_gone(
+        {
+            _id: str(user["_id"])
+            for _id, user in zip(result.inserted_ids, users, strict=True)
+        }
+    )
 
 
 _HANDLERS = {

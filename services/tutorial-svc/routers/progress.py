@@ -40,22 +40,29 @@ def _serialize(doc: dict) -> dict:
     return doc
 
 
-async def _take_back_if_tutorial_gone(db, result, tutorial_id: str) -> None:
-    """Deleting a tutorial deletes its readers' progress (DATA_SCHEMA 13.4), but
-    a reader who still has it open keeps saving, and the saves here upsert.
+async def _take_back_if_gone(db, result, user_id: str, tutorial_id: str) -> None:
+    """Deleting a tutorial deletes its readers' progress (DATA_SCHEMA 13.4), and
+    deleting an account deletes the person's (13.3). But a reader who still has
+    the tutorial open keeps saving, for as long as an access token lasts after
+    the account is gone, and the saves here upsert.
 
-    Only an upsert that inserted can bring progress back, so only then is the
-    tutorial looked up, and after the write rather than before: if it is still
-    there now, its delete comes later and removes this progress with the rest.
-    Otherwise the progress just made is removed and the reader gets a 404.
+    Only an upsert that inserted can bring progress back, so only then are the
+    two looked up, and after the write rather than before: if they are still
+    there now, a delete comes later and removes this progress with the rest.
+    Otherwise the progress just made is removed, and the reader gets a 404 for
+    the tutorial or a 401 for the account.
     A record that a failed clean-up left is updated in place, sparing every
     save a lookup; scripts/migrations/0002-tutorial-orphans.py removes it."""
     if result.upserted_id is None:
         return
-    if await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"_id": 1}):
+    if not await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 1}):
+        code = 401
+    elif not await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"_id": 1}):
+        code = 404
+    else:
         return
     await db.progress.delete_one({"_id": result.upserted_id})
-    raise HTTPException(status_code=404)
+    raise HTTPException(status_code=code)
 
 
 @router.get("")
@@ -164,7 +171,7 @@ async def upsert_progress(
         },
         upsert=True,
     )
-    await _take_back_if_tutorial_gone(db, result, tutorial_id)
+    await _take_back_if_gone(db, result, user_id, tutorial_id)
     return {"updated": result.modified_count > 0 or result.upserted_id is not None}
 
 
@@ -197,7 +204,7 @@ async def submit_quiz(
         },
         upsert=True,
     )
-    await _take_back_if_tutorial_gone(db, result, tutorial_id)
+    await _take_back_if_gone(db, result, user_id, tutorial_id)
 
     doc = await db.progress.find_one(
         {
@@ -304,7 +311,7 @@ async def save_flashcard_progress(
         },
         upsert=True,
     )
-    await _take_back_if_tutorial_gone(db, result, tutorial_id)
+    await _take_back_if_gone(db, result, user_id, tutorial_id)
 
     doc = await db.progress.find_one(
         {
@@ -413,7 +420,7 @@ async def save_procedure_progress(
         },
         upsert=True,
     )
-    await _take_back_if_tutorial_gone(db, result, tutorial_id)
+    await _take_back_if_gone(db, result, user_id, tutorial_id)
 
     doc = await db.progress.find_one(
         {

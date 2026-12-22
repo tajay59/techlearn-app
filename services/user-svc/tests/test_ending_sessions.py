@@ -26,8 +26,10 @@ class Users:
         self.doc.update(update["$set"])
         return before
 
-    async def delete_one(self, filter):
-        return SimpleNamespace(deleted_count=int(filter["_id"] == self.doc["_id"]))
+    async def find_one_and_delete(self, filter, projection):
+        if filter["_id"] != self.doc["_id"]:
+            return None
+        return {k: self.doc[k] for k in ("_id", *projection)}
 
 
 class Sessions:
@@ -120,4 +122,18 @@ def test_deleting_an_account_ends_its_sessions(s):
         users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db)
     )
     assert s.db.sessions.reasons() == ["account_deleted", "account_deleted", None]
-    assert [topic for topic, _ in s.events] == ["session.ended", "user.deleted"]
+    assert [topic for topic, _ in s.events] == ["user.deleted", "session.ended"]
+
+
+def test_the_others_hear_of_a_deletion_even_if_ending_the_sessions_fails(s):
+    async def broken(filter, update):
+        raise ConnectionError("no database")
+
+    s.db.sessions.update_many = broken
+    with pytest.raises(ConnectionError):
+        asyncio.run(
+            users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db)
+        )
+    assert s.events == [
+        ("user.deleted", {"user_id": str(PERSON), "email": "p@example.com"})
+    ]

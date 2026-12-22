@@ -3,7 +3,10 @@ from pymongo.errors import OperationFailure
 
 from db.mongodb import get_db
 
-DEAD_LETTER_TTL = 30 * 24 * 60 * 60  # seconds (DATA-22)
+DAY = 24 * 60 * 60  # seconds
+DEAD_LETTER_TTL = 30 * DAY  # DATA-22
+EMAIL_LOG_TTL = 90 * DAY  # D-4
+NOTIFICATION_TTL = 365 * DAY  # D-4
 
 
 async def _ensure_ttl(collection, keys: list, seconds: int) -> None:
@@ -110,6 +113,18 @@ async def create_indexes() -> None:
         [("timestamp", ASCENDING)],
         expireAfterSeconds=63_072_000,  # 2 years
     )
+
+    # notifications (tutorial-svc's collection): a person's, newest first, and
+    # each one goes after 12 months (D-4).
+    await db.notifications.create_index(
+        [("user_id", ASCENDING), ("created_at", DESCENDING)]
+    )
+    await _ensure_ttl(db.notifications, [("created_at", ASCENDING)], NOTIFICATION_TTL)
+
+    # email_logs (notif-svc's collection): found by address when an account is
+    # deleted, and each record goes after 90 days (D-4).
+    await db.email_logs.create_index([("to", ASCENDING)])
+    await _ensure_ttl(db.email_logs, [("created_at", ASCENDING)], EMAIL_LOG_TTL)
 
     # mqtt_brokers
     await db.mqtt_brokers.create_index([("active", ASCENDING)])

@@ -826,7 +826,8 @@ async function submitInvite() {
             <p class="text-sm text-gray-500">
               <strong class="text-gray-700">{{ delTarget.full_name }}</strong> ({{
                 delTarget.email
-              }}) will be permanently deleted. This cannot be undone.
+              }}) will be permanently deleted, with their progress and notifications. Tutorials they
+              wrote stay. This cannot be undone.
             </p>
           </div>
           <div class="px-6 pb-5 flex justify-end gap-2">
