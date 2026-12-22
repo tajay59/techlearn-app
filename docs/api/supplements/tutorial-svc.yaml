@@ -114,8 +114,10 @@ operations:
   DELETE /api/v1/tutorials/{tutorial_id}:
     summary: Delete a tutorial
     description: |
-      Deletes the tutorial document only, in any status (DATA-8; the Data Schema's
-      decision D-5 allows it only for archived tutorials, with everything linked).
+      Deletes the tutorial in any status, with its versions, readers' progress, the
+      notifications about it and its editing lock; asset references stay (DATA-8;
+      the Data Schema's decision D-5 allows it only for archived tutorials, with
+      everything linked).
     roles: [admin]
     errors: [404]
 

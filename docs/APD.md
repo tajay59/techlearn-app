@@ -312,7 +312,7 @@ flowchart TD
 
 - **Who does what** (PRD PUB-1 to PUB-5): the author submits; an editor or admin approves or requests changes; only an admin publishes, unpublishes or archives; an editor or admin pushes fixes to a published tutorial live.
 - **Where the actions are.** Approve and Request changes: the review page, the Dashboard and Admin › Tutorials. Publish: the review page, the Dashboard and Admin › Tutorials. Unpublish, Archive and Delete: the Dashboard (Delete only) and Admin › Tutorials, for admins.
-- **Delete** is offered for a tutorial in any status, and removes only the tutorial itself (DATA-8). Data Schema D-5 allows deleting archived tutorials only, with everything linked to them.
+- **Delete** is offered for a tutorial in any status (DATA-8). It removes the tutorial with its versions, readers' progress, the notifications about it and its editing lock (Data Schema 13.4); asset references stay. Data Schema D-5 allows deleting archived tutorials only, with everything linked to them.
 - **A wrong state** (for example approving a tutorial someone else already sent back) shows the server's message in a toast.
 
 **Decided:**

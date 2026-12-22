@@ -505,8 +505,10 @@ paths:
       - tutorials
       summary: Delete a tutorial
       description: |
-        Deletes the tutorial document only, in any status (DATA-8; the Data Schema's
-        decision D-5 allows it only for archived tutorials, with everything linked).
+        Deletes the tutorial in any status, with its versions, readers' progress, the
+        notifications about it and its editing lock; asset references stay (DATA-8;
+        the Data Schema's decision D-5 allows it only for archived tutorials, with
+        everything linked).
       operationId: delete_tutorial_api_v1_tutorials__tutorial_id__delete
       x-source: services/tutorial-svc/routers/tutorials.py:delete_tutorial
       x-roles:
@@ -1588,7 +1590,9 @@ paths:
       description: |
         Creates the record if needed. 100 % marks the tutorial completed; a lower
         value later marks it not completed again. `time_spent_seconds` replaces the
-        stored value. Any tutorial ID is accepted, published or not (DATA-17).
+        stored value. Any tutorial's ID is accepted, published or not (DATA-17). A
+        record for a tutorial that doesn't exist, or that was deleted while the
+        reader had it open, isn't created: 404 (DATA_SCHEMA 13.4).
       operationId: upsert_progress_api_v1_progress__tutorial_id__put
       x-source: services/tutorial-svc/routers/progress.py:upsert_progress
       x-roles:
@@ -1618,6 +1622,8 @@ paths:
                 $ref: '#/components/schemas/Updated'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           description: Validation Error
           content:
@@ -1631,7 +1637,8 @@ paths:
       summary: Record a quiz result
       description: |
         The browser marks the quiz and sends the score; the server stores it as sent
-        (DATA-17). Each attempt replaces the last and adds one to `attempts`.
+        (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
+        with reading progress, a tutorial that doesn't exist gets no record: 404.
       operationId: submit_quiz_api_v1_progress__tutorial_id__quiz_post
       x-source: services/tutorial-svc/routers/progress.py:submit_quiz
       x-roles:
@@ -1661,6 +1668,8 @@ paths:
                 $ref: '#/components/schemas/QuizRecorded'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           description: Validation Error
           content:
@@ -1713,6 +1722,7 @@ paths:
       tags:
       - progress
       summary: Mark a flashcard known or still being learned
+      description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
       operationId: save_flashcard_progress_api_v1_progress__tutorial_id__flashcards__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_flashcard_progress
       x-roles:
@@ -1748,6 +1758,8 @@ paths:
                 $ref: '#/components/schemas/Recorded'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           description: Validation Error
           content:
@@ -1800,6 +1812,7 @@ paths:
       tags:
       - progress
       summary: Tick or untick a procedure step
+      description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
       operationId: save_procedure_progress_api_v1_progress__tutorial_id__procedure__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_procedure_progress
       x-roles:
@@ -1835,6 +1848,8 @@ paths:
                 $ref: '#/components/schemas/Recorded'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           description: Validation Error
           content:
