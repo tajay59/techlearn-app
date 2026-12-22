@@ -43,6 +43,10 @@ Ships with TechLearn 0.12.0. 0.x makes no compatibility promise: the SPA in the 
 - `DELETE /api/v1/tutorials/{tutorial_id}` also deletes the tutorial's versions, readers' progress, the notifications about it and its editing lock. Workflow events about a tutorial that is gone no longer bring a notification.
 - `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` no longer create a record for a tutorial that doesn't exist, as after it was deleted: they answer `404` instead. The SPA ignores errors from these calls, so it needs no change.
 
+### Fixed
+
+- `GET /api/v1/mqtt/brokers/bridges/state` answers `connected` for a broker whose connection is open, however long its topics are quiet. It answered `disconnected` from two minutes after the last message.
+
 ## [0.7.0] - 2026-12-22
 
 Ships with TechLearn 0.11.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.

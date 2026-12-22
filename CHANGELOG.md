@@ -14,7 +14,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 Images `0.12.0` · [app#98], [app#99], [app#100], [app#101], [app#102] · API and events: contract 0.8.0
 
-**Release notes.** Deleting a tutorial now deletes everything that belongs to it, as the delete dialogs say: its versions, its readers' progress, the notifications about it and its editing lock. Blocks added while the builder is still opening are no longer lost. On the MQTT admin page, a broker whose sensors are quiet no longer shows as disconnected.
+**Release notes.** Deleting a tutorial now also deletes its versions, its readers' progress, the notifications about it and its editing lock. In the builder, the block palette stays covered until the tutorial is open, so a block can no longer be added and then lost. On the MQTT admin page, a broker whose sensors are quiet no longer shows as disconnected.
 
 ### Upgrade
 
@@ -27,11 +27,13 @@ Images `0.12.0` · [app#98], [app#99], [app#100], [app#101], [app#102] · API an
   ```
 
   It removes only versions, progress and notifications whose tutorial no longer exists, and it can be run again at any time. Run it again whenever tutorial-svc logs `tutorial_cleanup_failed`, which means a delete's clean-up stopped part way. A lock left behind expires by itself.
+
+  `--apply` changes figures people see: Admin › Analytics stops counting the readers of deleted tutorials (its "Unknown" rows go), and readers' profiles leave deleted tutorials out of their totals. Each delete from now on does the same. If the current figures matter, note them first.
 - Going back with `deploy.sh --rollback` works: what the clean-up removed belonged to tutorials that no longer exist, and 0.11.0 doesn't need it. A tutorial deleted while 0.11.0 runs leaves its data behind again; run the clean-up again once 0.12.0 is back.
 
 ### Changed
 
-- Every Python file is laid out by `ruff format`, and ruff now also sorts imports (`I`) and asks for the current Python's syntax (`UP`, target Python 3.15); CI and pre-commit check both. Before you push a Python change, run `ruff format`. (CON-3 fixed; CONTRIBUTING CD-1, P1-24 steps 5 and 8)
+- Every Python file is laid out by `ruff format`, and ruff now also sorts imports (`I`) and asks for the current Python's syntax (`UP`, target Python 3.15); CI and pre-commit check both. Before you push a Python change, run `ruff check --fix` and `ruff format`. (CON-3 fixed; CONTRIBUTING CD-1, P1-24 steps 5 and 8)
 
 ### Removed
 
@@ -39,9 +41,9 @@ Images `0.12.0` · [app#98], [app#99], [app#100], [app#101], [app#102] · API an
 
 ### Fixed
 
-- **Blocks added while the builder opens are no longer lost.** The palette stayed clickable above the "Opening builder…" screen and the "Tutorial is locked" notice: a block added before the tutorial's page arrived disappeared when it did, and one added under the locked notice went into this browser's unsaved copy. Both screens now cover the palette, and the builder underneath takes no clicks or keys until the tutorial is open.
-- **Deleting a tutorial deletes what belongs to it.** Its versions, readers' progress, the notifications about it and its editing lock stayed in the database, pointing at nothing, although both delete dialogs say they go. They are now deleted with the tutorial, as DATA_SCHEMA 13.4 (D-5) decided. A reader who still has the tutorial open no longer brings their progress back by reading on, and a late event about it no longer brings a notification back. Still to come from D-5: deleting only archived tutorials, an audit entry and a `tutorial.deleted` event.
-- **A broker whose sensors are quiet no longer shows as disconnected** on the MQTT admin page. Its state stayed `connected` only while messages arrived, and lapsed two minutes after the last one; mqtt-svc now keeps it while the connection is open, and a lost connection still shows `reconnecting`, then `disconnected`. ([app#71])
+- **The builder takes no blocks until the tutorial is open.** The palette stayed clickable above the "Opening builder…" screen and the "Tutorial is locked" notice: a block added before the tutorial's page arrived disappeared when it did, and one added under the locked notice went into this browser's unsaved copy. Both screens now cover the palette, and the builder underneath takes no clicks or keys until the tutorial is open.
+- **Deleting a tutorial no longer leaves its versions, progress and notifications behind.** They stayed in the database, pointing at nothing, although both delete dialogs say the versions and progress go. They are now deleted with the tutorial, and so is its editing lock, as DATA_SCHEMA 13.4 (D-5) decided. A reader who still has the tutorial open no longer brings their progress back by reading on, and a late event about it no longer brings a notification back. Still to come from D-5: deleting only archived tutorials, removing its asset references, an audit entry and a `tutorial.deleted` event.
+- **A broker whose sensors are quiet no longer shows as disconnected** on the MQTT admin page. Its state stayed `connected` only while messages arrived, and lapsed two minutes after the last one; mqtt-svc now keeps it while the connection is open. A lost connection shows `reconnecting` while mqtt-svc keeps trying, as before. (Found in the review of [app#71])
 
 ## [0.11.0] - 2026-12-22
 

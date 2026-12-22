@@ -637,7 +637,7 @@ channels:
     description: |
       In-app notifications for everyone with a role (submissions go to `editor` and
       `admin`, approvals to `admin`). tutorial-svc also stores one copy per person
-      with that role.
+      with that role. Nothing is sent for a tutorial that no longer exists.
     servers:
       - $ref: '#/servers/redisCache'
     parameters:
@@ -1138,7 +1138,7 @@ operations:
     channel:
       $ref: '#/channels/tutorialSubmitted'
     title: tutorial-svc notifies editors and admins of a submission
-    description: Publishes to `notifications:role:editor` and `notifications:role:admin`, and stores one notification per editor and admin.
+    description: Publishes to `notifications:role:editor` and `notifications:role:admin`, and stores one notification per editor and admin. Skipped when the tutorial no longer exists; notifications stored while it was being deleted are removed again.
     tags:
       - name: kafka
     bindings:
@@ -1155,7 +1155,7 @@ operations:
     channel:
       $ref: '#/channels/tutorialApproved'
     title: tutorial-svc notifies admins of an approval
-    description: Publishes to `notifications:role:admin` and stores one notification per admin.
+    description: Publishes to `notifications:role:admin` and stores one notification per admin. Skipped when the tutorial no longer exists; notifications stored while it was being deleted are removed again.
     tags:
       - name: kafka
     bindings:
@@ -1172,6 +1172,7 @@ operations:
     channel:
       $ref: '#/channels/tutorialPublished'
     title: tutorial-svc notifies the author of publication
+    description: Skipped when the tutorial no longer exists; a notification stored while it was being deleted is removed again.
     tags:
       - name: kafka
     bindings:
@@ -1188,6 +1189,7 @@ operations:
     channel:
       $ref: '#/channels/tutorialUnpublished'
     title: tutorial-svc notifies the author that the tutorial was unpublished
+    description: Skipped when the tutorial no longer exists; a notification stored while it was being deleted is removed again.
     tags:
       - name: kafka
     bindings:
