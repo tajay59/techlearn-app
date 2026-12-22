@@ -119,15 +119,6 @@ def test_ping_raises_when_the_server_does():
 def test_the_services_module_configures_the_package():
     if not Path("db/mongodb.py").is_file():
         pytest.skip("this service has no db/mongodb.py")
-    os.environ.setdefault(
-        "TOKEN_SIGNING_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-    )  # the all-zero test key
-    os.environ.setdefault(
-        "TOKEN_PUBLIC_KEYS", "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik"
-    )
-    os.environ.setdefault(
-        "MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
-    )
     from config import settings
     from db import mongodb
 

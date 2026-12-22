@@ -2,8 +2,6 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
 
 from config import settings
 from db import mongodb, redis
@@ -11,27 +9,11 @@ from kafka import producer
 from routers import font_pairings as font_pairings_router
 from routers import settings as settings_router
 from services.seeder import seed_defaults
+from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
 )
-
-
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = (
-            "geolocation=(), microphone=(), camera=()"
-        )
-        if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
-        return response
 
 
 @asynccontextmanager
@@ -69,27 +51,11 @@ app.include_router(
 )
 
 
-@app.get("/api/v1/health")
-async def health():
-    checks: dict[str, str] = {}
-    try:
-        await mongodb.ping()
-        checks["mongodb"] = "ok"
-    except Exception:
-        checks["mongodb"] = "error"
-    try:
-        await redis.get_redis().ping()
-        checks["redis"] = "ok"
-    except Exception:
-        checks["redis"] = "error"
-    all_ok = all(v == "ok" for v in checks.values())
-    from fastapi.responses import JSONResponse
-
-    return JSONResponse(
-        status_code=200 if all_ok else 503,
-        content={
-            "service": "settings-svc",
-            "status": "ok" if all_ok else "degraded",
-            "checks": checks,
-        },
-    )
+add_health(
+    app,
+    "settings-svc",
+    {
+        "mongodb": lambda: mongodb.ping(),
+        "redis": lambda: redis.get_redis().ping(),
+    },
+)

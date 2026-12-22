@@ -71,6 +71,10 @@ for path, methods, fn in _routes():
         rel = os.path.relpath(inspect.getfile(fn), root).replace(os.sep, "/")
     except (TypeError, ValueError):
         continue
+    # A handler from the shared package (the health check): main.py adds it, and
+    # the package's own path differs between a checkout and an image.
+    if rel.startswith(("../", "/")) or "site-packages/" in rel:
+        rel = "main.py"
     for method in methods or ():
         op = spec.get("paths", {}).get(path, {}).get(method.lower())
         if op is not None:

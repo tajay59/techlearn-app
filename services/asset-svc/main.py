@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from starlette.middleware.base import BaseHTTPMiddleware
 
 from config import settings
 from db import mongodb, redis
@@ -10,6 +9,7 @@ from db.mongodb import get_db
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
+from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils.logging_config import configure_logging
 
 configure_logging()
@@ -17,23 +17,6 @@ configure_logging()
 import structlog
 
 logger = structlog.get_logger()
-
-
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = (
-            "geolocation=(), microphone=(), camera=()"
-        )
-        if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
-        return response
 
 
 @asynccontextmanager
@@ -119,30 +102,14 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(assets.router, prefix="/api/v1/assets", tags=["assets"])
 
 
-@app.get("/api/v1/health")
-async def health():
-    checks: dict[str, str] = {}
-    try:
-        await mongodb.ping()
-        checks["mongodb"] = "ok"
-    except Exception:
-        checks["mongodb"] = "error"
-    try:
-        await redis.get_redis().ping()
-        checks["redis"] = "ok"
-    except Exception:
-        checks["redis"] = "error"
-    all_ok = all(v == "ok" for v in checks.values())
-    from fastapi.responses import JSONResponse
-
-    return JSONResponse(
-        status_code=200 if all_ok else 503,
-        content={
-            "service": "asset-svc",
-            "status": "ok" if all_ok else "degraded",
-            "checks": checks,
-        },
-    )
+add_health(
+    app,
+    "asset-svc",
+    {
+        "mongodb": lambda: mongodb.ping(),
+        "redis": lambda: redis.get_redis().ping(),
+    },
+)
 
 
 # CDN-style short URL: GET /media/{asset_id}

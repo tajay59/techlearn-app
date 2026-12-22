@@ -58,9 +58,6 @@ def impl():
         if not Path("utils/auth.py").is_file():
             pytest.skip("this service doesn't check tokens")
         os.environ["TOKEN_PUBLIC_KEYS"] = PUBLIC_KEYS
-        os.environ.setdefault(
-            "MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
-        )
         # Only auth-svc reads this one: it signs the tokens, and always accepts
         # its own key besides TOKEN_PUBLIC_KEYS.
         os.environ["TOKEN_SIGNING_KEY"] = _b64(KEY.private_bytes_raw())

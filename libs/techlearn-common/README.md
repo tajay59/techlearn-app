@@ -9,6 +9,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
 | `techlearn_common.live_topics` | none | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |
+| `techlearn_common.web` | none | `SecurityHeadersMiddleware`, the headers every answer carries; `add_health`: the `GET /api/v1/health` that Docker's health check asks |
 | `techlearn_common.testing` | none: the service's dev group has what it needs | Pytest fixtures for the services' API tests (Test Strategy 4.1): `api`, `db`, `kafka_events`, `tokens`, `overtake`. Loaded by a service's `tests/conftest.py`; never imported by a service |
 
 ## Using it in a service
@@ -60,6 +61,15 @@ start = events.start
 stop = events.stop
 publish = events.publish
 drain_once = events.drain_once
+```
+
+`main.py`, with a check for each database this service needs to work:
+
+```python
+from techlearn_common.web import SecurityHeadersMiddleware, add_health
+
+app.add_middleware(SecurityHeadersMiddleware)
+add_health(app, "user-svc", {"mongodb": lambda: mongodb.ping()})
 ```
 
 The tests run in this folder, and from a service's folder with `TL_IMPL=service`, through that service's modules (CI does both):

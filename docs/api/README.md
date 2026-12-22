@@ -104,7 +104,7 @@ These describe contract 0.8.0, the code as built. Section 11 lists what changes 
 ### 4.2 Requests and responses
 
 - Request and response bodies are JSON in UTF-8. Uploads are `multipart/form-data`. `/media/{asset_id}` returns the file, and the progress stream returns `text/event-stream`.
-- Every response carries the security headers set by each service's `SecurityHeadersMiddleware`.
+- Every response carries the security headers set by the shared `SecurityHeadersMiddleware` (`techlearn_common.web`).
 - The API and the SPA share one origin, so there is no CORS.
 - Clients must ignore response fields they don't know. Fields are added without notice (section 10).
 
