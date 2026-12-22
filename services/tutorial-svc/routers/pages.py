@@ -99,14 +99,9 @@ async def save_page_tree(
     if lock["locked_by_id"] != user_id:
         raise HTTPException(status_code=423, detail="You do not hold the lock")
 
-    extra = body.model_extra or {}
-    save_type = extra.get("_save_type", "autosave")
-    label = extra.get("_label")
-
-    # Serialize to dict and strip internal metadata before persisting
-    page_tree_doc = body.model_dump(exclude_none=False)
-    page_tree_doc.pop("_save_type", None)
-    page_tree_doc.pop("_label", None)
+    save_type = body.save_type
+    label = body.label
+    page_tree_doc = body.tree_doc()
 
     # Simulations only from the sites an admin allows (Security model SD-7).
     try:

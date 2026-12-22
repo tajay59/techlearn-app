@@ -14,6 +14,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - The release tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass, then re-tags its images. Before, it failed if that run hadn't finished.
 - `main` is protected: a pull request merges only when its 18 checks have passed, and auto-merge (`gh pr merge --auto --squash`) is on. See CONTRIBUTING CD-2. (CON-1)
 
+### Security
+
+- A saved page tree keeps only `schema_version`, `canvas_max_width` and `layout`; any other top-level key a client sends is dropped instead of stored. A save's `_save_type` must be `autosave` or `manual` (a client could store `published` before), and its `_label` is at most 200 characters. (TH-65)
+- The builder opens a tutorial only when the ID in its address is a tutorial ID (24 hex digits). An address such as `/builder/..%2F<id>%2Fapprove` says there is no such tutorial and sends nothing, instead of building request addresses from it. (TH-65)
+
 ## [0.10.0] - 2026-12-22
 
 Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [app#87], [app#88] · API and events: contract 0.6.0 (unchanged)
