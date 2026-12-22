@@ -156,7 +156,7 @@ function onPickerSelect(assetId: string) {
                       <VBtn
                         icon size="x-small" variant="elevated"
                         class="absolute top-1 right-1 bg-white! text-gray-500"
-                        @click="updateSlide(i, 'assetId', ''); updateSlide(i, 'src', '')"
+                        @click="() => { updateSlide(i, 'assetId', ''); updateSlide(i, 'src', '') }"
                       >
                         <AppIcon icon="close" size="12" />
                       </VBtn>

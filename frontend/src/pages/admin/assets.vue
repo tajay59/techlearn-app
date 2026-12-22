@@ -831,12 +831,12 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               placeholder="Search by name…"
               class="w-full pl-8 pr-7 py-1.5 text-sm border border-gray-200 rounded-lg outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-200 bg-white transition-colors"
               @input="onSearchInput(($event.target as HTMLInputElement).value)"
-              @keydown.escape.prevent="onSearchInput(''); ($event.target as HTMLInputElement).value = ''"
+              @keydown.escape.prevent="event => { onSearchInput(''); (event.target as HTMLInputElement).value = '' }"
             />
             <button
               v-if="searchQ"
               class="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-              @click="onSearchInput(''); ($refs.searchInput as HTMLInputElement)?.focus()"
+              @click="() => { onSearchInput(''); ($refs.searchInput as HTMLInputElement)?.focus() }"
             >
               <span v-html="SVG.close"></span>
             </button>
@@ -1489,7 +1489,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
 
     <!-- ── Step 20: In-use second-confirm modal ──────────────────────────────── -->
     <Transition name="modal">
-      <div v-if="inUseTarget" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40" @click.self="inUseTarget = null; inUseTutorials = []">
+      <div v-if="inUseTarget" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40" @click.self="() => { inUseTarget = null; inUseTutorials = [] }">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden">
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center mb-4">
@@ -1504,7 +1504,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             </ul>
           </div>
           <div class="px-6 pb-5 flex justify-end gap-2">
-            <button class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition-colors" @click="inUseTarget = null; inUseTutorials = []">Cancel</button>
+            <button class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition-colors" @click="() => { inUseTarget = null; inUseTutorials = [] }">Cancel</button>
             <button
               :disabled="deleting"
               class="px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors"

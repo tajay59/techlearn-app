@@ -297,7 +297,7 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           Lost a device, or used a shared computer? Sign out everywhere, this browser included.
           Other devices can stay signed in for up to 15 minutes.
         </p>
-        <VBtn variant="outlined" class="text-none" @click="signOutError = ''; askSignOut = true">Sign out everywhere</VBtn>
+        <VBtn variant="outlined" class="text-none" @click="() => { signOutError = ''; askSignOut = true }">Sign out everywhere</VBtn>
       </section>
     </div>
 

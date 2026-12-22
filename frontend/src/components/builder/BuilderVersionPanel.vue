@@ -332,7 +332,7 @@ async function runCompare() {
         <button
           v-if="diffResult"
           class="px-3 py-1.5 rounded-lg text-xs text-gray-500 hover:bg-gray-100 transition-colors border border-gray-200"
-          @click="diffResult = null; compareA = null; compareB = null"
+          @click="() => { diffResult = null; compareA = null; compareB = null }"
         >Clear</button>
       </div>
 

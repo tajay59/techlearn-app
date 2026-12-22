@@ -160,7 +160,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
             v-if="known.size > 0 && !isComplete"
             class="text-[11px] px-2 py-0.5 rounded-full border transition-colors"
             :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
-            @click="reviewOnly = !reviewOnly; currentIdx = 0; isFlipped = false"
+            @click="() => { reviewOnly = !reviewOnly; currentIdx = 0; isFlipped = false }"
           >{{ reviewOnly ? 'All cards' : 'Review only' }}</button>
           <span class="text-xs text-gray-600 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
         </div>
@@ -189,7 +189,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
         <p class="text-sm text-green-600 mb-5">You've marked all {{ allCards.length }} cards as known.</p>
         <div class="flex gap-3 justify-center">
           <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
-          <VBtn variant="outlined" :color="colour('warning')" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
+          <VBtn variant="outlined" :color="colour('warning')" @click="() => { reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false }">
             Review again
           </VBtn>
         </div>

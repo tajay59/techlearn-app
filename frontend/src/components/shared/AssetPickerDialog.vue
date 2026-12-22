@@ -545,7 +545,7 @@ function onKeydown(e: KeyboardEvent) {
             <p class="inuse-list">{{ inUseTutorials.map(t => t.title || 'Untitled').join(', ') }}</p>
           </div>
           <div class="inuse-actions">
-            <button class="del-no" @click="inUseTarget = null; inUseTutorials = []">Cancel</button>
+            <button class="del-no" @click="() => { inUseTarget = null; inUseTutorials = [] }">Cancel</button>
             <button class="del-yes" :disabled="deleting" @click="forceDelete">Delete anyway</button>
           </div>
         </div>
@@ -868,7 +868,7 @@ function onKeydown(e: KeyboardEvent) {
                 {{ retrying ? 'Retrying…' : 'Retry transcode' }}
               </button>
 
-              <button v-if="!browseOnly" class="use-btn" @click="selected = detailAsset!.id; confirm()">
+              <button v-if="!browseOnly" class="use-btn" @click="() => { selected = detailAsset!.id; confirm() }">
                 <v-icon size="14" class="mr-1">mdi-check-circle-outline</v-icon>
                 Use this asset
               </button>

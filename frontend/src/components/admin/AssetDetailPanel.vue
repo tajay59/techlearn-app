@@ -302,7 +302,7 @@ onUnmounted(() => {
               maxlength="255"
               @blur="commitName"
               @keydown.enter.prevent="commitName"
-              @keydown.escape.prevent="editingField = null; nameDraft = asset.original_name"
+              @keydown.escape.prevent="() => { editingField = null; nameDraft = asset.original_name }"
               autofocus
             />
           </template>
@@ -311,7 +311,7 @@ onUnmounted(() => {
             <button
               class="p-0.5 text-gray-300 hover:text-blue-500 transition-colors shrink-0"
               title="Rename"
-              @click="editingField = 'name'; nameDraft = asset.original_name"
+              @click="() => { editingField = 'name'; nameDraft = asset.original_name }"
             >
               <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.edit"></span>
             </button>
@@ -540,14 +540,14 @@ onUnmounted(() => {
                   placeholder="Describe the image for screen readers…"
                   maxlength="500"
                   @blur="commitAlt"
-                  @keydown.escape.prevent="editingField = null; altDraft = asset.alt_text ?? ''"
+                  @keydown.escape.prevent="() => { editingField = null; altDraft = asset.alt_text ?? '' }"
                 ></textarea>
                 <p class="text-[10px] text-gray-400 mt-1">Enter or click away to save</p>
               </template>
               <template v-else>
                 <button
                   class="w-full text-left text-xs text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-lg px-2.5 py-2 border border-gray-100 transition-colors flex items-start gap-1.5 group"
-                  @click="editingField = 'alt'; altDraft = asset.alt_text ?? ''"
+                  @click="() => { editingField = 'alt'; altDraft = asset.alt_text ?? '' }"
                 >
                   <span class="flex-1 text-gray-500 italic" v-if="!asset.alt_text">Add alt text…</span>
                   <span class="flex-1" v-else>{{ asset.alt_text }}</span>
@@ -636,7 +636,7 @@ onUnmounted(() => {
                 <button
                   v-if="!addingTag"
                   class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium border border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors"
-                  @click="addingTag = true; $nextTick(() => tagInputRef?.focus())"
+                  @click="() => { addingTag = true; $nextTick(() => tagInputRef?.focus()) }"
                 >
                   <span class="w-3 h-3 flex items-center" v-html="SVG.add"></span>
                   Add tag

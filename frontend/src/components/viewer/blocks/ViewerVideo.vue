@@ -104,7 +104,9 @@ const shellStyle = computed(() => {
       <!-- Video player -->
       <div :style="videoWrapperStyle">
 
-        <!-- YouTube iframe -->
+        <!-- YouTube iframe. The permissions list stays on one line, as
+             YouTube publishes it: Prettier would split it over lines. -->
+        <!-- prettier-ignore-attribute allow -->
         <iframe
           v-if="isYoutube"
           :src="playerUrl"

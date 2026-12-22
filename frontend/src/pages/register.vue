@@ -475,7 +475,7 @@ onMounted(async () => {
 
             <button
               class="mt-6 text-sm text-gray-400 hover:text-gray-600 transition-colors mx-auto block"
-              @click="step = 'details'; otpDigits = Array(8).fill('')"
+              @click="() => { step = 'details'; otpDigits = Array(8).fill('') }"
             >
               ← Back to details
             </button>

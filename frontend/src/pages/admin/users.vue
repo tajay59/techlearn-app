@@ -487,7 +487,7 @@ async function submitInvite() {
                         <button
                           v-if="user.is_active && user.invite_status !== 'pending'"
                           class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                          @click="deactivateTarget = user; menuOpen = null"
+                          @click="() => { deactivateTarget = user; menuOpen = null }"
                         >Deactivate</button>
                         <button
                           v-if="user.second_factor && user.id !== auth.user?.id"
@@ -497,7 +497,7 @@ async function submitInvite() {
                         <button
                           v-if="user.id !== auth.user?.id"
                           class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                          @click="delTarget = user; menuOpen = null"
+                          @click="() => { delTarget = user; menuOpen = null }"
                         >Delete</button>
                       </div>
                     </Transition>
