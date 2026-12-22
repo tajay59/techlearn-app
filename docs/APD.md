@@ -53,7 +53,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 | Search ("Reference") | `/search` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Shop | `/shop` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Tutorial | `/tutorial/:slug` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Terms of Use | `/terms` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Terms of Use, Privacy Policy | `/terms`, `/privacy` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Log in, Register, Forgot password, Reset password | `/login`, `/register`, `/forgot-password`, `/reset-password` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Accept invitation | `/accept-invite?token=…` | ✓ (with a valid link) | | | | |
 | Profile | `/profile` | | ✓ | ✓ | ✓ | ✓ |
@@ -65,7 +65,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 
 ## 3. Site map
 
-The pages come from `frontend/src/pages/` (file-based routes): 27 pages. #83 added the series page and the series editor (5.10); P1-10 added the Terms of Use (6.17).
+The pages come from `frontend/src/pages/` (file-based routes): 28 pages. #83 added the series page and the series editor (5.10); P1-10 added the Terms of Use and the Privacy Policy (6.17).
 
 ```mermaid
 flowchart LR
@@ -522,9 +522,9 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Actions:** Save (the address is set when the series is created and never changes); Add, Move up, Move down, Remove parts; Preview (the latest saved version, the one under review, what readers see); View the series page once published; Submit, Request changes, Approve, Publish, Unpublish, Push changes live, Archive, by role and status (5.10). Leaving with unsaved changes asks first.
 - **States:** loading; not allowed or not found → a message; "Someone saved this series meanwhile" when a save is refused; field errors from the service shown in the page.
 
-#### 6.17 Terms of Use `/terms`
+#### 6.17 Terms of Use `/terms` and Privacy Policy `/privacy`
 - **Who:** everyone. **From:** the footer of the public pages; the register and invitation pages, in a new tab.
-- **Shows:** the terms, with the date they last changed. A fixed page: it loads no data.
+- **Shows:** the text, with the date it last changed. Fixed pages: they load no data. The Privacy Policy describes what the site stores today, so a change to what is stored, for how long or who receives it changes the page too.
 
 ## 7. States every screen shares
 

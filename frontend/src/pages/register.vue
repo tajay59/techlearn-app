@@ -519,7 +519,11 @@ onMounted(async () => {
                   By creating an account you agree to the
                   <RouterLink to="/terms" target="_blank" class="text-gray-900 underline"
                     >Terms of Use</RouterLink
-                  >.
+                  >. The
+                  <RouterLink to="/privacy" target="_blank" class="text-gray-900 underline"
+                    >Privacy Policy</RouterLink
+                  >
+                  says what we store.
                 </p>
                 <button
                   type="submit"
