@@ -8,7 +8,7 @@
 #                    own unit and API tests, coverage of its critical files, and
 #                    its OpenAPI file against the code
 #   common-test      the shared package's tests, and docs/api/ENDPOINTS.md
-#   frontend         vue-tsc type-check + Vitest + vite build
+#   frontend         vue-tsc type-check + ESLint + Vitest + vite build
 #   secret-scan      gitleaks over the full git history
 #   dependency-scan  osv-scanner over the lock files the images use
 #   stack-smoke      build every image, boot the production compose stack,
@@ -218,6 +218,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check
         run: npm run type-check
+      - name: ESLint
+        # Errors fail; warnings are known debts (eslint.config.mjs) and are listed.
+        run: npm run lint
       - name: Unit tests
         # Vitest, with the coverage thresholds of vitest.config.mts (Test
         # Strategy TD-2). In CI a contract file that is out of date fails.
