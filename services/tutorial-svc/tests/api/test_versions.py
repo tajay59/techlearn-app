@@ -307,24 +307,50 @@ def deep_props(levels: int) -> dict:
     return block("b1", props=props)
 
 
-async def test_a_page_too_deep_or_too_large_to_store_is_refused(api, db, tokens):
+def large(characters: int) -> dict:
+    return block("b1", "x" * characters)
+
+
+TOO_DEEP = "nested more than 150 levels"
+TOO_LARGE = "too large to save: at most 16 MB"
+MONGO_LIMIT = 16 * 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("make", "size", "reason"),
+    [
+        (nested, 90, TOO_DEEP),
+        (nested, 400, TOO_DEEP),
+        (deep_props, 160, TOO_DEEP),
+        (deep_props, 700, TOO_DEEP),
+        # Deeper than the error's own encoder can go, if it repeats the page.
+        (deep_props, 1_000, TOO_DEEP),
+        (deep_props, 2_000, TOO_DEEP),
+        # Just over the limit MongoDB answers; well over it, the driver does.
+        (large, MONGO_LIMIT, TOO_LARGE),
+        (large, MONGO_LIMIT + 8_000, TOO_LARGE),
+        (large, MONGO_LIMIT + 300_000, TOO_LARGE),
+    ],
+)
+async def test_a_page_too_deep_or_too_large_to_store_is_refused(
+    api, db, tokens, make, size, reason
+):
     author = tokens.user("author")
     tutorial_id = await create(api, author)
     await lock(api, tutorial_id, author)
-    too_deep = "nested more than 150 levels"
-    refused = [
-        (nested(90), too_deep),
-        (nested(400), too_deep),
-        (deep_props(160), too_deep),
-        (deep_props(700), too_deep),
-        (block("b1", "x" * 17_000_000), "too large to save: at most 16 MB"),
-        (block("b1", type="blink"), "Unknown block type: 'blink'"),
-    ]
-    for tree, reason in refused:
-        r = await put(api, tutorial_id, author, tree)
-        assert (r.status_code, reason in r.text) == (422, True), r.text[:300]
+    r = await put(api, tutorial_id, author, make(size))
+    assert (r.status_code, reason in r.text) == (422, True), r.text[:300]
+    assert await stored_versions(db, tutorial_id) == []
+
+
+async def test_what_mongodb_can_store_is_saved(api, db, tokens):
+    author = tokens.user("author")
+    tutorial_id = await create(api, author)
+    await lock(api, tutorial_id, author)
+    r = await put(api, tutorial_id, author, block("b1", type="blink"))
+    assert (r.status_code, "Unknown block type: 'blink'" in r.text) == (422, True)
     assert await stored_versions(db, tutorial_id) == []
 
     # Just inside the limit, MongoDB stores it.
-    for tree in (nested(70), deep_props(145)):
+    for tree in (nested(70), deep_props(145), large(MONGO_LIMIT - 1_000)):
         await save(api, tutorial_id, author, tree)
