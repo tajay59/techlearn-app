@@ -11,12 +11,6 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Upgrade
 
-- MongoDB moves from 8.0 to 9.0, the second step. **Deploy this only once production runs the previous step with feature compatibility version 8.0**; `deploy.sh` stops otherwise, changing nothing. Then, as for 8.0:
-  1. **Before the deploy, make a backup and check that it restores** (`systemctl start techlearn-backup.service` on the server, then "To check a backup" in `scripts/backup/README.md` on your own machine).
-  2. **Check that MongoDB is ready, then deploy.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `8.0`. Then deploy as usual: the running version's `deploy.sh` checks this too, and stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 9.0, and keeps its data.
-  3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"9.0\", confirm: true })"'` answers `{ ok: 1 }`.
-- Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup`, and restore the backup ("Restore" in `scripts/backup/README.md`).
-- Development: a database still at feature compatibility version 7.0 stops 9.0 from starting ("UPGRADE PROBLEM" in `docker compose logs mongodb`). Raise it to 8.0 on the previous version first, or start from an empty database.
 - **Series:** nothing to run before the deploy. tutorial-svc creates the indexes of the new `series` and `series_versions` collections, and one on `tutorials.series_id`, when it starts. The previous version ignores them, so `deploy.sh --rollback` still works; series made meanwhile are kept but not shown.
 - **After the deploy, restart Kong** so it reads the new `/api/v1/series` routes in `kong/kong.yml`: from `/opt/techlearn`, `docker compose restart kong` (plain `docker compose`, no `-f`). `deploy.sh` recreates only containers whose definition changed, and Kong's didn't, so it keeps the old routes until restarted; until then series pages answer "Page not found". Do the same after a rollback.
 
@@ -27,15 +21,40 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Readers get a series page at `/series/<address>` listing the parts in order, with the total time; parts not published yet show as "coming soon" and can't be opened. Each published tutorial in a series shows "Part 2 of 7", a link to the series page, links to the previous and next parts, and the earlier parts the reader hasn't finished on this device or account.
 - Published series appear on the home page and above the results in search, including a track's search; each of their tutorials is still listed on its own.
 
+## [0.10.0] - 2026-12-22
+
+Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [app#87], [app#88] · API and events: contract 0.6.0 (unchanged)
+
+**Release notes.** Colours that authors choose now show in tutorials: procedure step dots and the step callouts have their colours again, and a colour typed into a timeline, a procedure or a button, such as `red` or `transparent`, is shown as given. Text on a coloured card, button or badge is always dark or light enough to read. Diagrams are drawn by a new version of Mermaid and look a little different: a plain font, lighter gantt bars, and labels shown exactly as written; a link in a diagram works only if it is `https:` or on this site. Behind the scenes, the database moves to MongoDB 9.0.
+
+### Upgrade
+
+- **Production must run 0.9.0 first**, with its own Upgrade steps: 0.9.0 adds `MFA_ENCRYPTION_KEY`, without which the services don't start, so don't jump to this release from an earlier one. (MongoDB 8.0, which step 2 below checks for, has been in place since 0.5.0.) **Deploy at a quiet time**, and do the builder check in step 3 straight after the deploy: a layout an author saves before it passes may need fixing by hand if you then roll back.
+- MongoDB moves from 8.0 to 9.0, the second step. **Deploy this only once production runs the previous step with feature compatibility version 8.0**; `deploy.sh` stops otherwise, changing nothing. Then, as for 8.0:
+  1. **Before the deploy, make a backup and check that it restores** (`systemctl start techlearn-backup.service` on the server, then "To check a backup" in `scripts/backup/README.md` on your own machine).
+  2. **Check that MongoDB is ready, then deploy.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `8.0`. Then deploy: `git fetch -q --tags && bash <(git show v0.10.0:scripts/deploy/deploy.sh) 0.10.0`. `deploy.sh` checks this too, and stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 9.0, and keeps its data.
+  3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Check the builder's grid too, which now comes from gridstack 14 ([app#2]) and hasn't been tried in the builder yet: create a new tutorial just for this check (not an author's draft: a rollback doesn't undo a layout that was saved wrong), add a few blocks, drag and resize them, save and reload; the layout must come back as it was. Delete that tutorial afterwards. If anything is wrong, delete it, roll back now (`deploy.sh --rollback`), before raising the version, and report it. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"9.0\", confirm: true })"'` answers `{ ok: 1 }`.
+- Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup`, and restore the backup ("Restore" in `scripts/backup/README.md`).
+- Development: a database still at feature compatibility version 7.0 stops 9.0 from starting ("UPGRADE PROBLEM" in `docker compose logs mongodb`). Raise it to 8.0 on the previous version first, or start from an empty database.
+
+### Added
+
+- pre-commit (`.pre-commit-config.yaml`): ruff check, LF line endings and no file over 1 MB on each commit, and gitleaks over what is staged. CI runs the same hooks over every file. Install once per clone: `uv tool install pre-commit`, then `pre-commit install`. [P1-24, CD-7]
+- The `main-red` report (`.github/workflows/main-red.yml`): when the Release run on `main` fails, an issue labelled `main-red` is opened, or commented on, naming the run and the commit; it is closed when `main` is green again. [P1-24, CC-10]
+
 ### Changed
 
 - MongoDB 9.0, from 8.0: the second and last step (TRD DEP-8, ADR-0024). PyMongo 4.20 supports 9.0, and `deploy.sh` checks the step as it did for 8.0.
 - Diagrams are drawn by Mermaid 13. They look a little different: a plain sans font, lighter gantt bars, and edge labels in small boxes. Text in a label that looks like HTML is shown as written instead of being removed, and `$$…$$` math in a label shows as text. A link in a label is clickable if it is `https:` or on this site.
+- The builder's grid uses gridstack 14, from 10. ([app#2])
+- The frontend is type-checked with TypeScript 6, from 5.9; `tsconfig.json` no longer sets `baseUrl`, which TypeScript 6 deprecates. ([app#82])
+- Minor and patch updates: boto3 1.45.5 (asset-svc). ([app#85])
 
 ### Fixed
 
 - **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
 - Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
+- **Colours authors type into timelines, procedures and buttons are shown as given**, including names such as `red`, `grey` and `transparent` and values such as `oklch()`; before, they showed as the brand colour or the default line colour. A name that isn't a CSS colour or a theme colour, such as `grey-lighten-2`, still gives the brand colour. Text on a coloured card title, dot, alert or button is ink or white, whichever reads (black on the few mid colours where neither reaches 4.5:1), also on light `var(--…)` tokens and see-through colours, which had white text at 1.3:1 to 2.2:1. Text in an event's colour, and a comparison table's badge, that wouldn't read on the page, such as `yellow` or `transparent`, is shown in ink. A badge's text is measured on its own tinted background, and text colours are chosen again when the site's theme loads after the page.
 
 ### Security
 
@@ -567,7 +586,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...v0.7.0
@@ -622,3 +642,11 @@ Defaults chosen while writing, which can be changed:
 [app#79]: https://github.com/tajay59/techlearn-app/pull/79
 [app#80]: https://github.com/tajay59/techlearn-app/pull/80
 [app#81]: https://github.com/tajay59/techlearn-app/pull/81
+[app#2]: https://github.com/tajay59/techlearn-app/pull/2
+[app#48]: https://github.com/tajay59/techlearn-app/pull/48
+[app#59]: https://github.com/tajay59/techlearn-app/pull/59
+[app#77]: https://github.com/tajay59/techlearn-app/pull/77
+[app#82]: https://github.com/tajay59/techlearn-app/pull/82
+[app#85]: https://github.com/tajay59/techlearn-app/pull/85
+[app#87]: https://github.com/tajay59/techlearn-app/pull/87
+[app#88]: https://github.com/tajay59/techlearn-app/pull/88

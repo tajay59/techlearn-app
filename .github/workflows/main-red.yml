@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# main-red (CONTRIBUTING CC-10): main has no enforced protection (CD-2), so this
+# says when it goes red.
+#
+# When a Release run on main (which runs the CI checks) ends in failure, open
+# one issue labelled `main-red`, or comment on the one that is open, naming the
+# run and the commit. When a later run on main succeeds, comment on that issue
+# and close it. Fixing main comes before any other merge (CONTRIBUTING 4.6).
+#
+# Runs, issue titles and commit details reach the shell through environment
+# variables only, never through ${{ }} inside `run:`.
+# ---------------------------------------------------------------------------
+name: main-red
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: main-red
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report main's state
+    # Tag runs have the tag as their branch, so `branches: [main]` already
+    # leaves them out; this also skips runs that didn't come from a push.
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      RUN_NAME: ${{ github.event.workflow_run.name }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_TITLE: ${{ github.event.workflow_run.display_title }}
+    steps:
+      - name: Open, update or close the main-red issue
+        run: |
+          set -euo pipefail
+          short="${HEAD_SHA:0:7}"
+          open=$(gh issue list --label main-red --state open --json number --jq '.[0].number // empty')
+
+          case "$CONCLUSION" in
+            failure|timed_out|startup_failure)
+              body=$(printf '%s on main ended in **%s** at %s (%s).\n\nRun: %s\n\nFixing main comes before any other merge (CONTRIBUTING 4.6). This issue closes itself when a later run on main succeeds.' \
+                "$RUN_NAME" "$CONCLUSION" "$short" "$HEAD_TITLE" "$RUN_URL")
+              if [ -n "$open" ]; then
+                gh issue comment "$open" --body "$body"
+              else
+                gh label create main-red --color B60205 \
+                  --description "main is failing its checks (CONTRIBUTING CC-10)" --force
+                gh issue create --title "main is red: $RUN_NAME failed at $short" \
+                  --label main-red --body "$body"
+              fi
+              ;;
+            success)
+              if [ -n "$open" ]; then
+                gh issue comment "$open" --body "$(printf '%s on main succeeded at %s (%s): main is green again.\n\nRun: %s' \
+                  "$RUN_NAME" "$short" "$HEAD_TITLE" "$RUN_URL")"
+                gh issue close "$open"
+              fi
+              ;;
+            *)
+              echo "Conclusion '$CONCLUSION': nothing to report."
+              ;;
+          esac

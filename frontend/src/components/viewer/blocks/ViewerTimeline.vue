@@ -1,18 +1,35 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useTheme } from 'vuetify'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
-import { contrastRatio } from '@/utils/wcagContrast'
+import { LIGHT_TEXT, readableOn, textOn } from '@/utils/cssColour'
 
 const props = defineProps<{ block: AnyBlock }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
 const colour = useThemeColour()
+const theme = useTheme()
 
-/** A filled title strip in the event's colour, with white or ink text, whichever reads. */
+/** The page the timeline sits on, and the card a coloured title sits on. */
+const PAGE = 'var(--b-surface)'
+function card(): string {
+  const surface = theme.current.value.colors.surface
+  return typeof surface === 'string' ? surface : 'var(--b-card)'
+}
+
+/** A filled title strip in the event's colour, with light or ink text, whichever reads. */
 function filled(name: string | undefined) {
   const bg = colour(name) ?? ''
-  return { backgroundColor: bg, color: (contrastRatio('#ffffff', bg) ?? 21) >= 4.5 ? '#ffffff' : 'var(--b-ink)' }
+  return { backgroundColor: bg, color: textOn(bg, card()) }
+}
+/** Text in the event's colour, or ink where that colour wouldn't read on the page. */
+function tinted(name: string | undefined) {
+  return name ? { color: readableOn(colour(name), PAGE) } : undefined
+}
+/** The icon on a filled dot: light on Vuetify's dark default dot, else whichever reads. */
+function onDot(name: string | undefined) {
+  return { color: name ? textOn(colour(name), PAGE) : LIGHT_TEXT }
 }
 const events = computed(() => p.value.events ?? [])
 const cardStyle = computed(() => p.value.card_style ?? 'plain')
@@ -46,14 +63,14 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
       >
         <!-- Opposite slot (date / label) -->
         <template v-if="event.opposite" #opposite>
-          <span :style="event.dot_color ? { color: colour(event.dot_color) } : undefined">
+          <span :style="tinted(event.dot_color)">
             {{ event.opposite }}
           </span>
         </template>
 
         <!-- Icon slot for fill-dot with icon -->
         <template v-if="event.fill_dot && event.icon" #icon>
-          <AppIcon :icon="event.icon" class="text-[16px] text-white" />
+          <AppIcon :icon="event.icon" class="text-[16px]" :style="onDot(event.dot_color)" />
         </template>
 
         <!-- ── plain ──────────────────────────────────────────────── -->
@@ -65,7 +82,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
             </div>
           </div>
           <div v-else>
-            <strong v-if="event.title" :style="event.dot_color ? { color: colour(event.dot_color) } : undefined">
+            <strong v-if="event.title" :style="tinted(event.dot_color)">
               {{ event.title }}
             </strong>
             <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">{{ event.body }}</div>
@@ -82,6 +99,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
         <VAlert
           v-else-if="cardStyle === 'alert'"
           :color="colour(event.dot_color)"
+          :style="{ color: textOn(colour(event.dot_color), card()) }"
           :icon="event.icon ? `$${event.icon}` : undefined"
           :model-value="true"
           density="compact"

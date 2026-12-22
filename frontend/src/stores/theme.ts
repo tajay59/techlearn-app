@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import axios from 'axios'
 import type { ThemeConfig } from '@/types/theme'
+import { tokenChanges } from '@/utils/cssColour'
 
 const CSS_VAR_MAP: Partial<Record<keyof ThemeConfig, string>> = {
   brand_primary:   '--brand-primary',
@@ -27,6 +28,8 @@ export const useThemeStore = defineStore('theme', () => {
       const value = t[key as keyof ThemeConfig]
       if (value) root.style.setProperty(cssVar, String(value))
     }
+    // Text colours measured against the tokens (utils/cssColour.ts) are chosen again
+    tokenChanges.value++
     theme.value = t
   }
 

@@ -27,6 +27,7 @@ cd frontend && npm ci && npm run dev         # http://localhost:5173
 
 ```sh
 pipx run ruff==0.17.7 check .                                   # Python lint
+pre-commit run --all-files                                      # the commit hooks (.pre-commit-config.yaml); CI runs them too
 
 cd services/auth-svc                                            # per service, from its own folder:
 uv sync --frozen                                                # installs uv.lock, plus the test tools
