@@ -5,7 +5,7 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](../PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 13). No questions remain open |
-| **Contract version** | 0.6.0: the API and events as built for TechLearn 0.9.0. 1.0.0 is planned (section 11) |
+| **Contract version** | 0.7.0: the API and events as built for TechLearn 0.11.0. 1.0.0 is planned (section 11) |
 | **Describes** | `main` at `07cb12e` (2026-12-16, PR #16). Written from the code, with every route checked against `kong/kong.yml`. PR #22 (open) changes no route or event |
 | **Related** | Documentation index #5 · TAD · [Data Schema](../DATA_SCHEMA.md) · [TRD](../TRD.md) · [CLAUDE.md](../../CLAUDE.md) · [EngSpec v2](../../TechLearn_EngSpec_v2_final.md) §21 |
 
@@ -87,7 +87,7 @@ As routes gain Pydantic response models in the code, their response entries in t
 
 ## 4. Conventions
 
-These describe contract 0.6.0, the code as built. Section 11 lists what changes in 1.0.0.
+These describe contract 0.7.0, the code as built. Section 11 lists what changes in 1.0.0.
 
 ### 4.1 Base URL and routing
 

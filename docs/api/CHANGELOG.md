@@ -6,21 +6,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
-### Next 0.x release
-
-#### Added
-
-- **Series** (PRD SER-1 to SER-10), in tutorial-svc under `/api/v1/series`, routed by Kong with 600 reads and 60 writes a minute per client address:
-  - Public: `GET /series/published`, `GET /series/by-slug/{slug}`, `GET /series/for-tutorial/{tutorial_id}`.
-  - Authors, editors and admins: `GET`/`POST /series`, `GET /series/addable-tutorials`, `GET /series/{series_id}`, `PUT /series/{series_id}/content` (409 when `base_version_number` isn't the latest), `GET /series/{series_id}/versions`, `GET /series/{series_id}/preview`, and the workflow `POST /series/{series_id}/submit|request-changes|approve|publish|unpublish|archive|push-live`. Admins: `DELETE /series/{series_id}`.
-- `series` in the answer of `GET /api/v1/search`: up to 6 matching published series on page 1, an empty list on later pages and with a tag filter.
-
-Series add no events.
-
-#### Changed
-
-- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` keeps only `schema_version`, `canvas_max_width` and `layout`; other top-level keys are dropped, not stored. `_save_type` other than `manual` or `autosave`, or a `_label` over 200 characters, is a `422`. The builder already keeps within these, so it needs no change.
-
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
@@ -48,6 +33,23 @@ The proposal of README section 11, to be confirmed route by route in the release
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.7.0] - 2026-12-22
+
+Ships with TechLearn 0.11.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- **Series** (PRD SER-1 to SER-10), in tutorial-svc under `/api/v1/series`, routed by Kong with 600 reads and 60 writes a minute per client address:
+  - Public: `GET /series/published`, `GET /series/by-slug/{slug}`, `GET /series/for-tutorial/{tutorial_id}`.
+  - Authors, editors and admins: `GET`/`POST /series`, `GET /series/addable-tutorials`, `GET /series/{series_id}`, `PUT /series/{series_id}/content` (409 when `base_version_number` isn't the latest), `GET /series/{series_id}/versions`, `GET /series/{series_id}/preview`, and the workflow `POST /series/{series_id}/submit|request-changes|approve|publish|unpublish|archive|push-live`. Admins: `DELETE /series/{series_id}`.
+- `series` in the answer of `GET /api/v1/search`: up to 6 matching published series on page 1, an empty list on later pages and with a tag filter.
+
+Series add no events.
+
+### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` keeps only `schema_version`, `canvas_max_width` and `layout`; other top-level keys are dropped, not stored. `_save_type` other than `manual` or `autosave`, or a `_label` over 200 characters, is a `422`. The builder already keeps within these, so it needs no change.
 
 ## [0.6.0] - 2026-12-21
 
