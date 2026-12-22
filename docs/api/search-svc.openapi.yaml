@@ -4,13 +4,13 @@
 openapi: 3.1.0
 info:
   title: TechLearn Search Service API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Full-text search over published tutorials. search-svc keeps each tutorial's
     `search_text` up to date from the `tutorial.saved` and `tutorial.published`
     events, using the published version's content.
 
-    **Contract version** 0.6.0 describes the code as released in 0.9.0. Conventions,
+    **Contract version** 0.7.0 describes the code as released in 0.11.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).

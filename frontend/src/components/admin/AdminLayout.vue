@@ -88,7 +88,7 @@ async function handleLogout() {
               nav
             >
               <template v-if="item.dot" #append>
-                <VBadge dot color="blue" inline />
+                <VBadge dot color="var(--st-info)" inline />
               </template>
             </VListItem>
           </template>
@@ -103,7 +103,7 @@ async function handleLogout() {
               :subtitle="auth.user?.email ?? ''"
             >
               <template #prepend>
-                <VAvatar size="28" color="blue-darken-2" class="text-white text-[11px] font-bold">
+                <VAvatar size="28" color="var(--brand-primary)" class="text-white text-[11px] font-bold">
                   {{ userInitials }}
                 </VAvatar>
               </template>
@@ -115,7 +115,7 @@ async function handleLogout() {
                       icon="mdi-logout-variant"
                       variant="text"
                       size="small"
-                      color="grey"
+                      color="var(--b-muted)"
                       @click="handleLogout"
                     />
                   </template>
