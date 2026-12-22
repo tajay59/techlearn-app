@@ -1369,7 +1369,8 @@ Decided (D-2): personal data is erased, and content stays.
 The handlers must be safe to run twice, because Kafka delivers events at least once and a deletion may need to be repeated.
 
 **Built so far.**
-- `user.deleted` carries the person's ID and address. tutorial-svc deletes their progress and notifications; notif-svc deletes the `email_logs` and `event_dead_letters` entries with the address. Tutorials are no longer archived.
+- `user.deleted` carries the person's ID and address. tutorial-svc deletes their progress and notifications; notif-svc deletes the `email_logs` entries with the address and the `event_dead_letters` entries with the address or the ID. A failed `user.deleted` is the exception: it stays until it expires, because it tells whose data is still to be removed. Tutorials are no longer archived.
+- An e-mail to the account that was still waiting when the account went is not sent, and leaves no record.
 - An access token lasts up to 15 minutes after the account is gone. Progress saved with one is taken back, and the save answers `401`.
 - Still to come: the minimal record, so that bylines keep a name (today the whole user document is deleted, C-4), and deleting the `sessions` records at once instead of within 30 days.
 

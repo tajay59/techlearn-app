@@ -33,6 +33,65 @@ async def test_only_the_deleted_address_is_forgotten(db, process):
     assert await addresses(db) == ([OTHER], [OTHER])
 
 
+async def test_failed_events_with_the_persons_id_go_too(db, process):
+    events = [
+        ("asset.ready", {"uploaded_by": "u1"}),
+        ("tutorial.submitted", {"author_id": "u1"}),
+        ("session.ended", {"user_id": "u1"}),
+        ("asset.ready", {"uploaded_by": "u2"}),
+        # What a service still has to remove must stay known.
+        ("user.deleted", {"user_id": "u1", "email": GONE}),
+    ]
+    await db.event_dead_letters.insert_many(
+        [{"topic": topic, "payload": payload} for topic, payload in events]
+    )
+    await process("user.deleted", {"user_id": "u1", "email": GONE})
+    left = await db.event_dead_letters.find().to_list(length=None)
+    assert [(d["topic"], d["payload"]) for d in left] == events[3:]
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    import handlers
+
+    out = []
+
+    async def send_email(subject, to, html, plain):
+        out.append(to)
+
+    monkeypatch.setattr(handlers, "send_email", send_email)
+    return out
+
+
+ACCOUNT_EMAILS = [
+    ("email.user_created", {"username": "a", "full_name": "A", "role": "student"}),
+    (
+        "email.user_invited",
+        {"full_name": "A", "role": "student", "invite_token": "t", "valid_days": 7},
+    ),
+    ("email.account_notice", {"kind": "account_exists"}),
+]
+
+
+@pytest.mark.parametrize(("topic", "payload"), ACCOUNT_EMAILS)
+async def test_an_email_that_waited_until_the_account_was_gone(
+    db, process, sent, topic, payload
+):
+    await db.users.insert_one({"email": OTHER})
+    await process("user.deleted", {"user_id": "u1", "email": GONE})
+    for email in (GONE, OTHER):
+        await process(topic, {**payload, "email": email})
+    assert sent == [OTHER]
+    assert await addresses(db) == ([OTHER], [])
+
+
+async def test_a_sign_up_code_needs_no_account(db, process, sent):
+    await process(
+        "email.otp", {"email": OTHER, "otp": "123456", "type": "registration"}
+    )
+    assert sent == [OTHER]
+
+
 @pytest.mark.parametrize(
     "payload", [{"user_id": "u1"}, {"user_id": "u1", "email": None}]
 )

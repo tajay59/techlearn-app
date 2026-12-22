@@ -280,7 +280,10 @@ async def delete_user(
     )
     if deleted is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    await end_sessions(db, publish, user_id, "account_deleted")
     # Each service removes what it holds about the person (DATA_SCHEMA 13.3).
     # notif-svc knows people by their address, which is gone from here by now.
+    # Published first: publish doesn't raise and ending the sessions can, and a
+    # second try would answer 404 without telling anyone. Sessions that don't
+    # end here can't be refreshed without the account.
     await publish("user.deleted", {"user_id": user_id, "email": deleted.get("email")})
+    await end_sessions(db, publish, user_id, "account_deleted")
