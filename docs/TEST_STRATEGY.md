@@ -71,7 +71,7 @@ The product owner decided these while this strategy was written.
 | gitleaks | `ci.yml` | No secrets in any commit of the history | Every pull request | Yes |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh` | Every image builds (or pulls) and becomes healthy in the production layers. Then HTTP checks: the SPA and its fallback, routing through Kong, `/media`, security headers, per-client rate limits, Mosquitto refusing anonymous clients, non-root services with their own MongoDB users, and only nginx publishing a port | Every pull request (`build`); every release on the pushed images (`pull`) | Yes |
 | Workflow checks | `scripts/ci/workflow_check.py`, with users from `seed_smoke_users.py`, inside the stack smoke test | Kong routes every prefix the SPA uses; a refresh token is refused as a Bearer token; a student can't lock, read a draft, save or upload; the reviewed version is what gets published, and search indexes only that; push-live publishes the named version; deleting one of two identical uploads keeps the other's files | Inside the stack smoke test | Yes |
-| API tests, coverage and contracts (since 2026-12-21) | `services/<name>/tests/api/` of tutorial-svc and user-svc, `frontend/src/**/*.spec.ts`, `tests/contracts/`, `tests/coverage-critical.toml` | The review workflow's rules and events, invitations, the block migrations, the contrast checks, the token refresh, undo and crash recovery; the palette's blocks are accepted on save; the OpenAPI files match the code; the critical files' coverage doesn't fall | Every pull request | Yes |
+| API tests, coverage and contracts (since 2026-12-21) | `services/<name>/tests/api/` of tutorial-svc and user-svc, `frontend/src/**/*.spec.ts`, `tests/contracts/`, `tests/coverage-critical.toml` | The review workflow: every action for every role in every status, and its events; who sees drafts and versions, compare and restore; the editing lock; invitations, the block migrations, the contrast checks, the token refresh, undo and crash recovery; the palette's blocks are accepted on save; the OpenAPI files match the code; the critical files' coverage doesn't fall | Every pull request | Yes |
 | Load test | k6 in `load/` (since 2026-12-17; the autocannon script is deleted) | PERF-3 to PERF-7, CAP-1, CAP-2 on a local stack | By hand; first run 2026-12-17 (Performance and Security Test Reports) | No |
 | Verification scripts | `scripts/_verify_all.py`, `verify_pydantic_bodies.py`, `verify_r2.py`, `verify_ws_fanout.py` | Mixed: see section 12 | By hand | No |
 
@@ -165,19 +165,17 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 
 | Critical files of | Floor | Target |
 |---|---|---|
-| auth-svc | 56% | 90% |
-| tutorial-svc | 60% | 90% |
 | asset-svc | 15% | 90% |
 | settings-svc | 17% | 90% |
 | shop-svc | 24% | 90% |
-| search-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.auth`) | 90% | Met |
+| auth-svc, tutorial-svc, search-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.auth`) | 90% | Met |
 | `stores/builder.ts` | 40% | 90% |
 | `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
 |---|---|---|
 | `tutorial-svc/routers/publishing.py` | Who may move a tutorial between states, and which version readers get (ADR-0009) | Every allowed and refused transition for every role; the pinned version; push-live |
-| `tutorial-svc/models/page_tree.py` | What content is accepted | Every block type; unknown types refused (422); size and nesting limits |
+| `tutorial-svc/models/page_tree.py` | What content is accepted | Every block type; unknown types refused (422); size and nesting limits (16 MB, 150 levels) |
 | `tutorial-svc/routers/locks.py` | One editor at a time | Take, heartbeat, expiry, release, force-release; two editors racing |
 | `tutorial-svc/utils/access.py` and `routers/versions.py` | Who can see drafts; restore without losing history | Every role against every status; restore creates a new version |
 | `auth-svc/utils/sessions.py`, `utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, refreshes at the same moment, replay answered with the replacement for 30 seconds and ending the session after, the 7- and 30-day limits, everything that ends sessions, lockout after 10 failures in 15 minutes, codes and their attempt limits |

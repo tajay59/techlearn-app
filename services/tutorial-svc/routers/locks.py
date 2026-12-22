@@ -58,11 +58,11 @@ async def acquire_lock(
             "since": datetime.now(UTC).isoformat(),
         }
     )
-    acquired = await redis.set(
-        f"{LOCK_PREFIX}{tutorial_id}", lock_data, nx=True, ex=LOCK_TTL
-    )
-    if not acquired:
-        raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
+    key = f"{LOCK_PREFIX}{tutorial_id}"
+    while not await redis.set(key, lock_data, nx=True, ex=LOCK_TTL):
+        raw = await redis.get(key)
+        if not raw:
+            continue  # released or expired since the line above: it is free now
         lock = json.loads(raw)
         raise HTTPException(
             status_code=423,

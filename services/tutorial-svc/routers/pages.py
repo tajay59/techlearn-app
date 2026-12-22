@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pymongo.errors import DocumentTooLarge, WriteError
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
@@ -12,6 +13,10 @@ from utils import mqtt_access
 from utils.access import get_editable_tutorial
 from utils.auth import get_current_user
 from utils.simulation_sites import check_tree_sites
+
+# MongoDB's code for a document over 16 MB. The driver refuses one by itself
+# (DocumentTooLarge) only when it is some 16 KB over.
+_OBJECT_TOO_LARGE = 10334
 
 _AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
 
@@ -133,18 +138,25 @@ async def save_page_tree(
     )
     next_num = (last["version_number"] + 1) if last else 1
 
-    result = await db.versions.insert_one(
-        {
-            "tutorial_id": tutorial["_id"],
-            "version_number": next_num,
-            "created_at": datetime.now(UTC),
-            "created_by": user_id,
-            "label": label,
-            "type": save_type,
-            "page_tree": page_tree_doc,
-            "diff_summary": "",
-        }
-    )
+    try:
+        result = await db.versions.insert_one(
+            {
+                "tutorial_id": tutorial["_id"],
+                "version_number": next_num,
+                "created_at": datetime.now(UTC),
+                "created_by": user_id,
+                "label": label,
+                "type": save_type,
+                "page_tree": page_tree_doc,
+                "diff_summary": "",
+            }
+        )
+    except (DocumentTooLarge, WriteError) as e:
+        if isinstance(e, WriteError) and e.code != _OBJECT_TOO_LARGE:
+            raise
+        raise HTTPException(
+            status_code=422, detail="The page is too large to save: at most 16 MB"
+        ) from e
 
     touched = await db.tutorials.update_one(
         {"_id": tutorial["_id"]},
