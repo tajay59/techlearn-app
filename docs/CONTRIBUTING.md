@@ -560,7 +560,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 | ID | Severity | Status | Finding | Effect | Fix |
 |---|---|---|---|---|---|
 | CON-1 | Medium | Accepted (CD-2) | `main` has no enforced protection: GitHub's Free plan refuses branch protection and rulesets for private repositories | A direct push, or a merge with red checks, isn't stopped | The rules of section 4, the `main-red` report (CC-10); revisit if a second developer joins or GitHub Pro is bought |
-| CON-2 | Medium | Open | No formatter for Python, and no linter or formatter for the frontend | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
+| CON-2 | Medium | Open | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
 | CON-3 | Low | Open | `ruff.toml` sets `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
 | CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
 | CON-5 | Low | Open | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
