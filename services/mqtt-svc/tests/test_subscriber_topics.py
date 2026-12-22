@@ -21,6 +21,7 @@ def clean(monkeypatch):
     monkeypatch.setattr(subscriber, "_built_at", 0.0)
     monkeypatch.setattr(subscriber, "_tasks", {})
     monkeypatch.setattr(subscriber, "_changed", {})
+    monkeypatch.setattr(subscriber, "_connected", set())
 
 
 class Cursor:
@@ -285,3 +286,112 @@ def test_a_connection_follows_changes_and_ignores_other_topics(monkeypatch):
     monkeypatch.setattr(subscriber, "_wanted", {"b1": {"lab/temp"}})
     run(go())
     assert handled == ["lab/flow"]
+
+
+# --- the state the admin page shows (#71) --------------------------------------
+
+class ClockRedis(Redis):
+    """Redis whose keys expire, on a clock the test moves."""
+    def __init__(self):
+        super().__init__()
+        self.now, self.expires = 0.0, {}
+
+    async def get(self, key):
+        if self.expires.get(key, float("inf")) <= self.now:
+            self.values.pop(key, None)
+        return self.values.get(key)
+
+    async def set(self, key, value, ex=None):
+        self.values[key] = value
+        self.expires[key] = self.now + ex if ex else float("inf")
+
+
+def connection(lost=False):
+    """A stand-in aiomqtt.Client whose broker sends nothing, or drops the
+    connection as soon as it opens."""
+    class Connection(Client):
+        def __init__(self, **kwargs):
+            super().__init__()
+
+        async def __aenter__(self):
+            async def messages():
+                if lost:
+                    raise aiomqtt.MqttError("connection lost")
+                await asyncio.Event().wait()
+                yield
+            self.messages = messages()
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+    return Connection
+
+
+def bridge(monkeypatch, lost=False):
+    redis = ClockRedis()
+
+    async def allowed(host, port):
+        pass
+
+    monkeypatch.setattr(subscriber.aiomqtt, "Client", connection(lost))
+    monkeypatch.setattr(subscriber, "check_broker_host", allowed)
+    monkeypatch.setattr(subscriber, "get_db", one_topic)
+    monkeypatch.setattr(subscriber, "get_redis", lambda: redis)
+    monkeypatch.setattr(subscriber, "_running", True)
+    return redis
+
+
+async def settle():
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+
+async def supervise(redis, seconds):
+    """What the supervisor does, every SUPERVISE_EVERY seconds for `seconds`;
+    returns the states seen after each round."""
+    seen = []
+    for _ in range(seconds // subscriber.SUPERVISE_EVERY):
+        redis.now += subscriber.SUPERVISE_EVERY
+        await subscriber._reconcile()
+        await settle()
+        seen.append(await redis.get("mqtt:bridge:b1:state"))
+    return seen
+
+
+def test_a_quiet_broker_stays_connected(monkeypatch):
+    """#71: no messages for well over CONNECTED_TTL, and the broker still shows
+    as connected; it showed DISCONNECTED once 120 s passed without one."""
+    redis = bridge(monkeypatch)
+
+    async def go():
+        task = asyncio.create_task(subscriber._subscribe("b1", {"url": "mqtt://broker.example:1883"}))
+        subscriber._tasks["b1"] = task
+        await settle()
+        seen = await supervise(redis, 3 * subscriber.CONNECTED_TTL)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return seen
+
+    seen = run(go())
+    assert set(seen) == {"connected"}
+    assert redis.values["mqtt:bridge:b1:state"] == "disconnected"
+    assert subscriber._connected == set()
+
+
+def test_a_lost_connection_is_not_shown_as_connected(monkeypatch):
+    redis = bridge(monkeypatch, lost=True)
+
+    async def go():
+        broker = {"url": "mqtt://broker.example:1883", "reconnect_delay_ms": 10**9}
+        task = asyncio.create_task(subscriber._subscribe("b1", broker))
+        subscriber._tasks["b1"] = task
+        await settle()
+        seen = await supervise(redis, 2 * subscriber.CONNECTED_TTL)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return seen
+
+    seen = run(go())
+    assert "connected" not in seen
+    assert seen[0] == "reconnecting" and seen[-1] is None  # the API reports a missing state as disconnected
+    assert subscriber._connected == set()

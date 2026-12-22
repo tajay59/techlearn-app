@@ -44,6 +44,7 @@ LEADER_TTL = 30          # seconds
 SUPERVISE_EVERY = 10     # seconds
 REFRESH_EVERY = 300      # seconds: rebuild the topics in use even if nothing said they changed
 RETRY_EVERY = 60         # seconds: ask again for a topic the broker refused
+CONNECTED_TTL = 120      # seconds: "connected" lapses this long after the last refresh
 MAX_REQUESTED = 500      # of the pairs authors opened, the most recent ones
 
 # Renew the key only if this process still holds it.
@@ -71,6 +72,10 @@ _wanted: dict[str, set[str]] | None = None
 _rev_seen: str | None = None
 _built_at = 0.0
 _changed: dict[str, asyncio.Event] = {}   # broker_id → set when the topics in use change
+# Brokers with an open connection. The supervisor refreshes their "connected"
+# state every SUPERVISE_EVERY seconds, so a broker whose sensors are quiet
+# still shows as connected (#71); messages no longer have to keep it alive.
+_connected: set[str] = set()
 
 
 async def start():
@@ -96,6 +101,7 @@ def _stop_all():
         task.cancel()
     _tasks.clear()
     _changed.clear()
+    _connected.clear()
 
 
 async def _is_leader() -> bool:
@@ -212,6 +218,10 @@ async def _reconcile():
         if str(broker["_id"]) not in needed:
             await redis.set(f"mqtt:bridge:{broker['_id']}:state", "idle", ex=60)
 
+    # Open connections stay "connected" however long their topics are quiet.
+    for bid in sorted(_connected & needed.keys()):
+        await redis.set(f"mqtt:bridge:{bid}:state", "connected", ex=CONNECTED_TTL)
+
 
 def _refused(result) -> bool:
     """Whether a SUBACK refused the topic (a code of 128 or more)."""
@@ -290,18 +300,19 @@ async def _subscribe(broker_id: str, broker: dict):
             ) as client:
                 log.info("MQTT connected: broker=%s %s:%s tls=%s", broker_id,
                          target["hostname"], target["port"], "tls_context" in target)
-                redis = get_redis()
-                await redis.set(f"mqtt:bridge:{broker_id}:state", "connected", ex=120)
+                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "connected", ex=CONNECTED_TTL)
+                _connected.add(broker_id)
                 follower = asyncio.create_task(
                     _follow_topics(client, broker_id, broker.get("qos_default", 1)))
                 try:
                     async for message in client.messages:
-                        await redis.set(f"mqtt:bridge:{broker_id}:state", "connected", ex=120)
                         topic = str(message.topic)
                         # Not one that was on its way when its topic was dropped.
                         if topic in _wanted_for(broker_id):
                             await _handle_message(broker_id, topic, message.payload)
                 finally:
+                    # Before the state below is written, so no refresh undoes it.
+                    _connected.discard(broker_id)
                     follower.cancel()
         except asyncio.CancelledError:
             try:
