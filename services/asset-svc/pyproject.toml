@@ -18,7 +18,6 @@ dependencies = [
     "aiofiles",
     "celery[redis]",
     "structlog",
-    "sentry-sdk[fastapi]",
     "boto3>=1.45.5",
 ]
 

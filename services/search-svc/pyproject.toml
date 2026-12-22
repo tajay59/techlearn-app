@@ -12,7 +12,6 @@ dependencies = [
     "aiokafka",
     "pydantic-settings",
     "structlog",
-    "sentry-sdk[fastapi]>=3.1.0",
 ]
 
 [dependency-groups]

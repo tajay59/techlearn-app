@@ -26,13 +26,6 @@ loadExtrasFor(app, router.resolve(location.pathname + location.search + location
   () => {},
 )
 
-// Error reports (TRD OPS-2), only when the image was built with a DSN. The
-// SDK loads in its own file, so pages without it don't download it.
-const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
-if (sentryDsn) {
-  import('./utils/errorReporting').then(m => m.startErrorReporting(app, sentryDsn)).catch(() => {})
-}
-
 useLocalIcons()
 app.component('AppIcon', AppIcon)
 app.mount('#app')

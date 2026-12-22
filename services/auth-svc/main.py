@@ -8,7 +8,6 @@ from starlette.requests import Request
 
 from config import settings
 from db import mongodb, redis
-from error_reporting import init_error_reporting
 from kafka import producer
 from routers import auth, invite, password_reset, register, second_factor
 
@@ -41,11 +40,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains"
             )
         return response
-
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-# Started before the app is created, so the FastAPI integration sees it.
-init_error_reporting("auth-svc")
 
 
 @asynccontextmanager

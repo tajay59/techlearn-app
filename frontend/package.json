@@ -84,7 +84,6 @@
     "@iconify/vue": "^5.0.6",
     "@mdi/font": "^7.4.47",
     "@primevue/themes": "^4.0.0",
-    "@sentry/vue": "^11.28.0",
     "@types/katex": "^0.16.8",
     "@vee-validate/zod": "^4.14.7",
     "@vue/devtools-api": "^8.2.1",

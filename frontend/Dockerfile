@@ -12,9 +12,6 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-# Optional, baked in at build time (Vite inlines VITE_* variables).
-ARG VITE_SENTRY_DSN=""
-ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 # Type-check + build: the image cannot be produced from code that fails vue-tsc.
 RUN npm run build
 

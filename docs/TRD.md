@@ -37,7 +37,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Staging | None. The CI stack test and manual deploys with rollback are enough | Section 8 |
 | Runtimes | Python 3.15 and Node 26, in the images and in CI | DEP-1 |
 | Dependencies | A lock file for each Python service | DEP-2 |
-| Monitoring | An external uptime check and hosted Sentry for errors | OPS-1, OPS-2 |
+| Monitoring | An external uptime check | OPS-1 |
 | Backups | Encrypted nightly backups, pulled to the owner's NAS; 7 daily, 4 weekly, 6 monthly | AVL-2 |
 | Database driver | PyMongo's async API in every service; Motor goes | DEP-7 |
 | Database version | MongoDB 9, upgraded in place 7 → 8 → 9 on the current server, before the move | DEP-8 |
@@ -65,7 +65,6 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Content | Shiki and highlight.js (code), KaTeX (maths), Mermaid (diagrams), pdf.js through vue-pdf-embed (PDFs), GSAP (text effects) | Shiki 4, highlight.js 11, KaTeX 0.19, Mermaid 11, pdf.js 5, GSAP 3 |
 | Forms | VeeValidate with Zod schemas | VeeValidate 4, Zod 4 |
 | Other | axios (HTTP), VueUse | axios 1, VueUse 15 |
-| Error reporting | Sentry SDK, loaded only when the image was built with `VITE_SENTRY_DSN` (the release passes the repository variable `SENTRY_DSN_BROWSER`); personal data removed in `utils/errorReporting.ts` | @sentry/vue 11 |
 
 Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so the browser needs no MQTT library. Live charts are drawn by TechLearn's own components; there is no chart library.
 
@@ -80,7 +79,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Media | Celery (worker and beat) with FFmpeg (H.264, CRF 23, preset medium); Pillow (images resized to fit 1920 × 1920, served as WebP); python-magic (type checks by content, needs libmagic); boto3 for S3 or R2 | Unpinned |
 | Security | PyJWT with cryptography (EdDSA, Ed25519; ADR-0029); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
 | E-mail | fastapi-mail over SMTP | Unpinned |
-| Logging and errors | structlog; sentry-sdk in every service (`error_reporting.py`), off unless `SENTRY_DSN` is set | Unpinned |
+| Logging and errors | structlog | Unpinned |
 
 **Data, messaging and edge**
 
@@ -105,7 +104,6 @@ The EngSpec's stack (§7.1) also named Highcharts, Paho MQTT.js, Prism.js and Ta
 | Render service | PRD READ-6, PERF-2 | Node 26 with Vue's server renderer, reusing the viewer components | Renders the home, track, series, tutorial and shop pages. HTML is cached for each published version and dropped when a tutorial is published, pushed live or unpublished; the browser then takes over the page. Blocks that need a browser (Mermaid, pdf.js, live data, simulations) render a placeholder on the server. About 200 MB of memory |
 | Analytics service | PRD ADM-6, M-4; PERF-1 field data | `analytics-svc`; port 8009 is already reserved in Compose | Browsers send events in batches every 30 seconds and when the reader leaves (EngSpec §23). Events are kept for 2 years; the TTL index already exists (`user-svc/db/indexes.py`) |
 | 3D viewer and map blocks | PRD BLK-2 | `@google/model-viewer` (Apache 2.0) for glTF and GLB models; Leaflet (BSD-2) for maps ([ADR-0026](adr/0026-3d-viewer-and-map-blocks.md)) | The map tile source is still open (TAD TQ-1) |
-| Error tracking everywhere | OPS-2 | Sentry SDKs for Vue and Python, reporting to hosted Sentry | |
 | Lock files | DEP-2 | uv: a `pyproject.toml` and `uv.lock` in each service ([ADR-0022](adr/0022-python-lock-files-with-uv.md)) | |
 | Argon2id password hashing | SEC-2, SEC-10 | argon2-cffi | Replaces bcrypt in auth-svc and user-svc |
 | Admin and editor MFA | SEC-9 | TOTP (RFC 6238) from `cryptography`, already a dependency; the QR code drawn in the browser by the npm package `qr` ([ADR-0031](adr/0031-second-factor-for-admins-and-editors.md)) | |
@@ -216,7 +214,6 @@ These are the settings in the code today, as requirements to keep. The Security 
 | GHCR | Release images | The server pulls with a read-only token | Live |
 | Let's Encrypt | Certificates | Webroot renewal. Never `--standalone`, which stops the web server | Live |
 | Uptime monitor | OPS-1 | Checks from outside the server | Planned |
-| Hosted Sentry | Error tracking (OPS-2) | Personal data removed before sending (PRD PLT-4) | Planned |
 | The owner's NAS | Nightly backups (AVL-2) | Always on; pulls over SSH | Planned |
 
 ## 10. Operations
@@ -224,7 +221,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | ID | Requirement | Status |
 |---|---|---|
 | OPS-1 | An external service checks the home page, a published tutorial and `GET /api/v1/health` every minute, and alerts the owner after two failed checks in a row. Its record is the measure for AVL-1 | Planned |
-| OPS-2 | Errors from the browser and from every service go to one Sentry-compatible error tracker, with personal data removed before sending (PRD PLT-4) | Partial: built in #52 for the browser and all nine services, errors only, with personal data removed and a test that checks what each service sends; on once `SENTRY_DSN` and `SENTRY_DSN_BROWSER` are set |
+| OPS-2 | Errors from the browser and from every service go to one error tracker | Dropped on 2026-12-22 (TQ-1). Errors are in the containers' logs |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
 | OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
 | OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
@@ -261,7 +258,7 @@ Today the tests of the whole application are the smoke test of each service (the
 
 - **The shared server, until ENV-1.** TechLearn must stay inside its memory slice and use no port but its own. Run plain `docker compose` with no `-f`, and never a plain `docker compose pull`, because some image tags are shared with other projects. Deploys use `scripts/deploy/deploy.sh`, which pulls only TechLearn's images and upstream images pinned by digest (deployment.md, RB-1, RB-3). After DEP-8, TechLearn uses `mongo:9.0` and only the Redis and Kong tags are shared.
 - **One MongoDB node.** There is no automatic failover. This is one reason the availability target is 99.5%.
-- **A shared Python package, in progress.** The token check, the MongoDB connection and the Kafka producer are in `libs/techlearn-common` (ADR-0028); the security-headers middleware, the health endpoint, error reporting and the consumer runner are still copied into each service, so a fix to one copy usually belongs in all of them.
+- **A shared Python package, in progress.** The token check, the MongoDB connection and the Kafka producer are in `libs/techlearn-common` (ADR-0028); the security-headers middleware, the health endpoint and the consumer runner are still copied into each service, so a fix to one copy usually belongs in all of them.
 - **Edited on Windows, run on Linux.** Line endings are forced to LF, because scripts and configs are mounted into Linux containers.
 
 ## 14. Questions
@@ -270,7 +267,7 @@ There are no open technical questions. The product owner answered these on 2026-
 
 | Question | Answer | Requirements |
 |---|---|---|
-| TQ-1: Which error tracker? | Hosted Sentry, with personal data removed before sending | OPS-2 |
+| TQ-1: Which error tracker? | None. Hosted Sentry was chosen on 2026-12-15 and built, but never switched on; the product owner dropped it on 2026-12-22 | OPS-2 |
 | TQ-2: Where do backups go, and for how long? | Pulled every night to the owner's own NAS, which is always on; kept 7 daily, 4 weekly and 6 monthly | AVL-2 |
 | TQ-3: Where and when does the own server come? | At the same provider and data centre as the shared server, by 2027-03-31 | ENV-1 |
 | TQ-4: Are the proposed values right? | Yes, all of them: PERF-8, AVL-3, AVL-4, AVL-5, CAP-3, OPS-1, OPS-4, SEC-9 (another admin resets a lost second factor), SEC-10 and TST-4 | |
@@ -292,5 +289,5 @@ There are no open technical questions. The product owner answered these on 2026-
 | BLK-2 | 3D viewer and map blocks (section 2.2) |
 | PLT-2 | SEC-7 |
 | PLT-3 | CMP-3 |
-| PLT-4 | OPS-2, section 9 |
+| PLT-4 | Section 9 |
 | Every live user journey | TST-1 |
