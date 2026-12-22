@@ -3,7 +3,7 @@
 // site does today: a pull request that stores something new about people, keeps
 // it for another time or sends it somewhere else changes this page and UPDATED.
 import LegalPage from '@/components/LegalPage.vue'
-import { CONTACT, HOST, MAIL_PROVIDER, OPERATOR } from '@/utils/legal'
+import { CONTACT, HOST, HOST_COUNTRY, MAIL_PROVIDER, OPERATOR } from '@/utils/legal'
 
 const UPDATED = '22 December 2026'
 </script>
@@ -15,8 +15,8 @@ const UPDATED = '22 December 2026'
     :updated="UPDATED"
   >
     <p>
-      TechLearn is run by {{ OPERATOR }} (“we”), who decide how your personal data is used here.
-      This page says what we store, why, and what you can ask us to do. To ask anything, write to
+      TechLearn is run by {{ OPERATOR }} (“we”). We decide how your personal data is used here. This
+      page says what we store, why, and what you can ask us to do. To ask anything, write to
       <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>.
     </p>
 
@@ -105,7 +105,10 @@ const UPDATED = '22 December 2026'
 
     <h2>6. Who else receives data</h2>
     <ul>
-      <li><strong>Our hosting company</strong>, {{ HOST }}, runs the server your data is on.</li>
+      <li>
+        <strong>Our hosting company</strong>, {{ HOST }}, runs the server your data is on. The
+        server is in {{ HOST_COUNTRY }}.
+      </li>
       <li>
         <strong>Our e-mail provider</strong>, {{ MAIL_PROVIDER }}, receives your address and the
         e-mails we send you.
@@ -125,8 +128,8 @@ const UPDATED = '22 December 2026'
       <li><strong>Authorities</strong>, only when the law requires it.</li>
     </ul>
     <p>
-      Some of these companies may handle data outside your country. Where the law asks for it, we
-      rely on agreements that protect it there.
+      If you live outside {{ HOST_COUNTRY }}, your data is stored outside your country. Where your
+      law asks for it, we rely on agreements that protect it there.
     </p>
     <p>
       People on our team who manage accounts can see your account details. Your name may be shown
@@ -176,7 +179,7 @@ const UPDATED = '22 December 2026'
     <p>
       It is free, and we answer within one month. We may first check that it is really you. If you
       aren’t happy with our answer, you can complain to the data protection authority where you
-      live.
+      live, if there is one.
     </p>
 
     <h2>10. Younger learners</h2>
