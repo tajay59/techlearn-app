@@ -9,6 +9,10 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Fixed
+
+- **The builder, admin and account pages show their colours.** Sliders, switches, tabs, selected buttons, progress and `type="warning"` alerts in the block panels, the admin sidebar's selected item and avatar, and the profile page's buttons were grey or black, or (the admin avatar) not there at all. They now take the theme's brand and status colours: Vuetify's theme colour classes are switched on. A switch that is on is now a different colour from one that is off (3.84:1 on the panel; both were the same grey). In the reader, only the flashcard deck's arrow buttons change, from ink to the brand colour (13.13:1). The few Vuetify palette names in these pages (`blue-darken-2`, `grey`, `grey-lighten-5`, `purple`) became tokens.
+
 ### Security
 
 - A saved page tree keeps only `schema_version`, `canvas_max_width` and `layout`; any other top-level key a client sends is dropped instead of stored. A save's `_save_type` must be `autosave` or `manual` (a client could store `published` before), and its `_label` is at most 200 characters. (TH-65)
