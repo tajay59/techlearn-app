@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 
 const builder = useBuilderStore()
@@ -14,6 +14,16 @@ const savedAgo = computed(() => {
   if (diff < 3600) return `${Math.round(diff / 60)}m ago`
   return `${Math.round(diff / 3600)}h ago`
 })
+
+const loadFailed = ref(false)
+async function discard() {
+  loadFailed.value = false
+  try {
+    await builder.discardIDBAndLoad()
+  } catch {
+    loadFailed.value = true
+  }
+}
 </script>
 
 <template>
@@ -32,8 +42,13 @@ const savedAgo = computed(() => {
             last saved version?
           </p>
 
+          <p v-if="loadFailed" class="recovery-body recovery-error" role="alert">
+            The saved version didn't load. Your local edits are still here: try again, or resume
+            them.
+          </p>
+
           <div class="recovery-actions">
-            <button class="recovery-btn recovery-btn--discard" @click="builder.discardIDBAndLoad()">
+            <button class="recovery-btn recovery-btn--discard" @click="discard()">
               Discard &amp; load server version
             </button>
             <button class="recovery-btn recovery-btn--resume" @click="builder.resumeFromIDB()">
@@ -97,6 +112,9 @@ const savedAgo = computed(() => {
 }
 .recovery-body strong {
   color: #374151;
+}
+.recovery-error {
+  color: var(--st-danger);
 }
 .recovery-actions {
   display: flex;

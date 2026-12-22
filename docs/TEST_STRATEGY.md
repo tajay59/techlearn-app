@@ -113,8 +113,8 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 
 ### 4.2 Unit tests in the frontend
 
-- Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test`, `npm run test:watch` and `npm run test:coverage`. Built 2026-12-21: `vitest.config.mts`, and tests of the four targets below. Two of them are marked `it.fails`: each describes a known bug and fails once the bug is fixed, as a reminder to make it an ordinary test.
-- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, the lock heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
+- Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test`, `npm run test:watch` and `npm run test:coverage`. Built 2026-12-21: `vitest.config.mts`, and tests of the four targets below. A test marked `it.fails` describes a known bug and fails once the bug is fixed, as a reminder to make it an ordinary test.
+- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, saving, the editing lock and its heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
 - Components are tested through Playwright, not one by one, unless a component holds logic worth testing alone.
 
 ### 4.3 Contract tests
@@ -167,8 +167,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 |---|---|---|
 | asset-svc | 15% | 90% |
 | auth-svc, tutorial-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.auth`) | 90% | Met |
-| `stores/builder.ts` | 40% | 90% |
-| `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
+| `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
 |---|---|---|

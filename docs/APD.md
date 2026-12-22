@@ -349,19 +349,21 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  edit["Editing in the builder"] -->|"each change, after 0.6 s"| idb[("This browser's IndexedDB")]
+  edit["Editing in the builder"] -->|"each change"| idb[("This browser's IndexedDB")]
   edit -->|"crash, closed tab, lost power"| gone(["Builder closed without saving"])
   gone -->|"reopen /builder/:id on the same browser"| check{"Unsaved work for this tutorial?"}
   check -->|"no"| server["Load the last saved version"]
   check -->|"yes"| modal["Unsaved local changes found: from n minutes ago"]
   modal -->|"Recover"| local["The local work, marked unsaved"]
   modal -->|"Discard"| server
+  server -->|"doesn't load, after Discard"| modal
   local --> lock{"Lock"}
   server --> lock
   lock -->|"acquired"| editing["Editing; Save sends it to the server"]
   lock -->|"held by someone else"| locked["Locked screen; the local work stays in the browser and is offered again next time"]
 ```
 
+- Discard drops the local work only once the saved version has loaded. If it doesn't load, the dialog says so and stays, with the local work kept.
 - Recovery works only on the **same browser** on the same device; another device or a cleared browser loses unsaved work (F-7 keeps this, and says so).
 - After the lock is lost (red banner), the banner says to save and then refresh. Saving without the lock fails; refreshing brings the work back through this dialog (FLOW-10).
 
