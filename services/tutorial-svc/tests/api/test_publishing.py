@@ -1,13 +1,14 @@
 """The review and publishing workflow through the API (ADR-0009, PRD 6.8),
 with a real MongoDB and Redis and a fake Kafka (Test Strategy TD-1).
 
-These prove the shared fixtures on the most critical routes. The full matrix,
-to 90% branch coverage, is roadmap P1-21. A test that carries out all of a
-catalogued case names it (docs/testing/cases/publishing.md).
+A test that carries out all of a catalogued case names it
+(docs/testing/cases/publishing.md).
 """
 
 import pytest
 from bson import ObjectId
+
+from db.mongodb import get_db
 
 pytestmark = pytest.mark.asyncio
 
@@ -189,25 +190,180 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
     assert await status_of(db, tutorial_id) == "published"
 
 
+# Who may do what, from which status, where it leads and what it announces
+# (ADR-0009, PRD PUB-1 to PUB-5). Written out here, not read from the router, so
+# a rule can't change without this table changing too.
+STATUSES = ("draft", "in_review", "approved", "published", "archived")
+WORKFLOW: dict[str, tuple[set[str], dict[str, str], str | None]] = {
+    "submit": ({"its author"}, {"draft": "in_review"}, "tutorial.submitted"),
+    "request-changes": ({"editor", "admin"}, {"in_review": "draft"}, None),
+    "approve": ({"editor", "admin"}, {"in_review": "approved"}, "tutorial.approved"),
+    "publish": ({"admin"}, {"approved": "published"}, "tutorial.published"),
+    "unpublish": ({"admin"}, {"published": "draft"}, "tutorial.unpublished"),
+    "archive": ({"admin"}, dict.fromkeys(STATUSES, "archived"), None),
+    "push-live": (
+        {"editor", "admin"},
+        {"published": "published"},
+        "tutorial.published",
+    ),
+}
+
+
+@pytest.mark.parametrize("action", WORKFLOW)
+async def test_every_action_for_everyone_in_every_status(
+    api, db, kafka_events, tokens, action
+):
+    """TC-PUB-09, and the API's part of the other refusals and of archiving."""
+    may, moves, topic = WORKFLOW[action]
+    tutorial_id, version = await tutorial_in(api, db, "draft", tokens)
+    author_id = await add_author_account(db, tutorial_id)
+    people = {
+        "its author": tokens.user("author", sub=str(author_id)),
+        "another author": tokens.user("author"),
+        **{r: tokens.user(r) for r in ("student", "viewer", "editor", "admin")},
+    }
+    body = {"json": {"version_id": version}} if action == "push-live" else {}
+    start = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    pinned = {
+        "review_version_id": ObjectId(version),
+        "approved_version_id": ObjectId(version),
+    }
+    for status in STATUSES:
+        before = {**start, "status": status, "workflow": pinned}
+        for who, user in people.items():
+            await db.tutorials.replace_one({"_id": start["_id"]}, before)
+            kafka_events.clear()
+            r = await act(api, tutorial_id, action, user, **body)
+            what = f"{who}, {action} from {status}: {r.status_code} {r.text}"
+            if who in may and status in moves:
+                assert r.status_code == 200, what
+                assert r.json()["status"] == moves[status], what
+                assert await status_of(db, tutorial_id) == moves[status], what
+                assert kafka_events.topics == ([topic] if topic else []), what
+                continue
+            assert r.status_code == (422 if who in may else 403), what
+            assert await db.tutorials.find_one({"_id": start["_id"]}) == before, what
+            assert kafka_events.events == [], what
+
+
+async def test_an_action_needs_a_signed_in_person_and_a_tutorial(api, db, tokens):
+    tutorial_id, version = await tutorial_in(api, db, "draft", tokens)
+    admin = tokens.user("admin")
+    for action in WORKFLOW:
+        body = {"version_id": version}
+        r = await api.post(f"{TUTORIALS}/{tutorial_id}/{action}", json=body)
+        assert r.status_code == 401, action
+        for missing in (str(ObjectId()), "not-an-id"):
+            r = await act(api, missing, action, admin, json=body)
+            assert r.status_code == 404, action
+
+
+async def on_learn(api) -> list[str]:
+    r = await api.get(f"{TUTORIALS}/published")
+    assert r.status_code == 200, r.text
+    return [t["id"] for t in r.json()["data"]]
+
+
+async def reads(api, db, tutorial_id: str) -> str | None:
+    """The text a signed-out reader gets, None if there is no such page."""
+    slug = (await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}))["slug"]
+    r = await api.get(f"{TUTORIALS}/by-slug/{slug}/page-tree")
+    if r.status_code == 404:
+        return None
+    assert r.status_code == 200, r.text
+    return r.json()["layout"][0]["props"]["text"]
+
+
+@pytest.mark.parametrize("leave", ["unpublish", "archive"])
+async def test_readers_see_each_step_at_once(api, db, tokens, leave):
+    """Learn's list is cached, so every step that changes it clears the cache."""
+    editor, admin = tokens.user("editor"), tokens.user("admin")
+    tutorial_id, _ = await tutorial_in(api, db, "approved", tokens)
+    assert (await on_learn(api), await reads(api, db, tutorial_id)) == ([], None)
+
+    assert (await act(api, tutorial_id, "publish", admin)).status_code == 200
+    assert await on_learn(api) == [tutorial_id]
+    assert await reads(api, db, tutorial_id) == "Reviewed text"
+
+    fix = await save(api, tutorial_id, editor, "A fix")
+    assert await reads(api, db, tutorial_id) == "Reviewed text"
+    r = await act(api, tutorial_id, "push-live", editor, json={"version_id": fix})
+    assert r.status_code == 200
+    assert await reads(api, db, tutorial_id) == "A fix"
+
+    assert (await act(api, tutorial_id, leave, admin)).status_code == 200
+    assert (await on_learn(api), await reads(api, db, tutorial_id)) == ([], None)
+
+
 @pytest.mark.parametrize(
-    "action, status, roles",
+    ("action", "status", "unset", "detail"),
     [
-        ("approve", "in_review", ["student", "viewer", "author"]),
-        ("request-changes", "in_review", ["student", "viewer", "author"]),
-        ("publish", "approved", ["student", "viewer", "author", "editor"]),
-        ("unpublish", "published", ["student", "viewer", "author", "editor"]),
-        ("archive", "draft", ["student", "viewer", "author", "editor"]),
+        (
+            "approve",
+            "in_review",
+            "review_version_id",
+            "No version is pinned for review; request changes and submit again",
+        ),
+        (
+            "publish",
+            "approved",
+            "approved_version_id",
+            "No approved version to publish; request changes and submit again",
+        ),
     ],
 )
-async def test_other_roles_are_refused(
-    api, db, kafka_events, tokens, action, status, roles
+async def test_without_a_reviewed_version_nothing_goes_further(
+    api, db, kafka_events, tokens, action, status, unset, detail
 ):
+    """A tutorial put under review before versions were pinned (ADR-0009)."""
     tutorial_id, _ = await tutorial_in(api, db, status, tokens)
+    await db.tutorials.update_one(
+        {"_id": ObjectId(tutorial_id)}, {"$unset": {f"workflow.{unset}": ""}}
+    )
     kafka_events.clear()
-    for role in roles:
-        r = await act(api, tutorial_id, action, tokens.user(role))
-        assert r.status_code == 403, f"{role} may {action}"
+    r = await act(api, tutorial_id, action, tokens.user("admin"))
+    assert (r.status_code, r.json()["detail"]) == (409, detail)
     assert await status_of(db, tutorial_id) == status
+    assert kafka_events.events == []
+
+
+async def test_an_approved_version_that_is_gone_is_not_published(api, db, tokens):
+    tutorial_id, version = await tutorial_in(api, db, "approved", tokens)
+    await db.versions.delete_one({"_id": ObjectId(version)})
+    r = await act(api, tutorial_id, "publish", tokens.user("admin"))
+    assert r.status_code == 409
+    assert await status_of(db, tutorial_id) == "approved"
+
+
+@pytest.mark.parametrize(
+    ("action", "status"), [("approve", "in_review"), ("push-live", "published")]
+)
+async def test_of_two_actions_at_the_same_moment_the_second_is_refused(
+    api, db, kafka_events, tokens, monkeypatch, action, status
+):
+    """Another admin archives it after this request has read it."""
+    import routers.publishing as publishing
+
+    tutorial_id, version = await tutorial_in(api, db, status, tokens)
+    real = publishing._load
+
+    async def load_then_archive(db_, id_):
+        tutorial = await real(db_, id_)
+        await get_db().tutorials.update_one(
+            {"_id": tutorial["_id"]}, {"$set": {"status": "archived"}}
+        )
+        return tutorial
+
+    monkeypatch.setattr(publishing, "_load", load_then_archive)
+    kafka_events.clear()
+    r = await act(
+        api, tutorial_id, action, tokens.user("editor"), json={"version_id": version}
+    )
+    assert (r.status_code, r.json()["detail"]) == (
+        409,
+        "The tutorial changed meanwhile; reload and try again",
+    )
+    assert await status_of(db, tutorial_id) == "archived"
     assert kafka_events.events == []
 
 

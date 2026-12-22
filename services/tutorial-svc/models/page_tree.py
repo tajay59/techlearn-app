@@ -95,6 +95,30 @@ class BlockIn(BaseModel):
         return self
 
 
+# MongoDB stores at most 180 levels of objects and lists in a document, and
+# refused a deeper tree with an error the author saw as a server fault. A block
+# inside another adds two levels; the builder's own trees have fewer than 20.
+MAX_NESTING = 150
+
+
+def _check_nesting(value: Any) -> None:
+    """Level by level, not by recursion: the tree may be deeper than Python can
+    recurse, and this runs before anything else has looked at it."""
+    level = [value]
+    for _ in range(MAX_NESTING):
+        level = [
+            item
+            for container in level
+            for item in (
+                container.values() if isinstance(container, dict) else container
+            )
+            if isinstance(item, (dict, list))
+        ]
+        if not level:
+            return
+    raise ValueError(f"The page is nested more than {MAX_NESTING} levels deep")
+
+
 class PageTreeIn(BaseModel):
     schema_version: str = "1.0"
     canvas_max_width: str | None = None
@@ -112,6 +136,13 @@ class PageTreeIn(BaseModel):
     def tree_doc(self) -> dict[str, Any]:
         """The tree as it is stored in a version."""
         return self.model_dump(exclude={"save_type", "label"})
+
+    @field_validator("layout", mode="before")
+    @classmethod
+    def nesting_must_be_bounded(cls, v: Any) -> Any:
+        if isinstance(v, list):
+            _check_nesting(v)
+        return v
 
     @field_validator("layout")
     @classmethod

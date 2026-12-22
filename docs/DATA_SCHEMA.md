@@ -950,7 +950,7 @@ Search leaves out callouts, notes, section headings, tables and most other text 
 - that block IDs aren't empty;
 - that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
 
-It doesn't check `props` or `style`. The only limit on size is MongoDB's 16 MB per document. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+It doesn't check `props` or `style`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
 
 ### 6.6 Schema versions and migrations
 

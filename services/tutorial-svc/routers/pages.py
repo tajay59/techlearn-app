@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pymongo.errors import DocumentTooLarge
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
@@ -133,18 +134,23 @@ async def save_page_tree(
     )
     next_num = (last["version_number"] + 1) if last else 1
 
-    result = await db.versions.insert_one(
-        {
-            "tutorial_id": tutorial["_id"],
-            "version_number": next_num,
-            "created_at": datetime.now(UTC),
-            "created_by": user_id,
-            "label": label,
-            "type": save_type,
-            "page_tree": page_tree_doc,
-            "diff_summary": "",
-        }
-    )
+    try:
+        result = await db.versions.insert_one(
+            {
+                "tutorial_id": tutorial["_id"],
+                "version_number": next_num,
+                "created_at": datetime.now(UTC),
+                "created_by": user_id,
+                "label": label,
+                "type": save_type,
+                "page_tree": page_tree_doc,
+                "diff_summary": "",
+            }
+        )
+    except DocumentTooLarge as e:
+        raise HTTPException(
+            status_code=422, detail="The page is too large to save: at most 16 MB"
+        ) from e
 
     touched = await db.tutorials.update_one(
         {"_id": tutorial["_id"]},

@@ -21,7 +21,7 @@ floor = 90
 files = ["utils/auth.py"]
 
 [tutorial-svc]
-floor = 60
+floor = 90
 files = [
     "routers/publishing.py",
     "models/page_tree.py",
