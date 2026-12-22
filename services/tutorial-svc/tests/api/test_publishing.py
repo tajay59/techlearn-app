@@ -137,15 +137,56 @@ async def test_a_tutorial_never_saved_cannot_be_submitted(
     assert kafka_events.events == []
 
 
+async def add_author_account(db, tutorial_id: str) -> ObjectId:
+    tutorial = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    author_id = ObjectId(tutorial["author_id"])
+    await db.users.insert_one({"_id": author_id, "username": "ann", "role": "author"})
+    return author_id
+
+
 @pytest.mark.parametrize("role", ["editor", "admin", "author"])
 async def test_only_the_author_submits(api, db, kafka_events, tokens, role):
     """TC-PUB-04: an editor, an admin and another author are refused."""
     tutorial_id, _ = await tutorial_in(api, db, "draft", tokens)
+    await add_author_account(db, tutorial_id)
     kafka_events.clear()
     r = await act(api, tutorial_id, "submit", tokens.user(role))
     assert r.status_code == 403
     assert await status_of(db, tutorial_id) == "draft"
     assert kafka_events.events == []
+
+
+async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, tokens):
+    """TC-PUB-19: a deleted author's tutorial can still be corrected and
+    published again. An inactive author is not a deleted one."""
+    editor, admin = tokens.user("editor"), tokens.user("admin")
+    tutorial_id, _ = await tutorial_in(api, db, "published", tokens)
+    author_id = await add_author_account(db, tutorial_id)
+    assert (await act(api, tutorial_id, "unpublish", admin)).status_code == 200
+    corrected = await save(api, tutorial_id, admin, "Corrected text")
+
+    await db.users.update_one({"_id": author_id}, {"$set": {"is_active": False}})
+    assert (await act(api, tutorial_id, "submit", admin)).status_code == 403
+
+    await db.users.delete_one({"_id": author_id})
+    for other in (editor, tokens.user("author"), tokens.user("student")):
+        assert (await act(api, tutorial_id, "submit", other)).status_code == 403
+    assert await status_of(db, tutorial_id) == "draft"
+
+    kafka_events.clear()
+    r = await act(api, tutorial_id, "submit", admin)
+    assert r.status_code == 200, r.text
+    assert r.json()["review_version_id"] == corrected
+    assert kafka_events.payloads("tutorial.submitted") == [
+        {"tutorial_id": tutorial_id, "author_id": admin.id, "version_id": corrected}
+    ]
+    stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    assert stored["workflow"]["submitted_by"] == admin.id
+    assert stored["author_id"] == str(author_id)  # the tutorial stays the author's
+
+    for action in ("approve", "publish"):
+        assert (await act(api, tutorial_id, action, admin)).status_code == 200
+    assert await status_of(db, tutorial_id) == "published"
 
 
 @pytest.mark.parametrize(

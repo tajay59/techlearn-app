@@ -14,6 +14,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 #### Changed
 
+- `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an admin when the author's account is deleted. `tutorial.submitted` then carries the admin's ID as `author_id`.
 - `DELETE /api/v1/users/{user_id}` no longer archives the person's tutorials: they keep their status, and readers keep the published ones. It deletes the person's progress and notifications.
 - `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` answer `401` when they would start a record for an account that is gone.
 

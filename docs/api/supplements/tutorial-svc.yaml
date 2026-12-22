@@ -232,8 +232,8 @@ operations:
       publishes `tutorial.submitted`. A tutorial in the wrong status, or with no
       saved version, answers 422 (finding API-29); one changed by someone else
       meanwhile, 409.
-    roles: [author]
-    access: Only the tutorial's author, and only with the `author` role (DATA-20).
+    roles: [author, admin]
+    access: Only the tutorial's author, and only with the `author` role (DATA-20). An admin may once the author's account is deleted.
     errors: [404, 409]
     responses:
       "200":

@@ -959,7 +959,9 @@ paths:
       x-source: services/tutorial-svc/routers/publishing.py:submit
       x-roles:
       - author
-      x-access: Only the tutorial's author, and only with the `author` role (DATA-20).
+      - admin
+      x-access: Only the tutorial's author, and only with the `author` role (DATA-20). An admin may once
+        the author's account is deleted.
       x-kong-route: tutorial-write-routes
       security:
       - bearerAuth: []
