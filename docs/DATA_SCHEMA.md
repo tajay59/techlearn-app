@@ -1280,7 +1280,7 @@ stateDiagram-v2
 ### 12.4 Others
 
 - **E-mail log:** `pending` → `sent` or `error`.
-- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`.
+- **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`. The leader refreshes `connected` every 10 s while the connection is open, whether or not messages arrive; a missing key is reported as `disconnected`.
 - **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role.
 
 ---
