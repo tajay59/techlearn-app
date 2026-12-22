@@ -173,7 +173,7 @@ jobs:
     if: github.ref_type == 'tag'
     needs: meta
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 70
     permissions:
       contents: read      # CHANGELOG.md
       packages: write
@@ -196,7 +196,8 @@ jobs:
       # main's run for the same commit is still building and smoke-testing its
       # images. Wait for that run to pass, not just for the images to exist:
       # they are published before their smoke test. Main's runs queue one
-      # behind another (concurrency), so allow for a queued run plus a full one.
+      # behind another (concurrency); main runs take 5-13 minutes, so 45 minutes
+      # covers a few queued runs. A newer push cancels a *pending* run.
       - name: Wait for main's release run of this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -208,6 +209,7 @@ jobs:
               || run=api-error
             case "$run" in
               "completed success") echo "main's release run of $SHA passed"; exit 0 ;;
+              "completed cancelled") echo "::error::main's release run of $SHA was cancelled (a newer push to main displaced it in the queue), so its images were never built. Re-run that run, then re-run this one."; exit 1 ;;
               completed*) echo "::error::main's release run of $SHA ended '${run#completed }'. Fix main, re-run that run, then re-run this one."; exit 1 ;;
               "") echo "no release run on main for $SHA yet" ;;
               api-error) echo "::warning::couldn't read main's runs; trying again" ;;
