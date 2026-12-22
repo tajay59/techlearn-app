@@ -4,6 +4,7 @@ import { computed, type CSSProperties } from 'vue'
 import { renderInlineMarkdown } from '@/utils/markdown'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
+import { readableOn } from '@/utils/cssColour'
 import type { ComparisonColumn, ComparisonRow, ComparisonCell } from '@/types/blocks'
 
 const props = defineProps<{ block: AnyBlock }>()
@@ -125,7 +126,7 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
                   <span v-if="col.subtitle" class="text-[11px] leading-tight" style="color: #9ca3af;">{{ col.subtitle }}</span>
                   <VChip
                     v-if="col.badge"
-                    :color="colour(col.badge_color)"
+                    :color="readableOn(colour(col.badge_color), 'var(--b-card)')"
                     size="x-small"
                     variant="tonal"
                     class="mt-0.5"

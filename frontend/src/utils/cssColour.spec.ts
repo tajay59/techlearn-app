@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  INK_TEXT, LIGHT_TEXT, contrast, isCssColour, over, parseRgba, readableOn, resolveRgba, textOn, vuetifyColour,
+  BLACK_TEXT, INK_TEXT, LIGHT_TEXT, contrast, isCssColour, over, parseRgba, readableOn, resolveRgba, textOn, vuetifyColour,
   type Rgba,
 } from './cssColour'
 
@@ -99,6 +99,11 @@ describe('textOn: the text on a filled colour', () => {
 
   it('is ink on mid colours where ink reads better than white', () => {
     expect(textOn('#ff0000', card, resolve)).toBe(INK_TEXT)
+  })
+
+  it('is black on the mid fills where neither white nor ink reaches 4.5:1', () => {
+    // #787878: white 4.42:1, ink 4.27:1, black 4.76:1
+    expect(textOn('#787878', card, resolve)).toBe(BLACK_TEXT)
   })
 
   it('is ink when the fill cannot be measured or is missing', () => {

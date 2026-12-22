@@ -124,11 +124,14 @@ export function resolveRgba(value: string | null | undefined, within: Element | 
   const direct = parseRgba(value)
   if (direct) return direct
   if (!within || !isCssColour(value)) return null
+  // background-color, not color: color is inherited, so a var() that isn't
+  // set would measure as the text colour around it, while a background with
+  // it paints nothing.
   const probe = document.createElement('span')
-  probe.style.color = value.trim()
-  if (!probe.style.color) return null
+  probe.style.backgroundColor = value.trim()
+  if (!probe.style.backgroundColor) return null
   within.appendChild(probe)
-  const computed = getComputedStyle(probe).color
+  const computed = getComputedStyle(probe).backgroundColor
   probe.remove()
   return parseRgba(computed) ?? (computed ? paint(computed) : null)
 }
@@ -151,6 +154,9 @@ export const LIGHT_TEXT = '#ffffff'
 /** Dark text for light fills, and the safe choice when a fill can't be measured. */
 export const INK_TEXT = 'var(--b-ink)'
 
+/** For the few mid fills on which neither reaches 4.5:1; black always does (at least 4.58:1). */
+export const BLACK_TEXT = '#000000'
+
 /** Turns a colour value into a concrete colour; injectable for tests. */
 export type Resolve = (value: string) => Rgba | null
 const inBrowser: Resolve = v => resolveRgba(v)
@@ -158,8 +164,8 @@ const WHITE: Rgba = [255, 255, 255, 1]
 
 /**
  * The text colour that reads best on `fill`, which sits on `surface`: light or
- * ink, whichever contrasts more. Alpha in the fill is composited over the
- * surface first. When the fill can't be measured, ink: never light text on a
+ * ink, whichever contrasts more (black where neither reaches 4.5:1). Alpha in
+ * the fill is composited over the surface first. When the fill can't be measured, ink: never light text on a
  * colour nobody checked.
  */
 export function textOn(fill: string | null | undefined, surface: string, resolve: Resolve = inBrowser): string {
@@ -168,7 +174,10 @@ export function textOn(fill: string | null | undefined, surface: string, resolve
   const ink = resolve(INK_TEXT)
   if (!bg || !light || !ink) return INK_TEXT
   const seen = over(bg, over(resolve(surface) ?? WHITE, WHITE))
-  return contrast(light, seen) > contrast(over(ink, seen), seen) ? LIGHT_TEXT : INK_TEXT
+  const onLight = contrast(light, seen)
+  const onInk = contrast(over(ink, seen), seen)
+  if (Math.max(onLight, onInk) < 4.5) return onLight > contrast([0, 0, 0, 1], seen) ? LIGHT_TEXT : BLACK_TEXT
+  return onLight > onInk ? LIGHT_TEXT : INK_TEXT
 }
 
 /**

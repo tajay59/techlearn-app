@@ -48,6 +48,12 @@ describe('ViewerTimeline coloured-card titles', () => {
     expect(title.getAttribute('style')).toContain('var(--b-ink)')
   })
 
+  it('uses ink, not white, on a var() token that is not set (it paints nothing)', () => {
+    const title = render('var(--not-set)', 'colored-card').find('.card-title').element as HTMLElement
+    expect(WHITE).not.toContain(title.style.color)
+    expect(title.getAttribute('style')).toContain('var(--b-ink)')
+  })
+
   it('keeps white on a dark theme colour', () => {
     const title = render('primary', 'colored-card').find('.card-title').element as HTMLElement
     expect(WHITE).toContain(title.style.color)
