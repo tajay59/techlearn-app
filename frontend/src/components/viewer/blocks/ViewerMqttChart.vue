@@ -73,7 +73,7 @@ const PALETTE = ['#0072b2', '#c25400', '#b4407f', '#7a5cc2', '#8a6d00']
 
 const theme = useThemeStore()
 
-function seriesColor(t: TopicDef, i: number): string {
+function topicColor(t: TopicDef, i: number): string {
   if (i === 0) return chartColor(t.color ?? props.seriesColor ?? 'var(--brand-primary)', '#1f8a5b')
   return chartColor(t.color, PALETTE[(i - 1) % PALETTE.length])
 }
@@ -158,7 +158,7 @@ const { failed } = useChart(chartContainer, () => {
       },
     },
     series: resolvedTopics.value.map((t, i) => {
-      const color = seriesColor(t, i)
+      const color = topicColor(t, i)
       const common = {
         name: t.label || t.topic,
         data: (buffers.value.get(t.topic) ?? []).map(d => [d.time, d.value]),

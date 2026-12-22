@@ -136,7 +136,7 @@ function sparklinePath(data: number[]): string {
 }
 
 const filteredTail = computed(() =>
-  selectedTopic
+  selectedTopic.value
     ? payloadTail.value.filter(m => m.topic === selectedTopic.value)
     : payloadTail.value
 )
@@ -155,7 +155,7 @@ async function fetchAll() {
     bridges.value       = Array.isArray(bridgesRes.data) ? bridgesRes.data : []
     topics.value        = Array.isArray(topicsRes.data) ? topicsRes.data : []
     payloadTail.value   = Array.isArray(tailRes.data) ? tailRes.data : []
-  } catch (e) {
+  } catch {
     // silent — keep stale data
   } finally {
     loading.value = false

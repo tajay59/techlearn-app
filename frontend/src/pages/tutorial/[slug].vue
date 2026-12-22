@@ -3,11 +3,15 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import { objectId } from '@/utils/seriesUrl'
 import { loadFontsIn } from '@/utils/tutorialFonts'
 import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import PageNotFound from '@/components/PageNotFound.vue'
+import SeriesBar from '@/components/series/SeriesBar.vue'
+import { finishedTutorials } from '@/utils/seriesProgress'
+import type { PublicSeries } from '@/types/series'
 
 const route  = useRoute('/tutorial/[slug]')
 const auth   = useAuthStore()
@@ -18,6 +22,19 @@ const loading   = ref(true)
 const notFound  = ref(false)
 const readPct   = ref(0)
 const lastBlockId = ref<string | null>(null)
+
+// The series this tutorial is part of, if any (PRD SER-2, SER-3)
+const series = ref<PublicSeries | null>(null)
+const seriesDone = ref<Set<string>>(new Set())
+
+async function loadSeries(tutorialId: string) {
+  const tid = objectId(tutorialId)
+  if (!tid) return
+  try {
+    series.value = (await api.get<PublicSeries>(`/series/for-tutorial/${tid}`)).data
+    seriesDone.value = await finishedTutorials(auth.isAuthenticated)
+  } catch { /* 404: not in a published series; anything else: no bar */ }
+}
 
 // Local toast (no PrimeVue dependency)
 const toast = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
@@ -63,6 +80,7 @@ onMounted(async () => {
   const t = tutorial.value
   setPageMeta(t ? `${t.title} · techlearn` : 'Tutorial · techlearn', t?.description || undefined)
 
+  if (t) void loadSeries(t.id)
   await loadProgress()
   await nextTick()
   setupProgressTracking()
@@ -328,6 +346,8 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 
     <template v-else-if="tutorial && pageTree">
 
+      <SeriesBar v-if="series" :series="series" :tutorial-id="tutorial.id" :done="seriesDone" placement="top" />
+
       <!-- ── Article header ─────────────────────────────────────────────────────── -->
       <header
         class="mx-auto px-6 pt-12 pb-10 border-b border-gray-100"
@@ -410,6 +430,9 @@ function safeCssValue(v: string | null | undefined): string | undefined {
         <p v-else class="text-sm text-gray-600 mb-6">
           {{ readPct }}% read — keep going!
         </p>
+        <div v-if="series" class="mb-8">
+          <SeriesBar :series="series" :tutorial-id="tutorial.id" :done="seriesDone" placement="bottom" />
+        </div>
         <RouterLink
           to="/learn"
           class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"

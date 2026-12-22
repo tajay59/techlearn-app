@@ -55,7 +55,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | ID | Question | Decision |
 |---|---|---|
 | CD-1 | Which tools check formatting and style? | **ruff format, ESLint and Prettier.** Python: `ruff format`, and more ruff rule groups added one at a time (imports, pyupgrade, bugbear, a chosen set of security rules), each at zero findings when it is added. Frontend: ESLint with `eslint-plugin-vue` and `typescript-eslint`, and Prettier. All MIT and free. One reformatting pull request per area, listed in `.git-blame-ignore-revs` so that `git blame` skips it. CI checks formatting |
-| CD-2 | How is `main` protected? | **Stay on GitHub Free and rely on discipline.** GitHub refuses branch protection and rulesets for private repositories on the Free plan, so nothing technically stops a push to `main` or a merge with red checks. This guide states the rules; the owner merges only green, reviewed pull requests. A CI job reports when `main` itself goes red (CC-10) |
+| CD-2 | How is `main` protected? | **Branch protection, since 2026-12-22** (the repository is public, so GitHub's Free plan allows it). A pull request merges only when the 18 checks of CI and PR checks have passed: Dependency scan, Frontend, Python lint, Secret scan, pre-commit, Shared package, Stack smoke test, one Service smoke per service, Changelog entry and PR title. Branches needn't be up to date with `main`, no approval is required, force-pushes and deleting `main` are refused, and the owner (an admin) can still override. Auto-merge is on: `gh pr merge --auto --squash` merges once the checks pass. A CI job still reports when `main` itself goes red (CC-10). Until 2026-12-22 the repository was private and `main` relied on discipline alone. **Adding, renaming or removing a service** changes the Service smoke checks: update the required list (Settings › Branches) in the same change, or pull requests wait for a check that never reports |
 | CD-3 | How are pull requests merged? | **Squash merge.** Each pull request becomes one commit on `main`, titled with the pull request's title in the commit convention (section 4.3). Branches are deleted after merging |
 | CD-4 | Which licences may dependencies have? | **Permissive in the product.** Code that ships in an image or to the browser: MIT, BSD, Apache 2.0, ISC or similar; MPL 2.0 when used unmodified. GPL and AGPL only for tools that run beside the product and aren't shipped (e.g. k6). Anything that needs a paid licence or a licence key needs the owner's approval first. Every pull request that adds a dependency names its licence |
 | CD-5 | What must happen before a merge? | **Claude reviews; the owner approves and merges.** Every pull request gets a Claude Code review (`/code-review`) before it is marked ready. Pull requests that touch the security-critical list (CC-12) also get `/security-review`. The owner reads the diff and the review's findings, ticks the template's checklist and merges. Claude never merges or deploys |
@@ -81,6 +81,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `tests/` | Tests shared by every service (`service_smoke/`), files that two sides must agree on (`contracts/`), the API tests' MongoDB and Redis (`compose.test.yml`), the coverage floors (`coverage-critical.toml`) | Later `service_common/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
+| `changelog.d/` | Changelog entries waiting for a release, one file per pull request (section 4.4) | Joined into `CHANGELOG.md` by the release pull request |
 | `.github/` | Workflows (`ci.yml`, `release.yml`) and Dependabot | |
 | `.claude/` | Claude Code's project settings and reviewed skills | |
 
@@ -144,7 +145,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 
 - Open the pull request early, as a draft, and mark it ready when CI is green and the Claude review is done (section 4.6).
 - Fill in the template (section 14). Link the issue (`Fixes #123`) and say which documents changed.
-- **Add the change to [CHANGELOG.md](../CHANGELOG.md)** under *Unreleased*, in the same pull request, written for the people it affects rather than copied from the title. Use Keep a Changelog's headings (*Added*, *Changed*, *Deprecated*, *Removed*, *Fixed*, *Security*), and add *Upgrade* when the server needs a step. Put finding and requirement IDs in brackets at the end. Leave it out only for a change no reader would notice (a typo, a comment), and label the pull request `no-changelog`. Dependabot's pull requests are exempt: the release pull request summarises them (changelog CL-6).
+- **Add the change to the changelog** in the same pull request, written for the people it affects rather than copied from the title: in a file of its own, `changelog.d/<branch name, / as ->.md`, holding what would stand under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) ([changelog.d/README.md](../changelog.d/README.md)). A file per branch means two pull requests never change the same lines, so they merge in any order without a rebase; editing CHANGELOG.md itself is for the release pull request and for corrections to released entries. Use Keep a Changelog's headings (*Added*, *Changed*, *Deprecated*, *Removed*, *Fixed*, *Security*), and add *Upgrade* when the server needs a step. Put finding and requirement IDs in brackets at the end. Leave it out only for a change no reader would notice (a typo, a comment), and label the pull request `no-changelog`. Dependabot's pull requests are exempt: the release pull request summarises them (changelog CL-6).
 - **One concern per pull request.** Aim for under about 400 changed lines, not counting generated files, lock files or reformatting. Larger work is split into steps that each leave `main` working.
 - Reformatting, renames and file moves go in their own pull request, never mixed with a change in behaviour.
 - Generated files are committed with the change that causes them: `uv.lock`, `package-lock.json`, `src/typed-router.d.ts`, and the OpenAPI files and `ENDPOINTS.md` under `docs/api/`.
@@ -155,10 +156,10 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 |---|---|---|
 | Python lint | `ruff check` (rules in `ruff.toml`) | In CI |
 | Python format | `ruff format --check` | Planned (CD-1) |
-| Python types | pyright, standard mode, with the baseline | Planned (CD-6) |
+| Python types | pyright 1.1.414, standard mode, in each service's job and the shared package's: its errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`). 290 errors when it was added; lower the baseline as they are fixed | In CI (CD-6); strict mode for the critical modules is still to come (CC-15) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
-| Frontend lint and format | ESLint, `prettier --check` | Planned (CD-1) |
+| Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); `prettier --check` | ESLint in CI; Prettier planned (CD-1) |
 | Secret scan | gitleaks over the pull request's commits | In CI |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
 | Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
@@ -205,7 +206,7 @@ To give a service its first API tests, copy `tests/conftest.py` and the shape of
 
 `release.yml` builds each image once, tags it `sha-<commit>`, smoke-tests those exact images and re-tags them `:main`. Nothing reaches production until the owner releases and deploys it:
 
-- **Production runs only version tags** ([changelog](../CHANGELOG.md) CL-2, CL-7). A release is a pull request titled `chore(release): vX.Y.Z` that moves the changelog's *Unreleased* section under the new version and adds the release notes. The number follows the changelog's "Versions" table. Its merge commit is tagged `vX.Y.Z`, and that version is deployed (deployment.md, "Release").
+- **Production runs only version tags** ([changelog](../CHANGELOG.md) CL-2, CL-7). A release is a pull request titled `chore(release): vX.Y.Z`. It first joins the entries waiting in `changelog.d/` into *Unreleased* (`python3 scripts/ci/changelog_fragments.py collect`, which deletes them), then moves *Unreleased* under the new version and adds the release notes. Before preparing it, check the open pull requests (`gh pr list`): let any that are about to merge land first, and merge the release before anything else. If one merges in between, update the release branch with `main` and collect again: the release pull request's CI fails while an entry is left, and the tag run warns about one. The number follows the changelog's "Versions" table. Its merge commit is tagged `vX.Y.Z`, and that version is deployed (deployment.md, "Release"). The tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass before it re-tags those images.
 - The Test Strategy's gate comes first: no open S1 or S2 bug, the manual pass on a local stack, and then the read-only `@prod` run after the deploy (Test Strategy 9.3 to 9.5).
 - The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server (deployment.md, the run book; the tag run's summary shows the command). On the shared server, never run `docker compose` with `-f` or a plain `docker compose pull` (CLAUDE.md, "Deployment"). Upstream images are pinned by digest in `docker-compose.yml`: keep them pinned.
 - **Deploys are manual. Claude Code never deploys.** Claude Code may write the release pull request; the owner merges it, tags it and deploys it.
@@ -401,7 +402,7 @@ Each document says what it describes. A pull request that changes one of these t
 
 | If the pull request changes | Update |
 |---|---|
-| Anything a reader, author, editor, admin, operator or developer would notice | [CHANGELOG.md](../CHANGELOG.md), under *Unreleased* (section 4.4) |
+| Anything a reader, author, editor, admin, operator or developer would notice | Its changelog entry, `changelog.d/<branch>.md` (section 4.4) |
 | An endpoint, request, response, role or rate limit | The OpenAPI files: `scripts/api/build-all.sh`, the supplement if needed, and [api/CHANGELOG.md](api/CHANGELOG.md) |
 | A Kafka topic, event, Redis channel or WebSocket message | [api/events.asyncapi.yaml](api/events.asyncapi.yaml) and [api/CHANGELOG.md](api/CHANGELOG.md) |
 | A collection, field, index, validator or retention rule | [DATA_SCHEMA.md](DATA_SCHEMA.md) |
@@ -499,9 +500,9 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 4. **pre-commit** (CD-7, done): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
 5. **ruff format** (CD-1): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
-7. **ESLint** (CD-1): `frontend/eslint.config.js`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
+7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
-9. **pyright** (CD-6): the configuration, the baseline of today's errors, a CI step in each service's job, and strict mode for the critical modules as their tests land (CC-15).
+9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md**: its "Checks" section lists the new commands.
 
@@ -531,7 +532,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 - [ ] The title follows the commit convention, with `!` if it breaks the API or an event
 - [ ] Tests cover the change, or a waiver is written above with its reason
 - [ ] The documents this change makes stale are updated; fixed findings are marked
-- [ ] `CHANGELOG.md` lists this change under *Unreleased*, or the pull request is labelled `no-changelog`
+- [ ] `changelog.d/<branch>.md` lists this change, or the pull request is labelled `no-changelog`
 - [ ] No secrets, keys, personal data or production data in the diff
 - [ ] New dependencies: licence and cost named, and allowed by CD-4
 - [ ] Database changes are additive; the previous release still runs
@@ -559,8 +560,8 @@ The template, to be saved as `.github/pull_request_template.md`:
 
 | ID | Severity | Status | Finding | Effect | Fix |
 |---|---|---|---|---|---|
-| CON-1 | Medium | Accepted (CD-2) | `main` has no enforced protection: GitHub's Free plan refuses branch protection and rulesets for private repositories | A direct push, or a merge with red checks, isn't stopped | The rules of section 4, the `main-red` report (CC-10); revisit if a second developer joins or GitHub Pro is bought |
-| CON-2 | Medium | Open | No formatter for Python, and no linter or formatter for the frontend | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
+| CON-1 | Low | Mitigated (CD-2) | `main` is protected since 2026-12-22, but an admin can still override it, and the required checks are listed by name | An override, or a renamed check that no longer matches, lets a merge through or blocks every pull request | The rules of section 4, the `main-red` report (CC-10), and the note in CD-2 on services |
+| CON-2 | Medium | Open | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
 | CON-3 | Low | Open | `ruff.toml` sets `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
 | CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
 | CON-5 | Low | Open | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |

@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from fastapi import HTTPException
-from pymongo.errors import ExecutionTimeout
+from pymongo.errors import ExecutionTimeout, OperationFailure
 
 from routers import search as search_module
 from routers.search import SEARCH_MAX_TIME_MS, SEARCH_TOTAL_CAP, cache_key, search
@@ -53,9 +53,39 @@ class FakeTutorials:
         return FakeFind(self, [{"_id": "x1", "title": "A"}])
 
 
+class FakeSeriesFind:
+    def __init__(self, coll):
+        self.coll = coll
+
+    def sort(self, s):
+        return self
+
+    def limit(self, n):
+        return self
+
+    def max_time_ms(self, ms):
+        return self
+
+    async def to_list(self, length=None):
+        if self.coll.error:
+            raise self.coll.error
+        return [dict(r) for r in self.coll.rows]
+
+
+class FakeSeries:
+    """Published series, as tutorial-svc keeps them (Data Schema 5.20)."""
+    def __init__(self, rows=(), error=None):
+        self.rows, self.error, self.queries = list(rows), error, []
+
+    def find(self, query, projection):
+        self.queries.append(query)
+        return FakeSeriesFind(self)
+
+
 class FakeDb:
-    def __init__(self, tutorials):
+    def __init__(self, tutorials, series=None):
         self.tutorials = tutorials
+        self.series = series or FakeSeries()
 
 
 def run_search(db, q="sensor", page=1, per_page=20):
@@ -81,6 +111,44 @@ def test_a_small_total_is_exact():
     r = run_search(FakeDb(FakeTutorials(matches=3)))
     assert r["meta"]["total"] == 3 and r["meta"]["total_capped"] is False
     assert r["data"] == [{"title": "A", "id": "x1"}]
+
+
+AVR = {"_id": "s1", "slug": "avr-basics", "published_at": None,
+       "listing": {"title": "AVR Basics", "summary": "Learn", "category": "Microcontrollers",
+                   "difficulty": "beginner", "tutorial_count": 7, "tutorial_ids": ["t1"]}}
+
+
+def test_tc_ser_13_series_come_with_the_first_page_of_results():
+    """TC-SER-13: matching published series, by text, track and difficulty (PRD SER-4)."""
+    series = FakeSeries([AVR])
+    r = asyncio.run(search(q="avr", category="Microcontrollers", tags=None, difficulty="beginner",
+                           page=1, per_page=20, db=FakeDb(FakeTutorials(matches=0), series)))
+    assert [s["slug"] for s in r["series"]] == ["avr-basics"] and r["series"][0]["tutorial_count"] == 7
+    assert "tutorial_ids" not in r["series"][0]
+    assert series.queries == [{"status": "published", "$text": {"$search": "avr"},
+                               "listing.category": "Microcontrollers", "listing.difficulty": "beginner"}]
+
+
+def test_no_series_on_later_pages_or_with_a_tag_filter():
+    series = FakeSeries([AVR])
+    r = run_search(FakeDb(FakeTutorials(matches=50), series), page=2)
+    assert r["series"] == []
+    r = asyncio.run(search(q="avr", category=None, tags="i2c", difficulty=None, page=1, per_page=20,
+                           db=FakeDb(FakeTutorials(), series)))
+    assert r["series"] == [] and series.queries == []
+
+
+def test_search_works_before_the_series_text_index_exists():
+    series = FakeSeries(error=OperationFailure("text index required for $text query", code=27))
+    r = run_search(FakeDb(FakeTutorials(matches=3), series))
+    assert r["series"] == [] and r["meta"]["total"] == 3
+
+
+def test_a_slow_series_query_is_503_too():
+    series = FakeSeries(error=ExecutionTimeout("operation exceeded time limit"))
+    with pytest.raises(HTTPException) as e:
+        run_search(FakeDb(FakeTutorials(matches=3), series))
+    assert e.value.status_code == 503
 
 
 def test_pages_beyond_the_matches_skip_the_query():

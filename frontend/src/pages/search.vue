@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
 import { setPageMeta } from '@/utils/pageMeta'
+import SeriesCard from '@/components/series/SeriesCard.vue'
+import type { SeriesCardData } from '@/types/series'
 
 interface SearchResult extends Tutorial {
   score?: number
@@ -23,6 +25,8 @@ const selectedTags = ref<string[]>(
 
 // ── Catalogue data ───────────────────────────────────────────────────────────
 const results     = ref<SearchResult[]>([])
+// Matching series, on the first page only (PRD SER-4)
+const seriesResults = ref<SeriesCardData[]>([])
 const total       = ref(0)
 // The server stops counting at 1,000 matches (roadmap P1-25).
 const totalCapped = ref(false)
@@ -94,7 +98,7 @@ watch(() => route.query, (q) => {
 // ── Search ───────────────────────────────────────────────────────────────────
 async function doSearch() {
   const hasFilters = query.value.trim() || category.value || difficulty.value || selectedTags.value.length
-  if (!hasFilters) { results.value = []; total.value = 0; return }
+  if (!hasFilters) { results.value = []; seriesResults.value = []; total.value = 0; return }
 
   loading.value = true
   busy.value = false
@@ -106,12 +110,14 @@ async function doSearch() {
     if (difficulty.value)         params.difficulty = difficulty.value
     if (selectedTags.value.length) params.tags      = selectedTags.value.join(',')
 
-    const res = await api.get<{ data: SearchResult[]; meta: { total: number; total_capped?: boolean } }>('/search', { params })
+    const res = await api.get<{ data: SearchResult[]; series?: SeriesCardData[]; meta: { total: number; total_capped?: boolean } }>('/search', { params })
     results.value = res.data.data
+    seriesResults.value = res.data.series ?? []
     total.value   = res.data.meta.total
     totalCapped.value = res.data.meta.total_capped ?? false
   } catch (err: any) {
     results.value = []
+    seriesResults.value = []
     total.value   = 0
     totalCapped.value = false
     busy.value = err?.response?.status === 503
@@ -288,6 +294,15 @@ const DIFF_CLASSES: Record<string, string> = {
       </div>
       <div v-else-if="loading" class="mb-6 h-5 w-48 bg-gray-100 animate-pulse rounded" />
 
+      <!-- Series that match, above the tutorials (PRD SER-4) -->
+      <section v-if="hasActiveFilters && !loading && !busy && !failed && seriesResults.length" class="mb-8" aria-labelledby="search-series-heading">
+        <h2 id="search-series-heading" class="display text-[20px] font-semibold text-b-ink mb-3">Series</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <SeriesCard v-for="s in seriesResults" :key="s.id" :series="s" />
+        </div>
+        <h2 v-if="results.length" class="display text-[20px] font-semibold text-b-ink mt-8">Tutorials</h2>
+      </section>
+
       <!-- Empty initial state -->
       <div v-if="!hasActiveFilters && !loading" class="text-center py-24">
         <AppIcon icon="manage_search" class="text-5xl text-gray-200 block mb-4" />
@@ -313,7 +328,7 @@ const DIFF_CLASSES: Record<string, string> = {
       </div>
 
       <!-- No results -->
-      <div v-else-if="results.length === 0 && hasActiveFilters" class="text-center py-24">
+      <div v-else-if="results.length === 0 && seriesResults.length === 0 && hasActiveFilters" class="text-center py-24">
         <AppIcon icon="search_off" class="text-5xl text-gray-200 block mb-4" />
         <p class="text-gray-500 font-medium">{{ totalCapped ? 'No more results listed' : emptyTrack ? `No tutorials in ${category} yet` : 'No tutorials found' }}</p>
         <p class="text-gray-500 text-sm mt-1">{{ totalCapped ? 'Only the first 1,000 matches are listed. Add words or filters to narrow the search.' : emptyTrack ? 'Pick another track above, or search for a topic.' : 'Try different keywords or remove some filters.' }}</p>

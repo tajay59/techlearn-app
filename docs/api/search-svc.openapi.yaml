@@ -38,6 +38,11 @@ paths:
         has no `pages`, unlike the published list (finding API-8). Counting stops
         at 1,000 matches: `meta.total_capped` is then true, and pages past that
         are empty. 503 when too many searches run at once.
+
+        On page 1, `series` holds up to 6 published series that match the words,
+        the track (`category`) and the difficulty, from each series' published
+        page (PRD SER-4). Series have no tags, so a tag filter finds none. Later
+        pages have an empty `series`.
       operationId: search_api_v1_search_get
       x-source: services/search-svc/routers/search.py:search
       x-roles:
@@ -57,21 +62,27 @@ paths:
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Category
         description: Exact category name.
       - name: tags
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Tags
         description: Comma-separated; a tutorial matches if it has any of them.
       - name: difficulty
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Difficulty
         description: The tutorial's `metadata.difficulty`, such as `beginner`, `intermediate` or `advanced`.
       - name: page
@@ -347,8 +358,49 @@ components:
       type: object
       required:
       - data
+      - series
       - meta
       properties:
+        series:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            required:
+            - id
+            - slug
+            - title
+            - tutorial_count
+            properties:
+              id:
+                type: string
+              slug:
+                type: string
+              title:
+                type: string
+              summary:
+                type: string
+              cover_asset_id:
+                type:
+                - string
+                - 'null'
+              difficulty:
+                type:
+                - string
+                - 'null'
+              category:
+                type:
+                - string
+                - 'null'
+                description: The track's name.
+              tutorial_count:
+                type: integer
+                description: Parts in the published series page.
+              published_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
         data:
           type: array
           items:

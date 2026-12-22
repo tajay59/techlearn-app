@@ -3,8 +3,10 @@
 #
 #   title        the title follows the commit convention (CONTRIBUTING 4.3, CC-11);
 #                with squash merges it becomes the commit on main
-#   changelog    a change to more than documentation lists itself in CHANGELOG.md,
-#                unless labelled `no-changelog` (CONTRIBUTING 4.4, changelog CL-6)
+#   changelog    a change to more than documentation adds its entry, a file in
+#                changelog.d/ (or CHANGELOG.md), unless labelled `no-changelog`
+#                (CONTRIBUTING 4.4, changelog CL-6); every file in changelog.d/
+#                is well formed; a release leaves none uncollected (4.8)
 #
 # Dependabot's pull requests pass both. The rules and their tests are in
 # scripts/ci/pr_checks.py and scripts/ci/test_pr_checks.py.
@@ -33,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Test the checks
-        run: python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Check the title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -50,8 +52,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      - name: Check the changelog entries in changelog.d/
+        run: python3 scripts/ci/changelog_fragments.py check
       - name: Check CHANGELOG.md
         env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |

@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from pr_checks import changelog_problems, needs_changelog, title_problems  # noqa: E402
+from pr_checks import changelog_problems, needs_changelog, release_problems, title_problems  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -65,8 +65,26 @@ class ChangelogTest(unittest.TestCase):
     def test_dependabot_skips(self):
         self.assertEqual(changelog_problems(["frontend/package.json"], [], "dependabot[bot]"), [])
 
+    def test_code_with_fragment(self):
+        self.assertEqual(changelog_problems(["changelog.d/fix-x.md", "frontend/src/main.ts"], [], "tajay59"), [])
+
+    def test_fragment_readme_or_other_file_is_no_entry(self):
+        self.assertTrue(changelog_problems(["changelog.d/README.md", "frontend/src/main.ts"], [], "tajay59"))
+        self.assertTrue(changelog_problems(["changelog.d/notes.txt", "frontend/src/main.ts"], [], "tajay59"))
+
     def test_api_changelog_is_not_the_changelog(self):
         self.assertTrue(changelog_problems(["docs/api/CHANGELOG.md", "services/x/main.py"], [], "tajay59"))
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_release_with_leftovers_fails(self):
+        self.assertIn("fix-x.md", release_problems("chore(release): v0.11.0", ["fix-x.md"])[0])
+
+    def test_release_with_none_left_passes(self):
+        self.assertEqual(release_problems("chore(release): v0.11.0", []), [])
+
+    def test_other_pull_requests_may_leave_fragments(self):
+        self.assertEqual(release_problems("feat(x): a thing", ["fix-x.md"]), [])
 
 
 class CommandTest(unittest.TestCase):

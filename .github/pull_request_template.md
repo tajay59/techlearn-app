@@ -15,7 +15,7 @@
 - [ ] The title follows the commit convention, with `!` if it breaks the API or an event
 - [ ] Tests cover the change, or a waiver is written above with its reason
 - [ ] The documents this change makes stale are updated; fixed findings are marked
-- [ ] `CHANGELOG.md` lists this change under *Unreleased*, or the pull request is labelled `no-changelog`
+- [ ] `changelog.d/<branch>.md` lists this change, or the pull request is labelled `no-changelog`
 - [ ] No secrets, keys, personal data or production data in the diff
 - [ ] New dependencies: licence and cost named, and allowed by CD-4
 - [ ] Database changes are additive; the previous release still runs

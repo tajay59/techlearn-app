@@ -5,10 +5,11 @@
 #   pre-commit       the hooks of .pre-commit-config.yaml over every file
 #                    (CONTRIBUTING CD-7); gitleaks is left to secret-scan
 #   python-test      per service: import smoke test (tests/service_smoke), its
-#                    own unit and API tests, coverage of its critical files, and
-#                    its OpenAPI file against the code
+#                    own unit and API tests, coverage of its critical files,
+#                    pyright against its baseline, and its OpenAPI file
+#                    against the code
 #   common-test      the shared package's tests, and docs/api/ENDPOINTS.md
-#   frontend         vue-tsc type-check + Vitest + vite build
+#   frontend         vue-tsc type-check + ESLint + Vitest + vite build
 #   secret-scan      gitleaks over the full git history
 #   dependency-scan  osv-scanner over the lock files the images use
 #   stack-smoke      build every image, boot the production compose stack,
@@ -39,6 +40,7 @@ env:
   RUFF_VERSION: "0.17.7"
   GITLEAKS_VERSION: "v8.30.1"
   PRE_COMMIT_VERSION: "4.7.0"
+  PYRIGHT_VERSION: "1.1.414"
 
 jobs:
   python-lint:
@@ -128,7 +130,15 @@ jobs:
           if ! diff <(images docker-compose.yml) <(images tests/compose.test.yml); then
             echo "::error::tests/compose.test.yml must use docker-compose.yml's MongoDB and Redis images"; exit 1
           fi
-          docker compose -f tests/compose.test.yml up -d --wait --quiet-pull
+          # MongoDB now and then exits as it starts on a runner, and a rerun
+          # passes: show its log, then start both again once.
+          up() { docker compose -f tests/compose.test.yml up -d --wait --quiet-pull; }
+          if ! up; then
+            echo "::warning::MongoDB or Redis did not start; their logs follow, then one more try"
+            docker compose -f tests/compose.test.yml logs --no-color --tail=60
+            docker compose -f tests/compose.test.yml down -v
+            up
+          fi
           echo "TEST_MONGO_URI=mongodb://127.0.0.1:27018" >> "$GITHUB_ENV"
           echo "TEST_REDIS_URL=redis://127.0.0.1:6380/0" >> "$GITHUB_ENV"
       - name: Run tests
@@ -146,6 +156,13 @@ jobs:
       - name: Coverage of the critical files
         # Both runs together (Test Strategy TD-2, tests/coverage-critical.toml).
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py "${{ matrix.service }}"
+      - name: pyright, against the baseline
+        # Standard mode; errors may not exceed tests/pyright-baseline.json
+        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # scripts/ci/pyright_gate.py.
+        run: |
+          npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
+          python ../../scripts/ci/pyright_gate.py "${{ matrix.service }}" "$RUNNER_TEMP/pyright.json"
       - name: The OpenAPI file matches the code
         # As scripts/api/build-all.sh does, without Docker (docs/api/README.md,
         # section 3). To fix a failure, run that script and commit the result.
@@ -189,6 +206,13 @@ jobs:
         run: uv run --frozen python -m pytest tests -q -p no:cacheprovider --cov --cov-report=
       - name: Coverage of the critical files
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py techlearn-common
+      - name: pyright, against the baseline
+        # Standard mode; errors may not exceed tests/pyright-baseline.json
+        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # scripts/ci/pyright_gate.py.
+        run: |
+          npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
+          python ../../scripts/ci/pyright_gate.py techlearn-common "$RUNNER_TEMP/pyright.json"
       - name: The endpoint list matches the OpenAPI files
         working-directory: .
         run: uv run --no-project --with 'pyyaml>=6,<7' python scripts/api/build_openapi.py --index --check
@@ -218,6 +242,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check
         run: npm run type-check
+      - name: ESLint
+        # Errors fail; warnings are known debts (eslint.config.mjs) and are listed.
+        run: npm run lint
       - name: Unit tests
         # Vitest, with the coverage thresholds of vitest.config.mts (Test
         # Strategy TD-2). In CI a contract file that is out of date fails.
