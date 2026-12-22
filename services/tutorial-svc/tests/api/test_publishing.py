@@ -5,6 +5,7 @@ These prove the shared fixtures on the most critical routes. The full matrix,
 to 90% branch coverage, is roadmap P1-21. A test that carries out all of a
 catalogued case names it (docs/testing/cases/publishing.md).
 """
+
 import pytest
 from bson import ObjectId
 
@@ -14,10 +15,18 @@ TUTORIALS = "/api/v1/tutorials"
 
 
 def page(text: str) -> dict:
-    return {"schema_version": "1.0", "layout": [{
-        "id": "b1", "type": "paragraph", "display_order": 0,
-        "grid": {"x": 0, "y": 0, "w": 12, "h": 2}, "props": {"text": text},
-    }]}
+    return {
+        "schema_version": "1.0",
+        "layout": [
+            {
+                "id": "b1",
+                "type": "paragraph",
+                "display_order": 0,
+                "grid": {"x": 0, "y": 0, "w": 12, "h": 2},
+                "props": {"text": text},
+            }
+        ],
+    }
 
 
 async def create(api, author) -> str:
@@ -28,17 +37,25 @@ async def create(api, author) -> str:
 
 async def save(api, tutorial_id: str, user, text: str) -> str:
     """Save a version as `user`, taking the editing lock for it."""
-    lock = await api.post(f"{TUTORIALS}/{tutorial_id}/lock/acquire", headers=user.headers)
+    lock = await api.post(
+        f"{TUTORIALS}/{tutorial_id}/lock/acquire", headers=user.headers
+    )
     assert lock.status_code == 200, lock.text
-    r = await api.put(f"{TUTORIALS}/{tutorial_id}/page-tree", json=page(text), headers=user.headers)
+    r = await api.put(
+        f"{TUTORIALS}/{tutorial_id}/page-tree", json=page(text), headers=user.headers
+    )
     assert r.status_code == 200, r.text
-    released = await api.delete(f"{TUTORIALS}/{tutorial_id}/lock/release", headers=user.headers)
+    released = await api.delete(
+        f"{TUTORIALS}/{tutorial_id}/lock/release", headers=user.headers
+    )
     assert released.status_code == 204
     return r.json()["version_id"]
 
 
 async def act(api, tutorial_id: str, action: str, user, **kwargs):
-    return await api.post(f"{TUTORIALS}/{tutorial_id}/{action}", headers=user.headers, **kwargs)
+    return await api.post(
+        f"{TUTORIALS}/{tutorial_id}/{action}", headers=user.headers, **kwargs
+    )
 
 
 async def tutorial_in(api, db, status: str, tokens) -> tuple[str, str]:
@@ -46,9 +63,13 @@ async def tutorial_in(api, db, status: str, tokens) -> tuple[str, str]:
     author, admin = tokens.user("author"), tokens.user("admin")
     tutorial_id = await create(api, author)
     version = await save(api, tutorial_id, author, "Reviewed text")
-    steps = [("in_review", "submit", author), ("approved", "approve", admin), ("published", "publish", admin)]
+    steps = [
+        ("in_review", "submit", author),
+        ("approved", "approve", admin),
+        ("published", "publish", admin),
+    ]
     order = ["draft"] + [s for s, _, _ in steps]
-    for _, action, user in steps[:order.index(status)]:
+    for _, action, user in steps[: order.index(status)]:
         r = await act(api, tutorial_id, action, user)
         assert r.status_code == 200, r.text
     assert await status_of(db, tutorial_id) == status
@@ -60,7 +81,11 @@ async def status_of(db, tutorial_id: str) -> str:
 
 
 async def test_readers_get_the_version_that_was_reviewed(api, db, kafka_events, tokens):
-    author, editor, admin = tokens.user("author"), tokens.user("editor"), tokens.user("admin")
+    author, editor, admin = (
+        tokens.user("author"),
+        tokens.user("editor"),
+        tokens.user("admin"),
+    )
     tutorial_id = await create(api, author)
     reviewed = await save(api, tutorial_id, author, "Reviewed text")
     assert (await act(api, tutorial_id, "submit", author)).status_code == 200
@@ -71,24 +96,43 @@ async def test_readers_get_the_version_that_was_reviewed(api, db, kafka_events, 
     r = await act(api, tutorial_id, "publish", admin)
 
     assert r.status_code == 200
-    assert r.json() == {"status": "published", "review_version_id": reviewed,
-                        "approved_version_id": reviewed, "published_version_id": reviewed}
+    assert r.json() == {
+        "status": "published",
+        "review_version_id": reviewed,
+        "approved_version_id": reviewed,
+        "published_version_id": reviewed,
+    }
     assert reviewed != later
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
-    assert (stored["status"], str(stored["published_version_id"])) == ("published", reviewed)
+    assert (stored["status"], str(stored["published_version_id"])) == (
+        "published",
+        reviewed,
+    )
     assert kafka_events.events == [
-        ("tutorial.approved", {"tutorial_id": tutorial_id, "approved_by": editor.id, "version_id": reviewed}),
+        (
+            "tutorial.approved",
+            {
+                "tutorial_id": tutorial_id,
+                "approved_by": editor.id,
+                "version_id": reviewed,
+            },
+        ),
         ("tutorial.published", {"tutorial_id": tutorial_id, "slug": stored["slug"]}),
     ]
 
 
-async def test_a_tutorial_never_saved_cannot_be_submitted(api, db, kafka_events, tokens):
+async def test_a_tutorial_never_saved_cannot_be_submitted(
+    api, db, kafka_events, tokens
+):
     """TC-PUB-02"""
     author = tokens.user("author")
     tutorial_id = await create(api, author)
     kafka_events.clear()
     r = await act(api, tutorial_id, "submit", author)
-    assert (r.status_code, r.json()["detail"]) == (422, "Save the tutorial before submitting it for review")
+    assert (r.status_code, r.json()["detail"]) == (
+        422,
+        "Save the tutorial before submitting it for review",
+    )
     assert await status_of(db, tutorial_id) == "draft"
     assert kafka_events.events == []
 
@@ -104,14 +148,19 @@ async def test_only_the_author_submits(api, db, kafka_events, tokens, role):
     assert kafka_events.events == []
 
 
-@pytest.mark.parametrize("action, status, roles", [
-    ("approve", "in_review", ["student", "viewer", "author"]),
-    ("request-changes", "in_review", ["student", "viewer", "author"]),
-    ("publish", "approved", ["student", "viewer", "author", "editor"]),
-    ("unpublish", "published", ["student", "viewer", "author", "editor"]),
-    ("archive", "draft", ["student", "viewer", "author", "editor"]),
-])
-async def test_other_roles_are_refused(api, db, kafka_events, tokens, action, status, roles):
+@pytest.mark.parametrize(
+    "action, status, roles",
+    [
+        ("approve", "in_review", ["student", "viewer", "author"]),
+        ("request-changes", "in_review", ["student", "viewer", "author"]),
+        ("publish", "approved", ["student", "viewer", "author", "editor"]),
+        ("unpublish", "published", ["student", "viewer", "author", "editor"]),
+        ("archive", "draft", ["student", "viewer", "author", "editor"]),
+    ],
+)
+async def test_other_roles_are_refused(
+    api, db, kafka_events, tokens, action, status, roles
+):
     tutorial_id, _ = await tutorial_in(api, db, status, tokens)
     kafka_events.clear()
     for role in roles:
@@ -121,10 +170,15 @@ async def test_other_roles_are_refused(api, db, kafka_events, tokens, action, st
     assert kafka_events.events == []
 
 
-async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(api, db, tokens):
+async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(
+    api, db, tokens
+):
     tutorial_id, _ = await tutorial_in(api, db, "draft", tokens)
     r = await act(api, tutorial_id, "approve", tokens.user("editor"))
-    assert (r.status_code, r.json()["detail"]) == (422, "Tutorial must be 'in_review' to perform 'approve'")
+    assert (r.status_code, r.json()["detail"]) == (
+        422,
+        "Tutorial must be 'in_review' to perform 'approve'",
+    )
     assert await status_of(db, tutorial_id) == "draft"
 
 
@@ -150,13 +204,17 @@ async def test_push_live_publishes_the_named_version(api, db, kafka_events, toke
 async def test_push_live_refuses_another_tutorials_version(api, db, tokens):
     tutorial_id, reviewed = await tutorial_in(api, db, "published", tokens)
     _, other = await tutorial_in(api, db, "draft", tokens)
-    r = await act(api, tutorial_id, "push-live", tokens.user("editor"), json={"version_id": other})
+    r = await act(
+        api, tutorial_id, "push-live", tokens.user("editor"), json={"version_id": other}
+    )
     assert r.status_code == 422
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
     assert str(stored["published_version_id"]) == reviewed
 
 
-async def test_with_kafka_down_the_change_is_saved_and_the_event_queued(api, db, kafka_events, tokens):
+async def test_with_kafka_down_the_change_is_saved_and_the_event_queued(
+    api, db, kafka_events, tokens
+):
     """The change succeeds and its event waits in event_outbox (TAD RISK-14)."""
     author = tokens.user("author")
     tutorial_id = await create(api, author)
@@ -166,4 +224,6 @@ async def test_with_kafka_down_the_change_is_saved_and_the_event_queued(api, db,
     assert r.status_code == 200
     assert await status_of(db, tutorial_id) == "in_review"
     queued = await db.event_outbox.find().to_list(None)
-    assert [(e["topic"], e["payload"]["tutorial_id"]) for e in queued] == [("tutorial.submitted", tutorial_id)]
+    assert [(e["topic"], e["payload"]["tutorial_id"]) for e in queued] == [
+        ("tutorial.submitted", tutorial_id)
+    ]

@@ -5,7 +5,8 @@ Access tokens are signed with the Ed25519 private key that only auth-svc
 holds, and name it in the `kid` header. The other services check them with the
 public key (techlearn_common.auth).
 """
-from datetime import datetime, timedelta, timezone
+
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -21,12 +22,13 @@ _headers = {"kid": key_id(_signing_key)}
 
 def create_access_token(user_id: str, role: str, session_id: str) -> str:
     claims = {
-        "sub":  user_id,
+        "sub": user_id,
         "role": role,
-        "sid":  session_id,
+        "sid": session_id,
         "type": "access",
-        "iss":  ISSUER,
-        "exp":  datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes),
+        "iss": ISSUER,
+        "exp": datetime.now(UTC)
+        + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(claims, _signing_key, algorithm=ALGORITHM, headers=_headers)
 

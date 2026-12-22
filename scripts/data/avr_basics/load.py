@@ -15,6 +15,7 @@ published tutorials, so an empty one promises what readers can't open yet.
 What it made is remembered in state-<host>.json next to this file, so a
 second run updates the same tutorials instead of making new ones.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,8 +38,13 @@ import importlib  # noqa: E402
 
 # t1_….py to t7_….py, in order; the series is written one tutorial at a time.
 MODULES = [importlib.import_module(f.stem) for f in sorted(HERE.glob("t[0-9]_*.py"))]
-TRACK = {"name": "Microcontrollers", "slug": "microcontrollers", "color": "#133250", "order": 7,
-         "description": "Programming small chips in C: ports, timing, inputs and displays, on the AVR ATtiny2313."}
+TRACK = {
+    "name": "Microcontrollers",
+    "slug": "microcontrollers",
+    "color": "#133250",
+    "order": 7,
+    "description": "Programming small chips in C: ports, timing, inputs and displays, on the AVR ATtiny2313.",
+}
 BLOCK_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -49,7 +55,9 @@ class Api:
 
     def exists(self, path: str) -> bool:
         """False when the site answers 404; any other error stops the run."""
-        req = urllib.request.Request(self.base + path, headers={"Authorization": f"Bearer {self.token}"})
+        req = urllib.request.Request(
+            self.base + path, headers={"Authorization": f"Bearer {self.token}"}
+        )
         try:
             with urllib.request.urlopen(req, timeout=60):
                 return True
@@ -66,8 +74,14 @@ class Api:
         if files:
             boundary = uuid.uuid4().hex
             name, content, mime = files
-            data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
-                    f"Content-Type: {mime}\r\n\r\n").encode() + content + f"\r\n--{boundary}--\r\n".encode()
+            data = (
+                (
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                    f"Content-Type: {mime}\r\n\r\n"
+                ).encode()
+                + content
+                + f"\r\n--{boundary}--\r\n".encode()
+            )
             headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
         elif form is not None:
             data = urllib.parse.urlencode(form).encode()
@@ -75,13 +89,17 @@ class Api:
         elif body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
-        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
+        req = urllib.request.Request(
+            self.base + path, data=data, method=method, headers=headers
+        )
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 raw = r.read()
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as e:
-            raise SystemExit(f"{method} {path}: HTTP {e.code} {e.read().decode(errors='replace')[:500]}")
+            raise SystemExit(
+                f"{method} {path}: HTTP {e.code} {e.read().decode(errors='replace')[:500]}"
+            )
 
 
 def build_all() -> list[tuple[dict, dict]]:
@@ -103,8 +121,11 @@ def check(key: str, tree: dict) -> None:
             assert b["id"] not in seen, f"{key}: duplicate block id {b['id']}"
             seen.add(b["id"])
             for name in b["props"]:
-                assert re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) and not name.lower().startswith("on"), f"{key}: prop {name}"
+                assert re.match(
+                    r"^[A-Za-z_][A-Za-z0-9_]*$", name
+                ) and not name.lower().startswith("on"), f"{key}: prop {name}"
             walk(b["children"])
+
     walk(tree["layout"])
 
 
@@ -117,6 +138,7 @@ def images_in(tree: dict) -> set[str]:
             if isinstance(a, str) and a.startswith("@"):
                 found.add(a[1:])
             walk(b["children"])
+
     walk(tree["layout"])
     return found
 
@@ -138,6 +160,7 @@ def fill(tree: dict, assets: dict[str, str], slugs: dict[str, str]) -> dict:
                     print(f"  warning: {b['id']} links to a tutorial not written yet")
                     b["props"][k] = re.sub(r"\[([^\]]+)\]\(\{\{t\d\}\}\)", r"*\1*", v)
             unlink(b["children"])
+
     unlink(tree["layout"])
     return tree
 
@@ -145,10 +168,22 @@ def fill(tree: dict, assets: dict[str, str], slugs: dict[str, str]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", required=True, help="site address, e.g. http://localhost")
-    ap.add_argument("--email", required=True, help="an author's, editor's or admin's sign-in e-mail")
-    ap.add_argument("--apply", action="store_true", help="make the changes (default: check only)")
-    ap.add_argument("--create-track", action="store_true", help="add the Microcontrollers track if missing (admin)")
-    ap.add_argument("--only", default="", help="comma-separated keys to save, e.g. t4 (links still resolve)")
+    ap.add_argument(
+        "--email", required=True, help="an author's, editor's or admin's sign-in e-mail"
+    )
+    ap.add_argument(
+        "--apply", action="store_true", help="make the changes (default: check only)"
+    )
+    ap.add_argument(
+        "--create-track",
+        action="store_true",
+        help="add the Microcontrollers track if missing (admin)",
+    )
+    ap.add_argument(
+        "--only",
+        default="",
+        help="comma-separated keys to save, e.g. t4 (links still resolve)",
+    )
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -157,24 +192,36 @@ def main() -> int:
     only = {k for k in args.only.split(",") if k}
     for meta, tree in built:
         n = sum(1 for _ in tree["layout"])
-        print(f"  {meta['key']}  {meta['title']}  ({n} blocks, figures: {', '.join(sorted(images_in(tree))) or 'none'})")
+        print(
+            f"  {meta['key']}  {meta['title']}  ({n} blocks, figures: {', '.join(sorted(images_in(tree))) or 'none'})"
+        )
     if not args.apply:
         print("Checked. Nothing sent. Run again with --apply to load.")
         return 0
 
     host = urllib.parse.urlparse(args.base).netloc.replace(":", "_")
     state_path = HERE / f"state-{host}.json"
-    state = json.loads(state_path.read_text()) if state_path.exists() else {"assets": {}, "tutorials": {}}
+    state = (
+        json.loads(state_path.read_text())
+        if state_path.exists()
+        else {"assets": {}, "tutorials": {}}
+    )
 
     api = Api(args.base)
-    password = os.environ.get("TECHLEARN_PASSWORD") or getpass.getpass(f"Password for {args.email}: ")
-    api.token = api.call("POST", "/auth/login", form={"username": args.email, "password": password})["access_token"]
+    password = os.environ.get("TECHLEARN_PASSWORD") or getpass.getpass(
+        f"Password for {args.email}: "
+    )
+    api.token = api.call(
+        "POST", "/auth/login", form={"username": args.email, "password": password}
+    )["access_token"]
 
     tracks = {t["name"]: t for t in api.call("GET", "/tracks")}
     if TRACK["name"] not in tracks:
         if not args.create_track:
-            raise SystemExit("The Microcontrollers track doesn't exist. Run with --create-track (as an admin) on a "
-                             "site where it may appear now, or ask an admin to add it.")
+            raise SystemExit(
+                "The Microcontrollers track doesn't exist. Run with --create-track (as an admin) on a "
+                "site where it may appear now, or ask an admin to add it."
+            )
         api.call("POST", "/tracks", body=TRACK)
         print("  added track Microcontrollers")
 
@@ -197,9 +244,17 @@ def main() -> int:
     # Tutorials: create every one first, so links between them resolve.
     slugs: dict[str, str] = {}
     for meta, _ in built:
-        details = {"title": meta["title"], "subtitle": meta["subtitle"], "description": meta["description"],
-                   "category": meta["category"], "tags": meta["tags"],
-                   "metadata": {"difficulty": meta["difficulty"], "read_time_minutes": meta["minutes"]}}
+        details = {
+            "title": meta["title"],
+            "subtitle": meta["subtitle"],
+            "description": meta["description"],
+            "category": meta["category"],
+            "tags": meta["tags"],
+            "metadata": {
+                "difficulty": meta["difficulty"],
+                "read_time_minutes": meta["minutes"],
+            },
+        }
         known = state["tutorials"].get(meta["key"])
         if known:
             t = api.call("GET", f"/tutorials/{known}")
@@ -224,7 +279,9 @@ def main() -> int:
             api.call("PUT", f"/tutorials/{tid}/page-tree", body=body)
         finally:
             api.call("DELETE", f"/tutorials/{tid}/lock/release")
-        print(f"  saved    {meta['key']}  /tutorial/{slugs[meta['key']]}  (builder: /builder/{tid})")
+        print(
+            f"  saved    {meta['key']}  /tutorial/{slugs[meta['key']]}  (builder: /builder/{tid})"
+        )
     return 0
 
 

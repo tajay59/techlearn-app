@@ -1,5 +1,6 @@
 from celery import Celery
 from celery.schedules import crontab
+
 from config import settings
 from utils.logging_config import configure_logging
 

@@ -10,6 +10,7 @@ Tokens are signed with EdDSA (Ed25519) and name their key in `kid`. HS256 is
 refused, also when the "secret" is the public key itself (algorithm
 confusion), and so is an unknown key ID.
 """
+
 import base64
 import hashlib
 import hmac
@@ -44,9 +45,9 @@ def _kid(private: Ed25519PrivateKey) -> str:
     return _b64(hashlib.sha256(raw).digest())[:16]
 
 
-KEY = Ed25519PrivateKey.generate()          # the signer the verifier trusts
-OLD_KEY = Ed25519PrivateKey.generate()      # also trusted: a key change in progress
-OTHER_KEY = Ed25519PrivateKey.generate()    # never trusted
+KEY = Ed25519PrivateKey.generate()  # the signer the verifier trusts
+OLD_KEY = Ed25519PrivateKey.generate()  # also trusted: a key change in progress
+OTHER_KEY = Ed25519PrivateKey.generate()  # never trusted
 PUBLIC_KEYS = f"{_public_text(KEY)},{_public_text(OLD_KEY)}"
 
 
@@ -57,7 +58,9 @@ def impl():
         if not Path("utils/auth.py").is_file():
             pytest.skip("this service doesn't check tokens")
         os.environ["TOKEN_PUBLIC_KEYS"] = PUBLIC_KEYS
-        os.environ.setdefault("MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")
+        os.environ.setdefault(
+            "MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
+        )
         # Only auth-svc reads this one: it signs the tokens, and always accepts
         # its own key besides TOKEN_PUBLIC_KEYS.
         os.environ["TOKEN_SIGNING_KEY"] = _b64(KEY.private_bytes_raw())
@@ -71,8 +74,14 @@ def impl():
 
 
 def token(key=KEY, kid="auto", **overrides):
-    claims = {"sub": "user-1", "role": "author", "type": "access", "iss": "techlearn-jwt",
-              "sid": "session-1", "exp": int(time.time()) + 600}
+    claims = {
+        "sub": "user-1",
+        "role": "author",
+        "type": "access",
+        "iss": "techlearn-jwt",
+        "sid": "session-1",
+        "exp": int(time.time()) + 600,
+    }
     claims.update(overrides)
     for k in [k for k, v in claims.items() if v is None]:
         del claims[k]
@@ -83,8 +92,16 @@ def token(key=KEY, kid="auto", **overrides):
 def hs256_token(secret: bytes, kid: str) -> str:
     """Built by hand: PyJWT refuses to use a key-shaped secret for HMAC."""
     header = _b64(json.dumps({"alg": "HS256", "typ": "JWT", "kid": kid}).encode())
-    body = _b64(json.dumps({"sub": "user-1", "role": "admin", "type": "access",
-                            "exp": int(time.time()) + 600}).encode())
+    body = _b64(
+        json.dumps(
+            {
+                "sub": "user-1",
+                "role": "admin",
+                "type": "access",
+                "exp": int(time.time()) + 600,
+            }
+        ).encode()
+    )
     sig = hmac.new(secret, f"{header}.{body}".encode(), hashlib.sha256).digest()
     return f"{header}.{body}.{_b64(sig)}"
 
@@ -99,7 +116,11 @@ def test_valid_access_token_returns_its_claims(impl):
     decode, _ = impl
     claims = decode(token())
     assert (claims["sub"], claims["role"], claims["type"], claims["sid"]) == (
-        "user-1", "author", "access", "session-1")
+        "user-1",
+        "author",
+        "access",
+        "session-1",
+    )
 
 
 def test_token_from_the_old_key_still_passes_during_a_key_change(impl):
@@ -107,30 +128,43 @@ def test_token_from_the_old_key_still_passes_during_a_key_change(impl):
     assert decode(token(key=OLD_KEY))["sub"] == "user-1"
 
 
-@pytest.mark.parametrize("bad", [
-    pytest.param(dict(exp=int(time.time()) - 5), id="expired"),
-    pytest.param(dict(key=OTHER_KEY), id="untrusted-key"),
-    pytest.param(dict(key=OTHER_KEY, kid=_kid(KEY)), id="untrusted-key-trusted-kid"),
-    pytest.param(dict(kid=None), id="no-kid"),
-    pytest.param(dict(kid="unknown-key-id"), id="unknown-kid"),
-    pytest.param(dict(kid=_kid(OLD_KEY)), id="kid-of-another-trusted-key"),
-    pytest.param(dict(exp=None), id="no-exp"),
-    pytest.param(dict(sub=None), id="no-sub"),
-    pytest.param(dict(type="refresh"), id="refresh-token"),
-    pytest.param(dict(type=None), id="no-type"),
-    pytest.param(dict(role=None), id="no-role"),
-    pytest.param(dict(role=""), id="empty-role"),
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param(dict(exp=int(time.time()) - 5), id="expired"),
+        pytest.param(dict(key=OTHER_KEY), id="untrusted-key"),
+        pytest.param(
+            dict(key=OTHER_KEY, kid=_kid(KEY)), id="untrusted-key-trusted-kid"
+        ),
+        pytest.param(dict(kid=None), id="no-kid"),
+        pytest.param(dict(kid="unknown-key-id"), id="unknown-kid"),
+        pytest.param(dict(kid=_kid(OLD_KEY)), id="kid-of-another-trusted-key"),
+        pytest.param(dict(exp=None), id="no-exp"),
+        pytest.param(dict(sub=None), id="no-sub"),
+        pytest.param(dict(type="refresh"), id="refresh-token"),
+        pytest.param(dict(type=None), id="no-type"),
+        pytest.param(dict(role=None), id="no-role"),
+        pytest.param(dict(role=""), id="empty-role"),
+    ],
+)
 def test_rejected_tokens_answer_401_invalid_token(impl, bad):
     decode, _ = impl
     assert detail_of(decode, token(**bad)) == (401, "Invalid token")
 
 
-@pytest.mark.parametrize("secret", [
-    pytest.param(_public_text(KEY).encode(), id="public-key-text-as-secret"),
-    pytest.param(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw), id="raw-public-key-as-secret"),
-    pytest.param(b"an-old-shared-secret-of-thirty-two-chars-or-more", id="old-shared-secret"),
-])
+@pytest.mark.parametrize(
+    "secret",
+    [
+        pytest.param(_public_text(KEY).encode(), id="public-key-text-as-secret"),
+        pytest.param(
+            KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw),
+            id="raw-public-key-as-secret",
+        ),
+        pytest.param(
+            b"an-old-shared-secret-of-thirty-two-chars-or-more", id="old-shared-secret"
+        ),
+    ],
+)
 def test_hs256_tokens_are_refused(impl, secret):
     decode, _ = impl
     assert detail_of(decode, hs256_token(secret, _kid(KEY))) == (401, "Invalid token")
@@ -138,9 +172,12 @@ def test_hs256_tokens_are_refused(impl, secret):
 
 def test_unsigned_token_is_rejected(impl):
     decode, _ = impl
-    unsigned = jwt.encode({"sub": "u", "role": "admin", "type": "access",
-                           "exp": int(time.time()) + 600}, None, algorithm="none",
-                          headers={"kid": _kid(KEY)})
+    unsigned = jwt.encode(
+        {"sub": "u", "role": "admin", "type": "access", "exp": int(time.time()) + 600},
+        None,
+        algorithm="none",
+        headers={"kid": _kid(KEY)},
+    )
     assert detail_of(decode, unsigned) == (401, "Invalid token")
 
 
@@ -156,16 +193,24 @@ def current_user(impl):
 
 
 def test_bearer_header_gives_user_and_role(current_user):
-    assert current_user(authorization=f"Bearer {token(role='admin')}") == ("user-1", "admin")
+    assert current_user(authorization=f"Bearer {token(role='admin')}") == (
+        "user-1",
+        "admin",
+    )
 
 
-@pytest.mark.parametrize("header", [None, "", "Basic abc", "bearer " + "x", "Token abc"])
+@pytest.mark.parametrize(
+    "header", [None, "", "Basic abc", "bearer " + "x", "Token abc"]
+)
 def test_missing_or_other_scheme_answers_missing_token(current_user, header):
     assert detail_of(current_user, header) == (401, "Missing token")
 
 
 def test_bearer_with_bad_token_answers_invalid_token(current_user):
-    assert detail_of(current_user, f"Bearer {token(type='refresh')}") == (401, "Invalid token")
+    assert detail_of(current_user, f"Bearer {token(type='refresh')}") == (
+        401,
+        "Invalid token",
+    )
 
 
 def test_dependency_reads_only_the_authorization_header(current_user):
@@ -179,18 +224,29 @@ def test_dependency_reads_only_the_authorization_header(current_user):
 
     params = app.openapi()["paths"]["/me"]["get"]["parameters"]
     assert [(p["name"], p["in"], p.get("required", False)) for p in params] == [
-        ("authorization", "header", False)]
+        ("authorization", "header", False)
+    ]
 
 
 # ── Only in the shared package ────────────────────────────────────────────────
 
-shared_only = pytest.mark.skipif(os.environ.get("TL_IMPL") == "service",
-                                 reason="tests the package itself")
+shared_only = pytest.mark.skipif(
+    os.environ.get("TL_IMPL") == "service", reason="tests the package itself"
+)
 
 
 @shared_only
-@pytest.mark.parametrize("keys", ["", " , ", [], "not-base64-!!", _b64(b"too-short"),
-                                  "an-old-shared-secret-of-thirty-two-chars-or-more"])
+@pytest.mark.parametrize(
+    "keys",
+    [
+        "",
+        " , ",
+        [],
+        "not-base64-!!",
+        _b64(b"too-short"),
+        "an-old-shared-secret-of-thirty-two-chars-or-more",
+    ],
+)
 def test_verifier_refuses_no_key_or_a_key_that_is_not_an_ed25519_public_key(keys):
     from techlearn_common.auth import AccessTokenVerifier
 
@@ -200,21 +256,29 @@ def test_verifier_refuses_no_key_or_a_key_that_is_not_an_ed25519_public_key(keys
 
 @shared_only
 def test_key_ids_are_computed_from_the_public_key():
-    from techlearn_common.auth import AccessTokenVerifier, key_id, load_private_key, public_key_text
+    from techlearn_common.auth import (
+        AccessTokenVerifier,
+        key_id,
+        load_private_key,
+        public_key_text,
+    )
 
     seed = _b64(KEY.private_bytes_raw())
     private = load_private_key(seed)
     assert public_key_text(private) == _public_text(KEY)
     assert key_id(private) == key_id(private.public_key()) == _kid(KEY)
-    assert AccessTokenVerifier(f" {_public_text(KEY)} , {_public_text(OLD_KEY)} ").key_ids == [
-        _kid(KEY), _kid(OLD_KEY)]
+    assert AccessTokenVerifier(
+        f" {_public_text(KEY)} , {_public_text(OLD_KEY)} "
+    ).key_ids == [_kid(KEY), _kid(OLD_KEY)]
 
 
 @shared_only
 def test_current_claims_include_the_session_id():
     from techlearn_common.auth import AccessTokenVerifier
 
-    claims = AccessTokenVerifier(PUBLIC_KEYS).current_claims(authorization=f"Bearer {token()}")
+    claims = AccessTokenVerifier(PUBLIC_KEYS).current_claims(
+        authorization=f"Bearer {token()}"
+    )
     assert claims["sid"] == "session-1"
 
 

@@ -1,8 +1,9 @@
+from datetime import UTC, datetime
+
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from typing import Optional
-from bson import ObjectId
-from datetime import datetime, timezone
+
 from db.mongodb import get_db
 from utils.auth import get_current_user
 
@@ -11,8 +12,8 @@ router = APIRouter()
 
 class ProgressUpdate(BaseModel):
     read_percentage: float = Field(0.0, ge=0.0, le=100.0)
-    last_block_id: Optional[str] = None
-    time_spent_seconds: Optional[int] = Field(None, ge=0)
+    last_block_id: str | None = None
+    time_spent_seconds: int | None = Field(None, ge=0)
 
 
 class QuizSubmission(BaseModel):
@@ -94,13 +95,15 @@ async def get_resume(
         )
 
     return {
-        "tutorial_id":    str(tut_id) if tut_id else None,
-        "slug":           tutorial.get("slug") if tutorial else None,
-        "title":          tutorial.get("title") if tutorial else None,
-        "category":       tutorial.get("category") if tutorial else None,
+        "tutorial_id": str(tut_id) if tut_id else None,
+        "slug": tutorial.get("slug") if tutorial else None,
+        "title": tutorial.get("title") if tutorial else None,
+        "category": tutorial.get("category") if tutorial else None,
         "read_percentage": round(doc.get("read_percentage", 0), 1),
-        "last_block_id":  doc.get("last_block_id"),
-        "last_accessed":  doc["last_accessed"].isoformat() if doc.get("last_accessed") else None,
+        "last_block_id": doc.get("last_block_id"),
+        "last_accessed": doc["last_accessed"].isoformat()
+        if doc.get("last_accessed")
+        else None,
     }
 
 
@@ -111,10 +114,12 @@ async def get_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        }
+    )
     if not doc:
         raise HTTPException(status_code=404)
     return _serialize(doc)
@@ -128,7 +133,7 @@ async def upsert_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     read_pct = body.read_percentage
 
     update_fields = {
@@ -171,7 +176,7 @@ async def submit_quiz(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = await db.progress.update_one(
         {
@@ -194,11 +199,13 @@ async def submit_quiz(
     )
     await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-        "quiz_results.quiz_block_id": body.quiz_block_id,
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+            "quiz_results.quiz_block_id": body.quiz_block_id,
+        }
+    )
 
     if doc:
         await db.progress.update_one(
@@ -248,10 +255,12 @@ async def get_flashcard_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        }
+    )
     if not doc:
         raise HTTPException(status_code=404)
     flashcard_data = {}
@@ -260,7 +269,7 @@ async def get_flashcard_progress(
             flashcard_data = entry
             break
     return {
-        "known":    flashcard_data.get("known", []),
+        "known": flashcard_data.get("known", []),
         "learning": flashcard_data.get("learning", []),
     }
 
@@ -274,7 +283,7 @@ async def save_flashcard_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = await db.progress.update_one(
         {
@@ -297,11 +306,13 @@ async def save_flashcard_progress(
     )
     await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-        "flashcard_results.block_id": block_id,
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+            "flashcard_results.block_id": block_id,
+        }
+    )
 
     if doc:
         if body.known:
@@ -313,8 +324,8 @@ async def save_flashcard_progress(
                 },
                 {
                     "$addToSet": {"flashcard_results.$.known": body.card_id},
-                    "$pull":     {"flashcard_results.$.learning": body.card_id},
-                    "$set":      {"flashcard_results.$.updated_at": now},
+                    "$pull": {"flashcard_results.$.learning": body.card_id},
+                    "$set": {"flashcard_results.$.updated_at": now},
                 },
             )
         else:
@@ -326,15 +337,15 @@ async def save_flashcard_progress(
                 },
                 {
                     "$addToSet": {"flashcard_results.$.learning": body.card_id},
-                    "$pull":     {"flashcard_results.$.known": body.card_id},
-                    "$set":      {"flashcard_results.$.updated_at": now},
+                    "$pull": {"flashcard_results.$.known": body.card_id},
+                    "$set": {"flashcard_results.$.updated_at": now},
                 },
             )
     else:
         entry = {
-            "block_id":   block_id,
-            "known":      [body.card_id] if body.known else [],
-            "learning":   [] if body.known else [body.card_id],
+            "block_id": block_id,
+            "known": [body.card_id] if body.known else [],
+            "learning": [] if body.known else [body.card_id],
             "updated_at": now,
         }
         await db.progress.update_one(
@@ -356,10 +367,12 @@ async def get_procedure_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+        }
+    )
     if not doc:
         raise HTTPException(status_code=404)
     procedure_data = {}
@@ -379,7 +392,7 @@ async def save_procedure_progress(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = await db.progress.update_one(
         {
@@ -402,11 +415,13 @@ async def save_procedure_progress(
     )
     await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
-    doc = await db.progress.find_one({
-        "user_id": ObjectId(user_id),
-        "tutorial_id": ObjectId(tutorial_id),
-        "procedure_results.block_id": block_id,
-    })
+    doc = await db.progress.find_one(
+        {
+            "user_id": ObjectId(user_id),
+            "tutorial_id": ObjectId(tutorial_id),
+            "procedure_results.block_id": block_id,
+        }
+    )
 
     if doc:
         if body.checked:
@@ -418,7 +433,7 @@ async def save_procedure_progress(
                 },
                 {
                     "$addToSet": {"procedure_results.$.checked": body.step_id},
-                    "$set":      {"procedure_results.$.updated_at": now},
+                    "$set": {"procedure_results.$.updated_at": now},
                 },
             )
         else:
@@ -430,13 +445,13 @@ async def save_procedure_progress(
                 },
                 {
                     "$pull": {"procedure_results.$.checked": body.step_id},
-                    "$set":  {"procedure_results.$.updated_at": now},
+                    "$set": {"procedure_results.$.updated_at": now},
                 },
             )
     else:
         entry = {
-            "block_id":   block_id,
-            "checked":    [body.step_id] if body.checked else [],
+            "block_id": block_id,
+            "checked": [body.step_id] if body.checked else [],
             "updated_at": now,
         }
         await db.progress.update_one(

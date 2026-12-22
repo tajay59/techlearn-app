@@ -1,19 +1,22 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
+
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from models.addresses import check_tree_addresses
-from utils.simulation_sites import check_tree_sites
 from models.block_props import check_tree_block_props
-from utils.access import can_edit, get_editable_tutorial, oid
 from utils import mqtt_access
+from utils.access import can_edit, get_editable_tutorial, oid
 from utils.auth import get_current_user
+from utils.simulation_sites import check_tree_sites
 
 LOCK_PREFIX = "lock:tutorial:"
 
 router = APIRouter()
+
 
 async def _assert_version_access(tutorial_id: str, user_id: str, role: str, db) -> None:
     """Raise 403/404 unless the caller may edit the tutorial (utils/access.py)."""
@@ -32,10 +35,14 @@ async def list_versions(
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
-    versions = await db.versions.find(
-        {"tutorial_id": ObjectId(tutorial_id)},
-        {"page_tree": 0},
-    ).sort("version_number", -1).to_list(length=50)
+    versions = (
+        await db.versions.find(
+            {"tutorial_id": ObjectId(tutorial_id)},
+            {"page_tree": 0},
+        )
+        .sort("version_number", -1)
+        .to_list(length=50)
+    )
     for v in versions:
         v["id"] = str(v.pop("_id"))
         v["tutorial_id"] = str(v["tutorial_id"])
@@ -56,7 +63,7 @@ async def compare_versions(
     await _assert_version_access(tutorial_id, user_id, role, db)
     tid = oid(tutorial_id)
     from_ver = await db.versions.find_one({"_id": oid(v1), "tutorial_id": tid})
-    to_ver   = await db.versions.find_one({"_id": oid(v2), "tutorial_id": tid})
+    to_ver = await db.versions.find_one({"_id": oid(v2), "tutorial_id": tid})
     if not from_ver or not to_ver:
         raise HTTPException(status_code=404)
 
@@ -69,7 +76,9 @@ async def compare_versions(
                 if block.get("children"):
                     _recurse(block["children"])
 
-        layout = (page_tree or {}).get("layout", []) if isinstance(page_tree, dict) else []
+        layout = (
+            (page_tree or {}).get("layout", []) if isinstance(page_tree, dict) else []
+        )
         _recurse(layout)
         return result
 
@@ -83,11 +92,25 @@ async def compare_versions(
 
     for bid in new_ids - old_ids:
         b = new_blocks[bid]
-        changes.append({"op": "add", "block_id": bid, "type": b.get("type", ""), "summary": f"Added {b.get('type', 'block')}"})
+        changes.append(
+            {
+                "op": "add",
+                "block_id": bid,
+                "type": b.get("type", ""),
+                "summary": f"Added {b.get('type', 'block')}",
+            }
+        )
 
     for bid in old_ids - new_ids:
         b = old_blocks[bid]
-        changes.append({"op": "remove", "block_id": bid, "type": b.get("type", ""), "summary": f"Removed {b.get('type', 'block')}"})
+        changes.append(
+            {
+                "op": "remove",
+                "block_id": bid,
+                "type": b.get("type", ""),
+                "summary": f"Removed {b.get('type', 'block')}",
+            }
+        )
 
     for bid in old_ids & new_ids:
         ob, nb = old_blocks[bid], new_blocks[bid]
@@ -96,12 +119,14 @@ async def compare_versions(
             for key in set(list(ob.keys()) + list(nb.keys())):
                 if ob.get(key) != nb.get(key):
                     diffs.append(key)
-            changes.append({
-                "op": "modify",
-                "block_id": bid,
-                "type": nb.get("type", ""),
-                "summary": f"Changed {', '.join(diffs[:3])}{'…' if len(diffs) > 3 else ''}",
-            })
+            changes.append(
+                {
+                    "op": "modify",
+                    "block_id": bid,
+                    "type": nb.get("type", ""),
+                    "summary": f"Changed {', '.join(diffs[:3])}{'…' if len(diffs) > 3 else ''}",
+                }
+            )
 
     _order = {"remove": 0, "add": 1, "modify": 2}
     changes.sort(key=lambda c: (_order.get(c["op"], 9), c["block_id"]))
@@ -112,16 +137,18 @@ async def compare_versions(
             "version_number": v["version_number"],
             "type": v.get("type", ""),
             "label": v.get("label"),
-            "created_at": v["created_at"].isoformat() if hasattr(v.get("created_at"), "isoformat") else str(v.get("created_at", "")),
+            "created_at": v["created_at"].isoformat()
+            if hasattr(v.get("created_at"), "isoformat")
+            else str(v.get("created_at", "")),
         }
 
     return {
         "from_version": fmt_ver(from_ver),
-        "to_version":   fmt_ver(to_ver),
-        "changes":      changes,
+        "to_version": fmt_ver(to_ver),
+        "changes": changes,
         "stats": {
-            "added":    sum(1 for c in changes if c["op"] == "add"),
-            "removed":  sum(1 for c in changes if c["op"] == "remove"),
+            "added": sum(1 for c in changes if c["op"] == "add"),
+            "removed": sum(1 for c in changes if c["op"] == "remove"),
             "modified": sum(1 for c in changes if c["op"] == "modify"),
         },
     }
@@ -136,7 +163,9 @@ async def get_version(
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
-    version = await db.versions.find_one({"_id": oid(version_id), "tutorial_id": oid(tutorial_id)})
+    version = await db.versions.find_one(
+        {"_id": oid(version_id), "tutorial_id": oid(tutorial_id)}
+    )
     if not version:
         raise HTTPException(status_code=404)
     version["id"] = str(version.pop("_id"))
@@ -153,15 +182,19 @@ async def restore_version(
     redis=Depends(get_redis),
 ):
     user_id, role = current_user
-    await get_editable_tutorial(db, tutorial_id, user_id, role)   # TAD RISK-3
+    await get_editable_tutorial(db, tutorial_id, user_id, role)  # TAD RISK-3
     lock_raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
     if not lock_raw:
-        raise HTTPException(status_code=423, detail="No active lock — acquire lock before restoring")
+        raise HTTPException(
+            status_code=423, detail="No active lock — acquire lock before restoring"
+        )
     lock = json.loads(lock_raw)
     if lock["locked_by_id"] != user_id:
         raise HTTPException(status_code=423, detail="You do not hold the lock")
 
-    source = await db.versions.find_one({"_id": oid(version_id), "tutorial_id": oid(tutorial_id)})
+    source = await db.versions.find_one(
+        {"_id": oid(version_id), "tutorial_id": oid(tutorial_id)}
+    )
     if not source:
         raise HTTPException(status_code=404)
     # A version saved before these checks must pass them to come back
@@ -172,7 +205,9 @@ async def restore_version(
         check_tree_block_props(layout)
         await check_tree_sites(db, layout)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=f"This version can't be restored: {e}")
+        raise HTTPException(
+            status_code=422, detail=f"This version can't be restored: {e}"
+        )
 
     last = await db.versions.find_one(
         {"tutorial_id": ObjectId(tutorial_id)},
@@ -180,19 +215,21 @@ async def restore_version(
     )
     next_num = (last["version_number"] + 1) if last else 1
 
-    result = await db.versions.insert_one({
-        "tutorial_id": ObjectId(tutorial_id),
-        "version_number": next_num,
-        "created_at": datetime.now(timezone.utc),
-        "created_by": user_id,
-        "label": f"Restored from v{source['version_number']}",
-        "type": "manual",
-        "page_tree": source["page_tree"],
-        "diff_summary": f"Restored from version {source['version_number']}",
-    })
+    result = await db.versions.insert_one(
+        {
+            "tutorial_id": ObjectId(tutorial_id),
+            "version_number": next_num,
+            "created_at": datetime.now(UTC),
+            "created_by": user_id,
+            "label": f"Restored from v{source['version_number']}",
+            "type": "manual",
+            "page_tree": source["page_tree"],
+            "diff_summary": f"Restored from version {source['version_number']}",
+        }
+    )
     touched = await db.tutorials.update_one(
         {"_id": ObjectId(tutorial_id)},
-        {"$set": {"updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"updated_at": datetime.now(UTC)}},
     )
     if touched.matched_count == 0:
         # Deleted while this was saving: its versions went with it, so this one
@@ -200,4 +237,8 @@ async def restore_version(
         await db.versions.delete_one({"_id": result.inserted_id})
         raise HTTPException(status_code=404)
     await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
-    return {"restored": True, "new_version_number": next_num, "version_id": str(result.inserted_id)}
+    return {
+        "restored": True,
+        "new_version_number": next_num,
+        "version_id": str(result.inserted_id),
+    }

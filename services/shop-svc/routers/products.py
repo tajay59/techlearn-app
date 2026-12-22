@@ -1,8 +1,8 @@
 import hashlib
 import json
 import math
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
+
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,25 +12,30 @@ from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
-from models.product import ProductCreate, ProductUpdate, ProductResponse, ProductListResponse
+from models.product import (
+    ProductCreate,
+    ProductListResponse,
+    ProductResponse,
+    ProductUpdate,
+)
 from utils.auth import get_current_user, require_admin
-
 
 router = APIRouter()
 
-PRODUCT_LIST_CACHE_TTL  = 60    # seconds — all filtered queries
-CATEGORIES_CACHE_KEY    = "shop:categories"
-CATEGORIES_CACHE_TTL    = 60    # seconds
-WAREHOUSE_CACHE_KEY     = "shop:warehouse"
-WAREHOUSE_CACHE_TTL     = 30    # seconds
+PRODUCT_LIST_CACHE_TTL = 60  # seconds — all filtered queries
+CATEGORIES_CACHE_KEY = "shop:categories"
+CATEGORIES_CACHE_TTL = 60  # seconds
+WAREHOUSE_CACHE_KEY = "shop:warehouse"
+WAREHOUSE_CACHE_TTL = 30  # seconds
 
 PAGE_SIZE_DEFAULT = 20
-PAGE_SIZE_MAX     = 100
+PAGE_SIZE_MAX = 100
 
 VALID_SORT_FIELDS = {"featured", "price_asc", "price_desc", "name"}
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
+
 
 def _serialize(doc: dict) -> dict:
     doc["id"] = str(doc.pop("_id"))
@@ -41,15 +46,33 @@ def _serialize(doc: dict) -> dict:
 def _object_id(product_id: str) -> ObjectId:
     try:
         return ObjectId(product_id)
-    except (InvalidId, TypeError):
+    except InvalidId, TypeError:
         raise HTTPException(status_code=400, detail="Invalid product id")
 
 
 def _list_cache_key(
-    category, stock, in_stock_only, used_in_tutorial, has_bundle, q, sort, page, page_size
+    category,
+    stock,
+    in_stock_only,
+    used_in_tutorial,
+    has_bundle,
+    q,
+    sort,
+    page,
+    page_size,
 ) -> str:
     fingerprint = json.dumps(
-        [category, stock, in_stock_only, used_in_tutorial, has_bundle, q, sort, page, page_size],
+        [
+            category,
+            stock,
+            in_stock_only,
+            used_in_tutorial,
+            has_bundle,
+            q,
+            sort,
+            page,
+            page_size,
+        ],
         sort_keys=True,
     )
     digest = hashlib.md5(fingerprint.encode()).hexdigest()
@@ -77,7 +100,9 @@ async def _invalidate_list_caches(redis) -> None:
     # rate limits, pub/sub). UNLINK frees their memory in the background.
     try:
         batch: list[str] = []
-        async for key in redis.scan_iter(match="shop:products:*", count=CACHE_CLEAR_BATCH):
+        async for key in redis.scan_iter(
+            match="shop:products:*", count=CACHE_CLEAR_BATCH
+        ):
             batch.append(key)
             if len(batch) >= CACHE_CLEAR_BATCH:
                 await redis.unlink(*batch)
@@ -90,17 +115,18 @@ async def _invalidate_list_caches(redis) -> None:
 
 # ── Public — list / detail ───────────────────────────────────────────────────
 
+
 @router.get("/products", response_model=ProductListResponse)
 async def list_products(
-    category:         Optional[str] = Query(default=None),
-    stock:            Optional[str] = Query(default=None, description="in_stock | low | backorder"),
-    in_stock_only:    bool          = Query(default=False),
-    used_in_tutorial: bool          = Query(default=False),
-    has_bundle:       bool          = Query(default=False),
-    q:                Optional[str] = Query(default=None, description="full-text search"),
-    sort:             str           = Query(default="featured"),
-    page:             int           = Query(default=1, ge=1),
-    page_size:        int           = Query(default=PAGE_SIZE_DEFAULT, ge=1, le=PAGE_SIZE_MAX),
+    category: str | None = Query(default=None),
+    stock: str | None = Query(default=None, description="in_stock | low | backorder"),
+    in_stock_only: bool = Query(default=False),
+    used_in_tutorial: bool = Query(default=False),
+    has_bundle: bool = Query(default=False),
+    q: str | None = Query(default=None, description="full-text search"),
+    sort: str = Query(default="featured"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=PAGE_SIZE_DEFAULT, ge=1, le=PAGE_SIZE_MAX),
     db=Depends(get_db),
     redis=Depends(get_redis),
 ):
@@ -108,7 +134,15 @@ async def list_products(
         sort = "featured"
 
     cache_key = _list_cache_key(
-        category, stock, in_stock_only, used_in_tutorial, has_bundle, q, sort, page, page_size
+        category,
+        stock,
+        in_stock_only,
+        used_in_tutorial,
+        has_bundle,
+        q,
+        sort,
+        page,
+        page_size,
     )
     cached = await redis.get(cache_key)
     if cached:
@@ -145,34 +179,38 @@ async def list_products(
 
     pipeline = [
         {"$match": match},
-        {"$facet": {
-            "items": [
-                sort_stage,
-                {"$skip": skip},
-                {"$limit": page_size},
-            ],
-            "meta": [{"$count": "total"}],
-        }},
+        {
+            "$facet": {
+                "items": [
+                    sort_stage,
+                    {"$skip": skip},
+                    {"$limit": page_size},
+                ],
+                "meta": [{"$count": "total"}],
+            }
+        },
     ]
 
     cursor = await db.shop_products.aggregate(pipeline)
     result = await cursor.to_list(length=1)
-    facet  = result[0] if result else {"items": [], "meta": []}
+    facet = result[0] if result else {"items": [], "meta": []}
 
-    total  = facet["meta"][0]["total"] if facet["meta"] else 0
-    items  = [_serialize(d) for d in facet["items"]]
-    pages  = max(1, math.ceil(total / page_size))
+    total = facet["meta"][0]["total"] if facet["meta"] else 0
+    items = [_serialize(d) for d in facet["items"]]
+    pages = max(1, math.ceil(total / page_size))
 
     payload = {
-        "items":     items,
-        "total":     total,
-        "page":      page,
+        "items": items,
+        "total": total,
+        "page": page,
         "page_size": page_size,
-        "pages":     pages,
+        "pages": pages,
     }
 
     try:
-        await redis.setex(cache_key, PRODUCT_LIST_CACHE_TTL, json.dumps(payload, default=str))
+        await redis.setex(
+            cache_key, PRODUCT_LIST_CACHE_TTL, json.dumps(payload, default=str)
+        )
     except Exception:
         pass
 
@@ -203,7 +241,9 @@ async def list_categories(db=Depends(get_db), redis=Depends(get_redis)):
             counts["all"] += r["count"]
 
     try:
-        await redis.setex(CATEGORIES_CACHE_KEY, CATEGORIES_CACHE_TTL, json.dumps(counts))
+        await redis.setex(
+            CATEGORIES_CACHE_KEY, CATEGORIES_CACHE_TTL, json.dumps(counts)
+        )
     except Exception:
         pass
 
@@ -222,28 +262,34 @@ async def warehouse_stats(db=Depends(get_db), redis=Depends(get_redis)):
 
     pipeline = [
         {"$match": {"is_active": True}},
-        {"$group": {
-            "_id": None,
-            "total":     {"$sum": 1},
-            "in_stock":  {"$sum": {"$cond": [{"$eq": ["$stock", "in_stock"]}, 1, 0]}},
-            "low":       {"$sum": {"$cond": [{"$eq": ["$stock", "low"]}, 1, 0]}},
-            "backorder": {"$sum": {"$cond": [{"$eq": ["$stock", "backorder"]}, 1, 0]}},
-            "categories": {"$addToSet": "$category"},
-        }},
+        {
+            "$group": {
+                "_id": None,
+                "total": {"$sum": 1},
+                "in_stock": {
+                    "$sum": {"$cond": [{"$eq": ["$stock", "in_stock"]}, 1, 0]}
+                },
+                "low": {"$sum": {"$cond": [{"$eq": ["$stock", "low"]}, 1, 0]}},
+                "backorder": {
+                    "$sum": {"$cond": [{"$eq": ["$stock", "backorder"]}, 1, 0]}
+                },
+                "categories": {"$addToSet": "$category"},
+            }
+        },
     ]
     cursor = await db.shop_products.aggregate(pipeline)
     rows = await cursor.to_list(length=1)
     agg = rows[0] if rows else {}
 
     stats = {
-        "skus":            agg.get("total", 0),
-        "in_stock":        agg.get("in_stock", 0),
-        "low":             agg.get("low", 0),
-        "backorder":       agg.get("backorder", 0),
-        "categories":      len([c for c in agg.get("categories", []) if c]),
+        "skus": agg.get("total", 0),
+        "in_stock": agg.get("in_stock", 0),
+        "low": agg.get("low", 0),
+        "backorder": agg.get("backorder", 0),
+        "categories": len([c for c in agg.get("categories", []) if c]),
         "same_day_cutoff": settings.same_day_cutoff,
-        "lab_status":      settings.lab_status,
-        "lab_engineers":   settings.lab_engineers,
+        "lab_status": settings.lab_status,
+        "lab_engineers": settings.lab_engineers,
     }
 
     try:
@@ -256,7 +302,9 @@ async def warehouse_stats(db=Depends(get_db), redis=Depends(get_redis)):
 
 @router.get("/products/{product_id}", response_model=ProductResponse)
 async def get_product(product_id: str, db=Depends(get_db)):
-    doc = await db.shop_products.find_one({"_id": _object_id(product_id), "is_active": True})
+    doc = await db.shop_products.find_one(
+        {"_id": _object_id(product_id), "is_active": True}
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Product not found")
     return _serialize(doc)
@@ -264,7 +312,10 @@ async def get_product(product_id: str, db=Depends(get_db)):
 
 # ── Admin — create / update / delete ────────────────────────────────────────
 
-@router.post("/products", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/products", response_model=ProductResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_product(
     body: ProductCreate,
     current_user: tuple = Depends(get_current_user),
@@ -274,7 +325,7 @@ async def create_product(
     _, role = current_user
     require_admin(role)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     doc = body.model_dump()
     doc["created_at"] = now
     doc["updated_at"] = now
@@ -287,7 +338,9 @@ async def create_product(
 
     doc["_id"] = result.inserted_id
     await _invalidate_list_caches(redis)
-    await publish("shop.product_created", {"product_id": str(result.inserted_id), "sku": body.sku})
+    await publish(
+        "shop.product_created", {"product_id": str(result.inserted_id), "sku": body.sku}
+    )
     return _serialize(doc)
 
 
@@ -305,7 +358,7 @@ async def update_product(
     updates = body.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-    updates["updated_at"] = datetime.now(timezone.utc)
+    updates["updated_at"] = datetime.now(UTC)
 
     oid = _object_id(product_id)
     try:
@@ -313,7 +366,9 @@ async def update_product(
             {"_id": oid, "is_active": True}, {"$set": updates}, return_document=True
         )
     except DuplicateKeyError:
-        raise HTTPException(status_code=409, detail="Another product already has that SKU")
+        raise HTTPException(
+            status_code=409, detail="Another product already has that SKU"
+        )
 
     if not result:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -336,7 +391,7 @@ async def delete_product(
     oid = _object_id(product_id)
     result = await db.shop_products.find_one_and_update(
         {"_id": oid, "is_active": True},
-        {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"is_active": False, "updated_at": datetime.now(UTC)}},
     )
     if not result:
         raise HTTPException(status_code=404, detail="Product not found")

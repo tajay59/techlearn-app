@@ -17,6 +17,7 @@ Only the standard library is used here, so it runs in any service's
 environment. No MongoDB, Redis or Kafka is needed: the app's lifespan, which
 opens those connections, never starts.
 """
+
 import inspect
 import json
 import os
@@ -24,24 +25,28 @@ import sys
 
 # Throwaway settings so config.Settings() validates; the same values as
 # tests/service_smoke/conftest.py. Nothing connects anywhere.
-os.environ.update({
-    "TOKEN_SIGNING_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # the all-zero test key
-    "TOKEN_PUBLIC_KEYS": "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik",
-    "MFA_ENCRYPTION_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",  # valid shape, tests only
-    "FERNET_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
-    "MONGO_URI": "mongodb://127.0.0.1:1/techlearn-export",
-    "REDIS_URL": "redis://127.0.0.1:1/0",
-    "KAFKA_BOOTSTRAP_SERVERS": "127.0.0.1:1",
-    "MAIL_FROM": "noreply@example.com",
-})
+os.environ.update(
+    {
+        "TOKEN_SIGNING_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # the all-zero test key
+        "TOKEN_PUBLIC_KEYS": "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik",
+        "MFA_ENCRYPTION_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",  # valid shape, tests only
+        "FERNET_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+        "MONGO_URI": "mongodb://127.0.0.1:1/techlearn-export",
+        "REDIS_URL": "redis://127.0.0.1:1/0",
+        "KAFKA_BOOTSTRAP_SERVERS": "127.0.0.1:1",
+        "MAIL_FROM": "noreply@example.com",
+    }
+)
 sys.path.insert(0, os.getcwd())
 
-import main  # noqa: E402  (the service in the current folder)
 from fastapi.routing import APIRoute  # noqa: E402
+
+import main  # noqa: E402  (the service in the current folder)
 
 app = main.app
 spec = app.openapi()
 root = os.path.dirname(os.path.abspath(inspect.getfile(main)))
+
 
 def _routes():
     """(path, methods, endpoint) for every route in the schema. FastAPI 0.168

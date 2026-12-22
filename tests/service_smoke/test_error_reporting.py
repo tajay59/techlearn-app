@@ -6,6 +6,7 @@ e-mail address, a password and a token in its query, an Authorization header,
 a refresh-token cookie, a forwarded and a direct client address, and the
 handler has a secret in a local variable and an e-mail address in its error.
 """
+
 import asyncio
 import gzip
 import json
@@ -17,8 +18,14 @@ from fastapi import FastAPI
 import error_reporting  # this service's copy: the test runs from its directory
 
 LEAKS = (
-    "reader@example.com", "reader%40example.com", "hunter2", "tok-abc", "ref-xyz",
-    "203.0.113.9", "198.51.100.4", "local-secret-value",
+    "reader@example.com",
+    "reader%40example.com",
+    "hunter2",
+    "tok-abc",
+    "ref-xyz",
+    "203.0.113.9",
+    "198.51.100.4",
+    "local-secret-value",
 )
 
 
@@ -63,10 +70,18 @@ def _without_source_lines(envelope: bytes) -> str:
 
 async def _get(app: FastAPI, path: str, query: str, headers: dict[str, str]) -> int:
     scope = {
-        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
-        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": query.encode(),
-        "root_path": "", "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
-        "client": ("198.51.100.4", 50000), "server": ("testserver", 80),
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": query.encode(),
+        "root_path": "",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+        "client": ("198.51.100.4", 50000),
+        "server": ("testserver", 80),
     }
     sent = []
 
@@ -89,7 +104,9 @@ def test_errors_reach_sentry_without_personal_data(monkeypatch):
     server = HTTPServer(("127.0.0.1", 0), _FakeSentry)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     _FakeSentry.received = []
-    monkeypatch.setenv("SENTRY_DSN", f"http://publickey@127.0.0.1:{server.server_address[1]}/1")
+    monkeypatch.setenv(
+        "SENTRY_DSN", f"http://publickey@127.0.0.1:{server.server_address[1]}/1"
+    )
     try:
         assert error_reporting.init_error_reporting("smoke") is True
         app = FastAPI()
@@ -97,12 +114,23 @@ def test_errors_reach_sentry_without_personal_data(monkeypatch):
         @app.get("/boom")
         async def boom():
             token = "local-secret-value"  # noqa: F841 - must not be sent
-            raise RuntimeError("could not notify reader@example.com with token=tok-abc (Bearer tok-abc)")
+            raise RuntimeError(
+                "could not notify reader@example.com with token=tok-abc (Bearer tok-abc)"
+            )
 
-        status = asyncio.run(_get(app, "/boom", "email=reader%40example.com&password=hunter2&token=tok-abc", {
-            "Authorization": "Bearer tok-abc", "Cookie": "refresh_token=ref-xyz",
-            "X-Forwarded-For": "203.0.113.9", "User-Agent": "smoke-test",
-        }))
+        status = asyncio.run(
+            _get(
+                app,
+                "/boom",
+                "email=reader%40example.com&password=hunter2&token=tok-abc",
+                {
+                    "Authorization": "Bearer tok-abc",
+                    "Cookie": "refresh_token=ref-xyz",
+                    "X-Forwarded-For": "203.0.113.9",
+                    "User-Agent": "smoke-test",
+                },
+            )
+        )
         assert status == 500
         sentry_sdk.flush(timeout=5)
     finally:

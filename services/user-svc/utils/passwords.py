@@ -17,6 +17,7 @@ A copy of auth-svc/utils/passwords.py, which signs in and upgrades hashes;
 user-svc only creates users. Keep the two the same until the shared package
 (roadmap P1-4) takes them.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -35,12 +36,18 @@ _SLOTS = asyncio.Semaphore(2)
 
 def scheme() -> str:
     """The scheme new hashes use: "argon2id" unless PASSWORD_HASH says "bcrypt"."""
-    return "bcrypt" if os.environ.get("PASSWORD_HASH", "").strip().lower() == "bcrypt" else "argon2id"
+    return (
+        "bcrypt"
+        if os.environ.get("PASSWORD_HASH", "").strip().lower() == "bcrypt"
+        else "argon2id"
+    )
 
 
 def hash_password_sync(password: str) -> str:
     if scheme() == "bcrypt":
-        return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode()
+        return bcrypt.hashpw(
+            password.encode(), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)
+        ).decode()
     return _ARGON2.hash(password)
 
 
@@ -49,7 +56,7 @@ def verify_password_sync(password: str, stored: str) -> tuple[bool, bool]:
     if stored.startswith("$argon2"):
         try:
             _ARGON2.verify(stored, password)
-        except (VerifyMismatchError, VerificationError, InvalidHashError):
+        except VerifyMismatchError, VerificationError, InvalidHashError:
             return False, False
         return True, scheme() == "argon2id" and _ARGON2.check_needs_rehash(stored)
     if stored.startswith(_BCRYPT_PREFIXES):

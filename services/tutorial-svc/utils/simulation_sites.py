@@ -11,6 +11,7 @@ keep saving after an upgrade.
 The builder applies the same rule (``frontend/src/utils/simulation.ts``); keep
 the two in step.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -36,7 +37,10 @@ DEFAULT_SITES: tuple[str, ...] = (
 
 # Letters, digits and hyphens in each label, at least two labels, a top-level
 # label that starts with a letter (so no IP addresses).
-_HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]", re.ASCII)
+_HOST = re.compile(
+    r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]",
+    re.ASCII,
+)
 
 
 def normalise_site(value: str) -> str:
@@ -46,7 +50,9 @@ def normalise_site(value: str) -> str:
         raise ValueError("Each site must be text")
     site = value.strip().lower().rstrip(".")
     if not _HOST.fullmatch(site):
-        raise ValueError(f"{value[:80]!r} isn't a site name such as falstad.com (no https://, no path)")
+        raise ValueError(
+            f"{value[:80]!r} isn't a site name such as falstad.com (no https://, no path)"
+        )
     try:
         ipaddress.ip_address(site)
     except ValueError:
@@ -70,8 +76,10 @@ def address_host(address: str) -> str:
     try:
         host = (urlsplit(address).hostname or "").rstrip(".")
         # Punycode, as the browser's URL gives it ("fälstad.com" -> "xn--...").
-        host = host.encode("idna").decode("ascii") if host and not host.isascii() else host
-    except (ValueError, UnicodeError):
+        host = (
+            host.encode("idna").decode("ascii") if host and not host.isascii() else host
+        )
+    except ValueError, UnicodeError:
         return ""
     return host.lower()
 
@@ -95,7 +103,9 @@ def tree_refusals(layout: list, sites) -> list[str]:
             if isinstance(value, str) and value.strip():
                 host = address_host(value.strip())
                 if not host_allowed(host, sites):
-                    found.append(f"{block_type}.{name}: {host or value.strip()[:80]!r} isn't on the list of simulation sites")
+                    found.append(
+                        f"{block_type}.{name}: {host or value.strip()[:80]!r} isn't on the list of simulation sites"
+                    )
         found.extend(tree_refusals(block.get("children") or [], sites))
     return found
 

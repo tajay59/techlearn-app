@@ -1,7 +1,8 @@
 """WebSockets close when the sign-in session that opened them ends (ADR-0030)."""
+
 import asyncio
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -43,8 +44,13 @@ class Bus:
 
 class Sessions:
     def __init__(self):
-        later = (datetime.now(timezone.utc) + timedelta(days=1)).replace(tzinfo=None)   # as PyMongo returns it
-        self.docs = {sid: {"_id": sid, "ended_at": None, "expires_at": later} for sid in ("s1", "s2")}
+        later = (datetime.now(UTC) + timedelta(days=1)).replace(
+            tzinfo=None
+        )  # as PyMongo returns it
+        self.docs = {
+            sid: {"_id": sid, "ended_at": None, "expires_at": later}
+            for sid in ("s1", "s2")
+        }
 
     async def find_one(self, filter, projection=None):
         doc = self.docs.get(filter["_id"])
@@ -64,7 +70,11 @@ def sessions(monkeypatch):
 
 async def open_socket(session_id="s1", user="u1"):
     ws = Socket()
-    ticket = {"user_id": user, "role": "author", "session_id": session_id} if session_id else None
+    ticket = (
+        {"user_id": user, "role": "author", "session_id": session_id}
+        if session_id
+        else None
+    )
     task = asyncio.create_task(hub.serve(ws, ["news"], ticket=ticket))
     await asyncio.sleep(0.01)
     return ws, task
@@ -76,11 +86,21 @@ async def finish(*sockets):
         await asyncio.wait_for(task, 1)
 
 
-@pytest.mark.parametrize("ended, codes", [("s1", [4401, None, None]), (None, [4401, 4401, None])])
-def test_the_event_closes_the_sockets_of_the_session_or_of_the_person(sessions, ended, codes):
+@pytest.mark.parametrize(
+    "ended, codes", [("s1", [4401, None, None]), (None, [4401, 4401, None])]
+)
+def test_the_event_closes_the_sockets_of_the_session_or_of_the_person(
+    sessions, ended, codes
+):
     async def run():
-        sockets = [await open_socket("s1"), await open_socket("s2"), await open_socket("s2", user="u2")]
-        await consumer._dispatch("session.ended", {"user_id": "u1", "session_id": ended, "reason": "x"})
+        sockets = [
+            await open_socket("s1"),
+            await open_socket("s2"),
+            await open_socket("s2", user="u2"),
+        ]
+        await consumer._dispatch(
+            "session.ended", {"user_id": "u1", "session_id": ended, "reason": "x"}
+        )
         await asyncio.sleep(0.01)
         assert [ws.code for ws, _ in sockets] == codes
         await hub.get_cache().publish("news", "hello")
@@ -88,6 +108,7 @@ def test_the_event_closes_the_sockets_of_the_session_or_of_the_person(sessions, 
         assert [ws.sent for ws, _ in sockets] == [[] if c else ["hello"] for c in codes]
         await finish(*sockets)
         assert not hub._channels
+
     asyncio.run(run())
 
 
@@ -98,6 +119,7 @@ def test_the_event_is_never_sent_to_the_browser(sessions):
         await asyncio.sleep(0.01)
         assert (socket[0].code, socket[0].sent) == (None, [])
         await finish(socket)
+
     asyncio.run(run())
 
 
@@ -105,28 +127,35 @@ def test_the_event_is_never_sent_to_the_browser(sessions):
 def test_a_ticket_of_an_ended_session_opens_nothing(sessions, case):
     # An access token outlives its session by minutes and can still get a ticket.
     if case == "ended":
-        sessions.docs["s1"]["ended_at"] = datetime.now(timezone.utc)
+        sessions.docs["s1"]["ended_at"] = datetime.now(UTC)
     if case == "expired":
-        sessions.docs["s1"]["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+        sessions.docs["s1"]["expires_at"] = datetime.now(UTC) - timedelta(seconds=1)
 
     async def run():
         ws, task = Socket(), None
-        ticket = {"user_id": "u1", "role": "author",
-                  "session_id": {"unknown": "s9", "no-session": None}.get(case, "s1")}
-        task = asyncio.create_task(hub.serve(ws, ["news"], first="secret", ticket=ticket))
+        ticket = {
+            "user_id": "u1",
+            "role": "author",
+            "session_id": {"unknown": "s9", "no-session": None}.get(case, "s1"),
+        }
+        task = asyncio.create_task(
+            hub.serve(ws, ["news"], first="secret", ticket=ticket)
+        )
         await asyncio.wait_for(task, 1)
         assert (ws.code, ws.sent) == (4401, [])
         assert not hub._channels
+
     asyncio.run(run())
 
 
 def test_a_socket_closes_when_the_sessions_30_days_are_over(sessions):
-    sessions.docs["s1"]["expires_at"] = datetime.now(timezone.utc) + timedelta(milliseconds=50)
+    sessions.docs["s1"]["expires_at"] = datetime.now(UTC) + timedelta(milliseconds=50)
 
     async def run():
         ws, task = await open_socket("s1")
         await asyncio.wait_for(task, 1)
         assert ws.code == 4401
+
     asyncio.run(run())
 
 
@@ -138,6 +167,7 @@ def test_an_anonymous_reader_needs_no_session(sessions):
         await asyncio.sleep(0.01)
         assert (socket[0].code, socket[0].sent) == (None, ["hello"])
         await finish(socket)
+
     asyncio.run(run())
 
 
@@ -148,6 +178,14 @@ def test_the_ticket_names_the_session():
         async def set(self, key, value, ex):
             stored[key] = (json.loads(value), ex)
 
-    answer = asyncio.run(create_ws_ticket(claims={"sub": "u1", "role": "author", "sid": "s1"}, redis=Redis()))
-    assert stored == {f"{notifications.WS_TICKET_PREFIX}{answer['ticket']}": (
-        {"user_id": "u1", "role": "author", "session_id": "s1"}, 30)}
+    answer = asyncio.run(
+        create_ws_ticket(
+            claims={"sub": "u1", "role": "author", "sid": "s1"}, redis=Redis()
+        )
+    )
+    assert stored == {
+        f"{notifications.WS_TICKET_PREFIX}{answer['ticket']}": (
+            {"user_id": "u1", "role": "author", "session_id": "s1"},
+            30,
+        )
+    }

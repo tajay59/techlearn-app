@@ -1,28 +1,29 @@
-import random
 import json
+import random
+from datetime import UTC, datetime
+
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from datetime import datetime, timezone
+
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
-from utils.sign_in import finish_sign_in
-from utils.passwords import hash_password
-from fastapi import Request, Response
 from utils.account_notices import notify_existing_account
+from utils.passwords import hash_password
+from utils.sign_in import finish_sign_in
 
 log = structlog.get_logger()
 
 router = APIRouter()
 
-REG_PENDING_PREFIX    = "reg_pending:"
-REG_OTP_PREFIX        = "reg_otp:"
-REG_EXPIRE_SEC        = 300   # 5 minutes
+REG_PENDING_PREFIX = "reg_pending:"
+REG_OTP_PREFIX = "reg_otp:"
+REG_EXPIRE_SEC = 300  # 5 minutes
 
-_OTP_ATTEMPT_PREFIX   = "reg_otp_attempts:"
-_OTP_ATTEMPT_LIMIT    = 10
-_OTP_ATTEMPT_WINDOW   = REG_EXPIRE_SEC
+_OTP_ATTEMPT_PREFIX = "reg_otp_attempts:"
+_OTP_ATTEMPT_LIMIT = 10
+_OTP_ATTEMPT_WINDOW = REG_EXPIRE_SEC
 
 
 async def _check_otp_attempts(email: str, redis) -> None:
@@ -31,7 +32,10 @@ async def _check_otp_attempts(email: str, redis) -> None:
     if count == 1:
         await redis.expire(key, _OTP_ATTEMPT_WINDOW)
     if count > _OTP_ATTEMPT_LIMIT:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts. Request a new code.")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Request a new code.",
+        )
 
 
 class PreRegisterRequest(BaseModel):
@@ -53,7 +57,11 @@ def _gen_otp() -> str:
 
 
 @router.post("/pre", status_code=status.HTTP_202_ACCEPTED)
-async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depends(get_redis), ):
+async def pre_register(
+    body: PreRegisterRequest,
+    db=Depends(get_db),
+    redis=Depends(get_redis),
+):
     """Validate, store the pending registration, send the code.
 
     The answer doesn't say whether the address already has an account (Security
@@ -68,15 +76,20 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
         )
     platform = await db.platform_settings.find_one({}, {"open_registration": 1})
     if platform and platform.get("open_registration") is False:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Registration is currently closed")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is currently closed",
+        )
 
     if await db.users.find_one({"username": body.username}, {"_id": 1}):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
+        )
     registered = await db.users.find_one({"email": body.email}, {"_id": 1}) is not None
 
     # Check for an already-pending registration — return remaining TTL so
     # the frontend can display the correct countdown on re-send.
-    otp_key     = f"{REG_OTP_PREFIX}{body.email}"
+    otp_key = f"{REG_OTP_PREFIX}{body.email}"
     pending_key = f"{REG_PENDING_PREFIX}{body.email}"
 
     existing_ttl = await redis.ttl(otp_key)
@@ -84,20 +97,26 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
         # Re-send: refresh BOTH keys so TTLs stay aligned
         otp = _gen_otp()
         hashed = await hash_password(body.password)
-        pending = json.dumps({"username": body.username, "email": body.email, "hashed_password": hashed})
+        pending = json.dumps(
+            {"username": body.username, "email": body.email, "hashed_password": hashed}
+        )
         pipe = redis.pipeline()
         pipe.setex(pending_key, REG_EXPIRE_SEC, pending)
         pipe.setex(otp_key, REG_EXPIRE_SEC, otp)
         await pipe.execute()
-        await publish("email.otp", {"email": body.email, "otp": otp, "type": "registration"})
+        await publish(
+            "email.otp", {"email": body.email, "otp": otp, "type": "registration"}
+        )
         return {"detail": "emailSent", "ttl": REG_EXPIRE_SEC}
 
     hashed = await hash_password(body.password)
-    pending = json.dumps({
-        "username":        body.username,
-        "email":           body.email,
-        "hashed_password": hashed,
-    })
+    pending = json.dumps(
+        {
+            "username": body.username,
+            "email": body.email,
+            "hashed_password": hashed,
+        }
+    )
 
     # Hashed like a new address above, so both take as long.
     if registered:
@@ -107,15 +126,23 @@ async def pre_register( body: PreRegisterRequest, db=Depends(get_db), redis=Depe
 
     otp = _gen_otp()
     await redis.setex(otp_key, REG_EXPIRE_SEC, otp)
-    await publish("email.otp", {"email": body.email, "otp": otp, "type": "registration"})
+    await publish(
+        "email.otp", {"email": body.email, "otp": otp, "type": "registration"}
+    )
 
     return {"detail": "emailSent", "ttl": REG_EXPIRE_SEC}
 
 
 @router.post("/verify", status_code=status.HTTP_201_CREATED)
-async def verify_register( body: VerifyRegisterRequest, request: Request, response: Response, db=Depends(get_db), redis=Depends(get_redis)):
+async def verify_register(
+    body: VerifyRegisterRequest,
+    request: Request,
+    response: Response,
+    db=Depends(get_db),
+    redis=Depends(get_redis),
+):
     """Verify OTP, create the account, return access token."""
-    otp_key     = f"{REG_OTP_PREFIX}{body.email}"
+    otp_key = f"{REG_OTP_PREFIX}{body.email}"
     pending_key = f"{REG_PENDING_PREFIX}{body.email}"
 
     await _check_otp_attempts(body.email, redis)
@@ -129,7 +156,11 @@ async def verify_register( body: VerifyRegisterRequest, request: Request, respon
         )
 
     pending_raw = await redis.get(pending_key)
-    log.debug("otp_pending_lookup", pending_key=pending_key, found=pending_raw is not None)  # gitleaks:allow (log field name, not a secret)
+    log.debug(
+        "otp_pending_lookup",
+        pending_key=pending_key,  # gitleaks:allow (log field name, not a secret)
+        found=pending_raw is not None,
+    )
     if not pending_raw:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -144,30 +175,38 @@ async def verify_register( body: VerifyRegisterRequest, request: Request, respon
     )
     if existing:
         await redis.delete(otp_key, pending_key)
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email or username already taken")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email or username already taken",
+        )
 
     doc = {
-        "username":        pending["username"],
-        "email":           pending["email"],
+        "username": pending["username"],
+        "email": pending["email"],
         "hashed_password": pending["hashed_password"],
-        "full_name":       pending["username"],
-        "role":            "student",
-        "is_active":       True,
-        "created_at":      datetime.now(timezone.utc),
-        "last_login":      None,
+        "full_name": pending["username"],
+        "role": "student",
+        "is_active": True,
+        "created_at": datetime.now(UTC),
+        "last_login": None,
         # Confirmed at sign-up, which refuses anyone who doesn't (SD-12).
-        "age_confirmed_at": datetime.now(timezone.utc),
+        "age_confirmed_at": datetime.now(UTC),
     }
     result = await db.users.insert_one(doc)
     user_id = str(result.inserted_id)
 
     await redis.delete(otp_key, pending_key, f"{_OTP_ATTEMPT_PREFIX}{body.email}")
 
-    await publish("user.created", {
-        "user_id":  user_id,
-        "username": pending["username"],
-        "role":     "student",
-        "email":    pending["email"],
-    })
+    await publish(
+        "user.created",
+        {
+            "user_id": user_id,
+            "username": pending["username"],
+            "role": "student",
+            "email": pending["email"],
+        },
+    )
 
-    return await finish_sign_in(db, {**doc, "_id": result.inserted_id}, request, response, with_code=False)
+    return await finish_sign_in(
+        db, {**doc, "_id": result.inserted_id}, request, response, with_code=False
+    )

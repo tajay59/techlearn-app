@@ -1,13 +1,14 @@
 """The subscriber asks brokers only for the topics in use (Security model SD-2),
 never for every topic, and keeps what it has when it can't tell."""
+
 import asyncio
 import time
 
 import aiomqtt
 import pytest
-from techlearn_common.live_topics import REQUESTED_KEY, REQUESTED_TTL, REV_KEY, pair
 
 from services import subscriber
+from techlearn_common.live_topics import REQUESTED_KEY, REQUESTED_TTL, REV_KEY, pair
 
 
 def run(coro):
@@ -43,11 +44,17 @@ class Collection:
 
 
 def tree(*topics, broker="b1"):
-    return {"layout": [{"type": "mqtt_value", "props": {"brokerId": broker, "topic": t}} for t in topics]}
+    return {
+        "layout": [
+            {"type": "mqtt_value", "props": {"brokerId": broker, "topic": t}}
+            for t in topics
+        ]
+    }
 
 
 class Db:
     """versions: {id: (tutorial_id, number, page_tree)}"""
+
     def __init__(self, tutorials=(), versions=None, brokers=("b1", "b2")):
         self.builds = 0
         self.down = False
@@ -61,7 +68,9 @@ class Db:
             return [t for t in tutorials if t["status"] != "archived"]
 
         def find_versions(query, projection):
-            return [{"_id": i, "page_tree": versions[i][2]} for i in query["_id"]["$in"]]
+            return [
+                {"_id": i, "page_tree": versions[i][2]} for i in query["_id"]["$in"]
+            ]
 
         def latest(pipeline):
             newest = {}
@@ -91,7 +100,9 @@ class Redis:
 
     async def zrevrange(self, key, first, last):
         assert key == REQUESTED_KEY
-        return sorted(self.requested, key=self.requested.get, reverse=True)[first:last + 1]
+        return sorted(self.requested, key=self.requested.get, reverse=True)[
+            first : last + 1
+        ]
 
 
 class Client:
@@ -110,38 +121,64 @@ class Client:
 
 # --- which topics are in use --------------------------------------------------
 
+
 def test_published_latest_and_reviewed_versions_count():
     db = Db(
         tutorials=[
             {"_id": "t1", "status": "published", "published_version_id": "v1"},
-            {"_id": "t2", "status": "in_review", "workflow": {"review_version_id": "v4"}},
+            {
+                "_id": "t2",
+                "status": "in_review",
+                "workflow": {"review_version_id": "v4"},
+            },
             {"_id": "t3", "status": "archived", "published_version_id": "v6"},
-            {"_id": "t4", "status": "draft", "published_version_id": "v7"},  # unpublished
+            {
+                "_id": "t4",
+                "status": "draft",
+                "published_version_id": "v7",
+            },  # unpublished
         ],
         versions={
-            "v1": ("t1", 1, tree("live")), "v2": ("t1", 2, tree("old/edit")), "v3": ("t1", 3, tree("new/edit")),
-            "v4": ("t2", 1, tree("review")), "v5": ("t2", 2, tree("after/review", broker="b2")),
+            "v1": ("t1", 1, tree("live")),
+            "v2": ("t1", 2, tree("old/edit")),
+            "v3": ("t1", 3, tree("new/edit")),
+            "v4": ("t2", 1, tree("review")),
+            "v5": ("t2", 2, tree("after/review", broker="b2")),
             "v6": ("t3", 1, tree("archived")),
-            "v7": ("t4", 1, tree("was/live")), "v8": ("t4", 2, tree("draft")),
+            "v7": ("t4", 1, tree("was/live")),
+            "v8": ("t4", 2, tree("draft")),
             "v9": ("deleted", 1, tree("deleted")),
-        })
+        },
+    )
     assert run(subscriber.topics_in_use(db, Redis())) == {
-        "b1": {"live", "new/edit", "review", "draft"}, "b2": {"after/review"}}
+        "b1": {"live", "new/edit", "review", "draft"},
+        "b2": {"after/review"},
+    }
 
 
 def test_recently_opened_topics_count():
     now = int(time.time())
-    redis = Redis({pair("b1", "typed/just/now"): now,
-                   pair("b1", "typed/yesterday"): now - REQUESTED_TTL - 5})
+    redis = Redis(
+        {
+            pair("b1", "typed/just/now"): now,
+            pair("b1", "typed/yesterday"): now - REQUESTED_TTL - 5,
+        }
+    )
     assert run(subscriber.topics_in_use(Db(), redis)) == {"b1": {"typed/just/now"}}
 
 
 def test_wildcards_are_never_in_use():
-    db = Db([{"_id": "t1", "status": "draft"}], {"v1": ("t1", 1, tree("#", "lab/#", "lab/+", "lab/temp"))})
-    assert run(subscriber.topics_in_use(db, Redis({pair("b2", "#"): int(time.time())}))) == {"b1": {"lab/temp"}}
+    db = Db(
+        [{"_id": "t1", "status": "draft"}],
+        {"v1": ("t1", 1, tree("#", "lab/#", "lab/+", "lab/temp"))},
+    )
+    assert run(
+        subscriber.topics_in_use(db, Redis({pair("b2", "#"): int(time.time())}))
+    ) == {"b1": {"lab/temp"}}
 
 
 # --- when the list is rebuilt --------------------------------------------------
+
 
 def one_topic():
     return Db([{"_id": "t1", "status": "draft"}], {"v1": ("t1", 1, tree("lab/temp"))})
@@ -159,7 +196,9 @@ def test_the_list_is_rebuilt_only_after_a_change_or_a_while(monkeypatch):
     redis.values[REV_KEY] = "1"
     run(refresh())
     assert db.builds == 2
-    monkeypatch.setattr(subscriber, "_built_at", time.monotonic() - subscriber.REFRESH_EVERY - 1)
+    monkeypatch.setattr(
+        subscriber, "_built_at", time.monotonic() - subscriber.REFRESH_EVERY - 1
+    )
     run(refresh())
     assert db.builds == 3
 
@@ -176,6 +215,7 @@ def test_an_error_keeps_the_current_topics():
 
 
 # --- which brokers are connected -----------------------------------------------
+
 
 def reconcile(monkeypatch, db, redis):
     started = []
@@ -212,6 +252,7 @@ def test_nothing_is_connected_while_the_topics_are_unknown(monkeypatch):
 
 # --- an open connection --------------------------------------------------------
 
+
 def test_only_the_difference_is_sent(monkeypatch):
     client, subscribed = Client(), {"a", "b"}
     monkeypatch.setattr(subscriber, "_wanted", {"b1": {"b", "c"}, "b2": {"other"}})
@@ -245,6 +286,7 @@ def test_a_connection_follows_changes_and_ignores_other_topics(monkeypatch):
             async def messages():
                 while True:
                     yield await arriving.get()
+
             client.messages = messages()
             return client
 
@@ -264,7 +306,9 @@ def test_a_connection_follows_changes_and_ignores_other_topics(monkeypatch):
     async def go():
         nonlocal arriving
         arriving = asyncio.Queue()
-        task = asyncio.create_task(subscriber._subscribe("b1", {"url": "mqtt://broker.example:1883"}))
+        task = asyncio.create_task(
+            subscriber._subscribe("b1", {"url": "mqtt://broker.example:1883"})
+        )
         await settle()
         assert client.calls == [("+", "lab/temp")]
         subscriber._wanted = {"b1": {"lab/flow"}}
@@ -290,8 +334,10 @@ def test_a_connection_follows_changes_and_ignores_other_topics(monkeypatch):
 
 # --- the state the admin page shows (#71) --------------------------------------
 
+
 class ClockRedis(Redis):
     """Redis whose keys expire, on a clock the test moves."""
+
     def __init__(self):
         super().__init__()
         self.now, self.expires = 0.0, {}
@@ -309,6 +355,7 @@ class ClockRedis(Redis):
 def connection(lost=False):
     """A stand-in aiomqtt.Client whose broker sends nothing, or drops the
     connection as soon as it opens."""
+
     class Connection(Client):
         def __init__(self, **kwargs):
             super().__init__()
@@ -319,11 +366,13 @@ def connection(lost=False):
                     raise aiomqtt.MqttError("connection lost")
                 await asyncio.Event().wait()
                 yield
+
             self.messages = messages()
             return self
 
         async def __aexit__(self, *exc):
             return False
+
     return Connection
 
 
@@ -364,7 +413,9 @@ def test_a_quiet_broker_stays_connected(monkeypatch):
     redis = bridge(monkeypatch)
 
     async def go():
-        task = asyncio.create_task(subscriber._subscribe("b1", {"url": "mqtt://broker.example:1883"}))
+        task = asyncio.create_task(
+            subscriber._subscribe("b1", {"url": "mqtt://broker.example:1883"})
+        )
         subscriber._tasks["b1"] = task
         await settle()
         seen = await supervise(redis, 3 * subscriber.CONNECTED_TTL)
@@ -393,5 +444,7 @@ def test_a_lost_connection_is_not_shown_as_connected(monkeypatch):
 
     seen = run(go())
     assert "connected" not in seen
-    assert seen[0] == "reconnecting" and seen[-1] is None  # the API reports a missing state as disconnected
+    assert (
+        seen[0] == "reconnecting" and seen[-1] is None
+    )  # the API reports a missing state as disconnected
     assert subscriber._connected == set()

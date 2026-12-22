@@ -3,8 +3,9 @@
 A series page is saved as a snapshot in `series_versions`, like a tutorial's
 page tree: the reader gets the published snapshot only (ADR-0008, ADR-0009).
 """
+
 from datetime import datetime
-from typing import Annotated, List, Literal, Optional
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -12,13 +13,17 @@ from models.details import Difficulty
 
 MAX_ITEMS = 50
 
-SeriesTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+SeriesTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 Summary = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 WhatYouBuild = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 ObjectIdStr = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{24}$")]
 # Asset IDs are UUIDs (asset-svc); only the characters of one are accepted.
 AssetId = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F-]{1,64}$")]
-SeriesSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=100)]
+SeriesSlug = Annotated[
+    str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=100)
+]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
 SeriesStatus = Literal["draft", "in_review", "approved", "published", "archived"]
 
@@ -30,18 +35,19 @@ class SeriesItemIn(BaseModel):
 class SeriesContentIn(BaseModel):
     """What the series page says. The tutorials' titles are copied in by the
     server when the snapshot is saved, so they aren't sent."""
+
     title: SeriesTitle
     summary: Summary = ""
     what_you_build: WhatYouBuild = ""
-    cover_asset_id: Optional[AssetId] = None
-    difficulty: Optional[Difficulty] = None
-    track_id: Optional[ObjectIdStr] = None
-    items: List[SeriesItemIn] = Field(default_factory=list, max_length=MAX_ITEMS)
+    cover_asset_id: AssetId | None = None
+    difficulty: Difficulty | None = None
+    track_id: ObjectIdStr | None = None
+    items: list[SeriesItemIn] = Field(default_factory=list, max_length=MAX_ITEMS)
 
 
 class SeriesCreate(BaseModel):
     # Fixed once created (Data Schema 5.20): made from the title when left out.
-    slug: Optional[SeriesSlug] = None
+    slug: SeriesSlug | None = None
     content: SeriesContentIn
 
 
@@ -49,7 +55,7 @@ class SeriesSave(BaseModel):
     # The version the editor started from: the save is refused (409) if
     # another save came first (decision C-10).
     base_version_number: int = Field(ge=0)
-    label: Optional[Label] = None
+    label: Label | None = None
     content: SeriesContentIn
 
 
@@ -58,6 +64,7 @@ class PushLiveIn(BaseModel):
 
 
 # ── Responses ────────────────────────────────────────────────────────────────
+
 
 class SeriesItemOut(BaseModel):
     tutorial_id: str
@@ -68,21 +75,22 @@ class SeriesContentOut(BaseModel):
     title: str
     summary: str = ""
     what_you_build: str = ""
-    cover_asset_id: Optional[str] = None
-    difficulty: Optional[str] = None
-    track_id: Optional[str] = None
-    items: List[SeriesItemOut] = []
+    cover_asset_id: str | None = None
+    difficulty: str | None = None
+    track_id: str | None = None
+    items: list[SeriesItemOut] = []
 
 
 class SeriesWorkflowOut(BaseModel):
     status: SeriesStatus
-    review_version_id: Optional[str] = None
-    approved_version_id: Optional[str] = None
-    published_version_id: Optional[str] = None
+    review_version_id: str | None = None
+    approved_version_id: str | None = None
+    published_version_id: str | None = None
 
 
 class SeriesSummaryOut(BaseModel):
     """One series in the author's or editor's list."""
+
     id: str
     slug: str
     author_id: str
@@ -90,20 +98,21 @@ class SeriesSummaryOut(BaseModel):
     title: str
     tutorial_count: int
     latest_version_number: int
-    published_at: Optional[datetime] = None
+    published_at: datetime | None = None
     updated_at: datetime
 
 
 class SeriesTutorialState(BaseModel):
     """A tutorial named in the editor's version, as it is now."""
+
     tutorial_id: str
-    title: str                       # the title in the snapshot
-    current_title: Optional[str] = None
-    slug: Optional[str] = None
-    status: Optional[str] = None     # None: the tutorial was deleted
-    author_id: Optional[str] = None
-    author_name: Optional[str] = None
-    read_time_minutes: Optional[int] = None
+    title: str  # the title in the snapshot
+    current_title: str | None = None
+    slug: str | None = None
+    status: str | None = None  # None: the tutorial was deleted
+    author_id: str | None = None
+    author_name: str | None = None
+    read_time_minutes: int | None = None
 
 
 class SeriesEditorOut(BaseModel):
@@ -113,10 +122,10 @@ class SeriesEditorOut(BaseModel):
     status: SeriesStatus
     workflow: SeriesWorkflowOut
     version_number: int
-    version_id: Optional[str] = None
+    version_id: str | None = None
     content: SeriesContentOut
-    items: List[SeriesTutorialState]
-    published_at: Optional[datetime] = None
+    items: list[SeriesTutorialState]
+    published_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -125,8 +134,8 @@ class SeriesVersionOut(BaseModel):
     id: str
     version_number: int
     created_at: datetime
-    created_by: Optional[str] = None
-    label: Optional[str] = None
+    created_by: str | None = None
+    label: str | None = None
 
 
 class SeriesSavedOut(BaseModel):
@@ -140,8 +149,8 @@ class AddableTutorialOut(BaseModel):
     slug: str
     status: str
     author_id: str
-    author_name: Optional[str] = None
-    series_id: Optional[str] = None
+    author_name: str | None = None
+    series_id: str | None = None
 
 
 class TrackRef(BaseModel):
@@ -152,14 +161,15 @@ class TrackRef(BaseModel):
 
 class PublicPart(BaseModel):
     """One tutorial on the public series page (SER-1, SER-5)."""
+
     number: int
     tutorial_id: str
     title: str
     # Set only for a published tutorial; a part without it is "coming soon".
-    slug: Optional[str] = None
+    slug: str | None = None
     available: bool
-    read_time_minutes: Optional[int] = None
-    difficulty: Optional[str] = None
+    read_time_minutes: int | None = None
+    difficulty: str | None = None
 
 
 class PublicSeries(BaseModel):
@@ -168,27 +178,28 @@ class PublicSeries(BaseModel):
     title: str
     summary: str = ""
     what_you_build: str = ""
-    cover_asset_id: Optional[str] = None
-    difficulty: Optional[str] = None
-    track: Optional[TrackRef] = None
-    total_minutes: Optional[int] = None
-    parts: List[PublicPart]
-    published_at: Optional[datetime] = None
+    cover_asset_id: str | None = None
+    difficulty: str | None = None
+    track: TrackRef | None = None
+    total_minutes: int | None = None
+    parts: list[PublicPart]
+    published_at: datetime | None = None
     # Set only on a preview, which may show a version readers don't see yet.
-    preview_version_number: Optional[int] = None
+    preview_version_number: int | None = None
 
 
 class SeriesCard(BaseModel):
     """A published series in a list: home page, search (SER-4)."""
+
     id: str
     slug: str
     title: str
     summary: str = ""
-    cover_asset_id: Optional[str] = None
-    difficulty: Optional[str] = None
-    category: Optional[str] = None
+    cover_asset_id: str | None = None
+    difficulty: str | None = None
+    category: str | None = None
     tutorial_count: int = 0
-    published_at: Optional[datetime] = None
+    published_at: datetime | None = None
 
 
 class SeriesPageMeta(BaseModel):
@@ -199,5 +210,5 @@ class SeriesPageMeta(BaseModel):
 
 
 class SeriesCardPage(BaseModel):
-    data: List[SeriesCard]
+    data: list[SeriesCard]
     meta: SeriesPageMeta

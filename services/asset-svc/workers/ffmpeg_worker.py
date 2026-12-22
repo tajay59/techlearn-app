@@ -1,7 +1,9 @@
 import re
-import structlog
 import subprocess
 from pathlib import Path
+
+import structlog
+
 from config import settings
 
 logger = structlog.get_logger()
@@ -10,6 +12,7 @@ logger = structlog.get_logger()
 def worker_status() -> dict:
     try:
         from celery_app import celery_app
+
         inspector = celery_app.control.inspect(timeout=1)
         active = inspector.active() or {}
         jobs = []
@@ -26,9 +29,19 @@ def worker_status() -> dict:
 def _probe_duration(input_path: str) -> float | None:
     try:
         result = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-             "-of", "default=noprint_wrappers=1:nokey=1", input_path],
-            capture_output=True, text=True, timeout=10,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                input_path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
         return float(result.stdout.strip())
     except Exception:
@@ -43,12 +56,29 @@ def run_ffmpeg(asset_id: str, input_path: str, progress_cb=None) -> tuple[bool, 
     duration = _probe_duration(input_path)
 
     cmd = [
-        "ffmpeg", "-i", input_path,
-        "-c:v", "libx264", "-crf", "23", "-preset", "medium", "-profile:v", "main",
-        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
-        "-movflags", "+faststart",
-        "-progress", "pipe:2",
-        "-y", output_path,
+        "ffmpeg",
+        "-i",
+        input_path,
+        "-c:v",
+        "libx264",
+        "-crf",
+        "23",
+        "-preset",
+        "medium",
+        "-profile:v",
+        "main",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-ar",
+        "44100",
+        "-movflags",
+        "+faststart",
+        "-progress",
+        "pipe:2",
+        "-y",
+        output_path,
     ]
     try:
         proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
@@ -91,11 +121,16 @@ def extract_thumbnail(input_path: str, asset_id: str) -> str | None:
 
     cmd = [
         "ffmpeg",
-        "-ss", str(seek),
-        "-i", input_path,
-        "-frames:v", "1",
-        "-q:v", "3",
-        "-y", thumb_path,
+        "-ss",
+        str(seek),
+        "-i",
+        input_path,
+        "-frames:v",
+        "1",
+        "-q:v",
+        "3",
+        "-y",
+        thumb_path,
     ]
     try:
         result = subprocess.run(cmd, capture_output=True, timeout=30)

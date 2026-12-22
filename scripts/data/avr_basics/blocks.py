@@ -7,6 +7,7 @@ An image's `asset_id` written as "@file.png" is replaced by the loader with
 the id asset-svc gives that file, and an `href` written as "@@file.png" with
 that file's /media/ address (the full-size view).
 """
+
 from __future__ import annotations
 
 import re
@@ -34,28 +35,62 @@ class Page:
     def _named(self, kind: str, title: str) -> str:
         return f"{self.key}-{kind}-{_slug(title)}"[:64]
 
-    def _block(self, type_: str, props: dict, h: int, children: list[dict] | None = None,
-               id_: str | None = None) -> dict:
-        return {"id": id_ or self._id(), "type": type_, "grid": {"x": 0, "y": 0, "w": 12, "h": h},
-                "display_order": 0, "visible": True, "style": None, "props": props,
-                "children": children or []}
+    def _block(
+        self,
+        type_: str,
+        props: dict,
+        h: int,
+        children: list[dict] | None = None,
+        id_: str | None = None,
+    ) -> dict:
+        return {
+            "id": id_ or self._id(),
+            "type": type_,
+            "grid": {"x": 0, "y": 0, "w": 12, "h": h},
+            "display_order": 0,
+            "visible": True,
+            "style": None,
+            "props": props,
+            "children": children or [],
+        }
 
-    def add(self, type_: str, props: dict, h: int = 3, children: list[dict] | None = None,
-            id_: str | None = None) -> dict:
+    def add(
+        self,
+        type_: str,
+        props: dict,
+        h: int = 3,
+        children: list[dict] | None = None,
+        id_: str | None = None,
+    ) -> dict:
         b = self._block(type_, props, h, children, id_)
         self.blocks.append(b)
         return b
 
     # ── Block kinds ─────────────────────────────────────────────────────────
     def hero(self, title: str, subtitle: str):
-        return self.add("hero", {"title": title, "subtitle": subtitle, "subtitleVisible": True, "ctaVisible": False}, 5)
+        return self.add(
+            "hero",
+            {
+                "title": title,
+                "subtitle": subtitle,
+                "subtitleVisible": True,
+                "ctaVisible": False,
+            },
+            5,
+        )
 
     def section(self, text: str):
         self.sections += 1
-        return self.add("section_heading", {"number": f"{self.sections:02d}", "text": text, "level": "h2"}, 2)
+        return self.add(
+            "section_heading",
+            {"number": f"{self.sections:02d}", "text": text, "level": "h2"},
+            2,
+        )
 
     def heading(self, text: str, level: str = "h3"):
-        return self.add("heading", {"text": text, "level": level, "alignment": "left"}, 1)
+        return self.add(
+            "heading", {"text": text, "level": level, "alignment": "left"}, 1
+        )
 
     def p(self, text: str, h: int | None = None):
         text = _dedent(text)
@@ -63,34 +98,83 @@ class Page:
 
     def callout(self, variant: str, header: str, body: str, h: int = 3):
         # variants with their own colours: note, tip, warning, important
-        return self.add("callout", {"variant": variant, "header": header, "body": _dedent(body)}, h)
+        return self.add(
+            "callout", {"variant": variant, "header": header, "body": _dedent(body)}, h
+        )
 
     def image(self, file: str, alt: str, caption: str, h: int = 8, width: str = "100%"):
         # asset_id is the name the builder writes and the reader reads. The
         # figure links to the full-size file so phone readers can zoom.
-        return self.add("image", {"asset_id": "@" + file, "href": "@@" + file, "alt": alt, "caption": caption,
-                                  "fit": "contain", "width": width, "alignment": "center"}, h)
+        return self.add(
+            "image",
+            {
+                "asset_id": "@" + file,
+                "href": "@@" + file,
+                "alt": alt,
+                "caption": caption,
+                "fit": "contain",
+                "width": width,
+                "alignment": "center",
+            },
+            h,
+        )
 
     def math(self, latex: str, caption: str = ""):
-        return self.add("math_equation", {"latex_source": latex, "display_mode": True, "caption": caption}, 2)
+        return self.add(
+            "math_equation",
+            {"latex_source": latex, "display_mode": True, "caption": caption},
+            2,
+        )
 
-    def code(self, code: str, filename: str = "", language: str = "c", h: int | None = None,
-             line_numbers: bool = True):
+    def code(
+        self,
+        code: str,
+        filename: str = "",
+        language: str = "c",
+        h: int | None = None,
+        line_numbers: bool = True,
+    ):
         # An excerpt would number its lines from 1, so excerpts turn them off.
         code = code.strip("\n")
-        return self.add("code_block", {"language": language, "code": code, "filename": filename,
-                                       "lineNumbers": line_numbers, "showCopy": True},
-                        h or max(3, code.count("\n") // 2 + 2))
+        return self.add(
+            "code_block",
+            {
+                "language": language,
+                "code": code,
+                "filename": filename,
+                "lineNumbers": line_numbers,
+                "showCopy": True,
+            },
+            h or max(3, code.count("\n") // 2 + 2),
+        )
 
     def firmware(self, name: str, h: int | None = None):
-        return self.code((FIRMWARE / name).read_text(encoding="utf-8"), filename=name, h=h)
+        return self.code(
+            (FIRMWARE / name).read_text(encoding="utf-8"), filename=name, h=h
+        )
 
-    def table(self, header: list[str], rows: list[list[str]], caption: str = "", h: int | None = None,
-              compact: bool = False):
+    def table(
+        self,
+        header: list[str],
+        rows: list[list[str]],
+        caption: str = "",
+        h: int | None = None,
+        compact: bool = False,
+    ):
         cols = [{"key": f"c{i}", "label": t} for i, t in enumerate(header)]
         data = [{f"c{i}": v for i, v in enumerate(r)} for r in rows]
-        return self.add("table", {"columns": cols, "rows": data, "caption": caption, "bordered": True,
-                                  "striped": True, "compact": compact}, h or len(rows) + 2)
+        return self.add(
+            "table",
+            {
+                "columns": cols,
+                "rows": data,
+                "caption": caption,
+                "bordered": True,
+                "striped": True,
+                "compact": compact,
+            },
+            h or len(rows) + 2,
+        )
 
     def bits(self, values: str, caption: str):
         """One byte as a table: columns 7 to 0, one row of bits. Eight compact
@@ -102,22 +186,41 @@ class Page:
         """steps: (title, body) or (title, body, callout_type, callout_text)."""
         out = []
         for s in steps:
-            st = {"id": f"{self.key}-step-{_slug(s[0])}"[:64], "title": s[0], "body": _dedent(s[1])}
+            st = {
+                "id": f"{self.key}-step-{_slug(s[0])}"[:64],
+                "title": s[0],
+                "body": _dedent(s[1]),
+            }
             if len(s) > 2:
                 st["callout_type"], st["callout_text"] = s[2], _dedent(s[3])
             out.append(st)
-        assert len({st["id"] for st in out}) == len(out), f"{self.key}: two steps share a title"
-        return self.add("procedure", {"title": title, "steps": out, "numbered": True, "connector": True,
-                                      "allow_check_off": True}, h or len(steps) * 2 + 1,
-                        id_=self._named("procedure", title))
+        assert len({st["id"] for st in out}) == len(out), (
+            f"{self.key}: two steps share a title"
+        )
+        return self.add(
+            "procedure",
+            {
+                "title": title,
+                "steps": out,
+                "numbered": True,
+                "connector": True,
+                "allow_check_off": True,
+            },
+            h or len(steps) * 2 + 1,
+            id_=self._named("procedure", title),
+        )
 
     def accordion(self, items: list[tuple[str, list[dict]]], h: int = 3):
         """items: (title, [child blocks made with .child_*])."""
         props_items, children = [], []
         for title, kids in items:
-            props_items.append({"id": self._id(), "title": title, "blockIds": [k["id"] for k in kids]})
+            props_items.append(
+                {"id": self._id(), "title": title, "blockIds": [k["id"] for k in kids]}
+            )
             children.extend(kids)
-        return self.add("accordion", {"items": props_items, "multiple": True}, h, children)
+        return self.add(
+            "accordion", {"items": props_items, "multiple": True}, h, children
+        )
 
     def quiz(self, title: str, questions: list[dict]):
         """The viewer doesn't shuffle options, so "place": n moves the right
@@ -129,12 +232,34 @@ class Page:
             if "place" in q:
                 opts.insert(q["place"], opts.pop(answer))
                 answer = q["place"]
-            qs.append({"id": f"{self.key}-q{i + 1}", "question_text": q["q"], "type": "single",
-                       "options": [{"id": f"{self.key}-q{i + 1}-{j}", "text": t, "correct": j == answer}
-                                   for j, t in enumerate(opts)],
-                       "explanation": q.get("why", "")})
-        return self.add("quiz", {"title": title, "questions": qs, "pass_score": 70, "show_answers": True,
-                                 "retry": True}, len(questions) * 3 + 2, id_=self._named("quiz", title))
+            qs.append(
+                {
+                    "id": f"{self.key}-q{i + 1}",
+                    "question_text": q["q"],
+                    "type": "single",
+                    "options": [
+                        {
+                            "id": f"{self.key}-q{i + 1}-{j}",
+                            "text": t,
+                            "correct": j == answer,
+                        }
+                        for j, t in enumerate(opts)
+                    ],
+                    "explanation": q.get("why", ""),
+                }
+            )
+        return self.add(
+            "quiz",
+            {
+                "title": title,
+                "questions": qs,
+                "pass_score": 70,
+                "show_answers": True,
+                "retry": True,
+            },
+            len(questions) * 3 + 2,
+            id_=self._named("quiz", title),
+        )
 
     # Children for accordions: built but not added to the page's top level.
     def child_p(self, text: str):
@@ -142,17 +267,43 @@ class Page:
 
     def child_code(self, code: str, filename: str = ""):
         code = code.strip("\n")
-        return self._block("code_block", {"language": "c", "code": code, "filename": filename,
-                                          "lineNumbers": True, "showCopy": True}, max(3, code.count("\n") // 2 + 2))
+        return self._block(
+            "code_block",
+            {
+                "language": "c",
+                "code": code,
+                "filename": filename,
+                "lineNumbers": True,
+                "showCopy": True,
+            },
+            max(3, code.count("\n") // 2 + 2),
+        )
 
     def child_firmware(self, name: str):
-        return self.child_code((FIRMWARE / name).read_text(encoding="utf-8"), filename=name)
+        return self.child_code(
+            (FIRMWARE / name).read_text(encoding="utf-8"), filename=name
+        )
 
-    def child_table(self, header: list[str], rows: list[list[str]], caption: str = "", compact: bool = False):
+    def child_table(
+        self,
+        header: list[str],
+        rows: list[list[str]],
+        caption: str = "",
+        compact: bool = False,
+    ):
         cols = [{"key": f"c{i}", "label": t} for i, t in enumerate(header)]
         data = [{f"c{i}": v for i, v in enumerate(r)} for r in rows]
-        return self._block("table", {"columns": cols, "rows": data, "caption": caption, "bordered": True,
-                                     "compact": compact}, len(rows) + 2)
+        return self._block(
+            "table",
+            {
+                "columns": cols,
+                "rows": data,
+                "caption": caption,
+                "bordered": True,
+                "compact": compact,
+            },
+            len(rows) + 2,
+        )
 
     def child_bits(self, values: str, caption: str):
         return self.child_table(*_bits(values), caption=caption, compact=True)
@@ -168,7 +319,11 @@ class Page:
         # The builder's current schema (frontend utils/blockMigrations.ts); an
         # older number makes it re-run migrations that rebuild accordion items.
         # 760px keeps prose near 75 characters a line and still fits tables and code.
-        return {"schema_version": "1.8", "canvas_max_width": "760px", "layout": self.blocks}
+        return {
+            "schema_version": "1.8",
+            "canvas_max_width": "760px",
+            "layout": self.blocks,
+        }
 
 
 # A number and its unit stay on one line ("5 V", "220 Ω", "250 ms").
@@ -178,6 +333,7 @@ _UNIT = re.compile(r"(?<=\d) (?=(?:kΩ|Ω|mA|ms|µs|MHz|kHz|Hz|mm|KB|V)(?![A-Za-
 def _keep_units(block: dict) -> None:
     """Swap the space before a unit for a no-break space in a block's text,
     and in its children's; code is left exactly as written."""
+
     def walk(v):
         if isinstance(v, str):
             return _UNIT.sub("\u00a0", v)
@@ -186,6 +342,7 @@ def _keep_units(block: dict) -> None:
         if isinstance(v, dict):
             return {k: walk(x) for k, x in v.items()}
         return v
+
     if block["type"] != "code_block":
         block["props"] = walk(block["props"])
     for child in block["children"]:
@@ -210,7 +367,12 @@ def _dedent(text: str) -> str:
     for ln in lines:
         if not ln:
             out.append("")
-        elif out and out[-1] and not re.match(r"^([-*]|\d+\.|\|)\s", ln) and not out[-1].startswith("|"):
+        elif (
+            out
+            and out[-1]
+            and not re.match(r"^([-*]|\d+\.|\|)\s", ln)
+            and not out[-1].startswith("|")
+        ):
             out[-1] += " " + ln
         else:
             out.append(ln)

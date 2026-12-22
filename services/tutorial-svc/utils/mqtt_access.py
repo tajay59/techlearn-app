@@ -14,6 +14,7 @@ connection. It also expires after CACHE_TTL seconds.
 Which blocks read which pairs is in techlearn_common.live_topics, shared with
 mqtt-svc, which subscribes only to the pairs in use.
 """
+
 from __future__ import annotations
 
 import time
@@ -47,7 +48,9 @@ async def record_request(cache, broker_id: str, topic: str) -> None:
         return
     try:
         # zadd answers 1 for a pair it didn't hold: only then is it news to mqtt-svc.
-        if await cache.zadd(live_topics.REQUESTED_KEY, {pair(broker_id, topic): int(time.time())}):
+        if await cache.zadd(
+            live_topics.REQUESTED_KEY, {pair(broker_id, topic): int(time.time())}
+        ):
             await cache.incr(live_topics.REV_KEY)
     except Exception:
         pass
@@ -62,7 +65,9 @@ async def published_pairs(db) -> set[str]:
     if not ids:
         return set()
     found: set[str] = set()
-    async for version in db.versions.find({"_id": {"$in": ids}}, {"page_tree.layout": 1}):
+    async for version in db.versions.find(
+        {"_id": {"$in": ids}}, {"page_tree.layout": 1}
+    ):
         found |= tree_pairs((version.get("page_tree") or {}).get("layout") or [])
     return found
 

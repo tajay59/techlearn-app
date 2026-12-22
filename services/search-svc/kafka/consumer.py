@@ -5,6 +5,7 @@ saved after publication, or never reviewed, is not searchable until it is
 published or pushed live. A tutorial with no published version has no search
 text; search returns published tutorials only anyway.
 """
+
 import asyncio
 
 from bson import ObjectId
@@ -36,12 +37,16 @@ async def _handle(topic: str, payload: dict) -> None:
 
 async def _update_search_text(tutorial_id: str):
     db = get_db()
-    tutorial = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"published_version_id": 1})
+    tutorial = await db.tutorials.find_one(
+        {"_id": ObjectId(tutorial_id)}, {"published_version_id": 1}
+    )
     if not tutorial:
         return
     search_text = ""
     if tutorial.get("published_version_id"):
-        version = await db.versions.find_one({"_id": tutorial["published_version_id"]}, {"page_tree": 1})
+        version = await db.versions.find_one(
+            {"_id": tutorial["published_version_id"]}, {"page_tree": 1}
+        )
         if version:
             search_text = extract_text(version["page_tree"])
     await db.tutorials.update_one(

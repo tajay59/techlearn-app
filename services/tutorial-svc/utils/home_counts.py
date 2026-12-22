@@ -8,10 +8,11 @@ index (`db/indexes.py` in user-svc: tutorials {status, track_id, category}
 and {status, author_id}, progress {last_accessed, user_id, time_spent_seconds}),
 bounded by HEAVY_QUERY_MS, and the results are cached in redis-cache.
 """
+
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 TRACKS_CACHE_KEY = "tracks:list"
 PUBLIC_STATS_CACHE_KEY = "tutorials:public_stats"
@@ -66,7 +67,12 @@ async def published_counts_by_track(db) -> TrackCounts:
     cursor = await db.tutorials.aggregate(
         [
             {"$match": {"status": "published"}},
-            {"$group": {"_id": {"track": "$track_id", "category": "$category"}, "n": {"$sum": 1}}},
+            {
+                "$group": {
+                    "_id": {"track": "$track_id", "category": "$category"},
+                    "n": {"$sum": 1},
+                }
+            },
         ],
         maxTimeMS=HEAVY_QUERY_MS,
     )
@@ -88,7 +94,11 @@ async def _count_distinct(collection, match: dict, field: str) -> int:
     in the database instead of loading them all (as `distinct` did). Documents
     without the field don't count, as with `distinct`."""
     cursor = await collection.aggregate(
-        [{"$match": {**match, field: {"$ne": None}}}, {"$group": {"_id": f"${field}"}}, {"$count": "n"}],
+        [
+            {"$match": {**match, field: {"$ne": None}}},
+            {"$group": {"_id": f"${field}"}},
+            {"$count": "n"},
+        ],
         maxTimeMS=HEAVY_QUERY_MS,
     )
     rows = await cursor.to_list(length=1)
@@ -96,14 +106,18 @@ async def _count_distinct(collection, match: dict, field: str) -> int:
 
 
 async def public_stats(db, now: datetime | None = None) -> dict[str, int]:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     week_ago = now - timedelta(days=7)
     month_ago = now - timedelta(days=30)
 
     published = {"status": "published"}
-    tutorial_count = await db.tutorials.count_documents(published, maxTimeMS=HEAVY_QUERY_MS)
+    tutorial_count = await db.tutorials.count_documents(
+        published, maxTimeMS=HEAVY_QUERY_MS
+    )
     author_count = await _count_distinct(db.tutorials, published, "author_id")
-    active_learners = await _count_distinct(db.progress, {"last_accessed": {"$gte": week_ago}}, "user_id")
+    active_learners = await _count_distinct(
+        db.progress, {"last_accessed": {"$gte": week_ago}}, "user_id"
+    )
 
     cursor = await db.progress.aggregate(
         [

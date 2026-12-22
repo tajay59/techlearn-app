@@ -1,6 +1,7 @@
 """Throwaway settings so the routers can be imported without MongoDB, Redis or
 Kafka; the same values as tests/service_smoke/conftest.py, which also
 overwrites them, so the run doesn't depend on the shell's environment."""
+
 import os
 
 for key, value in {

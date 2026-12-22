@@ -18,11 +18,12 @@ background and keeps retrying. A service's `kafka/producer.py` makes one
 EventProducer with its own topics and exposes start, stop, publish and
 drain_once.
 """
+
 import asyncio
 import json
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiokafka import AIOKafkaProducer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
@@ -36,12 +37,16 @@ def _serialize(value) -> bytes:
 
 
 class EventProducer:
-    SEND_TIMEOUT = 5          # seconds to wait for Kafka's acknowledgement
-    DRAIN_INTERVAL = 15       # seconds between outbox passes
+    SEND_TIMEOUT = 5  # seconds to wait for Kafka's acknowledgement
+    DRAIN_INTERVAL = 15  # seconds between outbox passes
     LEASE = timedelta(seconds=60)
 
-    def __init__(self, bootstrap_servers: str, get_db: Callable,
-                 ensure_topics: dict[str, dict[str, str]] | None = None):
+    def __init__(
+        self,
+        bootstrap_servers: str,
+        get_db: Callable,
+        ensure_topics: dict[str, dict[str, str]] | None = None,
+    ):
         """`get_db` is called when the outbox is needed, so it may be the
         service's own, before the database is connected. `ensure_topics` holds
         the topics this service creates with explicit settings, as
@@ -62,14 +67,21 @@ class EventProducer:
         try:
             existing = set(await admin.list_topics())
             missing = [
-                NewTopic(name=t, num_partitions=1, replication_factor=1, topic_configs=cfg or None)
-                for t, cfg in self.ensure_topics.items() if t not in existing
+                NewTopic(
+                    name=t,
+                    num_partitions=1,
+                    replication_factor=1,
+                    topic_configs=cfg or None,
+                )
+                for t, cfg in self.ensure_topics.items()
+                if t not in existing
             ]
             if missing:
                 await admin.create_topics(missing)
             present = [
                 ConfigResource(ConfigResourceType.TOPIC, t, configs=cfg)
-                for t, cfg in self.ensure_topics.items() if cfg and t in existing
+                for t, cfg in self.ensure_topics.items()
+                if cfg and t in existing
             ]
             if present:
                 await admin.alter_configs(present)
@@ -86,7 +98,9 @@ class EventProducer:
             try:
                 await producer.start()
             except Exception as exc:
-                log.warning("kafka_producer_unavailable error=%r retry_in=%ss", exc, delay)
+                log.warning(
+                    "kafka_producer_unavailable error=%r retry_in=%ss", exc, delay
+                )
                 try:
                     await producer.stop()
                 except Exception:
@@ -118,7 +132,9 @@ class EventProducer:
         if not self._ready:
             return False
         try:
-            await asyncio.wait_for(self._producer.send_and_wait(topic, payload), self.SEND_TIMEOUT)
+            await asyncio.wait_for(
+                self._producer.send_and_wait(topic, payload), self.SEND_TIMEOUT
+            )
             return True
         except Exception as exc:
             log.warning("kafka_send_failed topic=%s error=%r", topic, exc)
@@ -128,7 +144,7 @@ class EventProducer:
         """Send an event; if Kafka can't take it now, queue it in the outbox."""
         if await self._send(topic, payload):
             return
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         entry = {
             "topic": topic,
             "payload": payload,
@@ -156,16 +172,19 @@ class EventProducer:
         db = self.get_db()
         sent = 0
         while True:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             entry = await db.event_outbox.find_one_and_update(
                 {"next_attempt_at": {"$lte": now}},
-                {"$set": {"next_attempt_at": now + self.LEASE}, "$inc": {"attempts": 1}},
+                {
+                    "$set": {"next_attempt_at": now + self.LEASE},
+                    "$inc": {"attempts": 1},
+                },
                 sort=[("created_at", 1)],
             )
             if entry is None:
                 return sent
             if not await self._send(entry["topic"], entry["payload"]):
-                return sent   # still unhealthy; the lease brings it back later
+                return sent  # still unhealthy; the lease brings it back later
             await db.event_outbox.delete_one({"_id": entry["_id"]})
             sent += 1
 

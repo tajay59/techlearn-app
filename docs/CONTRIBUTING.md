@@ -41,7 +41,7 @@ A rule marked **(planned)** names a tool that was decided on 2026-12-16 but isn'
 
 - **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images; nothing deploys until the owner deploys it by hand (section 4).
 - **Who decides.** Claude Code writes and reviews. Only the owner merges and deploys (CD-5). `main` isn't protected by GitHub on the Free plan, so these rules hold because they are followed (CD-2).
-- **Style is checked by tools, not by reviewers.** Today the checks are ruff (three rule groups), `vue-tsc` in strict mode and gitleaks. Decided: `ruff format` and more ruff rules, pyright, and ESLint with Prettier. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
+- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (five rule groups), pyright against its baseline, `vue-tsc` in strict mode, ESLint and gitleaks. Still to come: ruff's `B` and `S` rules, and Prettier. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
 - **Every pull request brings its tests** (Test Strategy TD-6) **and updates the documents it makes stale** (CD-8).
 - **Dependencies are permissively licensed** if they ship in the product; anything paid needs the owner's approval first (CD-4).
 - **Never in git:** `.env`, keys, tokens, passwords, backups, production data (section 10).
@@ -155,7 +155,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Check | What it runs | Status |
 |---|---|---|
 | Python lint | `ruff check` (rules in `ruff.toml`) | In CI |
-| Python format | `ruff format --check` | Planned (CD-1) |
+| Python format | `ruff format --check` | In CI (job *Python lint*, and pre-commit) |
 | Python types | pyright 1.1.414, standard mode, in each service's job and the shared package's: its errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`). 290 errors when it was added; lower the baseline as they are fixed | In CI (CD-6); strict mode for the critical modules is still to come (CC-15) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
@@ -168,7 +168,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Coverage | The critical files of each service (`tests/coverage-critical.toml`) and of the frontend (`frontend/vitest.config.mts`) stay at or above their floor; the target is 90% | In CI (Test Strategy TD-2) |
 | End-to-end, accessibility | Playwright in Chromium with axe | Planned (Test Strategy TD-3, TD-7) |
 | Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
-| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check, LF line endings and no file over 1 MB; ruff format, ESLint and Prettier join as P1-24 adds them. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
+| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check and ruff format, LF line endings and no file over 1 MB; Prettier joins when P1-24 adds it. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
 
@@ -223,10 +223,10 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 | Tool | Settings | Status |
 |---|---|---|
-| ruff check | `ruff.toml` at the root, one version for everyone (`0.17.7`, as in CI). Today: `E9`, `F`, `ASYNC`. Next, one group per pull request, each at zero findings: `I` (import order), `UP` (pyupgrade), `B` (bugbear), then a chosen set of `S` (security) rules (CC-2) | `E9`, `F`, `ASYNC` in CI |
-| ruff format | The defaults: 88 columns, double quotes, which most of the code already uses (380 of 9,861 lines are longer than 88) | Planned (CD-1) |
+| ruff check | `ruff.toml` at the root, one version for everyone (`0.17.7`, as in CI). Today: `E9`, `F`, `ASYNC`, `I` (import order; each service's folder is a source root, so its own modules sort as first-party) and `UP` (pyupgrade). Next, each at zero findings: `B` (bugbear), then a chosen set of `S` (security) rules (CC-2) | `E9`, `F`, `ASYNC`, `I`, `UP` in CI |
+| ruff format | The defaults: 88 columns, double quotes. The one reformatting commit is in `.git-blame-ignore-revs` | In CI |
 | pyright | Standard mode everywhere; strict for the critical modules (Test Strategy section 5); a baseline of today's errors that may only shrink (CC-15) | Planned (CD-6) |
-| Python version | The images' version, `python:3.15-slim`; each service's `requires-python` matches it. `ruff.toml` still says `py311` (CON-3) | |
+| Python version | The images' version, `python:3.15-slim`; each service's `requires-python` matches it, and so does `ruff.toml`'s `target-version` (`py315`) | |
 
 ### 5.2 Style
 
@@ -498,10 +498,10 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 2. **`.editorconfig`** (done): UTF-8, LF, a final newline, trimmed trailing spaces; 4 spaces for Python, TOML, nginx configuration and Dockerfiles, 2 for everything else (CC-14). Add `.env.*` with `!.env.example`, and `docker-compose.override.yml`, to `.gitignore` (CON-9).
 3. **The pull-request template** (done): section 14, as `.github/pull_request_template.md`.
 4. **pre-commit** (CD-7, done): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
-5. **ruff format** (CD-1): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
+5. **ruff format** (CD-1, done): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
 7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
-8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
+8. **More ruff rules**: `I` and `UP` (done, with step 5's reformat: both are automatic fixes), then `B` and the `S` set (CC-2).
 9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md**: its "Checks" section lists the new commands.
@@ -562,7 +562,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 |---|---|---|---|---|---|
 | CON-1 | Low | Mitigated (CD-2) | `main` is protected since 2026-12-22, but an admin can still override it, and the required checks are listed by name | An override, or a renamed check that no longer matches, lets a merge through or blocks every pull request | The rules of section 4, the `main-red` report (CC-10), and the note in CD-2 on services |
 | CON-2 | Medium | Open | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
-| CON-3 | Low | Open | `ruff.toml` sets `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
+| CON-3 | Low | Fixed (P1-24 step 5) | `ruff.toml` set `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
 | CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
 | CON-5 | Low | Open | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
 | CON-6 | Low | Partly fixed | No pull-request template, `.editorconfig` or pre-commit configuration. The template and `.editorconfig` are added; pre-commit is still to come | The checklist depends on memory | P1-24, steps 2 to 4 |

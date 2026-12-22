@@ -1,18 +1,18 @@
-from pydantic import BaseModel
-from typing import Optional, List
 from datetime import datetime
+
+from pydantic import BaseModel
 
 
 class TutorialMetadata(BaseModel):
-    difficulty: Optional[str] = None          # beginner | intermediate | advanced
-    read_time_minutes: Optional[int] = None
-    seo_title: Optional[str] = None
-    seo_description: Optional[str] = None
+    difficulty: str | None = None  # beginner | intermediate | advanced
+    read_time_minutes: int | None = None
+    seo_title: str | None = None
+    seo_description: str | None = None
 
 
 class TutorialTheme(BaseModel):
-    heading_font: Optional[str] = None
-    body_font: Optional[str] = None
+    heading_font: str | None = None
+    body_font: str | None = None
 
 
 class TutorialResponse(BaseModel):
@@ -22,18 +22,18 @@ class TutorialResponse(BaseModel):
     subtitle: str
     description: str
     category: str
-    tags: List[str]
+    tags: list[str]
     author_id: str
-    author_name: Optional[str] = None
+    author_name: str | None = None
     status: str
-    published_at: Optional[datetime] = None
+    published_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     metadata: TutorialMetadata = TutorialMetadata()
-    theme: Optional[TutorialTheme] = None
+    theme: TutorialTheme | None = None
     # ADR-0009: the version readers see, and the ones pinned for review.
-    published_version_id: Optional[str] = None
-    workflow: Optional[dict] = None
+    published_version_id: str | None = None
+    workflow: dict | None = None
 
 
 class TrackCreate(BaseModel):
@@ -45,11 +45,11 @@ class TrackCreate(BaseModel):
 
 
 class TrackUpdate(BaseModel):
-    name: Optional[str] = None
-    slug: Optional[str] = None
-    color: Optional[str] = None
-    description: Optional[str] = None
-    order: Optional[int] = None
+    name: str | None = None
+    slug: str | None = None
+    color: str | None = None
+    description: str | None = None
+    order: int | None = None
 
 
 class TrackResponse(BaseModel):

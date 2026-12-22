@@ -1,14 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException
-from bson import ObjectId
-from datetime import datetime, timezone
 import json
+from datetime import UTC, datetime
+
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException
 from pymongo.errors import ExecutionTimeout
+
 from db.mongodb import get_db
 from db.redis import get_cache
-from models.tutorial import TrackCreate, TrackUpdate, TrackResponse
-from utils.auth import get_current_user
-from utils import home_counts
+from models.tutorial import TrackCreate, TrackResponse, TrackUpdate
 from routers.tutorials import invalidate_published_cache
+from utils import home_counts
+from utils.auth import get_current_user
 
 router = APIRouter()
 
@@ -26,10 +28,17 @@ async def list_tracks(db=Depends(get_db), cache=Depends(get_cache)):
     if cached:
         return json.loads(cached)
     try:
-        tracks = await db.tracks.find({}).sort("order", 1).max_time_ms(home_counts.HEAVY_QUERY_MS).to_list(length=100)
+        tracks = (
+            await db.tracks.find({})
+            .sort("order", 1)
+            .max_time_ms(home_counts.HEAVY_QUERY_MS)
+            .to_list(length=100)
+        )
         counts = await home_counts.published_counts_by_track(db)
     except ExecutionTimeout:
-        raise HTTPException(status_code=503, detail="The site is busy. Try again in a moment.")
+        raise HTTPException(
+            status_code=503, detail="The site is busy. Try again in a moment."
+        )
     result = []
     for t in tracks:
         track = _serialize(t)
@@ -54,8 +63,8 @@ async def create_track(
         raise HTTPException(status_code=409, detail="slug already exists")
     doc = {
         **body.model_dump(),
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
+        "updated_at": datetime.now(UTC),
     }
     result = await db.tracks.insert_one(doc)
     doc["_id"] = result.inserted_id
@@ -76,7 +85,7 @@ async def update_track(
     if role not in ("editor", "admin"):
         raise HTTPException(status_code=403)
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
-    update["updated_at"] = datetime.now(timezone.utc)
+    update["updated_at"] = datetime.now(UTC)
     oid = ObjectId(track_id)
     result = await db.tracks.find_one_and_update(
         {"_id": oid},
@@ -96,7 +105,9 @@ async def update_track(
             {"$set": {"category": result["name"], "track_id": oid}},
         )
         # Published series carry the name too, for search's track filter.
-        await db.series.update_many({"listing.track_id": oid}, {"$set": {"listing.category": result["name"]}})
+        await db.series.update_many(
+            {"listing.track_id": oid}, {"$set": {"listing.category": result["name"]}}
+        )
         await invalidate_published_cache(cache)
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)
     serialized = _serialize(result)
@@ -128,5 +139,8 @@ async def delete_track(
         raise HTTPException(status_code=404)
     # Its tutorials lose the link (decision C-2); their category stays as text.
     await db.tutorials.update_many({"track_id": oid}, {"$set": {"track_id": None}})
-    await db.series.update_many({"listing.track_id": oid}, {"$set": {"listing.track_id": None, "listing.category": None}})
+    await db.series.update_many(
+        {"listing.track_id": oid},
+        {"$set": {"listing.track_id": None, "listing.category": None}},
+    )
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)

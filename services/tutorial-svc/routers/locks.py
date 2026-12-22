@@ -1,16 +1,20 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from db.redis import get_redis
+from fastapi import APIRouter, Depends, HTTPException
+
 from db.mongodb import get_db
+from db.redis import get_redis
 from utils.access import get_editable_tutorial, oid
 from utils.auth import get_current_user
 
 router = APIRouter()
 
 LOCK_PREFIX = "lock:tutorial:"
-LOCK_TTL = 600  # 10 minutes — heartbeat fires every 5 min, giving 2 full cycles before expiry
+LOCK_TTL = (
+    600  # 10 minutes — heartbeat fires every 5 min, giving 2 full cycles before expiry
+)
 
 
 @router.get("/{tutorial_id}/lock")
@@ -37,22 +41,39 @@ async def acquire_lock(
     user_id, role = current_user
     # Only the author, an editor or an admin may take the lock (TAD RISK-3).
     await get_editable_tutorial(db, tutorial_id, user_id, role)
-    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"full_name": 1, "username": 1}) if ObjectId.is_valid(user_id) else None
-    display_name = (user or {}).get("full_name") or (user or {}).get("username") or user_id
-    lock_data = json.dumps({
-        "locked_by_id": user_id,
-        "locked_by_name": display_name,
-        "since": datetime.now(timezone.utc).isoformat(),
-    })
-    acquired = await redis.set(f"{LOCK_PREFIX}{tutorial_id}", lock_data, nx=True, ex=LOCK_TTL)
+    user = (
+        await db.users.find_one(
+            {"_id": ObjectId(user_id)}, {"full_name": 1, "username": 1}
+        )
+        if ObjectId.is_valid(user_id)
+        else None
+    )
+    display_name = (
+        (user or {}).get("full_name") or (user or {}).get("username") or user_id
+    )
+    lock_data = json.dumps(
+        {
+            "locked_by_id": user_id,
+            "locked_by_name": display_name,
+            "since": datetime.now(UTC).isoformat(),
+        }
+    )
+    acquired = await redis.set(
+        f"{LOCK_PREFIX}{tutorial_id}", lock_data, nx=True, ex=LOCK_TTL
+    )
     if not acquired:
         raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
         lock = json.loads(raw)
-        raise HTTPException(status_code=423, detail={
-            "locked_by": lock.get("locked_by_name") or lock.get("locked_by") or "another user",
-            "locked_by_id": lock.get("locked_by_id"),
-            "since": lock.get("since"),
-        })
+        raise HTTPException(
+            status_code=423,
+            detail={
+                "locked_by": lock.get("locked_by_name")
+                or lock.get("locked_by")
+                or "another user",
+                "locked_by_id": lock.get("locked_by_id"),
+                "since": lock.get("since"),
+            },
+        )
     return {"locked": True}
 
 

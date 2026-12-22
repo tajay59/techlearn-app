@@ -4,6 +4,7 @@ One `AsyncMongoClient` per service process, with the same timeouts and pool
 sizes everywhere. A service's `db/mongodb.py` makes one `MongoConnection` from
 its settings and exposes `connect`, `disconnect`, `get_db` and `ping`.
 """
+
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -37,10 +38,14 @@ class MongoConnection:
             await self.client.close()
 
     def get_db(self) -> AsyncDatabase:
-        assert self.client is not None, "MongoDB client not initialised — call connect() first"
+        assert self.client is not None, (
+            "MongoDB client not initialised — call connect() first"
+        )
         return self.client[self._db_name]
 
     async def ping(self) -> None:
         """Raise unless a server answers (for the health endpoint)."""
-        assert self.client is not None, "MongoDB client not initialised — call connect() first"
+        assert self.client is not None, (
+            "MongoDB client not initialised — call connect() first"
+        )
         await self.client.admin.command("ping")

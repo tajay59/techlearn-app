@@ -3,6 +3,7 @@ Catches the failures that otherwise only show up when a container starts:
 missing dependencies, import errors, broken Pydantic models, bad route
 signatures, clashing routes and a missing health endpoint.
 """
+
 import importlib
 import os
 from collections import Counter
@@ -42,7 +43,9 @@ def test_health_route_registered(app: FastAPI):
         if isinstance(r, APIRoute)
         for method in r.methods
     }
-    assert ("/api/v1/health", "GET") in routes, "Docker healthcheck and CI rely on GET /api/v1/health"
+    assert ("/api/v1/health", "GET") in routes, (
+        "Docker healthcheck and CI rely on GET /api/v1/health"
+    )
 
 
 def test_no_duplicate_routes(app: FastAPI):
@@ -75,5 +78,15 @@ def test_api_pages_follow_api_docs_enabled():
         env = {k: v for k, v in os.environ.items() if k.upper() != "API_DOCS_ENABLED"}
         if value is not None:
             env["API_DOCS_ENABLED"] = value
-        out = subprocess.run([sys.executable, "-c", probe], env=env, capture_output=True, text=True, check=True)
-        assert out.stdout.strip().splitlines()[-1] == want, (value, out.stdout, out.stderr[-500:])
+        out = subprocess.run(
+            [sys.executable, "-c", probe],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert out.stdout.strip().splitlines()[-1] == want, (
+            value,
+            out.stdout,
+            out.stderr[-500:],
+        )

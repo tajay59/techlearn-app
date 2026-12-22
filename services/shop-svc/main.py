@@ -1,17 +1,20 @@
-from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+
+from config import settings
 from db import mongodb, redis
+from error_reporting import init_error_reporting
 from kafka import producer
 from routers import products as products_router
 from services.seeder import ensure_indexes, seed_products
-from config import settings
 
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -21,9 +24,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
         if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
         return response
 
 
@@ -51,7 +58,8 @@ async def lifespan(app: FastAPI):
 # in code.
 _API_DOCS = settings.api_docs_enabled
 app = FastAPI(
-    title="TechLearn Shop Service", lifespan=lifespan,
+    title="TechLearn Shop Service",
+    lifespan=lifespan,
     redirect_slashes=False,
     docs_url="/docs" if _API_DOCS else None,
     redoc_url="/redoc" if _API_DOCS else None,
@@ -77,7 +85,12 @@ async def health():
         checks["redis"] = "error"
     all_ok = all(v == "ok" for v in checks.values())
     from fastapi.responses import JSONResponse
+
     return JSONResponse(
         status_code=200 if all_ok else 503,
-        content={"service": "shop-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+        content={
+            "service": "shop-svc",
+            "status": "ok" if all_ok else "degraded",
+            "checks": checks,
+        },
     )

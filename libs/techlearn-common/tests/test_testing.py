@@ -5,6 +5,7 @@ must catch every event without touching Kafka or the outbox. With TL_IMPL=servic
 run from a service's folder, they check that service's `utils/auth.py` and
 `kafka/producer.py`; a service without one skips that test.
 """
+
 import asyncio
 import os
 from pathlib import Path
@@ -13,7 +14,9 @@ import pytest
 
 SERVICE = os.environ.get("TL_IMPL") == "service"
 if SERVICE:
-    pytest.importorskip("pytest_asyncio")  # a service without the API test tools skips these
+    pytest.importorskip(
+        "pytest_asyncio"
+    )  # a service without the API test tools skips these
 from techlearn_common.testing import (  # noqa: E402,F401
     TEST_SIGNING_KEY,
     KafkaRecorder,
@@ -43,7 +46,11 @@ def decoder():
 
         return auth.decode_access_token, key
     pytest.importorskip("jwt")
-    from techlearn_common.auth import AccessTokenVerifier, load_private_key, public_key_text
+    from techlearn_common.auth import (
+        AccessTokenVerifier,
+        load_private_key,
+        public_key_text,
+    )
 
     public = public_key_text(load_private_key(TEST_SIGNING_KEY))
     return AccessTokenVerifier(public).decode, TEST_SIGNING_KEY
@@ -77,11 +84,17 @@ def faked(monkeypatch, request):
         service_keys()
         from kafka import producer
 
-        return producer.events, producer.publish, request.getfixturevalue("kafka_events")
+        return (
+            producer.events,
+            producer.publish,
+            request.getfixturevalue("kafka_events"),
+        )
     pytest.importorskip("aiokafka")
     from techlearn_common.events import EventProducer
 
-    events = EventProducer("127.0.0.1:1", get_db=lambda: pytest.fail("the outbox was used"))
+    events = EventProducer(
+        "127.0.0.1:1", get_db=lambda: pytest.fail("the outbox was used")
+    )
     return events, events.publish, fake_kafka(monkeypatch, events)
 
 
@@ -89,7 +102,7 @@ def test_the_fake_kafka_records_events_and_never_connects(faked):
     events, publish, recorder = faked
 
     async def scenario():
-        await events.start()            # would connect and drain: both are off
+        await events.start()  # would connect and drain: both are off
         await publish("thing.created", {"id": 1, "nested": {"a": 1}})
         sent = await events.drain_once()
         await events.stop()
@@ -120,7 +133,9 @@ def test_with_kafka_down_the_event_goes_to_the_outbox(faked):
     finally:
         events.get_db = saved
     assert recorder.events == []
-    assert [(d["topic"], d["payload"]) for d in queued] == [("thing.created", {"id": 2})]
+    assert [(d["topic"], d["payload"]) for d in queued] == [
+        ("thing.created", {"id": 2})
+    ]
 
 
 def test_the_recorder_starts_empty():

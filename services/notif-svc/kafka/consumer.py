@@ -6,20 +6,26 @@ email_logs records the type, the recipient and the outcome of each send, never
 the event itself: OTP events carry valid codes and invitation events carry
 sign-up links (TAD RISK-11).
 """
+
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
+import handlers
 from db.mongodb import get_db
 from kafka.runner import start_consumer
-import handlers
 
 logger = logging.getLogger(__name__)
 
-TOPICS = ["email.otp", "email.user_created", "email.user_invited", "email.account_notice"]
+TOPICS = [
+    "email.otp",
+    "email.user_created",
+    "email.user_invited",
+    "email.account_notice",
+]
 
 _HANDLER_MAP = {
-    "email.otp":          handlers.handle_otp,
+    "email.otp": handlers.handle_otp,
     "email.user_created": handlers.handle_user_created,
     "email.user_invited": handlers.handle_user_invited,
     "email.account_notice": handlers.handle_account_notice,
@@ -34,14 +40,16 @@ async def _process(topic: str, payload: dict) -> None:
         logger.warning("notif-svc: no handler for topic %s", topic)
         return
     db = get_db()
-    result = await db.email_logs.insert_one({
-        "topic":      topic,
-        "to":         payload.get("email"),
-        "status":     "pending",
-        "sent_at":    None,
-        "error":      None,
-        "created_at": datetime.now(timezone.utc),
-    })
+    result = await db.email_logs.insert_one(
+        {
+            "topic": topic,
+            "to": payload.get("email"),
+            "status": "pending",
+            "sent_at": None,
+            "error": None,
+            "created_at": datetime.now(UTC),
+        }
+    )
     try:
         extra = await handler(payload)
     except Exception as exc:
@@ -49,10 +57,10 @@ async def _process(topic: str, payload: dict) -> None:
             {"_id": result.inserted_id},
             {"$set": {"status": "error", "error": str(exc)}},
         )
-        raise   # the runner retries, then keeps it in event_dead_letters
+        raise  # the runner retries, then keeps it in event_dead_letters
     await db.email_logs.update_one(
         {"_id": result.inserted_id},
-        {"$set": {"status": "sent", "sent_at": datetime.now(timezone.utc), **extra}},
+        {"$set": {"status": "sent", "sent_at": datetime.now(UTC), **extra}},
     )
     logger.info("notif-svc: sent %s", topic)
 

@@ -16,6 +16,7 @@ from the topic ``email.account_notice``. The payload is ``{email, kind}``:
 
 The payload never holds a code or a secret.
 """
+
 from kafka.producer import publish
 
 ACCOUNT_NOTICE_TOPIC = "email.account_notice"
@@ -36,7 +37,9 @@ async def notify(email: str, kind: str) -> None:
 
 async def notify_existing_account(email: str, redis) -> bool:
     """Ask notif-svc to e-mail the owner; False when a note went out recently."""
-    if not await redis.set(f"{_NOTICE_PREFIX}{email}", "1", ex=NOTICE_INTERVAL, nx=True):
+    if not await redis.set(
+        f"{_NOTICE_PREFIX}{email}", "1", ex=NOTICE_INTERVAL, nx=True
+    ):
         return False
     await notify(email, "account_exists")
     return True

@@ -1,5 +1,6 @@
 """POST /api/v1/auth/login with each kind of stored hash, against an
 in-memory users collection and Redis."""
+
 import asyncio
 from types import SimpleNamespace
 
@@ -31,6 +32,7 @@ class Users:
 
         class Result:
             modified_count = int(doc is not None)
+
         return Result()
 
 
@@ -70,6 +72,7 @@ class Redis:
             async def execute(self):
                 for key in self.calls:
                     await redis.incr(key)
+
         return Pipe()
 
 
@@ -81,22 +84,38 @@ def stack():
 
 
 def user(stored):
-    return {"_id": "u1", "email": "reader@example.com", "role": "student", "is_active": True, "hashed_password": stored}
+    return {
+        "_id": "u1",
+        "email": "reader@example.com",
+        "role": "student",
+        "is_active": True,
+        "hashed_password": stored,
+    }
 
 
 def login(client, password=PASSWORD, email="reader@example.com"):
     """The route as FastAPI calls it, then its background tasks, as after the
     response. Returns the status code."""
+
     async def run():
-        request = SimpleNamespace(headers={}, client=SimpleNamespace(host="203.0.113.7"))
+        request = SimpleNamespace(
+            headers={}, client=SimpleNamespace(host="203.0.113.7")
+        )
         tasks = BackgroundTasks()
         try:
-            await login_route(request, Response(), tasks, SimpleNamespace(username=email, password=password),
-                              db=client.db, redis=client.redis)
+            await login_route(
+                request,
+                Response(),
+                tasks,
+                SimpleNamespace(username=email, password=password),
+                db=client.db,
+                redis=client.redis,
+            )
         except HTTPException as exc:
             return exc.status_code
         await tasks()
         return 200
+
     return asyncio.run(run())
 
 
@@ -105,7 +124,9 @@ def test_bcrypt_user_signs_in_and_is_upgraded_to_argon2id(stack):
     old = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
     users.docs.append(user(old))
     assert login(client) == 200
-    assert users.docs[0]["hashed_password"].startswith("$argon2id$v=19$m=65536,t=3,p=4$")
+    assert users.docs[0]["hashed_password"].startswith(
+        "$argon2id$v=19$m=65536,t=3,p=4$"
+    )
     # and the new hash works for the next sign-in
     assert login(client) == 200
 
@@ -121,7 +142,11 @@ def test_argon2id_user_signs_in_and_keeps_the_hash(stack):
 @pytest.mark.parametrize("stored", ["bcrypt", "argon2id"])
 def test_wrong_password_is_refused_and_the_hash_kept(stack, stored):
     users, client = stack
-    h = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode() if stored == "bcrypt" else hash_password_sync(PASSWORD)
+    h = (
+        bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
+        if stored == "bcrypt"
+        else hash_password_sync(PASSWORD)
+    )
     users.docs.append(user(h))
     assert login(client, password="wrong password") == 401
     assert users.docs[0]["hashed_password"] == h

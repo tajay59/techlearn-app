@@ -51,6 +51,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: ruff check
         run: pipx run "ruff==${RUFF_VERSION}" check --output-format=github .
+      - name: ruff format --check
+        # Fails on any file `ruff format` would change; run it and commit.
+        run: pipx run "ruff==${RUFF_VERSION}" format --check --diff .
 
   pre-commit:
     name: pre-commit

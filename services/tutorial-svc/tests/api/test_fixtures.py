@@ -1,5 +1,6 @@
 """What the API tests rely on (Test Strategy 4.1): the app starts on an empty
 database of the test's own, with its indexes and seeds, and an empty Redis."""
+
 import pytest
 from pymongo.errors import DuplicateKeyError
 
@@ -31,5 +32,7 @@ async def test_startup_created_the_indexes(api, db):
 
 async def test_a_refresh_token_is_refused(api, tokens):
     author = tokens.user("author", type="refresh")
-    r = await api.post("/api/v1/tutorials", json={"title": "No"}, headers=author.headers)
+    r = await api.post(
+        "/api/v1/tutorials", json={"title": "No"}, headers=author.headers
+    )
     assert r.status_code == 401

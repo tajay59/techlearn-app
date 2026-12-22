@@ -1,5 +1,6 @@
 """Search's limits (roadmap P1-25, load test report PSR-3): a capped total, a
 time limit, and a short cache of result pages."""
+
 import asyncio
 
 import pytest
@@ -74,6 +75,7 @@ class FakeSeriesFind:
 
 class FakeSeries:
     """Published series, as tutorial-svc keeps them (Data Schema 5.20)."""
+
     def __init__(self, rows=(), error=None):
         self.rows, self.error, self.queries = list(rows), error, []
 
@@ -89,7 +91,17 @@ class FakeDb:
 
 
 def run_search(db, q="sensor", page=1, per_page=20):
-    return asyncio.run(search(q=q, category=None, tags=None, difficulty=None, page=page, per_page=per_page, db=db))
+    return asyncio.run(
+        search(
+            q=q,
+            category=None,
+            tags=None,
+            difficulty=None,
+            page=page,
+            per_page=per_page,
+            db=db,
+        )
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -102,7 +114,10 @@ def empty_cache():
 def test_total_stops_counting_at_the_cap_with_a_time_limit():
     tutorials = FakeTutorials(matches=50_000)
     r = run_search(FakeDb(tutorials))
-    assert tutorials.count_kwargs == {"limit": SEARCH_TOTAL_CAP, "maxTimeMS": SEARCH_MAX_TIME_MS}
+    assert tutorials.count_kwargs == {
+        "limit": SEARCH_TOTAL_CAP,
+        "maxTimeMS": SEARCH_MAX_TIME_MS,
+    }
     assert tutorials.find_max_ms == SEARCH_MAX_TIME_MS
     assert r["meta"]["total"] == SEARCH_TOTAL_CAP and r["meta"]["total_capped"] is True
 
@@ -113,33 +128,71 @@ def test_a_small_total_is_exact():
     assert r["data"] == [{"title": "A", "id": "x1"}]
 
 
-AVR = {"_id": "s1", "slug": "avr-basics", "published_at": None,
-       "listing": {"title": "AVR Basics", "summary": "Learn", "category": "Microcontrollers",
-                   "difficulty": "beginner", "tutorial_count": 7, "tutorial_ids": ["t1"]}}
+AVR = {
+    "_id": "s1",
+    "slug": "avr-basics",
+    "published_at": None,
+    "listing": {
+        "title": "AVR Basics",
+        "summary": "Learn",
+        "category": "Microcontrollers",
+        "difficulty": "beginner",
+        "tutorial_count": 7,
+        "tutorial_ids": ["t1"],
+    },
+}
 
 
 def test_tc_ser_13_series_come_with_the_first_page_of_results():
     """TC-SER-13: matching published series, by text, track and difficulty (PRD SER-4)."""
     series = FakeSeries([AVR])
-    r = asyncio.run(search(q="avr", category="Microcontrollers", tags=None, difficulty="beginner",
-                           page=1, per_page=20, db=FakeDb(FakeTutorials(matches=0), series)))
-    assert [s["slug"] for s in r["series"]] == ["avr-basics"] and r["series"][0]["tutorial_count"] == 7
+    r = asyncio.run(
+        search(
+            q="avr",
+            category="Microcontrollers",
+            tags=None,
+            difficulty="beginner",
+            page=1,
+            per_page=20,
+            db=FakeDb(FakeTutorials(matches=0), series),
+        )
+    )
+    assert [s["slug"] for s in r["series"]] == ["avr-basics"] and r["series"][0][
+        "tutorial_count"
+    ] == 7
     assert "tutorial_ids" not in r["series"][0]
-    assert series.queries == [{"status": "published", "$text": {"$search": "avr"},
-                               "listing.category": "Microcontrollers", "listing.difficulty": "beginner"}]
+    assert series.queries == [
+        {
+            "status": "published",
+            "$text": {"$search": "avr"},
+            "listing.category": "Microcontrollers",
+            "listing.difficulty": "beginner",
+        }
+    ]
 
 
 def test_no_series_on_later_pages_or_with_a_tag_filter():
     series = FakeSeries([AVR])
     r = run_search(FakeDb(FakeTutorials(matches=50), series), page=2)
     assert r["series"] == []
-    r = asyncio.run(search(q="avr", category=None, tags="i2c", difficulty=None, page=1, per_page=20,
-                           db=FakeDb(FakeTutorials(), series)))
+    r = asyncio.run(
+        search(
+            q="avr",
+            category=None,
+            tags="i2c",
+            difficulty=None,
+            page=1,
+            per_page=20,
+            db=FakeDb(FakeTutorials(), series),
+        )
+    )
     assert r["series"] == [] and series.queries == []
 
 
 def test_search_works_before_the_series_text_index_exists():
-    series = FakeSeries(error=OperationFailure("text index required for $text query", code=27))
+    series = FakeSeries(
+        error=OperationFailure("text index required for $text query", code=27)
+    )
     r = run_search(FakeDb(FakeTutorials(matches=3), series))
     assert r["series"] == [] and r["meta"]["total"] == 3
 
@@ -183,6 +236,7 @@ def test_cache_keys_differ_by_filter_and_page():
 
 # --- the cache itself ---------------------------------------------------------
 
+
 class Clock:
     def __init__(self):
         self.now = 0.0
@@ -212,6 +266,7 @@ def test_least_recently_used_goes_first():
 
 class SlowTutorials(FakeTutorials):
     """count_documents waits on an event, so searches overlap."""
+
     def __init__(self, release):
         super().__init__()
         self.release = release
@@ -228,18 +283,35 @@ class SlowTutorials(FakeTutorials):
 
 def test_only_one_uncached_search_queries_mongodb_at_a_time(monkeypatch):
     async def scenario():
-        monkeypatch.setattr(search_module, "search_slots", asyncio.Semaphore(search_module.SEARCH_CONCURRENCY))
+        monkeypatch.setattr(
+            search_module,
+            "search_slots",
+            asyncio.Semaphore(search_module.SEARCH_CONCURRENCY),
+        )
         release = asyncio.Event()
         tutorials = SlowTutorials(release)
         db = FakeDb(tutorials)
-        tasks = [asyncio.create_task(search(q=f"word{i}", category=None, tags=None, difficulty=None,
-                                            page=1, per_page=20, db=db)) for i in range(3)]
+        tasks = [
+            asyncio.create_task(
+                search(
+                    q=f"word{i}",
+                    category=None,
+                    tags=None,
+                    difficulty=None,
+                    page=1,
+                    per_page=20,
+                    db=db,
+                )
+            )
+            for i in range(3)
+        ]
         await asyncio.sleep(0.05)
         assert tutorials.most_at_once == 1
         release.set()
         results = await asyncio.gather(*tasks)
         assert all(r["meta"]["total"] == 3 for r in results)
         assert tutorials.most_at_once == 1
+
     asyncio.run(scenario())
 
 
@@ -250,11 +322,19 @@ def test_a_search_that_cannot_start_in_time_gets_503_and_frees_nothing(monkeypat
         monkeypatch.setattr(search_module, "SEARCH_QUEUE_SECONDS", 0.05)
         await slots.acquire()  # another search holds the only slot
         with pytest.raises(HTTPException) as e:
-            await search(q="sensor", category=None, tags=None, difficulty=None, page=1, per_page=20,
-                         db=FakeDb(FakeTutorials()))
+            await search(
+                q="sensor",
+                category=None,
+                tags=None,
+                difficulty=None,
+                page=1,
+                per_page=20,
+                db=FakeDb(FakeTutorials()),
+            )
         assert e.value.status_code == 503
         assert slots.locked()  # the waiting search didn't release the other's slot
         slots.release()
+
     asyncio.run(scenario())
 
 
@@ -263,9 +343,17 @@ def test_the_slot_is_freed_when_mongodb_times_out(monkeypatch):
         slots = asyncio.Semaphore(1)
         monkeypatch.setattr(search_module, "search_slots", slots)
         with pytest.raises(HTTPException):
-            await search(q="sensor", category=None, tags=None, difficulty=None, page=1, per_page=20,
-                         db=FakeDb(FakeTutorials(fail_count=True)))
+            await search(
+                q="sensor",
+                category=None,
+                tags=None,
+                difficulty=None,
+                page=1,
+                per_page=20,
+                db=FakeDb(FakeTutorials(fail_count=True)),
+            )
         assert not slots.locked()
+
     asyncio.run(scenario())
 
 
@@ -280,15 +368,29 @@ def test_searches_queued_behind_the_same_search_use_its_answer(monkeypatch):
         async def counted(query, **kwargs):
             calls.append(query)
             return await original(query, **kwargs)
+
         tutorials.count_documents = counted
         db = FakeDb(tutorials)
-        tasks = [asyncio.create_task(search(q="sensor", category=None, tags=None, difficulty=None,
-                                            page=1, per_page=20, db=db)) for _ in range(3)]
+        tasks = [
+            asyncio.create_task(
+                search(
+                    q="sensor",
+                    category=None,
+                    tags=None,
+                    difficulty=None,
+                    page=1,
+                    per_page=20,
+                    db=db,
+                )
+            )
+            for _ in range(3)
+        ]
         await asyncio.sleep(0.05)
         release.set()
         results = await asyncio.gather(*tasks)
         assert len(calls) == 1  # one query to MongoDB for three identical searches
         assert results[0] == results[1] == results[2]
+
     asyncio.run(scenario())
 
 
@@ -303,7 +405,9 @@ def test_an_empty_answer_is_not_kept():
     tutorials = Counting(matches=0)
     run_search(FakeDb(tutorials), q="modbus")
     run_search(FakeDb(tutorials), q="modbus")
-    assert Counting.counts == 2  # asked again: a tutorial published meanwhile is found at once
+    assert (
+        Counting.counts == 2
+    )  # asked again: a tutorial published meanwhile is found at once
     assert len(search_module.results_cache) == 0
 
 
@@ -314,5 +418,6 @@ def test_results_carry_the_difficulty():
         def find(self, query, projection):
             captured.update(projection)
             return super().find(query, projection)
+
     run_search(FakeDb(Capture()))
     assert captured.get("metadata.difficulty") == 1

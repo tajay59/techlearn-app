@@ -14,7 +14,8 @@ Saving stays allowed in every status and never moves these pointers.
 Each transition updates the tutorial only if it is still in the status it was
 read in, so two transitions at the same moment can't both succeed (409).
 """
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -30,25 +31,29 @@ from utils.auth import get_current_user
 router = APIRouter()
 
 VALID_TRANSITIONS = {
-    "submit":          ("draft",       "in_review"),
-    "request-changes": ("in_review",   "draft"),
-    "approve":         ("in_review",   "approved"),
-    "publish":         ("approved",    "published"),
-    "unpublish":       ("published",   "draft"),
-    "archive":         (None,          "archived"),
+    "submit": ("draft", "in_review"),
+    "request-changes": ("in_review", "draft"),
+    "approve": ("in_review", "approved"),
+    "publish": ("approved", "published"),
+    "unpublish": ("published", "draft"),
+    "archive": (None, "archived"),
 }
 
 ROLE_PERMISSIONS = {
-    "submit":          ["author"],
+    "submit": ["author"],
     "request-changes": ["editor", "admin"],
-    "approve":         ["editor", "admin"],
-    "publish":         ["admin"],
-    "unpublish":       ["admin"],
-    "archive":         ["admin"],
+    "approve": ["editor", "admin"],
+    "publish": ["admin"],
+    "unpublish": ["admin"],
+    "archive": ["admin"],
 }
 
-_PINNED = ["workflow.review_version_id", "workflow.review_version_number",
-           "workflow.approved_version_id", "workflow.approved_version_number"]
+_PINNED = [
+    "workflow.review_version_id",
+    "workflow.review_version_number",
+    "workflow.approved_version_id",
+    "workflow.approved_version_number",
+]
 
 
 class PushLiveIn(BaseModel):
@@ -56,7 +61,7 @@ class PushLiveIn(BaseModel):
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 async def _load(db, tutorial_id: str) -> dict:
@@ -70,17 +75,29 @@ def _check(action: str, tutorial: dict, user_id: str, role: str) -> None:
     if role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
     if action == "submit" and str(tutorial.get("author_id")) != user_id:
-        raise HTTPException(status_code=403, detail="Only the tutorial's author can submit it")
+        raise HTTPException(
+            status_code=403, detail="Only the tutorial's author can submit it"
+        )
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and tutorial["status"] != from_status:
-        raise HTTPException(status_code=422, detail=f"Tutorial must be '{from_status}' to perform '{action}'")
+        raise HTTPException(
+            status_code=422,
+            detail=f"Tutorial must be '{from_status}' to perform '{action}'",
+        )
 
 
-async def _apply(db, tutorial: dict, action: str, set_fields: dict | None = None,
-                 unset_fields: list[str] | None = None) -> dict:
+async def _apply(
+    db,
+    tutorial: dict,
+    action: str,
+    set_fields: dict | None = None,
+    unset_fields: list[str] | None = None,
+) -> dict:
     """Move the tutorial to the action's status, only if nobody moved it first."""
     _, to_status = VALID_TRANSITIONS[action]
-    update: dict = {"$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}}
+    update: dict = {
+        "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
+    }
     if unset_fields:
         update["$unset"] = {f: "" for f in unset_fields}
     result = await db.tutorials.find_one_and_update(
@@ -89,7 +106,10 @@ async def _apply(db, tutorial: dict, action: str, set_fields: dict | None = None
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(status_code=409, detail="The tutorial changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409,
+            detail="The tutorial changed meanwhile; reload and try again",
+        )
     return result
 
 
@@ -97,9 +117,15 @@ def _workflow_out(tutorial: dict) -> dict:
     wf = tutorial.get("workflow") or {}
     return {
         "status": tutorial["status"],
-        "review_version_id": str(wf["review_version_id"]) if wf.get("review_version_id") else None,
-        "approved_version_id": str(wf["approved_version_id"]) if wf.get("approved_version_id") else None,
-        "published_version_id": str(tutorial["published_version_id"]) if tutorial.get("published_version_id") else None,
+        "review_version_id": str(wf["review_version_id"])
+        if wf.get("review_version_id")
+        else None,
+        "approved_version_id": str(wf["approved_version_id"])
+        if wf.get("approved_version_id")
+        else None,
+        "published_version_id": str(tutorial["published_version_id"])
+        if tutorial.get("published_version_id")
+        else None,
     }
 
 
@@ -118,16 +144,29 @@ async def submit(
         sort=[("version_number", -1)],
     )
     if not latest:
-        raise HTTPException(status_code=422, detail="Save the tutorial before submitting it for review")
-    result = await _apply(db, tutorial, "submit", {
-        "workflow.submitted_at": _now(),
-        "workflow.submitted_by": user_id,
-        "workflow.review_version_id": latest["_id"],
-        "workflow.review_version_number": latest["version_number"],
-    }, ["workflow.approved_version_id", "workflow.approved_version_number"])
-    await kafka_publish("tutorial.submitted", {
-        "tutorial_id": tutorial_id, "author_id": user_id, "version_id": str(latest["_id"]),
-    })
+        raise HTTPException(
+            status_code=422, detail="Save the tutorial before submitting it for review"
+        )
+    result = await _apply(
+        db,
+        tutorial,
+        "submit",
+        {
+            "workflow.submitted_at": _now(),
+            "workflow.submitted_by": user_id,
+            "workflow.review_version_id": latest["_id"],
+            "workflow.review_version_number": latest["version_number"],
+        },
+        ["workflow.approved_version_id", "workflow.approved_version_number"],
+    )
+    await kafka_publish(
+        "tutorial.submitted",
+        {
+            "tutorial_id": tutorial_id,
+            "author_id": user_id,
+            "version_id": str(latest["_id"]),
+        },
+    )
     return _workflow_out(result)
 
 
@@ -140,10 +179,16 @@ async def request_changes(
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("request-changes", tutorial, user_id, role)
-    result = await _apply(db, tutorial, "request-changes", {
-        "workflow.changes_requested_at": _now(),
-        "workflow.changes_requested_by": user_id,
-    }, _PINNED)
+    result = await _apply(
+        db,
+        tutorial,
+        "request-changes",
+        {
+            "workflow.changes_requested_at": _now(),
+            "workflow.changes_requested_by": user_id,
+        },
+        _PINNED,
+    )
     return _workflow_out(result)
 
 
@@ -158,16 +203,29 @@ async def approve(
     _check("approve", tutorial, user_id, role)
     wf = tutorial.get("workflow") or {}
     if not wf.get("review_version_id"):
-        raise HTTPException(status_code=409, detail="No version is pinned for review; request changes and submit again")
-    result = await _apply(db, tutorial, "approve", {
-        "workflow.approved_by": user_id,
-        "workflow.approved_at": _now(),
-        "workflow.approved_version_id": wf["review_version_id"],
-        "workflow.approved_version_number": wf.get("review_version_number"),
-    })
-    await kafka_publish("tutorial.approved", {
-        "tutorial_id": tutorial_id, "approved_by": user_id, "version_id": str(wf["review_version_id"]),
-    })
+        raise HTTPException(
+            status_code=409,
+            detail="No version is pinned for review; request changes and submit again",
+        )
+    result = await _apply(
+        db,
+        tutorial,
+        "approve",
+        {
+            "workflow.approved_by": user_id,
+            "workflow.approved_at": _now(),
+            "workflow.approved_version_id": wf["review_version_id"],
+            "workflow.approved_version_number": wf.get("review_version_number"),
+        },
+    )
+    await kafka_publish(
+        "tutorial.approved",
+        {
+            "tutorial_id": tutorial_id,
+            "approved_by": user_id,
+            "version_id": str(wf["review_version_id"]),
+        },
+    )
     return _workflow_out(result)
 
 
@@ -182,15 +240,27 @@ async def publish_tutorial(
     tutorial = await _load(db, tutorial_id)
     _check("publish", tutorial, user_id, role)
     approved_id = (tutorial.get("workflow") or {}).get("approved_version_id")
-    if not approved_id or not await db.versions.find_one({"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}):
-        raise HTTPException(status_code=409, detail="No approved version to publish; request changes and submit again")
-    result = await _apply(db, tutorial, "publish", {
-        "published_version_id": approved_id,
-        "published_at": _now(),
-        "workflow.published_by": user_id,
-    })
+    if not approved_id or not await db.versions.find_one(
+        {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="No approved version to publish; request changes and submit again",
+        )
+    result = await _apply(
+        db,
+        tutorial,
+        "publish",
+        {
+            "published_version_id": approved_id,
+            "published_at": _now(),
+            "workflow.published_by": user_id,
+        },
+    )
     await invalidate_published_cache(cache)
-    await kafka_publish("tutorial.published", {"tutorial_id": tutorial_id, "slug": tutorial["slug"]})
+    await kafka_publish(
+        "tutorial.published", {"tutorial_id": tutorial_id, "slug": tutorial["slug"]}
+    )
     return _workflow_out(result)
 
 
@@ -225,26 +295,38 @@ async def push_live(
         raise HTTPException(status_code=403)
     tutorial = await _load(db, tutorial_id)
     if tutorial.get("status") != "published":
-        raise HTTPException(status_code=422, detail="Tutorial must be 'published' to push live")
+        raise HTTPException(
+            status_code=422, detail="Tutorial must be 'published' to push live"
+        )
     version = await db.versions.find_one(
-        {"_id": oid(body.version_id), "tutorial_id": tutorial["_id"]}, {"_id": 1},
+        {"_id": oid(body.version_id), "tutorial_id": tutorial["_id"]},
+        {"_id": 1},
     )
     if not version:
-        raise HTTPException(status_code=422, detail="That version doesn't belong to this tutorial")
+        raise HTTPException(
+            status_code=422, detail="That version doesn't belong to this tutorial"
+        )
     result = await db.tutorials.find_one_and_update(
         {"_id": tutorial["_id"], "status": "published"},
-        {"$set": {
-            "published_version_id": version["_id"],
-            "updated_at": _now(),
-            "workflow.pushed_live_by": user_id,
-            "workflow.pushed_live_at": _now(),
-        }},
+        {
+            "$set": {
+                "published_version_id": version["_id"],
+                "updated_at": _now(),
+                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_at": _now(),
+            }
+        },
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(status_code=409, detail="The tutorial changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409,
+            detail="The tutorial changed meanwhile; reload and try again",
+        )
     await invalidate_published_cache(cache)
-    await kafka_publish("tutorial.published", {"tutorial_id": tutorial_id, "slug": tutorial["slug"]})
+    await kafka_publish(
+        "tutorial.published", {"tutorial_id": tutorial_id, "slug": tutorial["slug"]}
+    )
     return _workflow_out(result)
 
 
@@ -258,7 +340,12 @@ async def archive(
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("archive", tutorial, user_id, role)
-    result = await _apply(db, tutorial, "archive", {"workflow.archived_by": user_id, "workflow.archived_at": _now()})
+    result = await _apply(
+        db,
+        tutorial,
+        "archive",
+        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+    )
     if tutorial["status"] == "published":
         await invalidate_published_cache(cache)
     return _workflow_out(result)

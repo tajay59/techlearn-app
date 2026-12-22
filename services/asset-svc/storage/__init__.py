@@ -1,4 +1,5 @@
 from config import settings
+
 from .base import StorageBackend
 from .local import LocalStorageBackend
 
@@ -6,6 +7,7 @@ from .local import LocalStorageBackend
 def _build() -> StorageBackend:
     if settings.storage_backend == "s3":
         from .s3 import S3StorageBackend
+
         return S3StorageBackend(
             bucket=settings.s3_bucket,
             region=settings.s3_region,

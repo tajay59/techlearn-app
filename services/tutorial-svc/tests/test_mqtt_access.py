@@ -1,6 +1,7 @@
 """Live MQTT values for readers (Security model SD-2): readers who aren't signed
 in, and students, get only the broker and topic pairs published tutorials use;
 authors, editors and admins, with a ticket, any topic."""
+
 import asyncio
 import json
 
@@ -20,19 +21,37 @@ def run(coro):
 
 # --- which pairs a page tree reads -------------------------------------------
 
+
 def test_every_live_block_shape_is_read():
     layout = [
         {"type": "mqtt_value", "props": {"brokerId": "b1", "topic": "lab/temp"}},
         {"type": "mqtt_gauge", "props": {"broker_id": "b1", "topic": "lab/humidity"}},
-        {"type": "mqtt_chart", "props": {"brokerId": "b2", "topic": "plant/flow",
-                                         "topics": [{"topic": "plant/pressure", "color": "#ff0000"}]}},
-        {"type": "tabs", "props": {}, "children": [
-            {"type": "sensor_feed", "props": {"broker_id": "b3", "topics": ["a/1", "a/2"]}},
-        ]},
+        {
+            "type": "mqtt_chart",
+            "props": {
+                "brokerId": "b2",
+                "topic": "plant/flow",
+                "topics": [{"topic": "plant/pressure", "color": "#ff0000"}],
+            },
+        },
+        {
+            "type": "tabs",
+            "props": {},
+            "children": [
+                {
+                    "type": "sensor_feed",
+                    "props": {"broker_id": "b3", "topics": ["a/1", "a/2"]},
+                },
+            ],
+        },
     ]
     assert tree_pairs(layout) == {
-        pair("b1", "lab/temp"), pair("b1", "lab/humidity"), pair("b2", "plant/flow"),
-        pair("b2", "plant/pressure"), pair("b3", "a/1"), pair("b3", "a/2"),
+        pair("b1", "lab/temp"),
+        pair("b1", "lab/humidity"),
+        pair("b2", "plant/flow"),
+        pair("b2", "plant/pressure"),
+        pair("b3", "a/1"),
+        pair("b3", "a/2"),
     }
 
 
@@ -40,7 +59,10 @@ def test_incomplete_and_other_blocks_read_nothing():
     layout = [
         {"type": "mqtt_value", "props": {"topic": "no/broker"}},
         {"type": "mqtt_gauge", "props": {"brokerId": "b1"}},
-        {"type": "mqtt_chart", "props": {"brokerId": "b1", "topics": [{"color": "#000000"}, 5, None]}},
+        {
+            "type": "mqtt_chart",
+            "props": {"brokerId": "b1", "topics": [{"color": "#000000"}, 5, None]},
+        },
         {"type": "paragraph", "props": {"brokerId": "b1", "topic": "not/live"}},
         "not a block",
     ]
@@ -64,6 +86,7 @@ class Cursor:
         async def gen():
             for d in self.docs:
                 yield d
+
         return gen()
 
 
@@ -71,7 +94,10 @@ class Db:
     def __init__(self):
         self.reads = 0
         live = {"type": "mqtt_value", "props": {"brokerId": "b1", "topic": "lab/temp"}}
-        draft = {"type": "mqtt_value", "props": {"brokerId": "b1", "topic": "lab/secret"}}
+        draft = {
+            "type": "mqtt_value",
+            "props": {"brokerId": "b1", "topic": "lab/secret"},
+        }
         self.versions_by_id = {
             PUBLISHED: {"_id": PUBLISHED, "page_tree": {"layout": [live]}},
             DRAFT_ONLY: {"_id": DRAFT_ONLY, "page_tree": {"layout": [draft]}},
@@ -122,6 +148,7 @@ class Cache:
                         cache.sets.pop(op[1], None)
                     else:
                         cache.sets.setdefault(op[1], set()).update(op[2])
+
         return Pipe()
 
     async def scan_iter(self, match=None, count=None):
@@ -166,9 +193,13 @@ def test_without_the_cache_the_database_answers():
 
 # --- the socket's check -----------------------------------------------------------
 
+
 class Tickets:
     def __init__(self, **tickets):
-        self.data = {f"ws_ticket:{t}": json.dumps({"user_id": "u", "role": r}) for t, r in tickets.items()}
+        self.data = {
+            f"ws_ticket:{t}": json.dumps({"user_id": "u", "role": r})
+            for t, r in tickets.items()
+        }
 
     async def getdel(self, key):
         return self.data.pop(key, None)
@@ -216,11 +247,12 @@ def test_a_bad_ticket_is_refused_not_read_as_anonymous(socket_env):
             self.code = code
 
     browser = Browser()
-    run(ws.mqtt_ws(browser, "b1", "lab/temp", "made-up"))   # a topic anyone may read
+    run(ws.mqtt_ws(browser, "b1", "lab/temp", "made-up"))  # a topic anyone may read
     assert browser.code == 4003
 
 
 # --- what mqtt-svc is told (techlearn_common.live_topics) ---------------------------
+
 
 class TopicsCache:
     def __init__(self):

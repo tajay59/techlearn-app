@@ -9,6 +9,7 @@ simulation only from an ``https:`` address (ADR-0010).
 The viewer applies the same rules to what is already stored
 (``frontend/src/utils/safeUrl.ts``); keep the two in step.
 """
+
 from __future__ import annotations
 
 import re
@@ -36,7 +37,14 @@ VIDEO_PROPS: dict[str, str] = {"video": "embed_url"}
 # `embed_src`, an older name a stored block may have, so both are checked.
 FRAME_PROPS: dict[str, tuple[str, ...]] = {
     t: ("src", "embed_src")
-    for t in ("sim_electronics", "sim_physics", "sim_embedded", "sim_signal", "sim_weather", "sim_control")
+    for t in (
+        "sim_electronics",
+        "sim_physics",
+        "sim_embedded",
+        "sim_signal",
+        "sim_weather",
+        "sim_control",
+    )
 }
 
 # Characters browsers strip or skip inside an address (control characters,
@@ -44,7 +52,13 @@ FRAME_PROPS: dict[str, tuple[str, ...]] = {
 # browsers read as slashes ("/\evil.example" is another site).
 _UNSAFE_CHARS = re.compile(r"[\x00-\x20\x7f\\]")
 
-_YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"}
+_YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+}
 _VIMEO_HOSTS = {"vimeo.com", "www.vimeo.com", "player.vimeo.com"}
 # ASCII only, as in JavaScript: Python's \d would also match other digits.
 _YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}", re.ASCII)
@@ -63,7 +77,11 @@ def is_https(value: str) -> bool:
         parts.port  # an out-of-range or non-numeric port raises, as the browser refuses it
     except ValueError:
         return False
-    return value[:8].lower() == "https://" and parts.scheme == "https" and bool(parts.hostname)
+    return (
+        value[:8].lower() == "https://"
+        and parts.scheme == "https"
+        and bool(parts.hostname)
+    )
 
 
 def is_safe_link(value: str) -> bool:
@@ -108,14 +126,20 @@ def video_embed(value: str) -> str | None:
             return None
         start = (query.get("start") or query.get("t") or [""])[0]
         m = _SECONDS.fullmatch(start)
-        return f"https://www.youtube-nocookie.com/embed/{video_id}" + (f"?start={m.group(1)}" if m else "")
+        return f"https://www.youtube-nocookie.com/embed/{video_id}" + (
+            f"?start={m.group(1)}" if m else ""
+        )
 
     if host in _VIMEO_HOSTS:
         m = _VIMEO_PATH.fullmatch(parts.path)
         if not m:
             return None
         private_hash = m.group(2) or (query.get("h") or [""])[0]
-        suffix = f"?h={private_hash}" if private_hash and _HEX.fullmatch(private_hash) else ""
+        suffix = (
+            f"?h={private_hash}"
+            if private_hash and _HEX.fullmatch(private_hash)
+            else ""
+        )
         return f"https://player.vimeo.com/video/{m.group(1)}{suffix}"
 
     return None
@@ -124,6 +148,7 @@ def video_embed(value: str) -> str | None:
 def check_block_addresses(block_type: str, props: dict) -> None:
     """Raise ValueError for an unsafe address in a block's props. Surrounding
     spaces are removed in place (an address pasted with a trailing space)."""
+
     def text(name: str) -> str:
         value = props.get(name)
         if value is None:
@@ -152,11 +177,15 @@ def check_block_addresses(block_type: str, props: dict) -> None:
     if block_type in VIDEO_PROPS and props.get("source_type") not in ("asset", "local"):
         value = text(VIDEO_PROPS[block_type])
         if value and video_embed(value) is None:
-            raise ValueError(f"video.embed_url: only YouTube and Vimeo videos can be embedded; got {value[:80]!r}")
+            raise ValueError(
+                f"video.embed_url: only YouTube and Vimeo videos can be embedded; got {value[:80]!r}"
+            )
     for name in FRAME_PROPS.get(block_type, ()):
         value = text(name)
         if value and not is_https(value):
-            raise ValueError(f"{block_type}.{name}: simulations must use an https:// address; got {value[:80]!r}")
+            raise ValueError(
+                f"{block_type}.{name}: simulations must use an https:// address; got {value[:80]!r}"
+            )
 
 
 def check_tree_addresses(layout: list) -> None:

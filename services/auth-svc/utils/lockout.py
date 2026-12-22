@@ -5,13 +5,14 @@ It counts failures per account *and* address (Security model SC-2): someone
 who knows an e-mail address can lock it only for their own network address,
 not for its owner.
 """
+
 from fastapi import HTTPException, status
 
 from utils.account_notices import record_daily_failure
 
-LOCKOUT_PREFIX    = "login_fail:"
-LOCKOUT_THRESHOLD = 10    # failed attempts before lockout
-LOCKOUT_WINDOW    = 900   # 15 minutes
+LOCKOUT_PREFIX = "login_fail:"
+LOCKOUT_THRESHOLD = 10  # failed attempts before lockout
+LOCKOUT_WINDOW = 900  # 15 minutes
 
 
 def _key(user_id: str, ip: str) -> str:

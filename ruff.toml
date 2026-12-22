@@ -1,8 +1,17 @@
-# Ruff — Python lint gate for CI.
-# Deliberately conservative: only rules that catch real bugs
-# (syntax errors, undefined names, unused code, blocking calls in async code).
-# Widen the rule set gradually; every rule added here must stay at zero findings.
-target-version = "py311"
+# Ruff — the Python lint and format gate (CONTRIBUTING CD-1, CC-2).
+# `ruff format` lays out every file (its defaults: 88 columns, double quotes);
+# `ruff check` runs the rule groups below. Rule groups are added one at a
+# time, each at zero findings; bugbear (B) and the chosen security rules (S)
+# come next.
+target-version = "py315"
+# Each service imports its own modules by bare name (config, db, routers, ...):
+# its folder is a source root, so import sorting files them as first-party.
+src = ["services/*", "libs/techlearn-common/src", "scripts"]
+# The services and the shared package need Python 3.15 (their images). The
+# scripts and load tests also run on other Pythons: the CI runner's own
+# python3 (3.12 on ubuntu-latest) and developers' PCs, so ruff keeps their
+# syntax to 3.12 (no unbracketed `except A, B:`, which needs 3.14).
+per-file-target-version = { "scripts/**" = "py312", "load/**" = "py312", "run.py" = "py312", "seed_tutorials.py" = "py312" }
 extend-exclude = ["env", "**/wheels", "frontend", "designpages"]
 
 [lint]
@@ -10,6 +19,8 @@ select = [
   "E9",     # syntax / IO errors
   "F",      # pyflakes: undefined names, unused imports/variables, redefinitions
   "ASYNC",  # blocking calls (sleep, open, requests) inside async functions
+  "I",      # imports sorted: standard library, third-party, then the project's own
+  "UP",     # syntax of the target Python (X | None, list[str], datetime.UTC, ...)
 ]
 
 [lint.per-file-ignores]

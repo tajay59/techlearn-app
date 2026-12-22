@@ -1,26 +1,41 @@
-import uuid
 import asyncio
 import hashlib
-import structlog
-import magic
-from tempfile import SpooledTemporaryFile
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, status, Query
-from datetime import datetime, timezone
-from typing import Optional
+from tempfile import SpooledTemporaryFile
+
+import magic
+import structlog
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field
+
+from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis as _get_redis
 from kafka.producer import publish
-from config import settings
-from services.asset_service import optimise_image, save_file, extract_pdf_thumbnail, resize_image
+from services.asset_service import (
+    extract_pdf_thumbnail,
+    optimise_image,
+    resize_image,
+    save_file,
+)
+from storage import storage
+from utils.auth import get_current_user
+from utils.rate_limit import rate_limiter
+from utils.sanitise import sanitise_filename
+from utils.storage_refs import delete_asset_files
 from workers.ffmpeg_worker import worker_status
 from workers.transcode_task import transcode_video
-from utils.auth import get_current_user
-from utils.sanitise import sanitise_filename
-from utils.rate_limit import rate_limiter
-from utils.storage_refs import delete_asset_files
-from storage import storage
 
 _CHUNK = 64 * 1024  # 64 KB read chunk for streaming uploads
 _SPOOL_MAX = 10 * 1024 * 1024  # spool ≤10 MB in memory; larger goes to disk
@@ -38,11 +53,14 @@ async def _publish_with_retry(topic: str, payload: dict, retries: int = 3) -> No
             return
         except Exception as exc:
             if attempt < retries - 1:
-                await asyncio.sleep(2 ** attempt)
+                await asyncio.sleep(2**attempt)
             else:
                 logger.warning(
                     "kafka_publish_failed",
-                    retries=retries, topic=topic, payload=payload, error=str(exc),
+                    retries=retries,
+                    topic=topic,
+                    payload=payload,
+                    error=str(exc),
                 )
 
 
@@ -64,10 +82,12 @@ async def _get_used_bytes(db, redis, user_id: str | None = None) -> int:
     match: dict = {"deleted_at": None}
     if user_id:
         match["uploaded_by"] = user_id
-    cursor = await db.assets.aggregate([
-        {"$match": match},
-        {"$group": {"_id": None, "total": {"$sum": "$size_bytes"}}},
-    ])
+    cursor = await db.assets.aggregate(
+        [
+            {"$match": match},
+            {"$group": {"_id": None, "total": {"$sum": "$size_bytes"}}},
+        ]
+    )
     result = await cursor.to_list(length=1)
     used = result[0]["total"] if result else 0
     await redis.setex(key, QUOTA_CACHE_TTL, str(used))
@@ -79,7 +99,13 @@ async def _forget_usage(redis, user_id: str) -> None:
 
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
-ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/x-msvideo", "video/x-matroska", "video/webm"}
+ALLOWED_VIDEO_TYPES = {
+    "video/mp4",
+    "video/quicktime",
+    "video/x-msvideo",
+    "video/x-matroska",
+    "video/webm",
+}
 ALLOWED_PDF_TYPES = {"application/pdf"}
 
 router = APIRouter()
@@ -103,6 +129,7 @@ async def get_worker_status(current_user: tuple = Depends(get_current_user)):
 
 # ── Step 22: storage usage ────────────────────────────────────────────────────
 
+
 @router.get("/usage")
 async def get_usage(
     current_user: tuple = Depends(get_current_user),
@@ -115,12 +142,13 @@ async def get_usage(
     used_bytes = await _get_used_bytes(db, redis)
     return {
         "used_bytes": used_bytes,
-        "quota_bytes": int(settings.storage_quota_gb * 1024 ** 3),
+        "quota_bytes": int(settings.storage_quota_gb * 1024**3),
         "quota_gb": settings.storage_quota_gb,
     }
 
 
 # ── Step 21: trash — declared before /{asset_id} ─────────────────────────────
+
 
 @router.get("/trash")
 async def list_trash(
@@ -130,7 +158,11 @@ async def list_trash(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    items = await db.assets.find({"deleted_at": {"$ne": None}}).sort("deleted_at", -1).to_list(length=200)
+    items = (
+        await db.assets.find({"deleted_at": {"$ne": None}})
+        .sort("deleted_at", -1)
+        .to_list(length=200)
+    )
     for a in items:
         a["id"] = str(a.pop("_id"))
         a.setdefault("public_url", _public_url(a["id"]))
@@ -138,11 +170,11 @@ async def list_trash(
 
 
 _SORT_MAP = {
-    "newest":   ("uploaded_at", -1),
-    "oldest":   ("uploaded_at",  1),
-    "largest":  ("size_bytes",  -1),
-    "smallest": ("size_bytes",   1),
-    "name":     ("original_name", 1),
+    "newest": ("uploaded_at", -1),
+    "oldest": ("uploaded_at", 1),
+    "largest": ("size_bytes", -1),
+    "smallest": ("size_bytes", 1),
+    "name": ("original_name", 1),
 }
 
 
@@ -154,20 +186,22 @@ async def list_tags(
     _, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
-    result = await db.assets.distinct("tags", {"deleted_at": None, "tags": {"$exists": True, "$ne": []}})
+    result = await db.assets.distinct(
+        "tags", {"deleted_at": None, "tags": {"$exists": True, "$ne": []}}
+    )
     tags = sorted(t for t in result if isinstance(t, str) and t)
     return {"tags": tags}
 
 
 @router.get("")
 async def list_assets(
-    cursor: Optional[str] = Query(None),
+    cursor: str | None = Query(None),
     limit: int = Query(50, ge=1, le=100),
-    type: Optional[str] = Query(None),
-    q: Optional[str] = Query(None),
-    sort: Optional[str] = Query(None),
-    tag: Optional[str] = Query(None),
-    purpose: Optional[str] = Query(None),
+    type: str | None = Query(None),
+    q: str | None = Query(None),
+    sort: str | None = Query(None),
+    tag: str | None = Query(None),
+    purpose: str | None = Query(None),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
     _rl: None = Depends(rate_limiter(max_calls=120, window_seconds=60)),
@@ -177,7 +211,11 @@ async def list_assets(
     sort_key, sort_dir = _SORT_MAP.get(sort or "newest", ("uploaded_at", -1))
     use_cursor = sort_key == "uploaded_at"
 
-    base_query: dict = {"deleted_at": None} if role in ("admin", "editor") else {"uploaded_by": user_id, "deleted_at": None}
+    base_query: dict = (
+        {"deleted_at": None}
+        if role in ("admin", "editor")
+        else {"uploaded_by": user_id, "deleted_at": None}
+    )
     if type and type in ("image", "video", "pdf"):
         base_query["asset_type"] = type
     if q and q.strip():
@@ -265,7 +303,9 @@ async def upload_asset(
     user_id, role = current_user
     if role not in UPLOAD_ROLES:
         # Refused before anything is stored or counted against a quota (TAD RISK-27).
-        raise HTTPException(status_code=403, detail="Only authors, editors and admins can upload files")
+        raise HTTPException(
+            status_code=403, detail="Only authors, editors and admins can upload files"
+        )
     asset_id = str(uuid.uuid4())
     safe_name = sanitise_filename(file.filename)
 
@@ -293,13 +333,13 @@ async def upload_asset(
 
     # ── Step 22: quota check ─────────────────────────────────────────────────
     redis = _get_redis()
-    quota_bytes = int(settings.storage_quota_gb * 1024 ** 3)
+    quota_bytes = int(settings.storage_quota_gb * 1024**3)
     used_bytes = await _get_used_bytes(db, redis)
     if used_bytes + size_bytes > quota_bytes:
         spool.close()
         raise HTTPException(status_code=507, detail="Storage quota exceeded")
     if role != "admin" and settings.storage_quota_per_user_gb > 0:
-        user_quota = int(settings.storage_quota_per_user_gb * 1024 ** 3)
+        user_quota = int(settings.storage_quota_per_user_gb * 1024**3)
         if await _get_used_bytes(db, redis, user_id) + size_bytes > user_quota:
             spool.close()
             raise HTTPException(
@@ -309,7 +349,9 @@ async def upload_asset(
 
     # ── Step 23: content-hash deduplication ──────────────────────────────────
     content_hash = hasher.hexdigest()
-    existing = await db.assets.find_one({"content_hash": content_hash, "deleted_at": None})
+    existing = await db.assets.find_one(
+        {"content_hash": content_hash, "deleted_at": None}
+    )
     if existing:
         spool.close()  # don't need the uploaded bytes — file already stored
         new_id = str(uuid.uuid4())
@@ -333,7 +375,7 @@ async def upload_asset(
             "embed_url": None,
             "public_url": public_url,
             "uploaded_by": user_id,
-            "uploaded_at": datetime.now(timezone.utc),
+            "uploaded_at": datetime.now(UTC),
             "deleted_at": None,
             "deleted_by": None,
             "tags": [],
@@ -345,8 +387,20 @@ async def upload_asset(
         # Shares the first upload's files; deleting either asset keeps files the
         # other still holds (utils/storage_refs.py, DATA-1).
         await db.assets.insert_one(dedup_doc)
-        await _publish_with_retry("asset.uploaded", {"asset_id": new_id, "asset_type": existing["asset_type"], "uploaded_by": user_id})
-        return {"asset_id": new_id, "public_url": public_url, "status": existing.get("transcode_status", "n_a"), "deduplicated": True}
+        await _publish_with_retry(
+            "asset.uploaded",
+            {
+                "asset_id": new_id,
+                "asset_type": existing["asset_type"],
+                "uploaded_by": user_id,
+            },
+        )
+        return {
+            "asset_id": new_id,
+            "public_url": public_url,
+            "status": existing.get("transcode_status", "n_a"),
+            "deduplicated": True,
+        }
 
     image_width: int | None = None
     image_height: int | None = None
@@ -357,13 +411,23 @@ async def upload_asset(
         storage_path = await save_file(spool, asset_id, safe_name, "images/originals")
         spool.close()
         _executor = request.app.state.image_executor
-        optimized_path, thumbnail_path, optimized_size_bytes, image_width, image_height = \
-            await asyncio.get_event_loop().run_in_executor(_executor, optimise_image, storage_path, asset_id)
+        (
+            optimized_path,
+            thumbnail_path,
+            optimized_size_bytes,
+            image_width,
+            image_height,
+        ) = await asyncio.get_event_loop().run_in_executor(
+            _executor, optimise_image, storage_path, asset_id
+        )
         transcode_status = "n_a"
     elif mime in ALLOWED_VIDEO_TYPES:
         if size_mb > settings.video_max_upload_mb:
             spool.close()
-            raise HTTPException(status_code=413, detail=f"File exceeds {settings.video_max_upload_mb}MB limit")
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds {settings.video_max_upload_mb}MB limit",
+            )
         asset_type = "video"
         spool.seek(0)
         storage_path = await save_file(spool, asset_id, safe_name, "videos/originals")
@@ -380,7 +444,10 @@ async def upload_asset(
         optimized_path = None
         optimized_size_bytes = None
         thumbnail_path = await asyncio.get_event_loop().run_in_executor(
-            request.app.state.image_executor, extract_pdf_thumbnail, storage_path, asset_id
+            request.app.state.image_executor,
+            extract_pdf_thumbnail,
+            storage_path,
+            asset_id,
         )
         transcode_status = "n_a"
     else:
@@ -408,7 +475,7 @@ async def upload_asset(
         "embed_url": None,
         "public_url": public_url,
         "uploaded_by": user_id,
-        "uploaded_at": datetime.now(timezone.utc),
+        "uploaded_at": datetime.now(UTC),
         "deleted_at": None,
         "deleted_by": None,
         "tags": [],
@@ -419,7 +486,10 @@ async def upload_asset(
     }
     await db.assets.insert_one(doc)
     await _forget_usage(redis, user_id)  # Invalidate quota caches after new upload
-    await _publish_with_retry("asset.uploaded", {"asset_id": asset_id, "asset_type": asset_type, "uploaded_by": user_id})
+    await _publish_with_retry(
+        "asset.uploaded",
+        {"asset_id": asset_id, "asset_type": asset_type, "uploaded_by": user_id},
+    )
 
     if asset_type == "video":
         transcode_video.delay(asset_id, storage_path, user_id)
@@ -446,12 +516,24 @@ async def _sized_image(asset: dict, variant: str, request: Request, db) -> str |
         return None
     try:
         ref = await asyncio.get_event_loop().run_in_executor(
-            request.app.state.image_executor, resize_image, source, asset["_id"], variant, IMAGE_WIDTHS[variant]
+            request.app.state.image_executor,
+            resize_image,
+            source,
+            asset["_id"],
+            variant,
+            IMAGE_WIDTHS[variant],
         )
     except Exception as exc:
-        logger.warning("image_resize_failed", asset_id=asset["_id"], variant=variant, error=str(exc))
+        logger.warning(
+            "image_resize_failed",
+            asset_id=asset["_id"],
+            variant=variant,
+            error=str(exc),
+        )
         return None
-    await db.assets.update_one({"_id": asset["_id"]}, {"$set": {f"sized_paths.{variant}": ref}})
+    await db.assets.update_one(
+        {"_id": asset["_id"]}, {"$set": {f"sized_paths.{variant}": ref}}
+    )
     return ref
 
 
@@ -465,6 +547,7 @@ async def _serve(asset_id: str, variant: str, request: Request, db):
 
     if request.headers.get("if-none-match") == etag:
         from fastapi.responses import Response
+
         return Response(status_code=304, headers={"ETag": etag})
 
     headers = {
@@ -476,21 +559,33 @@ async def _serve(asset_id: str, variant: str, request: Request, db):
         if variant == "original":
             path = asset.get("storage_path")
             media_type = asset.get("mime_type", "image/jpeg")
-        elif variant in IMAGE_WIDTHS and (sized := await _sized_image(asset, variant, request, db)):
+        elif variant in IMAGE_WIDTHS and (
+            sized := await _sized_image(asset, variant, request, db)
+        ):
             path = sized
             media_type = "image/webp"
         else:
             path = asset.get("optimized_path") or asset.get("storage_path")
-            media_type = "image/webp" if asset.get("optimized_path") else asset.get("mime_type", "image/jpeg")
+            media_type = (
+                "image/webp"
+                if asset.get("optimized_path")
+                else asset.get("mime_type", "image/jpeg")
+            )
     elif asset_type == "video":
         if variant == "thumbnail":
             path = asset.get("thumbnail_path")
             if not path or not storage.exists(path):
-                raise HTTPException(status_code=404, detail="Thumbnail not yet available")
+                raise HTTPException(
+                    status_code=404, detail="Thumbnail not yet available"
+                )
             media_type = "image/jpeg"
         else:
             path = asset.get("transcoded_path") or asset.get("storage_path")
-            media_type = "video/mp4" if asset.get("transcoded_path") else asset.get("mime_type", "video/mp4")
+            media_type = (
+                "video/mp4"
+                if asset.get("transcoded_path")
+                else asset.get("mime_type", "video/mp4")
+            )
     elif asset_type == "pdf":
         path = asset.get("storage_path")
         media_type = "application/pdf"
@@ -522,6 +617,7 @@ async def serve_asset(
 
 # ── Step 15: retry-transcode must be declared before /{asset_id} ────────────
 
+
 @router.post("/{asset_id}/retry-transcode", status_code=status.HTTP_202_ACCEPTED)
 async def retry_transcode(
     asset_id: str,
@@ -537,16 +633,25 @@ async def retry_transcode(
     if asset.get("asset_type") != "video":
         raise HTTPException(status_code=400, detail="Asset is not a video")
     if asset.get("transcode_status") != "failed":
-        raise HTTPException(status_code=400, detail="Only failed transcodes can be retried")
+        raise HTTPException(
+            status_code=400, detail="Only failed transcodes can be retried"
+        )
     await db.assets.update_one(
         {"_id": asset_id},
-        {"$set": {"transcode_status": "pending", "transcode_progress": None, "error_message": None}},
+        {
+            "$set": {
+                "transcode_status": "pending",
+                "transcode_progress": None,
+                "error_message": None,
+            }
+        },
     )
     transcode_video.delay(asset_id, asset["storage_path"])
     return {"ok": True}
 
 
 # ── Step 16: lightweight status poll endpoint ────────────────────────────────
+
 
 @router.post("/{asset_id}/events/token", status_code=200)
 async def get_events_token(
@@ -599,6 +704,7 @@ async def stream_asset_events(
 
     async def _event_stream():
         import json
+
         status = asset.get("transcode_status")
         if status in ("ready", "failed", "n_a"):
             payload = {"status": status, "progress": asset.get("transcode_progress")}
@@ -635,7 +741,12 @@ async def get_asset_status(
 ):
     asset = await db.assets.find_one(
         {"_id": asset_id},
-        {"transcode_status": 1, "transcode_progress": 1, "transcode_codec": 1, "error_message": 1},
+        {
+            "transcode_status": 1,
+            "transcode_progress": 1,
+            "transcode_codec": 1,
+            "error_message": 1,
+        },
     )
     if not asset:
         raise HTTPException(status_code=404)
@@ -649,6 +760,7 @@ async def get_asset_status(
 
 
 # ── Step 20: asset reference tracking ────────────────────────────────────────
+
 
 class AssetRefBody(BaseModel):
     tutorial_id: str
@@ -664,7 +776,11 @@ async def upsert_asset_ref(
     db=Depends(get_db),
 ):
     await db.asset_refs.update_one(
-        {"asset_id": asset_id, "tutorial_id": body.tutorial_id, "block_id": body.block_id},
+        {
+            "asset_id": asset_id,
+            "tutorial_id": body.tutorial_id,
+            "block_id": body.block_id,
+        },
         {"$set": {"field": body.field}},
         upsert=True,
     )
@@ -702,19 +818,22 @@ async def list_asset_refs(
             continue
         seen.add(tid)
         tut = tut_map.get(tid, {})
-        result.append({
-            "tutorial_id": tid,
-            "title": tut.get("title") or "Untitled",
-            "slug": tut.get("slug") or "",
-            "status": tut.get("status") or "draft",
-            "block_id": ref.get("block_id", ""),
-            "field": ref.get("field", ""),
-        })
+        result.append(
+            {
+                "tutorial_id": tid,
+                "title": tut.get("title") or "Untitled",
+                "slug": tut.get("slug") or "",
+                "status": tut.get("status") or "draft",
+                "block_id": ref.get("block_id", ""),
+                "field": ref.get("field", ""),
+            }
+        )
 
     return {"refs": result}
 
 
 # ── Step 21: restore from trash ──────────────────────────────────────────────
+
 
 @router.post("/{asset_id}/restore", status_code=200)
 async def restore_asset(
@@ -739,6 +858,7 @@ async def restore_asset(
 
 # ── Step 21: permanent delete (admin, trash only) ────────────────────────────
 
+
 @router.delete("/{asset_id}/permanent", status_code=204)
 async def purge_asset(
     asset_id: str,
@@ -752,7 +872,9 @@ async def purge_asset(
     if not asset:
         raise HTTPException(status_code=404)
     if asset.get("deleted_at") is None:
-        raise HTTPException(status_code=400, detail="Asset must be trashed before permanent deletion")
+        raise HTTPException(
+            status_code=400, detail="Asset must be trashed before permanent deletion"
+        )
     # Document first, then the files no other asset holds (DATA-1).
     await db.assets.delete_one({"_id": asset_id})
     await db.asset_refs.delete_many({"asset_id": asset_id})
@@ -763,12 +885,13 @@ async def purge_asset(
 
 VALID_PURPOSES = {"general", "product", "tutorial"}
 
+
 class AssetPatch(BaseModel):
-    alt_text: Optional[str] = Field(default=None, max_length=500)
-    original_name: Optional[str] = Field(default=None, max_length=255)
-    focal_x: Optional[float] = Field(default=None, ge=0.0, le=1.0)
-    focal_y: Optional[float] = Field(default=None, ge=0.0, le=1.0)
-    purpose: Optional[str] = Field(default=None, max_length=32)
+    alt_text: str | None = Field(default=None, max_length=500)
+    original_name: str | None = Field(default=None, max_length=255)
+    focal_x: float | None = Field(default=None, ge=0.0, le=1.0)
+    focal_y: float | None = Field(default=None, ge=0.0, le=1.0)
+    purpose: str | None = Field(default=None, max_length=32)
 
 
 @router.patch("/{asset_id}", status_code=200)
@@ -788,14 +911,19 @@ async def patch_asset(
     if body.alt_text is not None:
         update["alt_text"] = body.alt_text
     if body.original_name is not None:
-        update["original_name"] = body.original_name.strip() or asset.get("original_name", "")
+        update["original_name"] = body.original_name.strip() or asset.get(
+            "original_name", ""
+        )
     if body.focal_x is not None:
         update["focal_x"] = body.focal_x
     if body.focal_y is not None:
         update["focal_y"] = body.focal_y
     if body.purpose is not None:
         if body.purpose not in VALID_PURPOSES:
-            raise HTTPException(status_code=422, detail=f"purpose must be one of {sorted(VALID_PURPOSES)}")
+            raise HTTPException(
+                status_code=422,
+                detail=f"purpose must be one of {sorted(VALID_PURPOSES)}",
+            )
         update["purpose"] = body.purpose
     if update:
         await db.assets.update_one({"_id": asset_id}, {"$set": update})
@@ -803,6 +931,7 @@ async def patch_asset(
 
 
 # ── Tags ─────────────────────────────────────────────────────────────────────
+
 
 class TagBody(BaseModel):
     tag: str = Field(min_length=1, max_length=64)
@@ -839,12 +968,16 @@ async def remove_tag(
         raise HTTPException(status_code=404)
     if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
         raise HTTPException(status_code=403)
-    await db.assets.update_one({"_id": asset_id}, {"$pull": {"tags": tag.strip().lower()}})
+    await db.assets.update_one(
+        {"_id": asset_id}, {"$pull": {"tags": tag.strip().lower()}}
+    )
     return {"ok": True}
 
 
 @router.get("/{asset_id}")
-async def get_asset(asset_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def get_asset(
+    asset_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
@@ -858,6 +991,7 @@ async def get_asset(asset_id: str, current_user: tuple = Depends(get_current_use
 
 
 # ── Step 21: soft-delete with in-use check (Step 20) ─────────────────────────
+
 
 @router.delete("/{asset_id}", status_code=204)
 async def delete_asset(
@@ -884,17 +1018,21 @@ async def delete_asset(
                 status_code=409,
                 detail={
                     "message": "Asset is referenced in tutorials",
-                    "tutorials": [{"id": str(t["_id"]), "title": t.get("title", "Untitled")} for t in tutorials],
+                    "tutorials": [
+                        {"id": str(t["_id"]), "title": t.get("title", "Untitled")}
+                        for t in tutorials
+                    ],
                 },
             )
 
     await db.assets.update_one(
         {"_id": asset_id},
-        {"$set": {"deleted_at": datetime.now(timezone.utc), "deleted_by": user_id}},
+        {"$set": {"deleted_at": datetime.now(UTC), "deleted_by": user_id}},
     )
 
 
 # ── Bulk soft-delete ──────────────────────────────────────────────────────────
+
 
 class BulkDeleteBody(BaseModel):
     ids: list[str] = Field(..., min_length=1, max_length=200)
@@ -909,7 +1047,7 @@ async def bulk_delete_assets(
     user_id, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = await db.assets.update_many(
         {"_id": {"$in": body.ids}, "deleted_at": None},
         {"$set": {"deleted_at": now, "deleted_by": user_id}},

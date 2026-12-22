@@ -13,12 +13,13 @@ What an account stores, in `users.mfa`:
   salt for the set, so checking a code costs one hash, not ten. The codes are
   random, so a shared salt gives nothing away.
 """
+
 import base64
 import hmac
 import re
 import secrets
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 from argon2 import extract_parameters
@@ -58,7 +59,9 @@ WRONG_CODES_WINDOW = 4 * 60 * 60
 # Read when the service starts: a damaged key must stop a deploy, not the first
 # sign-in after it. Several keys, separated by commas: the first encrypts, all
 # of them decrypt.
-_fernet = MultiFernet([Fernet(k.strip()) for k in settings.mfa_encryption_key.split(",") if k.strip()])
+_fernet = MultiFernet(
+    [Fernet(k.strip()) for k in settings.mfa_encryption_key.split(",") if k.strip()]
+)
 
 
 def is_required(role: str) -> bool:
@@ -71,8 +74,9 @@ def is_enabled(user: dict) -> bool:
 
 # --- the authenticator app ---------------------------------------------------
 
+
 def new_secret() -> bytes:
-    return secrets.token_bytes(20)   # 160 bits, as RFC 4226 recommends
+    return secrets.token_bytes(20)  # 160 bits, as RFC 4226 recommends
 
 
 def secret_text(secret: bytes) -> str:
@@ -112,13 +116,24 @@ def matching_step(secret: bytes, code: str, after: int = -1) -> int | None:
 
 # --- recovery codes ------------------------------------------------------------
 
+
 def _hash_recovery(code: str, salt: bytes, params=PROFILE) -> str:
-    return hash_secret(code.encode(), salt, time_cost=params.time_cost, memory_cost=params.memory_cost,
-                       parallelism=params.parallelism, hash_len=params.hash_len, type=Type.ID).decode()
+    return hash_secret(
+        code.encode(),
+        salt,
+        time_cost=params.time_cost,
+        memory_cost=params.memory_cost,
+        parallelism=params.parallelism,
+        hash_len=params.hash_len,
+        type=Type.ID,
+    ).decode()
 
 
 def _new_recovery_codes() -> tuple[list[str], list[dict]]:
-    codes = ["".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(RECOVERY_LENGTH)) for _ in range(RECOVERY_CODES)]
+    codes = [
+        "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(RECOVERY_LENGTH))
+        for _ in range(RECOVERY_CODES)
+    ]
     salt = secrets.token_bytes(PROFILE.salt_len)
     stored = [{"hash": _hash_recovery(code, salt), "used_at": None} for code in codes]
     return [f"{code[:5]}-{code[5:]}" for code in codes], stored
@@ -127,14 +142,23 @@ def _new_recovery_codes() -> tuple[list[str], list[dict]]:
 def _hash_like(code: str, stored: str) -> str:
     """The hash of a code, with the salt and settings of a stored one."""
     salt = stored.split("$")[4]
-    return _hash_recovery(code, base64.b64decode(salt + "=" * (-len(salt) % 4)), extract_parameters(stored))
+    return _hash_recovery(
+        code,
+        base64.b64decode(salt + "=" * (-len(salt) % 4)),
+        extract_parameters(stored),
+    )
 
 
 def recovery_codes_left(user: dict) -> int:
-    return sum(1 for c in (user.get("mfa") or {}).get("recovery_codes", []) if c["used_at"] is None)
+    return sum(
+        1
+        for c in (user.get("mfa") or {}).get("recovery_codes", [])
+        if c["used_at"] is None
+    )
 
 
 # --- using a code ----------------------------------------------------------------
+
 
 def normalise(code: str) -> str:
     return re.sub(r"[\s\-]", "", code).upper()
@@ -162,7 +186,11 @@ async def _use_app_code(db, redis, user: dict, code: str) -> bool:
     if step is not None:
         # Conditional: of two requests with the same code, one gets it.
         result = await db.users.update_one(
-            {"_id": user["_id"], "mfa.totp_secret_enc": mfa["totp_secret_enc"], "mfa.last_step": {"$lt": step}},
+            {
+                "_id": user["_id"],
+                "mfa.totp_secret_enc": mfa["totp_secret_enc"],
+                "mfa.last_step": {"$lt": step},
+            },
             {"$set": {"mfa.last_step": step}},
         )
         if result.modified_count:
@@ -179,8 +207,11 @@ async def _use_recovery_code(db, user: dict, code: str) -> bool:
         return False
     hashed = await in_hash_slot(_hash_like, code, stored[0]["hash"])
     result = await db.users.update_one(
-        {"_id": user["_id"], "mfa.recovery_codes": {"$elemMatch": {"hash": hashed, "used_at": None}}},
-        {"$set": {"mfa.recovery_codes.$.used_at": datetime.now(timezone.utc)}},
+        {
+            "_id": user["_id"],
+            "mfa.recovery_codes": {"$elemMatch": {"hash": hashed, "used_at": None}},
+        },
+        {"$set": {"mfa.recovery_codes.$.used_at": datetime.now(UTC)}},
     )
     return bool(result.modified_count)
 
@@ -196,21 +227,33 @@ async def use_code(db, redis, user: dict, code: str) -> str | None:
 
 # --- turning it on and off ----------------------------------------------------------
 
-async def enable(db, redis, user: dict, secret_enc: str, step: int, replaces: str | None) -> list[str] | None:
+
+async def enable(
+    db, redis, user: dict, secret_enc: str, step: int, replaces: str | None
+) -> list[str] | None:
     """Store a confirmed app and return its new recovery codes, or None when
     the account's second factor changed since the setup started. `step` is the
     confirming code's, so that code doesn't work again."""
     codes, stored = await in_hash_slot(_new_recovery_codes)
     unchanged = {"mfa.totp_secret_enc": replaces} if replaces else {"mfa": None}
-    result = await db.users.update_one({"_id": user["_id"], **unchanged}, {"$set": {"mfa": {
-        "totp_secret_enc": secret_enc,
-        "enrolled_at": datetime.now(timezone.utc),
-        "last_step": step,
-        "recovery_codes": stored,
-    }}})
+    result = await db.users.update_one(
+        {"_id": user["_id"], **unchanged},
+        {
+            "$set": {
+                "mfa": {
+                    "totp_secret_enc": secret_enc,
+                    "enrolled_at": datetime.now(UTC),
+                    "last_step": step,
+                    "recovery_codes": stored,
+                }
+            }
+        },
+    )
     if not result.modified_count:
         return None
-    await redis.delete(f"{WRONG_CODES_PREFIX}{user['_id']}")   # those were guesses at the old secret
+    await redis.delete(
+        f"{WRONG_CODES_PREFIX}{user['_id']}"
+    )  # those were guesses at the old secret
     return codes
 
 
@@ -225,6 +268,8 @@ async def replace_recovery_codes(db, user: dict) -> list[str] | None:
 
 async def remove(db, redis, user_id) -> bool:
     """Forget an account's second factor. False when it had none."""
-    result = await db.users.update_one({"_id": user_id, "mfa": {"$ne": None}}, {"$unset": {"mfa": ""}})
+    result = await db.users.update_one(
+        {"_id": user_id, "mfa": {"$ne": None}}, {"$unset": {"mfa": ""}}
+    )
     await redis.delete(f"{WRONG_CODES_PREFIX}{user_id}")
     return bool(result.modified_count)

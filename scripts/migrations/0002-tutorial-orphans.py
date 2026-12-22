@@ -18,9 +18,10 @@ looked up again just before its documents are removed, so a tutorial created
 while this runs keeps its own. With --apply it records itself in
 `schema_migrations`.
 """
+
 import argparse
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from pymongo import MongoClient
@@ -41,7 +42,10 @@ def _forms(value) -> list:
 
 def _tutorial_exists(db, value) -> bool:
     text = str(value)
-    return ObjectId.is_valid(text) and db.tutorials.count_documents({"_id": ObjectId(text)}, limit=1) > 0
+    return (
+        ObjectId.is_valid(text)
+        and db.tutorials.count_documents({"_id": ObjectId(text)}, limit=1) > 0
+    )
 
 
 def remove_orphans(db, apply: bool) -> dict[str, tuple[int, int]]:
@@ -51,7 +55,9 @@ def remove_orphans(db, apply: bool) -> dict[str, tuple[int, int]]:
     for name in COLLECTIONS:
         documents = tutorials = 0
         # Documents without a tutorial (most notifications) are left alone.
-        for value in db[name].distinct("tutorial_id", {"tutorial_id": {"$nin": [None, ""]}}):
+        for value in db[name].distinct(
+            "tutorial_id", {"tutorial_id": {"$nin": [None, ""]}}
+        ):
             if str(value) in known or _tutorial_exists(db, value):
                 continue
             match = {"tutorial_id": {"$in": _forms(value)}}
@@ -68,14 +74,19 @@ def remove_orphans(db, apply: bool) -> dict[str, tuple[int, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--apply", action="store_true", help="remove them (default: only count them)")
+    parser.add_argument(
+        "--apply", action="store_true", help="remove them (default: only count them)"
+    )
     args = parser.parse_args(argv)
     with MongoClient(settings.mongo_uri) as client:
         db = client[settings.mongo_db_name]
         found = remove_orphans(db, args.apply)
         if args.apply:
             db.schema_migrations.update_one(
-                {"_id": NAME}, {"$setOnInsert": {"applied_at": datetime.now(timezone.utc)}}, upsert=True)
+                {"_id": NAME},
+                {"$setOnInsert": {"applied_at": datetime.now(UTC)}},
+                upsert=True,
+            )
 
     act = "removed" if args.apply else "would remove"
     for name, (documents, tutorials) in found.items():

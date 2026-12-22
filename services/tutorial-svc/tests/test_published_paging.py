@@ -1,14 +1,15 @@
 """The published list's pages, taken together, hold every tutorial once, even
 when many were published in the same instant (a seed or a bulk import)."""
+
 import asyncio
 import random
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from bson import ObjectId
 
 from routers.tutorials import list_published
 
-SAME_INSTANT = datetime(2026, 12, 21, 1, 51, 51, tzinfo=timezone.utc)
+SAME_INSTANT = datetime(2026, 12, 21, 1, 51, 51, tzinfo=UTC)
 
 
 class FakeCursor:
@@ -32,7 +33,7 @@ class FakeTutorials:
         rows = [dict(d) for d in self.docs]
         self.random.shuffle(rows)
         for stage in facet["items"]:
-            (op, arg), = stage.items()
+            ((op, arg),) = stage.items()
             if op == "$sort":
                 for key, direction in reversed(list(arg.items())):
                     rows.sort(key=lambda d: d[key], reverse=direction == -1)
@@ -57,13 +58,20 @@ class NoCache:
 
 
 def test_pages_together_hold_every_tutorial_once():
-    docs = [{"_id": ObjectId(), "slug": f"t{i}", "published_at": SAME_INSTANT} for i in range(21)]
+    docs = [
+        {"_id": ObjectId(), "slug": f"t{i}", "published_at": SAME_INSTANT}
+        for i in range(21)
+    ]
     db = FakeDb(FakeTutorials(docs))
 
     async def all_pages():
-        first = await list_published(category=None, tags=None, page=1, per_page=6, db=db, redis=NoCache())
+        first = await list_published(
+            category=None, tags=None, page=1, per_page=6, db=db, redis=NoCache()
+        )
         rest = [
-            await list_published(category=None, tags=None, page=n, per_page=6, db=db, redis=NoCache())
+            await list_published(
+                category=None, tags=None, page=n, per_page=6, db=db, redis=NoCache()
+            )
             for n in range(2, first["meta"]["pages"] + 1)
         ]
         return [first, *rest]

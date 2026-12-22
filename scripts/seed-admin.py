@@ -15,10 +15,11 @@ Usage (Docker deployment, e.g. the production server):
 
 Reads MONGO_URI and MONGO_DB_NAME from the environment (or .env).
 """
+
 import asyncio
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from getpass import getpass
 
 from dotenv import load_dotenv
@@ -31,17 +32,23 @@ async def main() -> None:
     db_name = os.environ.get("MONGO_DB_NAME", "techlearn")
 
     if not mongo_uri:
-        sys.exit("ERROR: MONGO_URI is not set. Copy .env.example to .env and fill it in.")
+        sys.exit(
+            "ERROR: MONGO_URI is not set. Copy .env.example to .env and fill it in."
+        )
 
     try:
         from argon2 import PasswordHasher, profiles
         from pymongo import AsyncMongoClient
         from pymongo.errors import PyMongoError
     except ImportError:
-        sys.exit("Missing dependencies. Run: pip install pymongo[srv] argon2-cffi python-dotenv")
+        sys.exit(
+            "Missing dependencies. Run: pip install pymongo[srv] argon2-cffi python-dotenv"
+        )
 
     # Check the connection before asking for credentials, and fail in seconds, not 30.
-    client: AsyncMongoClient = AsyncMongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
+    client: AsyncMongoClient = AsyncMongoClient(
+        mongo_uri, serverSelectionTimeoutMS=5000
+    )
     try:
         await client.admin.command("ping")
     except PyMongoError as exc:
@@ -66,10 +73,14 @@ async def main() -> None:
     # As services/auth-svc/utils/passwords.py: Argon2id, RFC 9106's second profile (TRD SEC-2).
     hashed = PasswordHasher.from_parameters(profiles.RFC_9106_LOW_MEMORY).hash(password)
 
-    existing = await db.users.find_one({"$or": [{"email": email}, {"username": username}]})
+    existing = await db.users.find_one(
+        {"$or": [{"email": email}, {"username": username}]}
+    )
     if existing:
         await client.close()
-        sys.exit(f"ERROR: A user with that email or username already exists (role: {existing.get('role')}).")
+        sys.exit(
+            f"ERROR: A user with that email or username already exists (role: {existing.get('role')})."
+        )
 
     doc = {
         "username": username,
@@ -78,8 +89,8 @@ async def main() -> None:
         "hashed_password": hashed,
         "role": "admin",
         "is_active": True,
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
+        "updated_at": datetime.now(UTC),
         "last_login": None,
         "preferences": {},
     }
@@ -88,7 +99,9 @@ async def main() -> None:
     await client.close()
 
     print(f"Admin user created: {username} ({email})  [id: {result.inserted_id}]")
-    print("At the first sign-in you'll set up an authenticator app: have your phone at hand.")
+    print(
+        "At the first sign-in you'll set up an authenticator app: have your phone at hand."
+    )
 
 
 if __name__ == "__main__":

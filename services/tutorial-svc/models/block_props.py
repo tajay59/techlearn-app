@@ -2,7 +2,7 @@
 (Security model TH-63, TH-64), and block IDs that would change an address
 (TH-65).
 
-TH-63, names. 
+TH-63, names.
 A block's props are free-form JSON. The viewer gives a block component only
 the props it declares (frontend/src/utils/blockProps.ts), but viewers before
 that bound every prop with v-bind, and a prop the component didn't declare
@@ -25,6 +25,7 @@ progress, so an ID with "../" in it sent that request, with the reader's or the
 reviewing editor's token, to another API address.
 (frontend/src/utils/blockId.ts applies the same pattern.)
 """
+
 from __future__ import annotations
 
 import re
@@ -33,10 +34,17 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
 
 # DOM properties that parse what they are given as HTML, run it, or replace
 # the element's content. Compared in lower case.
-REFUSED_NAMES = frozenset({
-    "innerhtml", "outerhtml", "innertext", "outertext", "textcontent",
-    "srcdoc", "formaction",
-})
+REFUSED_NAMES = frozenset(
+    {
+        "innerhtml",
+        "outerhtml",
+        "innertext",
+        "outertext",
+        "textcontent",
+        "srcdoc",
+        "formaction",
+    }
+)
 
 
 def check_prop_names(props: dict) -> None:
@@ -120,5 +128,7 @@ def check_tree_block_props(layout: list) -> None:
             if "id" in block:
                 check_block_id(block["id"])
             props = block.get("props")
-            check_block_props(str(block.get("type", "")), props if isinstance(props, dict) else {})
+            check_block_props(
+                str(block.get("type", "")), props if isinstance(props, dict) else {}
+            )
             check_tree_block_props(block.get("children") or [])

@@ -15,6 +15,7 @@ ended (ADR-0030); 4003 unknown or used ticket, or a topic
 this reader may not read. The connection is accepted first, so the browser sees
 the code and stops retrying.
 """
+
 import json
 
 from fastapi import WebSocket
@@ -40,7 +41,9 @@ async def _may_read(broker_id: str, topic: str, claims: dict | None) -> bool:
     return await mqtt_access.is_public(get_cache(), get_db(), broker_id, topic)
 
 
-async def mqtt_ws(websocket: WebSocket, broker_id: str, topic: str, ticket: str | None = None):
+async def mqtt_ws(
+    websocket: WebSocket, broker_id: str, topic: str, ticket: str | None = None
+):
     if not hub.origin_allowed(websocket):
         await websocket.close(code=4000)
         return
@@ -56,11 +59,13 @@ async def mqtt_ws(websocket: WebSocket, broker_id: str, topic: str, ticket: str 
     except Exception:
         cached = None
     if cached:
-        first = json.dumps({
-            "broker_id": broker_id,
-            "topic": topic,
-            "value": cached,
-            "ts": None,
-            "cached": True,
-        })
+        first = json.dumps(
+            {
+                "broker_id": broker_id,
+                "topic": topic,
+                "value": cached,
+                "ts": None,
+                "cached": True,
+            }
+        )
     await hub.serve(websocket, [f"mqtt:{broker_id}:{topic}"], first, ticket=claims)

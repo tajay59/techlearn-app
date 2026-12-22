@@ -1,5 +1,6 @@
 from pathlib import Path
-from typing import BinaryIO, Optional
+from typing import BinaryIO
+
 from .base import StorageBackend
 
 
@@ -8,12 +9,13 @@ class S3StorageBackend(StorageBackend):
         self,
         bucket: str,
         region: str = "us-east-1",
-        endpoint_url: Optional[str] = None,
-        access_key: Optional[str] = None,
-        secret_key: Optional[str] = None,
-        cdn_base_url: Optional[str] = None,
+        endpoint_url: str | None = None,
+        access_key: str | None = None,
+        secret_key: str | None = None,
+        cdn_base_url: str | None = None,
     ):
         import boto3  # optional dependency — install boto3 to use this backend
+
         self._bucket = bucket
         self._cdn_base_url = cdn_base_url.rstrip("/") if cdn_base_url else None
         self._s3 = boto3.client(
@@ -43,6 +45,7 @@ class S3StorageBackend(StorageBackend):
 
     def serve_response(self, stored_ref: str, media_type: str, headers: dict):
         from fastapi.responses import RedirectResponse
+
         if self._cdn_base_url:
             # Public CDN (R2 + Cloudflare): permanent redirect, no signing required.
             # Cloudflare caches the response; the client follows once and is served

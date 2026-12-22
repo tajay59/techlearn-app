@@ -2,24 +2,31 @@ import hashlib
 import json
 import logging
 import math
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
+
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from kafka.producer import publish
-from routers.locks import LOCK_PREFIX
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
-from utils.slug import generate_slug
-from utils.access import get_editable_tutorial, oid
+from routers.locks import LOCK_PREFIX
 from utils import home_counts, mqtt_access
-from utils.details import check_may_change_details, details_update, field_error, resolve_track
+from utils.access import get_editable_tutorial, oid
 from utils.auth import get_current_user
+from utils.details import (
+    check_may_change_details,
+    details_update,
+    field_error,
+    resolve_track,
+)
+from utils.slug import generate_slug
 
-PUBLISHED_LIST_CACHE_TTL = 60   # seconds
+PUBLISHED_LIST_CACHE_TTL = 60  # seconds
 PUBLISHED_CATS_CACHE_KEY = "tutorials:categories"
 PUBLISHED_CATS_CACHE_TTL = 300  # seconds
 
@@ -32,7 +39,9 @@ _LIST_PROJECTION = {
 }
 
 
-def _published_cache_key(category: str | None, tags: str | None, page: int, per_page: int) -> str:
+def _published_cache_key(
+    category: str | None, tags: str | None, page: int, per_page: int
+) -> str:
     fingerprint = json.dumps([category, tags, page, per_page], sort_keys=True)
     digest = hashlib.md5(fingerprint.encode()).hexdigest()
     return f"tutorials:published:{digest}"
@@ -45,8 +54,15 @@ async def invalidate_published_cache(cache) -> None:
     (It used to loop on SCAN until the cursor equalled b"0", but redis-py returns
     an int, so publishing never finished.)"""
     try:
-        keys = [key async for key in cache.scan_iter(match="tutorials:published:*", count=100)]
-        keys += [PUBLISHED_CATS_CACHE_KEY, home_counts.TRACKS_CACHE_KEY, home_counts.PUBLIC_STATS_CACHE_KEY]
+        keys = [
+            key
+            async for key in cache.scan_iter(match="tutorials:published:*", count=100)
+        ]
+        keys += [
+            PUBLISHED_CATS_CACHE_KEY,
+            home_counts.TRACKS_CACHE_KEY,
+            home_counts.PUBLIC_STATS_CACHE_KEY,
+        ]
         keys.append(mqtt_access.PUBLIC_KEY)  # the live topics readers may see (SD-2)
         await cache.delete(*keys)
     except Exception:
@@ -60,6 +76,7 @@ async def _cache_get(cache, key: str):
         return await cache.get(key)
     except Exception:
         return None
+
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -86,10 +103,13 @@ def _serialize(t: dict) -> dict:
 
 async def _enrich_with_authors(tutorials: list[dict], db) -> list[dict]:
     """Attach author_name by joining against the users collection."""
-    author_ids = list({
-        ObjectId(t["author_id"]) for t in tutorials
-        if t.get("author_id") and ObjectId.is_valid(t["author_id"])
-    })
+    author_ids = list(
+        {
+            ObjectId(t["author_id"])
+            for t in tutorials
+            if t.get("author_id") and ObjectId.is_valid(t["author_id"])
+        }
+    )
     if not author_ids:
         return tutorials
     users = await db.users.find(
@@ -140,8 +160,8 @@ async def create_tutorial(
         "current_version_id": None,
         "published_version_id": None,
         "search_text": "",
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
+        "updated_at": datetime.now(UTC),
         "published_at": None,
         "metadata": body.metadata.model_dump(exclude_none=True),
         "workflow": {},
@@ -149,7 +169,9 @@ async def create_tutorial(
     }
     result = await db.tutorials.insert_one(doc)
     doc["_id"] = result.inserted_id
-    await publish("tutorial.saved", {"tutorial_id": str(result.inserted_id), "author_id": user_id})
+    await publish(
+        "tutorial.saved", {"tutorial_id": str(result.inserted_id), "author_id": user_id}
+    )
     return _serialize(doc)
 
 
@@ -163,7 +185,9 @@ async def public_stats(db=Depends(get_db), cache=Depends(get_cache)):
     try:
         stats = await home_counts.public_stats(db)
     except ExecutionTimeout:
-        raise HTTPException(status_code=503, detail="The site is busy. Try again in a moment.")
+        raise HTTPException(
+            status_code=503, detail="The site is busy. Try again in a moment."
+        )
     await home_counts.cache_set(cache, home_counts.PUBLIC_STATS_CACHE_KEY, stats)
     return stats
 
@@ -185,7 +209,9 @@ async def list_categories(db=Depends(get_db), redis=Depends(get_cache)):
     result = [{"category": r["_id"], "count": r["count"]} for r in rows if r["_id"]]
 
     try:
-        await redis.setex(PUBLISHED_CATS_CACHE_KEY, PUBLISHED_CATS_CACHE_TTL, json.dumps(result))
+        await redis.setex(
+            PUBLISHED_CATS_CACHE_KEY, PUBLISHED_CATS_CACHE_TTL, json.dumps(result)
+        )
     except Exception:
         pass
 
@@ -220,17 +246,19 @@ async def list_published(
     pipeline = [
         {"$match": match},
         {"$project": _LIST_PROJECTION},
-        {"$facet": {
-            "items": [
-                # _id settles ties: tutorials published in the same instant (a
-                # bulk import) otherwise change order between pages, and the
-                # pages repeat some and never show others.
-                {"$sort": {"published_at": -1, "_id": -1}},
-                {"$skip": skip},
-                {"$limit": per_page},
-            ],
-            "meta": [{"$count": "total"}],
-        }},
+        {
+            "$facet": {
+                "items": [
+                    # _id settles ties: tutorials published in the same instant (a
+                    # bulk import) otherwise change order between pages, and the
+                    # pages repeat some and never show others.
+                    {"$sort": {"published_at": -1, "_id": -1}},
+                    {"$skip": skip},
+                    {"$limit": per_page},
+                ],
+                "meta": [{"$count": "total"}],
+            }
+        },
     ]
 
     cursor = await db.tutorials.aggregate(pipeline)
@@ -248,7 +276,9 @@ async def list_published(
     }
 
     try:
-        await redis.setex(cache_key, PUBLISHED_LIST_CACHE_TTL, json.dumps(payload, default=str))
+        await redis.setex(
+            cache_key, PUBLISHED_LIST_CACHE_TTL, json.dumps(payload, default=str)
+        )
     except Exception:
         pass
 
@@ -266,19 +296,22 @@ async def get_analytics(
         raise HTTPException(status_code=403)
 
     from datetime import timedelta
-    now = datetime.now(timezone.utc)
+
+    now = datetime.now(UTC)
     window_start = now - timedelta(days=days)
 
     # Per-tutorial stats (all-time for table)
     pipeline = [
-        {"$group": {
-            "_id": "$tutorial_id",
-            "readers":         {"$sum": 1},
-            "avg_read_pct":    {"$avg": "$read_percentage"},
-            "completed_count": {"$sum": {"$cond": ["$completed", 1, 0]}},
-            "total_time_secs": {"$sum": "$time_spent_seconds"},
-            "last_activity":   {"$max": "$last_accessed"},
-        }},
+        {
+            "$group": {
+                "_id": "$tutorial_id",
+                "readers": {"$sum": 1},
+                "avg_read_pct": {"$avg": "$read_percentage"},
+                "completed_count": {"$sum": {"$cond": ["$completed", 1, 0]}},
+                "total_time_secs": {"$sum": "$time_spent_seconds"},
+                "last_activity": {"$max": "$last_accessed"},
+            }
+        },
         {"$sort": {"readers": -1}},
         {"$limit": 50},
     ]
@@ -299,24 +332,30 @@ async def get_analytics(
     for i, r in enumerate(rows):
         tid = str(r["_id"]) if r["_id"] else None
         tut = tut_map.get(tid, {})
-        result.append({
-            "tutorial_id":     tid,
-            "code":            f"TUT-{(i + 1):03d}",
-            "title":           tut.get("title", "Unknown"),
-            "slug":            tut.get("slug"),
-            "status":          tut.get("status"),
-            "track":           (tut.get("category") or "").upper() or None,
-            "readers":         r["readers"],
-            "avg_read_pct":    round(r["avg_read_pct"] or 0, 1),
-            "completed_count": r["completed_count"],
-            "total_time_secs": r["total_time_secs"] or 0,
-            "last_activity":   r["last_activity"].isoformat() if r.get("last_activity") else None,
-        })
+        result.append(
+            {
+                "tutorial_id": tid,
+                "code": f"TUT-{(i + 1):03d}",
+                "title": tut.get("title", "Unknown"),
+                "slug": tut.get("slug"),
+                "status": tut.get("status"),
+                "track": (tut.get("category") or "").upper() or None,
+                "readers": r["readers"],
+                "avg_read_pct": round(r["avg_read_pct"] or 0, 1),
+                "completed_count": r["completed_count"],
+                "total_time_secs": r["total_time_secs"] or 0,
+                "last_activity": r["last_activity"].isoformat()
+                if r.get("last_activity")
+                else None,
+            }
+        )
 
     # Window-scoped totals for KPI cards
-    window_readers   = await db.progress.distinct("user_id", {"last_accessed": {"$gte": window_start}})
-    total_readers    = await db.progress.distinct("user_id")
-    total_completed  = await db.progress.count_documents({"completed": True})
+    window_readers = await db.progress.distinct(
+        "user_id", {"last_accessed": {"$gte": window_start}}
+    )
+    total_readers = await db.progress.distinct("user_id")
+    total_completed = await db.progress.count_documents({"completed": True})
 
     # Avg read progress across all active progress docs in window
     avg_pipeline = [
@@ -328,11 +367,17 @@ async def get_analytics(
     avg_read_pct = round(avg_rows[0]["avg"], 1) if avg_rows else 0.0
 
     # Completion rate in window: completions / unique readers
-    window_completed = await db.progress.count_documents({
-        "completed": True,
-        "completed_at": {"$gte": window_start},
-    })
-    completion_rate = round((window_completed / len(window_readers) * 100), 1) if window_readers else 0.0
+    window_completed = await db.progress.count_documents(
+        {
+            "completed": True,
+            "completed_at": {"$gte": window_start},
+        }
+    )
+    completion_rate = (
+        round((window_completed / len(window_readers) * 100), 1)
+        if window_readers
+        else 0.0
+    )
 
     # Total reading hours in window
     hours_pipeline = [
@@ -345,19 +390,28 @@ async def get_analytics(
 
     # Daily unique sign-ins (reading ≥1 block) for bar chart — last `days` days
     daily_pipeline = [
-        {"$match": {"last_accessed": {"$gte": window_start}, "read_percentage": {"$gt": 0}}},
-        {"$group": {
-            "_id": {
-                "y": {"$year": "$last_accessed"},
-                "m": {"$month": "$last_accessed"},
-                "d": {"$dayOfMonth": "$last_accessed"},
-                "u": "$user_id",
-            },
-        }},
-        {"$group": {
-            "_id": {"y": "$_id.y", "m": "$_id.m", "d": "$_id.d"},
-            "count": {"$sum": 1},
-        }},
+        {
+            "$match": {
+                "last_accessed": {"$gte": window_start},
+                "read_percentage": {"$gt": 0},
+            }
+        },
+        {
+            "$group": {
+                "_id": {
+                    "y": {"$year": "$last_accessed"},
+                    "m": {"$month": "$last_accessed"},
+                    "d": {"$dayOfMonth": "$last_accessed"},
+                    "u": "$user_id",
+                },
+            }
+        },
+        {
+            "$group": {
+                "_id": {"y": "$_id.y", "m": "$_id.m", "d": "$_id.d"},
+                "count": {"$sum": 1},
+            }
+        },
         {"$sort": {"_id.y": 1, "_id.m": 1, "_id.d": 1}},
     ]
     daily_cursor = await db.progress.aggregate(daily_pipeline)
@@ -378,14 +432,14 @@ async def get_analytics(
     return {
         "tutorials": result,
         "totals": {
-            "unique_readers":   len(total_readers),
-            "completed":        total_completed,
+            "unique_readers": len(total_readers),
+            "completed": total_completed,
         },
         "kpis": {
-            "active_learners":  len(window_readers),
-            "avg_read_pct":     avg_read_pct,
-            "completion_rate":  completion_rate,
-            "total_hours":      total_hours,
+            "active_learners": len(window_readers),
+            "avg_read_pct": avg_read_pct,
+            "completion_rate": completion_rate,
+            "total_hours": total_hours,
         },
         "daily_series": daily_series,
     }
@@ -395,7 +449,8 @@ async def get_analytics(
 async def get_by_slug(slug: str, db=Depends(get_db)):
     # Public: leave out the search text and the workflow (who reviewed what).
     tutorial = await db.tutorials.find_one(
-        {"slug": slug, "status": "published"}, {"search_text": 0, "workflow": 0},
+        {"slug": slug, "status": "published"},
+        {"search_text": 0, "workflow": 0},
     )
     if not tutorial:
         raise HTTPException(status_code=404)
@@ -433,7 +488,7 @@ async def update_tutorial(
     update = await details_update(db, tutorial, body)
     if not update:
         return _serialize(tutorial)
-    update["updated_at"] = datetime.now(timezone.utc)
+    update["updated_at"] = datetime.now(UTC)
     try:
         # Only if it is still in the status the rules were checked against:
         # a submit or publish at the same moment wins.
@@ -445,7 +500,10 @@ async def update_tutorial(
     except DuplicateKeyError:
         raise field_error(409, "slug", "Another tutorial already has this address")
     if result is None:
-        raise HTTPException(status_code=409, detail="The tutorial changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409,
+            detail="The tutorial changed meanwhile; reload and try again",
+        )
     if tutorial.get("status") == "published":
         # Its title, category or tags are in the cached lists and counts.
         await invalidate_published_cache(cache)
@@ -483,7 +541,9 @@ async def delete_tutorial(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    deleted = await db.tutorials.find_one_and_delete({"_id": oid(tutorial_id)}, projection={"status": 1})
+    deleted = await db.tutorials.find_one_and_delete(
+        {"_id": oid(tutorial_id)}, projection={"status": 1}
+    )
     if deleted is None:
         raise HTTPException(status_code=404)
     if deleted.get("status") == "published":
@@ -515,9 +575,12 @@ async def update_tutorial_theme(
     check_may_change_details(tutorial, role)
     result = await db.tutorials.find_one_and_update(
         {"_id": tutorial["_id"], "status": tutorial["status"]},
-        {"$set": {"theme": body.model_dump(), "updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"theme": body.model_dump(), "updated_at": datetime.now(UTC)}},
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(status_code=409, detail="The tutorial changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409,
+            detail="The tutorial changed meanwhile; reload and try again",
+        )
     return _serialize(result)

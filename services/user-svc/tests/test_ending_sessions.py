@@ -1,5 +1,6 @@
 """A role change, a deactivation and a deletion sign the person out everywhere
 (ADR-0030); other changes don't."""
+
 import asyncio
 from types import SimpleNamespace
 
@@ -31,7 +32,10 @@ class Users:
 
 class Sessions:
     def __init__(self, *user_ids):
-        self.docs = [{"_id": str(i), "user_id": u, "ended_at": None} for i, u in enumerate(user_ids)]
+        self.docs = [
+            {"_id": str(i), "user_id": u, "ended_at": None}
+            for i, u in enumerate(user_ids)
+        ]
 
     async def update_many(self, filter, update):
         found = [d for d in self.docs if all(d[k] == v for k, v in filter.items())]
@@ -51,29 +55,60 @@ def s(monkeypatch):
         events.append((topic, payload))
 
     monkeypatch.setattr(users, "publish", publish)
-    person = {"_id": PERSON, "username": "p", "email": "p@example.com", "full_name": "P", "role": "author", "is_active": True}
-    return SimpleNamespace(events=events, db=SimpleNamespace(
-        users=Users(person), sessions=Sessions(str(PERSON), str(PERSON), str(OTHER))))
+    person = {
+        "_id": PERSON,
+        "username": "p",
+        "email": "p@example.com",
+        "full_name": "P",
+        "role": "author",
+        "is_active": True,
+    }
+    return SimpleNamespace(
+        events=events,
+        db=SimpleNamespace(
+            users=Users(person), sessions=Sessions(str(PERSON), str(PERSON), str(OTHER))
+        ),
+    )
 
 
 def update(s, **fields):
-    return asyncio.run(users.update_user(str(PERSON), UserUpdate(**fields), current_user=("admin-1", "admin"), db=s.db))
+    return asyncio.run(
+        users.update_user(
+            str(PERSON),
+            UserUpdate(**fields),
+            current_user=("admin-1", "admin"),
+            db=s.db,
+        )
+    )
 
 
-@pytest.mark.parametrize("fields, reason", [
-    (dict(role="student"), "role_changed"),
-    (dict(is_active=False), "deactivated"),
-    (dict(is_active=False, role="student"), "deactivated"),
-])
-def test_a_new_role_or_a_deactivation_ends_all_of_the_persons_sessions(s, fields, reason):
+@pytest.mark.parametrize(
+    "fields, reason",
+    [
+        (dict(role="student"), "role_changed"),
+        (dict(is_active=False), "deactivated"),
+        (dict(is_active=False, role="student"), "deactivated"),
+    ],
+)
+def test_a_new_role_or_a_deactivation_ends_all_of_the_persons_sessions(
+    s, fields, reason
+):
     answer = update(s, **fields)
     assert s.db.sessions.reasons() == [reason, reason, None]
-    assert s.events[0] == ("session.ended", {"user_id": str(PERSON), "session_id": None, "reason": reason})
-    assert {k: answer[k] for k in fields} == fields      # the answer shows the account after the change
+    assert s.events[0] == (
+        "session.ended",
+        {"user_id": str(PERSON), "session_id": None, "reason": reason},
+    )
+    assert {
+        k: answer[k] for k in fields
+    } == fields  # the answer shows the account after the change
     assert answer["id"] == str(PERSON)
 
 
-@pytest.mark.parametrize("fields", [dict(full_name="New name"), dict(role="author"), dict(is_active=True), dict()])
+@pytest.mark.parametrize(
+    "fields",
+    [dict(full_name="New name"), dict(role="author"), dict(is_active=True), dict()],
+)
 def test_other_changes_end_nothing(s, fields):
     update(s, **fields)
     assert s.db.sessions.reasons() == [None, None, None]
@@ -81,6 +116,8 @@ def test_other_changes_end_nothing(s, fields):
 
 
 def test_deleting_an_account_ends_its_sessions(s):
-    asyncio.run(users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db))
+    asyncio.run(
+        users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db)
+    )
     assert s.db.sessions.reasons() == ["account_deleted", "account_deleted", None]
     assert [topic for topic, _ in s.events] == ["session.ended", "user.deleted"]

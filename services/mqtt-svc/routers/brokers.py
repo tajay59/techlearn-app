@@ -1,17 +1,19 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, field_validator
+
 from db.mongodb import get_db
 from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
-from services.crypto import encrypt, decrypt
+from services.crypto import decrypt, encrypt
 from utils.auth import get_current_user, require_admin
 
-broker_router = APIRouter()   # /api/v1/mqtt/brokers — JWT protected
-public_router  = APIRouter()  # /api/v1/mqtt          — public endpoints
+broker_router = APIRouter()  # /api/v1/mqtt/brokers — JWT protected
+public_router = APIRouter()  # /api/v1/mqtt          — public endpoints
 
 
 class BrokerCreate(BaseModel):
@@ -70,6 +72,7 @@ async def _require_public_address(url: str) -> None:
 
 # ── Broker CRUD ────────────────────────────────────────────────────────────────
 
+
 @broker_router.get("")
 async def list_brokers(
     current_user: tuple = Depends(get_current_user),
@@ -99,7 +102,7 @@ async def create_broker(
         "bridge_enabled": body.bridge_enabled,
         "active": body.active,
         "created_by": ObjectId(user_id) if user_id else None,
-        "created_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
     }
     result = await db.mqtt_brokers.insert_one(doc)
     doc["_id"] = result.inserted_id
@@ -161,8 +164,13 @@ async def test_broker(
         raise HTTPException(status_code=404)
 
     import aiomqtt
+
     username = broker.get("username")
-    password = decrypt(broker["password_encrypted"]) if broker.get("password_encrypted") else None
+    password = (
+        decrypt(broker["password_encrypted"])
+        if broker.get("password_encrypted")
+        else None
+    )
     try:
         target = connection_args(broker["url"])
         await check_broker_host(target["hostname"], target["port"])
@@ -170,7 +178,9 @@ async def test_broker(
         return {"status": "error", "message": str(exc)}
 
     try:
-        async with aiomqtt.Client(**target, username=username, password=password, timeout=5):
+        async with aiomqtt.Client(
+            **target, username=username, password=password, timeout=5
+        ):
             pass
         return {"status": "ok", "message": "Connection successful"}
     except Exception as exc:
@@ -178,6 +188,7 @@ async def test_broker(
 
 
 # ── Admin dashboard endpoints ─────────────────────────────────────────────────
+
 
 @broker_router.get("/internal/stats")
 async def get_internal_stats(
@@ -190,17 +201,17 @@ async def get_internal_stats(
     _, role = current_user
     require_admin(role)
     return {
-        "status":          "closed",
-        "message":         "Anonymous access is off. Devices can connect once device credentials are built (ADR-0013).",
-        "active_clients":  0,
-        "topic_count":     0,
-        "throughput_pm":   0.0,
-        "drop_rate":       0.0,
-        "uptime_secs":     None,
-        "broker_version":  None,
-        "sparkline":       [0] * 20,
-        "healthy":         True,
-        "uptime_pct":      None,
+        "status": "closed",
+        "message": "Anonymous access is off. Devices can connect once device credentials are built (ADR-0013).",
+        "active_clients": 0,
+        "topic_count": 0,
+        "throughput_pm": 0.0,
+        "drop_rate": 0.0,
+        "uptime_secs": None,
+        "broker_version": None,
+        "sparkline": [0] * 20,
+        "healthy": True,
+        "uptime_pct": None,
     }
 
 
@@ -213,25 +224,32 @@ async def get_bridge_states(
     """Return connection state and live stats for each external bridge."""
     _, role = current_user
     require_admin(role)
-    brokers = await db.mqtt_brokers.find({"type": "external"}).sort("created_at", 1).to_list(100)
+    brokers = (
+        await db.mqtt_brokers.find({"type": "external"})
+        .sort("created_at", 1)
+        .to_list(100)
+    )
     result = []
     for b in brokers:
         bid = str(b["_id"])
         state_raw = await redis.get(f"mqtt:bridge:{bid}:state")
         topics_raw = await redis.get(f"mqtt:bridge:{bid}:topics")
-        tput_raw   = await redis.get(f"mqtt:bridge:{bid}:throughput_pm")
-        tls_raw    = await redis.get(f"mqtt:bridge:{bid}:tls_version")
-        result.append({
-            "id":            bid,
-            "name":          b["name"],
-            "url":           b["url"],
-            "bridge_enabled": b.get("bridge_enabled", False),
-            "active":        b.get("active", True),
-            "state":         (state_raw or "disconnected").lower(),
-            "tls_version":   tls_raw or ("TLS" if b["url"].startswith("mqtts") else None),
-            "topics":        int(topics_raw or 0),
-            "throughput_pm": float(tput_raw or 0.0),
-        })
+        tput_raw = await redis.get(f"mqtt:bridge:{bid}:throughput_pm")
+        tls_raw = await redis.get(f"mqtt:bridge:{bid}:tls_version")
+        result.append(
+            {
+                "id": bid,
+                "name": b["name"],
+                "url": b["url"],
+                "bridge_enabled": b.get("bridge_enabled", False),
+                "active": b.get("active", True),
+                "state": (state_raw or "disconnected").lower(),
+                "tls_version": tls_raw
+                or ("TLS" if b["url"].startswith("mqtts") else None),
+                "topics": int(topics_raw or 0),
+                "throughput_pm": float(tput_raw or 0.0),
+            }
+        )
     return result
 
 
@@ -276,6 +294,7 @@ async def payload_tail(
 
 
 # ── Public endpoints ───────────────────────────────────────────────────────────
+
 
 @public_router.get("/latest")
 async def get_latest(

@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
-from pymongo.errors import BulkWriteError, DuplicateKeyError
-from db.mongodb import get_db
-from config import settings as cfg
+from datetime import UTC, datetime
 
+from pymongo.errors import BulkWriteError, DuplicateKeyError
+
+from config import settings as cfg
+from db.mongodb import get_db
 
 # (font_a, font_b, score) — canonical alphabetical order applied at insert time.
 # Entries containing unavailable fonts (DejaVu Sans, Geist Pixel, Google Sans Flex,
@@ -117,66 +118,101 @@ _PAIRING_SEED: list[tuple[str, str, int]] = [
 
 def _default_banners() -> list:
     return [
-        { "id": "banner-1", "kind": "tutorial", "eyebrow": "Featured tutorial",
-          "tag": "realtime-mqtt-vue3",
-          "title": "Build a real-time MQTT dashboard with Vue 3 — start to finish.",
-          "desc": "Stream live broker data into reactive gauges and time-series charts using a single composable. 22 min, intermediate.",
-          "cta": "Start tutorial", "href": "/learn",
-          "meta": "Priya Anand · Vue · IoT", "accentDot": "var(--brand-primary)",
-          "media_url": None, "media_type": None },
-        { "id": "banner-2", "kind": "product", "eyebrow": "New in shop",
-          "tag": "TL-PCB-202",
-          "title": "Vue 3 IoT Starter Kit — everything for the MQTT tutorial in one box.",
-          "desc": "ESP32-S3, BME280, INA219, the carrier PCB, a USB-C cable, and a jumper kit.",
-          "cta": "See it in the shop", "href": "/shop?sku=TL-PCB-202",
-          "meta": "", "accentDot": "var(--brand-primary)",
-          "media_url": None, "media_type": None },
-        { "id": "banner-3", "kind": "tutorial", "eyebrow": "Just published",
-          "tag": "progress-not-completion",
-          "title": "Progress, not completion — why partial-read metrics matter.",
-          "desc": "How we redesigned the reader-progress UI to reward partial completion and stop punishing skimmers.",
-          "cta": "Read article", "href": "/learn",
-          "meta": "Sara Ekberg · Pedagogy · 8 min", "accentDot": "var(--brand-primary)",
-          "media_url": None, "media_type": None },
-        { "id": "banner-4", "kind": "product", "eyebrow": "Staff pick · best for IoT",
-          "tag": "TL-MCU-001",
-          "title": "ESP32-S3 DevKit — the board we reach for first.",
-          "desc": "Dual-core Xtensa, Wi-Fi, BLE 5. The microcontroller behind every MQTT-over-Wi-Fi tutorial in our IoT track.",
-          "cta": "See it in the shop", "href": "/shop?sku=TL-MCU-001",
-          "meta": "", "accentDot": "var(--brand-primary)",
-          "media_url": None, "media_type": None },
-        { "id": "banner-5", "kind": "tutorial", "eyebrow": "Track spotlight · Platform",
-          "tag": "collab-locks",
-          "title": "Collaborative locks without a backend queue.",
-          "desc": "A small lease + heartbeat protocol that keeps one editor in a tutorial at a time. Advanced platform tutorial.",
-          "cta": "Open tutorial", "href": "/learn",
-          "meta": "Marcus Tan · Platform · 9 min", "accentDot": "var(--brand-primary)",
-          "media_url": None, "media_type": None },
+        {
+            "id": "banner-1",
+            "kind": "tutorial",
+            "eyebrow": "Featured tutorial",
+            "tag": "realtime-mqtt-vue3",
+            "title": "Build a real-time MQTT dashboard with Vue 3 — start to finish.",
+            "desc": "Stream live broker data into reactive gauges and time-series charts using a single composable. 22 min, intermediate.",
+            "cta": "Start tutorial",
+            "href": "/learn",
+            "meta": "Priya Anand · Vue · IoT",
+            "accentDot": "var(--brand-primary)",
+            "media_url": None,
+            "media_type": None,
+        },
+        {
+            "id": "banner-2",
+            "kind": "product",
+            "eyebrow": "New in shop",
+            "tag": "TL-PCB-202",
+            "title": "Vue 3 IoT Starter Kit — everything for the MQTT tutorial in one box.",
+            "desc": "ESP32-S3, BME280, INA219, the carrier PCB, a USB-C cable, and a jumper kit.",
+            "cta": "See it in the shop",
+            "href": "/shop?sku=TL-PCB-202",
+            "meta": "",
+            "accentDot": "var(--brand-primary)",
+            "media_url": None,
+            "media_type": None,
+        },
+        {
+            "id": "banner-3",
+            "kind": "tutorial",
+            "eyebrow": "Just published",
+            "tag": "progress-not-completion",
+            "title": "Progress, not completion — why partial-read metrics matter.",
+            "desc": "How we redesigned the reader-progress UI to reward partial completion and stop punishing skimmers.",
+            "cta": "Read article",
+            "href": "/learn",
+            "meta": "Sara Ekberg · Pedagogy · 8 min",
+            "accentDot": "var(--brand-primary)",
+            "media_url": None,
+            "media_type": None,
+        },
+        {
+            "id": "banner-4",
+            "kind": "product",
+            "eyebrow": "Staff pick · best for IoT",
+            "tag": "TL-MCU-001",
+            "title": "ESP32-S3 DevKit — the board we reach for first.",
+            "desc": "Dual-core Xtensa, Wi-Fi, BLE 5. The microcontroller behind every MQTT-over-Wi-Fi tutorial in our IoT track.",
+            "cta": "See it in the shop",
+            "href": "/shop?sku=TL-MCU-001",
+            "meta": "",
+            "accentDot": "var(--brand-primary)",
+            "media_url": None,
+            "media_type": None,
+        },
+        {
+            "id": "banner-5",
+            "kind": "tutorial",
+            "eyebrow": "Track spotlight · Platform",
+            "tag": "collab-locks",
+            "title": "Collaborative locks without a backend queue.",
+            "desc": "A small lease + heartbeat protocol that keeps one editor in a tutorial at a time. Advanced platform tutorial.",
+            "cta": "Open tutorial",
+            "href": "/learn",
+            "meta": "Marcus Tan · Platform · 9 min",
+            "accentDot": "var(--brand-primary)",
+            "media_url": None,
+            "media_type": None,
+        },
     ]
 
 
 def _default_settings() -> dict:
     return {
         "theme": {
-            "brand_primary":   "#133250",
+            "brand_primary": "#133250",
             "brand_secondary": "#34a853",
-            "brand_accent":    "#fbbc04",
-            "background":      "#ffffff",
-            "surface":         "#f8f9fa",
-            "text_primary":    "#202124",
-            "text_secondary":  "#5f6368",
-            "font_family":     "Inter",
-            "border_radius":   "8px",
-            "hero_bg":         "#1a1a2e",
-            "code_theme":      "tomorrow",
+            "brand_accent": "#fbbc04",
+            "background": "#ffffff",
+            "surface": "#f8f9fa",
+            "text_primary": "#202124",
+            "text_secondary": "#5f6368",
+            "font_family": "Inter",
+            "border_radius": "8px",
+            "hero_bg": "#1a1a2e",
+            "code_theme": "tomorrow",
         },
         "video_max_upload_mb": cfg.video_max_upload_mb,
-        "open_registration":   cfg.open_registration,
-        "site_name":           cfg.site_name,
-        "site_description":    cfg.site_description,
-        "updated_at":          datetime.now(timezone.utc),
-        "updated_by":          None,
-        "banners":             _default_banners(),
+        "open_registration": cfg.open_registration,
+        "site_name": cfg.site_name,
+        "site_description": cfg.site_description,
+        "updated_at": datetime.now(UTC),
+        "updated_by": None,
+        "banners": _default_banners(),
     }
 
 
@@ -187,6 +223,7 @@ def _migrate_banner_url(url: str | None) -> str | None:
     if url.startswith("/assets/"):
         # Extract the UUID from the path (stem of the filename)
         from pathlib import PurePosixPath
+
         asset_id = PurePosixPath(url).stem
         return f"/media/{asset_id}"
     return url
@@ -209,7 +246,9 @@ async def seed_font_pairings() -> None:
         await db.font_pairings.insert_many(docs, ordered=False)
     except BulkWriteError as exc:
         details = exc.details or {}
-        only_duplicates = all(e.get("code") == 11000 for e in details.get("writeErrors", []))
+        only_duplicates = all(
+            e.get("code") == 11000 for e in details.get("writeErrors", [])
+        )
         if not only_duplicates or details.get("writeConcernErrors"):
             raise
 
@@ -222,7 +261,9 @@ async def seed_defaults() -> None:
         # insert can win, so there is never more than one settings document.
         # (All reads/writes use the empty filter {}, so the _id value is free.)
         try:
-            await db.platform_settings.insert_one({"_id": "platform", **_default_settings()})
+            await db.platform_settings.insert_one(
+                {"_id": "platform", **_default_settings()}
+            )
         except DuplicateKeyError:
             pass
     else:

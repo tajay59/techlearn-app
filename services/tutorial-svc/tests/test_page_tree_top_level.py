@@ -1,5 +1,6 @@
 """A saved page tree keeps only its three top-level keys; how it was saved
 goes in the version, never in the tree."""
+
 import pytest
 from pydantic import ValidationError
 
@@ -11,10 +12,19 @@ def body(**extra) -> dict:
 
 
 def test_unknown_top_level_keys_are_not_stored():
-    tree = PageTreeIn.model_validate(body(
-        __proto__={"polluted": True}, published_version_id="0" * 24, title="<script>", theme={"x": 1},
-    ))
-    assert tree.tree_doc() == {"schema_version": "1.8", "canvas_max_width": "760px", "layout": []}
+    tree = PageTreeIn.model_validate(
+        body(
+            __proto__={"polluted": True},
+            published_version_id="0" * 24,
+            title="<script>",
+            theme={"x": 1},
+        )
+    )
+    assert tree.tree_doc() == {
+        "schema_version": "1.8",
+        "canvas_max_width": "760px",
+        "layout": [],
+    }
 
 
 def test_save_type_and_label_are_read_but_not_stored():

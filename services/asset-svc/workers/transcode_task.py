@@ -1,12 +1,15 @@
-import json
-import structlog
 import asyncio
+import json
+from datetime import UTC
+
 import pymongo
 import redis as sync_redis
+import structlog
+
 from celery_app import celery_app
 from config import settings
-from workers.ffmpeg_worker import run_ffmpeg, extract_thumbnail
 from storage import storage
+from workers.ffmpeg_worker import extract_thumbnail, run_ffmpeg
 
 logger = structlog.get_logger()
 
@@ -40,8 +43,10 @@ def _publish_progress(r, asset_id: str, payload: dict) -> None:
 
 def _publish(topic: str, payload: dict) -> None:
     async def _inner():
-        from aiokafka import AIOKafkaProducer
         import json
+
+        from aiokafka import AIOKafkaProducer
+
         producer = AIOKafkaProducer(bootstrap_servers=settings.kafka_bootstrap_servers)
         await producer.start()
         try:
@@ -55,13 +60,19 @@ def _publish(topic: str, payload: dict) -> None:
         # Queue it in the outbox; asset-svc's producer sends it once Kafka is
         # back (kafka/producer.py, TAD RISK-14).
         logger.warning("kafka_send_failed", topic=topic, error=str(exc))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc)
+        from datetime import datetime
+
+        now = datetime.now(UTC)
         try:
-            _get_db().event_outbox.insert_one({
-                "topic": topic, "payload": payload, "created_at": now,
-                "next_attempt_at": now, "attempts": 0,
-            })
+            _get_db().event_outbox.insert_one(
+                {
+                    "topic": topic,
+                    "payload": payload,
+                    "created_at": now,
+                    "next_attempt_at": now,
+                    "attempts": 0,
+                }
+            )
         except Exception as db_exc:
             logger.error("kafka_publish_failed", topic=topic, error=str(db_exc))
 
@@ -74,21 +85,35 @@ def _publish(topic: str, payload: dict) -> None:
     retry_backoff_max=300,
     retry_jitter=True,
 )
-def transcode_video(self, asset_id: str, storage_path: str, uploaded_by: str | None = None):
+def transcode_video(
+    self, asset_id: str, storage_path: str, uploaded_by: str | None = None
+):
     db = _get_db()
     r = _get_redis()
 
     try:
         db.assets.update_one(
             {"_id": asset_id},
-            {"$set": {"transcode_status": "processing", "transcode_progress": 0, "transcode_codec": "h264"}},
+            {
+                "$set": {
+                    "transcode_status": "processing",
+                    "transcode_progress": 0,
+                    "transcode_codec": "h264",
+                }
+            },
         )
         _publish_progress(r, asset_id, {"status": "processing", "progress": 0})
 
         def _progress_cb(aid: str, pct: int):
             db.assets.update_one(
                 {"_id": aid},
-                {"$set": {"transcode_status": "processing", "transcode_progress": pct, "transcode_codec": "h264"}},
+                {
+                    "$set": {
+                        "transcode_status": "processing",
+                        "transcode_progress": pct,
+                        "transcode_codec": "h264",
+                    }
+                },
             )
             _publish_progress(r, aid, {"status": "processing", "progress": pct})
 
@@ -100,9 +125,13 @@ def transcode_video(self, asset_id: str, storage_path: str, uploaded_by: str | N
             thumb_ref = None
             if thumb_local:
                 try:
-                    thumb_ref = storage.register(thumb_local, f"videos/thumbnails/{asset_id}.jpg")
+                    thumb_ref = storage.register(
+                        thumb_local, f"videos/thumbnails/{asset_id}.jpg"
+                    )
                 except Exception as exc:
-                    logger.warning("Thumbnail register failed for %s: %s", asset_id, exc)
+                    logger.warning(
+                        "Thumbnail register failed for %s: %s", asset_id, exc
+                    )
 
             stored_ref = storage.register(result, f"videos/transcoded/{asset_id}.mp4")
 
@@ -116,24 +145,50 @@ def transcode_video(self, asset_id: str, storage_path: str, uploaded_by: str | N
 
             db.assets.update_one({"_id": asset_id}, {"$set": update})
             _publish_progress(r, asset_id, {"status": "ready", "progress": 100})
-            _publish("asset.ready", {"asset_id": asset_id, "uploaded_by": uploaded_by, "transcoded_path": stored_ref})
+            _publish(
+                "asset.ready",
+                {
+                    "asset_id": asset_id,
+                    "uploaded_by": uploaded_by,
+                    "transcoded_path": stored_ref,
+                },
+            )
         else:
             db.assets.update_one(
                 {"_id": asset_id},
-                {"$set": {"transcode_status": "failed", "transcode_progress": None, "error_message": result}},
+                {
+                    "$set": {
+                        "transcode_status": "failed",
+                        "transcode_progress": None,
+                        "error_message": result,
+                    }
+                },
             )
-            _publish_progress(r, asset_id, {"status": "failed", "progress": None, "error": result})
-            _publish("asset.failed", {"asset_id": asset_id, "uploaded_by": uploaded_by, "error": result})
+            _publish_progress(
+                r, asset_id, {"status": "failed", "progress": None, "error": result}
+            )
+            _publish(
+                "asset.failed",
+                {"asset_id": asset_id, "uploaded_by": uploaded_by, "error": result},
+            )
 
     except Exception as exc:
-        logger.error("Transcode task crashed for asset %s: %s", asset_id, exc, exc_info=True)
+        logger.error(
+            "Transcode task crashed for asset %s: %s", asset_id, exc, exc_info=True
+        )
         if self.request.retries < self.max_retries:
             raise self.retry(exc=exc)
         # All retries exhausted — mark permanently failed
         try:
             db.assets.update_one(
                 {"_id": asset_id},
-                {"$set": {"transcode_status": "failed", "transcode_progress": None, "error_message": str(exc)}},
+                {
+                    "$set": {
+                        "transcode_status": "failed",
+                        "transcode_progress": None,
+                        "error_message": str(exc),
+                    }
+                },
             )
         except Exception:
             pass

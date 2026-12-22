@@ -4,6 +4,7 @@
 when every uvicorn worker runs it at once. A failure is logged, not raised:
 series pages then load more slowly, but the service still starts.
 """
+
 import logging
 
 from pymongo import ASCENDING, DESCENDING, TEXT
@@ -17,8 +18,16 @@ INDEXES = [
     ("series", [("listing.track_id", ASCENDING)], {}),
     ("series", [("listing.tutorial_ids", ASCENDING)], {}),
     ("series", [("author_id", ASCENDING)], {}),
-    ("series", [("listing.title", TEXT), ("listing.summary", TEXT)], {"name": "series_text"}),
-    ("series_versions", [("series_id", ASCENDING), ("version_number", ASCENDING)], {"unique": True}),
+    (
+        "series",
+        [("listing.title", TEXT), ("listing.summary", TEXT)],
+        {"name": "series_text"},
+    ),
+    (
+        "series_versions",
+        [("series_id", ASCENDING), ("version_number", ASCENDING)],
+        {"unique": True},
+    ),
     ("tutorials", [("series_id", ASCENDING)], {}),
 ]
 
