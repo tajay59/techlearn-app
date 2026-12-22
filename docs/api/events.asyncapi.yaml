@@ -1260,7 +1260,9 @@ operations:
     title: notif-svc forgets the person's address
     description: |
       Deletes the `email_logs` entries sent to the address, and the
-      `event_dead_letters` entries whose payload holds it.
+      `event_dead_letters` entries whose payload holds it or the person's ID,
+      except a failed `user.deleted`. E-mails that still wait for the account are
+      not sent.
     tags:
       - name: kafka
     bindings:
