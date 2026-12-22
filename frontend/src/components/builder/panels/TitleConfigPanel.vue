@@ -255,7 +255,7 @@ const VISIBILITY_ITEMS = [
     <div>
 
       <!-- ── Pinned bar ────────────────────────────────────────────────────── -->
-      <VSheet v-if="pinnedFields.length" color="grey-lighten-5" class="px-4 pt-3 pb-2.5 border-b">
+      <VSheet v-if="pinnedFields.length" color="var(--b-surface)" class="px-4 pt-3 pb-2.5 border-b">
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-1.5">
             <AppIcon icon="push_pin" class="text-[14px]! text-amber-400" style="font-variation-settings:" />
@@ -296,7 +296,7 @@ const VISIBILITY_ITEMS = [
       </div> -->
 
       <!-- ── Mode toggle ───────────────────────────────────────────────────── -->
-      <VSheet color="grey-lighten-5" class="flex items-center justify-between px-4 py-2 border-y">
+      <VSheet color="var(--b-surface)" class="flex items-center justify-between px-4 py-2 border-y">
         <span class="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Mode</span>
         <VBtnToggle v-model="mode" density="compact" variant="outlined" divided mandatory rounded>
           <VBtn value="basic"    size="small">Basic</VBtn>
@@ -446,7 +446,7 @@ const VISIBILITY_ITEMS = [
                   hide-details
                   @update:model-value="patchTypo({ variableFontAxes: { ...(typo.variableFontAxes ?? {}), wght: $event as number } })"
                 />
-                <VChip color="purple" size="small" variant="tonal">
+                <VChip color="#7b1fa2" size="small" variant="tonal">
                   <template #prepend>
                     <AppIcon icon="bolt" class="text-[10px]! mr-1" />
                   </template>
@@ -584,7 +584,7 @@ const VISIBILITY_ITEMS = [
               <!-- Margin box model -->
               <div>
                 <div class="field-label">Margin</div>
-                <VSheet rounded="xl" color="grey-lighten-5" border class="p-3 flex flex-col items-center gap-2">
+                <VSheet rounded="xl" color="var(--b-surface)" border class="p-3 flex flex-col items-center gap-2">
                   <VTextField :model-value="layout.marginTop ?? ''" density="compact" variant="solo-inverted" hide-details
                      class="box-input border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="patchLayout({ marginTop: $event || undefined })" />
@@ -608,7 +608,7 @@ const VISIBILITY_ITEMS = [
               <!-- Padding box model -->
               <div>
                 <div class="field-label">Padding</div>
-                <VSheet rounded="xl" color="grey-lighten-5" border class="p-3 flex flex-col items-center gap-2">
+                <VSheet rounded="xl" color="var(--b-surface)" border class="p-3 flex flex-col items-center gap-2">
                   <VTextField :model-value="layout.paddingTop ?? ''" density="compact" variant="solo-inverted" hide-details
                      class="box-input border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="patchLayout({ paddingTop: $event || undefined })" />

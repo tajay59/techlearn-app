@@ -1,6 +1,8 @@
 // Colour values for Vuetify components, from the theme (plugins/vuetifyTheme.ts).
-// The app builds Vuetify without its colour classes, so a colour *name* such as
-// color="success" styles nothing; a colour value is applied as a style.
+// Vuetify styles theme names (color="success") with its theme classes, but not
+// its palette names (grey-lighten-2), which the app doesn't build. Colours that
+// authors type can be either, so blocks resolve them here to a value, which
+// Vuetify applies as a style.
 
 import { useTheme } from 'vuetify'
 import { isCssColour, vuetifyColour } from '@/utils/cssColour'

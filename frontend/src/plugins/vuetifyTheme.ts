@@ -1,10 +1,11 @@
 // Vuetify's theme colours, taken from the design tokens in assets/main.css
 // (design brief 5.3, DC-12 and DC-16) instead of the md3 blueprint's purple.
 //
-// The app builds Vuetify without its colour classes (theme.utilities in
-// extras.ts, $color-pack in styles/settings.scss), so color="success" adds a
-// class that nothing styles. Components that colour Vuetify parts pass a
-// colour value instead, through composables/useThemeColour.ts.
+// The theme's colour classes are on (theme.utilities in extras.ts), so a theme
+// name such as color="success" takes these colours. Vuetify's palette names
+// (grey-lighten-2 …) are not built ($color-pack in styles/settings.scss) and
+// style nothing. Colours that authors type go through
+// composables/useThemeColour.ts, which also handles palette names.
 //
 // Nothing here imports Vuetify: extras.ts loads it only for the pages that need it.
 

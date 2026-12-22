@@ -42,7 +42,12 @@ function loadVuetify(app: App) {
       blueprint: md3,
       theme: {
         defaultTheme: 'light',
-        utilities: false,
+        // The theme's colour classes (bg-primary, text-error, border-success …),
+        // so color="primary" and type="warning" style something. They sit in
+        // @layer vuetify-utilities, below Tailwind's utilities, and no Tailwind
+        // class has these names. Palette names (grey-lighten-2 …) stay unstyled:
+        // $color-pack is off in styles/settings.scss; use a token instead.
+        utilities: true,
         themes: { light: { colors: tokenColours() } },
       },
       display: {
