@@ -9,6 +9,14 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+### Added
+
+- ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
+
+### Fixed
+
+- The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
+
 ### Security
 
 - A saved page tree keeps only `schema_version`, `canvas_max_width` and `layout`; any other top-level key a client sends is dropped instead of stored. A save's `_save_type` must be `autosave` or `manual` (a client could store `published` before), and its `_label` is at most 200 characters. (TH-65)
@@ -34,7 +42,6 @@ Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [a
 
 - pre-commit (`.pre-commit-config.yaml`): ruff check, LF line endings and no file over 1 MB on each commit, and gitleaks over what is staged. CI runs the same hooks over every file. Install once per clone: `uv tool install pre-commit`, then `pre-commit install`. [P1-24, CD-7]
 - The `main-red` report (`.github/workflows/main-red.yml`): when the Release run on `main` fails, an issue labelled `main-red` is opened, or commented on, naming the run and the commit; it is closed when `main` is green again. [P1-24, CC-10]
-- ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
 
 ### Changed
 
@@ -49,7 +56,6 @@ Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [a
 - **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
 - Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
 - **Colours authors type into timelines, procedures and buttons are shown as given**, including names such as `red`, `grey` and `transparent` and values such as `oklch()`; before, they showed as the brand colour or the default line colour. A name that isn't a CSS colour or a theme colour, such as `grey-lighten-2`, still gives the brand colour. Text on a coloured card title, dot, alert or button is ink or white, whichever reads (black on the few mid colours where neither reaches 4.5:1), also on light `var(--…)` tokens and see-through colours, which had white text at 1.3:1 to 2.2:1. Text in an event's colour, and a comparison table's badge, that wouldn't read on the page, such as `yellow` or `transparent`, is shown in ink. A badge's text is measured on its own tinted background, and text colours are chosen again when the site's theme loads after the page.
-- The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
 
 ### Security
 
