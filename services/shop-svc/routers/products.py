@@ -75,7 +75,7 @@ def _list_cache_key(
         ],
         sort_keys=True,
     )
-    digest = hashlib.md5(fingerprint.encode()).hexdigest()
+    digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
     return f"shop:products:{digest}"
 
 

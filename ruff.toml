@@ -1,8 +1,8 @@
 # Ruff — the Python lint and format gate (CONTRIBUTING CD-1, CC-2).
 # `ruff format` lays out every file (its defaults: 88 columns, double quotes);
-# `ruff check` runs the rule groups below. Rule groups are added one at a
-# time, each at zero findings; bugbear (B) and the chosen security rules (S)
-# come next.
+# `ruff check` runs the rule groups below, each added at zero findings. Fix a
+# new finding, or ignore it on its own line and say why:
+#     subprocess.run(cmd)  # noqa: S603 - why this call is safe
 target-version = "py315"
 # Each service imports its own modules by bare name (config, db, routers, ...):
 # its folder is a source root, so import sorting files them as first-party.
@@ -22,6 +22,20 @@ select = [
   "I",      # imports sorted: standard library, third-party, then the project's own
   "UP",     # syntax of the target Python (X | None, list[str], datetime.UTC, ...)
   "B",      # bugbear: likely bugs (a raise that hides its cause, zip() of unequal lists, ...)
+  # Security (flake8-bandit): the rules CONTRIBUTING CC-2 chose, not the whole group.
+  "S105",   # a password or token written into the code: assigned,
+  "S106",   #   passed as an argument,
+  "S107",   #   or as a parameter's default
+  "S108",   # a fixed file name under /tmp
+  "S301",   # pickle
+  "S307",   # eval()
+  "S324",   # md5 or sha1 where the hash protects something
+  "S501",   # verify=False on an HTTPS request
+  "S506",   # yaml.load() without a safe loader
+  "S602",   # subprocess with shell=True
+  "S603",   # subprocess: is any argument someone else's input?
+  "S604",   # any call with shell=True
+  "S605",   # os.system() and its relatives
 ]
 
 [lint.flake8-bugbear]
@@ -43,3 +57,10 @@ extend-immutable-calls = [
 [lint.per-file-ignores]
 # Interactive one-off CLI: blocking on input() inside its asyncio.run() is intended.
 "scripts/seed-admin.py" = ["ASYNC250"]
+# Tests make up the passwords and tokens of the accounts they create, and start
+# the program under test with arguments they wrote themselves.
+"**/tests/**" = ["S105", "S106", "S603"]
+"**/test_*.py" = ["S105", "S106", "S603"]
+# The password of the users in the throwaway stack that the stack smoke test boots.
+"scripts/ci/seed_smoke_users.py" = ["S105"]
+"scripts/ci/workflow_check.py" = ["S105"]

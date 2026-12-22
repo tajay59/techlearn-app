@@ -43,7 +43,7 @@ def _published_cache_key(
     category: str | None, tags: str | None, page: int, per_page: int
 ) -> str:
     fingerprint = json.dumps([category, tags, page, per_page], sort_keys=True)
-    digest = hashlib.md5(fingerprint.encode()).hexdigest()
+    digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
     return f"tutorials:published:{digest}"
 
 

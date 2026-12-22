@@ -98,7 +98,7 @@ def fragments(root: Path) -> list[Path]:
 
     def added(p: Path) -> tuple[int, str]:
         try:
-            out = subprocess.run(
+            out = subprocess.run(  # noqa: S603 - git, on a path from this script's own glob
                 [
                     "git",
                     "log",
