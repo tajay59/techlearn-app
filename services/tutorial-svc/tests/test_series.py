@@ -7,7 +7,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from models.series import SeriesContentIn, SeriesCreate, SeriesSave
+from models.series import SeriesCreate, SeriesSave
 from routers import series as routes
 from utils import series as rules
 
@@ -162,13 +162,13 @@ def test_listing_copies_the_published_snapshot_for_lists_and_search():
 
 def test_tc_ser_05_the_avr_basics_page_fits_the_fields():
     """TC-SER-05: the series page text in scripts/data/avr_basics/REPORT.md."""
-    body = SeriesCreate(slug="avr-basics", content={
+    body = SeriesCreate.model_validate({"slug": "avr-basics", "content": {
         "title": "AVR Basics: Programming the ATtiny2313 in C",
         "summary": "Learn how a microcontroller works by programming one. " * 5,
         "what_you_build": "An ATtiny2313 on a breadboard with eight LEDs, two buttons and a seven-segment display.",
         "difficulty": "beginner",
         "items": [{"tutorial_id": str(ObjectId())} for _ in range(7)],
-    })
+    }})
     assert body.content.cover_asset_id is None and len(body.content.items) == 7
 
 
@@ -187,7 +187,7 @@ def test_requests_are_checked(bad):
 
 def test_a_save_names_the_version_it_started_from():
     with pytest.raises(ValidationError):
-        SeriesSave(content=SeriesContentIn(title="x"))
+        SeriesSave.model_validate({"content": {"title": "x"}})
 
 
 # ── Claims (SER-7) with a stand-in collection ────────────────────────────────

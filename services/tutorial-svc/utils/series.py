@@ -99,7 +99,7 @@ def pinned_version_ids(series: dict) -> list:
         "in_review": wf.get("review_version_id"),
         "approved": wf.get("approved_version_id"),
         "published": series.get("published_version_id"),
-    }.get(series.get("status"))
+    }.get(series.get("status") or "")
     return [pin] if pin else []
 
 

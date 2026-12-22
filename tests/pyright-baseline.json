@@ -108,11 +108,7 @@
     "error_reporting.py": {
       "reportArgumentType": 1
     },
-    "routers/search.py": {
-      "reportArgumentType": 1
-    },
     "tests/test_search_limits.py": {
-      "reportArgumentType": 15,
       "reportAttributeAccessIssue": 1
     }
   },

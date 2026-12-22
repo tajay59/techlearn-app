@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import json
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo.errors import ExecutionTimeout, OperationFailure
@@ -60,7 +61,7 @@ async def find_series(db, q: str, category: str | None, tags: str | None,
         query["listing.category"] = category
     if difficulty:
         query["listing.difficulty"] = difficulty
-    projection = {"slug": 1, "listing": 1, "published_at": 1}
+    projection: dict[str, Any] = {"slug": 1, "listing": 1, "published_at": 1}
     sort = [("published_at", -1)]
     if q:
         projection["score"] = {"$meta": "textScore"}
@@ -87,9 +88,9 @@ async def find_series(db, q: str, category: str | None, tags: str | None,
 @router.get("/search")
 async def search(
     q: str = Query(default=""),
-    category: str = Query(default=None),
-    tags: str = Query(default=None),
-    difficulty: str = Query(default=None),
+    category: str | None = Query(default=None),
+    tags: str | None = Query(default=None),
+    difficulty: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=20, ge=1, le=100),
     db=Depends(get_db),
@@ -110,7 +111,7 @@ async def search(
     if difficulty:
         query["metadata.difficulty"] = difficulty
 
-    projection = {
+    projection: dict[str, Any] = {
         "slug": 1, "title": 1, "subtitle": 1, "description": 1,
         "category": 1, "tags": 1, "published_at": 1, "metadata.difficulty": 1,
     }
