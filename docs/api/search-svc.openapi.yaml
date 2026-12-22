@@ -62,21 +62,27 @@ paths:
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Category
         description: Exact category name.
       - name: tags
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Tags
         description: Comma-separated; a tutorial matches if it has any of them.
       - name: difficulty
         in: query
         required: false
         schema:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Difficulty
         description: The tutorial's `metadata.difficulty`, such as `beginner`, `intermediate` or `advanced`.
       - name: page
