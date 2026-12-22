@@ -11,7 +11,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [0.10.0] - 2026-12-22
 
-Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [app#87] · API and events: contract 0.6.0 (unchanged)
+Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [app#87], [app#88] · API and events: contract 0.6.0 (unchanged)
 
 **Release notes.** Colours that authors choose now show in tutorials: procedure step dots and the step callouts have their colours again, and a colour typed into a timeline, a procedure or a button, such as `red` or `transparent`, is shown as given. Text on a coloured card, button or badge is always dark or light enough to read. Diagrams are drawn by a new version of Mermaid and look a little different: a plain font, lighter gantt bars, and labels shown exactly as written; a link in a diagram works only if it is `https:` or on this site. Behind the scenes, the database moves to MongoDB 9.0.
 
@@ -636,3 +636,4 @@ Defaults chosen while writing, which can be changed:
 [app#82]: https://github.com/tajay59/techlearn-app/pull/82
 [app#85]: https://github.com/tajay59/techlearn-app/pull/85
 [app#87]: https://github.com/tajay59/techlearn-app/pull/87
+[app#88]: https://github.com/tajay59/techlearn-app/pull/88
