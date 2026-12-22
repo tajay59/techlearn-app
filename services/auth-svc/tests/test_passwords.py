@@ -1,5 +1,6 @@
 """Password hashes (TRD SEC-2, SEC-10): Argon2id for new ones, bcrypt still
 checked, and old hashes upgraded at sign-in."""
+
 import asyncio
 import time
 
@@ -8,7 +9,13 @@ import pytest
 from argon2 import PasswordHasher
 
 from utils import passwords
-from utils.passwords import hash_password, hash_password_sync, upgrade_hash, verify_password, verify_password_sync
+from utils.passwords import (
+    hash_password,
+    hash_password_sync,
+    upgrade_hash,
+    verify_password,
+    verify_password_sync,
+)
 
 PASSWORD = "correct horse battery"
 
@@ -45,7 +52,9 @@ def test_weaker_argon2_settings_ask_for_a_rehash():
     assert verify_password_sync(PASSWORD, weak) == (True, True)
 
 
-@pytest.mark.parametrize("stored", ["", "plain-text", "$2b$12$damaged", "$argon2id$damaged"])
+@pytest.mark.parametrize(
+    "stored", ["", "plain-text", "$2b$12$damaged", "$argon2id$damaged"]
+)
 def test_empty_unknown_or_damaged_hash_never_matches(stored):
     assert verify_password_sync(PASSWORD, stored) == (False, False)
 
@@ -54,7 +63,9 @@ def test_long_password_against_bcrypt_fails_without_an_error(bcrypt_hash):
     assert verify_password_sync("é" * 72, bcrypt_hash) == (False, False)
 
 
-def test_bcrypt_setting_writes_bcrypt_and_never_downgrades(monkeypatch, argon2_hash, bcrypt_hash):
+def test_bcrypt_setting_writes_bcrypt_and_never_downgrades(
+    monkeypatch, argon2_hash, bcrypt_hash
+):
     monkeypatch.setenv("PASSWORD_HASH", "bcrypt")
     written = hash_password_sync(PASSWORD)
     assert written.startswith("$2b$12$")
@@ -103,6 +114,7 @@ class FakeUsers:
 
         class Result:
             modified_count = int(matched)
+
         return Result()
 
 

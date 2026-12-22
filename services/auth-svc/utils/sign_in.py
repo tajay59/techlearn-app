@@ -4,7 +4,8 @@ Every way to sign in ends here, so the rule is in one place: an account with a
 second factor gets a session only after its code, and an account whose role
 must have one gets a session only after setting it up.
 """
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 
 import structlog
 from fastapi import Request, Response
@@ -29,7 +30,12 @@ async def ask_second_step(redis, user: dict, request: Request) -> SecondStep:
     """The answer to a right password when more is needed: no cookie, no token."""
     kind = second_step(user)
     token, secret = await challenges.start(redis, user, kind)
-    log.info("second_step_asked", user_id=str(user["_id"]), kind=kind, address=client_ip(request))
+    log.info(
+        "second_step_asked",
+        user_id=str(user["_id"]),
+        kind=kind,
+        address=client_ip(request),
+    )
     return step_answer(user, kind, token, secret)
 
 
@@ -39,16 +45,22 @@ def step_answer(user: dict, kind: str, token: str, secret: bytes | None) -> Seco
         challenge=token,
         expires_in=challenges.lifetime(kind),
         secret=second_factor.secret_text(secret) if secret else None,
-        otpauth_uri=second_factor.otpauth_uri(secret, user["email"]) if secret else None,
+        otpauth_uri=second_factor.otpauth_uri(secret, user["email"])
+        if secret
+        else None,
     )
 
 
-async def finish_sign_in(db, user: dict, request: Request, response: Response, *, with_code: bool) -> TokenResponse:
+async def finish_sign_in(
+    db, user: dict, request: Request, response: Response, *, with_code: bool
+) -> TokenResponse:
     """Start the session and set its cookies."""
     if not with_code and second_step(user):
         raise RuntimeError("a sign-in that needs a second step can't finish without it")
     user_id = str(user["_id"])
     session = await start_session(db, user_id, request, second_factor=with_code)
-    await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": datetime.now(timezone.utc)}})
+    await db.users.update_one(
+        {"_id": user["_id"]}, {"$set": {"last_login": datetime.now(UTC)}}
+    )
     set_session_cookies(response, session.refresh_token, session.max_age)
     return token_response(user_id, user["role"], session.session_id)

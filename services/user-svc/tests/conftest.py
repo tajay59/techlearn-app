@@ -1,6 +1,7 @@
 """Throwaway settings so config.Settings() validates; the same values as
 tests/service_smoke/conftest.py. The API tests' MongoDB comes from the shared
 fixtures (techlearn_common.testing)."""
+
 import os
 
 for key, value in {

@@ -17,7 +17,18 @@ import re
 import sys
 from pathlib import Path
 
-TYPES = ("feat", "fix", "docs", "test", "refactor", "perf", "build", "ci", "chore", "revert")
+TYPES = (
+    "feat",
+    "fix",
+    "docs",
+    "test",
+    "refactor",
+    "perf",
+    "build",
+    "ci",
+    "chore",
+    "revert",
+)
 SUMMARY_MAX = 72
 
 TITLE_RE = re.compile(
@@ -52,7 +63,9 @@ def title_problems(title: str) -> list[str]:
     if summary.rstrip().endswith("."):
         problems.append("The summary ends with a full stop; leave it out.")
     if len(summary) > SUMMARY_MAX:
-        problems.append(f"The summary is {len(summary)} characters; keep it to {SUMMARY_MAX}.")
+        problems.append(
+            f"The summary is {len(summary)} characters; keep it to {SUMMARY_MAX}."
+        )
     return problems
 
 
@@ -69,13 +82,21 @@ def needs_changelog(files: list[str]) -> bool:
 
 
 def is_fragment(f: str) -> bool:
-    return f.startswith(FRAGMENT_DIR) and f.endswith(".md") and f != FRAGMENT_DIR + "README.md"
+    return (
+        f.startswith(FRAGMENT_DIR)
+        and f.endswith(".md")
+        and f != FRAGMENT_DIR + "README.md"
+    )
 
 
 def changelog_problems(files: list[str], labels: list[str], author: str) -> list[str]:
     if author in BOTS or SKIP_LABEL in labels:
         return []
-    if "CHANGELOG.md" in files or any(is_fragment(f) for f in files) or not needs_changelog(files):
+    if (
+        "CHANGELOG.md" in files
+        or any(is_fragment(f) for f in files)
+        or not needs_changelog(files)
+    ):
         return []
     return [
         "This pull request changes more than documentation but adds no changelog entry. "
@@ -107,12 +128,15 @@ def main(argv: list[str]) -> int:
         return 2
     author = os.environ.get("PR_AUTHOR", "")
     if argv[1] == "title":
-        problems = [] if author in BOTS else title_problems(os.environ.get("PR_TITLE", ""))
+        problems = (
+            [] if author in BOTS else title_problems(os.environ.get("PR_TITLE", ""))
+        )
     else:
         labels = json.loads(os.environ.get("PR_LABELS") or "[]")
         files = os.environ.get("CHANGED_FILES", "").splitlines()
         problems = changelog_problems(files, labels, author) + release_problems(
-            os.environ.get("PR_TITLE", ""), leftover_fragments(Path(__file__).resolve().parents[2])
+            os.environ.get("PR_TITLE", ""),
+            leftover_fragments(Path(__file__).resolve().parents[2]),
         )
     for p in problems:
         print(f"::error::{p}")

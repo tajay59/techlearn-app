@@ -4,15 +4,19 @@ Each uvicorn worker has its own, so a search can be up to `ttl` seconds stale
 after a tutorial is published or changed. That is the price of not adding a
 Redis connection to search-svc; the shared server runs one worker.
 """
+
 from __future__ import annotations
 
 import time
 from collections import OrderedDict
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 class TTLCache:
-    def __init__(self, maxsize: int, ttl: float, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self, maxsize: int, ttl: float, clock: Callable[[], float] = time.monotonic
+    ):
         self.maxsize = maxsize
         self.ttl = ttl
         self._clock = clock

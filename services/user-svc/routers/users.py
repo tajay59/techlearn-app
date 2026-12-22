@@ -1,19 +1,19 @@
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import structlog
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo import ReturnDocument
-from bson import ObjectId
-from datetime import datetime, timezone
+
 from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
-from models.user import UserCreate, UserInvite, UserUpdate, UserResponse, EditorPrefs
+from models.user import EditorPrefs, UserCreate, UserInvite, UserResponse, UserUpdate
+from techlearn_common.sessions import end_sessions
 from utils.auth import get_current_user
 from utils.passwords import hash_password
-from techlearn_common.sessions import end_sessions
 
 log = structlog.get_logger()
 
@@ -31,13 +31,17 @@ def _serialize(user: dict) -> dict:
 
 
 @router.get("", response_model=list[UserResponse])
-async def list_users( current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+async def list_users(
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     _, role = current_user
     log.debug("list_users_called", role=role)
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     users = await db.users.find().to_list(length=200)
     return [_serialize(u) for u in users]
+
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(
@@ -49,38 +53,49 @@ async def create_user(
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
-    existing = await db.users.find_one( {"$or": [{"email": body.email}, {"username": body.username}]} )
+    existing = await db.users.find_one(
+        {"$or": [{"email": body.email}, {"username": body.username}]}
+    )
 
     if existing:
-        raise HTTPException( status_code=status.HTTP_409_CONFLICT, detail="Email or username already taken", )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email or username already taken",
+        )
 
     hashed = await hash_password(body.password)
     doc = {
-        "username":        body.username,
-        "email":           body.email,
+        "username": body.username,
+        "email": body.email,
         "hashed_password": hashed,
-        "full_name":       body.full_name,
-        "role":            body.role,
-        "is_active":       True,
-        "created_at":      datetime.now(timezone.utc),
-        "last_login":      None,
+        "full_name": body.full_name,
+        "role": body.role,
+        "is_active": True,
+        "created_at": datetime.now(UTC),
+        "last_login": None,
     }
     result = await db.users.insert_one(doc)
     doc["_id"] = result.inserted_id
 
-    await publish("user.created", {
-        "user_id":  str(result.inserted_id),
-        "username": body.username,
-        "role":     body.role,
-        "email":    body.email,
-    })
-    await publish("email.user_created", {
-        "email":     body.email,
-        "username":  body.username,
-        "full_name": body.full_name,
-        "role":      body.role,
-    })
-    
+    await publish(
+        "user.created",
+        {
+            "user_id": str(result.inserted_id),
+            "username": body.username,
+            "role": body.role,
+            "email": body.email,
+        },
+    )
+    await publish(
+        "email.user_created",
+        {
+            "email": body.email,
+            "username": body.username,
+            "full_name": body.full_name,
+            "role": body.role,
+        },
+    )
+
     return _serialize(doc)
 
 
@@ -89,12 +104,19 @@ def _new_invite() -> tuple[str, dict]:
     token = secrets.token_urlsafe(32)
     return token, {
         "invite_token_hash": hashlib.sha256(token.encode()).hexdigest(),
-        "invite_expires_at": datetime.now(timezone.utc) + timedelta(days=settings.invite_valid_days),
+        "invite_expires_at": datetime.now(UTC)
+        + timedelta(days=settings.invite_valid_days),
     }
 
 
-@router.post("/invite", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def invite_user( body: UserInvite, current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+@router.post(
+    "/invite", response_model=UserResponse, status_code=status.HTTP_201_CREATED
+)
+async def invite_user(
+    body: UserInvite,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     """Invite someone by e-mail. The e-mail links to /accept-invite, where they
     set a password (auth-svc routers/invite.py). Inviting an address whose
     invitation is still pending sends a new link and voids the old one."""
@@ -104,7 +126,9 @@ async def invite_user( body: UserInvite, current_user: tuple = Depends(get_curre
     token, invite_fields = _new_invite()
     existing = await db.users.find_one({"email": body.email})
     if existing and existing.get("invite_status") != "pending":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
+        )
     if existing:
         doc = await db.users.find_one_and_update(
             {"_id": existing["_id"], "invite_status": "pending"},
@@ -112,40 +136,53 @@ async def invite_user( body: UserInvite, current_user: tuple = Depends(get_curre
             return_document=ReturnDocument.AFTER,
         )
         if doc is None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
+            )
     else:
         username = body.email.split("@")[0]
         if await db.users.find_one({"username": username}, {"_id": 1}):
-            username = f"{username}-{secrets.token_hex(2)}"   # usernames are unique
+            username = f"{username}-{secrets.token_hex(2)}"  # usernames are unique
         doc = {
-            "username":        username,
-            "email":           body.email,
+            "username": username,
+            "email": body.email,
             "hashed_password": "",
-            "full_name":       body.full_name,
-            "role":            body.role,
-            "is_active":       False,
-            "invite_status":   "pending",
-            "created_at":      datetime.now(timezone.utc),
-            "last_login":      None,
+            "full_name": body.full_name,
+            "role": body.role,
+            "is_active": False,
+            "invite_status": "pending",
+            "created_at": datetime.now(UTC),
+            "last_login": None,
             **invite_fields,
         }
         result = await db.users.insert_one(doc)
         doc["_id"] = result.inserted_id
-        await publish("user.invited", {"user_id": str(result.inserted_id), "email": body.email, "role": body.role})
-    await publish("email.user_invited", {
-        "email":        body.email,
-        "full_name":    body.full_name,
-        "role":         body.role,
-        "invite_token": token,
-        "valid_days":   settings.invite_valid_days,
-    })
+        await publish(
+            "user.invited",
+            {
+                "user_id": str(result.inserted_id),
+                "email": body.email,
+                "role": body.role,
+            },
+        )
+    await publish(
+        "email.user_invited",
+        {
+            "email": body.email,
+            "full_name": body.full_name,
+            "role": body.role,
+            "invite_token": token,
+            "valid_days": settings.invite_valid_days,
+        },
+    )
     return _serialize(doc)
 
 
-
-
 @router.get("/me", response_model=UserResponse)
-async def get_me( current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+async def get_me(
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     user_id, _ = current_user
     user = await db.users.find_one({"_id": ObjectId(user_id), "is_active": True})
     if not user:
@@ -185,7 +222,11 @@ async def put_editor_prefs(
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-async def get_user( user_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+async def get_user(
+    user_id: str,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     caller_id, role = current_user
     if role != "admin" and caller_id != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
@@ -196,7 +237,12 @@ async def get_user( user_id: str, current_user: tuple = Depends(get_current_user
 
 
 @router.put("/{user_id}", response_model=UserResponse)
-async def update_user( user_id: str, body: UserUpdate, current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+async def update_user(
+    user_id: str,
+    body: UserUpdate,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
@@ -221,7 +267,11 @@ async def update_user( user_id: str, body: UserUpdate, current_user: tuple = Dep
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user( user_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db), ):
+async def delete_user(
+    user_id: str,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)

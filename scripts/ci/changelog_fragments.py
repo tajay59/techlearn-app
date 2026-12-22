@@ -32,7 +32,9 @@ FRAGMENT_DIR = "changelog.d"
 UNRELEASED = "## [Unreleased]\n"
 HEADING_RE = re.compile(r"^### (.+?)\s*$")
 
-Sections = dict[str, list[str]]  # heading -> its bullets, each bullet's text with its continuation lines
+Sections = dict[
+    str, list[str]
+]  # heading -> its bullets, each bullet's text with its continuation lines
 
 
 def parse(text: str, name: str = "fragment") -> tuple[Sections, list[str]]:
@@ -58,19 +60,27 @@ def parse(text: str, name: str = "fragment") -> tuple[Sections, list[str]]:
             close()
             current = m[1]
             if current not in HEADINGS:
-                problems.append(f"{name}:{n}: `### {current}` isn't a heading. Use one of: {', '.join(HEADINGS)}.")
+                problems.append(
+                    f"{name}:{n}: `### {current}` isn't a heading. Use one of: {', '.join(HEADINGS)}."
+                )
             if current in sections:
-                problems.append(f"{name}:{n}: `### {current}` comes twice; put its bullets under one heading.")
+                problems.append(
+                    f"{name}:{n}: `### {current}` comes twice; put its bullets under one heading."
+                )
             sections.setdefault(current, [])
         elif current is None:
-            problems.append(f"{name}:{n}: text before the first heading; start with `### Added` or another heading.")
+            problems.append(
+                f"{name}:{n}: text before the first heading; start with `### Added` or another heading."
+            )
         elif line.startswith("- "):
             close()
             bullet = [line]
         elif line.startswith("  ") and bullet is not None:
             bullet.append(line)
         else:
-            problems.append(f"{name}:{n}: each entry is a bullet (`- `); indent its further lines by two spaces.")
+            problems.append(
+                f"{name}:{n}: each entry is a bullet (`- `); indent its further lines by two spaces."
+            )
     close()
     if not sections and not problems:
         problems.append(f"{name}: no heading and no bullet; the file is empty.")
@@ -89,8 +99,18 @@ def fragments(root: Path) -> list[Path]:
     def added(p: Path) -> tuple[int, str]:
         try:
             out = subprocess.run(
-                ["git", "log", "--diff-filter=A", "--format=%ct", "--", str(p.relative_to(root))],
-                cwd=root, capture_output=True, text=True, check=True,
+                [
+                    "git",
+                    "log",
+                    "--diff-filter=A",
+                    "--format=%ct",
+                    "--",
+                    str(p.relative_to(root)),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=True,
             ).stdout.split()
         except (OSError, subprocess.CalledProcessError):
             out = []
@@ -106,8 +126,12 @@ def merge(into: Sections, more: Sections) -> None:
 
 
 def render(sections: Sections) -> str:
-    order = sorted(sections, key=lambda h: HEADINGS.index(h) if h in HEADINGS else len(HEADINGS))
-    return "".join(f"### {h}\n\n" + "\n".join(sections[h]) + "\n\n" for h in order if sections[h])
+    order = sorted(
+        sections, key=lambda h: HEADINGS.index(h) if h in HEADINGS else len(HEADINGS)
+    )
+    return "".join(
+        f"### {h}\n\n" + "\n".join(sections[h]) + "\n\n" for h in order if sections[h]
+    )
 
 
 def unreleased_span(changelog: str) -> tuple[int, int]:
@@ -136,11 +160,19 @@ def collect(root: Path) -> str:
     path = root / "CHANGELOG.md"
     text = path.read_text(encoding="utf-8")
     start, end = unreleased_span(text)
-    existing, bad = parse(text[start:end], "CHANGELOG.md Unreleased") if text[start:end].strip() else ({}, [])
+    existing, bad = (
+        parse(text[start:end], "CHANGELOG.md Unreleased")
+        if text[start:end].strip()
+        else ({}, [])
+    )
     if bad:
         raise ValueError("\n".join(bad))
     merge(existing, joined)
-    path.write_text(text[:start] + "\n" + render(existing) + text[end:].lstrip("\n"), encoding="utf-8", newline="\n")
+    path.write_text(
+        text[:start] + "\n" + render(existing) + text[end:].lstrip("\n"),
+        encoding="utf-8",
+        newline="\n",
+    )
     for p in files:
         p.unlink()
     return f"collected {len(files)} fragment(s): " + ", ".join(p.name for p in files)

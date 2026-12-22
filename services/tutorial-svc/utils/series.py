@@ -17,6 +17,7 @@ tutorial that readers still see in this one.
 
 The functions here don't touch the database, so they are tested on their own.
 """
+
 from fastapi import HTTPException
 
 from routers.publishing import ROLE_PERMISSIONS, VALID_TRANSITIONS
@@ -38,12 +39,17 @@ def check_transition(action: str, series: dict, user_id: str, role: str) -> None
     submits it whatever their role."""
     if action == "submit":
         if str(series.get("author_id")) != user_id:
-            raise HTTPException(status_code=403, detail="Only the series' author can submit it")
+            raise HTTPException(
+                status_code=403, detail="Only the series' author can submit it"
+            )
     elif role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and series["status"] != from_status:
-        raise HTTPException(status_code=422, detail=f"Series must be '{from_status}' to perform '{action}'")
+        raise HTTPException(
+            status_code=422,
+            detail=f"Series must be '{from_status}' to perform '{action}'",
+        )
 
 
 def check_ready_for_review(content: dict) -> None:
@@ -57,20 +63,31 @@ def check_ready_for_review(content: dict) -> None:
     if not content.get("items"):
         missing.append("at least one tutorial")
     if missing:
-        raise HTTPException(status_code=422, detail="Add " + " and ".join(missing) + " before submitting the series")
+        raise HTTPException(
+            status_code=422,
+            detail="Add " + " and ".join(missing) + " before submitting the series",
+        )
 
 
 def item_ids(content: dict | None) -> list[str]:
     return [str(i["tutorial_id"]) for i in (content or {}).get("items") or []]
 
 
-def check_items(new_ids: list[str], previous_ids: list[str], tutorials: dict[str, dict],
-                series_id: str, user_id: str, role: str) -> None:
+def check_items(
+    new_ids: list[str],
+    previous_ids: list[str],
+    tutorials: dict[str, dict],
+    series_id: str,
+    user_id: str,
+    role: str,
+) -> None:
     """The tutorials a save names: each once, each existing, none in another
     series, and an author adds only their own (SER-7, SER-10). A tutorial that
     the previous version already listed may stay, whoever added it."""
     if len(set(new_ids)) != len(new_ids):
-        raise HTTPException(status_code=422, detail="A tutorial can be in the series only once")
+        raise HTTPException(
+            status_code=422, detail="A tutorial can be in the series only once"
+        )
     for tid in new_ids:
         tutorial = tutorials.get(tid)
         if tutorial is None:
@@ -119,21 +136,29 @@ def public_parts(content: dict, tutorials: dict[str, dict]) -> list[dict]:
             continue
         available = tutorial.get("status") == READABLE
         metadata = tutorial.get("metadata") or {}
-        parts.append({
-            "number": len(parts) + 1,
-            "tutorial_id": tid,
-            "title": tutorial.get("title") if available else item.get("title") or "",
-            "slug": tutorial.get("slug") if available else None,
-            "available": available,
-            "read_time_minutes": metadata.get("read_time_minutes"),
-            "difficulty": metadata.get("difficulty"),
-        })
+        parts.append(
+            {
+                "number": len(parts) + 1,
+                "tutorial_id": tid,
+                "title": tutorial.get("title")
+                if available
+                else item.get("title") or "",
+                "slug": tutorial.get("slug") if available else None,
+                "available": available,
+                "read_time_minutes": metadata.get("read_time_minutes"),
+                "difficulty": metadata.get("difficulty"),
+            }
+        )
     return parts
 
 
 def total_minutes(parts: list[dict]) -> int | None:
     """Added up when the page is shown, not stored (Data Schema 5.20)."""
-    times = [p["read_time_minutes"] for p in parts if isinstance(p.get("read_time_minutes"), int)]
+    times = [
+        p["read_time_minutes"]
+        for p in parts
+        if isinstance(p.get("read_time_minutes"), int)
+    ]
     return sum(times) if times else None
 
 

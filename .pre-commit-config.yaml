@@ -8,8 +8,7 @@
 #
 # Versions: ruff and gitleaks match RUFF_VERSION and GITLEAKS_VERSION in
 # .github/workflows/ci.yml; change both together.
-# Coming with the rest of roadmap P1-24 (CONTRIBUTING section 13): ruff format,
-# ESLint and Prettier.
+# Coming with the rest of roadmap P1-24 (CONTRIBUTING section 13): Prettier.
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -17,6 +16,8 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check
+      - id: ruff-format
+        name: ruff format
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -12,6 +12,7 @@ Development may allow private addresses, for a broker running in Docker or on
 the local network: MQTT_ALLOW_PRIVATE_BROKERS=true (docker-compose.yml sets
 it; docker-compose.prod.yml sets it to false).
 """
+
 import asyncio
 import ipaddress
 import os
@@ -23,7 +24,12 @@ class BrokerAddressError(ValueError):
 
 
 def private_brokers_allowed() -> bool:
-    return os.environ.get("MQTT_ALLOW_PRIVATE_BROKERS", "false").strip().lower() in ("true", "1", "yes", "on")
+    return os.environ.get("MQTT_ALLOW_PRIVATE_BROKERS", "false").strip().lower() in (
+        "true",
+        "1",
+        "yes",
+        "on",
+    )
 
 
 def _check_ip(address: str, host: str) -> None:
@@ -36,7 +42,9 @@ def _check_ip(address: str, host: str) -> None:
     if not ip.is_global or ip.is_multicast:
         # Names only the host: the address it resolved to is the server's
         # internal detail this check keeps to itself.
-        raise BrokerAddressError(f"{host} isn't at a public internet address. Brokers must be reachable on the internet")
+        raise BrokerAddressError(
+            f"{host} isn't at a public internet address. Brokers must be reachable on the internet"
+        )
 
 
 async def check_broker_host(host: str, port: int) -> None:
@@ -50,8 +58,10 @@ async def check_broker_host(host: str, port: int) -> None:
         if isinstance(exc, BrokerAddressError):
             raise
     try:
-        infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except (socket.gaierror, UnicodeError):
+        infos = await asyncio.get_running_loop().getaddrinfo(
+            host, port, type=socket.SOCK_STREAM
+        )
+    except socket.gaierror, UnicodeError:
         raise BrokerAddressError(f"can't find the address of {host}")
     if not infos:
         raise BrokerAddressError(f"can't find the address of {host}")

@@ -1,4 +1,5 @@
 """Tests for pyright_gate.py: python3 -m unittest discover -s scripts/ci -p 'test_*.py'"""
+
 import json
 import os
 import sys
@@ -14,8 +15,13 @@ import pyright_gate as gate  # noqa: E402
 
 
 def diag(file, rule, severity="error", line=0):
-    return {"file": file, "rule": rule, "severity": severity, "message": "m\nmore",
-            "range": {"start": {"line": line}}}
+    return {
+        "file": file,
+        "rule": rule,
+        "severity": severity,
+        "message": "m\nmore",
+        "range": {"start": {"line": line}},
+    }
 
 
 class Gate(unittest.TestCase):
@@ -35,7 +41,9 @@ class Gate(unittest.TestCase):
 
     def run_gate(self, diagnostics, *flags):
         report = self.root / "pyright.json"
-        report.write_text(json.dumps({"generalDiagnostics": diagnostics}), encoding="utf-8")
+        report.write_text(
+            json.dumps({"generalDiagnostics": diagnostics}), encoding="utf-8"
+        )
         out = StringIO()
         with redirect_stdout(out):
             code = gate.main(["svc", str(report), *flags])
@@ -45,29 +53,48 @@ class Gate(unittest.TestCase):
         return str(self.root / rel)
 
     def test_counts_errors_only_per_file_and_rule(self):
-        found, _ = gate.counts({"generalDiagnostics": [
-            diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX"),
-            diag(self.f("a.py"), "reportY", "warning"), diag(self.f("b/c.py"), None)]}, self.root)
-        self.assertEqual(found, Counter({("a.py", "reportX"): 2, ("b/c.py", "(no rule)"): 1}))
+        found, _ = gate.counts(
+            {
+                "generalDiagnostics": [
+                    diag(self.f("a.py"), "reportX"),
+                    diag(self.f("a.py"), "reportX"),
+                    diag(self.f("a.py"), "reportY", "warning"),
+                    diag(self.f("b/c.py"), None),
+                ]
+            },
+            self.root,
+        )
+        self.assertEqual(
+            found, Counter({("a.py", "reportX"): 2, ("b/c.py", "(no rule)"): 1})
+        )
 
     def test_update_then_same_errors_pass(self):
         errors = [diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX")]
         self.assertEqual(self.run_gate(errors, "--update")[0], 0)
-        self.assertEqual(json.loads(self.baseline.read_text())["svc"], {"a.py": {"reportX": 2}})
+        self.assertEqual(
+            json.loads(self.baseline.read_text())["svc"], {"a.py": {"reportX": 2}}
+        )
         code, out = self.run_gate(errors)
         self.assertEqual(code, 0)
         self.assertIn("OK", out)
 
     def test_a_new_error_fails_and_is_listed(self):
         self.run_gate([diag(self.f("a.py"), "reportX")], "--update")
-        code, out = self.run_gate([diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX", line=41)])
+        code, out = self.run_gate(
+            [diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX", line=41)]
+        )
         self.assertEqual(code, 1)
         self.assertIn("a.py:42", out)
-        code, _ = self.run_gate([diag(self.f("new.py"), "reportX"), diag(self.f("a.py"), "reportX")])
+        code, _ = self.run_gate(
+            [diag(self.f("new.py"), "reportX"), diag(self.f("a.py"), "reportX")]
+        )
         self.assertEqual(code, 1)
 
     def test_fewer_errors_pass_with_a_notice(self):
-        self.run_gate([diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX")], "--update")
+        self.run_gate(
+            [diag(self.f("a.py"), "reportX"), diag(self.f("a.py"), "reportX")],
+            "--update",
+        )
         code, out = self.run_gate([diag(self.f("a.py"), "reportX")])
         self.assertEqual(code, 0)
         self.assertIn("fewer", out)
@@ -83,7 +110,9 @@ class Gate(unittest.TestCase):
             self.assertEqual(gate.main(["svc", str(report)]), 1)
 
     def test_other_projects_are_kept_on_update(self):
-        self.baseline.write_text(json.dumps({"other": {"x.py": {"r": 1}}}), encoding="utf-8")
+        self.baseline.write_text(
+            json.dumps({"other": {"x.py": {"r": 1}}}), encoding="utf-8"
+        )
         self.run_gate([diag(self.f("a.py"), "reportX")], "--update")
         data = json.loads(self.baseline.read_text())
         self.assertEqual(data["other"], {"x.py": {"r": 1}})

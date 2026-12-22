@@ -4,7 +4,8 @@ difficulty, tags and description (PRD BLD-1, test finding TPF-1).
 These rules are for requests only. Responses use the looser models in
 models/tutorial.py, so a tutorial stored before the rules still loads.
 """
-from typing import Annotated, List, Literal, Optional
+
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
@@ -30,26 +31,28 @@ def _clean_tags(tags: list[str]) -> list[str]:
     return list(cleaned.values())
 
 
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 Subtitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 TrackName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
-Tags = Annotated[List[str], AfterValidator(_clean_tags)]
+Tags = Annotated[list[str], AfterValidator(_clean_tags)]
 Difficulty = Literal["beginner", "intermediate", "advanced"]
 
 
 class MetadataIn(BaseModel):
-    difficulty: Optional[Difficulty] = None
-    read_time_minutes: Optional[int] = None
-    seo_title: Optional[Subtitle] = None
-    seo_description: Optional[Description] = None
+    difficulty: Difficulty | None = None
+    read_time_minutes: int | None = None
+    seo_title: Subtitle | None = None
+    seo_description: Description | None = None
 
 
 class TutorialCreate(BaseModel):
     title: Title
     subtitle: Subtitle = ""
     description: Description = ""
-    category: TrackName = ""      # a track's name
+    category: TrackName = ""  # a track's name
     tags: Tags = []
     metadata: MetadataIn = MetadataIn()
 
@@ -57,12 +60,13 @@ class TutorialCreate(BaseModel):
 class TutorialUpdate(BaseModel):
     """Only the fields sent are changed. null clears a field; the title and
     the address can't be cleared, so null is refused for them (422)."""
+
     title: Title = None
     # Checked in utils/details.py, only if it differs from the stored one: an
     # address made before the rules may be sent back unchanged.
     slug: str = None
-    subtitle: Optional[Subtitle] = None
-    description: Optional[Description] = None
-    category: Optional[TrackName] = None
-    tags: Optional[Tags] = None
-    metadata: Optional[MetadataIn] = None
+    subtitle: Subtitle | None = None
+    description: Description | None = None
+    category: TrackName | None = None
+    tags: Tags | None = None
+    metadata: MetadataIn | None = None

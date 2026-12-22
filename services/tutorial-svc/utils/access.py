@@ -5,6 +5,7 @@ version, seeing versions) is for the tutorial's author, if they have the
 `author` role, and for any editor or admin. Before this check, any signed-in
 user could do it (TAD RISK-3, RISK-4).
 """
+
 from bson import ObjectId
 from fastapi import HTTPException
 

@@ -3,12 +3,18 @@ with the public key and the shared package (ADR-0028, ADR-0029). The two must
 agree: an access token from here passes another service's check, names its key,
 and a refresh token never passes (TAD RISK-8).
 """
+
 import jwt
 import pytest
 from fastapi import HTTPException
 
 from config import settings
-from techlearn_common.auth import AccessTokenVerifier, key_id, load_private_key, load_public_key
+from techlearn_common.auth import (
+    AccessTokenVerifier,
+    key_id,
+    load_private_key,
+    load_public_key,
+)
 from utils.jwt import create_access_token
 
 
@@ -28,7 +34,11 @@ def test_the_test_pair_matches_and_the_token_names_its_key():
 
 def test_access_token_from_auth_svc_passes_the_shared_check(verifier):
     claims = verifier.decode(create_access_token("user-1", "editor", "session-1"))
-    assert (claims["sub"], claims["role"], claims["type"]) == ("user-1", "editor", "access")
+    assert (claims["sub"], claims["role"], claims["type"]) == (
+        "user-1",
+        "editor",
+        "access",
+    )
 
 
 @pytest.mark.parametrize("token", ["0" * 32 + ".family.current", ""])

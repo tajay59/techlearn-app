@@ -1,15 +1,17 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, timezone
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from kafka.producer import publish
+from models.page_tree import PageTreeIn
+from utils import mqtt_access
 from utils.access import get_editable_tutorial
 from utils.auth import get_current_user
-from models.page_tree import PageTreeIn
 from utils.simulation_sites import check_tree_sites
-from utils import mqtt_access
 
 _AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
 
@@ -17,24 +19,35 @@ _AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
 async def _prune_autosaves(tutorial_id: ObjectId, db) -> None:
     """Delete autosave versions beyond the cap, keeping every manual save and
     any version the workflow points at (under review, approved, published)."""
-    tutorial = await db.tutorials.find_one(
-        {"_id": tutorial_id}, {"published_version_id": 1, "workflow": 1},
-    ) or {}
+    tutorial = (
+        await db.tutorials.find_one(
+            {"_id": tutorial_id},
+            {"published_version_id": 1, "workflow": 1},
+        )
+        or {}
+    )
     workflow = tutorial.get("workflow") or {}
     pinned = [
-        v for v in (
+        v
+        for v in (
             tutorial.get("published_version_id"),
             workflow.get("review_version_id"),
             workflow.get("approved_version_id"),
-        ) if v
+        )
+        if v
     ]
-    autosaves = await db.versions.find(
-        {"tutorial_id": tutorial_id, "type": "autosave", "_id": {"$nin": pinned}},
-        {"_id": 1},
-    ).sort("version_number", -1).to_list(length=None)
+    autosaves = (
+        await db.versions.find(
+            {"tutorial_id": tutorial_id, "type": "autosave", "_id": {"$nin": pinned}},
+            {"_id": 1},
+        )
+        .sort("version_number", -1)
+        .to_list(length=None)
+    )
     if len(autosaves) > _AUTOSAVE_CAP:
         ids_to_delete = [v["_id"] for v in autosaves[_AUTOSAVE_CAP:]]
         await db.versions.delete_many({"_id": {"$in": ids_to_delete}})
+
 
 router = APIRouter()
 
@@ -68,7 +81,10 @@ async def get_page_tree(
     if lock_raw:
         lock = json.loads(lock_raw)
         if lock["locked_by_id"] != user_id and role not in ("editor", "admin"):
-            raise HTTPException(status_code=423, detail={"locked_by": lock["locked_by_name"], "since": lock["since"]})
+            raise HTTPException(
+                status_code=423,
+                detail={"locked_by": lock["locked_by_name"], "since": lock["since"]},
+            )
 
     version = await db.versions.find_one(
         {"tutorial_id": tutorial["_id"]},
@@ -94,7 +110,9 @@ async def save_page_tree(
     tutorial = await get_editable_tutorial(db, tutorial_id, user_id, role)
     lock_raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
     if not lock_raw:
-        raise HTTPException(status_code=423, detail="No active lock — acquire lock before saving")
+        raise HTTPException(
+            status_code=423, detail="No active lock — acquire lock before saving"
+        )
     lock = json.loads(lock_raw)
     if lock["locked_by_id"] != user_id:
         raise HTTPException(status_code=423, detail="You do not hold the lock")
@@ -115,20 +133,22 @@ async def save_page_tree(
     )
     next_num = (last["version_number"] + 1) if last else 1
 
-    result = await db.versions.insert_one({
-        "tutorial_id": tutorial["_id"],
-        "version_number": next_num,
-        "created_at": datetime.now(timezone.utc),
-        "created_by": user_id,
-        "label": label,
-        "type": save_type,
-        "page_tree": page_tree_doc,
-        "diff_summary": "",
-    })
+    result = await db.versions.insert_one(
+        {
+            "tutorial_id": tutorial["_id"],
+            "version_number": next_num,
+            "created_at": datetime.now(UTC),
+            "created_by": user_id,
+            "label": label,
+            "type": save_type,
+            "page_tree": page_tree_doc,
+            "diff_summary": "",
+        }
+    )
 
     touched = await db.tutorials.update_one(
         {"_id": tutorial["_id"]},
-        {"$set": {"updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"updated_at": datetime.now(UTC)}},
     )
     if touched.matched_count == 0:
         # Deleted while this was saving: its versions went with it, so this one
@@ -141,4 +161,8 @@ async def save_page_tree(
 
     await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
     await publish("tutorial.saved", {"tutorial_id": tutorial_id, "author_id": user_id})
-    return {"saved": True, "version_number": next_num, "version_id": str(result.inserted_id)}
+    return {
+        "saved": True,
+        "version_number": next_num,
+        "version_id": str(result.inserted_id),
+    }

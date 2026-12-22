@@ -5,8 +5,9 @@ this service can't sign one. Only access tokens are accepted; a refresh token
 never works as a Bearer token (TAD RISK-8). The routers import
 `get_current_user` from here.
 """
-from techlearn_common.auth import AccessTokenVerifier, require_admin  # noqa: F401
+
 from config import settings
+from techlearn_common.auth import AccessTokenVerifier, require_admin  # noqa: F401
 
 verifier = AccessTokenVerifier(settings.token_public_keys)
 decode_access_token = verifier.decode

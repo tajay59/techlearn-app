@@ -9,9 +9,11 @@ purged one after the other then delete their shared files exactly once.
 A crash between the two steps leaves files with no document (wasted space,
 never lost data).
 """
+
 import asyncio
 
 import structlog
+
 from storage import storage
 
 logger = structlog.get_logger()
@@ -24,11 +26,16 @@ def _paths(asset: dict) -> list[str]:
     # Narrower copies (sized_paths) are named after this asset's own ID, so no
     # other asset document holds them and they always go with it.
     sized = [p for p in (asset.get("sized_paths") or {}).values() if p]
-    return list(dict.fromkeys([*(p for f in PATH_FIELDS if (p := asset.get(f))), *sized]))
+    return list(
+        dict.fromkeys([*(p for f in PATH_FIELDS if (p := asset.get(f))), *sized])
+    )
 
 
 def _holders_query(asset: dict, paths: list[str]) -> dict:
-    return {"_id": {"$ne": asset["_id"]}, "$or": [{f: {"$in": paths}} for f in PATH_FIELDS]}
+    return {
+        "_id": {"$ne": asset["_id"]},
+        "$or": [{f: {"$in": paths}} for f in PATH_FIELDS],
+    }
 
 
 def _delete_unheld(asset_id: str, paths: list[str], held: set[str]) -> None:
@@ -38,10 +45,17 @@ def _delete_unheld(asset_id: str, paths: list[str], held: set[str]) -> None:
         try:
             storage.delete(path)
         except Exception as exc:
-            logger.warning("storage_delete_failed", asset_id=asset_id, path=path, error=str(exc))
+            logger.warning(
+                "storage_delete_failed", asset_id=asset_id, path=path, error=str(exc)
+            )
     kept = sum(1 for p in paths if p in held)
     if kept:
-        logger.info("storage_files_kept", asset_id=asset_id, kept=kept, reason="held by another asset")
+        logger.info(
+            "storage_files_kept",
+            asset_id=asset_id,
+            kept=kept,
+            reason="held by another asset",
+        )
 
 
 async def delete_asset_files(db, asset: dict) -> None:

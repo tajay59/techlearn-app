@@ -2,11 +2,17 @@
 
 The clearing loop waited for SCAN's cursor to equal b"0", but redis-py returns
 the int 0, so it never ended and every product change hung for 60 seconds."""
+
 import asyncio
 
 import pytest
 
-from routers.products import CACHE_CLEAR_BATCH, CATEGORIES_CACHE_KEY, WAREHOUSE_CACHE_KEY, _invalidate_list_caches
+from routers.products import (
+    CACHE_CLEAR_BATCH,
+    CATEGORIES_CACHE_KEY,
+    WAREHOUSE_CACHE_KEY,
+    _invalidate_list_caches,
+)
 
 
 class FakeRedis:
@@ -55,7 +61,11 @@ def clear(redis, timeout=2):
 
 
 def test_a_product_change_clears_the_caches_and_finishes():
-    keys = [f"shop:products:{i}" for i in range(5)] + [CATEGORIES_CACHE_KEY, WAREHOUSE_CACHE_KEY, "other"]
+    keys = [f"shop:products:{i}" for i in range(5)] + [
+        CATEGORIES_CACHE_KEY,
+        WAREHOUSE_CACHE_KEY,
+        "other",
+    ]
     redis = FakeRedis(keys)
     clear(redis)
     assert list(redis.keys) == ["other"]
@@ -73,7 +83,12 @@ def test_many_pages_are_removed_in_batches():
     redis = FakeRedis(keys, page=100)
     clear(redis)
     assert not redis.keys
-    assert redis.unlinks == [2, CACHE_CLEAR_BATCH, CACHE_CLEAR_BATCH, 7]  # the counters, then the pages
+    assert redis.unlinks == [
+        2,
+        CACHE_CLEAR_BATCH,
+        CACHE_CLEAR_BATCH,
+        7,
+    ]  # the counters, then the pages
 
 
 def test_an_unreachable_cache_doesnt_fail_the_change():
@@ -108,10 +123,15 @@ def test_the_counters_are_cleared_even_if_the_scan_fails():
 def test_the_old_loop_would_fail_this_test_quickly():
     """The fake must let a loop that never ends time out; otherwise the tests
     above would hang instead of failing if the old loop came back."""
+
     async def old_loop(redis):
         cursor = "0"
         while cursor != b"0":
-            cursor, _ = await redis.scan(cursor=cursor, match="shop:products:*", count=100)
+            cursor, _ = await redis.scan(
+                cursor=cursor, match="shop:products:*", count=100
+            )
 
     with pytest.raises(TimeoutError):
-        asyncio.run(asyncio.wait_for(old_loop(FakeRedis(["shop:products:1"])), timeout=0.2))
+        asyncio.run(
+            asyncio.wait_for(old_loop(FakeRedis(["shop:products:1"])), timeout=0.2)
+        )

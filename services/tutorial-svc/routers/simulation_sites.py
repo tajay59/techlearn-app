@@ -3,14 +3,15 @@
 Anyone signed in may read it: the builder warns the author as they type. Only
 admins change it.
 """
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from db.mongodb import get_db
-from utils.auth import get_current_user
 from utils import simulation_sites as sim
+from utils.auth import get_current_user
 
 router = APIRouter()
 
@@ -20,7 +21,9 @@ class SimulationSitesIn(BaseModel):
 
 
 @router.get("")
-async def get_simulation_sites(current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def get_simulation_sites(
+    current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     sites, is_default = await sim.load_sites(db)
     return {"sites": sites, "is_default": is_default}
 
@@ -33,14 +36,22 @@ async def put_simulation_sites(
 ):
     user_id, role = current_user
     if role != "admin":
-        raise HTTPException(status_code=403, detail="Only admins can change the simulation sites")
+        raise HTTPException(
+            status_code=403, detail="Only admins can change the simulation sites"
+        )
     try:
         sites = sim.normalise_sites(body.sites)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     await db[sim.COLLECTION].update_one(
         {"_id": sim.DOC_ID},
-        {"$set": {"sites": sites, "updated_at": datetime.now(timezone.utc), "updated_by": user_id}},
+        {
+            "$set": {
+                "sites": sites,
+                "updated_at": datetime.now(UTC),
+                "updated_by": user_id,
+            }
+        },
         upsert=True,
     )
     return {"sites": sites, "is_default": False}

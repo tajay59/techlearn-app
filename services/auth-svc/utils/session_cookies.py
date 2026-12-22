@@ -7,6 +7,7 @@ page load. Both are set together and removed together: at sign-out, and when a
 refresh is refused, which means the session is over (utils/sessions.py). Two tabs
 refreshing at once both succeed, so neither removes the other's session.
 """
+
 from fastapi import Response
 
 SIGNED_IN_FLAG = "tl_signed_in"

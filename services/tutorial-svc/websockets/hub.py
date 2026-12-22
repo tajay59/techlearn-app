@@ -19,11 +19,12 @@ publishes on the last channel; every worker then closes the sockets it holds,
 with code 4401. A socket opened after that is refused the same way: an access
 token outlives its session by up to 15 minutes and could still get a ticket.
 """
+
 import asyncio
 import json
 import logging
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import WebSocket
 
@@ -36,7 +37,7 @@ log = logging.getLogger(__name__)
 QUEUE_SIZE = 100
 SESSION_ENDED_CODE = 4401
 _ENDED_PREFIX = "sessions:ended:"
-_KEEPALIVE_CHANNEL = "ws:hub:keepalive"   # keeps the subscription open when no socket is
+_KEEPALIVE_CHANNEL = "ws:hub:keepalive"  # keeps the subscription open when no socket is
 
 
 class _Socket:
@@ -94,7 +95,7 @@ async def _read() -> None:
 def _deliver(channel: str, data: str) -> None:
     socks = list(_channels.get(channel, ()))
     if channel.startswith(_ENDED_PREFIX):
-        ended = json.loads(data)["session_id"]   # None: all of the person's sessions
+        ended = json.loads(data)["session_id"]  # None: all of the person's sessions
         for sock in socks:
             if ended is None or sock.session_id == ended:
                 sock.ended.set()
@@ -128,17 +129,23 @@ async def _unregister(channels: list[str], sock: _Socket) -> None:
 
 async def _session_seconds_left(session_id: str | None) -> float:
     """How long the session may still last; 0 when it has ended."""
-    session = await get_db().sessions.find_one({"_id": session_id, "ended_at": None}, {"expires_at": 1})
+    session = await get_db().sessions.find_one(
+        {"_id": session_id, "ended_at": None}, {"expires_at": 1}
+    )
     if not session:
         return 0
     expires_at = session["expires_at"]
-    if expires_at.tzinfo is None:   # PyMongo returns naive datetimes in UTC
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    return max(0, (expires_at - datetime.now(timezone.utc)).total_seconds())
+    if expires_at.tzinfo is None:  # PyMongo returns naive datetimes in UTC
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return max(0, (expires_at - datetime.now(UTC)).total_seconds())
 
 
-async def serve(ws: WebSocket, channels: list[str], first: str | None = None,
-                ticket: dict | None = None) -> None:
+async def serve(
+    ws: WebSocket,
+    channels: list[str],
+    first: str | None = None,
+    ticket: dict | None = None,
+) -> None:
     """Stream the channels' messages to an accepted socket until it closes, or
     until the session of the ticket that opened it ends."""
     sock = _Socket(ws, (ticket or {}).get("session_id"))
@@ -167,13 +174,15 @@ async def serve(ws: WebSocket, channels: list[str], first: str | None = None,
 
     async def _receive() -> None:
         while True:
-            await ws.receive_text()   # clients send nothing; this ends when they close
+            await ws.receive_text()  # clients send nothing; this ends when they close
 
     pump = asyncio.create_task(_pump())
     waits = [asyncio.create_task(_receive()), asyncio.create_task(sock.ended.wait())]
     try:
-        done, _ = await asyncio.wait(waits, timeout=seconds_left, return_when=asyncio.FIRST_COMPLETED)
-        if sock.ended.is_set() or not done:   # ended, or its 30 days are over
+        done, _ = await asyncio.wait(
+            waits, timeout=seconds_left, return_when=asyncio.FIRST_COMPLETED
+        )
+        if sock.ended.is_set() or not done:  # ended, or its 30 days are over
             pump.cancel()
             await ws.close(code=SESSION_ENDED_CODE)
     except Exception:
@@ -204,4 +213,6 @@ async def send_to_role(role: str, payload: dict) -> None:
 
 async def close_sessions(user_id: str, session_id: str | None) -> None:
     """Close the sockets of one ended session, or of all of a person's sessions."""
-    await get_cache().publish(f"{_ENDED_PREFIX}{user_id}", json.dumps({"session_id": session_id}))
+    await get_cache().publish(
+        f"{_ENDED_PREFIX}{user_id}", json.dumps({"session_id": session_id})
+    )

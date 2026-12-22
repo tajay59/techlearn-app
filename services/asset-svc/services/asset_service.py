@@ -1,20 +1,26 @@
 import io
-import structlog
 from pathlib import Path
 from typing import BinaryIO
+
+import structlog
 from PIL import Image
+
 from storage import storage
 
 logger = structlog.get_logger()
 
 
-async def save_file(stream: BinaryIO, asset_id: str, original_name: str, subdir: str) -> str:
+async def save_file(
+    stream: BinaryIO, asset_id: str, original_name: str, subdir: str
+) -> str:
     ext = Path(original_name).suffix.lower()
     key = f"{subdir}/{asset_id}{ext}"
     return storage.save_stream(stream, key)
 
 
-def optimise_image(original_stored_ref: str, asset_id: str) -> tuple[str, str, int, int, int]:
+def optimise_image(
+    original_stored_ref: str, asset_id: str
+) -> tuple[str, str, int, int, int]:
     """Returns (optimized_stored_ref, thumbnail_stored_ref, optimized_size_bytes, width, height).
 
     Width/height are the dimensions of the optimised image (capped at 1920×1920).
@@ -64,7 +70,9 @@ def resize_image(source_ref: str, asset_id: str, variant: str, width: int) -> st
     with Image.open(source_ref) as img:
         img = img.convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
         if img.width > width:
-            img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+            img = img.resize(
+                (width, round(img.height * width / img.width)), Image.LANCZOS
+            )
         out = io.BytesIO()
         img.save(out, "WEBP", quality=80, exif=b"")
     return storage.save(out.getvalue(), f"images/{variant}/{asset_id}.webp")
@@ -77,6 +85,7 @@ def extract_pdf_thumbnail(pdf_path: str, asset_id: str) -> str | None:
     """
     try:
         import fitz  # pymupdf
+
         doc = fitz.open(pdf_path)
         page = doc[0]
         # Scale to ~400px wide at 72 dpi → matrix scales proportionally

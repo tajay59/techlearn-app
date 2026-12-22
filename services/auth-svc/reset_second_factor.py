@@ -8,6 +8,7 @@ It asks before it changes anything (--yes skips that). The person is signed out
 everywhere, gets an e-mail, and as an admin or editor sets up a new second factor
 at the next sign-in. The password stays as it is.
 """
+
 import argparse
 import asyncio
 import sys
@@ -32,8 +33,10 @@ async def run(email: str, assume_yes: bool) -> str | None:
     if not second_factor.is_enabled(user):
         return f"{email} ({user['role']}) has no second factor to remove."
     if not assume_yes:
-        question = (f"Remove the second factor of {user['full_name']} <{email}>, role {user['role']}, "
-                    "and sign them out everywhere? Type yes: ")
+        question = (
+            f"Remove the second factor of {user['full_name']} <{email}>, role {user['role']}, "
+            "and sign them out everywhere? Type yes: "
+        )
         answer = await asyncio.to_thread(input, question)
         if answer.strip().lower() != "yes":
             return "Nothing changed."
@@ -43,8 +46,14 @@ async def run(email: str, assume_yes: bool) -> str | None:
     log.warning("second_factor_reset", user_id=user_id, by="command line")
     await end_sessions(db, producer.publish, user_id, "second_factor_reset")
     await notify(email, "second_factor_reset")
-    print(f"Done. {email} can sign in with the password"
-          + (" and will be asked to set up a new second factor." if second_factor.is_required(user["role"]) else "."))
+    print(
+        f"Done. {email} can sign in with the password"
+        + (
+            " and will be asked to set up a new second factor."
+            if second_factor.is_required(user["role"])
+            else "."
+        )
+    )
     return None
 
 

@@ -1,19 +1,34 @@
-from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from fastapi import FastAPI, WebSocket, Query
+from datetime import UTC, datetime
+
+from fastapi import FastAPI, Query, WebSocket
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from db import mongodb, redis
-from kafka import producer, consumer
-from routers import tutorials, pages, versions, publishing, locks, progress, notifications, tracks, simulation_sites, series
-from db.indexes import ensure_series_indexes
-from websockets import hub
-from utils.default_tracks import DEFAULT_TRACKS
-from config import settings
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+from config import settings
+from db import mongodb, redis
+from db.indexes import ensure_series_indexes
+from error_reporting import init_error_reporting
+from kafka import consumer, producer
+from routers import (
+    locks,
+    notifications,
+    pages,
+    progress,
+    publishing,
+    series,
+    simulation_sites,
+    tracks,
+    tutorials,
+    versions,
+)
+from utils.default_tracks import DEFAULT_TRACKS
+from websockets import hub
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
 
 
 async def _ensure_tracks(db):
@@ -21,11 +36,13 @@ async def _ensure_tracks(db):
     for track in DEFAULT_TRACKS:
         await db.tracks.update_one(
             {"slug": track["slug"]},
-            {"$setOnInsert": {
-                **track,
-                "created_at": datetime.now(timezone.utc),
-                "updated_at": datetime.now(timezone.utc),
-            }},
+            {
+                "$setOnInsert": {
+                    **track,
+                    "created_at": datetime.now(UTC),
+                    "updated_at": datetime.now(UTC),
+                }
+            },
             upsert=True,
         )
 
@@ -37,9 +54,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
         if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
         return response
 
 
@@ -72,7 +93,8 @@ async def lifespan(app: FastAPI):
 # in code.
 _API_DOCS = settings.api_docs_enabled
 app = FastAPI(
-    title="TechLearn Tutorial Service", lifespan=lifespan,
+    title="TechLearn Tutorial Service",
+    lifespan=lifespan,
     redirect_slashes=False,
     docs_url="/docs" if _API_DOCS else None,
     redoc_url="/redoc" if _API_DOCS else None,
@@ -81,16 +103,22 @@ app = FastAPI(
 app.add_middleware(SecurityHeadersMiddleware)
 
 # Before tutorials.router, whose /{tutorial_id} would take this path.
-app.include_router(simulation_sites.router, prefix="/api/v1/tutorials/simulation-sites", tags=["simulation-sites"])
-app.include_router(tutorials.router,     prefix="/api/v1/tutorials",       tags=["tutorials"])
-app.include_router(pages.router,         prefix="/api/v1/tutorials",       tags=["page-tree"])
-app.include_router(versions.router,      prefix="/api/v1/tutorials",       tags=["versions"])
-app.include_router(publishing.router,    prefix="/api/v1/tutorials",       tags=["publishing"])
-app.include_router(locks.router,         prefix="/api/v1/tutorials",       tags=["locks"])
-app.include_router(progress.router,      prefix="/api/v1/progress",        tags=["progress"])
-app.include_router(notifications.router, prefix="/api/v1/notifications",   tags=["notifications"])
-app.include_router(tracks.router,        prefix="/api/v1/tracks",          tags=["tracks"])
-app.include_router(series.router,        prefix="/api/v1/series",          tags=["series"])
+app.include_router(
+    simulation_sites.router,
+    prefix="/api/v1/tutorials/simulation-sites",
+    tags=["simulation-sites"],
+)
+app.include_router(tutorials.router, prefix="/api/v1/tutorials", tags=["tutorials"])
+app.include_router(pages.router, prefix="/api/v1/tutorials", tags=["page-tree"])
+app.include_router(versions.router, prefix="/api/v1/tutorials", tags=["versions"])
+app.include_router(publishing.router, prefix="/api/v1/tutorials", tags=["publishing"])
+app.include_router(locks.router, prefix="/api/v1/tutorials", tags=["locks"])
+app.include_router(progress.router, prefix="/api/v1/progress", tags=["progress"])
+app.include_router(
+    notifications.router, prefix="/api/v1/notifications", tags=["notifications"]
+)
+app.include_router(tracks.router, prefix="/api/v1/tracks", tags=["tracks"])
+app.include_router(series.router, prefix="/api/v1/series", tags=["series"])
 
 
 @app.websocket("/ws/notifications")
@@ -99,6 +127,7 @@ async def ws_notifications(
     ticket: str | None = Query(default=None),
 ):
     from websockets.notifications import notifications_ws
+
     await notifications_ws(websocket, ticket)
 
 
@@ -110,6 +139,7 @@ async def ws_mqtt(
     ticket: str | None = Query(default=None),
 ):
     from websockets.mqtt_ws import mqtt_ws
+
     await mqtt_ws(websocket, broker_id, topic, ticket)
 
 
@@ -133,7 +163,12 @@ async def health():
         checks["redis_cache"] = "error"
     all_ok = all(v == "ok" for v in checks.values())
     from fastapi.responses import JSONResponse
+
     return JSONResponse(
         status_code=200 if all_ok else 503,
-        content={"service": "tutorial-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+        content={
+            "service": "tutorial-svc",
+            "status": "ok" if all_ok else "degraded",
+            "checks": checks,
+        },
     )

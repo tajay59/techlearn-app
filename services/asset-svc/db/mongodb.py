@@ -1,7 +1,7 @@
 """This service's MongoDB connection, from the shared package (ADR-0028)."""
-from techlearn_common.mongo import MongoConnection
 
 from config import settings
+from techlearn_common.mongo import MongoConnection
 
 mongo = MongoConnection(settings.mongo_uri, settings.mongo_db_name)
 connect = mongo.connect

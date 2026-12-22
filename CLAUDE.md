@@ -27,6 +27,7 @@ cd frontend && npm ci && npm run dev         # http://localhost:5173
 
 ```sh
 pipx run ruff==0.17.7 check .                                   # Python lint
+pipx run ruff==0.17.7 format .                                  # Python format (CI runs format --check)
 pre-commit run --all-files                                      # the commit hooks (.pre-commit-config.yaml); CI runs them too
 
 cd services/auth-svc                                            # per service, from its own folder:
@@ -58,7 +59,7 @@ PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py t
 - Frontend unit tests are `*.spec.ts` beside the code (Vitest). ESLint (`npm run lint`, `frontend/eslint.config.mjs`) and `vue-tsc` (strict, `noUnusedLocals`, `noUnusedParameters`) cover spec files too; `any` is a warning, to replace when you touch the code. After changing the builder's palette, run `npm run test -- -u BuilderPalette` and commit `tests/contracts/palette-page-tree.json`, which tutorial-svc's tests validate.
 - `stack-smoke-test.sh` also runs `scripts/ci/workflow_check.py`: access rules and the review workflow, end to end, with test users from `seed_smoke_users.py`. It refuses to run where a `.env` exists. Run it from a clean worktree (`git worktree add ../techlearn-smoke`). `KEEP_STACK=1` leaves the stack up for debugging.
 - `pr-checks.yml` checks the pull request itself: the title follows the commit convention (CONTRIBUTING 4.3), and a change to more than documentation lists itself in `CHANGELOG.md` unless labelled `no-changelog`. Dependabot passes both.
-- Ruff deliberately enables only `E9`, `F` and `ASYNC`. Any rule added to `ruff.toml` must be at zero findings.
+- Ruff enables `E9`, `F`, `ASYNC`, `I` and `UP`, and `ruff format` lays out every Python file. Any rule added to `ruff.toml` must be at zero findings.
 
 ## Architecture
 

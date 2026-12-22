@@ -6,6 +6,7 @@ on only editors and admins do, as with push-live. The address can change until
 the first publication and is fixed from then on, even after an unpublish: the
 shop, bookmarks and other sites link to it.
 """
+
 import re
 
 from fastapi import HTTPException
@@ -19,9 +20,12 @@ SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 def field_error(status: int, field: str, message: str) -> HTTPException:
     """An error about one field, in the shape of FastAPI's own 422 errors."""
-    return HTTPException(status_code=status, detail=[
-        {"type": "value_error", "loc": ["body", field], "msg": message},
-    ])
+    return HTTPException(
+        status_code=status,
+        detail=[
+            {"type": "value_error", "loc": ["body", field], "msg": message},
+        ],
+    )
 
 
 def check_may_change_details(tutorial: dict, role: str) -> None:
@@ -67,20 +71,35 @@ async def details_update(db, tutorial: dict, body: TutorialUpdate) -> dict:
     sent = body.model_dump(exclude_unset=True)
     update: dict = {}
 
-    for field, empty in (("title", ""), ("subtitle", ""), ("description", ""), ("tags", [])):
+    for field, empty in (
+        ("title", ""),
+        ("subtitle", ""),
+        ("description", ""),
+        ("tags", []),
+    ):
         if field in sent:
             update[field] = empty if sent[field] is None else sent[field]
 
     if "category" in sent:
-        update["category"], update["track_id"] = await resolve_track(db, sent["category"] or "", tutorial.get("category") or "")
+        update["category"], update["track_id"] = await resolve_track(
+            db, sent["category"] or "", tutorial.get("category") or ""
+        )
 
     if "slug" in sent and sent["slug"] != tutorial.get("slug"):
         if was_published(tutorial):
-            raise field_error(409, "slug", "The address can't change after the tutorial has been published")
+            raise field_error(
+                409,
+                "slug",
+                "The address can't change after the tutorial has been published",
+            )
         if len(sent["slug"]) > MAX_SLUG_LENGTH:
             raise field_error(422, "slug", f"Use at most {MAX_SLUG_LENGTH} characters")
         if not SLUG.fullmatch(sent["slug"]):
-            raise field_error(422, "slug", "Use small letters, digits and single hyphens, such as weather-station")
+            raise field_error(
+                422,
+                "slug",
+                "Use small letters, digits and single hyphens, such as weather-station",
+            )
         if await db.tutorials.find_one({"slug": sent["slug"]}, {"_id": 1}):
             raise field_error(409, "slug", "Another tutorial already has this address")
         update["slug"] = sent["slug"]

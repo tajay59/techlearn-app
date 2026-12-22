@@ -9,6 +9,7 @@ Runs in the mqtt-svc image, which has aiomqtt:
     docker run --rm --network <stack network> -v "$PWD/load:/load:ro" \
         <mqtt-svc image> python /load/mqtt_publisher.py --topics 10 --rate 1 --seconds 420
 """
+
 import argparse
 import asyncio
 import json
@@ -22,7 +23,9 @@ async def main() -> None:
     p.add_argument("--host", default="loadbroker")
     p.add_argument("--port", type=int, default=1883)
     p.add_argument("--topics", type=int, default=10, help="topics load/test/0 .. N-1")
-    p.add_argument("--rate", type=float, default=1.0, help="messages a second on each topic")
+    p.add_argument(
+        "--rate", type=float, default=1.0, help="messages a second on each topic"
+    )
     p.add_argument("--seconds", type=int, default=420)
     a = p.parse_args()
 

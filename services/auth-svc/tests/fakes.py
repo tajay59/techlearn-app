@@ -1,4 +1,5 @@
 """In-memory stand-ins shared by the tests in this folder."""
+
 import asyncio
 from types import SimpleNamespace
 
@@ -43,7 +44,7 @@ class Collection:
             *parents, last = path.split(".")
             target = doc
             for i, part in enumerate(parents):
-                if part == "$":   # the array element that $elemMatch found
+                if part == "$":  # the array element that $elemMatch found
                     wanted = filter[".".join(parents[:i])]["$elemMatch"]
                     target = next(item for item in target if _matches(item, wanted))
                 else:
@@ -61,6 +62,7 @@ class Collection:
         async def to_list(length):
             await asyncio.sleep(0)
             return [dict(d) for d in self._find(filter)]
+
         return SimpleNamespace(to_list=to_list)
 
     async def insert_one(self, doc):
@@ -68,7 +70,9 @@ class Collection:
         self.docs.append(dict(doc))
         return SimpleNamespace(inserted_id=doc["_id"])
 
-    async def find_one_and_update(self, filter, update, return_document=False, projection=None):
+    async def find_one_and_update(
+        self, filter, update, return_document=False, projection=None
+    ):
         await asyncio.sleep(0)
         found = self._find(filter)
         if not found:
@@ -79,7 +83,9 @@ class Collection:
 
     async def update_one(self, filter, update):
         found = await self.find_one_and_update(filter, update)
-        return SimpleNamespace(matched_count=int(found is not None), modified_count=int(found is not None))
+        return SimpleNamespace(
+            matched_count=int(found is not None), modified_count=int(found is not None)
+        )
 
     async def update_many(self, filter, update):
         await asyncio.sleep(0)
@@ -105,7 +111,7 @@ class Redis:
 
     def __init__(self, clock=None):
         self.clock = clock or Clock()
-        self.data = {}       # key -> (value, expires at or None)
+        self.data = {}  # key -> (value, expires at or None)
 
     def _live(self, key):
         value, until = self.data.get(key, (None, None))
@@ -164,8 +170,12 @@ class Redis:
 
             async def execute(self):
                 return [await call(*args) for call, *args in calls]
+
         return Pipe()
 
 
 def request(ip="203.0.113.7", user_agent=""):
-    return SimpleNamespace(headers={"X-Real-IP": ip, "user-agent": user_agent}, client=SimpleNamespace(host="10.0.0.1"))
+    return SimpleNamespace(
+        headers={"X-Real-IP": ip, "user-agent": user_agent},
+        client=SimpleNamespace(host="10.0.0.1"),
+    )

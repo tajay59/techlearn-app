@@ -26,6 +26,7 @@ exists on main is taken to pass there.
 
 Standard library only.
 """
+
 import argparse
 import re
 import sys
@@ -46,12 +47,12 @@ SKIP_RE = re.compile(r"\.(?:skip|fixme)\(|mark\.(?:skip|xfail)")
 
 # The order the summary lists the verification statuses in.
 VERIFIED = [
-    "Verified",          # every automatable case has a test; none expected to fail
+    "Verified",  # every automatable case has a test; none expected to fail
     "Partly automated",  # some automatable cases have tests; none expected to fail
     "Not yet verified",  # cases exist; no tests yet; none expected to fail
-    "By hand",           # only manual cases: results are in the release-test issues
-    "Failing",           # a case is expected to fail today, or isn't built
-    "No case",           # no case proves it yet
+    "By hand",  # only manual cases: results are in the release-test issues
+    "Failing",  # a case is expected to fail today, or isn't built
+    "No case",  # no case proves it yet
 ]
 
 
@@ -108,7 +109,9 @@ def read_requirements():
             if not ID_RE.fullmatch(cells[0]) or "Status" not in header:
                 continue
             if len(cells) != len(header):
-                fail(f"{source} row {cells[0]} has {len(cells)} cells, its header {len(header)}")
+                fail(
+                    f"{source} row {cells[0]} has {len(cells)} cells, its header {len(header)}"
+                )
             row = dict(zip(header, cells))
             if cells[0] in reqs:
                 fail(f"{cells[0]} appears twice in the PRD and TRD")
@@ -177,14 +180,16 @@ def read_cases():
             for key in ("Proves", "Run", "Today"):
                 if key not in meta:
                     fail(f"{m[1]} has no *{key}*")
-            cases.append({
-                "id": m[1],
-                "link": f"testing/cases/{path.name}#{slug(m[1] + ' ' + m[2])}",
-                "proves": expand(meta["Proves"], m[1]),
-                "manual": meta["Run"].startswith("manual"),
-                "outcome": outcome(meta["Today"]),
-                "why": why(meta["Today"]),
-            })
+            cases.append(
+                {
+                    "id": m[1],
+                    "link": f"testing/cases/{path.name}#{slug(m[1] + ' ' + m[2])}",
+                    "proves": expand(meta["Proves"], m[1]),
+                    "manual": meta["Run"].startswith("manual"),
+                    "outcome": outcome(meta["Today"]),
+                    "why": why(meta["Today"]),
+                }
+            )
     counts = Counter(c["id"] for c in cases)
     twice = [i for i, n in counts.items() if n > 1]
     if twice:
@@ -195,9 +200,18 @@ def read_cases():
 def automated_case_ids():
     """Case IDs that appear in a test file, on a line that doesn't skip the test."""
     files = []
-    for pattern in ("e2e/**/*", "tests/**/*.py", "services/*/tests/**/*.py",
-                    "frontend/src/**/*.spec.ts", "frontend/src/**/*.test.ts"):
-        files += [p for p in ROOT.glob(pattern) if p.is_file() and p.suffix in (".ts", ".js", ".py")]
+    for pattern in (
+        "e2e/**/*",
+        "tests/**/*.py",
+        "services/*/tests/**/*.py",
+        "frontend/src/**/*.spec.ts",
+        "frontend/src/**/*.test.ts",
+    ):
+        files += [
+            p
+            for p in ROOT.glob(pattern)
+            if p.is_file() and p.suffix in (".ts", ".js", ".py")
+        ]
     ids = set()
     for path in files:
         for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
@@ -239,7 +253,9 @@ def build(text, reqs, metrics, cases, automated):
     for c in cases:
         for rid in c["proves"]:
             if rid not in reqs and rid not in metrics:
-                fail(f"{c['id']} proves {rid}, which isn't a PRD or TRD requirement or a PRD metric")
+                fail(
+                    f"{c['id']} proves {rid}, which isn't a PRD or TRD requirement or a PRD metric"
+                )
             by_req.setdefault(rid, []).append(c)
 
     lines = text.split("\n")
@@ -264,8 +280,13 @@ def build(text, reqs, metrics, cases, automated):
         row["Cases"] = ", ".join(f"[{c['id']}]({c['link']})" for c in mine) or "—"
         row["Verified"] = verified
         lines[n] = "| " + " | ".join(row[h] for h in header) + " |"
-        rows[rid] = {**req, "verified": status, "cell": verified, "work": row.get("Work", ""),
-                     "cases": mine}
+        rows[rid] = {
+            **req,
+            "verified": status,
+            "cell": verified,
+            "work": row.get("Work", ""),
+            "cases": mine,
+        }
 
     missing = [r for r in reqs if r not in seen]
     if missing:
@@ -289,7 +310,9 @@ def summary(rows, cases, automated):
     out.append(f"| Requirements | {count(lambda r: True)} |")
     for status in VERIFIED:
         out.append(f"| {status} | {count(lambda r, s=status: r['verified'] == s)} |")
-    out.append(f"| Status in the PRD or TRD contradicted by a case | {count(is_mismatch)} |")
+    out.append(
+        f"| Status in the PRD or TRD contradicted by a case | {count(is_mismatch)} |"
+    )
     out.append(f"| Not done, with no roadmap item | {count(lacks_work)} |")
     auto = sum(1 for c in cases if c["id"] in automated)
     out.append("")
@@ -329,8 +352,11 @@ def no_work(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true",
-                        help="write nothing; exit 1 if docs/RTM.md is out of date")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; exit 1 if docs/RTM.md is out of date",
+    )
     args = parser.parse_args()
 
     reqs, metrics = read_requirements()

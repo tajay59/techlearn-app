@@ -1,16 +1,16 @@
 TEXT_BEARING_PROPS = {
-    "hero":       ["title", "subtitle"],
-    "heading":    ["text"],
-    "paragraph":  ["text"],
+    "hero": ["title", "subtitle"],
+    "heading": ["text"],
+    "paragraph": ["text"],
     "code_block": ["code"],
-    "quiz":       ["questions"],
-    "timeline":   ["events"],
+    "quiz": ["questions"],
+    "timeline": ["events"],
     # Accepted on save since roadmap P1-1.
-    "carousel":         ["slides"],
-    "flashcard_deck":   ["title", "cards"],
-    "image_hotspot":    ["alt", "pins"],
+    "carousel": ["slides"],
+    "flashcard_deck": ["title", "cards"],
+    "image_hotspot": ["alt", "pins"],
     "comparison_table": ["title", "columns", "rows"],
-    "annotated_code":   ["filename", "code", "annotations"],
+    "annotated_code": ["filename", "code", "annotations"],
 }
 
 
@@ -41,7 +41,18 @@ def _extract_block(block: dict, parts: list):
 # words a reader would search for: "id", "image_asset_id", "assetId",
 # "blockIds", "embed_url", "callout_type", "badge_color", "dot_size", ...
 _NON_TEXT_KEYS = {"icon", "highlight"}
-_NON_TEXT_ENDINGS = ("id", "ids", "src", "href", "url", "urls", "type", "color", "colour", "size")
+_NON_TEXT_ENDINGS = (
+    "id",
+    "ids",
+    "src",
+    "href",
+    "url",
+    "urls",
+    "type",
+    "color",
+    "colour",
+    "size",
+)
 
 
 def _is_text_key(key: str) -> bool:

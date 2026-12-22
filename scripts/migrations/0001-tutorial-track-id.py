@@ -17,10 +17,11 @@ nothing more. The counts are right before and after it runs: a tutorial without
 an ID counts for the track that has its name. With --apply it records itself in
 `schema_migrations` and clears the cached track list.
 """
+
 import argparse
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pymongo import MongoClient
 
@@ -33,7 +34,11 @@ NAME = "0001-tutorial-track-id"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--apply", action="store_true", help="make the changes (default: only show them)")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="make the changes (default: only show them)",
+    )
     args = parser.parse_args()
     db = MongoClient(settings.mongo_uri)[settings.mongo_db_name]
 
@@ -65,12 +70,20 @@ def main() -> int:
 
     if args.apply:
         db.schema_migrations.update_one(
-            {"_id": NAME}, {"$setOnInsert": {"applied_at": datetime.now(timezone.utc)}}, upsert=True)
+            {"_id": NAME},
+            {"$setOnInsert": {"applied_at": datetime.now(UTC)}},
+            upsert=True,
+        )
         try:
             import redis
-            redis.Redis.from_url(settings.redis_cache_url or settings.redis_url).delete(TRACKS_CACHE_KEY)
+
+            redis.Redis.from_url(settings.redis_cache_url or settings.redis_url).delete(
+                TRACKS_CACHE_KEY
+            )
         except Exception as e:  # the cached list expires within five minutes anyway
-            print(f"  The cached track list wasn't cleared ({e}); it expires within five minutes.")
+            print(
+                f"  The cached track list wasn't cleared ({e}); it expires within five minutes."
+            )
         print("Done.")
     else:
         print("Nothing changed. Run again with --apply to make these changes.")

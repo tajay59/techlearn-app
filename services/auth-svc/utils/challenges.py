@@ -10,6 +10,7 @@ Kinds: `code` (sign in with the second factor), `setup` (set one up before the
 first session, for a role that must have one) and `change` (set one up, or
 replace it, while signed in).
 """
+
 import hashlib
 import json
 import secrets
@@ -25,7 +26,11 @@ MAX_TRIES = {"code": 5, "setup": 10, "change": 10}
 
 
 def lifetime(kind: str) -> int:
-    return settings.second_factor_code_seconds if kind == "code" else settings.second_factor_setup_seconds
+    return (
+        settings.second_factor_code_seconds
+        if kind == "code"
+        else settings.second_factor_setup_seconds
+    )
 
 
 def _id(token: str) -> str:
@@ -38,7 +43,9 @@ def password_mark(user: dict) -> str:
     return hashlib.sha256((user.get("hashed_password") or "").encode()).hexdigest()
 
 
-async def start(redis, user: dict, kind: str, session_id: str | None = None) -> tuple[str, bytes | None]:
+async def start(
+    redis, user: dict, kind: str, session_id: str | None = None
+) -> tuple[str, bytes | None]:
     """(the challenge, the new app secret if it is for a setup)."""
     token = secrets.token_urlsafe(32)
     secret = None if kind == "code" else second_factor.new_secret()

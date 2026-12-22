@@ -14,6 +14,7 @@ The two services also meet in the cache Redis, through the keys below:
   REQUESTED_TTL seconds as well, so a block's topic shows values in the builder
   before the tutorial is saved.
 """
+
 from __future__ import annotations
 
 REV_KEY = "mqtt:topics:rev"

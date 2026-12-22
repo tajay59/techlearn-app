@@ -4,6 +4,7 @@ mqtts:// used to be parsed but connected without TLS, which failed and sent the
 broker's username and password unencrypted (TAD RISK-10). It now gets a TLS
 connection that verifies the broker's certificate against the system CAs.
 """
+
 import ssl
 from urllib.parse import urlsplit
 

@@ -1,22 +1,52 @@
 from __future__ import annotations
+
 from typing import Any, Literal
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from models.addresses import check_block_addresses
 from models.block_props import check_block_id, check_block_props
 
-
 KNOWN_BLOCK_TYPES = {
-    "hero", "section_heading", "heading", "paragraph", "callout", "note",
-    "image", "video", "table", "pdf_viewer", "download", "code_block",
-    "mermaid", "math_equation", "html_embed", "button", "quiz", "poll",
-    "tabs", "accordion", "timeline", "mqtt_chart", "mqtt_value", "mqtt_gauge",
-    "sensor_feed", "sim_electronics", "sim_physics", "sim_embedded",
-    "sim_signal", "sim_weather", "sim_control",
-    "serial_monitor", "procedure",
+    "hero",
+    "section_heading",
+    "heading",
+    "paragraph",
+    "callout",
+    "note",
+    "image",
+    "video",
+    "table",
+    "pdf_viewer",
+    "download",
+    "code_block",
+    "mermaid",
+    "math_equation",
+    "html_embed",
+    "button",
+    "quiz",
+    "poll",
+    "tabs",
+    "accordion",
+    "timeline",
+    "mqtt_chart",
+    "mqtt_value",
+    "mqtt_gauge",
+    "sensor_feed",
+    "sim_electronics",
+    "sim_physics",
+    "sim_embedded",
+    "sim_signal",
+    "sim_weather",
+    "sim_control",
+    "serial_monitor",
+    "procedure",
     # The builder offered these five, but saving them failed with 422 until
     # roadmap P1-1; tests/test_block_contract.py now keeps the two in step.
-    "carousel", "flashcard_deck", "image_hotspot", "comparison_table",
+    "carousel",
+    "flashcard_deck",
+    "image_hotspot",
+    "comparison_table",
     "annotated_code",
 }
 
@@ -110,7 +140,12 @@ def _whole(value: Any) -> bool:
 
 
 def _hex_colour(value: Any) -> bool:
-    return isinstance(value, str) and len(value) == 7 and value[0] == "#" and set(value[1:]) <= _HEX_DIGITS
+    return (
+        isinstance(value, str)
+        and len(value) == 7
+        and value[0] == "#"
+        and set(value[1:]) <= _HEX_DIGITS
+    )
 
 
 def _check_annotated_code(blocks: list[BlockIn]) -> None:
@@ -118,7 +153,9 @@ def _check_annotated_code(blocks: list[BlockIn]) -> None:
         if block.type == "annotated_code":
             annotations = block.props.get("annotations") or []
             if not isinstance(annotations, list) or len(annotations) > MAX_ANNOTATIONS:
-                raise ValueError(f"Annotated code: at most {MAX_ANNOTATIONS} annotations")
+                raise ValueError(
+                    f"Annotated code: at most {MAX_ANNOTATIONS} annotations"
+                )
             for a in annotations:
                 if not isinstance(a, dict):
                     raise ValueError(f"Annotated code: {_ANNOTATION_RULE}")
@@ -126,7 +163,8 @@ def _check_annotated_code(blocks: list[BlockIn]) -> None:
                 end = start if end is None else end
                 colour = a.get("color")
                 if not (
-                    _whole(start) and _whole(end)
+                    _whole(start)
+                    and _whole(end)
                     and 1 <= start <= end <= MAX_ANNOTATED_LINE
                     and end - start < MAX_ANNOTATED_SPAN
                     and (colour is None or _hex_colour(colour))

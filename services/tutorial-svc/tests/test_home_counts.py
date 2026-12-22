@@ -1,5 +1,6 @@
 """The home page's counts (roadmap P1-25, load test report PSR-1 and PSR-4):
 one bounded pass per figure, cached, and cleared when something is published."""
+
 import asyncio
 import json
 
@@ -87,32 +88,44 @@ def run(coro):
 
 # --- track counts -----------------------------------------------------------
 
+
 def test_counts_by_track_is_one_bounded_pass_by_id_then_name():
     rows = [
         {"_id": {"track": "a" * 24, "category": "Electronics"}, "n": 2},
-        {"_id": {"track": "a" * 24, "category": "Old name"}, "n": 1},   # the ID wins over the name
-        {"_id": {"category": "electronics"}, "n": 1},                     # not migrated yet: by name
+        {
+            "_id": {"track": "a" * 24, "category": "Old name"},
+            "n": 1,
+        },  # the ID wins over the name
+        {"_id": {"category": "electronics"}, "n": 1},  # not migrated yet: by name
         {"_id": {"track": None, "category": "Électronique"}, "n": 5},
-        {"_id": {"track": None, "category": ""}, "n": 9},                 # no track at all
+        {"_id": {"track": None, "category": ""}, "n": 9},  # no track at all
         {"_id": {"track": None, "category": None}, "n": 9},
     ]
     tutorials = FakeCollection(aggregate_rows=rows)
     counts = run(home_counts.published_counts_by_track(FakeDb(tutorials=tutorials)))
     assert counts.of({"_id": "a" * 24, "name": "Electronics"}) == 4
-    assert counts.of({"id": "a" * 24, "name": "ELECTRONICS"}) == 4      # serialised tracks have "id"
+    assert (
+        counts.of({"id": "a" * 24, "name": "ELECTRONICS"}) == 4
+    )  # serialised tracks have "id"
     # Folded with str.lower(), as track names are: MongoDB's $toLower leaves "É" alone.
     assert counts.of({"_id": "c" * 24, "name": "Électronique"}) == 5
     assert counts.of({"_id": "d" * 24, "name": "Old name"}) == 0
-    (kind, pipeline, kwargs), = tutorials.calls
+    ((kind, pipeline, kwargs),) = tutorials.calls
     assert kind == "aggregate"
     assert pipeline[0]["$match"]["status"] == "published"
-    assert pipeline[1]["$group"]["_id"] == {"track": "$track_id", "category": "$category"}
+    assert pipeline[1]["$group"]["_id"] == {
+        "track": "$track_id",
+        "category": "$category",
+    }
     assert kwargs["maxTimeMS"] == home_counts.HEAVY_QUERY_MS
     # No pattern matching: a track name is never used as a regular expression.
     assert "$regex" not in json.dumps(pipeline)
 
 
-@pytest.mark.parametrize("name,expected", [("Electronics", 3), ("ELECTRONICS", 3), ("IoT", 1), ("C++", 0), (".*", 0)])
+@pytest.mark.parametrize(
+    "name,expected",
+    [("Electronics", 3), ("ELECTRONICS", 3), ("IoT", 1), ("C++", 0), (".*", 0)],
+)
 def test_a_track_without_tutorials_by_id_matches_the_name_ignoring_case(name, expected):
     counts = home_counts.TrackCounts({}, {"electronics": 3, "iot": 1})
     assert counts.of({"_id": "e" * 24, "name": name}) == expected
@@ -121,15 +134,39 @@ def test_a_track_without_tutorials_by_id_matches_the_name_ignoring_case(name, ex
 def test_list_tracks_is_cached_and_counts_once():
     from routers.tracks import list_tracks
 
-    tracks = FakeCollection(find_rows=[
-        {"_id": "a" * 24, "name": "Electronics", "slug": "electronics", "color": "#fff", "description": "", "order": 1},
-        {"_id": "b" * 24, "name": "IoT", "slug": "iot", "color": "#000", "description": "", "order": 2},
-    ])
-    tutorials = FakeCollection(aggregate_rows=[{"_id": {"track": "b" * 24, "category": "IoT"}, "n": 2}, {"_id": {"category": "electronics"}, "n": 3}])
+    tracks = FakeCollection(
+        find_rows=[
+            {
+                "_id": "a" * 24,
+                "name": "Electronics",
+                "slug": "electronics",
+                "color": "#fff",
+                "description": "",
+                "order": 1,
+            },
+            {
+                "_id": "b" * 24,
+                "name": "IoT",
+                "slug": "iot",
+                "color": "#000",
+                "description": "",
+                "order": 2,
+            },
+        ]
+    )
+    tutorials = FakeCollection(
+        aggregate_rows=[
+            {"_id": {"track": "b" * 24, "category": "IoT"}, "n": 2},
+            {"_id": {"category": "electronics"}, "n": 3},
+        ]
+    )
     db, cache = FakeDb(tracks=tracks, tutorials=tutorials), FakeCache()
 
     first = run(list_tracks(db=db, cache=cache))
-    assert [(t["name"], t["tutorial_count"]) for t in first] == [("Electronics", 3), ("IoT", 2)]
+    assert [(t["name"], t["tutorial_count"]) for t in first] == [
+        ("Electronics", 3),
+        ("IoT", 2),
+    ]
     assert len(tutorials.calls) == 1  # one aggregation for every track
 
     second = run(list_tracks(db=db, cache=cache))
@@ -148,18 +185,30 @@ def test_list_tracks_timeout_is_503():
 
 # --- public stats -----------------------------------------------------------
 
+
 def test_public_stats_counts_in_the_database_with_a_time_limit():
     def tutorial_rows(pipeline):
         return [{"n": 4}]  # distinct authors
 
     def progress_rows(pipeline):
         group = pipeline[1]["$group"]
-        return [{"n": 7}] if group["_id"] == "$user_id" else [{"_id": None, "total": 3 * 3600 + 1000}]
+        return (
+            [{"n": 7}]
+            if group["_id"] == "$user_id"
+            else [{"_id": None, "total": 3 * 3600 + 1000}]
+        )
 
     tutorials = FakeCollection(aggregate_rows=tutorial_rows, count=12)
     progress = FakeCollection(aggregate_rows=progress_rows)
-    stats = run(home_counts.public_stats(FakeDb(tutorials=tutorials, progress=progress)))
-    assert stats == {"tutorial_count": 12, "active_learners": 7, "reading_hours": 3, "author_count": 4}
+    stats = run(
+        home_counts.public_stats(FakeDb(tutorials=tutorials, progress=progress))
+    )
+    assert stats == {
+        "tutorial_count": 12,
+        "active_learners": 7,
+        "reading_hours": 3,
+        "author_count": 4,
+    }
     for coll in (tutorials, progress):
         for _, _, kwargs in coll.calls:
             assert kwargs["maxTimeMS"] == home_counts.HEAVY_QUERY_MS
@@ -173,8 +222,15 @@ def test_public_stats_counts_in_the_database_with_a_time_limit():
 def test_public_stats_with_no_records():
     tutorials = FakeCollection(aggregate_rows=[], count=0)
     progress = FakeCollection(aggregate_rows=[])
-    stats = run(home_counts.public_stats(FakeDb(tutorials=tutorials, progress=progress)))
-    assert stats == {"tutorial_count": 0, "active_learners": 0, "reading_hours": 0, "author_count": 0}
+    stats = run(
+        home_counts.public_stats(FakeDb(tutorials=tutorials, progress=progress))
+    )
+    assert stats == {
+        "tutorial_count": 0,
+        "active_learners": 0,
+        "reading_hours": 0,
+        "author_count": 0,
+    }
 
 
 def test_public_stats_endpoint_is_cached():
@@ -191,12 +247,17 @@ def test_public_stats_endpoint_is_cached():
 
 # --- clearing -----------------------------------------------------------------
 
+
 def test_publishing_clears_the_home_page_caches():
     from routers.tutorials import invalidate_published_cache
 
     cache = FakeCache()
-    cache.store = {home_counts.TRACKS_CACHE_KEY: "[]", home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
-                   "tutorials:published:abc": "[]", "unrelated": "x"}
+    cache.store = {
+        home_counts.TRACKS_CACHE_KEY: "[]",
+        home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
+        "tutorials:published:abc": "[]",
+        "unrelated": "x",
+    }
     run(invalidate_published_cache(cache))
     assert cache.store == {"unrelated": "x"}
 
@@ -219,6 +280,7 @@ def test_an_unreachable_cache_is_a_miss_not_an_error():
 
 # --- changes that clear the caches -------------------------------------------
 
+
 class FakeWrites(FakeCollection):
     def __init__(self, doc=None, **kw):
         super().__init__(**kw)
@@ -237,13 +299,29 @@ def test_a_track_update_clears_the_list_even_if_counting_times_out():
     from models.tutorial import TrackUpdate
     from routers.tracks import update_track
 
-    track = {"_id": "a" * 24, "name": "Electronics", "slug": "electronics", "color": "#fff", "description": "", "order": 1}
+    track = {
+        "_id": "a" * 24,
+        "name": "Electronics",
+        "slug": "electronics",
+        "color": "#fff",
+        "description": "",
+        "order": 1,
+    }
     db = FakeDb(tracks=FakeWrites(doc=track), tutorials=FakeCollection(fail=True))
     cache = FakeCache()
     cache.store = {home_counts.TRACKS_CACHE_KEY: "[]"}
-    result = run(update_track(track_id="a" * 24, body=TrackUpdate(name="Electronics"),
-                              current_user=("u1", "admin"), db=db, cache=cache))
-    assert result["name"] == "Electronics" and "tutorial_count" not in result  # saved; no count
+    result = run(
+        update_track(
+            track_id="a" * 24,
+            body=TrackUpdate(name="Electronics"),
+            current_user=("u1", "admin"),
+            db=db,
+            cache=cache,
+        )
+    )
+    assert (
+        result["name"] == "Electronics" and "tutorial_count" not in result
+    )  # saved; no count
     assert cache.store == {}
 
 
@@ -252,10 +330,25 @@ def test_deleting_a_published_tutorial_clears_the_home_page_caches(status, clear
     from routers.tutorials import delete_tutorial
 
     cache = FakeCache()
-    cache.store = {home_counts.TRACKS_CACHE_KEY: "[]", home_counts.PUBLIC_STATS_CACHE_KEY: "{}"}
-    db = FakeDb(tutorials=FakeWrites(doc={"_id": "b" * 24, "status": status}),
-                versions=FakeCollection(), progress=FakeCollection(), notifications=FakeCollection())
-    run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"), db=db, cache=cache, redis=FakeCache()))
+    cache.store = {
+        home_counts.TRACKS_CACHE_KEY: "[]",
+        home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
+    }
+    db = FakeDb(
+        tutorials=FakeWrites(doc={"_id": "b" * 24, "status": status}),
+        versions=FakeCollection(),
+        progress=FakeCollection(),
+        notifications=FakeCollection(),
+    )
+    run(
+        delete_tutorial(
+            tutorial_id="b" * 24,
+            current_user=("u1", "admin"),
+            db=db,
+            cache=cache,
+            redis=FakeCache(),
+        )
+    )
     assert (cache.store == {}) is cleared
 
 
@@ -267,10 +360,25 @@ def test_a_failed_cleanup_still_clears_the_home_page_caches():
             raise ConnectionError
 
     cache = FakeCache()
-    cache.store = {home_counts.TRACKS_CACHE_KEY: "[]", home_counts.PUBLIC_STATS_CACHE_KEY: "{}"}
-    db = FakeDb(tutorials=FakeWrites(doc={"_id": "b" * 24, "status": "published"}),
-                versions=Failing(), progress=FakeCollection(), notifications=FakeCollection())
-    run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"), db=db, cache=cache, redis=FakeCache()))
+    cache.store = {
+        home_counts.TRACKS_CACHE_KEY: "[]",
+        home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
+    }
+    db = FakeDb(
+        tutorials=FakeWrites(doc={"_id": "b" * 24, "status": "published"}),
+        versions=Failing(),
+        progress=FakeCollection(),
+        notifications=FakeCollection(),
+    )
+    run(
+        delete_tutorial(
+            tutorial_id="b" * 24,
+            current_user=("u1", "admin"),
+            db=db,
+            cache=cache,
+            redis=FakeCache(),
+        )
+    )
     assert cache.store == {}
 
 
@@ -278,6 +386,12 @@ def test_deleting_a_missing_tutorial_is_404():
     from routers.tutorials import delete_tutorial
 
     with pytest.raises(HTTPException) as e:
-        run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"),
-                            db=FakeDb(tutorials=FakeWrites(doc=None)), cache=FakeCache()))
+        run(
+            delete_tutorial(
+                tutorial_id="b" * 24,
+                current_user=("u1", "admin"),
+                db=FakeDb(tutorials=FakeWrites(doc=None)),
+                cache=FakeCache(),
+            )
+        )
     assert e.value.status_code == 404

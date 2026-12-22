@@ -4,10 +4,10 @@ publish() never raises: if Kafka can't take an event, it goes to the
 `event_outbox` collection and is sent later (techlearn_common.events, TAD
 RISK-14). main.py calls start() and stop(); routers import publish.
 """
-from techlearn_common.events import EventProducer
 
 from config import settings
 from db.mongodb import get_db
+from techlearn_common.events import EventProducer
 
 # Topics this service creates with explicit settings, as {topic: {config: value}}.
 # Other topics are created by the broker on first use, with its defaults.

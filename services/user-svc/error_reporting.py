@@ -11,6 +11,7 @@ wherever they appear, as are "token=…"-style secrets and bearer tokens in text
 Every service has the same copy of this file until the shared package (roadmap
 P1-4); tests/service_smoke/test_error_reporting.py checks each copy.
 """
+
 import os
 import re
 from typing import Any
@@ -28,7 +29,14 @@ SECRET_IN_TEXT = re.compile(
     re.IGNORECASE,
 )
 BEARER = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]+=*")
-SAFE_HEADERS = {"user-agent", "content-type", "content-length", "accept", "host", "x-request-id"}
+SAFE_HEADERS = {
+    "user-agent",
+    "content-type",
+    "content-length",
+    "accept",
+    "host",
+    "x-request-id",
+}
 REMOVED = "[removed]"
 
 
@@ -44,11 +52,15 @@ def _scrub(value: Any, keys: bool) -> Any:
     values of keys that look sensitive."""
     if isinstance(value, str):
         value = EMAIL.sub("[email]", value)
-        value = SECRET_IN_TEXT.sub(lambda m: f"{m.group(1)}{m.group(2)}{REMOVED}", value)
+        value = SECRET_IN_TEXT.sub(
+            lambda m: f"{m.group(1)}{m.group(2)}{REMOVED}", value
+        )
         return BEARER.sub(f"Bearer {REMOVED}", value)
     if isinstance(value, dict):
         return {
-            k: REMOVED if keys and isinstance(k, str) and SENSITIVE_KEY.search(k) else _scrub(v, keys)
+            k: REMOVED
+            if keys and isinstance(k, str) and SENSITIVE_KEY.search(k)
+            else _scrub(v, keys)
             for k, v in value.items()
         }
     if isinstance(value, (list, tuple)):
@@ -64,7 +76,9 @@ def scrub_event(event: dict, hint: Any = None) -> dict:
             request.pop(field, None)
         request["url"] = _strip_query(request.get("url"))
         headers = request.get("headers") or {}
-        request["headers"] = {k: v for k, v in headers.items() if k.lower() in SAFE_HEADERS}
+        request["headers"] = {
+            k: v for k, v in headers.items() if k.lower() in SAFE_HEADERS
+        }
     for field in ("extra", "contexts", "tags"):
         if field in event:
             # Sentry's own contexts (runtime, os, trace) carry no personal data,
@@ -108,7 +122,9 @@ def init_error_reporting(service: str) -> bool:
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},
-            "http_headers": {"request": {"mode": "allowlist", "terms": sorted(SAFE_HEADERS)}},
+            "http_headers": {
+                "request": {"mode": "allowlist", "terms": sorted(SAFE_HEADERS)}
+            },
             "http_bodies": [],
             "url_query_params": {"mode": "off"},
             "stack_frame_variables": False,

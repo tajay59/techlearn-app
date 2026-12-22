@@ -1,26 +1,43 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status, Response, Cookie
+import structlog
+from bson import ObjectId
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
-from bson import ObjectId
-import structlog
+
 from db.mongodb import get_db
 from db.redis import get_redis
-from utils.auth import get_current_user
-from utils.jwt import token_response
-from utils.sessions import SessionRefused, client_ip, end_all_sessions, end_session, rotate_session, sign_out
 from models.auth import SecondStep, TokenResponse
 from utils import second_factor
+from utils.auth import get_current_user
+from utils.jwt import token_response
 from utils.lockout import check_lockout, clear_failures, record_wrong_password
-from utils.sign_in import ask_second_step, finish_sign_in, second_step
-from utils.session_cookies import set_session_cookies, clear_session_cookies
 from utils.passwords import upgrade_hash, verify_password
+from utils.session_cookies import clear_session_cookies, set_session_cookies
+from utils.sessions import (
+    SessionRefused,
+    client_ip,
+    end_all_sessions,
+    end_session,
+    rotate_session,
+    sign_out,
+)
+from utils.sign_in import ask_second_step, finish_sign_in, second_step
 
 router = APIRouter()
 log = structlog.get_logger()
 
-_LOGIN_RATE_PREFIX    = "login_rl:"
-_LOGIN_RATE_LIMIT     = 5     # max attempts per window per IP
-_LOGIN_RATE_WINDOW    = 60    # seconds
+_LOGIN_RATE_PREFIX = "login_rl:"
+_LOGIN_RATE_LIMIT = 5  # max attempts per window per IP
+_LOGIN_RATE_WINDOW = 60  # seconds
 
 
 async def _check_login_rate(ip: str, redis) -> None:
@@ -65,8 +82,12 @@ async def login(
 
     if not user or not pw_ok:
         if user:
-            await record_wrong_password(user_id, redis, client_ip(request), user["email"])
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+            await record_wrong_password(
+                user_id, redis, client_ip(request), user["email"]
+            )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+        )
 
     if second_step(user):
         # The challenge is tied to the stored password, so a hash that is due
@@ -84,7 +105,9 @@ async def login(
     # A bcrypt hash (or one with older settings) becomes Argon2id now that the
     # password is known; after the response, and never failing the sign-in.
     if needs_rehash:
-        background_tasks.add_task(upgrade_hash, db.users, user["_id"], stored_hash, form.password, log)
+        background_tasks.add_task(
+            upgrade_hash, db.users, user["_id"], stored_hash, form.password, log
+        )
 
     return answer
 
@@ -92,13 +115,20 @@ async def login(
 def _session_over(detail: str) -> JSONResponse:
     """401, and the cookies go: the next visit doesn't ask for a session that
     can't come back."""
-    response = JSONResponse({"detail": detail}, status_code=status.HTTP_401_UNAUTHORIZED)
+    response = JSONResponse(
+        {"detail": detail}, status_code=status.HTTP_401_UNAUTHORIZED
+    )
     clear_session_cookies(response)
     return response
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh(request: Request, response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db)):
+async def refresh(
+    request: Request,
+    response: Response,
+    refresh_token: str = Cookie(default=None),
+    db=Depends(get_db),
+):
     if not refresh_token:
         return _session_over("No refresh token")
     try:
@@ -107,7 +137,9 @@ async def refresh(request: Request, response: Response, refresh_token: str = Coo
         return _session_over(str(exc))
 
     # The role comes from the account, never from the old token.
-    user = await db.users.find_one({"_id": ObjectId(session.user_id), "is_active": True})
+    user = await db.users.find_one(
+        {"_id": ObjectId(session.user_id), "is_active": True}
+    )
     if not user:
         await end_all_sessions(db, session.user_id, "account_inactive", request)
         return _session_over("User not found")
@@ -115,7 +147,9 @@ async def refresh(request: Request, response: Response, refresh_token: str = Coo
     # A role that must have a second factor is never given to a session without
     # one, such as one from before the rule (ADR-0031).
     if second_factor.is_required(user["role"]) and not session.second_factor:
-        await end_session(db, session.user_id, session.session_id, "second_factor_required", request)
+        await end_session(
+            db, session.user_id, session.session_id, "second_factor_required", request
+        )
         return _session_over("Sign in again with your second factor")
 
     set_session_cookies(response, session.refresh_token, session.max_age)
@@ -123,15 +157,22 @@ async def refresh(request: Request, response: Response, refresh_token: str = Coo
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(request: Request, response: Response, refresh_token: str = Cookie(default=None), db=Depends(get_db)):
+async def logout(
+    request: Request,
+    response: Response,
+    refresh_token: str = Cookie(default=None),
+    db=Depends(get_db),
+):
     await sign_out(db, refresh_token, request)
     clear_session_cookies(response)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
 async def logout_all(
-    request: Request, response: Response,
-    current_user: tuple = Depends(get_current_user), db=Depends(get_db),
+    request: Request,
+    response: Response,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
 ):
     """Sign out everywhere: ends all of the caller's sessions, this one too."""
     user_id, _ = current_user
@@ -146,12 +187,12 @@ async def me(current_user: tuple = Depends(get_current_user), db=Depends(get_db)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return {
-        "id":         str(user["_id"]),
-        "username":   user["username"],
-        "email":      user["email"],
-        "full_name":  user["full_name"],
-        "role":       user["role"],
-        "is_active":  user["is_active"],
+        "id": str(user["_id"]),
+        "username": user["username"],
+        "email": user["email"],
+        "full_name": user["full_name"],
+        "role": user["role"],
+        "is_active": user["is_active"],
         "created_at": user["created_at"],
         "last_login": user.get("last_login"),
     }

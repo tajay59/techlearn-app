@@ -25,6 +25,7 @@ Usage (full multi-replica check — requires two reachable replica URLs):
 Dependencies:
     pip install websockets redis
 """
+
 import argparse
 import asyncio
 import json
@@ -48,6 +49,7 @@ def _ws_ticket(ws_url: str, token: str) -> str:
     """Exchange the access token for a ticket at the same host's API."""
     import urllib.request
     from urllib.parse import urlsplit
+
     parts = urlsplit(ws_url)
     scheme = "https" if parts.scheme == "wss" else "http"
     req = urllib.request.Request(
@@ -59,7 +61,9 @@ def _ws_ticket(ws_url: str, token: str) -> str:
         return json.loads(resp.read())["ticket"]
 
 
-async def _ws_collect(url: str, token: str, collected: list, ready: asyncio.Event, stop: asyncio.Event):
+async def _ws_collect(
+    url: str, token: str, collected: list, ready: asyncio.Event, stop: asyncio.Event
+):
     """Connect to a WebSocket, signal ready, collect messages until stop is set."""
     try:
         import websockets
@@ -75,7 +79,7 @@ async def _ws_collect(url: str, token: str, collected: list, ready: asyncio.Even
                 try:
                     msg = await asyncio.wait_for(ws.recv(), timeout=0.2)
                     collected.append(json.loads(msg))
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     continue
                 except Exception:
                     break
@@ -123,19 +127,27 @@ async def run(args):
     # Wait for connections to be established (up to 10s)
     try:
         await asyncio.wait_for(ready1.wait(), timeout=10)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         check("Client 1 connected within 10s", False, f"URL: {args.ws}")
         sys.exit(1)
 
-    check("Client 1 connected", "_error" not in (collected1[0] if collected1 else {}), args.ws)
+    check(
+        "Client 1 connected",
+        "_error" not in (collected1[0] if collected1 else {}),
+        args.ws,
+    )
 
     if task2:
         try:
             await asyncio.wait_for(ready2.wait(), timeout=10)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             check("Client 2 connected within 10s", False, f"URL: {ws2_url}")
         else:
-            check("Client 2 connected", "_error" not in (collected2[0] if collected2 else {}), ws2_url)
+            check(
+                "Client 2 connected",
+                "_error" not in (collected2[0] if collected2 else {}),
+                ws2_url,
+            )
 
     # ----------------------------------------------------------------
     # 2. Publish directly to Redis channel (bypasses HTTP layer)
@@ -162,7 +174,9 @@ async def run(args):
     # ----------------------------------------------------------------
     await asyncio.sleep(1.5)
     stop.set()
-    await asyncio.gather(task1, *([] if task2 is None else [task2]), return_exceptions=True)
+    await asyncio.gather(
+        task1, *([] if task2 is None else [task2]), return_exceptions=True
+    )
 
     # ----------------------------------------------------------------
     # 4. Verify client(s) received the message
@@ -176,14 +190,22 @@ async def run(args):
             if isinstance(m, dict)
         )
 
-    check("Client 1 received the notification", _received(collected1),
-          f"collected: {collected1}")
+    check(
+        "Client 1 received the notification",
+        _received(collected1),
+        f"collected: {collected1}",
+    )
 
     if task2:
-        check("Client 2 received the notification (cross-replica)", _received(collected2),
-              f"collected: {collected2}")
+        check(
+            "Client 2 received the notification (cross-replica)",
+            _received(collected2),
+            f"collected: {collected2}",
+        )
         if _received(collected1) and _received(collected2):
-            print("\n       Fan-out confirmed: both replicas delivered the same message.")
+            print(
+                "\n       Fan-out confirmed: both replicas delivered the same message."
+            )
 
     # ----------------------------------------------------------------
     # 5. Verify no message leaks to a different user's channel
@@ -203,18 +225,17 @@ async def run(args):
 
     await asyncio.sleep(0.5)
 
-    leaked = any(
-        m.get("event") == "decoy"
-        for m in collected1
-        if isinstance(m, dict)
+    leaked = any(m.get("event") == "decoy" for m in collected1 if isinstance(m, dict))
+    check(
+        "Client 1 did NOT receive a message for a different user",
+        not leaked,
+        "channel isolation broken — client received a message for decoy_user_000",
     )
-    check("Client 1 did NOT receive a message for a different user", not leaked,
-          "channel isolation broken — client received a message for decoy_user_000")
 
     # ----------------------------------------------------------------
     # Summary
     # ----------------------------------------------------------------
-    print(f"\n{'='*52}")
+    print(f"\n{'=' * 52}")
     if failures:
         print(f"  {len(failures)} check(s) FAILED:")
         for f in failures:
@@ -229,16 +250,26 @@ async def run(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ws",      required=True,
-                        help="WebSocket URL for replica 1, e.g. ws://staging.yourdomain.com/ws/notifications")
-    parser.add_argument("--ws2",     default=None,
-                        help="WebSocket URL for replica 2 (optional — cross-replica fan-out test)")
-    parser.add_argument("--redis",   required=True,
-                        help="Redis URL, e.g. redis://localhost:6379")
-    parser.add_argument("--token",   required=True,
-                        help="Valid JWT access token")
-    parser.add_argument("--user-id", required=True, dest="user_id",
-                        help="The user_id (sub claim) matching the token")
+    parser.add_argument(
+        "--ws",
+        required=True,
+        help="WebSocket URL for replica 1, e.g. ws://staging.yourdomain.com/ws/notifications",
+    )
+    parser.add_argument(
+        "--ws2",
+        default=None,
+        help="WebSocket URL for replica 2 (optional — cross-replica fan-out test)",
+    )
+    parser.add_argument(
+        "--redis", required=True, help="Redis URL, e.g. redis://localhost:6379"
+    )
+    parser.add_argument("--token", required=True, help="Valid JWT access token")
+    parser.add_argument(
+        "--user-id",
+        required=True,
+        dest="user_id",
+        help="The user_id (sub claim) matching the token",
+    )
     args = parser.parse_args()
     asyncio.run(run(args))
 

@@ -27,13 +27,14 @@ Run from a service's folder (`import main` is that service). This module is a
 test helper: it ships in the package but no service imports it, and the
 libraries it needs beyond pytest are imported only when a fixture runs.
 """
+
 import copy
 import importlib
 import os
 import secrets
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -48,8 +49,10 @@ TEST_SIGNING_KEY = "A" * 43
 
 # ---------------------------------------------------------------- tokens
 
-def mint_access_token(key: str, role: str, sub: str | None = None, *,
-                      minutes: int = 15, **claims) -> str:
+
+def mint_access_token(
+    key: str, role: str, sub: str | None = None, *, minutes: int = 15, **claims
+) -> str:
     """An access token like the one auth-svc issues at sign-in
     (`utils/jwt.py` create_access_token): sub, role, sid, iss, type and exp,
     signed with the private key `key` (ADR-0029).
@@ -65,11 +68,15 @@ def mint_access_token(key: str, role: str, sub: str | None = None, *,
         "sid": secrets.token_hex(16),
         "iss": "techlearn-jwt",
         "type": "access",
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
+        "exp": datetime.now(UTC) + timedelta(minutes=minutes),
         **claims,
     }
-    return jwt.encode(payload, private, algorithm=ALGORITHM,
-                      headers={"kid": key_id(private.public_key())})
+    return jwt.encode(
+        payload,
+        private,
+        algorithm=ALGORITHM,
+        headers={"kid": key_id(private.public_key())},
+    )
 
 
 def new_user_id() -> str:
@@ -79,7 +86,7 @@ def new_user_id() -> str:
 
 @dataclass
 class TestUser:
-    __test__ = False   # not a test class, despite its name
+    __test__ = False  # not a test class, despite its name
 
     id: str
     role: str
@@ -109,6 +116,7 @@ def tokens() -> Tokens:
 
 # ---------------------------------------------------------------- fake Kafka
 
+
 class KafkaRecorder:
     """What the code published, in order, as (topic, payload) pairs."""
 
@@ -132,7 +140,7 @@ def _optional_module(name: str):
         return importlib.import_module(name)
     except ModuleNotFoundError as exc:
         if exc.name and name.startswith(exc.name):
-            return None   # the service has no such module
+            return None  # the service has no such module
         raise
 
 
@@ -140,7 +148,9 @@ async def _nothing(*_args, **_kwargs) -> None:
     return None
 
 
-def fake_kafka(monkeypatch, events, recorder: KafkaRecorder | None = None) -> KafkaRecorder:
+def fake_kafka(
+    monkeypatch, events, recorder: KafkaRecorder | None = None
+) -> KafkaRecorder:
     """Make one `EventProducer` record its events instead of sending them,
     and never connect or drain the outbox."""
     recorder = recorder or KafkaRecorder()
@@ -179,11 +189,14 @@ def kafka_events(monkeypatch) -> KafkaRecorder:
 
 # ---------------------------------------------------------------- MongoDB, Redis, the app
 
+
 def _required_url(env: str) -> str:
     url = os.environ.get(env, "")
     if not url:
-        message = (f"{env} is not set: start tests/compose.test.yml and set {MONGO_ENV} and "
-                   f"{REDIS_ENV} (docs/CONTRIBUTING.md) to run the API tests")
+        message = (
+            f"{env} is not set: start tests/compose.test.yml and set {MONGO_ENV} and "
+            f"{REDIS_ENV} (docs/CONTRIBUTING.md) to run the API tests"
+        )
         if os.environ.get("CI"):
             pytest.fail(message)
         pytest.skip(message)
@@ -198,7 +211,7 @@ def test_database(monkeypatch) -> str:
     redis_url = _required_url(REDIS_ENV)
     name = f"test_{uuid.uuid4().hex[:16]}"
 
-    from config import settings   # the service's settings, from its folder
+    from config import settings  # the service's settings, from its folder
 
     monkeypatch.setattr(settings, "mongo_uri", mongo_uri)
     monkeypatch.setattr(settings, "mongo_db_name", name)
@@ -206,7 +219,9 @@ def test_database(monkeypatch) -> str:
         if hasattr(settings, attr):
             monkeypatch.setattr(settings, attr, redis_url)
     mongodb = importlib.import_module("db.mongodb")
-    connection = getattr(mongodb, "mongo", None)   # techlearn_common.mongo.MongoConnection
+    connection = getattr(
+        mongodb, "mongo", None
+    )  # techlearn_common.mongo.MongoConnection
     if connection is not None:
         # Made at import, from the settings of that moment.
         monkeypatch.setattr(connection, "_uri", mongo_uri)
@@ -219,7 +234,7 @@ async def _flush_redis() -> None:
     try:
         import redis.asyncio as aioredis
     except ModuleNotFoundError:
-        return   # the service doesn't use Redis
+        return  # the service doesn't use Redis
     client = aioredis.from_url(url)
     try:
         await client.flushdb()
@@ -242,13 +257,15 @@ async def api(test_database, kafka_events):
     """The service's app, started, behind an httpx client."""
     import httpx
 
-    main = importlib.import_module("main")   # the service in the current folder
+    main = importlib.import_module("main")  # the service in the current folder
     app = main.app
     await _flush_redis()
     try:
         async with app.router.lifespan_context(app):
             transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as client:
                 yield client
     finally:
         await _drop_database(test_database)

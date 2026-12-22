@@ -6,9 +6,10 @@ a service's folder, they test that service's `kafka/producer.py`, with its own
 topics; a service without one skips them. No Kafka or MongoDB is needed: the
 outbox is an in-memory stand-in, and Kafka a stand-in producer.
 """
+
 import asyncio
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ if SERVICE:
     pytest.importorskip("aiokafka")  # a service without the kafka extra skips these
 
 from techlearn_common.events import EventProducer  # noqa: E402
+
 DAY_MS = str(24 * 60 * 60 * 1000)
 TOPICS = {"thing.created": {}, "email.code": {"retention.ms": DAY_MS}}
 
@@ -51,9 +53,12 @@ class Outbox:
         self.docs.append({"_id": self._next_id, **doc})
 
     async def find_one_and_update(self, filt, update, sort):
-        (field, direction), = sort
-        matches = sorted((d for d in self.docs if lookup(d, filt)),
-                         key=lambda d: d[field], reverse=direction < 0)
+        ((field, direction),) = sort
+        matches = sorted(
+            (d for d in self.docs if lookup(d, filt)),
+            key=lambda d: d[field],
+            reverse=direction < 0,
+        )
         if not matches:
             return None
         doc = matches[0]
@@ -122,9 +127,15 @@ def h():
     if SERVICE:
         if not Path("kafka/producer.py").is_file():
             pytest.skip("this service doesn't publish events")
-        os.environ.setdefault("TOKEN_SIGNING_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")  # the all-zero test key
-        os.environ.setdefault("TOKEN_PUBLIC_KEYS", "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik")
-        os.environ.setdefault("MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")
+        os.environ.setdefault(
+            "TOKEN_SIGNING_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        )  # the all-zero test key
+        os.environ.setdefault(
+            "TOKEN_PUBLIC_KEYS", "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik"
+        )
+        os.environ.setdefault(
+            "MFA_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
+        )
         from kafka import producer  # the service's own module, from its folder
 
         ev = producer.events
@@ -139,7 +150,9 @@ def h():
 
 
 def plain_topic(h):
-    return next((t for t, cfg in h.topics.items() if "retention.ms" not in cfg), "thing.created")
+    return next(
+        (t for t, cfg in h.topics.items() if "retention.ms" not in cfg), "thing.created"
+    )
 
 
 def retained_topic(h):
@@ -151,6 +164,7 @@ def retained_topic(h):
 
 # publish
 
+
 def test_a_connected_producer_sends_and_queues_nothing(h):
     h.connected().publish("thing.created", {"id": "1"})
     assert h.kafka.sent == [("thing.created", {"id": "1"})]
@@ -159,14 +173,14 @@ def test_a_connected_producer_sends_and_queues_nothing(h):
 
 def test_before_kafka_is_connected_the_event_goes_to_the_outbox(h):
     topic = plain_topic(h)
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     h.publish(topic, {"id": "1"})
     (doc,) = h.db.event_outbox.docs
     assert doc["topic"] == topic and doc["payload"] == {"id": "1"}
     assert doc["attempts"] == 0
-    assert before <= doc["created_at"] <= datetime.now(timezone.utc)
+    assert before <= doc["created_at"] <= datetime.now(UTC)
     assert doc["next_attempt_at"] == doc["created_at"]
-    assert "expires_at" not in doc   # no retention for this topic: kept until sent
+    assert "expires_at" not in doc  # no retention for this topic: kept until sent
 
 
 def test_a_queued_event_expires_with_its_topics_retention(h):
@@ -193,18 +207,26 @@ def test_a_send_kafka_doesnt_acknowledge_in_time_goes_to_the_outbox(h):
 def test_publish_never_raises_even_when_the_outbox_fails_too(h):
     h.connected().kafka.fail = True
     h.db.event_outbox.fail_insert = True
-    h.publish("thing.created", {"id": "1"})   # no exception: the change was saved
+    h.publish("thing.created", {"id": "1"})  # no exception: the change was saved
 
 
 # drain_once
 
+
 def queue(h, *ids, age=timedelta(minutes=5)):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for i, n in enumerate(ids):
         created = now - age + timedelta(seconds=i)
-        h.db.event_outbox.docs.append({"_id": n, "topic": "thing.created", "payload": {"id": n},
-                                       "created_at": created, "next_attempt_at": created,
-                                       "attempts": 0})
+        h.db.event_outbox.docs.append(
+            {
+                "_id": n,
+                "topic": "thing.created",
+                "payload": {"id": n},
+                "created_at": created,
+                "next_attempt_at": created,
+                "attempts": 0,
+            }
+        )
 
 
 def test_drain_does_nothing_before_kafka_is_connected(h):
@@ -214,7 +236,7 @@ def test_drain_does_nothing_before_kafka_is_connected(h):
 
 
 def test_drain_sends_oldest_first_and_deletes_what_it_sent(h):
-    queue(h, 2, 1)   # 2 was queued first
+    queue(h, 2, 1)  # 2 was queued first
     h.connected()
     assert h.drain_once() == 2
     assert [p["id"] for _, p in h.kafka.sent] == [2, 1]
@@ -224,13 +246,13 @@ def test_drain_sends_oldest_first_and_deletes_what_it_sent(h):
 def test_drain_stops_at_the_first_failure_and_leases_that_entry(h):
     queue(h, 1, 2)
     h.connected().kafka.fail = True
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     assert h.drain_once() == 0
     first, second = sorted(h.db.event_outbox.docs, key=lambda d: d["created_at"])
     assert first["attempts"] == 1
     lease = first["next_attempt_at"] - start
     assert timedelta(seconds=59) <= lease <= timedelta(seconds=61)
-    assert second["attempts"] == 0   # not tried
+    assert second["attempts"] == 0  # not tried
     # The leased entry isn't tried again until its lease ends.
     h.kafka.fail = False
     assert h.drain_once() == 1
@@ -238,6 +260,7 @@ def test_drain_stops_at_the_first_failure_and_leases_that_entry(h):
 
 
 # connecting, topics, stopping
+
 
 def test_start_retries_in_the_background_and_stop_ends_it(h, monkeypatch):
     import techlearn_common.events as events
@@ -263,7 +286,7 @@ def test_start_retries_in_the_background_and_stop_ends_it(h, monkeypatch):
     monkeypatch.setattr(events.asyncio, "sleep", no_wait)
 
     async def go():
-        await h.ev.start()      # returns at once: the service doesn't wait for Kafka
+        await h.ev.start()  # returns at once: the service doesn't wait for Kafka
         for _ in range(20):
             await no_wait(0)
         assert len(starts) > 1  # kept retrying
@@ -274,7 +297,9 @@ def test_start_retries_in_the_background_and_stop_ends_it(h, monkeypatch):
     assert set(starts) == {h.ev.bootstrap_servers}
 
 
-def test_once_connected_it_creates_missing_topics_and_updates_the_others(h, monkeypatch):
+def test_once_connected_it_creates_missing_topics_and_updates_the_others(
+    h, monkeypatch
+):
     import techlearn_common.events as events
 
     if not h.topics:
@@ -312,7 +337,9 @@ def test_once_connected_it_creates_missing_topics_and_updates_the_others(h, monk
     monkeypatch.setattr(events, "AIOKafkaProducer", Connects)
     run(h.ev._connect())
     assert h.ev._ready
-    assert calls["create"] == {t: cfg for t, cfg in h.topics.items() if t not in existing}
+    assert calls["create"] == {
+        t: cfg for t, cfg in h.topics.items() if t not in existing
+    }
     assert calls.get("alter", {}) == {t: h.topics[t] for t in existing}
     assert calls["closed"]
 

@@ -1,19 +1,22 @@
-from error_reporting import init_error_reporting
-from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from config import settings  # noqa: F401  (unused since Sentry moved to error_reporting.py; #50 reads it again)
 from db import mongodb, redis
 from db.mongodb import get_db
+from error_reporting import init_error_reporting
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
-from config import settings  # noqa: F401  (unused since Sentry moved to error_reporting.py; #50 reads it again)
 from utils.logging_config import configure_logging
 
 configure_logging()
 
 import structlog
+
 logger = structlog.get_logger()
 
 
@@ -24,9 +27,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
         if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
         return response
 
 
@@ -39,7 +46,9 @@ init_error_reporting("asset-svc")
 async def lifespan(app: FastAPI):
     # Dedicated pool for CPU-bound image/PDF processing.
     # max_workers=2 keeps the web process responsive under concurrent uploads.
-    app.state.image_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="img")
+    app.state.image_executor = ThreadPoolExecutor(
+        max_workers=2, thread_name_prefix="img"
+    )
     await mongodb.connect()
     await redis.connect()
     await producer.start()
@@ -104,7 +113,8 @@ async def lifespan(app: FastAPI):
 # in code.
 _API_DOCS = settings.api_docs_enabled
 app = FastAPI(
-    title="TechLearn Asset Service", lifespan=lifespan,
+    title="TechLearn Asset Service",
+    lifespan=lifespan,
     redirect_slashes=False,
     docs_url="/docs" if _API_DOCS else None,
     redoc_url="/redoc" if _API_DOCS else None,
@@ -130,9 +140,14 @@ async def health():
         checks["redis"] = "error"
     all_ok = all(v == "ok" for v in checks.values())
     from fastapi.responses import JSONResponse
+
     return JSONResponse(
         status_code=200 if all_ok else 503,
-        content={"service": "asset-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+        content={
+            "service": "asset-svc",
+            "status": "ok" if all_ok else "degraded",
+            "checks": checks,
+        },
     )
 
 

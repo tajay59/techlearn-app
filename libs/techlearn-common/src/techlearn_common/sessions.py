@@ -6,16 +6,18 @@ and changes it at each refresh. Two services end sessions: auth-svc (sign-out,
 deactivation, a deletion). Both do it here, so an ended session looks the same
 whoever ended it, and its WebSockets are always closed.
 """
+
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 SESSION_ENDED = "session.ended"
 
 Publish = Callable[[str, dict], Awaitable[None]]
 
 
-async def end_sessions(db, publish: Publish, user_id: str, reason: str,
-                       session_id: str | None = None) -> int:
+async def end_sessions(
+    db, publish: Publish, user_id: str, reason: str, session_id: str | None = None
+) -> int:
     """End one session of a person, or all of them, and return how many ended.
 
     The refresh token of an ended session stops working at once. Its access
@@ -26,6 +28,9 @@ async def end_sessions(db, publish: Publish, user_id: str, reason: str,
     if session_id is not None:
         query["_id"] = session_id
     result = await db.sessions.update_many(
-        query, {"$set": {"ended_at": datetime.now(timezone.utc), "end_reason": reason}})
-    await publish(SESSION_ENDED, {"user_id": user_id, "session_id": session_id, "reason": reason})
+        query, {"$set": {"ended_at": datetime.now(UTC), "end_reason": reason}}
+    )
+    await publish(
+        SESSION_ENDED, {"user_id": user_id, "session_id": session_id, "reason": reason}
+    )
     return result.modified_count

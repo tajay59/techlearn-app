@@ -1,25 +1,27 @@
 import random
 import secrets
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
-from datetime import datetime, timezone
+
+from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis
-from config import settings
 from kafka.producer import publish
 from utils.passwords import hash_password
 from utils.sessions import end_all_sessions
 
 router = APIRouter()
 
-OTP_PREFIX           = "pwd_otp:"
-RESET_TKN_PREFIX     = "pwd_reset_tkn:"
-OTP_EXPIRE_SEC       = settings.otp_expire_seconds   # 900 (15 min)
-RESET_TKN_EXPIRE     = 600                            # 10 min to submit new password after OTP verified
+OTP_PREFIX = "pwd_otp:"
+RESET_TKN_PREFIX = "pwd_reset_tkn:"
+OTP_EXPIRE_SEC = settings.otp_expire_seconds  # 900 (15 min)
+RESET_TKN_EXPIRE = 600  # 10 min to submit new password after OTP verified
 
-_OTP_ATTEMPT_PREFIX  = "pwd_otp_attempts:"
-_OTP_ATTEMPT_LIMIT   = 10
-_OTP_ATTEMPT_WINDOW  = OTP_EXPIRE_SEC
+_OTP_ATTEMPT_PREFIX = "pwd_otp_attempts:"
+_OTP_ATTEMPT_LIMIT = 10
+_OTP_ATTEMPT_WINDOW = OTP_EXPIRE_SEC
 
 
 async def _check_otp_attempts(email: str, redis) -> None:
@@ -28,7 +30,10 @@ async def _check_otp_attempts(email: str, redis) -> None:
     if count == 1:
         await redis.expire(key, _OTP_ATTEMPT_WINDOW)
     if count > _OTP_ATTEMPT_LIMIT:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts. Request a new code.")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Request a new code.",
+        )
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -50,7 +55,11 @@ def _gen_otp() -> str:
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-async def forgot_password( body: ForgotPasswordRequest, db=Depends(get_db), redis=Depends(get_redis), ):
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    db=Depends(get_db),
+    redis=Depends(get_redis),
+):
     """Send an 8-digit OTP to the user's email. Always returns 202 — never leaks registration status."""
     user = await db.users.find_one({"email": body.email, "is_active": True})
     if not user:
@@ -65,7 +74,10 @@ async def forgot_password( body: ForgotPasswordRequest, db=Depends(get_db), redi
 
 
 @router.post("/verify-otp", status_code=status.HTTP_200_OK)
-async def verify_otp( body: VerifyOtpRequest, redis=Depends(get_redis), ):
+async def verify_otp(
+    body: VerifyOtpRequest,
+    redis=Depends(get_redis),
+):
     """Verify the OTP. On success returns a short-lived reset_token the client uses for /reset-password."""
     await _check_otp_attempts(body.email, redis)
 
@@ -77,7 +89,9 @@ async def verify_otp( body: VerifyOtpRequest, redis=Depends(get_redis), ):
         )
 
     # Consume OTP and attempt counter immediately — one-time use
-    await redis.delete(f"{OTP_PREFIX}{body.email}", f"{_OTP_ATTEMPT_PREFIX}{body.email}")
+    await redis.delete(
+        f"{OTP_PREFIX}{body.email}", f"{_OTP_ATTEMPT_PREFIX}{body.email}"
+    )
 
     reset_token = secrets.token_urlsafe(32)
     await redis.setex(f"{RESET_TKN_PREFIX}{reset_token}", RESET_TKN_EXPIRE, body.email)
@@ -86,7 +100,12 @@ async def verify_otp( body: VerifyOtpRequest, redis=Depends(get_redis), ):
 
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
-async def reset_password( body: ResetPasswordRequest, request: Request, db=Depends(get_db), redis=Depends(get_redis), ):
+async def reset_password(
+    body: ResetPasswordRequest,
+    request: Request,
+    db=Depends(get_db),
+    redis=Depends(get_redis),
+):
     """Exchange a verified reset_token for a new password. Ends every session of
     the account: whoever knew the old password is signed out."""
     key = f"{RESET_TKN_PREFIX}{body.reset_token}"
@@ -100,11 +119,13 @@ async def reset_password( body: ResetPasswordRequest, request: Request, db=Depen
     hashed = await hash_password(body.new_password)
     user = await db.users.find_one_and_update(
         {"email": email, "is_active": True},
-        {"$set": {"hashed_password": hashed, "updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"hashed_password": hashed, "updated_at": datetime.now(UTC)}},
         projection={"_id": 1},
     )
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
 
     # Before the reset token is used up, so a failure here can be tried again.
     await end_all_sessions(db, str(user["_id"]), "password_reset", request)

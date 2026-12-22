@@ -1,11 +1,12 @@
 """Tutorials are linked to their track by ID (DATA_SCHEMA decision C-2): a
 renamed track keeps its tutorials, and a deleted one lets them go."""
+
 import asyncio
 
 from bson import ObjectId
 
-from routers import tracks as routes
 from models.tutorial import TrackUpdate
+from routers import tracks as routes
 
 TRACK_ID = ObjectId()
 
@@ -41,14 +42,24 @@ class FakeTutorials:
             class Cursor:
                 async def to_list(self, length=None):
                     return []
+
             return Cursor()
+
         return run()
 
 
 class FakeDb:
     def __init__(self):
-        self.tracks = FakeTracks({"_id": TRACK_ID, "name": "IoT", "slug": "iot", "color": "#133250",
-                                  "description": "", "order": 2})
+        self.tracks = FakeTracks(
+            {
+                "_id": TRACK_ID,
+                "name": "IoT",
+                "slug": "iot",
+                "color": "#133250",
+                "description": "",
+                "order": 2,
+            }
+        )
         self.tutorials = FakeTutorials()
         self.series = FakeTutorials()
 
@@ -65,20 +76,31 @@ class FakeCache:
 
 
 def update(db, cache, **body):
-    return asyncio.run(routes.update_track(str(TRACK_ID), TrackUpdate(**body), ("u", "admin"), db, cache))
+    return asyncio.run(
+        routes.update_track(
+            str(TRACK_ID), TrackUpdate(**body), ("u", "admin"), db, cache
+        )
+    )
 
 
 def test_renaming_a_track_renames_its_tutorials_and_clears_the_lists():
     db, cache = FakeDb(), FakeCache()
     result = update(db, cache, name="Internet of Things")
     assert result["name"] == "Internet of Things"
-    (query, change), = db.tutorials.updates
+    ((query, change),) = db.tutorials.updates
     # Linked by ID, or not linked yet but filed under the old name.
-    assert query == {"$or": [{"track_id": TRACK_ID}, {"track_id": None, "category": "IoT"}]}
+    assert query == {
+        "$or": [{"track_id": TRACK_ID}, {"track_id": None, "category": "IoT"}]
+    }
     assert change == {"$set": {"category": "Internet of Things", "track_id": TRACK_ID}}
     assert "tutorials:published:x" in cache.deleted and "tracks:list" in cache.deleted
     # Published series carry the track's name for search (SER-4).
-    assert db.series.updates == [({"listing.track_id": TRACK_ID}, {"$set": {"listing.category": "Internet of Things"}})]
+    assert db.series.updates == [
+        (
+            {"listing.track_id": TRACK_ID},
+            {"$set": {"listing.category": "Internet of Things"}},
+        )
+    ]
 
 
 def test_changing_only_the_description_leaves_the_tutorials_alone():
@@ -91,5 +113,12 @@ def test_changing_only_the_description_leaves_the_tutorials_alone():
 def test_deleting_a_track_unlinks_its_tutorials():
     db = FakeDb()
     asyncio.run(routes.delete_track(str(TRACK_ID), ("u", "admin"), db, FakeCache()))
-    assert db.tutorials.updates == [({"track_id": TRACK_ID}, {"$set": {"track_id": None}})]
-    assert db.series.updates == [({"listing.track_id": TRACK_ID}, {"$set": {"listing.track_id": None, "listing.category": None}})]
+    assert db.tutorials.updates == [
+        ({"track_id": TRACK_ID}, {"$set": {"track_id": None}})
+    ]
+    assert db.series.updates == [
+        (
+            {"listing.track_id": TRACK_ID},
+            {"$set": {"listing.track_id": None, "listing.category": None}},
+        )
+    ]

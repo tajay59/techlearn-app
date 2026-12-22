@@ -9,12 +9,13 @@ service that consumes events.
   `event_dead_letters` collection rather than skipped silently (TAD RISK-14),
   without its secret fields. Dead letters expire after 30 days (DATA-22).
 """
+
 import asyncio
 import contextlib
 import json
 import logging
-from datetime import datetime, timezone
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaConsumer
 
@@ -24,7 +25,7 @@ from db.mongodb import get_db
 log = logging.getLogger("kafka.consumer")
 
 Handler = Callable[[str, dict], Awaitable[None]]
-RETRY_DELAYS = (1, 5, 15)   # seconds before each retry
+RETRY_DELAYS = (1, 5, 15)  # seconds before each retry
 
 # Never written to the dead letters: one-time codes and invitation links stay
 # usable after the event fails (DATA-22).
@@ -33,7 +34,10 @@ SECRET_FIELDS = {"otp", "invite_token", "token", "password"}
 
 def _redact(value):
     if isinstance(value, dict):
-        return {k: "[redacted]" if k in SECRET_FIELDS else _redact(v) for k, v in value.items()}
+        return {
+            k: "[redacted]" if k in SECRET_FIELDS else _redact(v)
+            for k, v in value.items()
+        }
     if isinstance(value, list):
         return [_redact(v) for v in value]
     return value
@@ -54,18 +58,30 @@ async def _handle(group_id: str, msg, handler: Handler) -> None:
             return
         except Exception as exc:
             error = exc
-            log.warning("kafka_handler_error topic=%s offset=%s error=%r", msg.topic, msg.offset, exc)
-    log.error("kafka_handler_gave_up topic=%s offset=%s error=%r", msg.topic, msg.offset, error)
+            log.warning(
+                "kafka_handler_error topic=%s offset=%s error=%r",
+                msg.topic,
+                msg.offset,
+                exc,
+            )
+    log.error(
+        "kafka_handler_gave_up topic=%s offset=%s error=%r",
+        msg.topic,
+        msg.offset,
+        error,
+    )
     try:
-        await get_db().event_dead_letters.insert_one({
-            "group_id": group_id,
-            "topic": msg.topic,
-            "partition": msg.partition,
-            "offset": msg.offset,
-            "payload": _redact(payload),
-            "error": str(error),
-            "failed_at": datetime.now(timezone.utc),
-        })
+        await get_db().event_dead_letters.insert_one(
+            {
+                "group_id": group_id,
+                "topic": msg.topic,
+                "partition": msg.partition,
+                "offset": msg.offset,
+                "payload": _redact(payload),
+                "error": str(error),
+                "failed_at": datetime.now(UTC),
+            }
+        )
     except Exception as exc:
         log.error("kafka_dead_letter_failed topic=%s error=%r", msg.topic, exc)
 
@@ -83,7 +99,12 @@ async def _run(topics: list[str], group_id: str, handler: Handler) -> None:
         try:
             await consumer.start()
         except Exception as exc:
-            log.warning("kafka_consumer_unavailable group=%s error=%r retry_in=%ss", group_id, exc, delay)
+            log.warning(
+                "kafka_consumer_unavailable group=%s error=%r retry_in=%ss",
+                group_id,
+                exc,
+                delay,
+            )
             with contextlib.suppress(Exception):
                 await consumer.stop()
             await asyncio.sleep(delay)

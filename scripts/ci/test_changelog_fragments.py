@@ -32,15 +32,21 @@ Intro.
 def git(root: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
-        cwd=root, check=True, capture_output=True,
+        cwd=root,
+        check=True,
+        capture_output=True,
     )
 
 
 class ParseTest(unittest.TestCase):
     def test_good(self):
-        s, bad = parse("### Added\n\n- One.\n- Two,\n  over two lines.\n\n### Fixed\n\n- Three.\n")
+        s, bad = parse(
+            "### Added\n\n- One.\n- Two,\n  over two lines.\n\n### Fixed\n\n- Three.\n"
+        )
         self.assertEqual(bad, [])
-        self.assertEqual(s, {"Added": ["- One.", "- Two,\n  over two lines."], "Fixed": ["- Three."]})
+        self.assertEqual(
+            s, {"Added": ["- One.", "- Two,\n  over two lines."], "Fixed": ["- Three."]}
+        )
 
     def test_upgrade_with_numbered_steps(self):
         s, bad = parse("### Upgrade\n\n- Do this:\n  1. First.\n  2. Then.\n")
@@ -75,7 +81,9 @@ class CollectTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "changelog.d").mkdir()
-        (self.root / "changelog.d" / "README.md").write_text("How to write one.\n", encoding="utf-8")
+        (self.root / "changelog.d" / "README.md").write_text(
+            "How to write one.\n", encoding="utf-8"
+        )
         (self.root / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
         git(self.root, "init", "-q")
 
@@ -85,15 +93,35 @@ class CollectTest(unittest.TestCase):
     def add(self, name: str, text: str, when: int) -> None:
         (self.root / "changelog.d" / name).write_text(text, encoding="utf-8")
         git(self.root, "add", "-A")
-        env = {**os.environ, "GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_DATE": f"{when} +0000"}
+        env = {
+            **os.environ,
+            "GIT_COMMITTER_DATE": f"{when} +0000",
+            "GIT_AUTHOR_DATE": f"{when} +0000",
+        }
         subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", name],
-            cwd=self.root, check=True, capture_output=True, env=env,
+            [
+                "git",
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.invalid",
+                "commit",
+                "-qm",
+                name,
+            ],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            env=env,
         )
 
     def test_collect_keeps_hand_entries_orders_by_age_and_deletes(self):
         self.add("zz-old.md", "### Added\n\n- Older.\n", 1_700_000_000)
-        self.add("aa-new.md", "### Added\n\n- Newer.\n\n### Fixed\n\n- A new fix.\n", 1_700_000_100)
+        self.add(
+            "aa-new.md",
+            "### Added\n\n- Newer.\n\n### Fixed\n\n- A new fix.\n",
+            1_700_000_100,
+        )
         collect(self.root)
         text = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         unreleased = text.split("## [Unreleased]\n", 1)[1].split("## [0.1.0]", 1)[0]
@@ -101,19 +129,27 @@ class CollectTest(unittest.TestCase):
             unreleased,
             "\n### Added\n\n- Older.\n- Newer.\n\n### Fixed\n\n- An old fix, written by hand.\n- A new fix.\n\n",
         )
-        self.assertIn("## [0.1.0] - 2026-01-01\n\n### Added\n\n- The first release.\n", text)
-        self.assertEqual(sorted(p.name for p in (self.root / "changelog.d").iterdir()), ["README.md"])
+        self.assertIn(
+            "## [0.1.0] - 2026-01-01\n\n### Added\n\n- The first release.\n", text
+        )
+        self.assertEqual(
+            sorted(p.name for p in (self.root / "changelog.d").iterdir()), ["README.md"]
+        )
 
     def test_bad_fragment_changes_nothing(self):
         self.add("bad.md", "### Improved\n\n- X.\n", 1_700_000_000)
         with self.assertRaises(ValueError):
             collect(self.root)
-        self.assertEqual((self.root / "CHANGELOG.md").read_text(encoding="utf-8"), CHANGELOG)
+        self.assertEqual(
+            (self.root / "CHANGELOG.md").read_text(encoding="utf-8"), CHANGELOG
+        )
         self.assertTrue((self.root / "changelog.d" / "bad.md").exists())
 
     def test_nothing_to_collect(self):
         collect(self.root)
-        self.assertEqual((self.root / "CHANGELOG.md").read_text(encoding="utf-8"), CHANGELOG)
+        self.assertEqual(
+            (self.root / "CHANGELOG.md").read_text(encoding="utf-8"), CHANGELOG
+        )
 
 
 if __name__ == "__main__":

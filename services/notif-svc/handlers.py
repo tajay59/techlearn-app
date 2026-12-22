@@ -2,40 +2,39 @@
 One handler per email.* topic. Each receives the parsed Kafka payload dict,
 builds the email, sends it, and returns the log document to persist.
 """
+
 from html import escape
 
-from email_client import send_email
 from config import settings
+from email_client import send_email
 
 _BRAND = escape(settings.mail_from_name)
 _SITE = settings.public_base_url.rstrip("/")
 
 
 async def handle_otp(payload: dict) -> dict:
-    to  = payload["email"]
+    to = payload["email"]
     otp = payload["otp"]
     is_registration = payload.get("type") == "registration"
 
     if is_registration:
         subject = f"Verify your {_BRAND} email"
         heading = "Verify your email"
-        intro   = f"Use the code below to verify your <strong>{_BRAND}</strong> account."
-        expiry  = "5 minutes"
-        footer  = "If you did not sign up for TechLearn, you can safely ignore this email."
+        intro = f"Use the code below to verify your <strong>{_BRAND}</strong> account."
+        expiry = "5 minutes"
+        footer = (
+            "If you did not sign up for TechLearn, you can safely ignore this email."
+        )
         plain_intro = f"Your {_BRAND} email verification code is:"
     else:
         subject = f"Your {_BRAND} password reset code"
         heading = "Password reset code"
-        intro   = f"Use the code below to reset your <strong>{_BRAND}</strong> password."
-        expiry  = "15 minutes"
-        footer  = "If you did not request this, you can safely ignore this email."
+        intro = f"Use the code below to reset your <strong>{_BRAND}</strong> password."
+        expiry = "15 minutes"
+        footer = "If you did not request this, you can safely ignore this email."
         plain_intro = f"Your {_BRAND} password reset code is:"
 
-    plain = (
-        f"{plain_intro}\n\n"
-        f"  {otp}\n\n"
-        f"This code expires in {expiry}. {footer}"
-    )
+    plain = f"{plain_intro}\n\n  {otp}\n\nThis code expires in {expiry}. {footer}"
     html = f"""
     <html><body style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
       <h2 style="color:#111827">{heading}</h2>
@@ -54,7 +53,10 @@ async def handle_otp(payload: dict) -> dict:
     """
 
     await send_email(subject, to, html, plain)
-    return {"type": "otp_registration" if is_registration else "otp_password_reset", "to": to}
+    return {
+        "type": "otp_registration" if is_registration else "otp_password_reset",
+        "to": to,
+    }
 
 
 async def handle_user_created(payload: dict) -> dict:
@@ -120,10 +122,11 @@ async def handle_user_invited(payload: dict) -> dict:
     return {"type": "user_invited", "to": to}
 
 
-
 def _button(href: str, label: str) -> str:
-    return (f'<a href="{escape(href)}" style="background:#111827;color:#fff;padding:12px 24px;'
-            f'border-radius:6px;text-decoration:none;font-weight:600">{label}</a>')
+    return (
+        f'<a href="{escape(href)}" style="background:#111827;color:#fff;padding:12px 24px;'
+        f'border-radius:6px;text-decoration:none;font-weight:600">{label}</a>'
+    )
 
 
 # Notes about the second factor (ADR-0031): the subject, then the paragraphs.
@@ -198,12 +201,16 @@ async def handle_account_notice(payload: dict) -> dict:
         subject, *lines = _SECOND_FACTOR_NOTES[kind]
         button = (reset, "Change your password")
         after = ("Or sign in as usual", login)
-        closing = ("If it was you, you can ignore this e-mail. If not, change your password now, "
-                   "choose Sign out everywhere on your profile page, and tell an administrator.")
+        closing = (
+            "If it was you, you can ignore this e-mail. If not, change your password now, "
+            "choose Sign out everywhere on your profile page, and tell an administrator."
+        )
     else:
         raise ValueError(f"unknown account notice kind {kind!r}")
 
-    plain = "\n\n".join([*lines, f"{button[1]}:\n{button[0]}", f"{after[0]}:\n{after[1]}", closing])
+    plain = "\n\n".join(
+        [*lines, f"{button[1]}:\n{button[0]}", f"{after[0]}:\n{after[1]}", closing]
+    )
     paragraphs = "".join(f"<p>{escape(line)}</p>" for line in lines)
     html = f"""
     <html><body style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">

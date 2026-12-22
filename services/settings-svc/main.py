@@ -1,18 +1,21 @@
-from error_reporting import init_error_reporting
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from db import mongodb, redis
-from kafka import producer
-from routers import settings as settings_router
-from routers import font_pairings as font_pairings_router
-from services.seeder import seed_defaults
+
 from config import settings
+from db import mongodb, redis
+from error_reporting import init_error_reporting
+from kafka import producer
+from routers import font_pairings as font_pairings_router
+from routers import settings as settings_router
+from services.seeder import seed_defaults
 
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -22,9 +25,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
         if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
         return response
 
 
@@ -53,7 +60,8 @@ async def lifespan(app: FastAPI):
 # in code.
 _API_DOCS = settings.api_docs_enabled
 app = FastAPI(
-    title="TechLearn Settings Service", lifespan=lifespan,
+    title="TechLearn Settings Service",
+    lifespan=lifespan,
     redirect_slashes=False,
     docs_url="/docs" if _API_DOCS else None,
     redoc_url="/redoc" if _API_DOCS else None,
@@ -62,7 +70,9 @@ app = FastAPI(
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(settings_router.router, prefix="/api/v1/settings", tags=["settings"])
-app.include_router(font_pairings_router.router, prefix="/api/v1/font-pairings", tags=["font-pairings"])
+app.include_router(
+    font_pairings_router.router, prefix="/api/v1/font-pairings", tags=["font-pairings"]
+)
 
 
 @app.get("/api/v1/health")
@@ -80,7 +90,12 @@ async def health():
         checks["redis"] = "error"
     all_ok = all(v == "ok" for v in checks.values())
     from fastapi.responses import JSONResponse
+
     return JSONResponse(
         status_code=200 if all_ok else 503,
-        content={"service": "settings-svc", "status": "ok" if all_ok else "degraded", "checks": checks},
+        content={
+            "service": "settings-svc",
+            "status": "ok" if all_ok else "degraded",
+            "checks": checks,
+        },
     )

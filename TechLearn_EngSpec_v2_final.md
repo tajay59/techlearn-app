@@ -482,12 +482,12 @@ When a tutorial page tree is saved, `search_service.extract_text(page_tree)` rec
 
 ```python
 TEXT_BEARING_PROPS = {
-    'hero':      ['title', 'subtitle'],
-    'heading':   ['text'],
-    'paragraph': ['text'],
-    'code_block':['code'],
-    'quiz':      ['questions[].question_text', 'questions[].options[].text'],
-    'timeline':  ['events[].title', 'events[].description'],
+    "hero": ["title", "subtitle"],
+    "heading": ["text"],
+    "paragraph": ["text"],
+    "code_block": ["code"],
+    "quiz": ["questions[].question_text", "questions[].options[].text"],
+    "timeline": ["events[].title", "events[].description"],
     # ... all text-bearing components
 }
 ```

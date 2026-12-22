@@ -22,14 +22,16 @@ check hid that, but also dropped a sensor's repeated identical readings
 (TAD RISK-15). If the leader dies, another worker takes over within
 LEADER_TTL seconds.
 """
+
 import asyncio
 import json
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import aiomqtt
+
 from db.mongodb import get_db
 from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
@@ -40,12 +42,14 @@ from techlearn_common import live_topics
 log = logging.getLogger(__name__)
 
 LEADER_KEY = "mqtt:subscriber:leader"
-LEADER_TTL = 30          # seconds
-SUPERVISE_EVERY = 10     # seconds
-REFRESH_EVERY = 300      # seconds: rebuild the topics in use even if nothing said they changed
-RETRY_EVERY = 60         # seconds: ask again for a topic the broker refused
-CONNECTED_TTL = 120      # seconds: "connected" lapses this long after the last refresh
-MAX_REQUESTED = 500      # of the pairs authors opened, the most recent ones
+LEADER_TTL = 30  # seconds
+SUPERVISE_EVERY = 10  # seconds
+REFRESH_EVERY = (
+    300  # seconds: rebuild the topics in use even if nothing said they changed
+)
+RETRY_EVERY = 60  # seconds: ask again for a topic the broker refused
+CONNECTED_TTL = 120  # seconds: "connected" lapses this long after the last refresh
+MAX_REQUESTED = 500  # of the pairs authors opened, the most recent ones
 
 # Renew the key only if this process still holds it.
 _RENEW = """
@@ -62,7 +66,7 @@ return 0
 """
 
 _instance = uuid.uuid4().hex
-_tasks: dict[str, asyncio.Task] = {}   # broker_id → running task
+_tasks: dict[str, asyncio.Task] = {}  # broker_id → running task
 _supervisor_task: asyncio.Task | None = None
 _running = False
 
@@ -71,7 +75,7 @@ _running = False
 _wanted: dict[str, set[str]] | None = None
 _rev_seen: str | None = None
 _built_at = 0.0
-_changed: dict[str, asyncio.Event] = {}   # broker_id → set when the topics in use change
+_changed: dict[str, asyncio.Event] = {}  # broker_id → set when the topics in use change
 # Brokers with an open connection. The supervisor refreshes their "connected"
 # state every SUPERVISE_EVERY seconds, so a broker whose sensors are quiet
 # still shows as connected (#71); messages no longer have to keep it alive.
@@ -131,8 +135,12 @@ async def topics_in_use(db, redis) -> dict[str, set[str]]:
     be read; the caller then keeps what it has."""
     tutorials = await db.tutorials.find(
         {"status": {"$ne": "archived"}},
-        {"status": 1, "published_version_id": 1,
-         "workflow.review_version_id": 1, "workflow.approved_version_id": 1},
+        {
+            "status": 1,
+            "published_version_id": 1,
+            "workflow.review_version_id": 1,
+            "workflow.approved_version_id": 1,
+        },
     ).to_list(length=None)
     known = {t["_id"] for t in tutorials}
     ids = set()
@@ -142,18 +150,24 @@ async def topics_in_use(db, redis) -> dict[str, set[str]]:
         if t.get("status") == "published":
             ids.add(t.get("published_version_id"))
     # The latest save of each tutorial, from the index on (tutorial_id, version_number).
-    async for row in db.versions.aggregate([
-        {"$sort": {"tutorial_id": 1, "version_number": -1}},
-        {"$group": {"_id": "$tutorial_id", "latest": {"$first": "$_id"}}},
-    ]):
+    async for row in db.versions.aggregate(
+        [
+            {"$sort": {"tutorial_id": 1, "version_number": -1}},
+            {"$group": {"_id": "$tutorial_id", "latest": {"$first": "$_id"}}},
+        ]
+    ):
         if row["_id"] in known:
             ids.add(row["latest"])
     ids.discard(None)
 
     pairs: set[str] = set()
     if ids:
-        async for version in db.versions.find({"_id": {"$in": list(ids)}}, {"page_tree.layout": 1}):
-            pairs |= live_topics.tree_pairs((version.get("page_tree") or {}).get("layout") or [])
+        async for version in db.versions.find(
+            {"_id": {"$in": list(ids)}}, {"page_tree.layout": 1}
+        ):
+            pairs |= live_topics.tree_pairs(
+                (version.get("page_tree") or {}).get("layout") or []
+            )
 
     oldest = int(time.time()) - live_topics.REQUESTED_TTL
     await redis.zremrangebyscore(live_topics.REQUESTED_KEY, "-inf", oldest)
@@ -173,19 +187,29 @@ async def _refresh_topics(db, redis) -> None:
     global _wanted, _rev_seen, _built_at
     try:
         rev = await redis.get(live_topics.REV_KEY)
-        if _wanted is not None and rev == _rev_seen and time.monotonic() - _built_at < REFRESH_EVERY:
+        if (
+            _wanted is not None
+            and rev == _rev_seen
+            and time.monotonic() - _built_at < REFRESH_EVERY
+        ):
             return
         # The counter was read first, so a change during the build is seen next time.
         wanted = await topics_in_use(db, redis)
     except Exception as exc:
-        log.warning("MQTT topics in use unknown, keeping the current subscriptions: %s", exc)
+        log.warning(
+            "MQTT topics in use unknown, keeping the current subscriptions: %s", exc
+        )
         return
     _rev_seen, _built_at = rev, time.monotonic()
     if wanted != _wanted:
-        log.info("MQTT topics in use: %d on %d brokers", sum(map(len, wanted.values())), len(wanted))
+        log.info(
+            "MQTT topics in use: %d on %d brokers",
+            sum(map(len, wanted.values())),
+            len(wanted),
+        )
         _wanted = wanted
         for bid, event in _changed.items():
-            if bid in wanted:   # otherwise _reconcile() closes the connection
+            if bid in wanted:  # otherwise _reconcile() closes the connection
                 event.set()
 
 
@@ -197,8 +221,10 @@ async def _reconcile():
     db, redis = get_db(), get_redis()
     await _refresh_topics(db, redis)
     if _wanted is None:
-        return   # what to subscribe to isn't known yet
-    brokers = await db.mqtt_brokers.find({"active": True, "type": "external"}).to_list(100)
+        return  # what to subscribe to isn't known yet
+    brokers = await db.mqtt_brokers.find({"active": True, "type": "external"}).to_list(
+        100
+    )
     # A broker none of whose topics are in use isn't connected to at all.
     needed = {str(b["_id"]): b for b in brokers if _wanted_for(str(b["_id"]))}
 
@@ -225,8 +251,10 @@ async def _reconcile():
 
 def _refused(result) -> bool:
     """Whether a SUBACK refused the topic (a code of 128 or more)."""
-    return any(getattr(code, "is_failure", False) or (isinstance(code, int) and code >= 128)
-               for code in result or ())
+    return any(
+        getattr(code, "is_failure", False) or (isinstance(code, int) and code >= 128)
+        for code in result or ()
+    )
 
 
 async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -> bool:
@@ -241,7 +269,9 @@ async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -
             subscribed.discard(topic)
         except Exception as exc:
             complete = False
-            log.warning("MQTT broker %s: can't unsubscribe from %r: %s", broker_id, topic, exc)
+            log.warning(
+                "MQTT broker %s: can't unsubscribe from %r: %s", broker_id, topic, exc
+            )
     for topic in sorted(wanted - subscribed):
         try:
             if _refused(await client.subscribe(topic, qos=qos)):
@@ -249,7 +279,9 @@ async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -
             subscribed.add(topic)
         except Exception as exc:
             complete = False
-            log.warning("MQTT broker %s: can't subscribe to %r: %s", broker_id, topic, exc)
+            log.warning(
+                "MQTT broker %s: can't subscribe to %r: %s", broker_id, topic, exc
+            )
     return complete
 
 
@@ -262,8 +294,10 @@ async def _follow_topics(client, broker_id: str, qos: int) -> None:
         changed.clear()
         complete = await _sync_topics(client, broker_id, subscribed, qos)
         try:
-            await asyncio.wait_for(changed.wait(), timeout=None if complete else RETRY_EVERY)
-        except asyncio.TimeoutError:
+            await asyncio.wait_for(
+                changed.wait(), timeout=None if complete else RETRY_EVERY
+            )
+        except TimeoutError:
             pass
 
 
@@ -276,7 +310,11 @@ async def _subscribe(broker_id: str, broker: dict):
         await get_redis().set(f"mqtt:bridge:{broker_id}:state", "invalid_url", ex=300)
         return
     username = broker.get("username")
-    password = decrypt(broker["password_encrypted"]) if broker.get("password_encrypted") else None
+    password = (
+        decrypt(broker["password_encrypted"])
+        if broker.get("password_encrypted")
+        else None
+    )
     reconnect_delay = broker.get("reconnect_delay_ms", 3000) / 1000
 
     while _running:
@@ -286,7 +324,9 @@ async def _subscribe(broker_id: str, broker: dict):
         except BrokerAddressError as exc:
             log.warning("MQTT broker %s refused: %s", broker_id, exc)
             try:
-                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "refused_address", ex=300)
+                await get_redis().set(
+                    f"mqtt:bridge:{broker_id}:state", "refused_address", ex=300
+                )
             except Exception:
                 pass
             await asyncio.sleep(max(reconnect_delay, 60))
@@ -298,12 +338,20 @@ async def _subscribe(broker_id: str, broker: dict):
                 password=password,
                 timeout=10,
             ) as client:
-                log.info("MQTT connected: broker=%s %s:%s tls=%s", broker_id,
-                         target["hostname"], target["port"], "tls_context" in target)
-                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "connected", ex=CONNECTED_TTL)
+                log.info(
+                    "MQTT connected: broker=%s %s:%s tls=%s",
+                    broker_id,
+                    target["hostname"],
+                    target["port"],
+                    "tls_context" in target,
+                )
+                await get_redis().set(
+                    f"mqtt:bridge:{broker_id}:state", "connected", ex=CONNECTED_TTL
+                )
                 _connected.add(broker_id)
                 follower = asyncio.create_task(
-                    _follow_topics(client, broker_id, broker.get("qos_default", 1)))
+                    _follow_topics(client, broker_id, broker.get("qos_default", 1))
+                )
                 try:
                     async for message in client.messages:
                         topic = str(message.topic)
@@ -316,14 +364,23 @@ async def _subscribe(broker_id: str, broker: dict):
                     follower.cancel()
         except asyncio.CancelledError:
             try:
-                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "disconnected", ex=300)
+                await get_redis().set(
+                    f"mqtt:bridge:{broker_id}:state", "disconnected", ex=300
+                )
             except Exception:
                 pass
             return
         except Exception as exc:
-            log.warning("MQTT broker %s error: %s — reconnecting in %.1fs", broker_id, exc, reconnect_delay)
+            log.warning(
+                "MQTT broker %s error: %s — reconnecting in %.1fs",
+                broker_id,
+                exc,
+                reconnect_delay,
+            )
             try:
-                await get_redis().set(f"mqtt:bridge:{broker_id}:state", "reconnecting", ex=120)
+                await get_redis().set(
+                    f"mqtt:bridge:{broker_id}:state", "reconnecting", ex=120
+                )
             except Exception:
                 pass
             await asyncio.sleep(reconnect_delay)
@@ -331,18 +388,24 @@ async def _subscribe(broker_id: str, broker: dict):
 
 async def _handle_message(broker_id: str, topic: str, payload: bytes):
     redis = get_redis()
-    value = payload.decode("utf-8", errors="replace") if isinstance(payload, (bytes, bytearray)) else str(payload)
+    value = (
+        payload.decode("utf-8", errors="replace")
+        if isinstance(payload, (bytes, bytearray))
+        else str(payload)
+    )
 
     # Cache latest value
     await redis.set(f"mqtt:latest:{broker_id}:{topic}", value, ex=3600)
 
-    now = datetime.now(timezone.utc)
-    envelope = json.dumps({
-        "broker_id": broker_id,
-        "topic": topic,
-        "value": value,
-        "ts": now.isoformat(),
-    })
+    now = datetime.now(UTC)
+    envelope = json.dumps(
+        {
+            "broker_id": broker_id,
+            "topic": topic,
+            "value": value,
+            "ts": now.isoformat(),
+        }
+    )
 
     # Publish to pub/sub channel for WebSocket fan-out
     await redis.publish(f"mqtt:{broker_id}:{topic}", envelope)

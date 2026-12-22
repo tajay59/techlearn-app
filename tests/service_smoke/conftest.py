@@ -10,6 +10,7 @@ directory so `import main` resolves to that service:
 No MongoDB, Redis or Kafka is needed: the app's lifespan, which opens those
 connections, is never started.
 """
+
 import os
 
 # Throwaway values so each service's config.Settings() validates.

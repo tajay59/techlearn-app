@@ -1,6 +1,8 @@
-import structlog
+from datetime import UTC, datetime, timedelta
+
 import pymongo
-from datetime import datetime, timezone, timedelta
+import structlog
+
 from celery_app import celery_app
 from config import settings
 from utils.storage_refs import delete_asset_files_sync
@@ -16,7 +18,7 @@ def _get_db():
 @celery_app.task
 def purge_trash():
     db = _get_db()
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+    cutoff = datetime.now(UTC) - timedelta(days=7)
     assets = list(db.assets.find({"deleted_at": {"$lt": cutoff}}))
 
     for asset in assets:
@@ -32,13 +34,20 @@ def purge_trash():
 @celery_app.task
 def recover_stuck_pending():
     db = _get_db()
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
-    stuck = list(db.assets.find({
-        "transcode_status": "pending",
-        "uploaded_at": {"$lt": cutoff},
-    }))
+    cutoff = datetime.now(UTC) - timedelta(minutes=15)
+    stuck = list(
+        db.assets.find(
+            {
+                "transcode_status": "pending",
+                "uploaded_at": {"$lt": cutoff},
+            }
+        )
+    )
     for asset in stuck:
         from workers.transcode_task import transcode_video
-        transcode_video.delay(asset["_id"], asset["storage_path"], asset.get("uploaded_by"))
+
+        transcode_video.delay(
+            asset["_id"], asset["storage_path"], asset.get("uploaded_by")
+        )
     if stuck:
         logger.info("recover_stuck_pending: re-queued %d stuck transcodes", len(stuck))

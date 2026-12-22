@@ -1,5 +1,5 @@
-from pydantic_settings import BaseSettings
 from pydantic import Field
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
@@ -21,10 +21,12 @@ class Settings(BaseSettings):
     storage_backend: str = "local"  # "local" | "s3"
     s3_bucket: str = ""
     s3_region: str = "us-east-1"
-    s3_endpoint_url: str = ""       # R2: https://<account-id>.r2.cloudflarestorage.com
+    s3_endpoint_url: str = ""  # R2: https://<account-id>.r2.cloudflarestorage.com
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
-    cdn_base_url: str = ""          # e.g. https://cdn.yourdomain.com — served by Cloudflare in front of R2
+    cdn_base_url: str = (
+        ""  # e.g. https://cdn.yourdomain.com — served by Cloudflare in front of R2
+    )
     storage_quota_gb: float = 100.0
     # Per uploader, admins excepted; 0 turns it off (TAD RISK-27)
     storage_quota_per_user_gb: float = 20.0

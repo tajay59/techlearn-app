@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr
-from typing import Any, Literal, Optional
 from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, EmailStr
 
 Role = Literal["admin", "author", "editor", "viewer", "student"]
 InviteStatus = Literal["active", "pending", "disabled"]
@@ -21,9 +22,9 @@ class UserInvite(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = None
-    role: Optional[Role] = None
-    is_active: Optional[bool] = None
+    full_name: str | None = None
+    role: Role | None = None
+    is_active: bool | None = None
 
 
 class UserResponse(BaseModel):
@@ -34,13 +35,14 @@ class UserResponse(BaseModel):
     role: Role
     is_active: bool
     invite_status: InviteStatus = "active"
-    second_factor: bool = False   # has an authenticator app set up (ADR-0031)
+    second_factor: bool = False  # has an authenticator app set up (ADR-0031)
     created_at: datetime
-    last_login: Optional[datetime] = None
+    last_login: datetime | None = None
 
 
 class EditorPrefs(BaseModel):
     """Persisted UI preferences for the tutorial builder editor."""
+
     # Keys are "<block_type>.<section>" e.g. "hero.typography". True = collapsed.
     collapsed_sections: dict[str, bool] = {}
     # Keys are block types; values are dot-paths to pinned fields e.g. ["typography.color"].

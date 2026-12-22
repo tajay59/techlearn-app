@@ -22,15 +22,17 @@ The shapes of the documents are copied from the users and the tutorial that
 stack-smoke-test.sh creates, so run that first (KEEP_STACK=1). It refuses to run
 where those smoke users don't exist, which keeps it off production.
 """
+
 import json
 import os
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from bson import ObjectId
 from pymongo import MongoClient
+
 from techlearn_common.auth import key_id, load_private_key
 
 N_TUTORIALS = int(os.environ.get("LOAD_TUTORIALS", "10000"))
@@ -78,15 +80,31 @@ def page_tree(title):
     """About 25 heading and paragraph blocks: 10 to 14 KB, like a real tutorial's text."""
     layout, y = [], 0
     for section in range(6):
-        blocks = [("heading", {"text": f"{section + 1}. {sentence(4)[:-1]}", "level": 2})]
-        blocks += [("paragraph", {"text": " ".join(sentence() for _ in range(5))}) for _ in range(3)]
+        blocks = [
+            ("heading", {"text": f"{section + 1}. {sentence(4)[:-1]}", "level": 2})
+        ]
+        blocks += [
+            ("paragraph", {"text": " ".join(sentence() for _ in range(5))})
+            for _ in range(3)
+        ]
         for kind, props in blocks:
-            layout.append({
-                "id": f"b{len(layout)}", "type": kind,
-                "grid": {"x": 0, "y": y, "w": 12, "h": 2 if kind == "heading" else 4},
-                "display_order": len(layout), "visible": True, "style": None,
-                "props": props, "children": [],
-            })
+            layout.append(
+                {
+                    "id": f"b{len(layout)}",
+                    "type": kind,
+                    "grid": {
+                        "x": 0,
+                        "y": y,
+                        "w": 12,
+                        "h": 2 if kind == "heading" else 4,
+                    },
+                    "display_order": len(layout),
+                    "visible": True,
+                    "style": None,
+                    "props": props,
+                    "children": [],
+                }
+            )
             y += 2 if kind == "heading" else 4
     return {"schema_version": "1.0", "layout": layout, "title": title}
 
@@ -96,9 +114,16 @@ def search_text(tree):
 
 
 def token(user_id, role, now):
-    payload = {"sub": str(user_id), "role": role, "type": "access",
-               "iat": now, "exp": now + timedelta(hours=TOKEN_HOURS)}
-    return jwt.encode(payload, SIGNING_KEY, algorithm="EdDSA", headers={"kid": key_id(SIGNING_KEY)})
+    payload = {
+        "sub": str(user_id),
+        "role": role,
+        "type": "access",
+        "iat": now,
+        "exp": now + timedelta(hours=TOKEN_HOURS),
+    }
+    return jwt.encode(
+        payload, SIGNING_KEY, algorithm="EdDSA", headers={"kid": key_id(SIGNING_KEY)}
+    )
 
 
 def main():
@@ -108,21 +133,32 @@ def main():
     smoke_author = db.users.find_one({"email": "smoke-author@example.com"})
     smoke_student = db.users.find_one({"email": "smoke-student@example.com"})
     if not smoke_author or not smoke_student:
-        sys.exit("No smoke users here: run stack-smoke-test.sh with KEEP_STACK=1 first. "
-                 "This seed is only for that throwaway stack.")
-    template_t = db.tutorials.find_one({"status": "published", "published_version_id": {"$ne": None}})
+        sys.exit(
+            "No smoke users here: run stack-smoke-test.sh with KEEP_STACK=1 first. "
+            "This seed is only for that throwaway stack."
+        )
+    template_t = db.tutorials.find_one(
+        {"status": "published", "published_version_id": {"$ne": None}}
+    )
     if not template_t:
         sys.exit("No published tutorial to copy: the stack smoke test publishes one.")
     template_v = db.versions.find_one({"_id": template_t["published_version_id"]})
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     run = now.strftime("%H%M%S")
 
     def user(role, i):
         doc = dict(smoke_author if role == "author" else smoke_student)
-        doc.update({"_id": ObjectId(), "username": f"load_{role}_{run}_{i}",
-                    "email": f"load-{role}-{run}-{i}@example.com",
-                    "full_name": f"Load {role.title()} {i}", "created_at": now, "updated_at": now})
+        doc.update(
+            {
+                "_id": ObjectId(),
+                "username": f"load_{role}_{run}_{i}",
+                "email": f"load-{role}-{run}-{i}@example.com",
+                "full_name": f"Load {role.title()} {i}",
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
         return doc
 
     authors = [user("author", i) for i in range(N_AUTHORS)]
@@ -141,20 +177,41 @@ def main():
             author = authors[i % len(authors)]
             published_at = now - timedelta(minutes=i)
             t = {k: v for k, v in template_t.items() if k not in ("_id", "workflow")}
-            t.update({
-                "_id": tid, "slug": f"load-{run}-{i}", "title": title,
-                "subtitle": sentence(8), "description": " ".join(sentence() for _ in range(2)),
-                "tags": random.sample(COMMON, 3) + ([random.choice(RARE)] if random.random() < 0.1 else []),
-                "category": random.choice(CATEGORIES), "status": "published",
-                "author_id": author["_id"], "published_version_id": vid,
-                "published_at": published_at, "created_at": published_at, "updated_at": published_at,
-                "search_text": search_text(tree),
-            })
+            t.update(
+                {
+                    "_id": tid,
+                    "slug": f"load-{run}-{i}",
+                    "title": title,
+                    "subtitle": sentence(8),
+                    "description": " ".join(sentence() for _ in range(2)),
+                    "tags": random.sample(COMMON, 3)
+                    + ([random.choice(RARE)] if random.random() < 0.1 else []),
+                    "category": random.choice(CATEGORIES),
+                    "status": "published",
+                    "author_id": author["_id"],
+                    "published_version_id": vid,
+                    "published_at": published_at,
+                    "created_at": published_at,
+                    "updated_at": published_at,
+                    "search_text": search_text(tree),
+                }
+            )
             t.setdefault("metadata", {})
-            t["metadata"] = {**(t["metadata"] or {}), "difficulty": random.choice(DIFFICULTIES)}
+            t["metadata"] = {
+                **(t["metadata"] or {}),
+                "difficulty": random.choice(DIFFICULTIES),
+            }
             v = {k: val for k, val in template_v.items() if k != "_id"}
-            v.update({"_id": vid, "tutorial_id": tid, "page_tree": tree, "version_number": 1,
-                      "created_by": author["_id"], "created_at": published_at})
+            v.update(
+                {
+                    "_id": vid,
+                    "tutorial_id": tid,
+                    "page_tree": tree,
+                    "version_number": 1,
+                    "created_by": author["_id"],
+                    "created_at": published_at,
+                }
+            )
             tutorials.append(t)
             versions.append(v)
             slugs.append(t["slug"])
@@ -168,17 +225,44 @@ def main():
     for i, author in enumerate(authors):
         tid, vid = ObjectId(), ObjectId()
         tree = page_tree(f"Draft {i}")
-        t = {k: v for k, v in template_t.items() if k not in ("_id", "workflow", "published_version_id")}
-        t.update({"_id": tid, "slug": f"load-draft-{run}-{i}", "title": f"Draft {i}", "status": "draft",
-                  "author_id": author["_id"], "published_at": None, "created_at": now, "updated_at": now,
-                  "search_text": ""})
+        t = {
+            k: v
+            for k, v in template_t.items()
+            if k not in ("_id", "workflow", "published_version_id")
+        }
+        t.update(
+            {
+                "_id": tid,
+                "slug": f"load-draft-{run}-{i}",
+                "title": f"Draft {i}",
+                "status": "draft",
+                "author_id": author["_id"],
+                "published_at": None,
+                "created_at": now,
+                "updated_at": now,
+                "search_text": "",
+            }
+        )
         v = {k: val for k, val in template_v.items() if k != "_id"}
-        v.update({"_id": vid, "tutorial_id": tid, "page_tree": tree, "version_number": 1,
-                  "created_by": author["_id"], "created_at": now})
+        v.update(
+            {
+                "_id": vid,
+                "tutorial_id": tid,
+                "page_tree": tree,
+                "version_number": 1,
+                "created_by": author["_id"],
+                "created_at": now,
+            }
+        )
         db.tutorials.insert_one(t)
         db.versions.insert_one(v)
-        drafts.append({"tutorial_id": str(tid), "token": token(author["_id"], "author", now),
-                       "page_tree": tree})
+        drafts.append(
+            {
+                "tutorial_id": str(tid),
+                "token": token(author["_id"], "author", now),
+                "page_tree": tree,
+            }
+        )
 
     # Past readers, for /tutorials/public/stats.
     progress, pairs = [], set()
@@ -188,33 +272,56 @@ def main():
             continue
         pairs.add((uid, tidx))
         seen = now - timedelta(minutes=random.randrange(60 * 24 * 30))
-        progress.append({
-            "user_id": ObjectId(f"{uid:024x}"), "tutorial_id": ObjectId(ids[tidx]),
-            "read_percentage": float(random.randrange(101)), "time_spent_seconds": random.randrange(30, 3600),
-            "last_accessed": seen, "started_at": seen, "completed": False, "quiz_results": [],
-        })
+        progress.append(
+            {
+                "user_id": ObjectId(f"{uid:024x}"),
+                "tutorial_id": ObjectId(ids[tidx]),
+                "read_percentage": float(random.randrange(101)),
+                "time_spent_seconds": random.randrange(30, 3600),
+                "last_accessed": seen,
+                "started_at": seen,
+                "completed": False,
+                "quiz_results": [],
+            }
+        )
     for start in range(0, len(progress), 5000):
-        db.progress.insert_many(progress[start:start + 5000], ordered=False)
+        db.progress.insert_many(progress[start : start + 5000], ordered=False)
     print(f"progress: {len(progress)}", file=sys.stderr)
 
     # The test broker (load/README.md starts it as the container "loadbroker").
     broker = db.mqtt_brokers.find_one({"url": BROKER_URL})
-    broker_id = broker["_id"] if broker else db.mqtt_brokers.insert_one({
-        "name": "Load-test broker", "type": "external", "url": BROKER_URL,
-        "username": None, "password_encrypted": None, "qos_default": 0,
-        "reconnect_delay_ms": 1000, "bridge_enabled": False, "active": True,
-        "created_by": None, "created_at": now,
-    }).inserted_id
+    broker_id = (
+        broker["_id"]
+        if broker
+        else db.mqtt_brokers.insert_one(
+            {
+                "name": "Load-test broker",
+                "type": "external",
+                "url": BROKER_URL,
+                "username": None,
+                "password_encrypted": None,
+                "qos_default": 0,
+                "reconnect_delay_ms": 1000,
+                "bridge_enabled": False,
+                "active": True,
+                "created_by": None,
+                "created_at": now,
+            }
+        ).inserted_id
+    )
 
-    json.dump({
-        "run": run,
-        "created_at": now.isoformat(),
-        "slugs": slugs,
-        "tutorial_ids": ids,
-        "drafts": drafts,
-        "students": [token(s["_id"], "student", now) for s in students],
-        "broker_id": str(broker_id),
-    }, sys.stdout)
+    json.dump(
+        {
+            "run": run,
+            "created_at": now.isoformat(),
+            "slugs": slugs,
+            "tutorial_ids": ids,
+            "drafts": drafts,
+            "students": [token(s["_id"], "student", now) for s in students],
+            "broker_id": str(broker_id),
+        },
+        sys.stdout,
+    )
 
 
 if __name__ == "__main__":

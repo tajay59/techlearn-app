@@ -9,8 +9,9 @@ Deleting a tutorial deletes the notifications about it (DATA_SCHEMA 13.4), so
 an event about a tutorial that is gone stores and sends nothing, and one
 stored while the tutorial was being deleted is taken back.
 """
+
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from bson import ObjectId
 
@@ -49,7 +50,7 @@ async def _dispatch(topic: str, payload: dict) -> None:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 async def _tutorial(tutorial_id: str, projection: dict) -> dict | None:
@@ -87,13 +88,16 @@ async def _handle_submitted(payload: dict):
     tutorial = await _tutorial(tutorial_id, {"title": 1})
     if not tutorial:
         return
-    await _notify_roles(["editor", "admin"], {
-        "type": "workflow",
-        "event": "submitted",
-        "tutorial_id": tutorial_id,
-        "message": f'"{tutorial["title"]}" has been submitted for review.',
-        "created_at": _now(),
-    })
+    await _notify_roles(
+        ["editor", "admin"],
+        {
+            "type": "workflow",
+            "event": "submitted",
+            "tutorial_id": tutorial_id,
+            "message": f'"{tutorial["title"]}" has been submitted for review.',
+            "created_at": _now(),
+        },
+    )
 
 
 async def _handle_approved(payload: dict):
@@ -102,13 +106,16 @@ async def _handle_approved(payload: dict):
     tutorial = await _tutorial(tutorial_id, {"title": 1})
     if not tutorial:
         return
-    await _notify_roles(["admin"], {
-        "type": "workflow",
-        "event": "approved",
-        "tutorial_id": tutorial_id,
-        "message": f'"{tutorial["title"]}" has been approved and is ready to publish.',
-        "created_at": _now(),
-    })
+    await _notify_roles(
+        ["admin"],
+        {
+            "type": "workflow",
+            "event": "approved",
+            "tutorial_id": tutorial_id,
+            "message": f'"{tutorial["title"]}" has been approved and is ready to publish.',
+            "created_at": _now(),
+        },
+    )
 
 
 async def _handle_published(payload: dict):
@@ -117,13 +124,16 @@ async def _handle_published(payload: dict):
     tutorial = await _tutorial(tutorial_id, {"title": 1, "author_id": 1})
     if not tutorial:
         return
-    await _notify_user(str(tutorial["author_id"]), {
-        "type": "workflow",
-        "event": "published",
-        "tutorial_id": tutorial_id,
-        "message": f'"{tutorial["title"]}" has been published!',
-        "created_at": _now(),
-    })
+    await _notify_user(
+        str(tutorial["author_id"]),
+        {
+            "type": "workflow",
+            "event": "published",
+            "tutorial_id": tutorial_id,
+            "message": f'"{tutorial["title"]}" has been published!',
+            "created_at": _now(),
+        },
+    )
 
 
 async def _handle_unpublished(payload: dict):
@@ -132,42 +142,53 @@ async def _handle_unpublished(payload: dict):
     tutorial = await _tutorial(tutorial_id, {"title": 1, "author_id": 1})
     if not tutorial:
         return
-    await _notify_user(str(tutorial["author_id"]), {
-        "type": "workflow",
-        "event": "unpublished",
-        "tutorial_id": tutorial_id,
-        "message": f'"{tutorial["title"]}" has been unpublished.',
-        "created_at": _now(),
-    })
+    await _notify_user(
+        str(tutorial["author_id"]),
+        {
+            "type": "workflow",
+            "event": "unpublished",
+            "tutorial_id": tutorial_id,
+            "message": f'"{tutorial["title"]}" has been unpublished.',
+            "created_at": _now(),
+        },
+    )
 
 
 async def _handle_asset_ready(payload: dict):
     """Video transcoding complete → notify the uploader."""
     user_id = payload.get("uploaded_by")
     if user_id:
-        await _notify_user(user_id, {
-            "type": "asset",
-            "event": "transcode_ready",
-            "tutorial_id": None,
-            "message": "Your video has finished processing and is ready to use.",
-            "created_at": _now(),
-        })
+        await _notify_user(
+            user_id,
+            {
+                "type": "asset",
+                "event": "transcode_ready",
+                "tutorial_id": None,
+                "message": "Your video has finished processing and is ready to use.",
+                "created_at": _now(),
+            },
+        )
 
 
 async def _handle_asset_failed(payload: dict):
     """Video transcoding failed → notify the uploader."""
     user_id = payload.get("uploaded_by")
     if user_id:
-        await _notify_user(user_id, {
-            "type": "asset",
-            "event": "transcode_failed",
-            "tutorial_id": None,
-            "message": "Video processing failed. Please try uploading again.",
-            "created_at": _now(),
-        })
+        await _notify_user(
+            user_id,
+            {
+                "type": "asset",
+                "event": "transcode_failed",
+                "tutorial_id": None,
+                "message": "Video processing failed. Please try uploading again.",
+                "created_at": _now(),
+            },
+        )
 
 
-async def _take_back_if_tutorial_gone(tutorial_id: str | None, inserted_ids: list) -> None:
+async def _take_back_if_tutorial_gone(
+    tutorial_id: str | None, inserted_ids: list
+) -> None:
     """The tutorial is looked up again after storing, not only before: if it
     is still there now, its delete comes later and removes these with the
     rest; if it went meanwhile, these are removed here."""
@@ -177,31 +198,40 @@ async def _take_back_if_tutorial_gone(tutorial_id: str | None, inserted_ids: lis
 
 
 async def _store_notification(user_id: str, payload: dict):
-    result = await get_db().notifications.insert_one({
-        "user_id": user_id,
-        "message": payload["message"],
-        "event": payload.get("event"),
-        "tutorial_id": payload.get("tutorial_id"),
-        "read": False,
-        "created_at": datetime.now(timezone.utc),
-    })
+    result = await get_db().notifications.insert_one(
+        {
+            "user_id": user_id,
+            "message": payload["message"],
+            "event": payload.get("event"),
+            "tutorial_id": payload.get("tutorial_id"),
+            "read": False,
+            "created_at": datetime.now(UTC),
+        }
+    )
     await _take_back_if_tutorial_gone(payload.get("tutorial_id"), [result.inserted_id])
 
 
 async def _store_notification_for_roles(roles: list[str], payload: dict):
     db = get_db()
-    users = await db.users.find({"role": {"$in": roles}, "is_active": True}, {"_id": 1}).to_list(length=None)
+    users = await db.users.find(
+        {"role": {"$in": roles}, "is_active": True}, {"_id": 1}
+    ).to_list(length=None)
     if not users:
         return
-    now = datetime.now(timezone.utc)
-    result = await db.notifications.insert_many([{
-        "user_id": str(u["_id"]),
-        "message": payload["message"],
-        "event": payload.get("event"),
-        "tutorial_id": payload.get("tutorial_id"),
-        "read": False,
-        "created_at": now,
-    } for u in users])
+    now = datetime.now(UTC)
+    result = await db.notifications.insert_many(
+        [
+            {
+                "user_id": str(u["_id"]),
+                "message": payload["message"],
+                "event": payload.get("event"),
+                "tutorial_id": payload.get("tutorial_id"),
+                "read": False,
+                "created_at": now,
+            }
+            for u in users
+        ]
+    )
     await _take_back_if_tutorial_gone(payload.get("tutorial_id"), result.inserted_ids)
 
 

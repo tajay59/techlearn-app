@@ -9,8 +9,9 @@ sets up the second factor first (ADR-0031).
 Both routes are POST, so the token never sits in a URL that a server logs, and
 Kong limits them to 10 a minute per IP.
 """
+
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -19,8 +20,8 @@ from pymongo import ReturnDocument
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.auth import SecondStep, TokenResponse
-from utils.sign_in import ask_second_step, finish_sign_in, second_step
 from utils.passwords import hash_password
+from utils.sign_in import ask_second_step, finish_sign_in, second_step
 
 router = APIRouter()
 
@@ -41,11 +42,13 @@ def _hash(token: str) -> str:
 
 
 async def _find_invite(db, token: str) -> dict:
-    user = await db.users.find_one({"invite_token_hash": _hash(token), "invite_status": "pending"})
+    user = await db.users.find_one(
+        {"invite_token_hash": _hash(token), "invite_status": "pending"}
+    )
     expires = (user or {}).get("invite_expires_at")
     if expires is not None and expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
-    if not user or expires is None or expires < datetime.now(timezone.utc):
+        expires = expires.replace(tzinfo=UTC)
+    if not user or expires is None or expires < datetime.now(UTC):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID)
     return user
 
@@ -53,16 +56,24 @@ async def _find_invite(db, token: str) -> dict:
 @router.post("/check")
 async def check_invite(body: InviteCheck, db=Depends(get_db)):
     user = await _find_invite(db, body.token)
-    return {"email": user["email"], "full_name": user.get("full_name") or "", "role": user["role"]}
+    return {
+        "email": user["email"],
+        "full_name": user.get("full_name") or "",
+        "role": user["role"],
+    }
 
 
 @router.post("/accept", response_model=TokenResponse | SecondStep)
 async def accept_invite(
-    body: InviteAccept, request: Request, response: Response, db=Depends(get_db), redis=Depends(get_redis),
+    body: InviteAccept,
+    request: Request,
+    response: Response,
+    db=Depends(get_db),
+    redis=Depends(get_redis),
 ):
     user = await _find_invite(db, body.token)
     hashed = await hash_password(body.password)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     update: dict = {
         "$set": {
             "hashed_password": hashed,
@@ -76,7 +87,11 @@ async def accept_invite(
         update["$set"]["full_name"] = body.full_name.strip()
     # Conditional on the token still being there: a link works only once.
     activated = await db.users.find_one_and_update(
-        {"_id": user["_id"], "invite_status": "pending", "invite_token_hash": _hash(body.token)},
+        {
+            "_id": user["_id"],
+            "invite_status": "pending",
+            "invite_token_hash": _hash(body.token),
+        },
         update,
         return_document=ReturnDocument.AFTER,
     )

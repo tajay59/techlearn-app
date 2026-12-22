@@ -16,6 +16,7 @@ Run from the project's folder (a service, or libs/techlearn-common), after
 Only errors count; warnings and information are left to the editor. Nothing
 but the standard library, so it runs before or without the project's venv.
 """
+
 import json
 import os
 import sys
@@ -40,7 +41,9 @@ def counts(report: dict, root: Path) -> tuple[Counter, dict]:
         key = (rel, d.get("rule") or "(no rule)")
         found[key] += 1
         line = d.get("range", {}).get("start", {}).get("line", -1) + 1
-        where.setdefault(key, []).append(f"{rel}:{line}: {d.get('message', '').splitlines()[0]}")
+        where.setdefault(key, []).append(
+            f"{rel}:{line}: {d.get('message', '').splitlines()[0]}"
+        )
     return found, where
 
 
@@ -78,30 +81,44 @@ def main(argv: list[str]) -> int:
     try:
         report = json.loads(text)
     except json.JSONDecodeError:
-        print(f"::error::pyright gave no JSON for {name}; it may have crashed:\n{text[:2000]}")
+        print(
+            f"::error::pyright gave no JSON for {name}; it may have crashed:\n{text[:2000]}"
+        )
         return 1
     found, where = counts(report, Path(os.getcwd()).resolve())
     baseline = load_baseline()
 
     if "--update" in argv:
         baseline[name] = as_nested(found)
-        BASELINE.write_text(json.dumps(dict(sorted(baseline.items())), indent=2) + "\n", encoding="utf-8")
+        BASELINE.write_text(
+            json.dumps(dict(sorted(baseline.items())), indent=2) + "\n",
+            encoding="utf-8",
+        )
         print(f"{name}: baseline set to {sum(found.values())} errors")
         return 0
 
     over, under = compare(found, baseline.get(name, {}))
-    total, allowed = sum(found.values()), sum(sum(r.values()) for r in baseline.get(name, {}).values())
+    total, allowed = (
+        sum(found.values()),
+        sum(sum(r.values()) for r in baseline.get(name, {}).values()),
+    )
     for rel, rule, now, base in over:
-        print(f"::error file={rel}::pyright {rule}: {now} errors here, the baseline allows {base}")
+        print(
+            f"::error file={rel}::pyright {rule}: {now} errors here, the baseline allows {base}"
+        )
         for line in where.get((rel, rule), []):
             print(f"    {line}")
     if over:
-        print(f"{name}: {total} pyright errors, the baseline allows {allowed}. Fix the new ones "
-              "(listed above); the baseline only shrinks (CONTRIBUTING CD-6).")
+        print(
+            f"{name}: {total} pyright errors, the baseline allows {allowed}. Fix the new ones "
+            "(listed above); the baseline only shrinks (CONTRIBUTING CD-6)."
+        )
         return 1
     if under:
-        print(f"::notice::{name}: {allowed - total} fewer pyright errors than the baseline. Lower it: "
-              f"python ../../scripts/ci/pyright_gate.py {name} pyright.json --update")
+        print(
+            f"::notice::{name}: {allowed - total} fewer pyright errors than the baseline. Lower it: "
+            f"python ../../scripts/ci/pyright_gate.py {name} pyright.json --update"
+        )
     print(f"{name}: {total} pyright errors, baseline {allowed}: OK")
     return 0
 

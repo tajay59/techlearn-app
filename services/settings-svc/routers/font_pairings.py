@@ -1,6 +1,7 @@
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, field_validator
+
 from db.mongodb import get_db
 from utils.auth import get_current_user
 
@@ -54,10 +55,14 @@ async def create_pairing(
     # Canonical order: alphabetical — prevents duplicate entries
     a, b = sorted([body.font_a.strip(), body.font_b.strip()])
     if a == b:
-        raise HTTPException(status_code=422, detail="font_a and font_b must be different")
+        raise HTTPException(
+            status_code=422, detail="font_a and font_b must be different"
+        )
     if await db.font_pairings.find_one({"font_a": a, "font_b": b}):
         raise HTTPException(status_code=409, detail="Pairing already exists")
-    result = await db.font_pairings.insert_one({"font_a": a, "font_b": b, "score": body.score})
+    result = await db.font_pairings.insert_one(
+        {"font_a": a, "font_b": b, "score": body.score}
+    )
     doc = await db.font_pairings.find_one({"_id": result.inserted_id})
     return _out(doc)
 
@@ -76,7 +81,9 @@ async def update_pairing(
         oid = ObjectId(pairing_id)
     except Exception:
         raise HTTPException(status_code=422, detail="Invalid id")
-    result = await db.font_pairings.update_one({"_id": oid}, {"$set": {"score": body.score}})
+    result = await db.font_pairings.update_one(
+        {"_id": oid}, {"$set": {"score": body.score}}
+    )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Pairing not found")
     doc = await db.font_pairings.find_one({"_id": oid})

@@ -20,12 +20,16 @@ none) is refused, whatever key it names: a public key must never be usable as
 an HMAC secret. Only access tokens are accepted; a token of another `type` must
 never work as a Bearer token (TAD RISK-8).
 """
+
 import base64
 import hashlib
 from collections.abc import Iterable
 
 import jwt
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import Header, HTTPException, status
 
@@ -139,7 +143,9 @@ class AccessTokenVerifier:
             raise _unauthorized("Missing token")
         return self.decode(authorization.split(" ", 1)[1])
 
-    def current_user(self, authorization: str = Header(default=None)) -> tuple[str, str]:
+    def current_user(
+        self, authorization: str = Header(default=None)
+    ) -> tuple[str, str]:
         """FastAPI dependency: `(user_id, role)` from the `Authorization: Bearer` header."""
         payload = self._bearer(authorization)
         return payload["sub"], payload["role"]

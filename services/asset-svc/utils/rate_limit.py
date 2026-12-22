@@ -3,6 +3,7 @@
 Uses atomic INCR + EXPIRE so no Lua script is required. The key expires
 after `window_seconds`, which naturally resets the counter each window.
 """
+
 from fastapi import Depends, HTTPException, Request
 
 from db.redis import get_redis as _get_redis

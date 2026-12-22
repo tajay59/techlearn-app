@@ -2,6 +2,7 @@ import json
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+
 from db.mongodb import get_db
 from db.redis import get_redis
 from utils.access import oid
@@ -24,9 +25,13 @@ async def list_notifications(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    docs = await db.notifications.find(
-        {"user_id": user_id},
-    ).sort("created_at", -1).to_list(length=50)
+    docs = (
+        await db.notifications.find(
+            {"user_id": user_id},
+        )
+        .sort("created_at", -1)
+        .to_list(length=50)
+    )
     return [_ser(d) for d in docs]
 
 
@@ -70,7 +75,9 @@ async def admin_audit_log(
     query: dict = {}
     if event:
         query["event"] = event
-    docs = await db.notifications.find(query).sort("created_at", -1).to_list(length=limit)
+    docs = (
+        await db.notifications.find(query).sort("created_at", -1).to_list(length=limit)
+    )
     return [_ser(d) for d in docs]
 
 
@@ -91,7 +98,13 @@ async def create_ws_ticket(
     ticket = secrets.token_urlsafe(32)
     await redis.set(
         f"{WS_TICKET_PREFIX}{ticket}",
-        json.dumps({"user_id": claims["sub"], "role": claims["role"], "session_id": claims.get("sid")}),
+        json.dumps(
+            {
+                "user_id": claims["sub"],
+                "role": claims["role"],
+                "session_id": claims.get("sid"),
+            }
+        ),
         ex=WS_TICKET_TTL,
     )
     return {"ticket": ticket, "expires_in": WS_TICKET_TTL}

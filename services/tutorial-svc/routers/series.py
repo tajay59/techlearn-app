@@ -6,9 +6,10 @@ rules (`utils/series.py` says where it differs and why). Each tutorial in a
 series is still reviewed and published on its own (SER-9): nothing here
 changes a tutorial's status.
 """
+
 import math
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,13 +19,22 @@ from slugify import slugify
 
 from db.mongodb import get_db
 from models.series import (
-    AddableTutorialOut, PublicSeries, PushLiveIn, SeriesCardPage, SeriesCreate, SeriesEditorOut,
-    SeriesSave, SeriesSavedOut, SeriesSummaryOut, SeriesVersionOut, SeriesWorkflowOut,
+    AddableTutorialOut,
+    PublicSeries,
+    PushLiveIn,
+    SeriesCardPage,
+    SeriesCreate,
+    SeriesEditorOut,
+    SeriesSave,
+    SeriesSavedOut,
+    SeriesSummaryOut,
+    SeriesVersionOut,
+    SeriesWorkflowOut,
 )
 from routers.publishing import VALID_TRANSITIONS
+from utils import series as rules
 from utils.access import EDITOR_ROLES, oid
 from utils.auth import get_current_user
-from utils import series as rules
 from utils.slug import MAX_SLUG_LENGTH
 
 router = APIRouter()
@@ -33,7 +43,7 @@ MAX_LIST = 200
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _str(value) -> str | None:
@@ -41,6 +51,7 @@ def _str(value) -> str | None:
 
 
 # ── Loading ──────────────────────────────────────────────────────────────────
+
 
 async def _load(db, series_id: str) -> dict:
     series = await db.series.find_one({"_id": oid(series_id)})
@@ -50,38 +61,49 @@ async def _load(db, series_id: str) -> dict:
 
 
 async def _latest(db, series_id: ObjectId) -> dict | None:
-    return await db.series_versions.find_one({"series_id": series_id}, sort=[("version_number", -1)])
+    return await db.series_versions.find_one(
+        {"series_id": series_id}, sort=[("version_number", -1)]
+    )
 
 
 async def _version(db, series_id: ObjectId, version_id) -> dict | None:
     if not version_id:
         return None
-    return await db.series_versions.find_one({"_id": version_id, "series_id": series_id})
+    return await db.series_versions.find_one(
+        {"_id": version_id, "series_id": series_id}
+    )
 
 
 async def _tutorials(db, ids: list[str], projection: dict) -> dict[str, dict]:
     oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
     if not oids:
         return {}
-    docs = await db.tutorials.find({"_id": {"$in": oids}}, projection).to_list(length=len(oids))
+    docs = await db.tutorials.find({"_id": {"$in": oids}}, projection).to_list(
+        length=len(oids)
+    )
     return {str(d["_id"]): d for d in docs}
 
 
 async def _track(db, track_id) -> dict | None:
     if not track_id:
         return None
-    return await db.tracks.find_one({"_id": ObjectId(track_id) if isinstance(track_id, str) else track_id})
+    return await db.tracks.find_one(
+        {"_id": ObjectId(track_id) if isinstance(track_id, str) else track_id}
+    )
 
 
 async def _author_names(db, ids: set[str]) -> dict[str, str]:
     oids = [ObjectId(i) for i in ids if i and ObjectId.is_valid(i)]
     if not oids:
         return {}
-    users = await db.users.find({"_id": {"$in": oids}}, {"full_name": 1, "username": 1}).to_list(length=len(oids))
+    users = await db.users.find(
+        {"_id": {"$in": oids}}, {"full_name": 1, "username": 1}
+    ).to_list(length=len(oids))
     return {str(u["_id"]): u.get("full_name") or u.get("username") or "" for u in users}
 
 
 # ── Shapes ───────────────────────────────────────────────────────────────────
+
 
 def _content_out(content: dict) -> dict:
     return {
@@ -91,8 +113,10 @@ def _content_out(content: dict) -> dict:
         "cover_asset_id": content.get("cover_asset_id"),
         "difficulty": content.get("difficulty"),
         "track_id": _str(content.get("track_id")),
-        "items": [{"tutorial_id": str(i["tutorial_id"]), "title": i.get("title") or ""}
-                  for i in content.get("items") or []],
+        "items": [
+            {"tutorial_id": str(i["tutorial_id"]), "title": i.get("title") or ""}
+            for i in content.get("items") or []
+        ],
     }
 
 
@@ -108,8 +132,9 @@ def _workflow_out(series: dict) -> dict:
 
 async def _public(db, series: dict, version: dict, preview: bool = False) -> dict:
     content = version["content"]
-    tutorials = await _tutorials(db, rules.item_ids(content),
-                                 {"title": 1, "slug": 1, "status": 1, "metadata": 1})
+    tutorials = await _tutorials(
+        db, rules.item_ids(content), {"title": 1, "slug": 1, "status": 1, "metadata": 1}
+    )
     parts = rules.public_parts(content, tutorials)
     track = await _track(db, content.get("track_id"))
     return {
@@ -120,7 +145,13 @@ async def _public(db, series: dict, version: dict, preview: bool = False) -> dic
         "what_you_build": content.get("what_you_build") or "",
         "cover_asset_id": content.get("cover_asset_id"),
         "difficulty": content.get("difficulty"),
-        "track": {"id": str(track["_id"]), "name": track["name"], "slug": track.get("slug", "")} if track else None,
+        "track": {
+            "id": str(track["_id"]),
+            "name": track["name"],
+            "slug": track.get("slug", ""),
+        }
+        if track
+        else None,
         "total_minutes": rules.total_minutes(parts),
         "parts": parts,
         "published_at": series.get("published_at"),
@@ -131,22 +162,31 @@ async def _public(db, series: dict, version: dict, preview: bool = False) -> dic
 async def _editor(db, series: dict) -> dict:
     latest = await _latest(db, series["_id"])
     content = latest["content"] if latest else {"title": "", "items": []}
-    tutorials = await _tutorials(db, rules.item_ids(content),
-                                 {"title": 1, "slug": 1, "status": 1, "author_id": 1, "metadata": 1})
-    names = await _author_names(db, {str(t.get("author_id")) for t in tutorials.values()})
+    tutorials = await _tutorials(
+        db,
+        rules.item_ids(content),
+        {"title": 1, "slug": 1, "status": 1, "author_id": 1, "metadata": 1},
+    )
+    names = await _author_names(
+        db, {str(t.get("author_id")) for t in tutorials.values()}
+    )
     items = []
     for item in content.get("items") or []:
         t = tutorials.get(str(item["tutorial_id"]))
-        items.append({
-            "tutorial_id": str(item["tutorial_id"]),
-            "title": item.get("title") or "",
-            "current_title": t.get("title") if t else None,
-            "slug": t.get("slug") if t else None,
-            "status": t.get("status") if t else None,
-            "author_id": _str(t.get("author_id")) if t else None,
-            "author_name": names.get(str(t.get("author_id"))) if t else None,
-            "read_time_minutes": (t.get("metadata") or {}).get("read_time_minutes") if t else None,
-        })
+        items.append(
+            {
+                "tutorial_id": str(item["tutorial_id"]),
+                "title": item.get("title") or "",
+                "current_title": t.get("title") if t else None,
+                "slug": t.get("slug") if t else None,
+                "status": t.get("status") if t else None,
+                "author_id": _str(t.get("author_id")) if t else None,
+                "author_name": names.get(str(t.get("author_id"))) if t else None,
+                "read_time_minutes": (t.get("metadata") or {}).get("read_time_minutes")
+                if t
+                else None,
+            }
+        )
     return {
         "id": str(series["_id"]),
         "slug": series["slug"],
@@ -165,6 +205,7 @@ async def _editor(db, series: dict) -> dict:
 
 # ── Membership (SER-7) ───────────────────────────────────────────────────────
 
+
 async def _claim(db, series_id: ObjectId, ids: list[str]) -> list[ObjectId]:
     """Set series_id on each tutorial that has none. Returns the ones this call
     claimed, so a failed save can give them back. A tutorial another series
@@ -172,21 +213,29 @@ async def _claim(db, series_id: ObjectId, ids: list[str]) -> list[ObjectId]:
     claimed: list[ObjectId] = []
     for tid in ids:
         t_oid = ObjectId(tid)
-        result = await db.tutorials.update_one({"_id": t_oid, "series_id": None}, {"$set": {"series_id": series_id}})
+        result = await db.tutorials.update_one(
+            {"_id": t_oid, "series_id": None}, {"$set": {"series_id": series_id}}
+        )
         if result.modified_count:
             claimed.append(t_oid)
             continue
-        current = await db.tutorials.find_one({"_id": t_oid}, {"series_id": 1, "title": 1})
+        current = await db.tutorials.find_one(
+            {"_id": t_oid}, {"series_id": 1, "title": 1}
+        )
         if current is None or current.get("series_id") != series_id:
             await _unclaim(db, series_id, claimed)
             title = current.get("title", tid) if current else tid
-            raise HTTPException(status_code=409, detail=f"“{title}” is already in another series")
+            raise HTTPException(
+                status_code=409, detail=f"“{title}” is already in another series"
+            )
     return claimed
 
 
 async def _unclaim(db, series_id: ObjectId, ids: list[ObjectId]) -> None:
     if ids:
-        await db.tutorials.update_many({"_id": {"$in": ids}, "series_id": series_id}, {"$set": {"series_id": None}})
+        await db.tutorials.update_many(
+            {"_id": {"$in": ids}, "series_id": series_id}, {"$set": {"series_id": None}}
+        )
 
 
 async def _release_unlisted(db, series: dict) -> None:
@@ -197,7 +246,9 @@ async def _release_unlisted(db, series: dict) -> None:
     versions = [latest] if latest else []
     pinned = rules.pinned_version_ids(series)
     if pinned:
-        versions += await db.series_versions.find({"_id": {"$in": pinned}}).to_list(length=len(pinned))
+        versions += await db.series_versions.find({"_id": {"$in": pinned}}).to_list(
+            length=len(pinned)
+        )
     for v in versions:
         keep.update(i["tutorial_id"] for i in v["content"].get("items") or [])
     await db.tutorials.update_many(
@@ -206,8 +257,9 @@ async def _release_unlisted(db, series: dict) -> None:
     )
 
 
-async def _snapshot_content(db, body_content, series_id: str, user_id: str, role: str,
-                            previous_ids: list[str]) -> dict:
+async def _snapshot_content(
+    db, body_content, series_id: str, user_id: str, role: str, previous_ids: list[str]
+) -> dict:
     """The content to store: checked, with each tutorial's title copied in."""
     content = body_content.model_dump()
     ids = [i["tutorial_id"] for i in content["items"]]
@@ -215,9 +267,14 @@ async def _snapshot_content(db, body_content, series_id: str, user_id: str, role
     rules.check_items(ids, previous_ids, tutorials, series_id, user_id, role)
     if content.get("track_id"):
         if not await _track(db, content["track_id"]):
-            raise HTTPException(status_code=422, detail="Choose one of the tracks in the list")
+            raise HTTPException(
+                status_code=422, detail="Choose one of the tracks in the list"
+            )
         content["track_id"] = ObjectId(content["track_id"])
-    content["items"] = [{"tutorial_id": ObjectId(tid), "title": tutorials[tid].get("title") or ""} for tid in ids]
+    content["items"] = [
+        {"tutorial_id": ObjectId(tid), "title": tutorials[tid].get("title") or ""}
+        for tid in ids
+    ]
     return content
 
 
@@ -232,6 +289,7 @@ async def _new_slug(db, title: str) -> str:
 
 # ── Public (readers) ─────────────────────────────────────────────────────────
 
+
 @router.get("/published", response_model=SeriesCardPage)
 async def list_published(
     track: str | None = Query(default=None, max_length=100),
@@ -245,20 +303,38 @@ async def list_published(
     if track:
         query["listing.category"] = track
     total = await db.series.count_documents(query)
-    docs = await (db.series.find(query, {"slug": 1, "listing": 1, "published_at": 1})
-                  .sort("published_at", -1).skip((page - 1) * per_page).limit(per_page)
-                  .to_list(length=per_page))
+    docs = await (
+        db.series.find(query, {"slug": 1, "listing": 1, "published_at": 1})
+        .sort("published_at", -1)
+        .skip((page - 1) * per_page)
+        .limit(per_page)
+        .to_list(length=per_page)
+    )
     data = []
     for d in docs:
         li = d.get("listing") or {}
-        data.append({
-            "id": str(d["_id"]), "slug": d["slug"], "title": li.get("title") or "",
-            "summary": li.get("summary") or "", "cover_asset_id": li.get("cover_asset_id"),
-            "difficulty": li.get("difficulty"), "category": li.get("category"),
-            "tutorial_count": li.get("tutorial_count") or 0, "published_at": d.get("published_at"),
-        })
-    return {"data": data, "meta": {"total": total, "page": page, "per_page": per_page,
-                                   "pages": max(1, math.ceil(total / per_page))}}
+        data.append(
+            {
+                "id": str(d["_id"]),
+                "slug": d["slug"],
+                "title": li.get("title") or "",
+                "summary": li.get("summary") or "",
+                "cover_asset_id": li.get("cover_asset_id"),
+                "difficulty": li.get("difficulty"),
+                "category": li.get("category"),
+                "tutorial_count": li.get("tutorial_count") or 0,
+                "published_at": d.get("published_at"),
+            }
+        )
+    return {
+        "data": data,
+        "meta": {
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+            "pages": max(1, math.ceil(total / per_page)),
+        },
+    }
 
 
 @router.get("/by-slug/{slug}", response_model=PublicSeries)
@@ -279,7 +355,9 @@ async def get_for_tutorial(tutorial_id: str, db=Depends(get_db)):
     """The published series a published tutorial is part of, for the series
     bar on the tutorial's page (SER-2). 404 when there is none."""
     t_oid = oid(tutorial_id)
-    tutorial = await db.tutorials.find_one({"_id": t_oid, "status": "published"}, {"series_id": 1})
+    tutorial = await db.tutorials.find_one(
+        {"_id": t_oid, "status": "published"}, {"series_id": 1}
+    )
     if not tutorial:
         raise HTTPException(status_code=404)
     candidates = await db.series.find(
@@ -299,6 +377,7 @@ async def get_for_tutorial(tutorial_id: str, db=Depends(get_db)):
 
 # ── Authors, editors and admins ──────────────────────────────────────────────
 
+
 @router.get("/addable-tutorials", response_model=list[AddableTutorialOut])
 async def addable_tutorials(
     q: str = Query(default="", max_length=100),
@@ -314,17 +393,35 @@ async def addable_tutorials(
     query: dict = {"status": {"$ne": "archived"}}
     if role not in EDITOR_ROLES:
         # tutorials.author_id is stored as a string (create_tutorial).
-        query["author_id"] = {"$in": [user_id, *([ObjectId(user_id)] if ObjectId.is_valid(user_id) else [])]}
+        query["author_id"] = {
+            "$in": [
+                user_id,
+                *([ObjectId(user_id)] if ObjectId.is_valid(user_id) else []),
+            ]
+        }
     if q.strip():
         query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
-    docs = await (db.tutorials.find(query, {"title": 1, "slug": 1, "status": 1, "author_id": 1, "series_id": 1})
-                  .sort("updated_at", -1).limit(MAX_LIST).to_list(length=MAX_LIST))
+    docs = await (
+        db.tutorials.find(
+            query, {"title": 1, "slug": 1, "status": 1, "author_id": 1, "series_id": 1}
+        )
+        .sort("updated_at", -1)
+        .limit(MAX_LIST)
+        .to_list(length=MAX_LIST)
+    )
     names = await _author_names(db, {str(d.get("author_id")) for d in docs})
-    return [{
-        "id": str(d["_id"]), "title": d.get("title") or "", "slug": d.get("slug") or "",
-        "status": d.get("status") or "draft", "author_id": str(d.get("author_id")),
-        "author_name": names.get(str(d.get("author_id"))), "series_id": _str(d.get("series_id")),
-    } for d in docs]
+    return [
+        {
+            "id": str(d["_id"]),
+            "title": d.get("title") or "",
+            "slug": d.get("slug") or "",
+            "status": d.get("status") or "draft",
+            "author_id": str(d.get("author_id")),
+            "author_name": names.get(str(d.get("author_id"))),
+            "series_id": _str(d.get("series_id")),
+        }
+        for d in docs
+    ]
 
 
 @router.get("", response_model=list[SeriesSummaryOut])
@@ -339,20 +436,34 @@ async def list_series(
         raise HTTPException(status_code=403)
     query: dict = {}
     if role not in EDITOR_ROLES:
-        query["author_id"] = ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id
+        query["author_id"] = (
+            ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id
+        )
     if status_filter:
         query["status"] = status_filter
-    docs = await db.series.find(query).sort("updated_at", -1).limit(MAX_LIST).to_list(length=MAX_LIST)
+    docs = (
+        await db.series.find(query)
+        .sort("updated_at", -1)
+        .limit(MAX_LIST)
+        .to_list(length=MAX_LIST)
+    )
     out = []
     for s in docs:
         latest = await _latest(db, s["_id"])
         content = latest["content"] if latest else {}
-        out.append({
-            "id": str(s["_id"]), "slug": s["slug"], "author_id": str(s["author_id"]), "status": s["status"],
-            "title": content.get("title") or "", "tutorial_count": len(content.get("items") or []),
-            "latest_version_number": latest["version_number"] if latest else 0,
-            "published_at": s.get("published_at"), "updated_at": s["updated_at"],
-        })
+        out.append(
+            {
+                "id": str(s["_id"]),
+                "slug": s["slug"],
+                "author_id": str(s["author_id"]),
+                "status": s["status"],
+                "title": content.get("title") or "",
+                "tutorial_count": len(content.get("items") or []),
+                "latest_version_number": latest["version_number"] if latest else 0,
+                "published_at": s.get("published_at"),
+                "updated_at": s["updated_at"],
+            }
+        )
     return out
 
 
@@ -368,9 +479,13 @@ async def create_series(
     if role not in ("author", *EDITOR_ROLES):
         raise HTTPException(status_code=403)
     if body.slug and await db.series.find_one({"slug": body.slug}, {"_id": 1}):
-        raise HTTPException(status_code=409, detail="Another series already has this address")
+        raise HTTPException(
+            status_code=409, detail="Another series already has this address"
+        )
     series_id = ObjectId()
-    content = await _snapshot_content(db, body.content, str(series_id), user_id, role, [])
+    content = await _snapshot_content(
+        db, body.content, str(series_id), user_id, role, []
+    )
     now = _now()
     doc = {
         "_id": series_id,
@@ -387,17 +502,28 @@ async def create_series(
     try:
         await db.series.insert_one(doc)
     except DuplicateKeyError:
-        raise HTTPException(status_code=409, detail="Another series already has this address")
+        raise HTTPException(
+            status_code=409, detail="Another series already has this address"
+        )
     try:
-        claimed = await _claim(db, series_id, [str(i["tutorial_id"]) for i in content["items"]])
+        claimed = await _claim(
+            db, series_id, [str(i["tutorial_id"]) for i in content["items"]]
+        )
     except HTTPException:
         await db.series.delete_one({"_id": series_id})
         raise
     try:
-        await db.series_versions.insert_one({
-            "series_id": series_id, "version_number": 1, "created_at": now,
-            "created_by": doc["author_id"], "label": None, "pinned_by": [], "content": content,
-        })
+        await db.series_versions.insert_one(
+            {
+                "series_id": series_id,
+                "version_number": 1,
+                "created_at": now,
+                "created_by": doc["author_id"],
+                "label": None,
+                "pinned_by": [],
+                "content": content,
+            }
+        )
     except Exception:
         await _unclaim(db, series_id, claimed)
         await db.series.delete_one({"_id": series_id})
@@ -432,28 +558,59 @@ async def save_series(
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
     if series.get("status") == "archived":
-        raise HTTPException(status_code=422, detail="This series is archived and can't be changed")
+        raise HTTPException(
+            status_code=422, detail="This series is archived and can't be changed"
+        )
     latest = await _latest(db, series["_id"])
     latest_number = latest["version_number"] if latest else 0
     if body.base_version_number != latest_number:
-        raise HTTPException(status_code=409, detail="Someone saved this series meanwhile; reload it and make your changes again")
-    content = await _snapshot_content(db, body.content, str(series["_id"]), user_id, role, rules.item_ids(latest and latest["content"]))
-    claimed = await _claim(db, series["_id"], [str(i["tutorial_id"]) for i in content["items"]])
+        raise HTTPException(
+            status_code=409,
+            detail="Someone saved this series meanwhile; reload it and make your changes again",
+        )
+    content = await _snapshot_content(
+        db,
+        body.content,
+        str(series["_id"]),
+        user_id,
+        role,
+        rules.item_ids(latest and latest["content"]),
+    )
+    claimed = await _claim(
+        db, series["_id"], [str(i["tutorial_id"]) for i in content["items"]]
+    )
     # Archiving sets the status, then gives the tutorials back: a claim made
     # after that would be kept for good, so check again and undo it.
-    now_status = (await db.series.find_one({"_id": series["_id"]}, {"status": 1}) or {}).get("status")
+    now_status = (
+        await db.series.find_one({"_id": series["_id"]}, {"status": 1}) or {}
+    ).get("status")
     if now_status == "archived":
-        await db.tutorials.update_many({"series_id": series["_id"]}, {"$set": {"series_id": None}})
-        raise HTTPException(status_code=422, detail="This series is archived and can't be changed")
+        await db.tutorials.update_many(
+            {"series_id": series["_id"]}, {"$set": {"series_id": None}}
+        )
+        raise HTTPException(
+            status_code=422, detail="This series is archived and can't be changed"
+        )
     try:
-        result = await db.series_versions.insert_one({
-            "series_id": series["_id"], "version_number": latest_number + 1, "created_at": _now(),
-            "created_by": ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id,
-            "label": body.label, "pinned_by": [], "content": content,
-        })
+        result = await db.series_versions.insert_one(
+            {
+                "series_id": series["_id"],
+                "version_number": latest_number + 1,
+                "created_at": _now(),
+                "created_by": ObjectId(user_id)
+                if ObjectId.is_valid(user_id)
+                else user_id,
+                "label": body.label,
+                "pinned_by": [],
+                "content": content,
+            }
+        )
     except DuplicateKeyError:
         await _unclaim(db, series["_id"], claimed)
-        raise HTTPException(status_code=409, detail="Someone saved this series meanwhile; reload it and make your changes again")
+        raise HTTPException(
+            status_code=409,
+            detail="Someone saved this series meanwhile; reload it and make your changes again",
+        )
     await db.series.update_one({"_id": series["_id"]}, {"$set": {"updated_at": _now()}})
     await _release_unlisted(db, series)
     return {"version_id": str(result.inserted_id), "version_number": latest_number + 1}
@@ -468,10 +625,22 @@ async def list_versions(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
-    docs = await (db.series_versions.find({"series_id": series["_id"]}, {"content": 0})
-                  .sort("version_number", -1).limit(50).to_list(length=50))
-    return [{"id": str(v["_id"]), "version_number": v["version_number"], "created_at": v["created_at"],
-             "created_by": _str(v.get("created_by")), "label": v.get("label")} for v in docs]
+    docs = await (
+        db.series_versions.find({"series_id": series["_id"]}, {"content": 0})
+        .sort("version_number", -1)
+        .limit(50)
+        .to_list(length=50)
+    )
+    return [
+        {
+            "id": str(v["_id"]),
+            "version_number": v["version_number"],
+            "created_at": v["created_at"],
+            "created_by": _str(v.get("created_by")),
+            "label": v.get("label"),
+        }
+        for v in docs
+    ]
 
 
 @router.get("/{series_id}/preview", response_model=PublicSeries)
@@ -487,8 +656,11 @@ async def preview(
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
     wf = series.get("workflow") or {}
-    named = {"review": wf.get("review_version_id"), "approved": wf.get("approved_version_id"),
-             "published": series.get("published_version_id")}
+    named = {
+        "review": wf.get("review_version_id"),
+        "approved": wf.get("approved_version_id"),
+        "published": series.get("published_version_id"),
+    }
     if version == "latest":
         doc = await _latest(db, series["_id"])
     elif version in named:
@@ -502,94 +674,160 @@ async def preview(
 
 # ── Workflow (SER-8, SER-10) ─────────────────────────────────────────────────
 
-async def _apply(db, series: dict, action: str, set_fields: dict | None = None,
-                 unset_fields: list[str] | None = None) -> dict:
+
+async def _apply(
+    db,
+    series: dict,
+    action: str,
+    set_fields: dict | None = None,
+    unset_fields: list[str] | None = None,
+) -> dict:
     """Move to the action's status, only if nobody moved the series first."""
     _, to_status = VALID_TRANSITIONS[action]
-    update: dict = {"$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}}
+    update: dict = {
+        "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
+    }
     if unset_fields:
         update["$unset"] = {f: "" for f in unset_fields}
     result = await db.series.find_one_and_update(
-        {"_id": series["_id"], "status": series["status"]}, update, return_document=ReturnDocument.AFTER,
+        {"_id": series["_id"], "status": series["status"]},
+        update,
+        return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(status_code=409, detail="The series changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409, detail="The series changed meanwhile; reload and try again"
+        )
     return result
 
 
-_PINS = ["workflow.review_version_id", "workflow.review_version_number",
-         "workflow.approved_version_id", "workflow.approved_version_number"]
+_PINS = [
+    "workflow.review_version_id",
+    "workflow.review_version_number",
+    "workflow.approved_version_id",
+    "workflow.approved_version_number",
+]
 
 
 async def _listing_for(db, version: dict) -> dict:
-    return rules.listing(version["content"], await _track(db, version["content"].get("track_id")))
+    return rules.listing(
+        version["content"], await _track(db, version["content"].get("track_id"))
+    )
 
 
 @router.post("/{series_id}/submit", response_model=SeriesWorkflowOut)
-async def submit(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def submit(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("submit", series, user_id, role)
     latest = await _latest(db, series["_id"])
     if not latest:
-        raise HTTPException(status_code=422, detail="Save the series before submitting it for review")
+        raise HTTPException(
+            status_code=422, detail="Save the series before submitting it for review"
+        )
     rules.check_ready_for_review(latest["content"])
-    result = await _apply(db, series, "submit", {
-        "workflow.submitted_at": _now(), "workflow.submitted_by": user_id,
-        "workflow.review_version_id": latest["_id"], "workflow.review_version_number": latest["version_number"],
-    }, ["workflow.approved_version_id", "workflow.approved_version_number"])
+    result = await _apply(
+        db,
+        series,
+        "submit",
+        {
+            "workflow.submitted_at": _now(),
+            "workflow.submitted_by": user_id,
+            "workflow.review_version_id": latest["_id"],
+            "workflow.review_version_number": latest["version_number"],
+        },
+        ["workflow.approved_version_id", "workflow.approved_version_number"],
+    )
     return _workflow_out(result)
 
 
 @router.post("/{series_id}/request-changes", response_model=SeriesWorkflowOut)
-async def request_changes(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def request_changes(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("request-changes", series, user_id, role)
-    result = await _apply(db, series, "request-changes", {
-        "workflow.changes_requested_at": _now(), "workflow.changes_requested_by": user_id,
-    }, _PINS)
+    result = await _apply(
+        db,
+        series,
+        "request-changes",
+        {
+            "workflow.changes_requested_at": _now(),
+            "workflow.changes_requested_by": user_id,
+        },
+        _PINS,
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
 
 @router.post("/{series_id}/approve", response_model=SeriesWorkflowOut)
-async def approve(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def approve(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     """Approves the series page only: no tutorial in it is published (SER-8, SER-9)."""
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("approve", series, user_id, role)
     wf = series.get("workflow") or {}
     if not wf.get("review_version_id"):
-        raise HTTPException(status_code=409, detail="No version is pinned for review; request changes and submit again")
-    result = await _apply(db, series, "approve", {
-        "workflow.approved_by": user_id, "workflow.approved_at": _now(),
-        "workflow.approved_version_id": wf["review_version_id"],
-        "workflow.approved_version_number": wf.get("review_version_number"),
-    })
+        raise HTTPException(
+            status_code=409,
+            detail="No version is pinned for review; request changes and submit again",
+        )
+    result = await _apply(
+        db,
+        series,
+        "approve",
+        {
+            "workflow.approved_by": user_id,
+            "workflow.approved_at": _now(),
+            "workflow.approved_version_id": wf["review_version_id"],
+            "workflow.approved_version_number": wf.get("review_version_number"),
+        },
+    )
     return _workflow_out(result)
 
 
 @router.post("/{series_id}/publish", response_model=SeriesWorkflowOut)
-async def publish(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def publish(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     """Readers get the approved version from now on. Its tutorials that aren't
     published yet show as "coming soon" (SER-5)."""
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("publish", series, user_id, role)
-    version = await _version(db, series["_id"], (series.get("workflow") or {}).get("approved_version_id"))
+    version = await _version(
+        db, series["_id"], (series.get("workflow") or {}).get("approved_version_id")
+    )
     if not version:
-        raise HTTPException(status_code=409, detail="No approved version to publish; request changes and submit again")
-    result = await _apply(db, series, "publish", {
-        "published_version_id": version["_id"], "published_at": _now(),
-        "workflow.published_by": user_id, "listing": await _listing_for(db, version),
-    })
+        raise HTTPException(
+            status_code=409,
+            detail="No approved version to publish; request changes and submit again",
+        )
+    result = await _apply(
+        db,
+        series,
+        "publish",
+        {
+            "published_version_id": version["_id"],
+            "published_at": _now(),
+            "workflow.published_by": user_id,
+            "listing": await _listing_for(db, version),
+        },
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
 
 @router.post("/{series_id}/unpublish", response_model=SeriesWorkflowOut)
-async def unpublish(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def unpublish(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("unpublish", series, user_id, role)
@@ -599,8 +837,12 @@ async def unpublish(series_id: str, current_user: tuple = Depends(get_current_us
 
 
 @router.post("/{series_id}/push-live", response_model=SeriesWorkflowOut)
-async def push_live(series_id: str, body: PushLiveIn, current_user: tuple = Depends(get_current_user),
-                    db=Depends(get_db)):
+async def push_live(
+    series_id: str,
+    body: PushLiveIn,
+    current_user: tuple = Depends(get_current_user),
+    db=Depends(get_db),
+):
     """Publish a newer version of a published series page without a new
     review (as PRD PUB-5 for tutorials): editors and admins, naming the
     version they previewed."""
@@ -609,48 +851,78 @@ async def push_live(series_id: str, body: PushLiveIn, current_user: tuple = Depe
         raise HTTPException(status_code=403)
     series = await _load(db, series_id)
     if series.get("status") != "published":
-        raise HTTPException(status_code=422, detail="Series must be 'published' to push live")
+        raise HTTPException(
+            status_code=422, detail="Series must be 'published' to push live"
+        )
     version = await _version(db, series["_id"], oid(body.version_id))
     if not version:
-        raise HTTPException(status_code=422, detail="That version doesn't belong to this series")
+        raise HTTPException(
+            status_code=422, detail="That version doesn't belong to this series"
+        )
     # Only the latest version: its tutorials are all claimed by this series,
     # whereas an older one may list a tutorial since given to another series.
     latest = await _latest(db, series["_id"])
     if not latest or latest["_id"] != version["_id"]:
-        raise HTTPException(status_code=409, detail="Only the latest saved version can be pushed live; reload and preview it first")
+        raise HTTPException(
+            status_code=409,
+            detail="Only the latest saved version can be pushed live; reload and preview it first",
+        )
     rules.check_ready_for_review(version["content"])
     result = await db.series.find_one_and_update(
         {"_id": series["_id"], "status": "published"},
-        {"$set": {"published_version_id": version["_id"], "updated_at": _now(),
-                  "listing": await _listing_for(db, version),
-                  "workflow.pushed_live_by": user_id, "workflow.pushed_live_at": _now()}},
+        {
+            "$set": {
+                "published_version_id": version["_id"],
+                "updated_at": _now(),
+                "listing": await _listing_for(db, version),
+                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_at": _now(),
+            }
+        },
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(status_code=409, detail="The series changed meanwhile; reload and try again")
+        raise HTTPException(
+            status_code=409, detail="The series changed meanwhile; reload and try again"
+        )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
 
 @router.post("/{series_id}/archive", response_model=SeriesWorkflowOut)
-async def archive(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def archive(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("archive", series, user_id, role)
-    result = await _apply(db, series, "archive", {"workflow.archived_by": user_id, "workflow.archived_at": _now()})
+    result = await _apply(
+        db,
+        series,
+        "archive",
+        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+    )
     # Archiving is final, so the tutorials are free to join another series.
-    await db.tutorials.update_many({"series_id": series["_id"]}, {"$set": {"series_id": None}})
+    await db.tutorials.update_many(
+        {"series_id": series["_id"]}, {"$set": {"series_id": None}}
+    )
     return _workflow_out(result)
 
 
 @router.delete("/{series_id}", status_code=204)
-async def delete_series(series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def delete_series(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
     """Admins only. Its tutorials stay, out of any series; they aren't changed otherwise."""
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    series = await db.series.find_one_and_delete({"_id": oid(series_id)}, projection={"_id": 1})
+    series = await db.series.find_one_and_delete(
+        {"_id": oid(series_id)}, projection={"_id": 1}
+    )
     if series is None:
         raise HTTPException(status_code=404)
-    await db.tutorials.update_many({"series_id": series["_id"]}, {"$set": {"series_id": None}})
+    await db.tutorials.update_many(
+        {"series_id": series["_id"]}, {"$set": {"series_id": None}}
+    )
     await db.series_versions.delete_many({"series_id": series["_id"]})
