@@ -78,6 +78,8 @@ export interface SeriesEditorData {
   id: string
   slug: string
   author_id: string
+  /** The author's account was deleted: an admin submits the series. */
+  author_gone: boolean
   status: SeriesStatus
   workflow: SeriesWorkflow
   version_number: number

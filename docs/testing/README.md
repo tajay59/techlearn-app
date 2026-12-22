@@ -30,9 +30,9 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 ## 1. Summary
 
-- **210 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (17 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
+- **212 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **202 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
 - **47 cases are expected to fail today** (section 9), three of them because the behaviour isn't built yet. Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
@@ -43,7 +43,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | TP-1 | Where do the test cases live? | **A catalogue in `docs/testing/cases/`**, one Markdown file per PRD area. Every case has an ID and the PRD IDs it proves. A case that is automated names its Playwright test, which carries the case ID in its title, and is no longer run by hand | One list of everything that must be true. The steps aren't written twice: the case is the specification of its test |
 | TP-2 | Where are a release's plan and results recorded? | **A GitHub issue per release**, from the template in section 5.3, labelled `release-test`. Results are ticked there; failures link the bug issues they raise. The issue closes when the release is deployed and the production check has passed | Fits the issues and milestones the roadmap uses (Roadmap RD-4). Nothing is committed per deploy |
-| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 210 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
+| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 212 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
 
 ## 3. Scope
 
@@ -255,7 +255,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [MED-4](cases/media.md#med-4-youtube-and-vimeo) | TC-BLK-02, TC-MED-08 | J-4, J-11 | TC-MED-08 |
 | [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | — |
 | [MED-6](cases/media.md#med-6-the-asset-library) | TC-MED-11, TC-MED-12, TC-MED-13, TC-MED-14, TC-MED-15 | J-11 | — |
-| [PUB-1](cases/publishing.md#pub-1-submit-for-review) | TC-PUB-01, TC-PUB-02, TC-PUB-03, TC-PUB-04 | J-5 | — |
+| [PUB-1](cases/publishing.md#pub-1-submit-for-review) | TC-PUB-01, TC-PUB-02, TC-PUB-03, TC-PUB-04, TC-PUB-19 | J-5 | — |
 | [PUB-2](cases/publishing.md#pub-2-review) | TC-PUB-03, TC-PUB-05, TC-PUB-06, TC-PUB-07 | J-5 | — |
 | [PUB-3](cases/publishing.md#pub-3-publish-unpublish-archive) | TC-PUB-06, TC-PUB-07, TC-PUB-08, TC-PUB-09, TC-PUB-10, TC-PUB-11 | J-5 | — |
 | [PUB-4](cases/publishing.md#pub-4-only-reviewed-content-reaches-readers) | TC-READ-03, TC-PUB-08, TC-PUB-10, TC-PUB-12, TC-PUB-13 | J-5, J-10 | TC-PUB-13 |

@@ -25,6 +25,16 @@ def can_edit(tutorial: dict, user_id: str, role: str) -> bool:
     return role == "author" and str(tutorial.get("author_id")) == user_id
 
 
+async def author_gone(db, item: dict) -> bool:
+    """Whether the account of a tutorial's or series' author was deleted. The
+    work stays, and an admin then submits it in the author's place, or it could
+    never leave draft again (DATA_SCHEMA 13.3)."""
+    author_id = str(item.get("author_id"))
+    if not ObjectId.is_valid(author_id):
+        return True
+    return not await db.users.find_one({"_id": ObjectId(author_id)}, {"_id": 1})
+
+
 async def get_editable_tutorial(db, tutorial_id: str, user_id: str, role: str) -> dict:
     tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)})
     if not tutorial:

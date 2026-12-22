@@ -201,7 +201,7 @@ channels:
   tutorialSubmitted:
     address: tutorial.submitted
     title: tutorial.submitted
-    description: An author submitted a tutorial for review.
+    description: A tutorial was submitted for review.
     servers:
       - $ref: '#/servers/kafka'
     messages:
@@ -1541,7 +1541,7 @@ components:
           author_id:
             allOf:
               - $ref: '#/components/schemas/ObjectId'
-            description: The author who submitted.
+            description: Who submitted. The author, or an admin if the author's account is deleted.
           version_id:
             allOf:
               - $ref: '#/components/schemas/ObjectId'

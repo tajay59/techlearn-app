@@ -11,6 +11,9 @@ What readers get is exactly what was reviewed (ADR-0009, TAD RISK-5):
   it publishes: the one the editor previewed.
 Saving stays allowed in every status and never moves these pointers.
 
+Only the author submits. When the author's account has been deleted, an admin
+does (utils/access.py, author_gone).
+
 Each transition updates the tutorial only if it is still in the status it was
 read in, so two transitions at the same moment can't both succeed (409).
 """
@@ -25,7 +28,7 @@ from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
 from routers.tutorials import invalidate_published_cache
-from utils.access import oid
+from utils.access import author_gone, oid
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -40,7 +43,7 @@ VALID_TRANSITIONS = {
 }
 
 ROLE_PERMISSIONS = {
-    "submit": ["author"],
+    "submit": ["author", "admin"],  # see _check_may_submit
     "request-changes": ["editor", "admin"],
     "approve": ["editor", "admin"],
     "publish": ["admin"],
@@ -74,16 +77,22 @@ async def _load(db, tutorial_id: str) -> dict:
 def _check(action: str, tutorial: dict, user_id: str, role: str) -> None:
     if role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
-    if action == "submit" and str(tutorial.get("author_id")) != user_id:
-        raise HTTPException(
-            status_code=403, detail="Only the tutorial's author can submit it"
-        )
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and tutorial["status"] != from_status:
         raise HTTPException(
             status_code=422,
             detail=f"Tutorial must be '{from_status}' to perform '{action}'",
         )
+
+
+async def _check_may_submit(db, tutorial: dict, user_id: str, role: str) -> None:
+    if role == "author" and str(tutorial.get("author_id")) == user_id:
+        return
+    if role == "admin" and await author_gone(db, tutorial):
+        return
+    raise HTTPException(
+        status_code=403, detail="Only the tutorial's author can submit it"
+    )
 
 
 async def _apply(
@@ -137,6 +146,7 @@ async def submit(
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
+    await _check_may_submit(db, tutorial, user_id, role)
     _check("submit", tutorial, user_id, role)
     latest = await db.versions.find_one(
         {"tutorial_id": tutorial["_id"]},

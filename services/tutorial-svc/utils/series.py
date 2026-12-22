@@ -7,7 +7,8 @@ Two differences, both because a series page is a small form, not a page tree:
   refused if another save came first (decision C-10);
 - the series' own author submits it, whatever their role. A tutorial can be
   submitted only by an author with the `author` role, so a series an editor
-  made could otherwise never be reviewed.
+  made could otherwise never be reviewed. As with a tutorial, an admin submits
+  it once the author's account is deleted.
 
 Membership is `tutorials.series_id`, set by a conditional update so that a
 tutorial is in one series at most (SER-7). A series keeps its claim on a
@@ -34,11 +35,14 @@ def check_may_edit(series: dict, user_id: str, role: str) -> None:
         raise HTTPException(status_code=403, detail="You can't edit this series")
 
 
-def check_transition(action: str, series: dict, user_id: str, role: str) -> None:
+def check_transition(
+    action: str, series: dict, user_id: str, role: str, author_gone: bool = False
+) -> None:
     """The tutorial rules (ROLE_PERMISSIONS), except that the series' author
     submits it whatever their role."""
     if action == "submit":
-        if str(series.get("author_id")) != user_id:
+        own = str(series.get("author_id")) == user_id
+        if not own and not (role == "admin" and author_gone):
             raise HTTPException(
                 status_code=403, detail="Only the series' author can submit it"
             )

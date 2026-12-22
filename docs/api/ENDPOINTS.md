@@ -80,7 +80,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/compare` | Compare two versions block by block | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | — |
-| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/request-changes` | Send back to the author | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/publish` | Publish | admin | — |

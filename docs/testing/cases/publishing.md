@@ -38,6 +38,16 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 
 **Expected:** Each is refused (`403`); the status stays draft.
 
+### TC-PUB-19 An admin submits a deleted author's tutorial
+
+*Proves* PUB-1 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an admin, unpublish a tutorial, correct it and save. Submit it while its author's account exists, then while that account is deactivated.
+2. Delete the author's account. Submit the tutorial as the editor, then as the admin.
+3. As the admin, approve and publish it.
+
+**Expected:** Step 1 and the editor are refused (`403`). The admin's submit in step 2 puts the corrected version under review, and step 3 publishes it.
+
 ## PUB-2 Review
 
 ### TC-PUB-05 An editor reviews and approves

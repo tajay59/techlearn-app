@@ -186,6 +186,7 @@ const acting = ref('')
 const isAuthor = computed(() => !!data.value && auth.user?.id === data.value.author_id)
 const isEditor = computed(() => auth.hasRole('editor', 'admin'))
 const isAdmin = computed(() => auth.hasRole('admin'))
+const maySubmit = computed(() => isAuthor.value || (isAdmin.value && !!data.value?.author_gone))
 const status = computed(() => data.value?.status ?? 'draft')
 const latestIsLive = computed(
   () => !!data.value && data.value.version_id === data.value.workflow.published_version_id,
@@ -194,7 +195,7 @@ const latestIsLive = computed(
 const actions = computed(() => {
   const s = status.value
   const out: { action: SeriesAction; label: string; primary?: boolean }[] = []
-  if (s === 'draft' && isAuthor.value)
+  if (s === 'draft' && maySubmit.value)
     out.push({ action: 'submit', label: 'Submit for review', primary: true })
   if (s === 'in_review' && isEditor.value) {
     out.push({ action: 'approve', label: 'Approve the version under review', primary: true })
