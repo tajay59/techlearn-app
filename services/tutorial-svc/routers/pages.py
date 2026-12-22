@@ -126,10 +126,15 @@ async def save_page_tree(
         "diff_summary": "",
     })
 
-    await db.tutorials.update_one(
+    touched = await db.tutorials.update_one(
         {"_id": tutorial["_id"]},
         {"$set": {"updated_at": datetime.now(timezone.utc)}},
     )
+    if touched.matched_count == 0:
+        # Deleted while this was saving: its versions went with it, so this one
+        # goes too (DATA_SCHEMA 13.4).
+        await db.versions.delete_one({"_id": result.inserted_id})
+        raise HTTPException(status_code=404)
 
     if save_type == "autosave":
         background_tasks.add_task(_prune_autosaves, tutorial["_id"], db)

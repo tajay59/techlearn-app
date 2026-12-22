@@ -4,6 +4,10 @@ starts without waiting for Kafka).
 
 Handlers can see an event twice (at-least-once delivery), so a notification
 may occasionally be stored twice; nothing else here is affected by repeats.
+
+Deleting a tutorial deletes the notifications about it (DATA_SCHEMA 13.4), so
+an event about a tutorial that is gone stores and sends nothing, and one
+stored while the tutorial was being deleted is taken back.
 """
 import asyncio
 from datetime import datetime, timezone
@@ -81,12 +85,13 @@ async def _handle_submitted(payload: dict):
     """Author submitted → notify all editors and admins."""
     tutorial_id = payload.get("tutorial_id", "")
     tutorial = await _tutorial(tutorial_id, {"title": 1})
-    title = tutorial["title"] if tutorial else "A tutorial"
+    if not tutorial:
+        return
     await _notify_roles(["editor", "admin"], {
         "type": "workflow",
         "event": "submitted",
         "tutorial_id": tutorial_id,
-        "message": f'"{title}" has been submitted for review.',
+        "message": f'"{tutorial["title"]}" has been submitted for review.',
         "created_at": _now(),
     })
 
@@ -95,12 +100,13 @@ async def _handle_approved(payload: dict):
     """Editor approved → notify all admins."""
     tutorial_id = payload.get("tutorial_id", "")
     tutorial = await _tutorial(tutorial_id, {"title": 1})
-    title = tutorial["title"] if tutorial else "A tutorial"
+    if not tutorial:
+        return
     await _notify_roles(["admin"], {
         "type": "workflow",
         "event": "approved",
         "tutorial_id": tutorial_id,
-        "message": f'"{title}" has been approved and is ready to publish.',
+        "message": f'"{tutorial["title"]}" has been approved and is ready to publish.',
         "created_at": _now(),
     })
 
@@ -161,8 +167,17 @@ async def _handle_asset_failed(payload: dict):
         })
 
 
+async def _take_back_if_tutorial_gone(tutorial_id: str | None, inserted_ids: list) -> None:
+    """The tutorial is looked up again after storing, not only before: if it
+    is still there now, its delete comes later and removes these with the
+    rest; if it went meanwhile, these are removed here."""
+    if not tutorial_id or not inserted_ids or await _tutorial(tutorial_id, {"_id": 1}):
+        return
+    await get_db().notifications.delete_many({"_id": {"$in": inserted_ids}})
+
+
 async def _store_notification(user_id: str, payload: dict):
-    await get_db().notifications.insert_one({
+    result = await get_db().notifications.insert_one({
         "user_id": user_id,
         "message": payload["message"],
         "event": payload.get("event"),
@@ -170,6 +185,7 @@ async def _store_notification(user_id: str, payload: dict):
         "read": False,
         "created_at": datetime.now(timezone.utc),
     })
+    await _take_back_if_tutorial_gone(payload.get("tutorial_id"), [result.inserted_id])
 
 
 async def _store_notification_for_roles(roles: list[str], payload: dict):
@@ -178,7 +194,7 @@ async def _store_notification_for_roles(roles: list[str], payload: dict):
     if not users:
         return
     now = datetime.now(timezone.utc)
-    await db.notifications.insert_many([{
+    result = await db.notifications.insert_many([{
         "user_id": str(u["_id"]),
         "message": payload["message"],
         "event": payload.get("event"),
@@ -186,6 +202,7 @@ async def _store_notification_for_roles(roles: list[str], payload: dict):
         "read": False,
         "created_at": now,
     } for u in users])
+    await _take_back_if_tutorial_gone(payload.get("tutorial_id"), result.inserted_ids)
 
 
 _HANDLERS = {

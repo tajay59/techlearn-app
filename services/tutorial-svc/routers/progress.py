@@ -39,6 +39,24 @@ def _serialize(doc: dict) -> dict:
     return doc
 
 
+async def _take_back_if_tutorial_gone(db, result, tutorial_id: str) -> None:
+    """Deleting a tutorial deletes its readers' progress (DATA_SCHEMA 13.4), but
+    a reader who still has it open keeps saving, and the saves here upsert.
+
+    Only an upsert that inserted can bring progress back, so only then is the
+    tutorial looked up, and after the write rather than before: if it is still
+    there now, its delete comes later and removes this progress with the rest.
+    Otherwise the progress just made is removed and the reader gets a 404.
+    A record that a failed clean-up left is updated in place, sparing every
+    save a lookup; scripts/migrations/0002-tutorial-orphans.py removes it."""
+    if result.upserted_id is None:
+        return
+    if await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"_id": 1}):
+        return
+    await db.progress.delete_one({"_id": result.upserted_id})
+    raise HTTPException(status_code=404)
+
+
 @router.get("")
 async def list_progress(
     current_user: tuple = Depends(get_current_user),
@@ -141,6 +159,7 @@ async def upsert_progress(
         },
         upsert=True,
     )
+    await _take_back_if_tutorial_gone(db, result, tutorial_id)
     return {"updated": result.modified_count > 0 or result.upserted_id is not None}
 
 
@@ -154,7 +173,7 @@ async def submit_quiz(
     user_id, _ = current_user
     now = datetime.now(timezone.utc)
 
-    await db.progress.update_one(
+    result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
             "tutorial_id": ObjectId(tutorial_id),
@@ -173,6 +192,7 @@ async def submit_quiz(
         },
         upsert=True,
     )
+    await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
     doc = await db.progress.find_one({
         "user_id": ObjectId(user_id),
@@ -256,7 +276,7 @@ async def save_flashcard_progress(
     user_id, _ = current_user
     now = datetime.now(timezone.utc)
 
-    await db.progress.update_one(
+    result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
             "tutorial_id": ObjectId(tutorial_id),
@@ -275,6 +295,7 @@ async def save_flashcard_progress(
         },
         upsert=True,
     )
+    await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
     doc = await db.progress.find_one({
         "user_id": ObjectId(user_id),
@@ -360,7 +381,7 @@ async def save_procedure_progress(
     user_id, _ = current_user
     now = datetime.now(timezone.utc)
 
-    await db.progress.update_one(
+    result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
             "tutorial_id": ObjectId(tutorial_id),
@@ -379,6 +400,7 @@ async def save_procedure_progress(
         },
         upsert=True,
     )
+    await _take_back_if_tutorial_gone(db, result, tutorial_id)
 
     doc = await db.progress.find_one({
         "user_id": ObjectId(user_id),

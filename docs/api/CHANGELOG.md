@@ -6,6 +6,13 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Next 0.x release
+
+#### Changed
+
+- `DELETE /api/v1/tutorials/{tutorial_id}` also deletes the tutorial's versions, readers' progress, the notifications about it and its editing lock. Workflow events about a tutorial that is gone no longer bring a notification.
+- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` no longer create a record for a tutorial that doesn't exist, as after it was deleted: they answer `404` instead. The SPA ignores errors from these calls, so it needs no change.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

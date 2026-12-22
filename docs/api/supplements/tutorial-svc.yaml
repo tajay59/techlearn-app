@@ -114,8 +114,10 @@ operations:
   DELETE /api/v1/tutorials/{tutorial_id}:
     summary: Delete a tutorial
     description: |
-      Deletes the tutorial document only, in any status (DATA-8; the Data Schema's
-      decision D-5 allows it only for archived tutorials, with everything linked).
+      Deletes the tutorial in any status, with its versions, readers' progress, the
+      notifications about it and its editing lock; asset references stay (DATA-8;
+      the Data Schema's decision D-5 allows it only for archived tutorials, with
+      everything linked).
     roles: [admin]
     errors: [404]
 
@@ -394,8 +396,13 @@ operations:
     description: |
       Creates the record if needed. 100 % marks the tutorial completed; a lower
       value later marks it not completed again. `time_spent_seconds` replaces the
-      stored value. Any tutorial ID is accepted, published or not (DATA-17).
+      stored value. Any tutorial's ID is accepted, published or not (DATA-17). No
+      record is created for a tutorial that doesn't exist, or that was deleted
+      while the reader had it open: 404 instead (DATA_SCHEMA 13.4). A record that
+      a failed clean-up left behind is still updated until migration 0002 removes
+      it.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Updated'}
@@ -404,8 +411,11 @@ operations:
     summary: Record a quiz result
     description: |
       The browser marks the quiz and sends the score; the server stores it as sent
-      (DATA-17). Each attempt replaces the last and adds one to `attempts`.
+      (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
+      with reading progress, no record is created for a tutorial that doesn't
+      exist: 404 instead.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/QuizRecorded'}
@@ -420,7 +430,9 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
     summary: Mark a flashcard known or still being learned
+    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Recorded'}
@@ -435,7 +447,9 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
     summary: Tick or untick a procedure step
+    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
     roles: [signed-in]
+    errors: [404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Recorded'}

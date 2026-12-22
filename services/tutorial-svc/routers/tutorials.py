@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from bson import ObjectId
@@ -7,8 +8,9 @@ from datetime import datetime, timezone
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
 from db.mongodb import get_db
-from db.redis import get_cache
+from db.redis import get_cache, get_redis
 from kafka.producer import publish
+from routers.locks import LOCK_PREFIX
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from utils.slug import generate_slug
@@ -60,6 +62,7 @@ async def _cache_get(cache, key: str):
         return None
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 def _serialize(t: dict) -> dict:
@@ -449,12 +452,33 @@ async def update_tutorial(
     return _serialize(result)
 
 
+async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
+    """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
+    readers' progress, the notifications about it and its editing lock.
+
+    The tutorial goes first, so a failure here leaves only documents that
+    nothing reaches; scripts/migrations/0002-tutorial-orphans.py, which can be
+    run at any time, removes them. A lock left behind expires by itself
+    (LOCK_TTL in routers/locks.py). A save that was under way writes its
+    version, finds the tutorial gone and takes the version back
+    (routers/pages.py, routers/versions.py); progress and notifications
+    written meanwhile are taken back the same way (routers/progress.py,
+    kafka/consumer.py). Older documents may hold the ID as a string, so both
+    forms are matched."""
+    either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
+    await db.versions.delete_many(either)
+    await db.progress.delete_many(either)
+    await db.notifications.delete_many(either)
+    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+
+
 @router.delete("/{tutorial_id}", status_code=204)
 async def delete_tutorial(
     tutorial_id: str,
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
     cache=Depends(get_cache),
+    redis=Depends(get_redis),
 ):
     _, role = current_user
     if role != "admin":
@@ -466,6 +490,15 @@ async def delete_tutorial(
         await invalidate_published_cache(cache)
     else:
         await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
+    try:
+        await _delete_what_belongs_to(db, redis, deleted["_id"])
+    except Exception:
+        # The tutorial is gone either way, so the request succeeds. Nothing
+        # reaches what is left, and running the 0002 migration removes it.
+        log.exception(
+            "tutorial_cleanup_failed tutorial_id=%s fix=scripts/migrations/0002-tutorial-orphans.py",
+            deleted["_id"],
+        )
 
 
 @router.patch("/{tutorial_id}/theme", response_model=TutorialResponse)

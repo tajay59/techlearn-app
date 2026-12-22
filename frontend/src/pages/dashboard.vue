@@ -369,7 +369,7 @@ function formatDate(iso?: string | null) {
       <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm text-center">
         <AppIcon icon="delete_forever" class="text-4xl text-red-400 block mb-4" />
         <h2 class="text-lg font-bold text-gray-900 mb-2">Delete tutorial?</h2>
-        <p class="text-sm text-gray-500 mb-6">This action cannot be undone. All versions will be permanently deleted.</p>
+        <p class="text-sm text-gray-500 mb-6">This action cannot be undone. Its versions and readers' progress are permanently deleted too.</p>
         <div class="flex gap-3">
           <button
             class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
