@@ -13,7 +13,7 @@ interface MqttMessage {
 }
 
 type ConnStatus = 'connecting' | 'open' | 'closed' | 'error'
-type TopicKey = string  // `${broker_id}:${topic}`
+type TopicKey = string // `${broker_id}:${topic}`
 
 const MAX_RETRIES = 5
 const MAX_BACKOFF_MS = 30_000
@@ -29,16 +29,16 @@ async function readerTicket(): Promise<string | null> {
     const res = await api.post<{ ticket: string }>('/notifications/ws-ticket')
     return res.data.ticket
   } catch {
-    return null  // read as everyone else does
+    return null // read as everyone else does
   }
 }
 
 export const useMqttStore = defineStore('mqtt', () => {
-  const topicData   = ref<Map<TopicKey, MqttMessage>>(new Map())
+  const topicData = ref<Map<TopicKey, MqttMessage>>(new Map())
   const connections = ref<Map<TopicKey, WebSocket>>(new Map())
-  const status      = ref<Map<TopicKey, ConnStatus>>(new Map())
-  const refCounts   = ref<Map<TopicKey, number>>(new Map())
-  const retries     = ref<Map<TopicKey, number>>(new Map())
+  const status = ref<Map<TopicKey, ConnStatus>>(new Map())
+  const refCounts = ref<Map<TopicKey, number>>(new Map())
+  const retries = ref<Map<TopicKey, number>>(new Map())
   const retryTimers = ref<Map<TopicKey, ReturnType<typeof setTimeout>>>(new Map())
   // Keys currently being intentionally closed (unsubscribe) — skip reconnect
   const closingKeys = ref<Set<TopicKey>>(new Set())
@@ -59,8 +59,7 @@ export const useMqttStore = defineStore('mqtt', () => {
 
   function isExhausted(brokerId: string, topic: string): boolean {
     const key = _key(brokerId, topic)
-    return (retries.value.get(key) ?? 0) >= MAX_RETRIES &&
-      status.value.get(key) === 'error'
+    return (retries.value.get(key) ?? 0) >= MAX_RETRIES && status.value.get(key) === 'error'
   }
 
   function _cancelRetry(key: TopicKey) {
@@ -75,7 +74,11 @@ export const useMqttStore = defineStore('mqtt', () => {
     const key = _key(brokerId, topic)
     // Don't open if already open/connecting
     const existing = connections.value.get(key)
-    if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return
+    if (
+      existing &&
+      (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)
+    )
+      return
     if (opening.has(key)) return
 
     status.value.set(key, 'connecting')
@@ -93,27 +96,30 @@ export const useMqttStore = defineStore('mqtt', () => {
     }
 
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    const url = `${proto}://${location.host}/ws/mqtt?broker_id=${encodeURIComponent(brokerId)}&topic=${encodeURIComponent(topic)}`
-      + (ticket ? `&ticket=${encodeURIComponent(ticket)}` : '')
+    const url =
+      `${proto}://${location.host}/ws/mqtt?broker_id=${encodeURIComponent(brokerId)}&topic=${encodeURIComponent(topic)}` +
+      (ticket ? `&ticket=${encodeURIComponent(ticket)}` : '')
     const ws = new WebSocket(url)
 
     ws.onopen = () => {
       status.value.set(key, 'open')
-      retries.value.set(key, 0)   // reset on successful connect
+      retries.value.set(key, 0) // reset on successful connect
     }
 
-    ws.onmessage = (event) => {
+    ws.onmessage = event => {
       try {
         const msg = JSON.parse(event.data) as MqttMessage
         topicData.value.set(key, msg)
-      } catch { /* malformed frame — ignore */ }
+      } catch {
+        /* malformed frame — ignore */
+      }
     }
 
     ws.onerror = () => {
       status.value.set(key, 'error')
     }
 
-    ws.onclose = (event) => {
+    ws.onclose = event => {
       connections.value.delete(key)
 
       // Not allowed: retrying won't change that.
@@ -125,7 +131,10 @@ export const useMqttStore = defineStore('mqtt', () => {
 
       // The session ended (signed out elsewhere, a new role): the refresh
       // finds out, and the reconnect below goes on as an anonymous reader.
-      if (event.code === CLOSE_SESSION_ENDED) void useAuthStore().refresh().catch(() => {})
+      if (event.code === CLOSE_SESSION_ENDED)
+        void useAuthStore()
+          .refresh()
+          .catch(() => {})
 
       // Intentional close (unsubscribe) — do not reconnect
       if (closingKeys.value.has(key)) {
@@ -143,14 +152,14 @@ export const useMqttStore = defineStore('mqtt', () => {
       const attempt = retries.value.get(key) ?? 0
       if (attempt < MAX_RETRIES) {
         status.value.set(key, 'connecting')
-        const delay = Math.min(1000 * (2 ** attempt), MAX_BACKOFF_MS)
+        const delay = Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS)
         const timer = setTimeout(() => {
           retries.value.set(key, attempt + 1)
           _openSocket(brokerId, topic)
         }, delay)
         retryTimers.value.set(key, timer)
       } else {
-        status.value.set(key, 'error')  // exhausted — show retry button
+        status.value.set(key, 'error') // exhausted — show retry button
       }
     }
 
@@ -172,7 +181,7 @@ export const useMqttStore = defineStore('mqtt', () => {
     const key = _key(brokerId, topic)
     const count = Math.max(0, (refCounts.value.get(key) ?? 1) - 1)
     refCounts.value.set(key, count)
-    if (count > 0) return  // other subscribers still active
+    if (count > 0) return // other subscribers still active
 
     // Last subscriber gone — cancel retries and close
     _cancelRetry(key)

@@ -21,10 +21,10 @@ const props = defineProps<{
 
 const mqtt = useMqttStore()
 
-const sparklineEl  = ref<HTMLElement | null>(null)
-const buffer       = ref<{ time: number; value: number }[]>([])
+const sparklineEl = ref<HTMLElement | null>(null)
+const buffer = ref<{ time: number; value: number }[]>([])
 
-const windowMs      = computed(() => (props.windowSeconds ?? 60) * 1000)
+const windowMs = computed(() => (props.windowSeconds ?? 60) * 1000)
 const connStatus = computed(() => mqtt.getStatus(props.brokerId, props.topic))
 
 const raw = computed(() => mqtt.getLatest(props.brokerId, props.topic)?.value ?? null)
@@ -41,14 +41,13 @@ const displayValue = computed(() => {
 
 const activeThreshold = computed(() => {
   if (!props.thresholds?.length || numeric.value === null) return null
-  return [...props.thresholds]
-    .sort((a, b) => b.value - a.value)
-    .find(t => numeric.value! >= t.value) ?? null
+  return (
+    [...props.thresholds].sort((a, b) => b.value - a.value).find(t => numeric.value! >= t.value) ??
+    null
+  )
 })
 
-const accentColor = computed(() =>
-  activeThreshold.value?.color ?? 'var(--brand-primary)'
-)
+const accentColor = computed(() => activeThreshold.value?.color ?? 'var(--brand-primary)')
 
 const stats = computed(() => {
   const vals = buffer.value.map(d => d.value)
@@ -68,20 +67,22 @@ function fmt(n: number): string {
 const theme = useThemeStore()
 
 useChart(sparklineEl, () => {
-  void theme.theme   // redraw when the site's colours arrive
+  void theme.theme // redraw when the site's colours arrive
   const color = chartColor(accentColor.value, '#1f8a5b')
   return {
     animation: false,
     grid: { left: 0, right: 0, top: 3, bottom: 3 },
     xAxis: { type: 'time', show: false },
     yAxis: { type: 'value', show: false, scale: true },
-    series: [{
-      type: 'line',
-      showSymbol: false,
-      silent: true,
-      lineStyle: { color, width: 2 },
-      data: buffer.value.map(d => [d.time, d.value]),
-    }],
+    series: [
+      {
+        type: 'line',
+        showSymbol: false,
+        silent: true,
+        lineStyle: { color, width: 2 },
+        data: buffer.value.map(d => [d.time, d.value]),
+      },
+    ],
   }
 })
 
@@ -90,30 +91,29 @@ useChart(sparklineEl, () => {
 // New message → push to buffer, prune, update sparkline
 watch(
   () => mqtt.getLatest(props.brokerId, props.topic),
-  (msg) => {
+  msg => {
     if (!msg) return
     const n = readNumber(msg.value, props.valueKey)
     if (n === null) return
     const ts = msg.ts ? new Date(msg.ts).getTime() : Date.now()
     const cutoff = Date.now() - windowMs.value
-    buffer.value = [...buffer.value, { time: ts, value: n }].filter(d => d.time >= cutoff).slice(-500)
+    buffer.value = [...buffer.value, { time: ts, value: n }]
+      .filter(d => d.time >= cutoff)
+      .slice(-500)
   },
 )
 
 // Window change → prune buffer immediately
-watch(windowMs, (ms) => {
+watch(windowMs, ms => {
   buffer.value = buffer.value.filter(d => d.time >= Date.now() - ms)
 })
 
 // Reactive broker/topic change
-watch(
-  [() => props.brokerId, () => props.topic],
-  ([nb, nt], [ob, ot]) => {
-    mqtt.unsubscribe(ob, ot)
-    buffer.value = []
-    mqtt.subscribe(nb, nt)
-  },
-)
+watch([() => props.brokerId, () => props.topic], ([nb, nt], [ob, ot]) => {
+  mqtt.unsubscribe(ob, ot)
+  buffer.value = []
+  mqtt.subscribe(nb, nt)
+})
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -146,27 +146,24 @@ onUnmounted(() => mqtt.unsubscribe(props.brokerId, props.topic))
       </div>
 
       <!-- Sparkline -->
-      <div v-if="showSparkline !== false" ref="sparklineEl" class="mqv-sparkline" aria-hidden="true" />
+      <div
+        v-if="showSparkline !== false"
+        ref="sparklineEl"
+        class="mqv-sparkline"
+        aria-hidden="true"
+      />
 
       <!-- Min / Max / Avg -->
       <div v-if="showStats !== false && stats" class="mqv-stats">
-        <span class="mqv-stat">
-          <span class="mqv-stat-icon">↓</span>{{ fmt(stats.min) }}
-        </span>
-        <span class="mqv-stat">
-          <span class="mqv-stat-icon">↑</span>{{ fmt(stats.max) }}
-        </span>
-        <span class="mqv-stat">
-          <span class="mqv-stat-icon">~</span>{{ fmt(stats.avg) }}
-        </span>
+        <span class="mqv-stat"> <span class="mqv-stat-icon">↓</span>{{ fmt(stats.min) }} </span>
+        <span class="mqv-stat"> <span class="mqv-stat-icon">↑</span>{{ fmt(stats.max) }} </span>
+        <span class="mqv-stat"> <span class="mqv-stat-icon">~</span>{{ fmt(stats.avg) }} </span>
       </div>
 
       <!-- Threshold badge -->
-      <span
-        v-if="activeThreshold"
-        class="mqv-badge"
-        :style="{ background: accentColor }"
-      >{{ activeThreshold.label }}</span>
+      <span v-if="activeThreshold" class="mqv-badge" :style="{ background: accentColor }">{{
+        activeThreshold.label
+      }}</span>
 
       <!-- Empty state -->
       <div v-if="numeric === null && connStatus === 'open'" class="mqv-waiting">

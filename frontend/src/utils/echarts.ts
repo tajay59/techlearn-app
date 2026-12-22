@@ -3,12 +3,24 @@
 // without a chart don't download it.
 import { init, use } from 'echarts/core'
 import { BarChart, GaugeChart, LineChart } from 'echarts/charts'
-import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import {
+  AriaComponent,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+} from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 
 use([
-  BarChart, GaugeChart, LineChart,
-  AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent,
+  BarChart,
+  GaugeChart,
+  LineChart,
+  AriaComponent,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
   SVGRenderer,
 ])
 

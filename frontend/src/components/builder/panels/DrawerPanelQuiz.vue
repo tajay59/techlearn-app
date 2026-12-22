@@ -7,7 +7,9 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -78,7 +80,9 @@ function updateQuestionType(qi: number, type: 'single' | 'multiple') {
   if (type === 'single') {
     const opts = localQuestions.value[qi].options
     const firstCorrect = opts.findIndex(o => o.correct)
-    opts.forEach((o, i) => { o.correct = i === firstCorrect && firstCorrect !== -1 })
+    opts.forEach((o, i) => {
+      o.correct = i === firstCorrect && firstCorrect !== -1
+    })
   }
   pushUpdate()
 }
@@ -108,7 +112,9 @@ function updateOptionText(qi: number, oi: number, text: string) {
 function setCorrect(qi: number, oi: number, val: boolean) {
   const q = localQuestions.value[qi]
   if (q.type === 'single') {
-    q.options.forEach((o, i) => { o.correct = i === oi ? val : false })
+    q.options.forEach((o, i) => {
+      o.correct = i === oi ? val : false
+    })
   } else {
     q.options[oi].correct = val
   }
@@ -118,7 +124,6 @@ function setCorrect(qi: number, oi: number, val: boolean) {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -126,21 +131,20 @@ function setCorrect(qi: number, oi: number, val: boolean) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1]">
-
           <!-- Settings -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Quiz title <span class="text-gray-400">(optional)</span></div>
+                  <div class="text-[11px] text-gray-500 mb-1">
+                    Quiz title <span class="text-gray-400">(optional)</span>
+                  </div>
                   <VTextField
                     :model-value="(p.title as string) ?? ''"
                     density="compact"
@@ -154,7 +158,9 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Pass score — {{ p.pass_score ?? 70 }}%</div>
+                  <div class="text-[11px] text-gray-500 mb-1">
+                    Pass score — {{ p.pass_score ?? 70 }}%
+                  </div>
                   <VSlider
                     :model-value="(p.pass_score as number) ?? 70"
                     min="0"
@@ -180,7 +186,8 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                       hide-details
                       color="primary"
                       @update:model-value="v => update('show_answers', v)"
-                     inset/>
+                      inset
+                    />
                   </div>
 
                   <div class="flex items-center justify-between py-1">
@@ -191,7 +198,8 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                       hide-details
                       color="primary"
                       @update:model-value="v => update('retry', v)"
-                     inset/>
+                      inset
+                    />
                   </div>
 
                   <div class="flex items-center justify-between py-1">
@@ -202,10 +210,10 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                       hide-details
                       color="primary"
                       @update:model-value="v => update('randomise', v)"
-                     inset/>
+                      inset
+                    />
                   </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -214,16 +222,14 @@ function setCorrect(qi: number, oi: number, val: boolean) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
               Questions
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{ localQuestions.length }}</span>
+              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+                localQuestions.length
+              }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <!-- No questions placeholder -->
-                <div
-                  v-if="localQuestions.length === 0"
-                  class="text-center py-6 text-gray-400"
-                >
+                <div v-if="localQuestions.length === 0" class="text-center py-6 text-gray-400">
                   <AppIcon icon="quiz" class="text-3xl block mb-1 text-gray-300" />
                   <p class="text-xs">No questions yet</p>
                 </div>
@@ -235,21 +241,39 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                   class="border border-gray-200 rounded-xl overflow-hidden"
                 >
                   <!-- Question header -->
-                  <div class="flex items-center gap-1.5 px-2.5 py-2 bg-gray-50 border-b border-gray-200">
-                    <span class="text-[11px] font-semibold text-gray-500 shrink-0">Q{{ qi + 1 }}</span>
+                  <div
+                    class="flex items-center gap-1.5 px-2.5 py-2 bg-gray-50 border-b border-gray-200"
+                  >
+                    <span class="text-[11px] font-semibold text-gray-500 shrink-0"
+                      >Q{{ qi + 1 }}</span
+                    >
 
                     <!-- Type toggle -->
-                    <div class="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] shrink-0">
+                    <div
+                      class="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] shrink-0"
+                    >
                       <button
                         class="px-2 py-0.5 transition-colors"
-                        :class="q.type === 'single' ? 'bg-blue-500 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'"
+                        :class="
+                          q.type === 'single'
+                            ? 'bg-blue-500 text-white'
+                            : 'bg-white text-gray-500 hover:bg-gray-50'
+                        "
                         @click="updateQuestionType(qi, 'single')"
-                      >Single</button>
+                      >
+                        Single
+                      </button>
                       <button
                         class="px-2 py-0.5 transition-colors border-l border-gray-200"
-                        :class="q.type === 'multiple' ? 'bg-blue-500 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'"
+                        :class="
+                          q.type === 'multiple'
+                            ? 'bg-blue-500 text-white'
+                            : 'bg-white text-gray-500 hover:bg-gray-50'
+                        "
                         @click="updateQuestionType(qi, 'multiple')"
-                      >Multi</button>
+                      >
+                        Multi
+                      </button>
                     </div>
 
                     <div class="ml-auto flex items-center gap-0.5">
@@ -278,7 +302,6 @@ function setCorrect(qi: number, oi: number, val: boolean) {
 
                   <!-- Question body -->
                   <div class="p-2.5 space-y-2.5">
-
                     <!-- Question text -->
                     <VTextField
                       :model-value="q.question_text"
@@ -301,9 +324,11 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                         <!-- Correct toggle -->
                         <button
                           class="w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors"
-                          :class="opt.correct
-                            ? 'border-green-500 bg-green-500 text-white'
-                            : 'border-gray-300 hover:border-green-400'"
+                          :class="
+                            opt.correct
+                              ? 'border-green-500 bg-green-500 text-white'
+                              : 'border-gray-300 hover:border-green-400'
+                          "
                           :title="opt.correct ? 'Mark as incorrect' : 'Mark as correct'"
                           @click="setCorrect(qi, oi, !opt.correct)"
                         >
@@ -344,7 +369,9 @@ function setCorrect(qi: number, oi: number, val: boolean) {
 
                     <!-- Explanation -->
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-1">Explanation <span class="text-gray-300">(shown after submit)</span></div>
+                      <div class="text-[10px] text-gray-400 mb-1">
+                        Explanation <span class="text-gray-300">(shown after submit)</span>
+                      </div>
                       <VTextField
                         :model-value="q.explanation ?? ''"
                         density="compact"
@@ -356,7 +383,6 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                         @update:model-value="v => updateExplanation(qi, v)"
                       />
                     </div>
-
                   </div>
                 </div>
 
@@ -368,11 +394,9 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                   <AppIcon icon="add_circle" class="text-[18px]" />
                   Add Question
                 </button>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -382,7 +406,6 @@ function setCorrect(qi: number, oi: number, val: boolean) {
       <VTabsWindowItem value="container">
         <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

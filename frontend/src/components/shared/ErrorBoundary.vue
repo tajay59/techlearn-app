@@ -2,17 +2,17 @@
 import { ref, onErrorCaptured } from 'vue'
 
 const error = ref<Error | null>(null)
-const info  = ref<string>('')
+const info = ref<string>('')
 
 onErrorCaptured((err, _instance, errorInfo) => {
   error.value = err instanceof Error ? err : new Error(String(err))
-  info.value  = errorInfo
+  info.value = errorInfo
   return false // stop propagation
 })
 
 function reset() {
   error.value = null
-  info.value  = ''
+  info.value = ''
 }
 </script>
 

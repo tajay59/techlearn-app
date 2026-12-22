@@ -8,7 +8,12 @@ const props = defineProps<{ block: AnyBlock; preview: boolean }>()
 
 const videoProps = computed(() => {
   const { source_type, embed_url, asset_id, ...rest } = props.block.props as Record<string, any>
-  return declaredProps(ViewerVideo, { sourceType: source_type, embedUrl: embed_url, assetId: asset_id, ...rest })
+  return declaredProps(ViewerVideo, {
+    sourceType: source_type,
+    embedUrl: embed_url,
+    assetId: asset_id,
+    ...rest,
+  })
 })
 </script>
 

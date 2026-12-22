@@ -5,7 +5,11 @@ import { tokenChanges } from '@/utils/cssColour'
 
 vi.mock('vuetify', () => ({
   useTheme: () => ({
-    current: { value: { colors: { primary: '#133250', warning: '#9a5700', error: '#c0262d', surface: '#ffffff' } } },
+    current: {
+      value: {
+        colors: { primary: '#133250', warning: '#9a5700', error: '#c0262d', surface: '#ffffff' },
+      },
+    },
   }),
 }))
 
@@ -19,7 +23,10 @@ document.head.appendChild(tokens)
 // Vuetify isn't installed in unit tests: plain stand-ins that keep the slots.
 const stubs = {
   VTimeline: { template: '<div class="timeline"><slot /></div>' },
-  VTimelineItem: { template: '<div class="item"><span class="opp"><slot name="opposite" /></span><slot name="icon" /><slot /></div>' },
+  VTimelineItem: {
+    template:
+      '<div class="item"><span class="opp"><slot name="opposite" /></span><slot name="icon" /><slot /></div>',
+  },
   VCard: { template: '<div class="card"><slot /></div>' },
   VCardTitle: { template: '<div class="card-title"><slot /></div>' },
   VCardText: { template: '<div><slot /></div>' },
@@ -29,8 +36,12 @@ const stubs = {
 
 function render(dotColor: string, cardStyle: string, extra: Record<string, unknown> = {}) {
   const block = {
-    id: 'b', type: 'timeline',
-    props: { card_style: cardStyle, events: [{ id: 'e', title: 'T', body: 'B', opposite: '2026', dot_color: dotColor, ...extra }] },
+    id: 'b',
+    type: 'timeline',
+    props: {
+      card_style: cardStyle,
+      events: [{ id: 'e', title: 'T', body: 'B', opposite: '2026', dot_color: dotColor, ...extra }],
+    },
   }
   return mount(ViewerTimeline, { props: { block } as never, global: { stubs } })
 }
@@ -39,7 +50,8 @@ const WHITE = ['#ffffff', '#fff', 'rgb(255, 255, 255)', 'white']
 
 describe('ViewerTimeline coloured-card titles', () => {
   it('uses ink, not white, on a colour with alpha (white on 10% black was 1.3:1)', () => {
-    const title = render('rgba(0,0,0,0.1)', 'colored-card').find('.card-title').element as HTMLElement
+    const title = render('rgba(0,0,0,0.1)', 'colored-card').find('.card-title')
+      .element as HTMLElement
     expect(WHITE).not.toContain(title.style.color)
     expect(title.getAttribute('style')).toContain('var(--b-ink)')
   })
@@ -51,7 +63,8 @@ describe('ViewerTimeline coloured-card titles', () => {
   })
 
   it('uses ink, not white, on a var() token that is not set (it paints nothing)', () => {
-    const title = render('var(--not-set)', 'colored-card').find('.card-title').element as HTMLElement
+    const title = render('var(--not-set)', 'colored-card').find('.card-title')
+      .element as HTMLElement
     expect(WHITE).not.toContain(title.style.color)
     expect(title.getAttribute('style')).toContain('var(--b-ink)')
   })
@@ -82,10 +95,11 @@ describe('ViewerTimeline text in the event colour', () => {
 describe('ViewerTimeline when the tokens change', () => {
   it('chooses the title text again once the theme signals new tokens', async () => {
     const root = document.documentElement
-    root.style.setProperty('--event-colour', '#80b5d7')  // light: ink
-    const title = render('var(--event-colour)', 'colored-card').find('.card-title').element as HTMLElement
+    root.style.setProperty('--event-colour', '#80b5d7') // light: ink
+    const title = render('var(--event-colour)', 'colored-card').find('.card-title')
+      .element as HTMLElement
     expect(title.getAttribute('style')).toContain('var(--b-ink)')
-    root.style.setProperty('--event-colour', '#133250')  // dark: white
+    root.style.setProperty('--event-colour', '#133250') // dark: white
     tokenChanges.value++
     await nextTick()
     expect(WHITE).toContain(title.style.color)

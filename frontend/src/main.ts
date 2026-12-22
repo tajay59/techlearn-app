@@ -22,7 +22,9 @@ app.use(router)
 // Vuetify, PrimeVue and the icon font load only for the pages that use them
 router.beforeEach(to => loadExtrasFor(app, to))
 // Start on the first page's now, not after the router's sign-in check
-loadExtrasFor(app, router.resolve(location.pathname + location.search + location.hash)).catch(() => {})
+loadExtrasFor(app, router.resolve(location.pathname + location.search + location.hash)).catch(
+  () => {},
+)
 
 // Error reports (TRD OPS-2), only when the image was built with a DSN. The
 // SDK loads in its own file, so pages without it don't download it.

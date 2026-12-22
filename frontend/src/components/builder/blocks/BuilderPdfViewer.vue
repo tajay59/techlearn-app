@@ -10,9 +10,9 @@ const pdfProps = computed(() => {
   const p = props.block.props as any
   return declaredProps(ViewerPdfViewer, {
     ...p,
-    assetId:       p.asset_id,
-    initialPage:   p.initial_page,
-    showToolbar:   p.show_toolbar,
+    assetId: p.asset_id,
+    initialPage: p.initial_page,
+    showToolbar: p.show_toolbar,
     allowDownload: p.allow_download,
     fillContainer: p.fill_container,
   })

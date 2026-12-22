@@ -3,9 +3,18 @@ import { describe, expect, it, vi } from 'vitest'
 // The theme as plugins/vuetifyTheme.ts gives it, from the design tokens.
 vi.mock('vuetify', () => ({
   useTheme: () => ({
-    current: { value: { colors: {
-      primary: '#133250', success: '#1b7a48', warning: '#9a5700', error: '#c0262d', info: '#1f5fcc', surface: '#ffffff',
-    } } },
+    current: {
+      value: {
+        colors: {
+          primary: '#133250',
+          success: '#1b7a48',
+          warning: '#9a5700',
+          error: '#c0262d',
+          info: '#1f5fcc',
+          surface: '#ffffff',
+        },
+      },
+    },
   }),
 }))
 

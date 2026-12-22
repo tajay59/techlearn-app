@@ -10,7 +10,10 @@
       />
       <VTextField
         :model-value="modelValue ?? ''"
-        density="compact" variant="solo-inverted" flat hide-details
+        density="compact"
+        variant="solo-inverted"
+        flat
+        hide-details
         class="border rounded-xl border-neutral-300 overflow-hidden flex-1"
         :placeholder="placeholder"
         @update:model-value="v => emit('update:modelValue', v ?? '')"
@@ -21,12 +24,18 @@
       <span class="text-[10px] text-gray-400 shrink-0 w-12">Opacity</span>
       <VSlider
         :model-value="alphaPct"
-        :min="0" :max="100" :step="1"
-        density="compact" hide-details color="primary"
+        :min="0"
+        :max="100"
+        :step="1"
+        density="compact"
+        hide-details
+        color="primary"
         class="flex-1"
         @update:model-value="onAlphaSlider"
       />
-      <span class="text-[10px] font-mono text-gray-500 w-8 text-right shrink-0">{{ alphaPct }}%</span>
+      <span class="text-[10px] font-mono text-gray-500 w-8 text-right shrink-0"
+        >{{ alphaPct }}%</span
+      >
     </div>
   </div>
 </template>
@@ -86,4 +95,3 @@ function onAlphaSlider(pct: number | number[]) {
   emit('update:modelValue', toRgba(parsed.value.hex, alpha))
 }
 </script>
-

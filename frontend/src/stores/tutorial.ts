@@ -47,7 +47,7 @@ export const useTutorialStore = defineStore('tutorial', () => {
 
   async function update(id: string, body: TutorialUpdate): Promise<Tutorial> {
     const res = await api.put<Tutorial>(`/tutorials/${id}`, body)
-    const idx = tutorials.value.findIndex((t) => t.id === id)
+    const idx = tutorials.value.findIndex(t => t.id === id)
     if (idx !== -1) tutorials.value[idx] = res.data
     if (current.value?.id === id) current.value = res.data
     return res.data
@@ -55,13 +55,13 @@ export const useTutorialStore = defineStore('tutorial', () => {
 
   async function remove(id: string) {
     await api.delete(`/tutorials/${id}`)
-    tutorials.value = tutorials.value.filter((t) => t.id !== id)
+    tutorials.value = tutorials.value.filter(t => t.id !== id)
     if (current.value?.id === id) current.value = null
   }
 
   async function transition(id: string, action: string): Promise<TutorialStatus> {
     const res = await api.post<{ status: TutorialStatus }>(`/tutorials/${id}/${action}`)
-    const idx = tutorials.value.findIndex((t) => t.id === id)
+    const idx = tutorials.value.findIndex(t => t.id === id)
     if (idx !== -1) tutorials.value[idx].status = res.data.status
     if (current.value?.id === id) current.value.status = res.data.status
     return res.data.status
@@ -80,5 +80,17 @@ export const useTutorialStore = defineStore('tutorial', () => {
     await api.post(`/tutorials/${id}/push-live`, { version_id: versionId })
   }
 
-  return { tutorials, current, loading, fetchMine, fetchOne, create, update, remove, transition, updateTheme, pushLive }
+  return {
+    tutorials,
+    current,
+    loading,
+    fetchMine,
+    fetchOne,
+    create,
+    update,
+    remove,
+    transition,
+    updateTheme,
+    pushLive,
+  }
 })

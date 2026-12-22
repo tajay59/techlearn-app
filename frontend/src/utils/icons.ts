@@ -7,10 +7,22 @@ import { ui, chunks } from 'virtual:material-symbols'
 
 export function useLocalIcons(): void {
   addCollection(ui)
-  setCustomIconsLoader(async (names) => {
+  setCustomIconsLoader(async names => {
     const keys = [...new Set(names.map(name => name.slice(0, 2)))]
-    const parts = await Promise.all(keys.map(key => chunks[key]?.().then(m => m.default).catch(() => null)))
-    const merged: IconifyJSON = { prefix: ui.prefix, width: ui.width, height: ui.height, icons: {}, aliases: {} }
+    const parts = await Promise.all(
+      keys.map(key =>
+        chunks[key]?.()
+          .then(m => m.default)
+          .catch(() => null),
+      ),
+    )
+    const merged: IconifyJSON = {
+      prefix: ui.prefix,
+      width: ui.width,
+      height: ui.height,
+      icons: {},
+      aliases: {},
+    }
     for (const part of parts) {
       if (!part) continue
       Object.assign(merged.icons, part.icons)

@@ -11,14 +11,23 @@ const tokens = document.createElement('style')
 tokens.textContent = ':root { --b-ink: #0e1116; --b-card: #ffffff; }'
 document.head.appendChild(tokens)
 
-const stubs = { VChip: { props: ['color'], template: '<span class="chip" :data-color="color"><slot /></span>' } }
+const stubs = {
+  VChip: { props: ['color'], template: '<span class="chip" :data-color="color"><slot /></span>' },
+}
 
 function badge(colour: string, headerBg?: string) {
   const block = {
-    id: 'c', type: 'comparison_table',
-    props: { header_bg: headerBg, columns: [{ id: 'a', label: 'A', badge: 'New', badge_color: colour }], rows: [] },
+    id: 'c',
+    type: 'comparison_table',
+    props: {
+      header_bg: headerBg,
+      columns: [{ id: 'a', label: 'A', badge: 'New', badge_color: colour }],
+      rows: [],
+    },
   }
-  return mount(ViewerComparisonTable, { props: { block } as never, global: { stubs } }).find('.chip').attributes('data-color')
+  return mount(ViewerComparisonTable, { props: { block } as never, global: { stubs } })
+    .find('.chip')
+    .attributes('data-color')
 }
 
 describe('ViewerComparisonTable tonal badges', () => {

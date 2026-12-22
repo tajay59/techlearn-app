@@ -29,14 +29,23 @@ export default function materialSymbols(srcDir: string): Plugin {
   let set: IconSet | undefined
   const iconSet = (): IconSet =>
     (set ??= JSON.parse(
-      fs.readFileSync(createRequire(import.meta.url).resolve('@iconify-json/material-symbols/icons.json'), 'utf8'),
+      fs.readFileSync(
+        createRequire(import.meta.url).resolve('@iconify-json/material-symbols/icons.json'),
+        'utf8',
+      ),
     ))
   const names = () => [...Object.keys(iconSet().icons), ...Object.keys(iconSet().aliases ?? {})]
 
   // The icons named, with the icons their aliases point to.
   const subset = (wanted: Iterable<string>) => {
     const { prefix, width, height, icons, aliases = {} } = iconSet()
-    const out: Required<IconSet> = { prefix, width: width ?? 24, height: height ?? 24, icons: {}, aliases: {} }
+    const out: Required<IconSet> = {
+      prefix,
+      width: width ?? 24,
+      height: height ?? 24,
+      icons: {},
+      aliases: {},
+    }
     const add = (name: string, depth = 0): void => {
       if (icons[name]) out.icons[name] = icons[name]
       else if (aliases[name] && depth < 5) {
@@ -59,7 +68,9 @@ export default function materialSymbols(srcDir: string): Plugin {
         if (entry.isDirectory()) walk(file)
         else if (/\.(vue|ts)$/.test(entry.name)) {
           const text = fs.readFileSync(file, 'utf8')
-          for (const m of text.matchAll(/(?:material-symbols:|['"`])([a-z0-9]+(?:[_-][a-z0-9]+)*)(?=['"`])/g))
+          for (const m of text.matchAll(
+            /(?:material-symbols:|['"`])([a-z0-9]+(?:[_-][a-z0-9]+)*)(?=['"`])/g,
+          ))
             found.add(m[1].replace(/_/g, '-'))
         }
       }
@@ -82,7 +93,9 @@ export default function materialSymbols(srcDir: string): Plugin {
         return [
           `export const ui = ${JSON.stringify(subset(interfaceNames()))}`,
           'export const chunks = {',
-          ...keys.map(k => `  ${JSON.stringify(k)}: () => import(${JSON.stringify(`${ID}/${k}`)}),`),
+          ...keys.map(
+            k => `  ${JSON.stringify(k)}: () => import(${JSON.stringify(`${ID}/${k}`)}),`,
+          ),
           '}',
         ].join('\n')
       }

@@ -25,13 +25,14 @@ const props = defineProps<{
 
 const isEmpty = computed(() => !props.html?.trim() && !props.css?.trim() && !props.js?.trim())
 
-const content = computed(() =>
-  '<!DOCTYPE html>' +
-  (props.css ? `<style>${props.css}</style>` : '') +
-  (props.html || '') +
-  // The escape keeps this .vue file's own <script> block from ending here.
-  // eslint-disable-next-line no-useless-escape
-  (props.js  ? `<script>${props.js}<\/script>` : '')
+const content = computed(
+  () =>
+    '<!DOCTYPE html>' +
+    (props.css ? `<style>${props.css}</style>` : '') +
+    (props.html || '') +
+    // The escape keeps this .vue file's own <script> block from ending here.
+    // eslint-disable-next-line no-useless-escape
+    (props.js ? `<script>${props.js}<\/script>` : ''),
 )
 
 // The frame is /embed-frame.html, which runs the author's code in a frame of its
@@ -53,15 +54,14 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
 const iframeHeight = computed(() => props.height || '300px')
 
-
 // ── Wrapper styles ─────────────────────────────────────────────────────────────
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -79,10 +79,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -91,12 +91,8 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-
       <!-- Empty state -->
-      <div
-        v-if="isEmpty"
-        class="flex flex-col items-center justify-center gap-2 py-12 bg-gray-50"
-      >
+      <div v-if="isEmpty" class="flex flex-col items-center justify-center gap-2 py-12 bg-gray-50">
         <AppIcon icon="html" class="text-4xl text-gray-300" />
         <span class="text-xs text-gray-600">No HTML content</span>
       </div>
@@ -115,7 +111,6 @@ const shellStyle = computed(() => {
         style="border: none"
         :style="{ height: iframeHeight }"
       />
-
     </div>
   </div>
 </template>

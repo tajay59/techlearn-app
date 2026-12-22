@@ -15,19 +15,19 @@ const resolvedTopics = computed<{ topic: string; label?: string; color?: string 
     ? p.value.topics
     : p.value.topic
       ? [{ topic: p.value.topic }]
-      : []
+      : [],
 )
 
 const topicLabel = computed(() =>
   resolvedTopics.value.length > 1
     ? `${resolvedTopics.value.length} series`
-    : resolvedTopics.value[0]?.topic ?? '—'
+    : (resolvedTopics.value[0]?.topic ?? '—'),
 )
 
 const seriesColor = computed(() =>
   resolvedTopics.value.length === 1
     ? (resolvedTopics.value[0].color ?? p.value.seriesColor ?? '#3b82f6')
-    : '#3b82f6'
+    : '#3b82f6',
 )
 </script>
 
@@ -37,7 +37,9 @@ const seriesColor = computed(() =>
     <div class="flex items-center gap-2 shrink-0">
       <AppIcon icon="show_chart" class="text-[16px]" :style="{ color: seriesColor }" />
       <span class="text-xs font-semibold text-gray-700">{{ chartTypeLabel }} Chart</span>
-      <span class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 truncate max-w-30">
+      <span
+        class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 truncate max-w-30"
+      >
         {{ topicLabel }}
       </span>
     </div>

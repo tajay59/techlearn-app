@@ -4,7 +4,10 @@
 import { ref } from 'vue'
 import api from '@/composables/useApi'
 
-export interface SimulationSites { sites: string[]; is_default: boolean }
+export interface SimulationSites {
+  sites: string[]
+  is_default: boolean
+}
 
 const sites = ref<string[] | null>(null)
 const isDefault = ref(false)
@@ -17,10 +20,15 @@ function apply(data: SimulationSites) {
 
 export function useSimulationSites() {
   if (!sites.value && !loading) {
-    loading = api.get<SimulationSites>('/tutorials/simulation-sites')
+    loading = api
+      .get<SimulationSites>('/tutorials/simulation-sites')
       .then(res => apply(res.data))
-      .catch(() => { /* no warning without the list; the save check still applies */ })
-      .finally(() => { loading = null })
+      .catch(() => {
+        /* no warning without the list; the save check still applies */
+      })
+      .finally(() => {
+        loading = null
+      })
   }
   async function save(next: string[]) {
     const res = await api.put<SimulationSites>('/tutorials/simulation-sites', { sites: next })

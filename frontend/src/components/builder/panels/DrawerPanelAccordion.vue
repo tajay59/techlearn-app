@@ -8,7 +8,9 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -31,9 +33,9 @@ function addItem() {
   const text = newTitle.value.trim()
   if (!text) return
   localItems.value.push({
-    id:       `acc_${Math.random().toString(36).slice(2, 10)}`,
-    title:    text,
-    align:    'start',
+    id: `acc_${Math.random().toString(36).slice(2, 10)}`,
+    title: text,
+    align: 'start',
     blockIds: [],
   })
   newTitle.value = ''
@@ -69,7 +71,9 @@ function moveDown(i: number) {
 
 // ── Default open state ─────────────────────────────────────────────────────────
 
-const defaultOpen = ref<string[]>(Array.isArray(p.value.default_open) ? [...p.value.default_open] : [])
+const defaultOpen = ref<string[]>(
+  Array.isArray(p.value.default_open) ? [...p.value.default_open] : [],
+)
 
 function toggleDefaultOpen(id: string) {
   const idx = defaultOpen.value.indexOf(id)
@@ -81,7 +85,6 @@ function toggleDefaultOpen(id: string) {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -89,22 +92,21 @@ function toggleDefaultOpen(id: string) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1]">
-
           <!-- Items -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>
               Items
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{ localItems.length }}</span>
+              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+                localItems.length
+              }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-2 pb-2">
-
                 <p v-if="!localItems.length" class="text-xs text-gray-400 italic text-center py-3">
                   No items yet — add one below.
                 </p>
@@ -154,12 +156,18 @@ function toggleDefaultOpen(id: string) {
                     <span class="text-[11px] text-gray-500 shrink-0">Align</span>
                     <div class="flex gap-1 flex-1">
                       <button
-                        v-for="opt in [{ v: 'start', icon: 'align_horizontal_left' }, { v: 'center', icon: 'align_horizontal_center' }, { v: 'end', icon: 'align_horizontal_right' }]"
+                        v-for="opt in [
+                          { v: 'start', icon: 'align_horizontal_left' },
+                          { v: 'center', icon: 'align_horizontal_center' },
+                          { v: 'end', icon: 'align_horizontal_right' },
+                        ]"
                         :key="opt.v"
                         class="flex-1 h-7 flex items-center justify-center rounded text-[12px] border transition-colors"
-                        :class="(item.align ?? 'start') === opt.v
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'"
+                        :class="
+                          (item.align ?? 'start') === opt.v
+                            ? 'border-blue-500 bg-blue-50 text-blue-700'
+                            : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+                        "
                         @click="setAlign(i, opt.v as 'start' | 'center' | 'end')"
                       >
                         <AppIcon :icon="opt.icon" class="text-[14px]" />
@@ -184,9 +192,10 @@ function toggleDefaultOpen(id: string) {
                     class="px-3 py-1 rounded-lg bg-blue-500 text-white text-xs font-medium hover:bg-blue-600 transition-colors shrink-0 disabled:opacity-40"
                     :disabled="!newTitle.trim()"
                     @click="addItem"
-                  >Add</button>
+                  >
+                    Add
+                  </button>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -196,11 +205,12 @@ function toggleDefaultOpen(id: string) {
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div class="flex items-center justify-between py-1">
                   <div>
                     <span class="text-[13px] text-gray-700">Allow multiple open</span>
-                    <p class="text-[10px] text-gray-400">Multiple panels can be open simultaneously</p>
+                    <p class="text-[10px] text-gray-400">
+                      Multiple panels can be open simultaneously
+                    </p>
                   </div>
                   <VSwitch
                     :model-value="p.multiple !== false"
@@ -208,7 +218,8 @@ function toggleDefaultOpen(id: string) {
                     hide-details
                     color="primary"
                     @update:model-value="v => update('multiple', v)"
-                   inset/>
+                    inset
+                  />
                 </div>
 
                 <VDivider />
@@ -229,15 +240,15 @@ function toggleDefaultOpen(id: string) {
                         class="shrink-0"
                         @update:model-value="() => toggleDefaultOpen(item.id)"
                       />
-                      <span class="text-[13px] text-gray-700 truncate">{{ item.title || `Item` }}</span>
+                      <span class="text-[13px] text-gray-700 truncate">{{
+                        item.title || `Item`
+                      }}</span>
                     </label>
                   </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -247,7 +258,6 @@ function toggleDefaultOpen(id: string) {
       <VTabsWindowItem value="container">
         <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

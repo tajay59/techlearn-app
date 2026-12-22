@@ -28,7 +28,12 @@ export type {
   TextComponentConfig,
   Breakpoint,
 } from './textConfig'
-export { VARIABLE_FONT_AXES, DEFAULT_BREAKPOINTS, getVariableAxes, resolveResponsive } from './textConfig'
+export {
+  VARIABLE_FONT_AXES,
+  DEFAULT_BREAKPOINTS,
+  getVariableAxes,
+  resolveResponsive,
+} from './textConfig'
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
@@ -166,19 +171,19 @@ export interface HtmlEmbedProps {
 // ── Interactive ───────────────────────────────────────────────────────────────
 
 export interface ButtonProps {
-  label?:       string
+  label?: string
   action_type?: 'url' | 'download' | 'scroll'
-  url?:         string
-  new_tab?:     boolean
-  variant?:     'elevated' | 'flat' | 'tonal' | 'outlined' | 'text' | 'plain'
-  color?:       string
-  size?:        'x-small' | 'small' | 'default' | 'large' | 'x-large'
-  rounded?:     string
-  icon_start?:  string
-  icon_end?:    string
-  block?:       boolean
-  alignment?:   'left' | 'center' | 'right'
-  elevation?:   number
+  url?: string
+  new_tab?: boolean
+  variant?: 'elevated' | 'flat' | 'tonal' | 'outlined' | 'text' | 'plain'
+  color?: string
+  size?: 'x-small' | 'small' | 'default' | 'large' | 'x-large'
+  rounded?: string
+  icon_start?: string
+  icon_end?: string
+  block?: boolean
+  alignment?: 'left' | 'center' | 'right'
+  elevation?: number
 }
 
 export interface QuizOption {
@@ -386,8 +391,8 @@ export interface ProcedureProps {
 
 export interface HotspotPin {
   id: string
-  x: number         // percentage of image width (0–100)
-  y: number         // percentage of image height (0–100)
+  x: number // percentage of image width (0–100)
+  y: number // percentage of image height (0–100)
   label: string
   description?: string
   color?: string
@@ -491,12 +496,7 @@ export interface SerialMonitorProps {
 // ── Simulations ───────────────────────────────────────────────────────────────
 
 export type SimulationBlockType =
-  | 'sim_electronics'
-  | 'sim_physics'
-  | 'sim_embedded'
-  | 'sim_signal'
-  | 'sim_weather'
-  | 'sim_control'
+  'sim_electronics' | 'sim_physics' | 'sim_embedded' | 'sim_signal' | 'sim_weather' | 'sim_control'
 
 export interface SimulationProps {
   /** Older blocks only: the panel's choice was kept here, unread. The block's own `type` is the simulation type. */

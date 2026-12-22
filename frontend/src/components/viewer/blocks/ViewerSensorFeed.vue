@@ -3,7 +3,11 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useMqttStore } from '@/stores/mqtt'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
 
-interface LogEntry { topic: string; value: string; ts: number }
+interface LogEntry {
+  topic: string
+  value: string
+  ts: number
+}
 
 const props = defineProps<{
   brokerId: string
@@ -20,8 +24,8 @@ const mqtt = useMqttStore()
 const rawLog = ref<LogEntry[]>([])
 
 const resolvedTopics = computed(() => props.topics ?? [])
-const mode           = computed(() => props.displayMode ?? 'table')
-const maxMsg         = computed(() => props.maxMessages ?? 50)
+const mode = computed(() => props.displayMode ?? 'table')
+const maxMsg = computed(() => props.maxMessages ?? 50)
 
 function extractValue(raw: string): string {
   if (props.valueKey) {
@@ -29,13 +33,19 @@ function extractValue(raw: string): string {
       const obj = JSON.parse(raw)
       const v = obj[props.valueKey]
       return v !== undefined ? String(v) : raw.slice(0, 60)
-    } catch { return raw.slice(0, 60) }
+    } catch {
+      return raw.slice(0, 60)
+    }
   }
   return raw.slice(0, 60)
 }
 
 function formatTs(ts: number): string {
-  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return new Date(ts).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 }
 
 // Per-topic live state
@@ -49,10 +59,10 @@ const topicStates = computed(() =>
       value: msg ? extractValue(msg.value) : null,
       ts: msg?.ts ? new Date(msg.ts).getTime() : null,
     }
-  })
+  }),
 )
 
-const statuses  = computed(() => topicStates.value.map(s => s.status))
+const statuses = computed(() => topicStates.value.map(s => s.status))
 const exhausted = computed(() => topicStates.value.some(s => s.exhausted))
 
 function reconnectAll() {
@@ -62,7 +72,7 @@ function reconnectAll() {
 // Watch all topics for raw log
 watch(
   () => resolvedTopics.value.map(t => mqtt.getLatest(props.brokerId, t)),
-  (msgs) => {
+  msgs => {
     if (mode.value !== 'raw') return
     msgs.forEach((msg, i) => {
       if (!msg) return
@@ -96,7 +106,6 @@ onUnmounted(() => {
 
 <template>
   <div class="sf-widget">
-
     <!-- Header -->
     <div class="sf-header">
       <MqttStatusBar
@@ -109,23 +118,18 @@ onUnmounted(() => {
     </div>
 
     <!-- Empty state -->
-    <div v-if="!resolvedTopics.length" class="sf-empty">
-      No topics configured.
-    </div>
+    <div v-if="!resolvedTopics.length" class="sf-empty">No topics configured.</div>
 
     <!-- ── TABLE MODE ──────────────────────────────────────────────────── -->
     <template v-else-if="mode === 'table'">
       <div class="sf-table">
-        <div
-          v-for="s in topicStates" :key="s.topic"
-          class="sf-row"
-        >
+        <div v-for="s in topicStates" :key="s.topic" class="sf-row">
           <span
             class="sf-dot"
             :class="{
-              'sf-dot--open':       s.status === 'open',
+              'sf-dot--open': s.status === 'open',
               'sf-dot--connecting': s.status === 'connecting',
-              'sf-dot--error':      s.status === 'error' || s.status === 'closed',
+              'sf-dot--error': s.status === 'error' || s.status === 'closed',
             }"
           />
           <span class="sf-row-topic">{{ s.topic }}</span>
@@ -147,9 +151,9 @@ onUnmounted(() => {
             <span
               class="sf-dot"
               :class="{
-                'sf-dot--open':       s.status === 'open',
+                'sf-dot--open': s.status === 'open',
                 'sf-dot--connecting': s.status === 'connecting',
-                'sf-dot--error':      s.status === 'error' || s.status === 'closed',
+                'sf-dot--error': s.status === 'error' || s.status === 'closed',
               }"
             />
             <span class="sf-card-topic">{{ s.topic }}</span>
@@ -175,7 +179,6 @@ onUnmounted(() => {
         </div>
       </div>
     </template>
-
   </div>
 </template>
 
@@ -227,8 +230,12 @@ onUnmounted(() => {
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--color-border, #f3f4f6);
 }
-.sf-row:last-child { border-bottom: none; }
-.sf-row:nth-child(even) { background: rgba(0,0,0,0.015); }
+.sf-row:last-child {
+  border-bottom: none;
+}
+.sf-row:nth-child(even) {
+  background: rgba(0, 0, 0, 0.015);
+}
 
 .sf-dot {
   width: 7px;
@@ -236,13 +243,25 @@ onUnmounted(() => {
   border-radius: 50%;
   flex-shrink: 0;
 }
-.sf-dot--open       { background: #22c55e; }
-.sf-dot--connecting { background: #f59e0b; animation: sf-pulse 1s infinite; }
-.sf-dot--error      { background: #ef4444; }
+.sf-dot--open {
+  background: #22c55e;
+}
+.sf-dot--connecting {
+  background: #f59e0b;
+  animation: sf-pulse 1s infinite;
+}
+.sf-dot--error {
+  background: #ef4444;
+}
 
 @keyframes sf-pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .sf-row-topic {
@@ -262,7 +281,10 @@ onUnmounted(() => {
   font-family: monospace;
   white-space: nowrap;
 }
-.sf-row-value--empty { color: var(--text-secondary, #9ca3af); font-weight: 400; }
+.sf-row-value--empty {
+  color: var(--text-secondary, #9ca3af);
+  font-weight: 400;
+}
 
 .sf-row-ts {
   font-size: 0.65rem;
@@ -316,7 +338,11 @@ onUnmounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sf-card-value--empty { color: var(--text-secondary, #9ca3af); font-size: 1rem; font-weight: 400; }
+.sf-card-value--empty {
+  color: var(--text-secondary, #9ca3af);
+  font-size: 1rem;
+  font-weight: 400;
+}
 
 .sf-card-ts {
   font-size: 0.6rem;

@@ -25,7 +25,7 @@ const props = defineProps<{
 
 // ── Vote state ─────────────────────────────────────────────────────────────────
 
-const selected  = ref<Set<number>>(new Set())
+const selected = ref<Set<number>>(new Set())
 const submitted = ref(false)
 
 function toggle(i: number) {
@@ -44,12 +44,12 @@ function submit() {
 }
 
 function reset() {
-  selected.value  = new Set()
+  selected.value = new Set()
   submitted.value = false
 }
 
 const hasSelection = computed(() => selected.value.size > 0)
-const opts         = computed(() => props.options ?? [])
+const opts = computed(() => props.options ?? [])
 
 // Results: selected options count as 1 vote each; unselected as 0
 // Shown as a percentage of total votes cast (= number of selected options)
@@ -63,10 +63,10 @@ function pct(i: number): number {
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -80,10 +80,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -93,7 +93,6 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <div class="rounded-2xl border border-gray-200 overflow-hidden">
-
         <!-- Header -->
         <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50">
           <AppIcon icon="poll" class="text-[18px] text-gray-400" />
@@ -103,7 +102,6 @@ const shellStyle = computed(() => {
 
         <!-- Body -->
         <div class="px-5 py-4 space-y-4">
-
           <!-- Empty state -->
           <div v-if="!question && !opts.length" class="text-center py-6 text-gray-600">
             <AppIcon icon="poll" class="text-3xl block mb-1 text-gray-300" />
@@ -112,7 +110,9 @@ const shellStyle = computed(() => {
 
           <template v-else>
             <!-- Question -->
-            <p v-if="question" class="font-medium text-gray-900 text-sm leading-snug">{{ question }}</p>
+            <p v-if="question" class="font-medium text-gray-900 text-sm leading-snug">
+              {{ question }}
+            </p>
 
             <!-- Options -->
             <div class="space-y-2">
@@ -141,12 +141,19 @@ const shellStyle = computed(() => {
                   />
                   <span
                     class="relative w-4 h-4 rounded shrink-0 flex items-center justify-center text-[10px] border-2"
-                    :class="selected.has(i) ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white'"
+                    :class="
+                      selected.has(i)
+                        ? 'border-blue-500 bg-blue-500 text-white'
+                        : 'border-gray-300 bg-white'
+                    "
                   >
                     <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
                   </span>
                   <span class="relative text-sm text-gray-700 flex-1">{{ opt }}</span>
-                  <span class="relative text-xs font-medium" :class="selected.has(i) ? 'text-blue-600' : 'text-gray-600'">
+                  <span
+                    class="relative text-xs font-medium"
+                    :class="selected.has(i) ? 'text-blue-600' : 'text-gray-600'"
+                  >
                     {{ pct(i) }}%
                   </span>
                 </div>
@@ -168,7 +175,9 @@ const shellStyle = computed(() => {
                 </div>
               </button>
 
-              <p v-if="!opts.length" class="text-sm text-gray-600 italic px-1">No options configured.</p>
+              <p v-if="!opts.length" class="text-sm text-gray-600 italic px-1">
+                No options configured.
+              </p>
             </div>
 
             <!-- Footer -->
@@ -177,18 +186,24 @@ const shellStyle = computed(() => {
               <p
                 v-if="submitted && !showResultsAfter"
                 class="text-sm text-gray-500 text-center py-1"
-              >Thanks for voting!</p>
+              >
+                Thanks for voting!
+              </p>
 
               <!-- Vote button -->
               <div v-if="!submitted" class="flex items-center gap-3">
                 <button
                   class="flex-1 py-2 rounded-xl text-sm font-medium transition-colors"
-                  :class="hasSelection
-                    ? 'bg-gray-900 text-white hover:bg-gray-700'
-                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
+                  :class="
+                    hasSelection
+                      ? 'bg-gray-900 text-white hover:bg-gray-700'
+                      : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  "
                   :disabled="!hasSelection"
                   @click="submit"
-                >Vote</button>
+                >
+                  Vote
+                </button>
               </div>
 
               <!-- Vote again -->
@@ -196,7 +211,9 @@ const shellStyle = computed(() => {
                 v-if="submitted"
                 class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
                 @click="reset"
-              >Vote again</button>
+              >
+                Vote again
+              </button>
             </div>
           </template>
         </div>

@@ -3,55 +3,55 @@
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
   /* Brand — overrideable by admin theme page at runtime */
-  --brand-primary:   #133250;
-  --brand-radius:    6px;
-  --brand-font:      'Geist', system-ui, sans-serif;
+  --brand-primary: #133250;
+  --brand-radius: 6px;
+  --brand-font: 'Geist', system-ui, sans-serif;
 
   /* Mainline palette */
-  --b-surface:   #f8f9fb;
+  --b-surface: #f8f9fb;
   --b-surface-2: #ededed;
-  --b-card:      #ffffff;
-  --b-ink:       #0e1116;
-  --b-ink-2:     #2b323d;
-  --b-muted:     #5b6573;
-  --b-subtle:    #6b7380;  /* the quietest text (DD-2) */
-  --b-faint:     #9aa1ac;  /* decoration only; never text */
-  --b-border:    #e4e7ed;
-  --b-border-2:  #bcc7d9;
-  --b-sky:       #80b5d7;  /* highlights and selected fills; never text */
-  --b-mauve:     #e6dfe4;  /* one featured panel per screen */
+  --b-card: #ffffff;
+  --b-ink: #0e1116;
+  --b-ink-2: #2b323d;
+  --b-muted: #5b6573;
+  --b-subtle: #6b7380; /* the quietest text (DD-2) */
+  --b-faint: #9aa1ac; /* decoration only; never text */
+  --b-border: #e4e7ed;
+  --b-border-2: #bcc7d9;
+  --b-sky: #80b5d7; /* highlights and selected fills; never text */
+  --b-mauve: #e6dfe4; /* one featured panel per screen */
 
   /* Status colours (design brief 3.2, DC-16): the strong colour is for text,
      icons, dots and borders, the tint for backgrounds. Each strong colour
      passes 4.5:1 on cards and on its own tint. */
-  --st-info:         #1f5fcc;
-  --st-info-tint:    #eef4ff;
-  --st-success:      #1b7a48;
+  --st-info: #1f5fcc;
+  --st-info-tint: #eef4ff;
+  --st-success: #1b7a48;
   --st-success-tint: #ecf7f0;
-  --st-warning:      #9a5700;
+  --st-warning: #9a5700;
   --st-warning-tint: #fff5e3;
-  --st-danger:       #c0262d;
-  --st-danger-tint:  #fdeeee;
+  --st-danger: #c0262d;
+  --st-danger-tint: #fdeeee;
 
   --font-display: 'Inter Tight', var(--brand-font);
-  --font-sans:    var(--brand-font);
-  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: var(--brand-font);
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* Longest line for reading text: about 75 characters. Set in em, not ch:
      ch is the width of "0", which Geist draws wide, so 75ch ran to ~95. */
   --reading-measure: 36em;
 
   /* Legacy aliases kept for other pages that still use them */
-  --brand-secondary:  #34a853;
-  --brand-accent:     #fbbc04;
-  --background:       var(--b-surface);
-  --surface:          var(--b-surface);
-  --text-primary:     var(--b-ink);
-  --text-secondary:   var(--b-muted);
-  --font-family:      var(--font-sans);
-  --border-radius:    var(--brand-radius);
-  --hero-bg:          #1a1a2e;
-  --code-theme:       'tomorrow';
+  --brand-secondary: #34a853;
+  --brand-accent: #fbbc04;
+  --background: var(--b-surface);
+  --surface: var(--b-surface);
+  --text-primary: var(--b-ink);
+  --text-secondary: var(--b-muted);
+  --font-family: var(--font-sans);
+  --border-radius: var(--brand-radius);
+  --hero-bg: #1a1a2e;
+  --code-theme: 'tomorrow';
 }
 
 body {
@@ -77,7 +77,9 @@ body {
 }
 /* No lone word on a paragraph's last line; headings wrap into even lines. */
 .tutorial-canvas p,
-.tutorial-canvas li { text-wrap: pretty; }
+.tutorial-canvas li {
+  text-wrap: pretty;
+}
 .tutorial-canvas h1,
 .tutorial-canvas h2,
 .tutorial-canvas h3,
@@ -90,12 +92,21 @@ body {
 
 /* ── Reduced motion (design brief 3.8) ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .banner-fade, .banner-prog, .feat-prog, .animate-pulse { animation: none !important; }
+  .banner-fade,
+  .banner-prog,
+  .feat-prog,
+  .animate-pulse {
+    animation: none !important;
+  }
 }
 
 /* ── Code shows the characters a reader types ──────────────────────────────── */
 /* JetBrains Mono's ligatures would draw >= as ≥, << as ≪ and |= as one glyph. */
-code, pre, kbd, samp, .font-mono {
+code,
+pre,
+kbd,
+samp,
+.font-mono {
   font-variant-ligatures: none;
 }
 
@@ -103,6 +114,5 @@ code, pre, kbd, samp, .font-mono {
 .display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: 'ss01', 'cv11';
 }
-

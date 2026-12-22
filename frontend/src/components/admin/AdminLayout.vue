@@ -3,33 +3,45 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-const route  = useRoute()
+const route = useRoute()
 const router = useRouter()
-const auth   = useAuthStore()
+const auth = useAuthStore()
 
 const navSections = [
-  { label: 'OVERVIEW', items: [
-    { to: '/admin',           label: 'Dashboard',    icon: 'mdi-view-dashboard-outline' },
-    { to: '/admin/analytics', label: 'Analytics',    icon: 'mdi-chart-bar' },
-  ]},
-  { label: 'CONTENT', items: [
-    { to: '/admin/tutorials', label: 'Tutorials',    icon: 'mdi-file-document-outline' },
-    { to: '/admin/assets',    label: 'Asset library',icon: 'mdi-image-multiple-outline' },
-    { to: '/admin/products',  label: 'Products',     icon: 'mdi-package-variant-closed' },
-  ]},
-  { label: 'PEOPLE', items: [
-    { to: '/admin/users',     label: 'Users',        icon: 'mdi-account-group-outline' },
-    { to: '/admin/audit',     label: 'Audit log',    icon: 'mdi-history' },
-  ]},
-  { label: 'PLATFORM', items: [
-    { to: '/admin/mqtt',      label: 'MQTT brokers', icon: 'mdi-access-point',        dot: true },
-    { to: '/admin/theme',     label: 'Theme',        icon: 'mdi-palette-outline' },
-    { to: '/admin/settings',  label: 'Settings',     icon: 'mdi-cog-outline' },
-  ]},
+  {
+    label: 'OVERVIEW',
+    items: [
+      { to: '/admin', label: 'Dashboard', icon: 'mdi-view-dashboard-outline' },
+      { to: '/admin/analytics', label: 'Analytics', icon: 'mdi-chart-bar' },
+    ],
+  },
+  {
+    label: 'CONTENT',
+    items: [
+      { to: '/admin/tutorials', label: 'Tutorials', icon: 'mdi-file-document-outline' },
+      { to: '/admin/assets', label: 'Asset library', icon: 'mdi-image-multiple-outline' },
+      { to: '/admin/products', label: 'Products', icon: 'mdi-package-variant-closed' },
+    ],
+  },
+  {
+    label: 'PEOPLE',
+    items: [
+      { to: '/admin/users', label: 'Users', icon: 'mdi-account-group-outline' },
+      { to: '/admin/audit', label: 'Audit log', icon: 'mdi-history' },
+    ],
+  },
+  {
+    label: 'PLATFORM',
+    items: [
+      { to: '/admin/mqtt', label: 'MQTT brokers', icon: 'mdi-access-point', dot: true },
+      { to: '/admin/theme', label: 'Theme', icon: 'mdi-palette-outline' },
+      { to: '/admin/settings', label: 'Settings', icon: 'mdi-cog-outline' },
+    ],
+  },
 ]
 
 const userInitials = computed(() =>
-  (auth.user?.full_name ?? auth.user?.username ?? 'A').slice(0, 2).toUpperCase()
+  (auth.user?.full_name ?? auth.user?.username ?? 'A').slice(0, 2).toUpperCase(),
 )
 
 async function handleLogout() {
@@ -103,7 +115,11 @@ async function handleLogout() {
               :subtitle="auth.user?.email ?? ''"
             >
               <template #prepend>
-                <VAvatar size="28" color="var(--brand-primary)" class="text-white text-[11px] font-bold">
+                <VAvatar
+                  size="28"
+                  color="var(--brand-primary)"
+                  class="text-white text-[11px] font-bold"
+                >
                   {{ userInitials }}
                 </VAvatar>
               </template>

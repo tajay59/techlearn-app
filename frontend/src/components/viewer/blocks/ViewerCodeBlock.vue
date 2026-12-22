@@ -17,9 +17,16 @@ const props = defineProps<{
 const { getHighlighter } = useShiki()
 
 const activeTheme = ref<BundledTheme>((props.theme as BundledTheme) || DEFAULT_THEME)
-watch(() => props.theme, v => { if (v) activeTheme.value = v as BundledTheme })
+watch(
+  () => props.theme,
+  v => {
+    if (v) activeTheme.value = v as BundledTheme
+  },
+)
 
-const themeInfo = computed(() => SHIKI_THEMES.find(t => t.value === activeTheme.value) ?? SHIKI_THEMES[0])
+const themeInfo = computed(
+  () => SHIKI_THEMES.find(t => t.value === activeTheme.value) ?? SHIKI_THEMES[0],
+)
 const isDark = computed(() => themeInfo.value.dark)
 
 const codeBg = ref('')
@@ -35,7 +42,7 @@ async function render() {
   html.value = highlight(h, props.code || '', lang, activeTheme.value, hlLines.value)
 
   const match = html.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
-  codeBg.value = match ? match[1] : (isDark.value ? '#1e1e1e' : '#ffffff')
+  codeBg.value = match ? match[1] : isDark.value ? '#1e1e1e' : '#ffffff'
 
   ready.value = true
 }
@@ -47,11 +54,30 @@ const langBadge = computed(() => {
   if (props.filename) {
     const ext = props.filename.split('.').pop()?.toUpperCase() || ''
     const map: Record<string, string> = {
-      TS: 'TS', JS: 'JS', VUE: 'VUE', PY: 'PY', SH: 'SH', BASH: 'SH',
-      YAML: 'YML', YML: 'YML', JSON: 'JSON', CSS: 'CSS', HTML: 'HTML',
-      RS: 'RS', GO: 'GO', JAVA: 'JAVA', CPP: 'CPP', SQL: 'SQL',
-      TOML: 'TOML', INI: 'INI', MD: 'MD', KT: 'KT', SWIFT: 'SWIFT',
-      PHP: 'PHP', RB: 'RB', GQL: 'GQL',
+      TS: 'TS',
+      JS: 'JS',
+      VUE: 'VUE',
+      PY: 'PY',
+      SH: 'SH',
+      BASH: 'SH',
+      YAML: 'YML',
+      YML: 'YML',
+      JSON: 'JSON',
+      CSS: 'CSS',
+      HTML: 'HTML',
+      RS: 'RS',
+      GO: 'GO',
+      JAVA: 'JAVA',
+      CPP: 'CPP',
+      SQL: 'SQL',
+      TOML: 'TOML',
+      INI: 'INI',
+      MD: 'MD',
+      KT: 'KT',
+      SWIFT: 'SWIFT',
+      PHP: 'PHP',
+      RB: 'RB',
+      GQL: 'GQL',
     }
     return map[ext] || (props.language || '').slice(0, 6).toUpperCase()
   }
@@ -62,15 +88,18 @@ const copied = ref(false)
 async function copyCode() {
   await navigator.clipboard.writeText(props.code || '')
   copied.value = true
-  setTimeout(() => { copied.value = false }, 2000)
+  setTimeout(() => {
+    copied.value = false
+  }, 2000)
 }
 
 const showLineNumbers = computed(() => props.lineNumbers !== false)
-const showCopyButton  = computed(() => props.copyButton  !== false)
+const showCopyButton = computed(() => props.copyButton !== false)
 </script>
 
 <template>
-  <div class="rounded-xl overflow-hidden not-prose shiki-block"
+  <div
+    class="rounded-xl overflow-hidden not-prose shiki-block"
     :style="{ border: isDark ? '1px solid #374151' : '1px solid #e5e7eb' }"
   >
     <!-- ── Header bar ─────────────────────────────────────────────────────── -->
@@ -86,18 +115,23 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
         <span
           class="text-sm shrink-0 select-none"
           :style="{ color: isDark ? '#6b7280' : '#9ca3af' }"
-        >•</span>
+          >•</span
+        >
         <span
           class="text-xs font-mono min-w-0 wrap-anywhere"
           :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
-        >{{ filename || language || 'code' }}</span>
+          >{{ filename || language || 'code' }}</span
+        >
         <span
           v-if="langBadge"
           class="text-[11px] font-bold tracking-wide px-1.5 py-0.5 rounded shrink-0"
-          :style="isDark
-            ? { backgroundColor: '#374151', color: '#e5e7eb' }
-            : { backgroundColor: '#e5e7eb', color: '#4b5563' }"
-        >{{ langBadge }}</span>
+          :style="
+            isDark
+              ? { backgroundColor: '#374151', color: '#e5e7eb' }
+              : { backgroundColor: '#e5e7eb', color: '#4b5563' }
+          "
+          >{{ langBadge }}</span
+        >
       </div>
 
       <!-- Right: copy button only (theme selector is builder-only) -->
@@ -109,7 +143,11 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
           :aria-label="copied ? 'Code copied' : `Copy ${filename || 'code'}`"
           @click="copyCode"
         >
-          <AppIcon :icon="copied ? 'check' : 'content_copy'" class="text-[14px]" aria-hidden="true" />
+          <AppIcon
+            :icon="copied ? 'check' : 'content_copy'"
+            class="text-[14px]"
+            aria-hidden="true"
+          />
           <span aria-hidden="true">{{ copied ? 'Copied!' : 'Copy' }}</span>
         </button>
         <span class="sr-only" role="status">{{ copied ? 'Code copied' : '' }}</span>
@@ -128,9 +166,12 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
     >
       <!-- Loading skeleton -->
       <div v-if="!ready" class="px-4 py-3 space-y-1.5">
-        <div v-for="i in 5" :key="i" class="h-3 rounded animate-pulse"
+        <div
+          v-for="i in 5"
+          :key="i"
+          class="h-3 rounded animate-pulse"
           :class="isDark ? 'bg-gray-700' : 'bg-gray-200'"
-          :style="`width: ${60 + (i * 13) % 35}%`"
+          :style="`width: ${60 + ((i * 13) % 35)}%`"
         />
       </div>
 
@@ -172,7 +213,7 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
 
 /* ── Line highlight ──────────────────────────────────────────────────────────── */
 .shiki-output .line[data-highlighted] {
-  background-color: rgba(255, 255, 100, 0.10);
+  background-color: rgba(255, 255, 100, 0.1);
   border-left: 3px solid #f0d060;
   padding-left: calc(1rem - 3px);
 }
@@ -205,14 +246,14 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
   color: #4a5568;
   user-select: none;
   pointer-events: none;
-  border-right: 1px solid rgba(255,255,255,0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
 }
 
-.shiki-block:not([style*="#1e1e1e"]) .show-line-numbers .shiki-output .line::before {
+.shiki-block:not([style*='#1e1e1e']) .show-line-numbers .shiki-output .line::before {
   color: #9ca3af;
-  border-right-color: rgba(0,0,0,0.08);
+  border-right-color: rgba(0, 0, 0, 0.08);
 }
 
 /* ── Scrollbar — track matches code background ───────────────────────────────── */
@@ -230,22 +271,47 @@ const showCopyButton  = computed(() => props.copyButton  !== false)
   background: rgba(128, 128, 128, 0.55);
 }
 .shiki-wrapper {
-  scrollbar-color: rgba(128,128,128,0.35) var(--code-bg, #1e1e1e);
+  scrollbar-color: rgba(128, 128, 128, 0.35) var(--code-bg, #1e1e1e);
   scrollbar-width: thin;
 }
 
 /* ── Copy button ─────────────────────────────────────────────────────────────── */
 /* At least 24x24 to tap (WCAG 2.5.8); colours pass 4.5:1 on both code backgrounds. */
-.copy-btn { min-height: 28px; min-width: 44px; padding: 4px 8px; margin-right: -8px; border-radius: 6px; justify-content: center; }
-.copy-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-.copy-btn--dark  { color: #d1d5db; }
-.copy-btn--dark:hover  { color: #f9fafb; }
-.copy-btn--light { color: #4b5563; }
-.copy-btn--light:hover { color: #111827; }
+.copy-btn {
+  min-height: 28px;
+  min-width: 44px;
+  padding: 4px 8px;
+  margin-right: -8px;
+  border-radius: 6px;
+  justify-content: center;
+}
+.copy-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 1px;
+}
+.copy-btn--dark {
+  color: #d1d5db;
+}
+.copy-btn--dark:hover {
+  color: #f9fafb;
+}
+.copy-btn--light {
+  color: #4b5563;
+}
+.copy-btn--light:hover {
+  color: #111827;
+}
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
-.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
+.animate-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
 </style>

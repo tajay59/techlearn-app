@@ -8,34 +8,39 @@ import { useAuthStore } from '@/stores/auth'
 import SecondStepForm from '@/components/account/SecondStepForm.vue'
 import type { SecondStep } from '@/types/secondFactor'
 
-const route  = useRoute()
+const route = useRoute()
 const router = useRouter()
-const auth   = useAuthStore()
+const auth = useAuthStore()
 
-const token     = typeof route.query.token === 'string' ? route.query.token : ''
-const checking  = ref(true)
-const invalid   = ref('')
-const email     = ref('')
-const role      = ref('')
-const fullName  = ref('')
-const password  = ref('')
+const token = typeof route.query.token === 'string' ? route.query.token : ''
+const checking = ref(true)
+const invalid = ref('')
+const email = ref('')
+const role = ref('')
+const fullName = ref('')
+const password = ref('')
 const confirmPw = ref('')
-const saving    = ref(false)
-const error     = ref('')
-const secondStep = ref<SecondStep | null>(null)   // admins and editors set up an app first
-const ended     = ref('')
+const saving = ref(false)
+const error = ref('')
+const secondStep = ref<SecondStep | null>(null) // admins and editors set up an app first
+const ended = ref('')
 
-const INVALID_LINK = 'This invitation link is invalid or has expired. Ask an administrator to send a new one.'
+const INVALID_LINK =
+  'This invitation link is invalid or has expired. Ask an administrator to send a new one.'
 
 const passwordProblem = computed(() => {
   if (!password.value) return ''
   if (password.value.length < 8) return 'Use at least 8 characters.'
   if (new TextEncoder().encode(password.value).length > 72) return 'Use at most 72 bytes.'
-  if (confirmPw.value && confirmPw.value !== password.value) return 'The passwords don\'t match.'
+  if (confirmPw.value && confirmPw.value !== password.value) return "The passwords don't match."
   return ''
 })
-const canSubmit = computed(() =>
-  !saving.value && password.value.length >= 8 && password.value === confirmPw.value && !passwordProblem.value,
+const canSubmit = computed(
+  () =>
+    !saving.value &&
+    password.value.length >= 8 &&
+    password.value === confirmPw.value &&
+    !passwordProblem.value,
 )
 
 onMounted(async () => {
@@ -46,8 +51,8 @@ onMounted(async () => {
   }
   try {
     const res = await axios.post('/api/v1/auth/invite/check', { token })
-    email.value    = res.data.email
-    role.value     = res.data.role
+    email.value = res.data.email
+    role.value = res.data.role
     fullName.value = res.data.full_name ?? ''
   } catch (err: any) {
     invalid.value = err?.response?.data?.detail ?? INVALID_LINK
@@ -57,7 +62,9 @@ onMounted(async () => {
 })
 
 async function enter() {
-  await router.replace(role.value === 'student' || role.value === 'viewer' ? '/learn' : '/dashboard')
+  await router.replace(
+    role.value === 'student' || role.value === 'viewer' ? '/learn' : '/dashboard',
+  )
 }
 
 /** The invitation is used by now, so the way on is the sign-in page. */
@@ -71,7 +78,11 @@ async function submit() {
   saving.value = true
   error.value = ''
   try {
-    secondStep.value = await auth.acceptInvite(token, password.value, fullName.value.trim() || undefined)
+    secondStep.value = await auth.acceptInvite(
+      token,
+      password.value,
+      fullName.value.trim() || undefined,
+    )
     if (!secondStep.value) await enter()
   } catch (err: any) {
     const detail = err?.response?.data?.detail
@@ -91,16 +102,24 @@ async function submit() {
 
       <template v-else-if="ended">
         <p class="text-sm text-gray-700 mt-4" role="status">{{ ended }}</p>
-        <RouterLink to="/login" class="inline-block mt-6 text-sm font-medium text-blue-700 hover:underline">
+        <RouterLink
+          to="/login"
+          class="inline-block mt-6 text-sm font-medium text-blue-700 hover:underline"
+        >
           Go to sign-in
         </RouterLink>
       </template>
 
-      <p v-else-if="checking" class="text-sm text-gray-500" role="status">Checking your invitation…</p>
+      <p v-else-if="checking" class="text-sm text-gray-500" role="status">
+        Checking your invitation…
+      </p>
 
       <template v-else-if="invalid">
         <p class="text-sm text-red-600 mt-4" role="alert">{{ invalid }}</p>
-        <RouterLink to="/login" class="inline-block mt-6 text-sm font-medium text-blue-600 hover:underline">
+        <RouterLink
+          to="/login"
+          class="inline-block mt-6 text-sm font-medium text-blue-600 hover:underline"
+        >
           Go to sign-in
         </RouterLink>
       </template>
@@ -119,7 +138,7 @@ async function submit() {
             autocomplete="name"
             maxlength="120"
             class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
+          />
         </label>
 
         <label class="block">
@@ -131,7 +150,7 @@ async function submit() {
             required
             minlength="8"
             class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
+          />
         </label>
 
         <label class="block">
@@ -142,7 +161,7 @@ async function submit() {
             autocomplete="new-password"
             required
             class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
+          />
         </label>
 
         <p v-if="passwordProblem" class="text-xs text-red-600">{{ passwordProblem }}</p>

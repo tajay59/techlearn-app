@@ -7,7 +7,9 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -35,13 +37,19 @@ function removeOption(i: number) {
 
 function moveUp(i: number) {
   if (i === 0) return
-  ;[localOptions.value[i - 1], localOptions.value[i]] = [localOptions.value[i], localOptions.value[i - 1]]
+  ;[localOptions.value[i - 1], localOptions.value[i]] = [
+    localOptions.value[i],
+    localOptions.value[i - 1],
+  ]
   pushOptions()
 }
 
 function moveDown(i: number) {
   if (i >= localOptions.value.length - 1) return
-  ;[localOptions.value[i], localOptions.value[i + 1]] = [localOptions.value[i + 1], localOptions.value[i]]
+  ;[localOptions.value[i], localOptions.value[i + 1]] = [
+    localOptions.value[i + 1],
+    localOptions.value[i],
+  ]
   pushOptions()
 }
 
@@ -53,7 +61,6 @@ function updateOption(i: number, text: string) {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -61,19 +68,16 @@ function updateOption(i: number, text: string) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1]">
-
           <!-- Poll settings -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Poll</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Question</div>
                   <VTextarea
@@ -103,7 +107,8 @@ function updateOption(i: number, text: string) {
                       hide-details
                       color="primary"
                       @update:model-value="v => update('show_results_after', v)"
-                     inset/>
+                      inset
+                    />
                   </div>
 
                   <div class="flex items-center justify-between py-1">
@@ -114,10 +119,10 @@ function updateOption(i: number, text: string) {
                       hide-details
                       color="primary"
                       @update:model-value="v => update('multiple', v)"
-                     inset/>
+                      inset
+                    />
                   </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -126,22 +131,22 @@ function updateOption(i: number, text: string) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
               Options
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{ localOptions.length }}</span>
+              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+                localOptions.length
+              }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-2 pb-2">
-
                 <!-- Empty state -->
-                <p v-if="localOptions.length === 0" class="text-xs text-gray-400 italic text-center py-3">
+                <p
+                  v-if="localOptions.length === 0"
+                  class="text-xs text-gray-400 italic text-center py-3"
+                >
                   No options yet — add one below.
                 </p>
 
                 <!-- Option rows -->
-                <div
-                  v-for="(opt, i) in localOptions"
-                  :key="i"
-                  class="flex items-center gap-1.5"
-                >
+                <div v-for="(opt, i) in localOptions" :key="i" class="flex items-center gap-1.5">
                   <VTextField
                     :model-value="opt"
                     density="compact"
@@ -190,13 +195,13 @@ function updateOption(i: number, text: string) {
                     class="px-3 py-1 rounded-lg bg-blue-500 text-white text-xs font-medium hover:bg-blue-600 transition-colors shrink-0 disabled:opacity-40"
                     :disabled="!newOption.trim()"
                     @click="addOption"
-                  >Add</button>
+                  >
+                    Add
+                  </button>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -206,7 +211,6 @@ function updateOption(i: number, text: string) {
       <VTabsWindowItem value="container">
         <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

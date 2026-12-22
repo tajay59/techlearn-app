@@ -29,7 +29,10 @@ async function load() {
   failed.value = false
   try {
     const slug = seriesSlug(route.params.slug)
-    if (!slug) { notFound.value = true; return }
+    if (!slug) {
+      notFound.value = true
+      return
+    }
     const res = await api.get<PublicSeries>(`/series/by-slug/${slug}`)
     series.value = res.data
     setPageMeta(`${res.data.title} · techlearn`, res.data.summary || undefined)
@@ -51,17 +54,38 @@ onMounted(load)
   <div v-else class="min-h-screen bg-b-surface font-sans text-b-ink">
     <SiteNav />
 
-    <div v-if="loading" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-12" aria-busy="true" aria-label="Loading the series">
+    <div
+      v-if="loading"
+      class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-12"
+      aria-busy="true"
+      aria-label="Loading the series"
+    >
       <div class="h-9 w-3/4 max-w-[560px] rounded bg-b-surface2 animate-pulse mb-4" />
       <div class="h-4 w-full max-w-[640px] rounded bg-b-surface2 animate-pulse mb-2" />
       <div class="h-4 w-2/3 max-w-[420px] rounded bg-b-surface2 animate-pulse mb-10" />
-      <div v-for="n in 4" :key="n" class="h-14 max-w-[860px] rounded-brand bg-b-surface2 animate-pulse mb-2" />
+      <div
+        v-for="n in 4"
+        :key="n"
+        class="h-14 max-w-[860px] rounded-brand bg-b-surface2 animate-pulse mb-2"
+      />
     </div>
 
-    <section v-else-if="failed" role="alert" class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-16">
-      <h1 class="display text-[28px] font-semibold text-b-ink mb-2">The series couldn’t be loaded</h1>
+    <section
+      v-else-if="failed"
+      role="alert"
+      class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-16"
+    >
+      <h1 class="display text-[28px] font-semibold text-b-ink mb-2">
+        The series couldn’t be loaded
+      </h1>
       <p class="text-[14px] text-b-muted mb-5">Check your connection and try again.</p>
-      <button type="button" class="px-[18px] h-10 rounded-brand border border-b-border bg-b-card text-[13.5px] font-semibold text-b-ink hover:bg-b-surface" @click="load">Try again</button>
+      <button
+        type="button"
+        class="px-[18px] h-10 rounded-brand border border-b-border bg-b-card text-[13.5px] font-semibold text-b-ink hover:bg-b-surface"
+        @click="load"
+      >
+        Try again
+      </button>
     </section>
 
     <SeriesView v-else-if="series" :series="series" :done="done" />
@@ -71,7 +95,21 @@ onMounted(load)
 </template>
 
 <style scoped>
-@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
-.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .animate-pulse { animation: none; } }
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.animate-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}
 </style>

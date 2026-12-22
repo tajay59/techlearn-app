@@ -18,7 +18,7 @@ const p = props.block.props as Record<string, any>
 const questions: Question[] = p.questions ?? []
 const passScore: number = p.pass_score ?? 70
 
-const selected = ref<Record<number, number>>({})   // qIndex → optionIndex
+const selected = ref<Record<number, number>>({}) // qIndex → optionIndex
 const submitted = ref(false)
 const score = ref(0)
 
@@ -43,12 +43,14 @@ function submit() {
   submitted.value = true
 
   // Persist to API
-  api.post(`/progress/${props.tutorialId}/quiz`, {
-    quiz_block_id: props.block.id,
-    score: correct,
-    max_score: questions.length,
-    passed: score.value >= passScore,
-  }).catch(() => {})
+  api
+    .post(`/progress/${props.tutorialId}/quiz`, {
+      quiz_block_id: props.block.id,
+      score: correct,
+      max_score: questions.length,
+      passed: score.value >= passScore,
+    })
+    .catch(() => {})
 }
 
 function retry() {
@@ -63,10 +65,15 @@ const passed = computed(() => score.value >= passScore)
 <template>
   <div class="rounded-2xl border border-gray-200 overflow-hidden">
     <!-- Header -->
-    <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2" style="background: var(--surface)">
+    <div
+      class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"
+      style="background: var(--surface)"
+    >
       <AppIcon icon="quiz" class="text-[20px] text-gray-500" />
       <span class="font-semibold text-gray-900 text-sm">Quiz</span>
-      <span class="ml-auto text-xs text-gray-400">{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span>
+      <span class="ml-auto text-xs text-gray-400"
+        >{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span
+      >
     </div>
 
     <!-- No questions -->
@@ -86,8 +93,12 @@ const passed = computed(() => score.value >= passScore)
             :class="[
               selected[qi] === oi && !submitted ? 'border-blue-400 bg-blue-50 text-blue-900' : '',
               submitted && opt.correct ? 'border-green-400 bg-green-50 text-green-900' : '',
-              submitted && selected[qi] === oi && !opt.correct ? 'border-red-300 bg-red-50 text-red-800' : '',
-              !submitted && selected[qi] !== oi ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700' : '',
+              submitted && selected[qi] === oi && !opt.correct
+                ? 'border-red-300 bg-red-50 text-red-800'
+                : '',
+              !submitted && selected[qi] !== oi
+                ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700'
+                : '',
             ]"
             :disabled="submitted"
             @click="choose(qi, oi)"
@@ -95,8 +106,11 @@ const passed = computed(() => score.value >= passScore)
             <span class="flex items-center gap-2">
               <span
                 class="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center text-[10px]"
-                :class="selected[qi] === oi ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300'"
-              >{{ selected[qi] === oi ? '✓' : '' }}</span>
+                :class="
+                  selected[qi] === oi ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300'
+                "
+                >{{ selected[qi] === oi ? '✓' : '' }}</span
+              >
               {{ opt.text }}
             </span>
           </button>
@@ -117,7 +131,9 @@ const passed = computed(() => score.value >= passScore)
         v-if="p.retry !== false"
         class="text-xs text-gray-500 hover:text-gray-800 underline transition-colors"
         @click="retry"
-      >Try again</button>
+      >
+        Try again
+      </button>
     </div>
 
     <!-- Submit / login gate -->
@@ -126,15 +142,21 @@ const passed = computed(() => score.value >= passScore)
         v-if="auth.isAuthenticated"
         :disabled="!allAnswered"
         class="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
-        :class="allAnswered
-          ? 'bg-gray-900 text-white hover:bg-gray-700'
-          : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
+        :class="
+          allAnswered
+            ? 'bg-gray-900 text-white hover:bg-gray-700'
+            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+        "
         @click="submit"
-      >Submit answers</button>
+      >
+        Submit answers
+      </button>
       <button
         v-else
         class="w-full py-2.5 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
-        @click="router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })"
+        @click="
+          router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
+        "
       >
         <AppIcon icon="login" class="text-[16px]" />
         Log in to participate

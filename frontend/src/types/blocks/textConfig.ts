@@ -17,25 +17,36 @@ export interface BlockBreakpoints {
 
 // ── Literal type aliases ──────────────────────────────────────────────────────
 
-export type SemanticTag      = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span'
-export type TextTransform    = 'none' | 'uppercase' | 'lowercase' | 'capitalize'
-export type TextAlignment    = 'left' | 'center' | 'right' | 'justify'
-export type FontStyle        = 'normal' | 'italic' | 'oblique'
-export type Position         = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky'
-export type Overflow         = 'visible' | 'hidden' | 'scroll' | 'auto'
-export type BlendMode        =
-  | 'normal' | 'multiply' | 'screen' | 'overlay'
-  | 'darken'  | 'lighten'  | 'color-dodge' | 'color-burn'
-  | 'hard-light' | 'soft-light' | 'difference' | 'exclusion'
-  | 'hue' | 'saturation' | 'color' | 'luminosity'
+export type SemanticTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span'
+export type TextTransform = 'none' | 'uppercase' | 'lowercase' | 'capitalize'
+export type TextAlignment = 'left' | 'center' | 'right' | 'justify'
+export type FontStyle = 'normal' | 'italic' | 'oblique'
+export type Position = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky'
+export type Overflow = 'visible' | 'hidden' | 'scroll' | 'auto'
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity'
 
 export type EntranceAnimationType = 'none' | 'fade' | 'slide' | 'zoom' | 'blur' | 'rotate'
-export type AnimationDirection    = 'up' | 'down' | 'left' | 'right'
-export type AnimationTrigger      = 'onLoad' | 'onScroll'
-export type AnimationEasing       =
-  | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out'
-  | 'linear' | 'spring' | 'bounce'
-export type HoverAnimationType    = 'none' | 'lift' | 'glow' | 'scale' | 'underline'
+export type AnimationDirection = 'up' | 'down' | 'left' | 'right'
+export type AnimationTrigger = 'onLoad' | 'onScroll'
+export type AnimationEasing =
+  'ease' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'linear' | 'spring' | 'bounce'
+export type HoverAnimationType = 'none' | 'lift' | 'glow' | 'scale' | 'underline'
 
 // ── Compound value types ──────────────────────────────────────────────────────
 
@@ -175,12 +186,12 @@ export interface AccessibilityConfig {
  * All sections are optional so partial configs are valid at every stage.
  */
 export interface TextComponentConfig {
-  content?:       TextContentConfig
-  typography?:    TypographyConfig
-  layout?:        LayoutConfig
-  appearance?:    AppearanceConfig
-  interaction?:   AnimationConfig
-  responsive?:    VisibilityConfig
+  content?: TextContentConfig
+  typography?: TypographyConfig
+  layout?: LayoutConfig
+  appearance?: AppearanceConfig
+  interaction?: AnimationConfig
+  responsive?: VisibilityConfig
   accessibility?: AccessibilityConfig
 }
 
@@ -191,15 +202,17 @@ export interface TextComponentConfig {
  * Axis values are [min, max, default] tuples.
  */
 export const VARIABLE_FONT_AXES: Record<string, Record<string, [number, number, number]>> = {
-  'Inter':           { wght: [100, 900, 400] },
-  'Inter Tight':     { wght: [100, 900, 400] },
-  'Geist':           { wght: [100, 900, 400] },
-  'Caveat':          { wght: [400, 700, 400] },
-  'JetBrains Mono':  { wght: [100, 800, 400] },
+  Inter: { wght: [100, 900, 400] },
+  'Inter Tight': { wght: [100, 900, 400] },
+  Geist: { wght: [100, 900, 400] },
+  Caveat: { wght: [400, 700, 400] },
+  'JetBrains Mono': { wght: [100, 800, 400] },
 }
 
 /** Returns the variable axes for a given font, or null if it is not variable. */
-export function getVariableAxes(fontFamily: string): Record<string, [number, number, number]> | null {
+export function getVariableAxes(
+  fontFamily: string,
+): Record<string, [number, number, number]> | null {
   return VARIABLE_FONT_AXES[fontFamily] ?? null
 }
 
@@ -222,7 +235,7 @@ export function resolveResponsive<T>(
   breakpoint: Breakpoint,
 ): T | undefined {
   if (!value) return undefined
-  if (breakpoint === 'mobile')  return value.mobile  ?? value.tablet  ?? value.desktop
-  if (breakpoint === 'tablet')  return value.tablet  ?? value.desktop
+  if (breakpoint === 'mobile') return value.mobile ?? value.tablet ?? value.desktop
+  if (breakpoint === 'tablet') return value.tablet ?? value.desktop
   return value.desktop
 }

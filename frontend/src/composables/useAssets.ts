@@ -49,15 +49,15 @@ export function fmtSize(bytes: number | null | undefined): string {
 export function fmtAge(iso: string): string {
   // Backend stores naive UTC datetimes (no Z/offset). Appending Z forces
   // the browser to parse as UTC rather than local time.
-  const utc  = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z'
+  const utc = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z'
   const diff = Date.now() - new Date(utc).getTime()
   const m = Math.floor(diff / 60_000)
-  if (m < 1)   return 'just now'
-  if (m < 60)  return `${m}m ago`
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
   const h = Math.floor(m / 60)
-  if (h < 24)  return `${h}h ago`
+  if (h < 24) return `${h}h ago`
   const d = Math.floor(h / 24)
-  if (d < 7)   return `${d}d ago`
+  if (d < 7) return `${d}d ago`
   return new Date(utc).toLocaleDateString()
 }
 
@@ -70,21 +70,21 @@ export function mediaUrl(assetId: string, variant = 'optimized'): string {
 }
 
 export function useAssets() {
-  const assets         = ref<Asset[]>([])
-  const loading        = ref(false)
-  const uploading      = ref(false)
+  const assets = ref<Asset[]>([])
+  const loading = ref(false)
+  const uploading = ref(false)
   const uploadProgress = ref(0)
   const uploadFileName = ref('')
-  const nextCursor     = ref<string | null>(null)
-  const hasMore        = ref(false)
-  const total          = ref(0)
+  const nextCursor = ref<string | null>(null)
+  const hasMore = ref(false)
+  const total = ref(0)
 
   let _currentXhr: XMLHttpRequest | null = null
 
   function cancelUpload() {
     _currentXhr?.abort()
     _currentXhr = null
-    uploading.value      = false
+    uploading.value = false
     uploadProgress.value = 0
     uploadFileName.value = ''
   }
@@ -100,20 +100,20 @@ export function useAssets() {
 
   async function fetchPage(opts: FetchOpts & { reset?: boolean } = {}) {
     if (!opts.cursor) {
-      assets.value   = []
+      assets.value = []
       nextCursor.value = null
     }
     loading.value = true
     try {
       const params: Record<string, string | number> = { limit: 50 }
-      if (opts.cursor)                         params.cursor = opts.cursor
-      if (opts.type && opts.type !== 'all')    params.type   = opts.type
-      if (opts.q?.trim())                      params.q      = opts.q.trim()
-      if (opts.sort && opts.sort !== 'newest') params.sort   = opts.sort
-      if (opts.tag?.trim())                    params.tag     = opts.tag.trim()
-      if (opts.purpose?.trim())                params.purpose = opts.purpose.trim()
+      if (opts.cursor) params.cursor = opts.cursor
+      if (opts.type && opts.type !== 'all') params.type = opts.type
+      if (opts.q?.trim()) params.q = opts.q.trim()
+      if (opts.sort && opts.sort !== 'newest') params.sort = opts.sort
+      if (opts.tag?.trim()) params.tag = opts.tag.trim()
+      if (opts.purpose?.trim()) params.purpose = opts.purpose.trim()
 
-      const res  = await api.get('/assets', { params })
+      const res = await api.get('/assets', { params })
       const data = res.data
 
       const items: Asset[] = data.items ?? (Array.isArray(data) ? data : [])
@@ -123,8 +123,8 @@ export function useAssets() {
         assets.value = items
       }
       nextCursor.value = data.next_cursor ?? null
-      hasMore.value    = !!data.next_cursor
-      total.value      = data.total ?? assets.value.length
+      hasMore.value = !!data.next_cursor
+      total.value = data.total ?? assets.value.length
     } finally {
       loading.value = false
     }
@@ -140,13 +140,13 @@ export function useAssets() {
   }
 
   async function uploadAsset(file: File): Promise<Asset> {
-    uploading.value     = true
+    uploading.value = true
     uploadProgress.value = 0
     uploadFileName.value = file.name
     const token = await useAuthStore().freshToken()
 
     return new Promise((resolve, reject) => {
-      const form  = new FormData()
+      const form = new FormData()
       form.append('file', file)
 
       const xhr = new XMLHttpRequest()
@@ -156,7 +156,7 @@ export function useAssets() {
         xhr.setRequestHeader('Authorization', `Bearer ${token}`)
       }
 
-      xhr.upload.onprogress = (e) => {
+      xhr.upload.onprogress = e => {
         if (e.lengthComputable) {
           uploadProgress.value = Math.round((e.loaded / e.total) * 100)
         }
@@ -207,10 +207,15 @@ export function useAssets() {
   async function deleteAsset(id: string, force = false): Promise<void> {
     await api.delete(`/assets/${id}${force ? '?force=true' : ''}`)
     assets.value = assets.value.filter(a => a.id !== id)
-    total.value  = Math.max(0, total.value - 1)
+    total.value = Math.max(0, total.value - 1)
   }
 
-  async function registerRef(assetId: string, tutorialId: string, blockId: string, field = ''): Promise<void> {
+  async function registerRef(
+    assetId: string,
+    tutorialId: string,
+    blockId: string,
+    field = '',
+  ): Promise<void> {
     await api.post(`/assets/${assetId}/ref`, { tutorial_id: tutorialId, block_id: blockId, field })
   }
 
@@ -252,7 +257,16 @@ export function useAssets() {
     }
   }
 
-  async function patchAsset(id: string, data: { alt_text?: string; original_name?: string; focal_x?: number; focal_y?: number; purpose?: string }): Promise<void> {
+  async function patchAsset(
+    id: string,
+    data: {
+      alt_text?: string
+      original_name?: string
+      focal_x?: number
+      focal_y?: number
+      purpose?: string
+    },
+  ): Promise<void> {
     await api.patch(`/assets/${id}`, data)
     const idx = assets.value.findIndex(a => a.id === id)
     if (idx >= 0) assets.value[idx] = { ...assets.value[idx], ...data }
@@ -272,13 +286,29 @@ export function useAssets() {
   }
 
   return {
-    assets, loading, uploading, uploadProgress, uploadFileName,
-    nextCursor, hasMore, total,
+    assets,
+    loading,
+    uploading,
+    uploadProgress,
+    uploadFileName,
+    nextCursor,
+    hasMore,
+    total,
     trashAssets,
-    fetchAssets, fetchPage, fetchMore, fetchTrash,
-    uploadAsset, deleteAsset, cancelUpload,
-    patchAsset, retryTranscode, registerRef, restoreAsset,
-    addTag, removeTag, fetchAllTags,
+    fetchAssets,
+    fetchPage,
+    fetchMore,
+    fetchTrash,
+    uploadAsset,
+    deleteAsset,
+    cancelUpload,
+    patchAsset,
+    retryTranscode,
+    registerRef,
+    restoreAsset,
+    addTag,
+    removeTag,
+    fetchAllTags,
   }
 }
 
@@ -305,7 +335,9 @@ async function pollUntilReady(assetId: string): Promise<Asset> {
         const full = await api.get(`/assets/${assetId}`)
         return full.data
       }
-    } catch { /* retry */ }
+    } catch {
+      /* retry */
+    }
   }
   throw new TranscodeTimeoutError(assetId)
 }

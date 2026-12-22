@@ -5,17 +5,17 @@ import type { ThemeConfig } from '@/types/theme'
 import { tokenChanges } from '@/utils/cssColour'
 
 const CSS_VAR_MAP: Partial<Record<keyof ThemeConfig, string>> = {
-  brand_primary:   '--brand-primary',
+  brand_primary: '--brand-primary',
   brand_secondary: '--brand-secondary',
-  brand_accent:    '--brand-accent',
-  background:      '--background',
-  surface:         '--surface',
-  text_primary:    '--text-primary',
-  text_secondary:  '--text-secondary',
-  font_family:     '--font-family',
-  border_radius:   '--border-radius',
-  hero_bg:         '--hero-bg',
-  code_theme:      '--code-theme',
+  brand_accent: '--brand-accent',
+  background: '--background',
+  surface: '--surface',
+  text_primary: '--text-primary',
+  text_secondary: '--text-secondary',
+  font_family: '--font-family',
+  border_radius: '--border-radius',
+  hero_bg: '--hero-bg',
+  code_theme: '--code-theme',
   // border_radius_px and font_key are not CSS vars — handled separately
 }
 

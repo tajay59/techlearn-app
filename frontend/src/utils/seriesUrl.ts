@@ -22,8 +22,16 @@ export function seriesSlug(value: unknown): string | undefined {
 }
 
 export type SeriesAction =
-  | 'content' | 'versions' | 'preview'
-  | 'submit' | 'request-changes' | 'approve' | 'publish' | 'unpublish' | 'archive' | 'push-live'
+  | 'content'
+  | 'versions'
+  | 'preview'
+  | 'submit'
+  | 'request-changes'
+  | 'approve'
+  | 'publish'
+  | 'unpublish'
+  | 'archive'
+  | 'push-live'
 
 /**
  * `/series/<id>` or `/series/<id>/<action>`; undefined if the ID could change

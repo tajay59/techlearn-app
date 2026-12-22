@@ -17,7 +17,7 @@ interface Question {
 
 const p = props.block.props as Record<string, any>
 const questions: Question[] = p.questions ?? []
-const passScore: number  = p.pass_score ?? 70
+const passScore: number = p.pass_score ?? 70
 const showAnswers: boolean = p.show_answers !== false
 
 const selected = ref<Record<number, number>>({})
@@ -43,12 +43,14 @@ function submit() {
   submitted.value = true
 
   if (!auth.isAuthenticated) return
-  api.post(`/progress/${props.tutorialId}/quiz`, {
-    quiz_block_id: props.block.id,
-    score: correct,
-    max_score: questions.length,
-    passed: score.value >= passScore,
-  }).catch(() => {})
+  api
+    .post(`/progress/${props.tutorialId}/quiz`, {
+      quiz_block_id: props.block.id,
+      score: correct,
+      max_score: questions.length,
+      passed: score.value >= passScore,
+    })
+    .catch(() => {})
 }
 
 function retry() {
@@ -63,10 +65,15 @@ const passed = computed(() => score.value >= passScore)
 <template>
   <div class="rounded-2xl border border-gray-200 overflow-hidden">
     <!-- Header -->
-    <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2" style="background: var(--surface)">
+    <div
+      class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"
+      style="background: var(--surface)"
+    >
       <AppIcon icon="quiz" class="text-[20px] text-gray-500" />
       <span class="font-semibold text-gray-900 text-sm">{{ p.title || 'Quiz' }}</span>
-      <span class="ml-auto text-xs text-gray-600">{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span>
+      <span class="ml-auto text-xs text-gray-600"
+        >{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span
+      >
     </div>
 
     <!-- No questions -->
@@ -76,8 +83,15 @@ const passed = computed(() => score.value >= passScore)
 
     <!-- Questions -->
     <div v-else class="px-6 py-5 space-y-6">
-      <div v-for="(q, qi) in questions" :key="qi" role="group" :aria-labelledby="`${block.id}-q${qi}`">
-        <p :id="`${block.id}-q${qi}`" class="font-medium text-gray-900 text-sm mb-3">{{ qi + 1 }}. {{ q.question_text }}</p>
+      <div
+        v-for="(q, qi) in questions"
+        :key="qi"
+        role="group"
+        :aria-labelledby="`${block.id}-q${qi}`"
+      >
+        <p :id="`${block.id}-q${qi}`" class="font-medium text-gray-900 text-sm mb-3">
+          {{ qi + 1 }}. {{ q.question_text }}
+        </p>
         <div class="space-y-2">
           <button
             v-for="(opt, oi) in q.options"
@@ -85,10 +99,18 @@ const passed = computed(() => score.value >= passScore)
             class="w-full text-left px-4 py-2.5 rounded-xl border text-sm transition-all"
             :class="[
               selected[qi] === oi && !submitted ? 'border-blue-400 bg-blue-50 text-blue-900' : '',
-              submitted && showAnswers && opt.correct ? 'border-green-400 bg-green-50 text-green-900' : '',
-              submitted && showAnswers && selected[qi] === oi && !opt.correct ? 'border-red-300 bg-red-50 text-red-800' : '',
-              submitted && !showAnswers && selected[qi] === oi ? 'border-gray-400 bg-gray-100 text-gray-800' : '',
-              !submitted && selected[qi] !== oi ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700' : '',
+              submitted && showAnswers && opt.correct
+                ? 'border-green-400 bg-green-50 text-green-900'
+                : '',
+              submitted && showAnswers && selected[qi] === oi && !opt.correct
+                ? 'border-red-300 bg-red-50 text-red-800'
+                : '',
+              submitted && !showAnswers && selected[qi] === oi
+                ? 'border-gray-400 bg-gray-100 text-gray-800'
+                : '',
+              !submitted && selected[qi] !== oi
+                ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700'
+                : '',
             ]"
             type="button"
             :aria-pressed="selected[qi] === oi"
@@ -98,8 +120,11 @@ const passed = computed(() => score.value >= passScore)
             <span class="flex items-center gap-2">
               <span
                 class="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center text-[10px]"
-                :class="selected[qi] === oi ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300'"
-              >{{ selected[qi] === oi ? '✓' : '' }}</span>
+                :class="
+                  selected[qi] === oi ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300'
+                "
+                >{{ selected[qi] === oi ? '✓' : '' }}</span
+              >
               {{ opt.text }}
             </span>
           </button>
@@ -107,7 +132,9 @@ const passed = computed(() => score.value >= passScore)
         <p
           v-if="submitted && showAnswers && q.explanation"
           class="mt-2 px-1 text-sm text-gray-700 leading-relaxed max-w-[75ch]"
-        >{{ q.explanation }}</p>
+        >
+          {{ q.explanation }}
+        </p>
       </div>
     </div>
 
@@ -124,7 +151,9 @@ const passed = computed(() => score.value >= passScore)
         v-if="p.retry !== false"
         class="text-xs text-gray-700 hover:text-gray-900 underline transition-colors"
         @click="retry"
-      >Try again</button>
+      >
+        Try again
+      </button>
     </div>
 
     <!-- Submit: open to everyone; signing in only saves the score -->
@@ -133,16 +162,22 @@ const passed = computed(() => score.value >= passScore)
         type="button"
         :disabled="!allAnswered"
         class="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
-        :class="allAnswered
-          ? 'bg-gray-900 text-white hover:bg-gray-700'
-          : 'bg-gray-100 text-gray-500 cursor-not-allowed'"
+        :class="
+          allAnswered
+            ? 'bg-gray-900 text-white hover:bg-gray-700'
+            : 'bg-gray-100 text-gray-500 cursor-not-allowed'
+        "
         @click="submit"
-      >Check answers</button>
+      >
+        Check answers
+      </button>
       <p v-if="!auth.isAuthenticated" class="mt-2 text-center text-xs text-gray-600">
         <RouterLink
           :to="{ path: '/login', query: { redirect: router.currentRoute.value.fullPath } }"
           class="underline underline-offset-2 hover:text-gray-900"
-        >Sign in</RouterLink> to save your score.
+          >Sign in</RouterLink
+        >
+        to save your score.
       </p>
     </div>
   </div>

@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  BLACK_TEXT, INK_TEXT, LIGHT_TEXT, contrast, isCssColour, over, parseRgba, readableOn, resolveRgba, textOn, vuetifyColour,
+  BLACK_TEXT,
+  INK_TEXT,
+  LIGHT_TEXT,
+  contrast,
+  isCssColour,
+  over,
+  parseRgba,
+  readableOn,
+  resolveRgba,
+  textOn,
+  vuetifyColour,
   type Rgba,
 } from './cssColour'
 
@@ -17,12 +27,33 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('isCssColour', () => {
   it('accepts names, transparent and colour values', () => {
-    for (const v of ['red', 'Grey', 'transparent', '#abc', '#b15a26', 'rgba(0,0,0,0.1)', 'var(--b-sky)', 'oklch(0.8 0.1 200)'])
+    for (const v of [
+      'red',
+      'Grey',
+      'transparent',
+      '#abc',
+      '#b15a26',
+      'rgba(0,0,0,0.1)',
+      'var(--b-sky)',
+      'oklch(0.8 0.1 200)',
+    ])
       expect(isCssColour(v), v).toBe(true)
   })
 
   it('refuses empty values, CSS-wide keywords, currentcolor and words that are no colour', () => {
-    for (const v of ['', '  ', null, undefined, 'inherit', 'initial', 'unset', 'currentColor', 'nonsense', 'grey-lighten-2', '#ab'])
+    for (const v of [
+      '',
+      '  ',
+      null,
+      undefined,
+      'inherit',
+      'initial',
+      'unset',
+      'currentColor',
+      'nonsense',
+      'grey-lighten-2',
+      '#ab',
+    ])
       expect(isCssColour(v), String(v)).toBe(false)
   })
 
@@ -31,7 +62,7 @@ describe('isCssColour', () => {
     vi.stubGlobal('CSS', { supports })
     expect(isCssColour('oklch(nope)')).toBe(false)
     expect(supports).toHaveBeenCalledWith('color', 'oklch(nope)')
-    expect(isCssColour('red')).toBe(true)  // names are known without asking
+    expect(isCssColour('red')).toBe(true) // names are known without asking
   })
 })
 

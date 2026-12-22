@@ -20,9 +20,9 @@ const props = defineProps<{
 
 const mqtt = useMqttStore()
 
-const gaugeEl       = ref<HTMLElement | null>(null)
-const connStatus    = computed(() => mqtt.getStatus(props.brokerId, props.topic))
-const hasData       = computed(() => mqtt.getLatest(props.brokerId, props.topic) !== undefined)
+const gaugeEl = ref<HTMLElement | null>(null)
+const connStatus = computed(() => mqtt.getStatus(props.brokerId, props.topic))
+const hasData = computed(() => mqtt.getLatest(props.brokerId, props.topic) !== undefined)
 
 const resolvedMin = computed(() => props.min ?? 0)
 const resolvedMax = computed(() => props.max ?? 100)
@@ -37,19 +37,24 @@ const zone = computed(() => {
   if (value.value === null) return null
   const n = Math.min(resolvedMax.value, Math.max(resolvedMin.value, value.value))
   const own = props.colorZones ?? []
-  const base  = resolvedMin.value
+  const base = resolvedMin.value
   const range = resolvedMax.value - base
-  const zones = own.length ? own : [
-    { from: base,               to: base + range * 0.6, color: '#1f8a5b', name: 'normal' },
-    { from: base + range * 0.6, to: base + range * 0.8, color: '#8a6d00', name: 'high' },
-    { from: base + range * 0.8, to: resolvedMax.value,  color: '#c5221f', name: 'very high' },
-  ]
+  const zones = own.length
+    ? own
+    : [
+        { from: base, to: base + range * 0.6, color: '#1f8a5b', name: 'normal' },
+        { from: base + range * 0.6, to: base + range * 0.8, color: '#8a6d00', name: 'high' },
+        { from: base + range * 0.8, to: resolvedMax.value, color: '#c5221f', name: 'very high' },
+      ]
   // The last match, so a value on a boundary is in the higher zone.
   const found = [...zones].reverse().find(z => n >= z.from && n <= z.to)
   if (!found) return null
   return {
     color: found.color,
-    name: 'name' in found ? String(found.name) : `${formatPlain(found.from)} to ${formatPlain(found.to)}`,
+    name:
+      'name' in found
+        ? String(found.name)
+        : `${formatPlain(found.from)} to ${formatPlain(found.to)}`,
   }
 })
 
@@ -59,11 +64,11 @@ const MONO = "'JetBrains Mono', ui-monospace, monospace"
 const theme = useThemeStore()
 
 const { failed } = useChart(gaugeEl, () => {
-  void theme.theme   // redraw when the site's colours arrive
+  void theme.theme // redraw when the site's colours arrive
   const track = chartColor('var(--b-border)', '#e4e7ed')
   const muted = chartColor('var(--b-muted)', '#5b6573')
-  const ink   = chartColor('var(--b-ink)', '#0e1116')
-  const fill  = chartColor(zone.value?.color ?? 'var(--brand-primary)', '#1f8a5b')
+  const ink = chartColor('var(--b-ink)', '#0e1116')
+  const fill = chartColor(zone.value?.color ?? 'var(--brand-primary)', '#1f8a5b')
   const min = resolvedMin.value
   const max = resolvedMax.value
 
@@ -71,46 +76,57 @@ const { failed } = useChart(gaugeEl, () => {
     animation: false,
     aria: {
       enabled: true,
-      label: { description: `${props.label || 'Gauge'}: ${value.value === null ? 'no value yet' : formatReading(value.value, props.decimalPlaces, props.unit)}, on a scale from ${min} to ${max}` },
-    },
-    series: [{
-      type: 'gauge',
-      startAngle: 210,
-      endAngle: -30,
-      center: ['50%', '58%'],
-      radius: '95%',
-      min,
-      max,
-      splitNumber: 1,   // labels at the two ends only
-      pointer: { show: false },
-      progress: { show: value.value !== null, width: 14, roundCap: false, itemStyle: { color: fill } },
-      axisLine: { lineStyle: { width: 14, color: [[1, track]] } },
-      axisTick: { show: false },
-      splitLine: { show: false },
-      axisLabel: { color: muted, fontFamily: MONO, fontSize: 11, distance: 20 },
-      title: { show: false },
-      detail: {
-        valueAnimation: false,
-        offsetCenter: [0, '5%'],
-        formatter: () => (value.value === null ? '—' : formatReading(value.value, props.decimalPlaces, props.unit)),
-        color: ink,
-        fontSize: 20,
-        fontWeight: 700,
+      label: {
+        description: `${props.label || 'Gauge'}: ${value.value === null ? 'no value yet' : formatReading(value.value, props.decimalPlaces, props.unit)}, on a scale from ${min} to ${max}`,
       },
-      data: [{ value: Math.min(max, Math.max(min, value.value ?? min)), name: props.label ?? '' }],
-    }],
+    },
+    series: [
+      {
+        type: 'gauge',
+        startAngle: 210,
+        endAngle: -30,
+        center: ['50%', '58%'],
+        radius: '95%',
+        min,
+        max,
+        splitNumber: 1, // labels at the two ends only
+        pointer: { show: false },
+        progress: {
+          show: value.value !== null,
+          width: 14,
+          roundCap: false,
+          itemStyle: { color: fill },
+        },
+        axisLine: { lineStyle: { width: 14, color: [[1, track]] } },
+        axisTick: { show: false },
+        splitLine: { show: false },
+        axisLabel: { color: muted, fontFamily: MONO, fontSize: 11, distance: 20 },
+        title: { show: false },
+        detail: {
+          valueAnimation: false,
+          offsetCenter: [0, '5%'],
+          formatter: () =>
+            value.value === null
+              ? '—'
+              : formatReading(value.value, props.decimalPlaces, props.unit),
+          color: ink,
+          fontSize: 20,
+          fontWeight: 700,
+        },
+        data: [
+          { value: Math.min(max, Math.max(min, value.value ?? min)), name: props.label ?? '' },
+        ],
+      },
+    ],
   }
 })
 
 // ── Watchers ──────────────────────────────────────────────────────────────────
 
-watch(
-  [() => props.brokerId, () => props.topic],
-  ([nb, nt], [ob, ot]) => {
-    mqtt.unsubscribe(ob, ot)
-    mqtt.subscribe(nb, nt)
-  },
-)
+watch([() => props.brokerId, () => props.topic], ([nb, nt], [ob, ot]) => {
+  mqtt.unsubscribe(ob, ot)
+  mqtt.subscribe(nb, nt)
+})
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -132,9 +148,7 @@ onUnmounted(() => mqtt.unsubscribe(props.brokerId, props.topic))
 
     <div class="mqg-chart-wrap">
       <div ref="gaugeEl" class="mqg-chart" />
-      <div v-if="!hasData && connStatus === 'open'" class="mqg-waiting">
-        Waiting for data…
-      </div>
+      <div v-if="!hasData && connStatus === 'open'" class="mqg-waiting">Waiting for data…</div>
       <div v-if="failed" class="mqg-waiting">
         The gauge couldn't load. Reload the page to try again.
       </div>

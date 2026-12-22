@@ -1,13 +1,18 @@
 <template>
   <div class="fpc" :class="{ 'fpc--selected': selected }">
-
     <!-- Top bar -->
     <div class="fpc-top">
       <span class="fpc-score" :class="scoreTier">{{ score }}</span>
       <span class="fpc-score-label">pairing score</span>
       <button class="fpc-flip" title="Swap heading / body" @click.stop="emit('flip')">
         <svg viewBox="0 0 16 16" fill="none" width="13" height="13">
-          <path d="M3 5h10M10 2l3 3-3 3M13 11H3M6 8l-3 3 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path
+            d="M3 5h10M10 2l3 3-3 3M13 11H3M6 8l-3 3 3 3"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
         </svg>
         Swap
       </button>
@@ -39,7 +44,6 @@
     <button class="fpc-apply" @click.stop="emit('apply', headingFont, bodyFont)">
       Apply to tutorial
     </button>
-
   </div>
 </template>
 
@@ -59,11 +63,11 @@ const emit = defineEmits<{
   (e: 'flip'): void
 }>()
 
-const headingFont = computed(() => props.flipped ? props.pairedFont : props.selectedFont)
-const bodyFont    = computed(() => props.flipped ? props.selectedFont : props.pairedFont)
+const headingFont = computed(() => (props.flipped ? props.pairedFont : props.selectedFont))
+const bodyFont = computed(() => (props.flipped ? props.selectedFont : props.pairedFont))
 
 const headingName = computed(() => headingFont.value.split(',')[0].replace(/'/g, '').trim())
-const bodyName    = computed(() => bodyFont.value.split(',')[0].replace(/'/g, '').trim())
+const bodyName = computed(() => bodyFont.value.split(',')[0].replace(/'/g, '').trim())
 
 const scoreTier = computed(() => {
   if (props.score >= 90) return 'score--green'
@@ -82,10 +86,18 @@ const scoreTier = computed(() => {
   border-radius: 14px;
   background: #fff;
   overflow: hidden;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
-.fpc:hover        { border-color: #a5b4fc; box-shadow: 0 4px 16px rgba(99,102,241,0.1); }
-.fpc--selected    { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+.fpc:hover {
+  border-color: #a5b4fc;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.1);
+}
+.fpc--selected {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
 
 /* Top bar */
 .fpc-top {
@@ -102,10 +114,22 @@ const scoreTier = computed(() => {
   padding: 2px 8px;
   border-radius: 20px;
 }
-.score--green  { background: #dcfce7; color: #15803d; }
-.score--blue   { background: #dbeafe; color: #1d4ed8; }
-.score--orange { background: #ffedd5; color: #c2410c; }
-.score--grey   { background: #f3f4f6; color: #6b7280; }
+.score--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+.score--blue {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.score--orange {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.score--grey {
+  background: #f3f4f6;
+  color: #6b7280;
+}
 
 .fpc-score-label {
   font-size: 10px;
@@ -124,9 +148,14 @@ const scoreTier = computed(() => {
   border-radius: 6px;
   padding: 3px 8px;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
 }
-.fpc-flip:hover { background: #f3f4f6; color: #374151; }
+.fpc-flip:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
 
 /* Font sections */
 .fpc-section {
@@ -161,8 +190,14 @@ const scoreTier = computed(() => {
   letter-spacing: 0.02em;
   flex-shrink: 0;
 }
-.fpc-role-pill--h { background: #ede9fe; color: #6d28d9; }
-.fpc-role-pill--b { background: #e0f2fe; color: #0369a1; }
+.fpc-role-pill--h {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.fpc-role-pill--b {
+  background: #e0f2fe;
+  color: #0369a1;
+}
 
 .fpc-font-name {
   font-size: 11px;
@@ -199,5 +234,7 @@ const scoreTier = computed(() => {
   cursor: pointer;
   transition: background 0.15s;
 }
-.fpc-apply:hover { background: #4f46e5; }
+.fpc-apply:hover {
+  background: #4f46e5;
+}
 </style>

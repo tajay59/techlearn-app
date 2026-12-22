@@ -8,7 +8,9 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -70,7 +72,6 @@ function moveDown(i: number) {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -78,13 +79,11 @@ function moveDown(i: number) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1]">
-
           <!-- Tab management -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>
@@ -93,7 +92,6 @@ function moveDown(i: number) {
             </VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-2 pb-2">
-
                 <p v-if="!localTabs.length" class="text-xs text-gray-400 italic text-center py-3">
                   No tabs yet — add one below.
                 </p>
@@ -143,12 +141,18 @@ function moveDown(i: number) {
                     <span class="text-[11px] text-gray-500 shrink-0">Align</span>
                     <div class="flex gap-1 flex-1">
                       <button
-                        v-for="opt in [{ v: 'start', icon: 'align_horizontal_left' }, { v: 'center', icon: 'align_horizontal_center' }, { v: 'end', icon: 'align_horizontal_right' }]"
+                        v-for="opt in [
+                          { v: 'start', icon: 'align_horizontal_left' },
+                          { v: 'center', icon: 'align_horizontal_center' },
+                          { v: 'end', icon: 'align_horizontal_right' },
+                        ]"
                         :key="opt.v"
                         class="flex-1 h-7 flex items-center justify-center rounded text-[12px] border transition-colors"
-                        :class="(t.align ?? 'start') === opt.v
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'"
+                        :class="
+                          (t.align ?? 'start') === opt.v
+                            ? 'border-blue-500 bg-blue-50 text-blue-700'
+                            : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+                        "
                         @click="setAlign(i, opt.v as 'start' | 'center' | 'end')"
                       >
                         <AppIcon :icon="opt.icon" class="text-[14px]" />
@@ -173,9 +177,10 @@ function moveDown(i: number) {
                     class="px-3 py-1 rounded-lg bg-blue-500 text-white text-xs font-medium hover:bg-blue-600 transition-colors shrink-0 disabled:opacity-40"
                     :disabled="!newLabel.trim()"
                     @click="addTab"
-                  >Add</button>
+                  >
+                    Add
+                  </button>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -185,12 +190,13 @@ function moveDown(i: number) {
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Default active tab</div>
                   <VSelect
                     :model-value="p.default_tab ?? 0"
-                    :items="localTabs.map((t, i) => ({ title: t.label || `Tab ${i + 1}`, value: i }))"
+                    :items="
+                      localTabs.map((t, i) => ({ title: t.label || `Tab ${i + 1}`, value: i }))
+                    "
                     density="compact"
                     variant="solo-inverted"
                     flat
@@ -221,18 +227,20 @@ function moveDown(i: number) {
                       v-for="style in ['underline', 'pills', 'boxed']"
                       :key="style"
                       class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="(p.tab_style ?? 'underline') === style
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 text-gray-500 hover:bg-gray-50'"
+                      :class="
+                        (p.tab_style ?? 'underline') === style
+                          ? 'border-blue-500 bg-blue-50 text-blue-700'
+                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+                      "
                       @click="update('tab_style', style)"
-                    >{{ style.charAt(0).toUpperCase() + style.slice(1) }}</button>
+                    >
+                      {{ style.charAt(0).toUpperCase() + style.slice(1) }}
+                    </button>
                   </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -242,7 +250,6 @@ function moveDown(i: number) {
       <VTabsWindowItem value="container">
         <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

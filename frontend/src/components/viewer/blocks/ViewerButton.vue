@@ -21,7 +21,7 @@ const wrapperClass = computed(() => {
   if (p.value.block) return 'w-full'
   const a = p.value.alignment ?? 'left'
   if (a === 'center') return 'flex justify-center'
-  if (a === 'right')  return 'flex justify-end'
+  if (a === 'right') return 'flex justify-end'
   return 'flex justify-start'
 })
 </script>

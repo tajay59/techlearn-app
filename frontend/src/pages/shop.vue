@@ -12,7 +12,7 @@ import { readable } from '@/utils/contrast'
 import { setPageMeta } from '@/utils/pageMeta'
 import { CATEGORY_META, categoryLabel, type Product, type CategoryKey } from '@/types/shop'
 
-const route     = useRoute()
+const route = useRoute()
 const shopStore = useShopStore()
 
 const CATEGORIES = CATEGORY_META
@@ -20,16 +20,23 @@ const CATEGORIES = CATEGORY_META
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const selectedCategory = ref<'all' | CategoryKey>('all')
-const inStockOnly      = ref(false)
-const usedInTutorial   = ref(false)
+const inStockOnly = ref(false)
+const usedInTutorial = ref(false)
 const hasBundleSavings = ref(false)
-const sortBy           = ref<'featured' | 'price_asc' | 'price_desc' | 'name'>('featured')
-const searchQuery      = ref('')
+const sortBy = ref<'featured' | 'price_asc' | 'price_desc' | 'name'>('featured')
+const searchQuery = ref('')
 
 onMounted(async () => {
-  setPageMeta('Shop · techlearn', 'Microcontrollers, sensors, boards and tools to follow along with the TechLearn tutorials.')
+  setPageMeta(
+    'Shop · techlearn',
+    'Microcontrollers, sensors, boards and tools to follow along with the TechLearn tutorials.',
+  )
   // Left behind by the demo cart that was here until v0.3.0
-  try { localStorage.removeItem('techlearn_shop_cart') } catch { /* ignore */ }
+  try {
+    localStorage.removeItem('techlearn_shop_cart')
+  } catch {
+    /* ignore */
+  }
 
   if (!shopStore.loaded) await loadParts()
 })
@@ -53,15 +60,15 @@ watch([() => route.query.sku, () => shopStore.loaded], async ([sku, loaded]) => 
 
 function resetFilters() {
   selectedCategory.value = 'all'
-  inStockOnly.value      = false
-  usedInTutorial.value   = false
+  inStockOnly.value = false
+  usedInTutorial.value = false
   hasBundleSavings.value = false
-  searchQuery.value      = ''
+  searchQuery.value = ''
 }
 
 // ── Computed ──────────────────────────────────────────────────────────────────
 
-const loading  = computed(() => !shopStore.loaded && !shopStore.error)
+const loading = computed(() => !shopStore.loaded && !shopStore.error)
 const products = computed<Product[]>(() => shopStore.products)
 
 const categoryCounts = computed<Record<string, number>>(() => {
@@ -77,56 +84,67 @@ const categoryCounts = computed<Record<string, number>>(() => {
 
 // Counted from the catalogue; '—' until it has loaded
 const summary = computed(() => {
-  const list  = products.value
-  const count = (n: number) => shopStore.loaded ? n : '—'
+  const list = products.value
+  const count = (n: number) => (shopStore.loaded ? n : '—')
   return [
-    { label: 'Parts',      value: count(list.length) },
-    { label: 'In stock',   value: count(list.filter(p => p.stock === 'in_stock').length) },
-    { label: 'Low stock',  value: count(list.filter(p => p.stock === 'low').length) },
+    { label: 'Parts', value: count(list.length) },
+    { label: 'In stock', value: count(list.filter(p => p.stock === 'in_stock').length) },
+    { label: 'Low stock', value: count(list.filter(p => p.stock === 'low').length) },
     { label: 'Categories', value: count(new Set(list.map(p => p.category)).size) },
   ]
 })
 
 const filteredProducts = computed<Product[]>(() => {
   let list = products.value
-  if (selectedCategory.value !== 'all') list = list.filter(p => p.category === selectedCategory.value)
-  if (inStockOnly.value)                list = list.filter(p => p.stock !== 'backorder')
-  if (usedInTutorial.value)             list = list.filter(p => (p.tutorial_paths?.length ?? 0) > 0)
-  if (hasBundleSavings.value)           list = list.filter(p => p.badge === 'bundle_savings')
+  if (selectedCategory.value !== 'all')
+    list = list.filter(p => p.category === selectedCategory.value)
+  if (inStockOnly.value) list = list.filter(p => p.stock !== 'backorder')
+  if (usedInTutorial.value) list = list.filter(p => (p.tutorial_paths?.length ?? 0) > 0)
+  if (hasBundleSavings.value) list = list.filter(p => p.badge === 'bundle_savings')
 
   const q = searchQuery.value.trim().toLowerCase()
   if (q) {
-    list = list.filter(p =>
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.tags.some(t => t.toLowerCase().includes(q))
+    list = list.filter(
+      p =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.tags.some(t => t.toLowerCase().includes(q)),
     )
   }
 
   switch (sortBy.value) {
-    case 'price_asc':  return [...list].sort((a, b) => a.price - b.price)
-    case 'price_desc': return [...list].sort((a, b) => b.price - a.price)
-    case 'name':       return [...list].sort((a, b) => a.name.localeCompare(b.name))
-    default:           return list
+    case 'price_asc':
+      return [...list].sort((a, b) => a.price - b.price)
+    case 'price_desc':
+      return [...list].sort((a, b) => b.price - a.price)
+    case 'name':
+      return [...list].sort((a, b) => a.name.localeCompare(b.name))
+    default:
+      return list
   }
 })
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function stockBadge(p: Product) {
-  if (p.stock === 'in_stock')   return { label: 'IN STOCK',                       color: '#1E9A4A' }
-  if (p.stock === 'low')        return { label: p.stock_count ? `LOW · ${p.stock_count}` : 'LOW STOCK', color: '#C98A14' }
-  if (p.stock === 'backorder')  return { label: 'BACKORDER',                      color: '#C14040' }
+  if (p.stock === 'in_stock') return { label: 'IN STOCK', color: '#1E9A4A' }
+  if (p.stock === 'low')
+    return { label: p.stock_count ? `LOW · ${p.stock_count}` : 'LOW STOCK', color: '#C98A14' }
+  if (p.stock === 'backorder') return { label: 'BACKORDER', color: '#C14040' }
   return { label: '', color: '#9AA1AC' }
 }
 
 function specialBadge(p: Product): { label: string; style: 'dark' | 'blue' } | null {
-  if (p.badge === 'staff_pick')         return { label: 'STAFF PICK',                              style: 'dark' }
-  if (p.badge === 'best_seller')        return { label: 'BEST SELLER',                             style: 'dark' }
-  if (p.badge === 'workshop_favourite') return { label: 'WORKSHOP FAVOURITE',                      style: 'dark' }
-  if (p.badge === 'new')                return { label: 'NEW',                                     style: 'blue' }
-  if (p.badge === 'bundle_savings')     return { label: p.bundle_savings ? `BUNDLE SAVES $${p.bundle_savings}` : 'BUNDLE', style: 'blue' }
+  if (p.badge === 'staff_pick') return { label: 'STAFF PICK', style: 'dark' }
+  if (p.badge === 'best_seller') return { label: 'BEST SELLER', style: 'dark' }
+  if (p.badge === 'workshop_favourite') return { label: 'WORKSHOP FAVOURITE', style: 'dark' }
+  if (p.badge === 'new') return { label: 'NEW', style: 'blue' }
+  if (p.badge === 'bundle_savings')
+    return {
+      label: p.bundle_savings ? `BUNDLE SAVES $${p.bundle_savings}` : 'BUNDLE',
+      style: 'blue',
+    }
   return null
 }
 
@@ -142,7 +160,6 @@ function heroSrc(p: Product): string | null {
 
 <template>
   <div class="tl-shop-page">
-
     <!-- ── Nav ────────────────────────────────────────────────────────────── -->
     <SiteNav />
 
@@ -151,12 +168,18 @@ function heroSrc(p: Product): string | null {
       <div class="tl-shop-hero-inner">
         <div class="tl-shop-hero-text">
           <h1 class="tl-shop-title">Parts for following the tutorials.</h1>
-          <p class="tl-shop-sub">Microcontrollers, sensors, carrier PCBs, cables and tools, with links to the tutorials that use them. This is a catalogue for now: you can’t order here yet.</p>
+          <p class="tl-shop-sub">
+            Microcontrollers, sensors, carrier PCBs, cables and tools, with links to the tutorials
+            that use them. This is a catalogue for now: you can’t order here yet.
+          </p>
         </div>
         <aside class="tl-shop-warehouse">
           <p class="tl-shop-warehouse-title">CATALOGUE</p>
           <dl class="tl-shop-warehouse-list">
-            <div v-for="row in summary" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+            <div v-for="row in summary" :key="row.label">
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
           </dl>
         </aside>
       </div>
@@ -165,7 +188,6 @@ function heroSrc(p: Product): string | null {
     <!-- ── Main: sidebar + product grid ──────────────────────────────────── -->
     <section class="tl-shop-main">
       <div class="tl-shop-main-inner">
-
         <!-- Sidebar -->
         <aside class="tl-shop-sidebar">
           <div>
@@ -202,14 +224,17 @@ function heroSrc(p: Product): string | null {
               </label>
             </div>
           </div>
-
         </aside>
 
         <!-- Product grid -->
         <div class="tl-shop-grid-wrap">
           <div class="tl-shop-grid-head">
             <p class="tl-shop-grid-status">
-              {{ selectedCategory === 'all' ? 'ALL CATEGORIES' : categoryLabel(selectedCategory).toUpperCase() }}
+              {{
+                selectedCategory === 'all'
+                  ? 'ALL CATEGORIES'
+                  : categoryLabel(selectedCategory).toUpperCase()
+              }}
               <span class="tl-shop-grid-sep">·</span>
               SHOWING {{ filteredProducts.length }} / {{ products.length }}
             </p>
@@ -263,10 +288,14 @@ function heroSrc(p: Product): string | null {
                   v-if="specialBadge(p)"
                   class="tl-shop-cover-badge"
                   :class="`tl-shop-cover-badge--${specialBadge(p)!.style}`"
-                >{{ specialBadge(p)!.label }}</span>
+                  >{{ specialBadge(p)!.label }}</span
+                >
                 <span v-if="!heroSrc(p)" class="tl-shop-cover-center">{{ p.sku }}</span>
                 <span class="tl-shop-cover-stock" :style="{ color: readable(stockBadge(p).color) }">
-                  <span class="tl-shop-stock-dot" :style="{ background: stockBadge(p).color }"></span>
+                  <span
+                    class="tl-shop-stock-dot"
+                    :style="{ background: stockBadge(p).color }"
+                  ></span>
                   {{ stockBadge(p).label }}
                 </span>
               </div>
@@ -286,11 +315,26 @@ function heroSrc(p: Product): string | null {
                   class="tl-shop-tutorial-link"
                   :to="`/tutorial/${p.tutorial_paths[0]}`"
                 >
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="7" y1="17" x2="17" y2="7" />
+                    <polyline points="7 7 17 7 17 17" />
                   </svg>
-                  <span class="tl-shop-tutorial-path"><span class="tl-shop-tutorial-prefix">/tutorial/</span> {{ p.tutorial_paths[0] }}</span>
-                  <span v-if="p.tutorial_paths.length > 1" class="tl-shop-tutorial-plus">+{{ p.tutorial_paths.length - 1 }}</span>
+                  <span class="tl-shop-tutorial-path"
+                    ><span class="tl-shop-tutorial-prefix">/tutorial/</span>
+                    {{ p.tutorial_paths[0] }}</span
+                  >
+                  <span v-if="p.tutorial_paths.length > 1" class="tl-shop-tutorial-plus"
+                    >+{{ p.tutorial_paths.length - 1 }}</span
+                  >
                 </RouterLink>
               </div>
 
@@ -305,22 +349,21 @@ function heroSrc(p: Product): string | null {
     </section>
 
     <SiteFooter />
-
   </div>
 </template>
 
 <style scoped>
 .tl-shop-page {
   min-height: 100vh;
-  background: #F8F9FB;
+  background: #f8f9fb;
   font-family: 'Geist', system-ui, sans-serif;
-  color: #0E1116;
+  color: #0e1116;
 }
 
 /* ── Nav ────────────────────────────────────────────────────────────────────── */
 .tl-shop-nav {
   background: #fff;
-  border-bottom: 1px solid #E4E7ED;
+  border-bottom: 1px solid #e4e7ed;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -352,7 +395,11 @@ function heroSrc(p: Product): string | null {
   justify-content: center;
   flex-shrink: 0;
 }
-.tl-shop-logo-name { font-size: 17px; font-weight: 700; color: #0E1116; }
+.tl-shop-logo-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0e1116;
+}
 
 .tl-shop-nav-links {
   display: flex;
@@ -363,7 +410,7 @@ function heroSrc(p: Product): string | null {
 .tl-shop-nav-link {
   position: relative;
   font-size: 14px;
-  color: #5B6573;
+  color: #5b6573;
   text-decoration: none;
   padding: 0 14px;
   height: 100%;
@@ -371,8 +418,13 @@ function heroSrc(p: Product): string | null {
   align-items: center;
   transition: color 0.15s;
 }
-.tl-shop-nav-link:hover { color: #0E1116; }
-.tl-shop-nav-link--active { color: #0E1116; font-weight: 500; }
+.tl-shop-nav-link:hover {
+  color: #0e1116;
+}
+.tl-shop-nav-link--active {
+  color: #0e1116;
+  font-weight: 500;
+}
 .tl-shop-nav-link--active::after {
   content: '';
   position: absolute;
@@ -394,25 +446,28 @@ function heroSrc(p: Product): string | null {
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  border: 1px solid #E4E7ED;
+  border: 1px solid #e4e7ed;
   border-radius: 10px;
   background: #fff;
   width: 260px;
   color: var(--b-subtle);
   transition: border-color 0.15s;
 }
-.tl-shop-search:focus-within { border-color: var(--brand-primary); }
+.tl-shop-search:focus-within {
+  border-color: var(--brand-primary);
+}
 .tl-shop-search input {
   border: none;
   outline: none;
   flex: 1;
   font-size: 13px;
-  color: #0E1116;
+  color: #0e1116;
   background: transparent;
   font-family: inherit;
 }
-.tl-shop-search input::placeholder { color: var(--b-subtle); }
-
+.tl-shop-search input::placeholder {
+  color: var(--b-subtle);
+}
 
 /* ── Hero ───────────────────────────────────────────────────────────────────── */
 .tl-shop-hero {
@@ -432,19 +487,19 @@ function heroSrc(p: Product): string | null {
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.05;
-  color: #0E1116;
+  color: #0e1116;
   margin: 0 0 20px;
   max-width: 820px;
 }
 .tl-shop-sub {
   font-size: 15px;
-  color: #5B6573;
+  color: #5b6573;
   line-height: 1.6;
   max-width: 560px;
   margin: 0;
 }
 .tl-shop-warehouse {
-  background: #EEF0F4;
+  background: #eef0f4;
   border-radius: 10px;
   padding: 20px 24px;
 }
@@ -456,7 +511,10 @@ function heroSrc(p: Product): string | null {
   margin: 0 0 12px;
   text-transform: uppercase;
 }
-.tl-shop-warehouse-list { margin: 0; padding: 0; }
+.tl-shop-warehouse-list {
+  margin: 0;
+  padding: 0;
+}
 .tl-shop-warehouse-list > div {
   display: flex;
   align-items: baseline;
@@ -464,11 +522,15 @@ function heroSrc(p: Product): string | null {
   padding: 7px 0;
   font-size: 12.5px;
 }
-.tl-shop-warehouse-list > div + div { border-top: 1px dashed #D9DCE2; }
-.tl-shop-warehouse-list dt { color: #5B6573; }
+.tl-shop-warehouse-list > div + div {
+  border-top: 1px dashed #d9dce2;
+}
+.tl-shop-warehouse-list dt {
+  color: #5b6573;
+}
 .tl-shop-warehouse-list dd {
   margin: 0;
-  color: #0E1116;
+  color: #0e1116;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -476,7 +538,7 @@ function heroSrc(p: Product): string | null {
 /* ── Main grid layout ───────────────────────────────────────────────────────── */
 .tl-shop-main {
   padding: 0 0 64px;
-  border-top: 1px solid #E4E7ED;
+  border-top: 1px solid #e4e7ed;
 }
 .tl-shop-main-inner {
   max-width: 1400px;
@@ -524,16 +586,22 @@ function heroSrc(p: Product): string | null {
   cursor: pointer;
   font-family: inherit;
   font-size: 13px;
-  color: #5B6573;
+  color: #5b6573;
   text-align: left;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
-.tl-shop-cat-item:hover { background: #EEF0F4; color: #0E1116; }
+.tl-shop-cat-item:hover {
+  background: #eef0f4;
+  color: #0e1116;
+}
 .tl-shop-cat-item--active {
   background: #fff;
-  color: #0E1116;
+  color: #0e1116;
   font-weight: 500;
-  border-color: #E4E7ED;
+  border-color: #e4e7ed;
 }
 .tl-shop-cat-icon {
   width: 14px;
@@ -541,8 +609,12 @@ function heroSrc(p: Product): string | null {
   color: var(--b-muted);
   font-size: 12px;
 }
-.tl-shop-cat-item--active .tl-shop-cat-icon { color: var(--brand-primary); }
-.tl-shop-cat-label { flex: 1; }
+.tl-shop-cat-item--active .tl-shop-cat-icon {
+  color: var(--brand-primary);
+}
+.tl-shop-cat-label {
+  flex: 1;
+}
 .tl-shop-cat-count {
   font-size: 11px;
   color: var(--b-muted);
@@ -560,11 +632,11 @@ function heroSrc(p: Product): string | null {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #2B323D;
+  color: #2b323d;
   cursor: pointer;
   user-select: none;
 }
-.tl-shop-filter input[type="checkbox"] {
+.tl-shop-filter input[type='checkbox'] {
   width: 14px;
   height: 14px;
   accent-color: var(--brand-primary);
@@ -582,23 +654,26 @@ function heroSrc(p: Product): string | null {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  color: #5B6573;
+  color: #5b6573;
   margin: 0;
   text-transform: uppercase;
 }
-.tl-shop-grid-sep { margin: 0 6px; color: var(--b-subtle); }
+.tl-shop-grid-sep {
+  margin: 0 6px;
+  color: var(--b-subtle);
+}
 .tl-shop-sort {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #5B6573;
+  color: #5b6573;
 }
 .tl-shop-sort select {
   background: transparent;
   border: none;
   outline: none;
-  color: #0E1116;
+  color: #0e1116;
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -613,56 +688,66 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-product {
   background: #fff;
-  border: 1px solid #E4E7ED;
+  border: 1px solid #e4e7ed;
   border-radius: 10px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
 }
 .tl-shop-product:hover {
-  border-color: #9AA1AC;
-  box-shadow: 0 2px 12px rgba(14,17,22,0.06);
+  border-color: #9aa1ac;
+  box-shadow: 0 2px 12px rgba(14, 17, 22, 0.06);
 }
 .tl-shop-product--skeleton {
   pointer-events: none;
   opacity: 0.7;
 }
 .tl-shop-product--skeleton .tl-shop-cover {
-  background: #ECEEF2;
+  background: #eceef2;
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
 .tl-shop-skel {
   height: 12px;
   border-radius: 4px;
-  background: #ECEEF2;
+  background: #eceef2;
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
-.tl-shop-skel--short { width: 40%; }
-.tl-shop-skel--title { height: 18px; width: 75%; }
+.tl-shop-skel--short {
+  width: 40%;
+}
+.tl-shop-skel--title {
+  height: 18px;
+  width: 75%;
+}
 @keyframes skel-pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /* The part a link pointed at */
-.tl-shop-product--linked { border-color: var(--brand-primary); box-shadow: 0 0 0 1px var(--brand-primary); }
+.tl-shop-product--linked {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 1px var(--brand-primary);
+}
 
 /* Cover */
 .tl-shop-cover {
   position: relative;
   aspect-ratio: 1 / 0.72;
-  border-bottom: 1px solid #E4E7ED;
+  border-bottom: 1px solid #e4e7ed;
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    repeating-linear-gradient(
-      45deg,
-      #ECEEF2 0 1px,
-      transparent 1px 14px
-    ),
-    #F5F6F8;
+  background: repeating-linear-gradient(45deg, #eceef2 0 1px, transparent 1px 14px), #f5f6f8;
 }
 .tl-shop-cover-sku {
   position: absolute;
@@ -670,11 +755,11 @@ function heroSrc(p: Product): string | null {
   left: 10px;
   padding: 3px 9px;
   background: #fff;
-  border: 1px solid #E4E7ED;
+  border: 1px solid #e4e7ed;
   border-radius: 4px;
   font-family: 'Geist Mono', 'JetBrains Mono', monospace;
   font-size: 10px;
-  color: #2B323D;
+  color: #2b323d;
   letter-spacing: 0.04em;
   font-weight: 500;
 }
@@ -689,8 +774,14 @@ function heroSrc(p: Product): string | null {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.tl-shop-cover-badge--dark { background: #0E1116; color: #fff; }
-.tl-shop-cover-badge--blue { background: var(--brand-primary); color: #fff; }
+.tl-shop-cover-badge--dark {
+  background: #0e1116;
+  color: #fff;
+}
+.tl-shop-cover-badge--blue {
+  background: var(--brand-primary);
+  color: #fff;
+}
 .tl-shop-cover--has-img {
   background: #111;
 }
@@ -704,13 +795,13 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-cover--has-img .tl-shop-cover-sku {
   z-index: 1;
-  background: rgba(14,17,22,0.65);
-  border-color: rgba(255,255,255,0.1);
+  background: rgba(14, 17, 22, 0.65);
+  border-color: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
 .tl-shop-cover--has-img .tl-shop-cover-stock {
   z-index: 1;
-  background: rgba(14,17,22,0.65);
+  background: rgba(14, 17, 22, 0.65);
   color: #fff !important;
 }
 .tl-shop-cover--has-img .tl-shop-cover-badge {
@@ -733,7 +824,7 @@ function heroSrc(p: Product): string | null {
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  background: rgba(255,255,255,0.9);
+  background: rgba(255, 255, 255, 0.9);
   padding: 3px 8px;
   border-radius: 4px;
 }
@@ -763,13 +854,13 @@ function heroSrc(p: Product): string | null {
 .tl-shop-product-name {
   font-size: 15px;
   font-weight: 600;
-  color: #0E1116;
+  color: #0e1116;
   margin: 0;
   line-height: 1.3;
 }
 .tl-shop-desc {
   font-size: 12.5px;
-  color: #5B6573;
+  color: #5b6573;
   line-height: 1.55;
   margin: 0;
   display: -webkit-box;
@@ -787,8 +878,8 @@ function heroSrc(p: Product): string | null {
 .tl-shop-tag {
   font-size: 10.5px;
   padding: 2px 8px;
-  background: #EEF0F4;
-  color: #5B6573;
+  background: #eef0f4;
+  color: #5b6573;
   border-radius: 5px;
   font-family: 'Geist Mono', 'JetBrains Mono', monospace;
 }
@@ -801,9 +892,17 @@ function heroSrc(p: Product): string | null {
   text-decoration: none;
   margin-top: 4px;
 }
-.tl-shop-tutorial-link:hover { text-decoration: underline; }
-.tl-shop-tutorial-prefix { color: var(--b-subtle); }
-.tl-shop-tutorial-plus { font-size: 11px; color: var(--b-subtle); margin-left: 2px; }
+.tl-shop-tutorial-link:hover {
+  text-decoration: underline;
+}
+.tl-shop-tutorial-prefix {
+  color: var(--b-subtle);
+}
+.tl-shop-tutorial-plus {
+  font-size: 11px;
+  color: var(--b-subtle);
+  margin-left: 2px;
+}
 
 /* Footer */
 .tl-shop-foot {
@@ -811,13 +910,13 @@ function heroSrc(p: Product): string | null {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px 18px;
-  border-top: 1px solid #EEF0F4;
+  border-top: 1px solid #eef0f4;
   margin-top: 6px;
 }
 .tl-shop-price {
   font-size: 18px;
   font-weight: 700;
-  color: #0E1116;
+  color: #0e1116;
   font-variant-numeric: tabular-nums;
 }
 
@@ -832,7 +931,7 @@ function heroSrc(p: Product): string | null {
   margin-top: 12px;
   padding: 7px 16px;
   background: transparent;
-  border: 1px solid #E4E7ED;
+  border: 1px solid #e4e7ed;
   border-radius: 7px;
   color: var(--brand-primary);
   font-size: 12px;
@@ -840,23 +939,50 @@ function heroSrc(p: Product): string | null {
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.tl-shop-empty-reset:hover { border-color: var(--brand-primary); }
+.tl-shop-empty-reset:hover {
+  border-color: var(--brand-primary);
+}
 
 /* Responsive */
 @media (max-width: 1100px) {
-  .tl-shop-hero-inner { grid-template-columns: 1fr; }
-  .tl-shop-warehouse { max-width: 320px; }
-  .tl-shop-main-inner { grid-template-columns: 1fr; }
-  .tl-shop-sidebar { position: static; }
-  .tl-shop-grid { grid-template-columns: repeat(2, 1fr); }
+  .tl-shop-hero-inner {
+    grid-template-columns: 1fr;
+  }
+  .tl-shop-warehouse {
+    max-width: 320px;
+  }
+  .tl-shop-main-inner {
+    grid-template-columns: 1fr;
+  }
+  .tl-shop-sidebar {
+    position: static;
+  }
+  .tl-shop-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 @media (max-width: 640px) {
-  .tl-shop-nav-inner { padding: 0 16px; gap: 16px; }
-  .tl-shop-nav-links { display: none; }
-  .tl-shop-search { width: 140px; }
-  .tl-shop-hero-inner { padding: 0 16px; }
-  .tl-shop-main-inner { padding: 24px 16px; }
-  .tl-shop-title { font-size: 32px; }
-  .tl-shop-grid { grid-template-columns: 1fr; }
+  .tl-shop-nav-inner {
+    padding: 0 16px;
+    gap: 16px;
+  }
+  .tl-shop-nav-links {
+    display: none;
+  }
+  .tl-shop-search {
+    width: 140px;
+  }
+  .tl-shop-hero-inner {
+    padding: 0 16px;
+  }
+  .tl-shop-main-inner {
+    padding: 24px 16px;
+  }
+  .tl-shop-title {
+    font-size: 32px;
+  }
+  .tl-shop-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

@@ -21,7 +21,7 @@ async function server(config: InternalAxiosRequestConfig): Promise<AxiosResponse
 
 const REFRESH = '/api/v1/auth/refresh'
 const LOGOUT = '/api/v1/auth/logout'
-const count = (path: string) => requests.filter((p) => p === path).length
+const count = (path: string) => requests.filter(p => p === path).length
 
 const saved = [api.defaults.adapter, axios.defaults.adapter]
 beforeEach(() => {
@@ -32,13 +32,16 @@ beforeEach(() => {
   axios.defaults.adapter = server // the auth store calls axios itself
 })
 afterEach(() => {
-  [api.defaults.adapter, axios.defaults.adapter] = saved
+  ;[api.defaults.adapter, axios.defaults.adapter] = saved
 })
 
 describe('the api client', () => {
   it('sends the access token once there is one', async () => {
     const seen: (string | undefined)[] = []
-    answer = (_, authorization) => { seen.push(authorization); return [200] }
+    answer = (_, authorization) => {
+      seen.push(authorization)
+      return [200]
+    }
     await api.get('/tutorials')
     useAuthStore().accessToken = 'abc'
     await api.get('/tutorials')
@@ -62,12 +65,12 @@ describe('the api client', () => {
       return authorization === 'Bearer new' ? [200, path] : [401]
     }
     const pages = await Promise.all([api.get('/a'), api.get('/b'), api.get('/c')])
-    expect(pages.map((r) => r.data)).toEqual(['/api/v1/a', '/api/v1/b', '/api/v1/c'])
+    expect(pages.map(r => r.data)).toEqual(['/api/v1/a', '/api/v1/b', '/api/v1/c'])
     expect(count(REFRESH)).toBe(1)
   })
 
   it('does not loop when the retry is refused too', async () => {
-    answer = (path) => (path === REFRESH ? [200, { access_token: 'new' }] : [401])
+    answer = path => (path === REFRESH ? [200, { access_token: 'new' }] : [401])
     await expect(api.get('/tutorials/1')).rejects.toMatchObject({ response: { status: 401 } })
     expect(count(REFRESH)).toBe(1)
     expect(count('/api/v1/tutorials/1')).toBe(2)
@@ -76,7 +79,7 @@ describe('the api client', () => {
   it('signs out when the refresh is refused', async () => {
     const auth = useAuthStore()
     auth.accessToken = 'old'
-    answer = (path) => (path === LOGOUT ? [204] : [401])
+    answer = path => (path === LOGOUT ? [204] : [401])
     await expect(api.get('/tutorials/1')).rejects.toMatchObject({ response: { status: 401 } })
     await vi.waitFor(() => expect(auth.accessToken).toBeNull())
     expect(count(REFRESH)).toBe(1)
@@ -87,14 +90,16 @@ describe('the api client', () => {
     vi.resetModules()
     const { default: fresh } = await import('./useApi')
     fresh.defaults.adapter = server
-    answer = (path) => (path === LOGOUT ? [204] : [401])
+    answer = path => (path === LOGOUT ? [204] : [401])
     const all = Promise.allSettled([fresh.get('/a'), fresh.get('/b')])
-    const late = new Promise((resolve) => { setTimeout(resolve, 200, 'still waiting') })
+    const late = new Promise(resolve => {
+      setTimeout(resolve, 200, 'still waiting')
+    })
     expect(await Promise.race([all, late])).not.toBe('still waiting')
     expect(count(REFRESH)).toBe(1)
   })
 
-  it.each([403, 404, 500])('passes a %i on without a refresh', async (status) => {
+  it.each([403, 404, 500])('passes a %i on without a refresh', async status => {
     answer = () => [status]
     await expect(api.get('/tutorials/1')).rejects.toMatchObject({ response: { status } })
     expect(count(REFRESH)).toBe(0)

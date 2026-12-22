@@ -30,8 +30,8 @@ export function addRateLimitDetail(instance: AxiosInstance): void {
   if (withDetail.has(instance)) return
   withDetail.add(instance)
   instance.interceptors.response.use(
-    (res) => res,
-    (error) => {
+    res => res,
+    error => {
       const res = error?.response
       if (res?.status === 429) {
         const data = res.data && typeof res.data === 'object' ? res.data : {}

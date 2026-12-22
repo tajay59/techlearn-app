@@ -16,8 +16,12 @@ const props = defineProps<{
 
 const prefs = useEditorPrefsStore()
 
-const collapsed = computed(() => prefs.isCollapsed(props.blockType, props.section, props.defaultCollapsed ?? false))
-const pinned    = computed(() => props.fieldPath ? prefs.isPinned(props.blockType, props.fieldPath) : false)
+const collapsed = computed(() =>
+  prefs.isCollapsed(props.blockType, props.section, props.defaultCollapsed ?? false),
+)
+const pinned = computed(() =>
+  props.fieldPath ? prefs.isPinned(props.blockType, props.fieldPath) : false,
+)
 
 function toggleCollapse() {
   prefs.toggleSection(props.blockType, props.section)
@@ -41,7 +45,11 @@ function togglePin() {
           <span class="text-[12px] font-semibold text-gray-700">{{ label }}</span>
           <slot name="badge" />
         </div>
-        <AppIcon icon="chevron_right" class="text-gray-300 !text-[14px] transition-transform" :class="{ 'rotate-90': !collapsed }" />
+        <AppIcon
+          icon="chevron_right"
+          class="text-gray-300 !text-[14px] transition-transform"
+          :class="{ 'rotate-90': !collapsed }"
+        />
       </button>
 
       <!-- Pin button — only visible on hover or when active -->

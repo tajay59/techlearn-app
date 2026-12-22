@@ -17,7 +17,12 @@ const DEFAULTS: EditorPrefs = {
 const SYNC_DEBOUNCE_MS = 1500
 
 export const useEditorPrefsStore = defineStore('editorPrefs', () => {
-  const prefs = ref<EditorPrefs>({ ...DEFAULTS, collapsed_sections: {}, pinned_fields: {}, extra: {} })
+  const prefs = ref<EditorPrefs>({
+    ...DEFAULTS,
+    collapsed_sections: {},
+    pinned_fields: {},
+    extra: {},
+  })
   const loaded = ref(false)
 
   let syncTimer: ReturnType<typeof setTimeout> | null = null
@@ -26,7 +31,9 @@ export const useEditorPrefsStore = defineStore('editorPrefs', () => {
     if (syncTimer) clearTimeout(syncTimer)
     syncTimer = setTimeout(() => {
       syncTimer = null
-      api.put('/users/me/editor-prefs', prefs.value).catch(() => { /* non-fatal */ })
+      api.put('/users/me/editor-prefs', prefs.value).catch(() => {
+        /* non-fatal */
+      })
     }, SYNC_DEBOUNCE_MS)
   }
 
@@ -77,22 +84,30 @@ export const useEditorPrefsStore = defineStore('editorPrefs', () => {
   function togglePin(blockType: string, fieldPath: string) {
     const current = getPinnedFields(blockType)
     const idx = current.indexOf(fieldPath)
-    prefs.value.pinned_fields[blockType] = idx === -1
-      ? [...current, fieldPath]
-      : current.filter((f) => f !== fieldPath)
+    prefs.value.pinned_fields[blockType] =
+      idx === -1 ? [...current, fieldPath] : current.filter(f => f !== fieldPath)
     _scheduleSync()
   }
 
   function reset() {
-    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null }
+    if (syncTimer) {
+      clearTimeout(syncTimer)
+      syncTimer = null
+    }
     prefs.value = { collapsed_sections: {}, pinned_fields: {}, extra: {} }
     loaded.value = false
   }
 
   return {
-    prefs, loaded,
-    load, reset,
-    isCollapsed, setCollapsed, toggleSection,
-    getPinnedFields, isPinned, togglePin,
+    prefs,
+    loaded,
+    load,
+    reset,
+    isCollapsed,
+    setCollapsed,
+    toggleSection,
+    getPinnedFields,
+    isPinned,
+    togglePin,
   }
 })

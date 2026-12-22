@@ -11,13 +11,14 @@ const HEARTBEAT = 5 * 60 * 1000
 const onServer = (): PageTree => ({ schema_version: '1.8', layout: [] })
 
 type Store = ReturnType<typeof useBuilderStore>
-const types = (store: Store) => store.pageTree.layout.map((b) => b.type)
+const types = (store: Store) => store.pageTree.layout.map(b => b.type)
 
 // The store writes to IndexedDB without waiting; let the write finish.
 const localCopy = (check: (session: Awaited<ReturnType<typeof idbLoad>>) => void) =>
   vi.waitFor(async () => check(await idbLoad(ID)), { timeout: 3000 })
 
-const typed = (text: string) => localCopy((s) => expect(s?.pageTree.layout[0]?.props).toEqual({ text }))
+const typed = (text: string) =>
+  localCopy(s => expect(s?.pageTree.layout[0]?.props).toEqual({ text }))
 
 async function open(): Promise<Store> {
   const store = useBuilderStore()
@@ -101,7 +102,7 @@ describe('unsaved work', () => {
   it.fails('includes a block that was only just added', async () => {
     const store = await open()
     store.addBlock('heading')
-    await localCopy((s) => expect(s?.pageTree.layout).toHaveLength(1))
+    await localCopy(s => expect(s?.pageTree.layout).toHaveLength(1))
   })
 
   it('can be thrown away for the saved version', async () => {
@@ -122,8 +123,10 @@ describe('unsaved work', () => {
     store.updateProp(store.addBlock('heading'), 'text', 'Not saved')
     await typed('Not saved')
     expect(await store.saveManual('Draft 2')).toBe('v2')
-    expect(put).toHaveBeenCalledWith(`/tutorials/${ID}/page-tree`,
-      expect.objectContaining({ _save_type: 'manual', _label: 'Draft 2' }))
+    expect(put).toHaveBeenCalledWith(
+      `/tutorials/${ID}/page-tree`,
+      expect.objectContaining({ _save_type: 'manual', _label: 'Draft 2' }),
+    )
     expect(store.isDirty).toBe(false)
 
     setActivePinia(createPinia())
@@ -141,7 +144,12 @@ describe('unsaved work', () => {
 })
 
 describe('the editing lock', () => {
-  const held = { response: { status: 423, data: { detail: { locked_by: 'Ann', locked_by_id: 'u2', since: '' } } } }
+  const held = {
+    response: {
+      status: 423,
+      data: { detail: { locked_by: 'Ann', locked_by_id: 'u2', since: '' } },
+    },
+  }
 
   it('says who holds it when it is taken', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(held)
@@ -183,12 +191,14 @@ describe('the editing lock', () => {
 
 describe('the tutorial ID', () => {
   it.each(['../6b286584829f5dcccca615fe/approve', '6b286584829f5dcccca615fe%2F..', 'new', ''])(
-    'refuses %j and sends nothing', async (id) => {
+    'refuses %j and sends nothing',
+    async id => {
       const store = useBuilderStore()
       await expect(store.loadTutorial(id)).rejects.toThrow('There is no such tutorial.')
       expect(api.get).not.toHaveBeenCalled()
       expect(store.tutorialId).toBeNull()
-    })
+    },
+  )
 })
 
 describe('while the builder takes no input', () => {

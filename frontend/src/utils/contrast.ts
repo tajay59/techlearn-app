@@ -4,7 +4,7 @@
 import { contrastRatio, parseRgb } from '@/utils/wcagContrast'
 import { INK_TEXT, over, resolveRgba } from '@/utils/cssColour'
 
-const PAGE = [248, 249, 251]  // --b-surface, the darkest background these labels sit on
+const PAGE = [248, 249, 251] // --b-surface, the darkest background these labels sit on
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(', ')})`
 
 /** The colour for text on a card, on the page, or on a pale tint of itself (`${hex}18`). */
@@ -28,8 +28,8 @@ export function coverGradient(color: string): string {
 
 /** Text colour of a tutorial's difficulty label. */
 export function difficultyText(difficulty: string): string {
-  if (difficulty === 'beginner')     return '#15803d'
+  if (difficulty === 'beginner') return '#15803d'
   if (difficulty === 'intermediate') return '#b45309'
-  if (difficulty === 'advanced')     return '#c81e1e'
+  if (difficulty === 'advanced') return '#c81e1e'
   return 'var(--b-muted)'
 }

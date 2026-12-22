@@ -37,7 +37,10 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
 
 <template>
   <div>
-    <div v-if="!events.length" class="rounded-2xl border border-dashed border-b-border py-8 text-center text-b-muted">
+    <div
+      v-if="!events.length"
+      class="rounded-2xl border border-dashed border-b-border py-8 text-center text-b-muted"
+    >
       <AppIcon icon="timeline" class="text-3xl block mb-1 text-b-faint" />
       <span class="text-xs">No timeline events configured</span>
     </div>
@@ -78,14 +81,18 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
           <div class="d-flex" v-if="!event.opposite && event.title">
             <div>
               <strong v-if="event.title">{{ event.title }}</strong>
-              <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">{{ event.body }}</div>
+              <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">
+                {{ event.body }}
+              </div>
             </div>
           </div>
           <div v-else>
             <strong v-if="event.title" :style="tinted(event.dot_color)">
               {{ event.title }}
             </strong>
-            <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">{{ event.body }}</div>
+            <div v-if="event.body" class="text-body-2 text-medium-emphasis mt-1">
+              {{ event.body }}
+            </div>
           </div>
         </template>
 
@@ -110,16 +117,12 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
 
         <!-- ── colored-card ───────────────────────────────────────── -->
         <VCard v-else-if="cardStyle === 'colored-card'">
-          <VCardTitle
-            :style="filled(event.dot_color)"
-            class="d-flex align-center gap-3"
-          >
+          <VCardTitle :style="filled(event.dot_color)" class="d-flex align-center gap-3">
             <AppIcon :icon="event.icon" class="text-[20px]" v-if="event.icon" />
             <span class="font-weight-light">{{ event.title }}</span>
           </VCardTitle>
           <VCardText v-if="event.body" class="pt-3 text-body-2">{{ event.body }}</VCardText>
         </VCard>
-
       </VTimelineItem>
     </VTimeline>
   </div>

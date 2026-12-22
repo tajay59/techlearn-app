@@ -13,14 +13,14 @@ import SeriesBar from '@/components/series/SeriesBar.vue'
 import { finishedTutorials } from '@/utils/seriesProgress'
 import type { PublicSeries } from '@/types/series'
 
-const route  = useRoute('/tutorial/[slug]')
-const auth   = useAuthStore()
+const route = useRoute('/tutorial/[slug]')
+const auth = useAuthStore()
 
-const tutorial  = ref<Tutorial | null>(null)
-const pageTree  = ref<PageTree | null>(null)
-const loading   = ref(true)
-const notFound  = ref(false)
-const readPct   = ref(0)
+const tutorial = ref<Tutorial | null>(null)
+const pageTree = ref<PageTree | null>(null)
+const loading = ref(true)
+const notFound = ref(false)
+const readPct = ref(0)
 const lastBlockId = ref<string | null>(null)
 
 // The series this tutorial is part of, if any (PRD SER-2, SER-3)
@@ -33,26 +33,30 @@ async function loadSeries(tutorialId: string) {
   try {
     series.value = (await api.get<PublicSeries>(`/series/for-tutorial/${tid}`)).data
     seriesDone.value = await finishedTutorials(auth.isAuthenticated)
-  } catch { /* 404: not in a published series; anything else: no bar */ }
+  } catch {
+    /* 404: not in a published series; anything else: no bar */
+  }
 }
 
 // Local toast (no PrimeVue dependency)
 const toast = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
 function showToast(msg: string, type: 'ok' | 'err' = 'err') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 3500)
+  setTimeout(() => {
+    toast.value = null
+  }, 3500)
 }
 
 // Blocks sorted by display_order, visible only
 const blocks = computed<Block[]>(() =>
   (pageTree.value?.layout ?? [])
-    .filter((b) => b.visible)
+    .filter(b => b.visible)
     .sort((a, b) => a.display_order - b.display_order),
 )
 
 // ── Time-on-page tracking ─────────────────────────────────────────────────────
 let _startTime = 0
-let _timeSpent = 0   // seconds accumulated in previous saves; reset after each save
+let _timeSpent = 0 // seconds accumulated in previous saves; reset after each save
 
 // ── Fetch ────────────────────────────────────────────────────────────────────
 onMounted(async () => {
@@ -64,8 +68,8 @@ onMounted(async () => {
       api.get<Tutorial>(`/tutorials/by-slug/${slug}`),
       api.get<PageTree>(`/tutorials/by-slug/${slug}/page-tree`),
     ])
-    tutorial.value  = tutRes.data
-    pageTree.value  = treeRes.data
+    tutorial.value = tutRes.data
+    pageTree.value = treeRes.data
     fetchOk = true
   } catch (err: any) {
     if (err.response?.status === 404) notFound.value = true
@@ -96,7 +100,9 @@ onBeforeUnmount(() => {
 // ── Progress — load ──────────────────────────────────────────────────────────
 const STORAGE_KEY = 'techlearn_progress'
 
-function progressKey() { return tutorial.value?.id ?? '' }
+function progressKey() {
+  return tutorial.value?.id ?? ''
+}
 
 async function loadProgress() {
   const key = progressKey()
@@ -106,21 +112,25 @@ async function loadProgress() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
     if (stored[key]) {
-      readPct.value    = stored[key].read_percentage ?? 0
+      readPct.value = stored[key].read_percentage ?? 0
       lastBlockId.value = stored[key].last_block_id ?? null
-      _timeSpent       = stored[key].time_spent_seconds ?? 0
+      _timeSpent = stored[key].time_spent_seconds ?? 0
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 
   // Authenticated: prefer DB values (more accurate cross-device)
   if (auth.isAuthenticated) {
     try {
       const res = await api.get(`/progress/${key}`)
-      const d   = res.data
+      const d = res.data
       if (d.read_percentage > readPct.value) readPct.value = d.read_percentage
-      if (d.last_block_id)  lastBlockId.value = d.last_block_id
+      if (d.last_block_id) lastBlockId.value = d.last_block_id
       if (d.time_spent_seconds) _timeSpent = d.time_spent_seconds
-    } catch { /* 404 = no record yet, that's fine */ }
+    } catch {
+      /* 404 = no record yet, that's fine */
+    }
   }
 
   // Scroll to last position after DOM renders
@@ -138,15 +148,19 @@ async function loadProgress() {
 // Lazy images have no height until they load, so ones above the target would
 // push it down after the scroll. Load them first, for at most 3 seconds.
 async function loadImagesAbove(el: Element) {
-  const above = [...document.querySelectorAll<HTMLImageElement>('.tutorial-canvas img')]
-    .filter((img) => !img.complete && img.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const above = [...document.querySelectorAll<HTMLImageElement>('.tutorial-canvas img')].filter(
+    img => !img.complete && img.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
   if (!above.length) return
-  const loaded = above.map((img) => new Promise<void>((resolve) => {
-    img.addEventListener('load', () => resolve(), { once: true })
-    img.addEventListener('error', () => resolve(), { once: true })
-    img.loading = 'eager'
-  }))
-  await Promise.race([Promise.all(loaded), new Promise((resolve) => setTimeout(resolve, 3000))])
+  const loaded = above.map(
+    img =>
+      new Promise<void>(resolve => {
+        img.addEventListener('load', () => resolve(), { once: true })
+        img.addEventListener('error', () => resolve(), { once: true })
+        img.loading = 'eager'
+      }),
+  )
+  await Promise.race([Promise.all(loaded), new Promise(resolve => setTimeout(resolve, 3000))])
 }
 
 // ── Progress — save ──────────────────────────────────────────────────────────
@@ -160,10 +174,10 @@ function saveProgress() {
 
   const timeSpent = currentTimeSpent()
   const payload = {
-    read_percentage:    readPct.value,
-    last_block_id:      lastBlockId.value,
+    read_percentage: readPct.value,
+    last_block_id: lastBlockId.value,
     time_spent_seconds: timeSpent,
-    last_accessed:      new Date().toISOString(),
+    last_accessed: new Date().toISOString(),
   }
 
   // Always write localStorage
@@ -171,7 +185,9 @@ function saveProgress() {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
     stored[key] = payload
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 
   // Authenticated: also persist to API (fire-and-forget)
   if (auth.isAuthenticated) {
@@ -194,31 +210,41 @@ let observer: IntersectionObserver | null = null
 
 function setupProgressTracking() {
   observer = new IntersectionObserver(
-    (entries) => {
+    entries => {
       let changed = false
-      entries.forEach((entry) => {
+      entries.forEach(entry => {
         if (!entry.isIntersecting) return
-        const el    = entry.target as HTMLElement
+        const el = entry.target as HTMLElement
         const order = Number(el.dataset.order ?? 0)
         const total = blocks.value.length || 1
-        const pct   = Math.round(((order + 1) / total) * 100)
-        const bid   = el.dataset.blockId ?? null
+        const pct = Math.round(((order + 1) / total) * 100)
+        const bid = el.dataset.blockId ?? null
 
-        if (pct > readPct.value) { readPct.value = pct; changed = true }
-        if (bid) { lastBlockId.value = bid; changed = true }
+        if (pct > readPct.value) {
+          readPct.value = pct
+          changed = true
+        }
+        if (bid) {
+          lastBlockId.value = bid
+          changed = true
+        }
       })
       if (changed) saveProgress()
     },
     { threshold: 0.4 },
   )
 
-  document.querySelectorAll('[data-block-id]').forEach((el) => observer!.observe(el))
+  document.querySelectorAll('[data-block-id]').forEach(el => observer!.observe(el))
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function formatDate(iso?: string | null) {
   if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 }
 
 // Grid column span → Tailwind class (must be static strings for purge-safety)
@@ -250,7 +276,6 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 <template>
   <PageNotFound v-if="notFound" tutorial :path="route.path" />
   <div v-else class="min-h-screen bg-white">
-
     <!-- ── Toast ─────────────────────────────────────────────────────────────── -->
     <Transition name="fade">
       <div
@@ -266,14 +291,28 @@ function safeCssValue(v: string | null | undefined): string | undefined {
     </Transition>
 
     <!-- ── Sticky nav ─────────────────────────────────────────────────────────── -->
-    <nav class="sticky top-0 z-20 bg-white/90 backdrop-blur-sm border-b border-gray-100" aria-label="Tutorial navigation">
+    <nav
+      class="sticky top-0 z-20 bg-white/90 backdrop-blur-sm border-b border-gray-100"
+      aria-label="Tutorial navigation"
+    >
       <div class="max-w-4xl mx-auto px-6 h-12 flex items-center justify-between">
         <RouterLink
           to="/learn"
           class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 19l-7-7m0 0l7-7m-7 7h18"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+            />
           </svg>
           All tutorials
         </RouterLink>
@@ -294,7 +333,9 @@ function safeCssValue(v: string | null | undefined): string | undefined {
                 :style="{ width: `${readPct}%` }"
               />
             </div>
-            <span class="text-xs text-gray-600 tabular-nums" aria-hidden="true">{{ readPct }}%</span>
+            <span class="text-xs text-gray-600 tabular-nums" aria-hidden="true"
+              >{{ readPct }}%</span
+            >
           </div>
 
           <!-- Edit button -->
@@ -326,7 +367,13 @@ function safeCssValue(v: string | null | undefined): string | undefined {
     </nav>
 
     <!-- ── Loading skeleton ──────────────────────────────────────────────────── -->
-    <div v-if="loading" class="mx-auto px-6 py-12" style="max-width: 56rem" aria-busy="true" aria-label="Loading tutorial">
+    <div
+      v-if="loading"
+      class="mx-auto px-6 py-12"
+      style="max-width: 56rem"
+      aria-busy="true"
+      aria-label="Loading tutorial"
+    >
       <!-- Header skeleton -->
       <div class="mb-10 border-b border-gray-100 pb-10">
         <div class="flex gap-2 mb-5">
@@ -345,8 +392,13 @@ function safeCssValue(v: string | null | undefined): string | undefined {
     </div>
 
     <template v-else-if="tutorial && pageTree">
-
-      <SeriesBar v-if="series" :series="series" :tutorial-id="tutorial.id" :done="seriesDone" placement="top" />
+      <SeriesBar
+        v-if="series"
+        :series="series"
+        :tutorial-id="tutorial.id"
+        :done="seriesDone"
+        placement="top"
+      />
 
       <!-- ── Article header ─────────────────────────────────────────────────────── -->
       <header
@@ -357,29 +409,46 @@ function safeCssValue(v: string | null | undefined): string | undefined {
           <span
             v-if="tutorial.category"
             class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700"
-          >{{ tutorial.category }}</span>
+            >{{ tutorial.category }}</span
+          >
           <span
             v-if="tutorial.metadata?.difficulty"
             class="text-xs font-medium px-2.5 py-1 rounded-full"
             :class="{
-              'bg-green-50 text-green-700':   tutorial.metadata.difficulty === 'beginner',
+              'bg-green-50 text-green-700': tutorial.metadata.difficulty === 'beginner',
               'bg-yellow-50 text-yellow-700': tutorial.metadata.difficulty === 'intermediate',
-              'bg-red-50 text-red-700':       tutorial.metadata.difficulty === 'advanced',
+              'bg-red-50 text-red-700': tutorial.metadata.difficulty === 'advanced',
             }"
-          >{{ tutorial.metadata.difficulty }}</span>
+            >{{ tutorial.metadata.difficulty }}</span
+          >
           <span
             v-for="tag in tutorial.tags"
             :key="tag"
             class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700"
-          >#{{ tag }}</span>
+            >#{{ tag }}</span
+          >
         </div>
 
-        <h1 class="text-4xl font-bold text-gray-900 leading-tight mb-3 text-balance">{{ tutorial.title }}</h1>
-        <p v-if="tutorial.subtitle" class="text-xl text-gray-500 mb-4 max-w-(--reading-measure) text-pretty">{{ tutorial.subtitle }}</p>
-        <p v-if="tutorial.description" class="text-gray-500 leading-relaxed mb-6 max-w-(--reading-measure) text-pretty">{{ tutorial.description }}</p>
+        <h1 class="text-4xl font-bold text-gray-900 leading-tight mb-3 text-balance">
+          {{ tutorial.title }}
+        </h1>
+        <p
+          v-if="tutorial.subtitle"
+          class="text-xl text-gray-500 mb-4 max-w-(--reading-measure) text-pretty"
+        >
+          {{ tutorial.subtitle }}
+        </p>
+        <p
+          v-if="tutorial.description"
+          class="text-gray-500 leading-relaxed mb-6 max-w-(--reading-measure) text-pretty"
+        >
+          {{ tutorial.description }}
+        </p>
 
         <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600">
-          <span v-if="tutorial.published_at">Published {{ formatDate(tutorial.published_at) }}</span>
+          <span v-if="tutorial.published_at"
+            >Published {{ formatDate(tutorial.published_at) }}</span
+          >
           <span v-if="tutorial.metadata?.read_time_minutes">
             {{ tutorial.metadata.read_time_minutes }} min read
           </span>
@@ -423,43 +492,79 @@ function safeCssValue(v: string | null | undefined): string | undefined {
         :style="{ maxWidth: pageTree?.canvas_max_width ?? '56rem' }"
       >
         <div v-if="readPct >= 100" class="mb-6">
-          <AppIcon icon="check_circle" class="text-4xl text-green-500 block mb-2" aria-hidden="true" />
+          <AppIcon
+            icon="check_circle"
+            class="text-4xl text-green-500 block mb-2"
+            aria-hidden="true"
+          />
           <p class="font-semibold text-gray-900">Tutorial complete!</p>
           <p class="text-sm text-gray-600 mt-1">Well done — you've read everything.</p>
         </div>
-        <p v-else class="text-sm text-gray-600 mb-6">
-          {{ readPct }}% read — keep going!
-        </p>
+        <p v-else class="text-sm text-gray-600 mb-6">{{ readPct }}% read — keep going!</p>
         <div v-if="series" class="mb-8">
-          <SeriesBar :series="series" :tutorial-id="tutorial.id" :done="seriesDone" placement="bottom" />
+          <SeriesBar
+            :series="series"
+            :tutorial-id="tutorial.id"
+            :done="seriesDone"
+            placement="bottom"
+          />
         </div>
         <RouterLink
           to="/learn"
           class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+          <svg
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 19l-7-7m0 0l7-7m-7 7h18"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+            />
           </svg>
           Back to all tutorials
         </RouterLink>
       </footer>
-
     </template>
 
     <!-- ── 404 state ──────────────────────────────────────────────────────────── -->
     <div v-else-if="!loading" class="max-w-4xl mx-auto px-6 py-24 text-center">
       <AppIcon icon="menu_book" class="text-5xl text-gray-200 block mb-4" aria-hidden="true" />
-      <p class="text-gray-500">This tutorial couldn’t be loaded. Check your connection and reload the page.</p>
-      <RouterLink to="/learn" class="mt-4 inline-block text-blue-500 text-sm hover:underline">Browse tutorials</RouterLink>
+      <p class="text-gray-500">
+        This tutorial couldn’t be loaded. Check your connection and reload the page.
+      </p>
+      <RouterLink to="/learn" class="mt-4 inline-block text-blue-500 text-sm hover:underline"
+        >Browse tutorials</RouterLink
+      >
     </div>
-
   </div>
 </template>
 
 <style scoped>
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
 
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-.animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
 </style>

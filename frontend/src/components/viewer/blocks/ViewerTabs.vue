@@ -46,7 +46,6 @@ const alignStyle = computed(() => {
 
 <template>
   <div class="rounded-2xl border border-gray-200 overflow-hidden">
-
     <!-- Empty state -->
     <div v-if="!tabs.length" class="px-5 py-8 text-center text-gray-600">
       <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
@@ -70,17 +69,14 @@ const alignStyle = computed(() => {
             :key="t.id"
             :value="t.id"
             :class="tabStyle === 'pills' ? 'rounded-lg' : ''"
-          >{{ t.label || 'Tab' }}</VTab>
+            >{{ t.label || 'Tab' }}</VTab
+          >
         </VTabs>
       </div>
 
       <!-- Tab panels -->
       <VTabsWindow v-model="activeTab">
-        <VTabsWindowItem
-          v-for="t in tabs"
-          :key="t.id"
-          :value="t.id"
-        >
+        <VTabsWindowItem v-for="t in tabs" :key="t.id" :value="t.id">
           <div
             class="p-5 flex flex-col gap-4"
             :style="{ alignItems: alignStyle, minHeight: p.min_height || undefined }"
@@ -101,6 +97,5 @@ const alignStyle = computed(() => {
         </VTabsWindowItem>
       </VTabsWindow>
     </template>
-
   </div>
 </template>

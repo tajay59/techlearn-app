@@ -74,7 +74,9 @@ export const useBuilderStore = defineStore('builder', () => {
       deepClone(undoStack.value),
       deepClone(redoStack.value),
       syncedAt.value,
-    ).catch(() => { /* IDB unavailable — not fatal */ })
+    ).catch(() => {
+      /* IDB unavailable — not fatal */
+    })
   }
 
   function _commitSnapshot(state: PageTree) {
@@ -88,7 +90,11 @@ export const useBuilderStore = defineStore('builder', () => {
 
   // Immediate snapshot — used for structural changes (add, remove, move, toggle)
   function _snapshot() {
-    if (snapshotTimer) { clearTimeout(snapshotTimer); snapshotTimer = null; pendingSnapshot = null }
+    if (snapshotTimer) {
+      clearTimeout(snapshotTimer)
+      snapshotTimer = null
+      pendingSnapshot = null
+    }
     _commitSnapshot(deepClone(pageTree.value))
   }
 
@@ -158,18 +164,24 @@ export const useBuilderStore = defineStore('builder', () => {
   function removeBlock(id: string) {
     if (inputBlocked.value) return
     _snapshot()
-    pageTree.value.layout = pageTree.value.layout.filter((b) => b.id !== id)
+    pageTree.value.layout = pageTree.value.layout.filter(b => b.id !== id)
     useBuilderUIStore().notifyBlockRemoved(id)
   }
 
-  function addChildBlock(parentId: string, tabId: string, type: string, defaultProps: Record<string, unknown> = {}): string {
+  function addChildBlock(
+    parentId: string,
+    tabId: string,
+    type: string,
+    defaultProps: Record<string, unknown> = {},
+  ): string {
     if (inputBlocked.value) return ''
     _snapshot()
     const parent = findBlock(pageTree.value.layout, parentId)
     if (!parent) return ''
     const id = crypto.randomUUID()
     const child = {
-      id, type,
+      id,
+      type,
       grid: { x: 0, y: 0, w: 12, h: 4 },
       display_order: parent.children?.length ?? 0,
       visible: true,
@@ -196,7 +208,10 @@ export const useBuilderStore = defineStore('builder', () => {
     parent.children = parent.children.filter(c => c.id !== childId)
     const containers: Array<{ id: string; blockIds: string[] }> | undefined =
       (parent.props as any).tabs ?? (parent.props as any).items
-    if (containers) containers.forEach(t => { t.blockIds = t.blockIds.filter(id => id !== childId) })
+    if (containers)
+      containers.forEach(t => {
+        t.blockIds = t.blockIds.filter(id => id !== childId)
+      })
     useBuilderUIStore().notifyBlockRemoved(childId)
   }
 
@@ -206,7 +221,9 @@ export const useBuilderStore = defineStore('builder', () => {
     const layout = [...pageTree.value.layout]
     const [moved] = layout.splice(fromIndex, 1)
     layout.splice(toIndex, 0, moved)
-    layout.forEach((b, i) => { b.display_order = i })
+    layout.forEach((b, i) => {
+      b.display_order = i
+    })
     pageTree.value.layout = layout
   }
 
@@ -287,7 +304,9 @@ export const useBuilderStore = defineStore('builder', () => {
         pendingRecovery.value = session
         return
       }
-    } catch { /* IDB unavailable — fall through to server */ }
+    } catch {
+      /* IDB unavailable — fall through to server */
+    }
 
     await _loadFromServer(id)
   }
@@ -317,7 +336,11 @@ export const useBuilderStore = defineStore('builder', () => {
     const id = tutorialId.value
     if (!id) return
     pendingRecovery.value = null
-    try { await idbClear(id) } catch { /* ok */ }
+    try {
+      await idbClear(id)
+    } catch {
+      /* ok */
+    }
     await _loadFromServer(id)
   }
 
@@ -337,7 +360,9 @@ export const useBuilderStore = defineStore('builder', () => {
             await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
             _startHeartbeat()
             return true
-          } catch { /* fall through */ }
+          } catch {
+            /* fall through */
+          }
         }
         lockInfo.value = detail
       }
@@ -350,27 +375,32 @@ export const useBuilderStore = defineStore('builder', () => {
     _stopHeartbeat()
     try {
       await api.delete(`/tutorials/${tutorialId.value}/lock/release`)
-    } catch { /* already gone */ }
+    } catch {
+      /* already gone */
+    }
   }
 
   function _startHeartbeat() {
     _stopHeartbeat()
-    heartbeatInterval = setInterval(async () => {
-      if (!tutorialId.value) return
-      try {
-        await api.put(`/tutorials/${tutorialId.value}/lock/heartbeat`)
-      } catch {
-        // Lock expired or evicted — attempt silent re-acquire once
+    heartbeatInterval = setInterval(
+      async () => {
+        if (!tutorialId.value) return
         try {
-          await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
-          // Re-acquired successfully; continue editing
+          await api.put(`/tutorials/${tutorialId.value}/lock/heartbeat`)
         } catch {
-          // Another user holds it or server error — stop editing
-          _stopHeartbeat()
-          lockLost.value = true
+          // Lock expired or evicted — attempt silent re-acquire once
+          try {
+            await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
+            // Re-acquired successfully; continue editing
+          } catch {
+            // Another user holds it or server error — stop editing
+            _stopHeartbeat()
+            lockLost.value = true
+          }
         }
-      }
-    }, 5 * 60 * 1000)
+      },
+      5 * 60 * 1000,
+    )
   }
 
   function _stopHeartbeat() {
@@ -405,7 +435,11 @@ export const useBuilderStore = defineStore('builder', () => {
 
   function reset() {
     _stopHeartbeat()
-    if (snapshotTimer) { clearTimeout(snapshotTimer); snapshotTimer = null; pendingSnapshot = null }
+    if (snapshotTimer) {
+      clearTimeout(snapshotTimer)
+      snapshotTimer = null
+      pendingSnapshot = null
+    }
     tutorialId.value = null
     pageTree.value = { schema_version: '1.0', layout: [] }
     undoStack.value = []
@@ -421,11 +455,38 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   return {
-    tutorialId, pageTree, undoStack, redoStack,
-    isDirty, isSaving, lockInfo, lockLost,
-    localSavedAt, syncedAt, pendingRecovery, inputBlocked, setInputBlocked,
-    undo, redo, addBlock, removeBlock, addChildBlock, removeChildBlock, moveBlock, updateProp, updateStyle, updateGrid,
-    setCanvasMaxWidth, setSimulationType, toggleVisible, loadTutorial, resumeFromIDB, discardIDBAndLoad,
-    acquireLock, releaseLock, saveManual, reset,
+    tutorialId,
+    pageTree,
+    undoStack,
+    redoStack,
+    isDirty,
+    isSaving,
+    lockInfo,
+    lockLost,
+    localSavedAt,
+    syncedAt,
+    pendingRecovery,
+    inputBlocked,
+    setInputBlocked,
+    undo,
+    redo,
+    addBlock,
+    removeBlock,
+    addChildBlock,
+    removeChildBlock,
+    moveBlock,
+    updateProp,
+    updateStyle,
+    updateGrid,
+    setCanvasMaxWidth,
+    setSimulationType,
+    toggleVisible,
+    loadTutorial,
+    resumeFromIDB,
+    discardIDBAndLoad,
+    acquireLock,
+    releaseLock,
+    saveManual,
+    reset,
   }
 })

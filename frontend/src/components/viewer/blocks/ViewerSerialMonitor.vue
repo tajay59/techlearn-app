@@ -20,9 +20,33 @@ const props = defineProps<{
 // ── Theme ─────────────────────────────────────────────────────────────────────
 
 const THEMES = {
-  dark:   { bg: '#0d1117', surface: '#161b22', border: '#30363d', text: '#e6edf3', dim: '#8b949e', accent: '#58a6ff', toolbar: '#161b22' },
-  light:  { bg: '#f6f8fa', surface: '#ffffff', border: '#d0d7de', text: '#1f2328', dim: '#656d76', accent: '#0969da', toolbar: '#f6f8fa' },
-  matrix: { bg: '#000000', surface: '#0a0a0a', border: '#003300', text: '#00ff41', dim: '#007a1e', accent: '#00ff41', toolbar: '#0a0a0a' },
+  dark: {
+    bg: '#0d1117',
+    surface: '#161b22',
+    border: '#30363d',
+    text: '#e6edf3',
+    dim: '#8b949e',
+    accent: '#58a6ff',
+    toolbar: '#161b22',
+  },
+  light: {
+    bg: '#f6f8fa',
+    surface: '#ffffff',
+    border: '#d0d7de',
+    text: '#1f2328',
+    dim: '#656d76',
+    accent: '#0969da',
+    toolbar: '#f6f8fa',
+  },
+  matrix: {
+    bg: '#000000',
+    surface: '#0a0a0a',
+    border: '#003300',
+    text: '#00ff41',
+    dim: '#007a1e',
+    accent: '#00ff41',
+    toolbar: '#0a0a0a',
+  },
 }
 
 const th = computed(() => THEMES[props.theme ?? 'dark'])
@@ -34,7 +58,10 @@ type State = 'idle' | 'playing' | 'paused' | 'done'
 const state = ref<State>('idle')
 
 // displayLines: each entry is one rendered line with optional colour
-interface DisplayLine { text: string; color?: string }
+interface DisplayLine {
+  text: string
+  color?: string
+}
 const displayLines = ref<DisplayLine[]>([])
 
 // The terminal scroll container
@@ -63,20 +90,28 @@ let cursorTimer: ReturnType<typeof setInterval> | null = null
 
 function startCursor() {
   cursorVisible.value = true
-  cursorTimer = setInterval(() => { cursorVisible.value = !cursorVisible.value }, 500)
+  cursorTimer = setInterval(() => {
+    cursorVisible.value = !cursorVisible.value
+  }, 500)
 }
 function stopCursor() {
-  if (cursorTimer) { clearInterval(cursorTimer); cursorTimer = null }
+  if (cursorTimer) {
+    clearInterval(cursorTimer)
+    cursorTimer = null
+  }
   cursorVisible.value = false
 }
 
-const cursorChar = computed(() => (props.cursorStyle ?? 'block') === 'block' ? '█' : '|')
+const cursorChar = computed(() => ((props.cursorStyle ?? 'block') === 'block' ? '█' : '|'))
 
 // ── Replay engine ─────────────────────────────────────────────────────────────
 
 async function runReplay() {
   const src = props.lines ?? []
-  if (!src.length) { state.value = 'done'; return }
+  if (!src.length) {
+    state.value = 'done'
+    return
+  }
 
   for (const line of src) {
     if (cancelled.value) return
@@ -92,7 +127,10 @@ async function runReplay() {
       const idx = displayLines.value.length - 1
       for (const ch of line.text) {
         if (cancelled.value) return
-        displayLines.value[idx] = { ...displayLines.value[idx], text: displayLines.value[idx].text + ch }
+        displayLines.value[idx] = {
+          ...displayLines.value[idx],
+          text: displayLines.value[idx].text + ch,
+        }
         await scrollBottom()
         await sleep(charDelay.value)
       }
@@ -150,19 +188,30 @@ onUnmounted(() => {
 })
 
 // Reset when lines prop changes (author edited content in builder)
-watch(() => props.lines, () => {
-  cancelled.value = true
-  stopCursor()
-  displayLines.value = []
-  state.value = 'idle'
-  if (props.autoPlay) setTimeout(play, 100)
-}, { deep: true })
+watch(
+  () => props.lines,
+  () => {
+    cancelled.value = true
+    stopCursor()
+    displayLines.value = []
+    state.value = 'idle'
+    if (props.autoPlay) setTimeout(play, 100)
+  },
+  { deep: true },
+)
 
 // ── Toolbar helpers ───────────────────────────────────────────────────────────
 
 const BAUD_LABELS: Record<number, string> = {
-  300: '300', 1200: '1200', 2400: '2400', 4800: '4800',
-  9600: '9600', 19200: '19200', 38400: '38400', 57600: '57600', 115200: '115200',
+  300: '300',
+  1200: '1200',
+  2400: '2400',
+  4800: '4800',
+  9600: '9600',
+  19200: '19200',
+  38400: '38400',
+  57600: '57600',
+  115200: '115200',
 }
 
 const baudLabel = computed(() => {
@@ -176,7 +225,10 @@ const showBar = computed(() => props.showToolbar !== false)
 <template>
   <div
     class="rounded-xl overflow-hidden not-prose"
-    :style="{ border: `1px solid ${th.border}`, fontFamily: `'Fira Code','Cascadia Code','JetBrains Mono',ui-monospace,monospace` }"
+    :style="{
+      border: `1px solid ${th.border}`,
+      fontFamily: `'Fira Code','Cascadia Code','JetBrains Mono',ui-monospace,monospace`,
+    }"
   >
     <!-- ── Toolbar ──────────────────────────────────────────────────────────── -->
     <div
@@ -191,12 +243,14 @@ const showBar = computed(() => props.showToolbar !== false)
         <span
           class="text-[11px] px-1.5 py-0.5 rounded font-mono"
           :style="{ backgroundColor: th.border, color: th.dim }"
-        >{{ baudLabel }}</span>
+          >{{ baudLabel }}</span
+        >
         <span
           v-if="state === 'done'"
           class="text-[11px] px-1.5 py-0.5 rounded font-mono"
           :style="{ backgroundColor: th.border, color: th.accent }"
-        >DONE</span>
+          >DONE</span
+        >
       </div>
 
       <!-- Right: controls -->
@@ -260,11 +314,13 @@ const showBar = computed(() => props.showToolbar !== false)
           :key="i"
           class="whitespace-pre-wrap break-all leading-relaxed"
           :style="{ color: line.color || th.text, minHeight: '1.6em' }"
-        >{{ line.text
+        >
+          {{ line.text
           }}<span
             v-if="i === displayLines.length - 1 && state === 'playing' && cursorVisible"
             :style="{ color: th.accent }"
-          >{{ cursorChar }}</span>
+            >{{ cursorChar }}</span
+          >
         </div>
       </div>
     </div>

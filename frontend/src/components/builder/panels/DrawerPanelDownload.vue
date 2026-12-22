@@ -10,7 +10,9 @@ const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
 
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -22,12 +24,10 @@ function onAssetSelect(id: string) {
   update('asset_id', id)
   update('src', '')
 }
-
 </script>
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -35,24 +35,23 @@ function onAssetSelect(id: string) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1]">
-
           <!-- File -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>File</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <!-- Asset picker -->
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Library asset</div>
                   <div class="flex gap-2 items-center">
-                    <div class="flex-1 text-xs text-gray-600 truncate bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 min-h-8.5">
+                    <div
+                      class="flex-1 text-xs text-gray-600 truncate bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 min-h-8.5"
+                    >
                       {{ p.asset_id || 'No file selected' }}
                     </div>
                     <VBtn
@@ -61,7 +60,8 @@ function onAssetSelect(id: string) {
                       color="primary"
                       prepend-icon="mdi-folder-open-outline"
                       @click="assetPickerOpen = true"
-                    >Browse</VBtn>
+                      >Browse</VBtn
+                    >
                     <VBtn
                       v-if="p.asset_id"
                       variant="text"
@@ -97,11 +97,15 @@ function onAssetSelect(id: string) {
                     hide-details
                     placeholder="https://…"
                     class="border rounded-xl border-neutral-300 overflow-hidden"
-                    @update:model-value="v => { update('src', v); update('asset_id', '') }"
+                    @update:model-value="
+                      v => {
+                        update('src', v)
+                        update('asset_id', '')
+                      }
+                    "
                   />
                   <AddressWarning :value="p.src" kind="file" />
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -111,7 +115,6 @@ function onAssetSelect(id: string) {
             <VExpansionPanelTitle>Content</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Button label</div>
                   <VTextField
@@ -127,7 +130,9 @@ function onAssetSelect(id: string) {
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Description <span class="text-gray-400">(optional)</span></div>
+                  <div class="text-[11px] text-gray-500 mb-1">
+                    Description <span class="text-gray-400">(optional)</span>
+                  </div>
                   <VTextarea
                     :model-value="(p.description as string) ?? ''"
                     density="compact"
@@ -143,7 +148,9 @@ function onAssetSelect(id: string) {
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">File size hint <span class="text-gray-400">(optional)</span></div>
+                  <div class="text-[11px] text-gray-500 mb-1">
+                    File size hint <span class="text-gray-400">(optional)</span>
+                  </div>
                   <VTextField
                     :model-value="(p.sizeHint as string) ?? ''"
                     density="compact"
@@ -157,7 +164,9 @@ function onAssetSelect(id: string) {
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Filename override <span class="text-gray-400">(optional)</span></div>
+                  <div class="text-[11px] text-gray-500 mb-1">
+                    Filename override <span class="text-gray-400">(optional)</span>
+                  </div>
                   <VTextField
                     :model-value="(p.filename as string) ?? ''"
                     density="compact"
@@ -168,13 +177,13 @@ function onAssetSelect(id: string) {
                     class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('filename', v)"
                   />
-                  <div class="text-[10px] text-gray-400 mt-1">Sets the suggested filename when the user saves the file</div>
+                  <div class="text-[10px] text-gray-400 mt-1">
+                    Sets the suggested filename when the user saves the file
+                  </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -182,9 +191,8 @@ function onAssetSelect(id: string) {
             CONTAINER TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="container">
-      <PanelContainerStyle :block="block" />
+        <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

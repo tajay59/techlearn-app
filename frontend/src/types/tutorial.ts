@@ -1,10 +1,31 @@
 import type {
-  HeroProps, SectionHeadingProps, HeadingProps, ParagraphProps,
-  CalloutProps, NoteProps, ImageProps, VideoProps, TableProps,
-  PdfViewerProps, DownloadProps, CodeBlockProps, MermaidProps,
-  MathEquationProps, HtmlEmbedProps, ButtonProps, QuizProps, PollProps,
-  TabsProps, AccordionProps, TimelineProps, MqttChartProps, MqttValueProps,
-  MqttGaugeProps, SensorFeedProps, SimulationProps, CarouselProps,
+  HeroProps,
+  SectionHeadingProps,
+  HeadingProps,
+  ParagraphProps,
+  CalloutProps,
+  NoteProps,
+  ImageProps,
+  VideoProps,
+  TableProps,
+  PdfViewerProps,
+  DownloadProps,
+  CodeBlockProps,
+  MermaidProps,
+  MathEquationProps,
+  HtmlEmbedProps,
+  ButtonProps,
+  QuizProps,
+  PollProps,
+  TabsProps,
+  AccordionProps,
+  TimelineProps,
+  MqttChartProps,
+  MqttValueProps,
+  MqttGaugeProps,
+  SensorFeedProps,
+  SimulationProps,
+  CarouselProps,
   FlashcardDeckProps,
   ProcedureProps,
   ImageHotspotProps,
@@ -112,54 +133,77 @@ export interface Block<T extends string = string, P = Record<string, unknown>> {
   children: AnyBlock[]
 }
 
-export type HeroBlock            = Block<'hero',            HeroProps>
-export type SectionHeadingBlock  = Block<'section_heading', SectionHeadingProps>
-export type HeadingBlock         = Block<'heading',         HeadingProps>
-export type ParagraphBlock       = Block<'paragraph',       ParagraphProps>
-export type CalloutBlock         = Block<'callout',         CalloutProps>
-export type NoteBlock            = Block<'note',            NoteProps>
-export type ImageBlock           = Block<'image',           ImageProps>
-export type VideoBlock           = Block<'video',           VideoProps>
-export type TableBlock           = Block<'table',           TableProps>
-export type PdfViewerBlock       = Block<'pdf_viewer',      PdfViewerProps>
-export type DownloadBlock        = Block<'download',        DownloadProps>
-export type CodeBlockBlock       = Block<'code_block',      CodeBlockProps>
-export type MermaidBlock         = Block<'mermaid',         MermaidProps>
-export type MathEquationBlock    = Block<'math_equation',   MathEquationProps>
-export type HtmlEmbedBlock       = Block<'html_embed',      HtmlEmbedProps>
-export type ButtonBlock          = Block<'button',          ButtonProps>
-export type QuizBlock            = Block<'quiz',            QuizProps>
-export type PollBlock            = Block<'poll',            PollProps>
-export type TabsBlock            = Block<'tabs',            TabsProps>
-export type AccordionBlock       = Block<'accordion',       AccordionProps>
-export type TimelineBlock        = Block<'timeline',        TimelineProps>
-export type MqttChartBlock       = Block<'mqtt_chart',      MqttChartProps>
-export type MqttValueBlock       = Block<'mqtt_value',      MqttValueProps>
-export type MqttGaugeBlock       = Block<'mqtt_gauge',      MqttGaugeProps>
-export type SensorFeedBlock      = Block<'sensor_feed',     SensorFeedProps>
-export type SimElectronicsBlock  = Block<'sim_electronics', SimulationProps>
-export type SimPhysicsBlock      = Block<'sim_physics',     SimulationProps>
-export type SimEmbeddedBlock     = Block<'sim_embedded',    SimulationProps>
-export type SimSignalBlock       = Block<'sim_signal',      SimulationProps>
-export type SimWeatherBlock      = Block<'sim_weather',     SimulationProps>
-export type SimControlBlock      = Block<'sim_control',     SimulationProps>
-export type CarouselBlock        = Block<'carousel',        CarouselProps>
-export type FlashcardDeckBlock   = Block<'flashcard_deck',  FlashcardDeckProps>
-export type ProcedureBlock       = Block<'procedure',       ProcedureProps>
-export type ImageHotspotBlock      = Block<'image_hotspot',    ImageHotspotProps>
-export type ComparisonTableBlock   = Block<'comparison_table', ComparisonTableProps>
-export type AnnotatedCodeBlock     = Block<'annotated_code',   AnnotatedCodeProps>
-export type SerialMonitorBlock     = Block<'serial_monitor',   SerialMonitorProps>
+export type HeroBlock = Block<'hero', HeroProps>
+export type SectionHeadingBlock = Block<'section_heading', SectionHeadingProps>
+export type HeadingBlock = Block<'heading', HeadingProps>
+export type ParagraphBlock = Block<'paragraph', ParagraphProps>
+export type CalloutBlock = Block<'callout', CalloutProps>
+export type NoteBlock = Block<'note', NoteProps>
+export type ImageBlock = Block<'image', ImageProps>
+export type VideoBlock = Block<'video', VideoProps>
+export type TableBlock = Block<'table', TableProps>
+export type PdfViewerBlock = Block<'pdf_viewer', PdfViewerProps>
+export type DownloadBlock = Block<'download', DownloadProps>
+export type CodeBlockBlock = Block<'code_block', CodeBlockProps>
+export type MermaidBlock = Block<'mermaid', MermaidProps>
+export type MathEquationBlock = Block<'math_equation', MathEquationProps>
+export type HtmlEmbedBlock = Block<'html_embed', HtmlEmbedProps>
+export type ButtonBlock = Block<'button', ButtonProps>
+export type QuizBlock = Block<'quiz', QuizProps>
+export type PollBlock = Block<'poll', PollProps>
+export type TabsBlock = Block<'tabs', TabsProps>
+export type AccordionBlock = Block<'accordion', AccordionProps>
+export type TimelineBlock = Block<'timeline', TimelineProps>
+export type MqttChartBlock = Block<'mqtt_chart', MqttChartProps>
+export type MqttValueBlock = Block<'mqtt_value', MqttValueProps>
+export type MqttGaugeBlock = Block<'mqtt_gauge', MqttGaugeProps>
+export type SensorFeedBlock = Block<'sensor_feed', SensorFeedProps>
+export type SimElectronicsBlock = Block<'sim_electronics', SimulationProps>
+export type SimPhysicsBlock = Block<'sim_physics', SimulationProps>
+export type SimEmbeddedBlock = Block<'sim_embedded', SimulationProps>
+export type SimSignalBlock = Block<'sim_signal', SimulationProps>
+export type SimWeatherBlock = Block<'sim_weather', SimulationProps>
+export type SimControlBlock = Block<'sim_control', SimulationProps>
+export type CarouselBlock = Block<'carousel', CarouselProps>
+export type FlashcardDeckBlock = Block<'flashcard_deck', FlashcardDeckProps>
+export type ProcedureBlock = Block<'procedure', ProcedureProps>
+export type ImageHotspotBlock = Block<'image_hotspot', ImageHotspotProps>
+export type ComparisonTableBlock = Block<'comparison_table', ComparisonTableProps>
+export type AnnotatedCodeBlock = Block<'annotated_code', AnnotatedCodeProps>
+export type SerialMonitorBlock = Block<'serial_monitor', SerialMonitorProps>
 
 export type AnyBlock =
-  | HeroBlock | SectionHeadingBlock | HeadingBlock | ParagraphBlock
-  | CalloutBlock | NoteBlock | ImageBlock | VideoBlock | TableBlock
-  | PdfViewerBlock | DownloadBlock | CodeBlockBlock | MermaidBlock
-  | MathEquationBlock | HtmlEmbedBlock | ButtonBlock | QuizBlock
-  | PollBlock | TabsBlock | AccordionBlock | TimelineBlock
-  | MqttChartBlock | MqttValueBlock | MqttGaugeBlock | SensorFeedBlock
-  | SimElectronicsBlock | SimPhysicsBlock | SimEmbeddedBlock
-  | SimSignalBlock | SimWeatherBlock | SimControlBlock
+  | HeroBlock
+  | SectionHeadingBlock
+  | HeadingBlock
+  | ParagraphBlock
+  | CalloutBlock
+  | NoteBlock
+  | ImageBlock
+  | VideoBlock
+  | TableBlock
+  | PdfViewerBlock
+  | DownloadBlock
+  | CodeBlockBlock
+  | MermaidBlock
+  | MathEquationBlock
+  | HtmlEmbedBlock
+  | ButtonBlock
+  | QuizBlock
+  | PollBlock
+  | TabsBlock
+  | AccordionBlock
+  | TimelineBlock
+  | MqttChartBlock
+  | MqttValueBlock
+  | MqttGaugeBlock
+  | SensorFeedBlock
+  | SimElectronicsBlock
+  | SimPhysicsBlock
+  | SimEmbeddedBlock
+  | SimSignalBlock
+  | SimWeatherBlock
+  | SimControlBlock
   | CarouselBlock
   | FlashcardDeckBlock
   | ProcedureBlock

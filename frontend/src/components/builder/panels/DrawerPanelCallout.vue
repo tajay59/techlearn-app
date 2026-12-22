@@ -15,19 +15,21 @@ function update(key: string, value: unknown) {
 const tab = ref('component')
 
 const VARIANTS = [
-  { value: 'note',      label: 'Note',      dot: '#60a5fa' },
-  { value: 'warning',   label: 'Warning',   dot: '#f59e0b' },
-  { value: 'tip',       label: 'Tip',       dot: '#34d399' },
+  { value: 'note', label: 'Note', dot: '#60a5fa' },
+  { value: 'warning', label: 'Warning', dot: '#f59e0b' },
+  { value: 'tip', label: 'Tip', dot: '#34d399' },
   { value: 'important', label: 'Important', dot: '#f87171' },
 ]
 
 // '' = outlined all round, the default (viewer ViewerCallout.vue).
-const accentSide = computed(() => (p.value.accentSide as string | undefined) ?? (p.value.accentWidth ? 'left' : ''))
+const accentSide = computed(
+  () => (p.value.accentSide as string | undefined) ?? (p.value.accentWidth ? 'left' : ''),
+)
 const ACCENT_SIDES = [
-  { value: '',       label: 'All'    },
-  { value: 'left',   label: 'Left'   },
-  { value: 'right',  label: 'Right'  },
-  { value: 'top',    label: 'Top'    },
+  { value: '', label: 'All' },
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+  { value: 'top', label: 'Top' },
   { value: 'bottom', label: 'Bottom' },
 ]
 
@@ -35,39 +37,47 @@ const ACCENT_SIDES = [
 const ta = ref<HTMLTextAreaElement | null>(null)
 
 function wrapSelection(before: string, after: string = before) {
-  const el = ta.value; if (!el) return
-  const s = el.selectionStart, e = el.selectionEnd
+  const el = ta.value
+  if (!el) return
+  const s = el.selectionStart,
+    e = el.selectionEnd
   const sel = el.value.slice(s, e)
   const wrapped = sel ? `${before}${sel}${after}` : `${before}text${after}`
   update('body', el.value.slice(0, s) + wrapped + el.value.slice(e))
-  setTimeout(() => { el.focus(); el.setSelectionRange(s + before.length, s + before.length + (sel || 'text').length) }, 0)
+  setTimeout(() => {
+    el.focus()
+    el.setSelectionRange(s + before.length, s + before.length + (sel || 'text').length)
+  }, 0)
 }
 
 function insertLink() {
-  const el = ta.value; if (!el) return
-  const s = el.selectionStart, e = el.selectionEnd
+  const el = ta.value
+  if (!el) return
+  const s = el.selectionStart,
+    e = el.selectionEnd
   const sel = el.value.slice(s, e) || 'link text'
   const snippet = `[${sel}](https://)`
   update('body', el.value.slice(0, s) + snippet + el.value.slice(e))
-  setTimeout(() => { el.focus(); el.setSelectionRange(s + sel.length + 3, s + snippet.length - 1) }, 0)
+  setTimeout(() => {
+    el.focus()
+    el.setSelectionRange(s + sel.length + 3, s + snippet.length - 1)
+  }, 0)
 }
 
 const TOOLBAR = [
-  { title: 'Bold',          icon: 'format_bold',           action: () => wrapSelection('**') },
-  { title: 'Italic',        icon: 'format_italic',         action: () => wrapSelection('_') },
-  { title: 'Inline code',   icon: 'code',                  action: () => wrapSelection('`') },
-  { title: 'Link',          icon: 'link',                  action: insertLink },
-  { title: 'Bullet list',   icon: 'format_list_bulleted',  action: () => wrapSelection('- ', '') },
-  { title: 'Numbered list', icon: 'format_list_numbered',  action: () => wrapSelection('1. ', '') },
-  { title: 'Blockquote',    icon: 'format_quote',          action: () => wrapSelection('> ', '') },
-  { title: 'Heading',       icon: 'title',                 action: () => wrapSelection('## ', '') },
+  { title: 'Bold', icon: 'format_bold', action: () => wrapSelection('**') },
+  { title: 'Italic', icon: 'format_italic', action: () => wrapSelection('_') },
+  { title: 'Inline code', icon: 'code', action: () => wrapSelection('`') },
+  { title: 'Link', icon: 'link', action: insertLink },
+  { title: 'Bullet list', icon: 'format_list_bulleted', action: () => wrapSelection('- ', '') },
+  { title: 'Numbered list', icon: 'format_list_numbered', action: () => wrapSelection('1. ', '') },
+  { title: 'Blockquote', icon: 'format_quote', action: () => wrapSelection('> ', '') },
+  { title: 'Heading', icon: 'title', action: () => wrapSelection('## ', '') },
 ]
-
 </script>
 
 <template>
   <VSheet class="flex-1 overflow-y-auto flex flex-col">
-
     <VTabs v-model="tab" color="primary" density="compact">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
@@ -75,18 +85,19 @@ const TOOLBAR = [
     <VDivider />
 
     <VTabsWindow v-model="tab" class="flex-1">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component" class="flex flex-col">
-
         <!-- Variant -->
         <div class="px-4 pt-3 pb-2">
           <div class="text-[11px] text-gray-500 mb-1.5">Variant</div>
           <VBtnToggle
             :model-value="p.variant ?? 'note'"
-            mandatory density="compact" variant="outlined" rounded="lg"
+            mandatory
+            density="compact"
+            variant="outlined"
+            rounded="lg"
             class="grid grid-cols-2 w-full"
             @update:model-value="v => update('variant', v)"
           >
@@ -106,10 +117,20 @@ const TOOLBAR = [
             <div class="text-[10px] text-gray-400 mb-1">Side</div>
             <VBtnToggle
               :model-value="accentSide"
-              mandatory density="compact" variant="outlined" divided rounded="lg" class="w-full"
+              mandatory
+              density="compact"
+              variant="outlined"
+              divided
+              rounded="lg"
+              class="w-full"
               @update:model-value="v => update('accentSide', v)"
             >
-              <VBtn v-for="s in ACCENT_SIDES" :key="s.value" :value="s.value" class="flex-1 text-xs">
+              <VBtn
+                v-for="s in ACCENT_SIDES"
+                :key="s.value"
+                :value="s.value"
+                class="flex-1 text-xs"
+              >
                 {{ s.label }}
               </VBtn>
             </VBtnToggle>
@@ -118,7 +139,10 @@ const TOOLBAR = [
             <div class="text-[10px] text-gray-400 mb-1">Width</div>
             <VTextField
               :model-value="(p.accentWidth as string) ?? ''"
-              density="compact" variant="solo-inverted" flat hide-details
+              density="compact"
+              variant="solo-inverted"
+              flat
+              hide-details
               class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="4px"
               @update:model-value="v => update('accentWidth', v)"
@@ -135,7 +159,10 @@ const TOOLBAR = [
           </div>
           <VTextField
             :model-value="(p.header as string) ?? ''"
-            density="compact" variant="solo-inverted" flat hide-details
+            density="compact"
+            variant="solo-inverted"
+            flat
+            hide-details
             class="border rounded-xl border-neutral-300 overflow-hidden"
             :placeholder="((p.variant ?? 'note') as string).toUpperCase()"
             @update:model-value="v => update('header', v)"
@@ -151,7 +178,9 @@ const TOOLBAR = [
             v-for="btn in TOOLBAR"
             :key="btn.title"
             :title="btn.title"
-            icon variant="text" size="x-small"
+            icon
+            variant="text"
+            size="x-small"
             class="text-gray-500"
             @click="btn.action()"
           >
@@ -173,19 +202,21 @@ const TOOLBAR = [
             placeholder="Callout body text…"
             class="font-mono text-xs border rounded-xl border-neutral-300 overflow-hidden"
             @update:model-value="v => update('body', v)"
-            @vue:mounted="(vnode: any) => { ta = vnode.el?.querySelector('textarea') ?? null }"
+            @vue:mounted="
+              (vnode: any) => {
+                ta = vnode.el?.querySelector('textarea') ?? null
+              }
+            "
           />
         </div>
-
       </VTabsWindowItem>
 
       <!-- ══════════════════════════════════════════════
             CONTAINER TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="container">
-      <PanelContainerStyle :block="block" />
+        <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

@@ -33,18 +33,20 @@ const props = defineProps<{
 
 const pdfSrc = computed(() => {
   if (props.assetId) return `/media/${props.assetId}?variant=original`
-  return safeFile(props.src) ?? ''  // Security model TH-61
+  return safeFile(props.src) ?? '' // Security model TH-61
 })
 
 // ── State ──────────────────────────────────────────────────────────────────────
 
 const currentPage = ref(props.initialPage ?? 1)
-const pageCount   = ref(0)
-const isLoading   = ref(false)
-const hasError    = ref(false)
+const pageCount = ref(0)
+const isLoading = ref(false)
+const hasError = ref(false)
 
 // Sanitise: old blocks stored zoom:1 (should be 100), so treat any value <10 as 100
-function sanitiseZoom(v: number | undefined) { return (!v || v < 10) ? 100 : v }
+function sanitiseZoom(v: number | undefined) {
+  return !v || v < 10 ? 100 : v
+}
 const localZoom = ref(sanitiseZoom(props.zoom))
 
 // The viewer carries pdf.js (over 1 MB), so it is downloaded only where a PDF is
@@ -61,16 +63,25 @@ async function loadViewer() {
   }
 }
 
-watch(() => pdfSrc.value, () => {
-  if (!pdfSrc.value) return
-  loadViewer()
-  currentPage.value = props.initialPage ?? 1
-  pageCount.value   = 0
-  isLoading.value   = true
-  hasError.value    = false
-}, { immediate: true })
+watch(
+  () => pdfSrc.value,
+  () => {
+    if (!pdfSrc.value) return
+    loadViewer()
+    currentPage.value = props.initialPage ?? 1
+    pageCount.value = 0
+    isLoading.value = true
+    hasError.value = false
+  },
+  { immediate: true },
+)
 
-watch(() => props.zoom, (v) => { localZoom.value = sanitiseZoom(v) })
+watch(
+  () => props.zoom,
+  v => {
+    localZoom.value = sanitiseZoom(v)
+  },
+)
 
 function onLoaded(pdf: any) {
   pageCount.value = pdf.numPages ?? 0
@@ -81,34 +92,42 @@ function onRendered() {
 }
 
 function onLoadError() {
-  hasError.value  = true
+  hasError.value = true
   isLoading.value = false
 }
 
 // ── Navigation / zoom ──────────────────────────────────────────────────────────
 
-function prevPage() { if (currentPage.value > 1) currentPage.value-- }
-function nextPage() { if (pageCount.value && currentPage.value < pageCount.value) currentPage.value++ }
-function zoomOut()  { localZoom.value = Math.max(25,  Math.round(localZoom.value / 25) * 25 - 25) }
-function zoomIn()   { localZoom.value = Math.min(400, Math.round(localZoom.value / 25) * 25 + 25) }
+function prevPage() {
+  if (currentPage.value > 1) currentPage.value--
+}
+function nextPage() {
+  if (pageCount.value && currentPage.value < pageCount.value) currentPage.value++
+}
+function zoomOut() {
+  localZoom.value = Math.max(25, Math.round(localZoom.value / 25) * 25 - 25)
+}
+function zoomIn() {
+  localZoom.value = Math.min(400, Math.round(localZoom.value / 25) * 25 + 25)
+}
 
 // ── Computed ───────────────────────────────────────────────────────────────────
 
-const containerHeight = computed(() => props.fillContainer ? '100%' : (props.height || '600px'))
+const containerHeight = computed(() => (props.fillContainer ? '100%' : props.height || '600px'))
 
 const downloadUrl = computed(() => {
   if (props.assetId) return `/media/${props.assetId}?variant=original`
-  return safeFile(props.src) ?? ''  // Security model TH-61
+  return safeFile(props.src) ?? '' // Security model TH-61
 })
 
 // ── 3-layer wrapper styles ─────────────────────────────────────────────────────
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -122,10 +141,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -134,7 +153,6 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-
       <!-- Empty state -->
       <div
         v-if="!pdfSrc"
@@ -145,7 +163,6 @@ const shellStyle = computed(() => {
       </div>
 
       <template v-else>
-
         <!-- Toolbar -->
         <div
           v-if="showToolbar !== false"
@@ -180,7 +197,9 @@ const shellStyle = computed(() => {
           >
             <AppIcon icon="remove" size="18" />
           </button>
-          <span class="text-xs text-gray-600 min-w-10 text-center select-none">{{ localZoom }}%</span>
+          <span class="text-xs text-gray-600 min-w-10 text-center select-none"
+            >{{ localZoom }}%</span
+          >
           <button
             class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 transition-colors"
             :disabled="localZoom >= 400"
@@ -246,8 +265,9 @@ const shellStyle = computed(() => {
         </div>
 
         <!-- Caption -->
-        <p v-if="caption" class="text-xs text-gray-500 italic mt-2 text-center px-1">{{ caption }}</p>
-
+        <p v-if="caption" class="text-xs text-gray-500 italic mt-2 text-center px-1">
+          {{ caption }}
+        </p>
       </template>
     </div>
   </div>

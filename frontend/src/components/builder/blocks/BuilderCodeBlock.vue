@@ -33,12 +33,12 @@ function parseHighlightLines(v: unknown): number[] {
 async function renderCode() {
   const h = await getHighlighter()
   const theme = (p.theme as BundledTheme) || DEFAULT_THEME
-  const lang = (p.language as string || 'text').toLowerCase()
+  const lang = ((p.language as string) || 'text').toLowerCase()
   const lines = parseHighlightLines(p.highlight_lines ?? p.highlightLines)
-  codeHtml.value = highlight(h, p.code as string || '', lang, theme, lines)
+  codeHtml.value = highlight(h, (p.code as string) || '', lang, theme, lines)
   const match = codeHtml.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
   const themeIsDark = SHIKI_THEMES.find(t => t.value === theme)?.dark !== false
-  codeBg.value = match ? match[1] : (themeIsDark ? '#1e1e1e' : '#ffffff')
+  codeBg.value = match ? match[1] : themeIsDark ? '#1e1e1e' : '#ffffff'
 }
 
 onMounted(renderCode)
@@ -56,36 +56,61 @@ function onCodeInput(e: Event) {
       v-if="!preview"
       class="flex items-center justify-between px-3 py-1.5 shrink-0 rounded-t-none"
       :style="{
-        backgroundColor: codeBg || (SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false ? '#1e1e1e' : '#ffffff'),
-        borderBottom: SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false ? '1px solid #374151' : '1px solid #e5e7eb',
+        backgroundColor:
+          codeBg ||
+          (SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false
+            ? '#1e1e1e'
+            : '#ffffff'),
+        borderBottom:
+          SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false
+            ? '1px solid #374151'
+            : '1px solid #e5e7eb',
       }"
     >
       <!-- Theme selector -->
       <select
         :value="(p.theme as string) || DEFAULT_THEME"
         class="text-[10px] px-1 py-0.5 rounded border border-gray-600 bg-gray-800 text-gray-300 cursor-pointer outline-none"
-        @change.stop="builder.updateProp(block.id, 'theme', ($event.target as HTMLSelectElement).value)"
+        @change.stop="
+          builder.updateProp(block.id, 'theme', ($event.target as HTMLSelectElement).value)
+        "
         @click.stop
       >
         <optgroup label="── Dark ──">
-          <option v-for="t in SHIKI_THEMES.filter(t => t.dark)" :key="t.value" :value="t.value">{{ t.label }}</option>
+          <option v-for="t in SHIKI_THEMES.filter(t => t.dark)" :key="t.value" :value="t.value">
+            {{ t.label }}
+          </option>
         </optgroup>
         <optgroup label="── Light ──">
-          <option v-for="t in SHIKI_THEMES.filter(t => !t.dark)" :key="t.value" :value="t.value">{{ t.label }}</option>
+          <option v-for="t in SHIKI_THEMES.filter(t => !t.dark)" :key="t.value" :value="t.value">
+            {{ t.label }}
+          </option>
         </optgroup>
       </select>
       <!-- Edit / Preview tabs -->
       <div class="flex items-center gap-1">
         <button
           class="text-[10px] px-1.5 py-0.5 rounded transition-colors"
-          :class="codeEditMode === 'edit' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-400 hover:text-white'"
+          :class="
+            codeEditMode === 'edit'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-700 text-gray-400 hover:text-white'
+          "
           @click.stop="codeEditMode = 'edit'"
-        >Edit</button>
+        >
+          Edit
+        </button>
         <button
           class="text-[10px] px-1.5 py-0.5 rounded transition-colors"
-          :class="codeEditMode === 'preview' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-400 hover:text-white'"
+          :class="
+            codeEditMode === 'preview'
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-700 text-gray-400 hover:text-white'
+          "
           @click.stop="codeEditMode = 'preview'"
-        >Preview</button>
+        >
+          Preview
+        </button>
       </div>
     </div>
 

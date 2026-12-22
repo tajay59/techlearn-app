@@ -27,8 +27,9 @@ const savedAgo = computed(() => {
 
           <h2 class="recovery-title">Unsaved local changes found</h2>
           <p class="recovery-body">
-            You have local edits from <strong>{{ savedAgo }}</strong> that were never synced to the server.
-            Would you like to resume from where you left off, or discard them and load the last saved version?
+            You have local edits from <strong>{{ savedAgo }}</strong> that were never synced to the
+            server. Would you like to resume from where you left off, or discard them and load the
+            last saved version?
           </p>
 
           <div class="recovery-actions">
@@ -47,49 +48,94 @@ const savedAgo = computed(() => {
 
 <style scoped>
 .recovery-backdrop {
-  position: fixed; inset: 0; z-index: 9999;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
   background: rgba(0, 0, 0, 0.55);
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   backdrop-filter: blur(3px);
 }
 .recovery-modal {
-  background: white; border-radius: 1rem;
-  padding: 2rem; max-width: 440px; width: 90%;
-  box-shadow: 0 24px 64px rgba(0,0,0,0.18);
-  display: flex; flex-direction: column; align-items: center; gap: 1rem;
+  background: white;
+  border-radius: 1rem;
+  padding: 2rem;
+  max-width: 440px;
+  width: 90%;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
   text-align: center;
 }
 .recovery-icon {
-  width: 52px; height: 52px; border-radius: 50%;
-  background: #fef3c7; display: flex; align-items: center; justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fef3c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .recovery-icon .app-icon {
-  font-size: 26px; color: #d97706;
+  font-size: 26px;
+  color: #d97706;
 }
 .recovery-title {
-  font-size: 1rem; font-weight: 700; color: #111827; margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
 }
 .recovery-body {
-  font-size: 0.875rem; color: #6b7280; line-height: 1.6; margin: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+  line-height: 1.6;
+  margin: 0;
 }
-.recovery-body strong { color: #374151; }
+.recovery-body strong {
+  color: #374151;
+}
 .recovery-actions {
-  display: flex; flex-direction: column; gap: 0.5rem; width: 100%; margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.5rem;
 }
 .recovery-btn {
-  width: 100%; padding: 0.625rem 1rem; border-radius: 0.625rem;
-  font-size: 0.875rem; font-weight: 600; cursor: pointer;
-  border: none; transition: all 0.15s;
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
 }
 .recovery-btn--resume {
-  background: #1d4ed8; color: white;
+  background: #1d4ed8;
+  color: white;
 }
-.recovery-btn--resume:hover { background: #1e40af; }
+.recovery-btn--resume:hover {
+  background: #1e40af;
+}
 .recovery-btn--discard {
-  background: #f3f4f6; color: #374151;
+  background: #f3f4f6;
+  color: #374151;
 }
-.recovery-btn--discard:hover { background: #e5e7eb; }
+.recovery-btn--discard:hover {
+  background: #e5e7eb;
+}
 
-.modal-fade-enter-active, .modal-fade-leave-active { transition: opacity 0.2s; }
-.modal-fade-enter-from, .modal-fade-leave-to { opacity: 0; }
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity 0.2s;
+}
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
+}
 </style>
