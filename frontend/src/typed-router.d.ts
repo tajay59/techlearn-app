@@ -149,6 +149,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/privacy': RouteRecordInfo<
+      '/privacy',
+      '/privacy',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/profile': RouteRecordInfo<
       '/profile',
       '/profile',
@@ -201,6 +208,13 @@ declare module 'vue-router/auto-routes' {
     '/shop': RouteRecordInfo<
       '/shop',
       '/shop',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/terms': RouteRecordInfo<
+      '/terms',
+      '/terms',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -333,6 +347,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/privacy.vue': {
+      routes:
+        | '/privacy'
+      views:
+        | never
+    }
     'src/pages/profile.vue': {
       routes:
         | '/profile'
@@ -378,6 +398,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/shop.vue': {
       routes:
         | '/shop'
+      views:
+        | never
+    }
+    'src/pages/terms.vue': {
+      routes:
+        | '/terms'
       views:
         | never
     }

@@ -167,6 +167,17 @@ async function submit() {
         <p v-if="passwordProblem" class="text-xs text-red-600">{{ passwordProblem }}</p>
         <p v-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
 
+        <p class="text-xs text-gray-600">
+          By joining you agree to the
+          <RouterLink to="/terms" target="_blank" class="text-gray-900 underline"
+            >Terms of Use</RouterLink
+          >. The
+          <RouterLink to="/privacy" target="_blank" class="text-gray-900 underline"
+            >Privacy Policy</RouterLink
+          >
+          says what we store.
+        </p>
+
         <button
           type="submit"
           :disabled="!canSubmit"
