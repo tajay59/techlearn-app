@@ -46,7 +46,9 @@ async def _take_back_if_tutorial_gone(db, result, tutorial_id: str) -> None:
     Only an upsert that inserted can bring progress back, so only then is the
     tutorial looked up, and after the write rather than before: if it is still
     there now, its delete comes later and removes this progress with the rest.
-    Otherwise the progress just made is removed and the reader gets a 404."""
+    Otherwise the progress just made is removed and the reader gets a 404.
+    A record that a failed clean-up left is updated in place, sparing every
+    save a lookup; scripts/migrations/0002-tutorial-orphans.py removes it."""
     if result.upserted_id is None:
         return
     if await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"_id": 1}):

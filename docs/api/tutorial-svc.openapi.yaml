@@ -1590,9 +1590,11 @@ paths:
       description: |
         Creates the record if needed. 100 % marks the tutorial completed; a lower
         value later marks it not completed again. `time_spent_seconds` replaces the
-        stored value. Any tutorial's ID is accepted, published or not (DATA-17). A
-        record for a tutorial that doesn't exist, or that was deleted while the
-        reader had it open, isn't created: 404 (DATA_SCHEMA 13.4).
+        stored value. Any tutorial's ID is accepted, published or not (DATA-17). No
+        record is created for a tutorial that doesn't exist, or that was deleted
+        while the reader had it open: 404 instead (DATA_SCHEMA 13.4). A record that
+        a failed clean-up left behind is still updated until migration 0002 removes
+        it.
       operationId: upsert_progress_api_v1_progress__tutorial_id__put
       x-source: services/tutorial-svc/routers/progress.py:upsert_progress
       x-roles:
@@ -1638,7 +1640,8 @@ paths:
       description: |
         The browser marks the quiz and sends the score; the server stores it as sent
         (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
-        with reading progress, a tutorial that doesn't exist gets no record: 404.
+        with reading progress, no record is created for a tutorial that doesn't
+        exist: 404 instead.
       operationId: submit_quiz_api_v1_progress__tutorial_id__quiz_post
       x-source: services/tutorial-svc/routers/progress.py:submit_quiz
       x-roles:
@@ -1722,7 +1725,8 @@ paths:
       tags:
       - progress
       summary: Mark a flashcard known or still being learned
-      description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
+      description: As with reading progress, no record is created for a tutorial that doesn't exist; 404
+        instead.
       operationId: save_flashcard_progress_api_v1_progress__tutorial_id__flashcards__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_flashcard_progress
       x-roles:
@@ -1812,7 +1816,8 @@ paths:
       tags:
       - progress
       summary: Tick or untick a procedure step
-      description: As with reading progress, a tutorial that doesn't exist gets no record, and a 404.
+      description: As with reading progress, no record is created for a tutorial that doesn't exist; 404
+        instead.
       operationId: save_procedure_progress_api_v1_progress__tutorial_id__procedure__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_procedure_progress
       x-roles:
