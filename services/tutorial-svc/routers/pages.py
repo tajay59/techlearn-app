@@ -125,7 +125,7 @@ async def save_page_tree(
     try:
         await check_tree_sites(db, page_tree_doc.get("layout") or [])
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
     last = await db.versions.find_one(
         {"tutorial_id": tutorial["_id"]},

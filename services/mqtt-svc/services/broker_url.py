@@ -16,8 +16,8 @@ def connection_args(url: str) -> dict:
     try:
         parts = urlsplit((url or "").strip())
         port = parts.port
-    except ValueError:
-        raise ValueError(_HELP)
+    except ValueError as exc:
+        raise ValueError(_HELP) from exc
     if parts.scheme not in ("mqtt", "mqtts") or not parts.hostname:
         raise ValueError(_HELP)
     tls = parts.scheme == "mqtts"

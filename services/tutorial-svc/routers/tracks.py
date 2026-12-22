@@ -35,10 +35,10 @@ async def list_tracks(db=Depends(get_db), cache=Depends(get_cache)):
             .to_list(length=100)
         )
         counts = await home_counts.published_counts_by_track(db)
-    except ExecutionTimeout:
+    except ExecutionTimeout as exc:
         raise HTTPException(
             status_code=503, detail="The site is busy. Try again in a moment."
-        )
+        ) from exc
     result = []
     for t in tracks:
         track = _serialize(t)

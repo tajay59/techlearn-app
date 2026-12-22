@@ -232,13 +232,13 @@ async def list_assets(
             cursor_dt = datetime.fromisoformat(cursor.replace("Z", "+00:00"))
             op = "$lt" if sort_dir == -1 else "$gt"
             page_query["uploaded_at"] = {op: cursor_dt}
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid cursor")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid cursor") from exc
     elif not use_cursor and cursor:
         try:
             skip = int(cursor)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid cursor")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid cursor") from exc
 
     items_pipeline: list[dict] = [{"$sort": {sort_key: sort_dir}}]
     if not use_cursor and skip:

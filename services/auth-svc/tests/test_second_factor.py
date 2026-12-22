@@ -374,7 +374,7 @@ def test_two_setups_at_once_leave_one_app(s):
     apps = [App(base64.b32decode(step.secret), s.clock) for step in steps]
     results = [
         code_step(s, step.challenge, app.code(), route=routes.login_with_setup)[0]
-        for step, app in zip(steps, apps)
+        for step, app in zip(steps, apps, strict=True)
     ]
     assert results == [200, 401]
     assert (

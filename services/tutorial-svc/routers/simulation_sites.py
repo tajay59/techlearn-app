@@ -42,7 +42,7 @@ async def put_simulation_sites(
     try:
         sites = sim.normalise_sites(body.sites)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
     await db[sim.COLLECTION].update_one(
         {"_id": sim.DOC_ID},
         {

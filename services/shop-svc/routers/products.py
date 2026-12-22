@@ -46,8 +46,8 @@ def _serialize(doc: dict) -> dict:
 def _object_id(product_id: str) -> ObjectId:
     try:
         return ObjectId(product_id)
-    except InvalidId, TypeError:
-        raise HTTPException(status_code=400, detail="Invalid product id")
+    except (InvalidId, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid product id") from exc
 
 
 def _list_cache_key(
@@ -333,8 +333,10 @@ async def create_product(
 
     try:
         result = await db.shop_products.insert_one(doc)
-    except DuplicateKeyError:
-        raise HTTPException(status_code=409, detail=f"SKU '{body.sku}' already exists")
+    except DuplicateKeyError as exc:
+        raise HTTPException(
+            status_code=409, detail=f"SKU '{body.sku}' already exists"
+        ) from exc
 
     doc["_id"] = result.inserted_id
     await _invalidate_list_caches(redis)
@@ -365,10 +367,10 @@ async def update_product(
         result = await db.shop_products.find_one_and_update(
             {"_id": oid, "is_active": True}, {"$set": updates}, return_document=True
         )
-    except DuplicateKeyError:
+    except DuplicateKeyError as exc:
         raise HTTPException(
             status_code=409, detail="Another product already has that SKU"
-        )
+        ) from exc
 
     if not result:
         raise HTTPException(status_code=404, detail="Product not found")

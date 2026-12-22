@@ -112,7 +112,7 @@ def read_requirements():
                 fail(
                     f"{source} row {cells[0]} has {len(cells)} cells, its header {len(header)}"
                 )
-            row = dict(zip(header, cells))
+            row = dict(zip(header, cells, strict=True))
             if cells[0] in reqs:
                 fail(f"{cells[0]} appears twice in the PRD and TRD")
             reqs[cells[0]] = {
@@ -274,7 +274,7 @@ def build(text, reqs, metrics, cases, automated):
         req = reqs[rid]
         mine = by_req.get(rid, [])
         status, verified = verify(mine, automated)
-        row = dict(zip(header, cells))
+        row = dict(zip(header, cells, strict=True))
         row["Priority"] = req["priority"]
         row["PRD"] = row["TRD"] = req["status"]
         row["Cases"] = ", ".join(f"[{c['id']}]({c['link']})" for c in mine) or "—"

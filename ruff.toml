@@ -21,6 +21,23 @@ select = [
   "ASYNC",  # blocking calls (sleep, open, requests) inside async functions
   "I",      # imports sorted: standard library, third-party, then the project's own
   "UP",     # syntax of the target Python (X | None, list[str], datetime.UTC, ...)
+  "B",      # bugbear: likely bugs (a raise that hides its cause, zip() of unequal lists, ...)
+]
+
+[lint.flake8-bugbear]
+# FastAPI reads these from a parameter's default. They say where the value
+# comes from and hold nothing that one call could change for the next, so the
+# rule against calls in defaults (B008) leaves them alone.
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Security",
+  "fastapi.Query",
+  "fastapi.Path",
+  "fastapi.Body",
+  "fastapi.Header",
+  "fastapi.Cookie",
+  "fastapi.Form",
+  "fastapi.File",
 ]
 
 [lint.per-file-ignores]

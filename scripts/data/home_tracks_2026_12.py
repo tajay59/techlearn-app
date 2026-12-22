@@ -82,9 +82,10 @@ def _viewer_props(kind: str, props: dict) -> tuple[dict, list]:
         keys = [f"c{i}" for i in range(len(props["headers"]))]
         return {
             "columns": [
-                {"key": k, "label": label} for k, label in zip(keys, props["headers"])
+                {"key": k, "label": label}
+                for k, label in zip(keys, props["headers"], strict=True)
             ],
-            "rows": [dict(zip(keys, row)) for row in props["rows"]],
+            "rows": [dict(zip(keys, row, strict=False)) for row in props["rows"]],
             "bordered": True,
         }, []
     if kind == "procedure":  # step text is plain, not Markdown
