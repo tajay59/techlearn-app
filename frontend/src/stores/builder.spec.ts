@@ -190,3 +190,35 @@ describe('the tutorial ID', () => {
       expect(store.tutorialId).toBeNull()
     })
 })
+
+describe('while the builder takes no input', () => {
+  it('changes nothing and saves nothing, until it takes input again', async () => {
+    const store = await open()
+    store.addBlock('tabs')
+    const before = JSON.stringify(store.pageTree)
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} })
+    const id = store.pageTree.layout[0]!.id
+
+    store.setInputBlocked(true)
+    store.addBlock('paragraph')
+    expect(store.addChildBlock(id, 'tab-1', 'paragraph')).toBe('')
+    store.updateProp(id, 'text', 'Changed')
+    store.updateStyle(id, 'color', 'red')
+    store.updateGrid(id, { w: 6 })
+    store.setCanvasMaxWidth('800px')
+    store.setSimulationType(id, 'wokwi')
+    store.toggleVisible(id)
+    store.moveBlock(0, 0)
+    store.removeBlock(id)
+    store.undo()
+    store.redo()
+    expect(await store.saveManual()).toBeUndefined()
+
+    expect(JSON.stringify(store.pageTree)).toBe(before)
+    expect(put).not.toHaveBeenCalled()
+
+    store.setInputBlocked(false)
+    store.addBlock('paragraph')
+    expect(types(store)).toEqual(['tabs', 'paragraph'])
+  })
+})

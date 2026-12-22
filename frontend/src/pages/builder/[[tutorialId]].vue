@@ -55,6 +55,8 @@ const locked = ref(false)
 // takes no input: a block added before the page tree arrives was wiped when
 // it did, and one added under the locked notice went into this browser's copy.
 const blocked = computed(() => loading.value || locked.value)
+// The store refuses edits too, for menus that Vuetify moved out of the page.
+watch(blocked, (value) => builder.setInputBlocked(value), { immediate: true })
 const showVersions = ref(false)
 const showAssetLibrary = ref(false)
 const showFontExplorer = ref(false)
@@ -192,6 +194,8 @@ function savesFinished(): Promise<void> {
 
 onBeforeUnmount(async () => {
   opening++
+  // Before the await: a builder opened next sets its own.
+  builder.setInputBlocked(false)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', releaseLockOnUnload)
   if (!locked.value && !isNew.value) {
@@ -301,7 +305,6 @@ const savedAgo = computed(() => {
 })
 
 function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
-  if (blocked.value) return
   builder.addBlock(type, defaultProps)
 }
 
