@@ -11,7 +11,6 @@ from starlette.requests import Request
 from config import settings
 from db import mongodb, redis
 from db.indexes import ensure_series_indexes
-from error_reporting import init_error_reporting
 from kafka import consumer, producer
 from routers import (
     locks,
@@ -64,11 +63,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains"
             )
         return response
-
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-# Started before the app is created, so the FastAPI integration sees it.
-init_error_reporting("tutorial-svc")
 
 
 @asynccontextmanager

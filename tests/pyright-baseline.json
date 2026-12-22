@@ -6,9 +6,6 @@
     "db/redis.py": {
       "reportAssignmentType": 1
     },
-    "error_reporting.py": {
-      "reportArgumentType": 1
-    },
     "routers/assets.py": {
       "reportArgumentType": 4,
       "reportFunctionMemberAccess": 2
@@ -37,9 +34,6 @@
     },
     "db/redis.py": {
       "reportAssignmentType": 1
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     },
     "routers/auth.py": {
       "reportPossiblyUnboundVariable": 2
@@ -76,9 +70,6 @@
     "db/redis.py": {
       "reportAssignmentType": 1
     },
-    "error_reporting.py": {
-      "reportArgumentType": 1
-    },
     "services/broker_address.py": {
       "reportArgumentType": 1
     },
@@ -99,15 +90,9 @@
   "notif-svc": {
     "email_client.py": {
       "reportArgumentType": 2
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     }
   },
   "search-svc": {
-    "error_reporting.py": {
-      "reportArgumentType": 1
-    },
     "tests/test_search_limits.py": {
       "reportAttributeAccessIssue": 1
     }
@@ -118,9 +103,6 @@
     },
     "db/redis.py": {
       "reportAssignmentType": 1
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     },
     "routers/font_pairings.py": {
       "reportArgumentType": 1
@@ -135,9 +117,6 @@
     },
     "db/redis.py": {
       "reportAssignmentType": 1
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     },
     "tests/test_cache_clear.py": {
       "reportArgumentType": 1,
@@ -179,9 +158,6 @@
     },
     "db/redis.py": {
       "reportReturnType": 2
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     },
     "models/details.py": {
       "reportAssignmentType": 2
@@ -226,9 +202,6 @@
   "user-svc": {
     "config.py": {
       "reportCallIssue": 1
-    },
-    "error_reporting.py": {
-      "reportArgumentType": 1
     }
   }
 }

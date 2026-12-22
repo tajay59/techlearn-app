@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted 2026-12-21 |
-| **Implementation** | Built 2026-12-21: `libs/techlearn-common` with the token check, the MongoDB connection and the Kafka producer (roadmap P1-4). mqtt-svc's Motor client, the security-headers middleware, the health endpoint and error reporting are still copied |
+| **Implementation** | Built 2026-12-21: `libs/techlearn-common` with the token check, the MongoDB connection and the Kafka producer (roadmap P1-4). mqtt-svc's Motor client, the security-headers middleware, and the health endpoint are still copied |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |
 | **Requirements** | TAD RISK-8, RISK-19 |

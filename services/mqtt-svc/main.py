@@ -7,7 +7,6 @@ from starlette.requests import Request
 
 from config import settings
 from db import mongodb, redis
-from error_reporting import init_error_reporting
 from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
@@ -32,11 +31,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains"
             )
         return response
-
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-# Started before the app is created, so the FastAPI integration sees it.
-init_error_reporting("mqtt-svc")
 
 
 @asynccontextmanager

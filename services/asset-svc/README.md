@@ -15,7 +15,7 @@ Uploads (images, video, PDF), checked by their content; images resized to WebP a
 
 - **One image, three containers:** the API (`asset-svc`), the Celery worker (`asset-celery-worker`, 4 processes) and Celery beat (`asset-celery-beat`: empties the trash every night and recovers stuck uploads every 15 minutes). After a change, rebuild all three: `docker compose up -d --build asset-svc asset-celery-worker asset-celery-beat`.
 - The image installs FFmpeg and `libmagic1`. To run its tests on your machine, you need `libmagic` too.
-- `STORAGE_BACKEND` chooses local volumes or S3-compatible storage (Cloudflare R2). Sentry is wired in, but off unless `SENTRY_DSN` is set.
+- `STORAGE_BACKEND` chooses local volumes or S3-compatible storage (Cloudflare R2).
 - It logs JSON with structlog (`utils/logging_config.py`), for the API and Celery alike.
 - Uploads, storage and transcoding are on the security-critical list: run `/security-review` when they change.
 

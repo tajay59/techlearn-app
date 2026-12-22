@@ -40,8 +40,6 @@ The dev server sends `/api` and `/media` to Kong on `localhost:8000`, and `/ws/`
 
 `frontend/.npmrc` sets `legacy-peer-deps=true`, because `@vee-validate/zod` still declares a peer of zod 3. A clean `npm ci` fails without it; keep it.
 
-There is one optional build-time variable: `VITE_SENTRY_DSN`. If it is set, browser errors are sent to Sentry; otherwise Sentry stays off.
-
 ## Stack
 
 | Part | What it is |
@@ -64,7 +62,7 @@ The CSS cascade layers that let Vuetify, PrimeVue and Tailwind work together are
 
 | Path | What it holds |
 |---|---|
-| `main.ts` | Creates the app: Pinia, the router, Vuetify, PrimeVue, Sentry (if configured); loads the theme |
+| `main.ts` | Creates the app: Pinia, the router, Vuetify, PrimeVue; loads the theme |
 | `App.vue` | The shell around every page |
 | `pages/` | One file per route (next section) |
 | `components/builder/` | The builder: canvas blocks, palette, drawer panels, version panel, recovery dialog |

@@ -114,12 +114,6 @@ const UPDATED = '22 December 2026'
         e-mails we send you.
       </li>
       <li>
-        <strong>Sentry</strong> (Functional Software, Inc.), if we turn on error reports, receives
-        technical details when something breaks, stored in the European Union. We remove names,
-        e-mail addresses, cookies and what you typed before sending them, and tell Sentry not to
-        store IP addresses.
-      </li>
-      <li>
         <strong>Other sites shown in a tutorial.</strong> Some tutorials include videos from YouTube
         or Vimeo, or pictures and simulations from other sites. When you open such a tutorial, your
         browser contacts that site, which sees your IP address and may set its own cookies. Its own

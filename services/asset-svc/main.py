@@ -4,10 +4,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from config import settings  # noqa: F401  (unused since Sentry moved to error_reporting.py; #50 reads it again)
+from config import settings
 from db import mongodb, redis
 from db.mongodb import get_db
-from error_reporting import init_error_reporting
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
@@ -35,11 +34,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains"
             )
         return response
-
-
-# Error reports to Sentry, off unless SENTRY_DSN is set (error_reporting.py).
-# Started before the app is created, so the FastAPI integration sees it.
-init_error_reporting("asset-svc")
 
 
 @asynccontextmanager
