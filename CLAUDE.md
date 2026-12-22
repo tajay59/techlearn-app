@@ -33,6 +33,8 @@ cd services/auth-svc                                            # per service, f
 uv sync --frozen                                                # installs uv.lock, plus the test tools
 uv run --frozen python -m pytest ../../tests/service_smoke -q   # all smoke tests
 uv run --frozen python -m pytest ../../tests/service_smoke/test_app_smoke.py::test_no_duplicate_routes   # one test
+npx pyright@1.1.414 --outputjson --pythonpath .venv/bin/python . > pyright.json \
+  ; python ../../scripts/ci/pyright_gate.py auth-svc pyright.json                 # types, against tests/pyright-baseline.json (add --update after fixing some)
 
 docker compose -f tests/compose.test.yml up -d --wait           # MongoDB and Redis for the API tests (from the root)
 export TEST_MONGO_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:6380/0
@@ -44,7 +46,7 @@ cd frontend && npm run type-check && npm run lint && npm run test:coverage && np
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
 
-python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'   # the PR title and changelog rules
+python3 -m unittest discover -s scripts/ci -p 'test_*.py'   # the PR title and changelog rules, the pyright gate
 PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py title
 ```
 

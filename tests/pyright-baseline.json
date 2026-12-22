@@ -1,0 +1,238 @@
+{
+  "asset-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/redis.py": {
+      "reportAssignmentType": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "routers/assets.py": {
+      "reportArgumentType": 4,
+      "reportFunctionMemberAccess": 2
+    },
+    "services/asset_service.py": {
+      "reportArgumentType": 1,
+      "reportAttributeAccessIssue": 3,
+      "reportMissingImports": 1
+    },
+    "storage/local.py": {
+      "reportIncompatibleMethodOverride": 1
+    },
+    "storage/s3.py": {
+      "reportIncompatibleMethodOverride": 1
+    },
+    "workers/ffmpeg_worker.py": {
+      "reportOptionalIterable": 1
+    },
+    "workers/purge_task.py": {
+      "reportFunctionMemberAccess": 1
+    }
+  },
+  "auth-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/redis.py": {
+      "reportAssignmentType": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "routers/auth.py": {
+      "reportPossiblyUnboundVariable": 2
+    },
+    "tests/test_login_hashes.py": {
+      "reportArgumentType": 2
+    },
+    "tests/test_second_factor.py": {
+      "reportArgumentType": 1,
+      "reportAttributeAccessIssue": 53,
+      "reportOperatorIssue": 3,
+      "reportOptionalMemberAccess": 80,
+      "reportPossiblyUnboundVariable": 1
+    },
+    "tests/test_sessions.py": {
+      "reportArgumentType": 8,
+      "reportAttributeAccessIssue": 1,
+      "reportOptionalSubscript": 4
+    },
+    "tests/test_signup_and_lockout.py": {
+      "reportArgumentType": 3
+    },
+    "utils/sign_in.py": {
+      "reportArgumentType": 2
+    }
+  },
+  "mqtt-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/mongodb.py": {
+      "reportAssignmentType": 1
+    },
+    "db/redis.py": {
+      "reportAssignmentType": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "services/broker_address.py": {
+      "reportArgumentType": 1
+    },
+    "services/subscriber.py": {
+      "reportOptionalMemberAccess": 1
+    },
+    "tests/test_broker_address.py": {
+      "reportOptionalSubscript": 1
+    },
+    "tests/test_subscriber_topics.py": {
+      "reportArgumentType": 1,
+      "reportAttributeAccessIssue": 1,
+      "reportCallIssue": 1,
+      "reportOptionalCall": 1,
+      "reportOptionalMemberAccess": 1
+    }
+  },
+  "notif-svc": {
+    "email_client.py": {
+      "reportArgumentType": 2
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    }
+  },
+  "search-svc": {
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "routers/search.py": {
+      "reportArgumentType": 1
+    },
+    "tests/test_search_limits.py": {
+      "reportArgumentType": 15,
+      "reportAttributeAccessIssue": 1
+    }
+  },
+  "settings-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/redis.py": {
+      "reportAssignmentType": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "routers/font_pairings.py": {
+      "reportArgumentType": 1
+    },
+    "routers/settings.py": {
+      "reportOptionalMemberAccess": 1
+    }
+  },
+  "shop-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/redis.py": {
+      "reportAssignmentType": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "tests/test_cache_clear.py": {
+      "reportArgumentType": 1,
+      "reportIncompatibleMethodOverride": 1
+    }
+  },
+  "techlearn-common": {
+    "src/techlearn_common/events.py": {
+      "reportOptionalMemberAccess": 1
+    },
+    "src/techlearn_common/mongo.py": {
+      "reportArgumentType": 4
+    },
+    "src/techlearn_common/testing.py": {
+      "reportMissingImports": 2
+    },
+    "tests/test_auth.py": {
+      "reportArgumentType": 1,
+      "reportMissingImports": 1
+    },
+    "tests/test_events.py": {
+      "reportArgumentType": 1,
+      "reportAttributeAccessIssue": 4
+    },
+    "tests/test_mongo.py": {
+      "reportAttributeAccessIssue": 3,
+      "reportGeneralTypeIssues": 1,
+      "reportMissingImports": 2,
+      "reportOptionalMemberAccess": 2
+    },
+    "tests/test_testing.py": {
+      "reportAttributeAccessIssue": 2,
+      "reportMissingImports": 1
+    }
+  },
+  "tutorial-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "db/redis.py": {
+      "reportReturnType": 2
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    },
+    "models/details.py": {
+      "reportAssignmentType": 2
+    },
+    "models/page_tree.py": {
+      "reportOperatorIssue": 1,
+      "reportOptionalOperand": 3
+    },
+    "routers/tutorials.py": {
+      "reportArgumentType": 2,
+      "reportCallIssue": 1
+    },
+    "tests/test_block_contract.py": {
+      "reportOptionalOperand": 1
+    },
+    "tests/test_block_ids.py": {
+      "reportOptionalMemberAccess": 1
+    },
+    "tests/test_mqtt_access.py": {
+      "reportArgumentType": 1
+    },
+    "tests/test_published_paging.py": {
+      "reportArgumentType": 4
+    },
+    "tests/test_session_sockets.py": {
+      "reportArgumentType": 3
+    },
+    "tests/test_simulation_sites.py": {
+      "reportOptionalSubscript": 2
+    },
+    "tests/test_tutorial_details.py": {
+      "reportArgumentType": 5,
+      "reportGeneralTypeIssues": 1,
+      "reportOperatorIssue": 1,
+      "reportOptionalMemberAccess": 1,
+      "reportOptionalSubscript": 3
+    },
+    "websockets/hub.py": {
+      "reportOptionalMemberAccess": 3
+    }
+  },
+  "user-svc": {
+    "config.py": {
+      "reportCallIssue": 1
+    },
+    "error_reporting.py": {
+      "reportArgumentType": 1
+    }
+  }
+}
