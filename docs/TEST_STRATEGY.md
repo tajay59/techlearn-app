@@ -65,7 +65,7 @@ The product owner decided these while this strategy was written.
 
 | Check | Where | Proves | Runs | Blocks |
 |---|---|---|---|---|
-| ruff (rules E9, F, ASYNC) | `ruff.toml`, `ci.yml` | No syntax errors, undefined names or blocking calls in async code | Every pull request | Yes |
+| ruff (the rules of `ruff.toml`, and `ruff format`) | `ruff.toml`, `ci.yml` | No syntax errors, undefined names or blocking calls in async code. Since 2026-12-22 also: sorted imports, the current Python's syntax, bugbear's likely bugs, a chosen set of security rules ([Contribution Guide](CONTRIBUTING.md) CC-2), and one layout for every file | Every pull request | Yes |
 | Service smoke test | `tests/service_smoke/` (3 tests), run from each service's folder | The app imports; its OpenAPI schema builds; `GET /api/v1/health` exists; no route is declared twice | Every pull request, once per service | Yes |
 | vue-tsc and the Vite build | `frontend`, `ci.yml` | The frontend type-checks in strict mode and builds | Every pull request | Yes |
 | gitleaks | `ci.yml` | No secrets in any commit of the history | Every pull request | Yes |
