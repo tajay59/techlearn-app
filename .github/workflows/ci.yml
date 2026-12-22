@@ -130,7 +130,15 @@ jobs:
           if ! diff <(images docker-compose.yml) <(images tests/compose.test.yml); then
             echo "::error::tests/compose.test.yml must use docker-compose.yml's MongoDB and Redis images"; exit 1
           fi
-          docker compose -f tests/compose.test.yml up -d --wait --quiet-pull
+          # MongoDB now and then exits as it starts on a runner, and a rerun
+          # passes: show its log, then start both again once.
+          up() { docker compose -f tests/compose.test.yml up -d --wait --quiet-pull; }
+          if ! up; then
+            echo "::warning::MongoDB or Redis did not start; their logs follow, then one more try"
+            docker compose -f tests/compose.test.yml logs --no-color --tail=60
+            docker compose -f tests/compose.test.yml down -v
+            up
+          fi
           echo "TEST_MONGO_URI=mongodb://127.0.0.1:27018" >> "$GITHUB_ENV"
           echo "TEST_REDIS_URL=redis://127.0.0.1:6380/0" >> "$GITHUB_ENV"
       - name: Run tests

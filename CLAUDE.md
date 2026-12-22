@@ -47,6 +47,7 @@ cd frontend && npm run type-check && npm run lint && npm run test:coverage && np
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
 
 python3 -m unittest discover -s scripts/ci -p 'test_*.py'   # the PR title and changelog rules, the pyright gate
+python3 scripts/ci/changelog_fragments.py check             # the entries in changelog.d/ (`show` prints them joined)
 PR_TITLE='fix(data): keep shared upload files' python3 scripts/ci/pr_checks.py title
 ```
 
@@ -162,8 +163,8 @@ The security model, the architecture document (TAD), the infrastructure descript
   - Pull request: `ci.yml` runs the checks above.
   - Merge to `main`: `release.yml` builds each image once, pushes `ghcr.io/<owner>/techlearn-<name>:sha-<commit>`, smoke-tests those exact images, then re-tags them `:main`.
   - Tag `vX.Y.Z`: checks that `CHANGELOG.md` has the version's entry, then re-tags the already-tested images `:X.Y.Z`.
-- **Deploys are manual. Never deploy automatically.** Production runs only version tags (`TECHLEARN_TAG=X.Y.Z`). A release is a `chore(release): vX.Y.Z` pull request that moves the changelog's *Unreleased* section under the version; its merge commit is tagged and deployed.
-- **Every pull request adds its changes to [CHANGELOG.md](CHANGELOG.md) under *Unreleased***, written for the people they affect. Only changes no reader would notice are left out (label `no-changelog`), and Dependabot's are summarised in the release pull request.
+- **Deploys are manual. Never deploy automatically.** Production runs only version tags (`TECHLEARN_TAG=X.Y.Z`). A release is a `chore(release): vX.Y.Z` pull request that first runs `python3 scripts/ci/changelog_fragments.py collect` (joins `changelog.d/` into *Unreleased* and deletes the files), then moves *Unreleased* under the version; its merge commit is tagged and deployed. Check `gh pr list` first and don't cut a release while other pull requests are being merged; if one lands in between, update the branch with `main` and collect again.
+- **Every pull request adds its changes in `changelog.d/<branch name, / as ->.md`**, never by editing [CHANGELOG.md](CHANGELOG.md) (so pull requests don't conflict): the headings and bullets that would stand under *Unreleased*, written for the people they affect ([changelog.d/README.md](changelog.d/README.md)). Only changes no reader would notice are left out (label `no-changelog`), and Dependabot's are summarised in the release pull request.
 - Compose layers:
   - `docker-compose.yml`: development. Builds from source and publishes nginx, Kong, Mongo and Redis ports on `127.0.0.1` only (`DEV_BIND` in `.env` changes it).
   - `docker-compose.prod.yml`: GHCR images, no host ports except nginx, on every address (`HTTP_BIND` narrows it). Its `!reset` needs Compose ≥ 2.24.

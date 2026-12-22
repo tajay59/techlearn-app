@@ -81,6 +81,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `tests/` | Tests shared by every service (`service_smoke/`), files that two sides must agree on (`contracts/`), the API tests' MongoDB and Redis (`compose.test.yml`), the coverage floors (`coverage-critical.toml`) | Later `service_common/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
+| `changelog.d/` | Changelog entries waiting for a release, one file per pull request (section 4.4) | Joined into `CHANGELOG.md` by the release pull request |
 | `.github/` | Workflows (`ci.yml`, `release.yml`) and Dependabot | |
 | `.claude/` | Claude Code's project settings and reviewed skills | |
 
@@ -144,7 +145,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 
 - Open the pull request early, as a draft, and mark it ready when CI is green and the Claude review is done (section 4.6).
 - Fill in the template (section 14). Link the issue (`Fixes #123`) and say which documents changed.
-- **Add the change to [CHANGELOG.md](../CHANGELOG.md)** under *Unreleased*, in the same pull request, written for the people it affects rather than copied from the title. Use Keep a Changelog's headings (*Added*, *Changed*, *Deprecated*, *Removed*, *Fixed*, *Security*), and add *Upgrade* when the server needs a step. Put finding and requirement IDs in brackets at the end. Leave it out only for a change no reader would notice (a typo, a comment), and label the pull request `no-changelog`. Dependabot's pull requests are exempt: the release pull request summarises them (changelog CL-6).
+- **Add the change to the changelog** in the same pull request, written for the people it affects rather than copied from the title: in a file of its own, `changelog.d/<branch name, / as ->.md`, holding what would stand under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) ([changelog.d/README.md](../changelog.d/README.md)). A file per branch means two pull requests never change the same lines, so they merge in any order without a rebase; editing CHANGELOG.md itself is for the release pull request and for corrections to released entries. Use Keep a Changelog's headings (*Added*, *Changed*, *Deprecated*, *Removed*, *Fixed*, *Security*), and add *Upgrade* when the server needs a step. Put finding and requirement IDs in brackets at the end. Leave it out only for a change no reader would notice (a typo, a comment), and label the pull request `no-changelog`. Dependabot's pull requests are exempt: the release pull request summarises them (changelog CL-6).
 - **One concern per pull request.** Aim for under about 400 changed lines, not counting generated files, lock files or reformatting. Larger work is split into steps that each leave `main` working.
 - Reformatting, renames and file moves go in their own pull request, never mixed with a change in behaviour.
 - Generated files are committed with the change that causes them: `uv.lock`, `package-lock.json`, `src/typed-router.d.ts`, and the OpenAPI files and `ENDPOINTS.md` under `docs/api/`.
@@ -205,7 +206,7 @@ To give a service its first API tests, copy `tests/conftest.py` and the shape of
 
 `release.yml` builds each image once, tags it `sha-<commit>`, smoke-tests those exact images and re-tags them `:main`. Nothing reaches production until the owner releases and deploys it:
 
-- **Production runs only version tags** ([changelog](../CHANGELOG.md) CL-2, CL-7). A release is a pull request titled `chore(release): vX.Y.Z` that moves the changelog's *Unreleased* section under the new version and adds the release notes. The number follows the changelog's "Versions" table. Its merge commit is tagged `vX.Y.Z`, and that version is deployed (deployment.md, "Release"). The tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass before it re-tags those images.
+- **Production runs only version tags** ([changelog](../CHANGELOG.md) CL-2, CL-7). A release is a pull request titled `chore(release): vX.Y.Z`. It first joins the entries waiting in `changelog.d/` into *Unreleased* (`python3 scripts/ci/changelog_fragments.py collect`, which deletes them), then moves *Unreleased* under the new version and adds the release notes. Before preparing it, check the open pull requests (`gh pr list`): let any that are about to merge land first, and merge the release before anything else. If one merges in between, update the release branch with `main` and collect again: the release pull request's CI fails while an entry is left, and the tag run warns about one. The number follows the changelog's "Versions" table. Its merge commit is tagged `vX.Y.Z`, and that version is deployed (deployment.md, "Release"). The tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass before it re-tags those images.
 - The Test Strategy's gate comes first: no open S1 or S2 bug, the manual pass on a local stack, and then the read-only `@prod` run after the deploy (Test Strategy 9.3 to 9.5).
 - The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server (deployment.md, the run book; the tag run's summary shows the command). On the shared server, never run `docker compose` with `-f` or a plain `docker compose pull` (CLAUDE.md, "Deployment"). Upstream images are pinned by digest in `docker-compose.yml`: keep them pinned.
 - **Deploys are manual. Claude Code never deploys.** Claude Code may write the release pull request; the owner merges it, tags it and deploys it.
@@ -401,7 +402,7 @@ Each document says what it describes. A pull request that changes one of these t
 
 | If the pull request changes | Update |
 |---|---|
-| Anything a reader, author, editor, admin, operator or developer would notice | [CHANGELOG.md](../CHANGELOG.md), under *Unreleased* (section 4.4) |
+| Anything a reader, author, editor, admin, operator or developer would notice | Its changelog entry, `changelog.d/<branch>.md` (section 4.4) |
 | An endpoint, request, response, role or rate limit | The OpenAPI files: `scripts/api/build-all.sh`, the supplement if needed, and [api/CHANGELOG.md](api/CHANGELOG.md) |
 | A Kafka topic, event, Redis channel or WebSocket message | [api/events.asyncapi.yaml](api/events.asyncapi.yaml) and [api/CHANGELOG.md](api/CHANGELOG.md) |
 | A collection, field, index, validator or retention rule | [DATA_SCHEMA.md](DATA_SCHEMA.md) |
@@ -531,7 +532,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 - [ ] The title follows the commit convention, with `!` if it breaks the API or an event
 - [ ] Tests cover the change, or a waiver is written above with its reason
 - [ ] The documents this change makes stale are updated; fixed findings are marked
-- [ ] `CHANGELOG.md` lists this change under *Unreleased*, or the pull request is labelled `no-changelog`
+- [ ] `changelog.d/<branch>.md` lists this change, or the pull request is labelled `no-changelog`
 - [ ] No secrets, keys, personal data or production data in the diff
 - [ ] New dependencies: licence and cost named, and allowed by CD-4
 - [ ] Database changes are additive; the previous release still runs
