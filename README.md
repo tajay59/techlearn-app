@@ -195,7 +195,7 @@ scripts/ci/stack-smoke-test.sh build           # builds every image, boots the p
 ## Building and deploying
 
 - **Images.** A merge to `main` makes GitHub Actions build every image once, push it to GHCR as `techlearn-<name>:sha-<commit>`, smoke-test those images and tag them `:main`. A `vX.Y.Z` tag re-tags images that have already been tested.
-- **Releases.** Production runs only version tags. Each version has its entry, with release notes, in [CHANGELOG.md](CHANGELOG.md), and every pull request adds its changes there under *Unreleased* (deployment.md, "Release").
+- **Releases.** Production runs only version tags. Each version has its entry, with release notes, in [CHANGELOG.md](CHANGELOG.md), and every pull request adds its changes in a file of its own under [changelog.d/](changelog.d/), which the release joins into CHANGELOG.md (deployment.md, "Release").
 - **The web app.** `npm run build` in `frontend/` type-checks and writes `frontend/dist`; the nginx image is built from it.
 - **Deploying is manual.** Nothing deploys on its own. The run book is docs/deployment.md: the owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server and goes back with `--rollback`. On the production server, never run `docker compose` with `-f` flags or a plain `docker compose pull`; the run book explains why.
 

@@ -8,7 +8,8 @@
 #   4. promote      point  :main  at the tested images (re-tag, no rebuild)
 #
 # Push a tag vX.Y.Z (on a release commit that already went through main):
-#   check that CHANGELOG.md has the version's entry, then re-tag that
+#   check that CHANGELOG.md has the version's entry (and warn if changelog.d/
+#   still holds entries this release's code includes), then re-tag that
 #   commit's tested :sha-<commit> images as  :X.Y.Z  and  :latest
 #
 # Only version tags are deployed: set TECHLEARN_TAG=X.Y.Z in the server's .env
@@ -163,7 +164,7 @@ jobs:
           \`\`\`sh
           git fetch origin && git tag -a vX.Y.Z $COMMIT -m "TechLearn X.Y.Z" && git push origin vX.Y.Z
           \`\`\`
-          Otherwise its changes wait under *Unreleased* in CHANGELOG.md for the next release.
+          Otherwise its changes wait in changelog.d/ (or under *Unreleased* in CHANGELOG.md) for the next release.
           EOF
 
   # ── tags ────────────────────────────────────────────────────────────────
@@ -181,7 +182,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: CHANGELOG.md
+          sparse-checkout: |
+            CHANGELOG.md
+            changelog.d/
           sparse-checkout-cone-mode: false
       - name: Check that CHANGELOG.md has this version's entry
         env:
@@ -191,6 +194,13 @@ jobs:
           if ! grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no '## [$version] - YYYY-MM-DD' entry. Merge the release pull request (chore(release): $VERSION) first, then tag its merge commit."
             exit 1
+          fi
+          # A pull request merged after the release pull request was prepared:
+          # its code is in this release, its entry still waits in changelog.d/.
+          left="$(find changelog.d -maxdepth 1 -name '*.md' ! -name README.md -printf '%f ' 2>/dev/null || true)"
+          if [ -n "$left" ]; then
+            echo "::warning::This release's code includes changes whose entries are still in changelog.d/ ($left). Move them into the $version entry of CHANGELOG.md in a follow-up pull request (CONTRIBUTING 4.8)."
+            echo "**Entries not collected into $version:** $left. Move them into its CHANGELOG.md entry (CONTRIBUTING 4.8)." >> "$GITHUB_STEP_SUMMARY"
           fi
       # A tag pushed as soon as the release pull request merges arrives while
       # main's run for the same commit is still building and smoke-testing its

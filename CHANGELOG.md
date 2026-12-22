@@ -3,6 +3,7 @@
 Every release of TechLearn that has reached production, newest first, and the changes waiting for the next one. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Version numbers follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), with the rules in [Versions](#versions) at the end of this file.
 
 - **Release notes.** Each release opens with a short paragraph for authors, editors and admins, saying what changed for them. When a release changes something people will notice, an admin can post that paragraph as a site banner.
+- **Changes waiting for the next release** are in [changelog.d/](changelog.d/), a file per pull request; the release joins them in under *Unreleased* first.
 - **The lists** below the paragraph are for developers and for whoever deploys. *Upgrade* says what to do on the server for that release; the other headings are Keep a Changelog's.
 - **A release** is a git tag `vX.Y.Z`. Its images are `ghcr.io/tajay59/techlearn-<name>:X.Y.Z`: the `sha-<commit>` images that CI built and tested, re-tagged. The server's `TECHLEARN_TAG` names the release it runs. How to make one: deployment.md, "Release".
 - **The API and the events** have their own contract version. Changes to the contract are also listed in [docs/api/CHANGELOG.md](docs/api/CHANGELOG.md).

@@ -2,7 +2,7 @@
 """Pull-request checks that need no service: the title and the changelog.
 
     python3 scripts/ci/pr_checks.py title       # PR_TITLE
-    python3 scripts/ci/pr_checks.py changelog   # PR_LABELS (JSON list), PR_AUTHOR, CHANGED_FILES
+    python3 scripts/ci/pr_checks.py changelog   # PR_TITLE, PR_LABELS (JSON list), PR_AUTHOR, CHANGED_FILES
 
 Both read the pull request from environment variables, never from the command
 line, so that a title can't be read as shell. They print why they fail and exit 1.
@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 TYPES = ("feat", "fix", "docs", "test", "refactor", "perf", "build", "ci", "chore", "revert")
 SUMMARY_MAX = 72
@@ -30,6 +31,8 @@ TITLE_RE = re.compile(
 # release pull request (CL-6), so both checks pass its pull requests.
 BOTS = {"dependabot[bot]", "app/dependabot"}
 SKIP_LABEL = "no-changelog"
+FRAGMENT_DIR = "changelog.d/"
+RELEASE_RE = re.compile(r"^chore\(release\)!?: ")
 
 
 def title_problems(title: str) -> list[str]:
@@ -65,16 +68,37 @@ def needs_changelog(files: list[str]) -> bool:
     return False
 
 
+def is_fragment(f: str) -> bool:
+    return f.startswith(FRAGMENT_DIR) and f.endswith(".md") and f != FRAGMENT_DIR + "README.md"
+
+
 def changelog_problems(files: list[str], labels: list[str], author: str) -> list[str]:
     if author in BOTS or SKIP_LABEL in labels:
         return []
-    if "CHANGELOG.md" in files or not needs_changelog(files):
+    if "CHANGELOG.md" in files or any(is_fragment(f) for f in files) or not needs_changelog(files):
         return []
     return [
-        "This pull request changes more than documentation but not CHANGELOG.md. "
-        "Add the change under *Unreleased* (CONTRIBUTING 4.4), or, if no reader "
-        f"would notice it, label the pull request `{SKIP_LABEL}`."
+        "This pull request changes more than documentation but adds no changelog entry. "
+        "Add `changelog.d/<branch name, / as ->.md` with the change under its heading "
+        "(CONTRIBUTING 4.4), or, if no reader would notice it, label the pull request "
+        f"`{SKIP_LABEL}`."
     ]
+
+
+def release_problems(title: str, leftover: list[str]) -> list[str]:
+    """A release pull request must have collected every fragment in what it merges into."""
+    if not RELEASE_RE.match(title) or not leftover:
+        return []
+    return [
+        "This release leaves changelog fragments uncollected: "
+        + ", ".join(sorted(leftover))
+        + ". Something merged after the release was prepared; update the branch with main and run "
+        "`python3 scripts/ci/changelog_fragments.py collect` again (CONTRIBUTING 4.8)."
+    ]
+
+
+def leftover_fragments(root: Path) -> list[str]:
+    return [p.name for p in (root / FRAGMENT_DIR).glob("*.md") if p.name != "README.md"]
 
 
 def main(argv: list[str]) -> int:
@@ -87,7 +111,9 @@ def main(argv: list[str]) -> int:
     else:
         labels = json.loads(os.environ.get("PR_LABELS") or "[]")
         files = os.environ.get("CHANGED_FILES", "").splitlines()
-        problems = changelog_problems(files, labels, author)
+        problems = changelog_problems(files, labels, author) + release_problems(
+            os.environ.get("PR_TITLE", ""), leftover_fragments(Path(__file__).resolve().parents[2])
+        )
     for p in problems:
         print(f"::error::{p}")
     if not problems:
