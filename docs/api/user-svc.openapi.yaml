@@ -332,10 +332,10 @@ paths:
       - users
       summary: Delete an account
       description: |
-        Deletes the account record and publishes `user.deleted`, on which
-        tutorial-svc archives all of that user's tutorials. The Data Schema's
-        decision D-2 replaces this with erasing personal data and keeping the content
-        (DATA-7).
+        Deletes the account record, ends its sessions and publishes `user.deleted`.
+        On that event tutorial-svc deletes the person's progress and notifications,
+        and notif-svc the records of e-mails to their address. Their tutorials and
+        uploads stay as they are (Data Schema 13.3).
       operationId: delete_user_api_v1_users__user_id__delete
       x-source: services/user-svc/routers/users.py:delete_user
       x-roles:

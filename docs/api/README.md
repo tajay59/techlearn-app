@@ -359,7 +359,7 @@ Events tell other services what happened. The value is a flat JSON object with n
 | `user.created` | auth-svc, user-svc | Nobody | 7 days |
 | `user.invited` | user-svc | Nobody | 7 days |
 | `user.updated` | user-svc | Nobody | 7 days |
-| `user.deleted` | user-svc | tutorial-svc (archives the person's tutorials) | 7 days |
+| `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications), notif-svc (deletes the records of e-mails to their address) | 7 days |
 | `session.ended` | auth-svc, user-svc | tutorial-svc (closes the session's WebSockets) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
 | `email.account_notice` | auth-svc | notif-svc | 1 day |

@@ -26,8 +26,10 @@ class Users:
         self.doc.update(update["$set"])
         return before
 
-    async def delete_one(self, filter):
-        return SimpleNamespace(deleted_count=int(filter["_id"] == self.doc["_id"]))
+    async def find_one_and_delete(self, filter, projection):
+        if filter["_id"] != self.doc["_id"]:
+            return None
+        return {k: self.doc[k] for k in ("_id", *projection)}
 
 
 class Sessions:

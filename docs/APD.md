@@ -382,7 +382,7 @@ flowchart TD
 |---|---|---|
 | Invite someone | Admin › Users › Invite | Name, e-mail, role → invitation e-mail with a 7-day link (5.2) |
 | Change a role | Admin › Users | Pick the role → confirm. Signs the person out everywhere; the new role applies when they sign in again, and the old one stops within 15 minutes |
-| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting archives the person's tutorials (DATA-7; D-2 decided otherwise) |
+| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting removes the person's account, progress, notifications and e-mail records; their tutorials stay (Data Schema 13.3) |
 | Release a lock | Admin › Overview, or Admin › Tutorials › Locks | Force-release. If the author's builder is still open, it takes the lock back at its next renewal, within 5 minutes, unless someone else took it first (FLOW-20). The author isn't notified (PRD NTF-5) |
 | Publish, unpublish, archive, delete | Admin › Tutorials, Dashboard, Review | 5.5 |
 | Tracks | Admin › Tutorials › Tracks | Add, edit, delete, order |

@@ -6,6 +6,17 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Next 0.x release
+
+#### Added
+
+- `user.deleted` carries the person's `email`, and notif-svc consumes it: it deletes the records of the e-mails sent to that address. An event without `email`, from before this release, changes nothing there.
+
+#### Changed
+
+- `DELETE /api/v1/users/{user_id}` no longer archives the person's tutorials: they keep their status, and readers keep the published ones. It deletes the person's progress and notifications.
+- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` answer `401` when they would start a record for an account that is gone.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.

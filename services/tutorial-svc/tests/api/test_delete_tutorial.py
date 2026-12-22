@@ -45,6 +45,14 @@ async def create(api, author) -> str:
     return r.json()["id"]
 
 
+async def with_account(db, user):
+    """The token's user, with the account it stands for."""
+    await db.users.insert_one(
+        {"_id": ObjectId(user.id), "username": user.id, "email": f"{user.id}@x.test"}
+    )
+    return user
+
+
 async def save(api, tutorial_id: str, user) -> None:
     lock = await api.post(
         f"{TUTORIALS}/{tutorial_id}/lock/acquire", headers=user.headers
@@ -222,7 +230,7 @@ async def test_a_reader_with_a_deleted_tutorial_open_brings_no_progress_back(
     author, admin, reader = (
         tokens.user("author"),
         tokens.user("admin"),
-        tokens.user("student"),
+        await with_account(db, tokens.user("student")),
     )
     tutorial_id = await create(api, author)
     url = f"/api/v1/progress/{tutorial_id}{path}"
@@ -287,7 +295,8 @@ async def test_a_late_event_about_a_deleted_tutorial_stores_and_sends_nothing(
 ):
     import kafka.consumer as consumer
 
-    tutorial_id, admin = await create(api, tokens.user("author")), tokens.user("admin")
+    author = await with_account(db, tokens.user("author"))
+    tutorial_id, admin = await create(api, author), tokens.user("admin")
     await someone_for_the_roles(db)
     about = {"tutorial_id": tutorial_id}
     await consumer._dispatch(topic, about)

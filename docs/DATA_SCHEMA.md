@@ -58,10 +58,10 @@ What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 | Area | Today | Decided |
 |---|---|---|
 | Versions | Every save is kept for ever | Versions that were labelled, reviewed, approved or published are kept for ever, plus the 50 newest others per tutorial |
-| Deleting an account | The user document is removed and the person's tutorials are archived; everything else is left behind | Personal data is erased. A minimal record keeps bylines, and tutorials and uploads stay as they are |
+| Deleting an account | The user document goes, with the person's progress, notifications and e-mail records; their sessions end; tutorials and uploads stay as they are, without a byline | Personal data is erased. A minimal record keeps bylines, and tutorials and uploads stay as they are |
 | Deleting a tutorial | Allowed in any status. Its versions, readers' progress, the notifications about it and its editing lock go with it; asset references are orphaned, and nothing is audited or announced | Archived tutorials only, and everything linked to the tutorial goes with it |
 | Audit | Notifications double as the audit log | `audit_log`: workflow transitions and admin actions, with who and when |
-| Retention | Nothing expires except analytics events and the trash | Notifications 12 months, e-mail logs 90 days (no codes), audit log 2 years, analytics events 2 years |
+| Retention | Notifications 12 months, e-mail logs 90 days (no codes), sessions and failed events 30 days, analytics events 2 years, the trash 7 days | The same, and the audit log 2 years |
 | Schema checks | Only each service's Pydantic models | MongoDB `$jsonSchema` validators: they warn for one release, then they reject |
 | Series | Built in #83, not deployed yet | `series` and `series_versions` in tutorial-svc, reviewed like tutorials |
 | Polls | Votes aren't stored | `poll_votes`: one vote per learner per poll, and the first vote is final |
@@ -429,7 +429,8 @@ One document per signed-in learner and tutorial.
 - The same message is also sent live through Redis pub/sub, on `notifications:{user_id}` or once on `notifications:role:{role}`, with a `type` (`workflow` or `asset`) that isn't stored.
 - Kafka delivers events at least once, so a notification is occasionally stored twice.
 - **Planned events:** `changes_requested` (PRD NTF-4), `lock_released` (NTF-5), `series_tutorial_published` (SER-13).
-- **Indexes:** none today (DATA-12). Planned: `{user_id: 1, created_at: -1}`, and a TTL index on `created_at` of 365 days (D-4).
+- **Indexes**, created by user-svc: `{user_id: 1, created_at: -1}`, and a TTL index on `created_at` of 365 days (D-4).
+- A person's notifications go with their account (section 13.3), and an event about someone whose account is gone stores nothing for them.
 - The admin audit page reads this collection today. It moves to `audit_log` (D-3).
 
 ### 5.9 `assets`
@@ -603,8 +604,8 @@ One document per attempt to send an e-mail. Since `07cb12e` it no longer stores 
 | `payload` | object | ○ | Only in documents written before `07cb12e`: the whole event, one-time codes included (DATA-9) |
 
 - **Retries:** a failed send is tried four times in all, and each attempt writes a new document. An e-mail that never goes out leaves four `error` documents, and its event then goes to `event_dead_letters` (section 5.22).
-- **Decided (D-4):** keep 90 days; type, recipient and status only. Still to do: the TTL index, writing `type` when the document is created, and removing `payload` from old documents (section 13.7).
-- **Indexes:** none today. Planned:
+- **Decided (D-4):** keep 90 days; type, recipient and status only. Still to do: writing `type` when the document is created, and removing `payload` from old documents (section 13.7).
+- **Indexes**, created by user-svc:
   - a TTL index on `created_at` of 90 days (7,776,000 seconds);
   - `{to: 1}`, to erase an address when an account is deleted (section 13.3).
 
@@ -1149,13 +1150,13 @@ What happens to each reference when its target goes:
 
 | Reference | Type today | When the target is deleted, today | Decided |
 |---|---|---|---|
-| `tutorials.author_id` → `users` | string | The tutorials are archived | The minimal record stays; tutorials are unchanged (D-2) |
+| `tutorials.author_id` → `users` | string | The tutorials are unchanged; the ID points at nothing | The minimal record stays; tutorials are unchanged (D-2) |
 | `tutorials.track_id` → `tracks` (and `category`, a copy of the name) | ObjectId, since 0.4.0 | `track_id` is cleared; `category` stays as text. A rename rewrites `category` | Built (C-2) |
 | `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
 | `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Left pointing at nothing | Point at the minimal record (D-2) |
 | `versions.tutorial_id` → `tutorials` | ObjectId | Deleted with the tutorial | Deleted with the tutorial (D-5) |
-| `progress.user_id`, `progress.tutorial_id` | ObjectId | Orphaned with the user; deleted with the tutorial | Deleted with either (D-2, D-5) |
-| `notifications.user_id`, `notifications.tutorial_id` | string | Orphaned with the user; deleted with the tutorial | Deleted with either |
+| `progress.user_id`, `progress.tutorial_id` | ObjectId | Deleted with either | Built (D-2, D-5) |
+| `notifications.user_id`, `notifications.tutorial_id` | string | Deleted with either | Built (D-2, D-5) |
 | `asset_refs` → `assets`, `tutorials` | uuid; string | Deleted with the asset; orphaned with the tutorial | Retired (C-6) |
 | Page-tree props → `assets` | ID or URL | The purge breaks the block | A file stays in use while any kept version, product or banner uses it (C-6) |
 | Page-tree `brokerId` → `mqtt_brokers` | string | The block shows nothing | Unchanged |
@@ -1297,7 +1298,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | `progress`, `poll_votes`, `series_follows`, `user_badges` | While the account exists. Progress and votes also go when their tutorial is deleted | Deleted with the account (13.3) or the tutorial (13.4) |
 | `sessions` | 30 days from the sign-in | TTL index on `expires_at` |
 | `notifications` | 12 months | TTL index on `created_at`, 31,536,000 s |
-| `email_logs` | 90 days; type, recipient and status only | TTL index on `created_at`, 7,776,000 s (planned). `payload` isn't stored since `07cb12e` |
+| `email_logs` | 90 days; type, recipient and status only | TTL index on `created_at`, 7,776,000 s. `payload` isn't stored since `07cb12e` |
 | `event_outbox` | Until Kafka takes the event; nothing expires an entry | Deleted once sent |
 | `event_dead_letters` | For ever today. Recommended: 30 days (DATA-22) | Planned: TTL index on `failed_at`, 2,592,000 s |
 | `audit_log` | 2 years | TTL index on `at`, 63,072,000 s |
@@ -1367,6 +1368,11 @@ Decided (D-2): personal data is erased, and content stays.
 
 The handlers must be safe to run twice, because Kafka delivers events at least once and a deletion may need to be repeated.
 
+**Built so far.**
+- `user.deleted` carries the person's ID and address. tutorial-svc deletes their progress and notifications; notif-svc deletes the `email_logs` and `event_dead_letters` entries with the address. Tutorials are no longer archived.
+- An access token lasts up to 15 minutes after the account is gone. Progress saved with one is taken back, and the save answers `401`.
+- Still to come: the minimal record, so that bylines keep a name (today the whole user document is deleted, C-4), and deleting the `sessions` records at once instead of within 30 days.
+
 ### 13.4 Deleting a tutorial
 
 Decided (D-5): only an admin can delete a tutorial, and only an archived one.
@@ -1417,7 +1423,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 4. `student` → `viewer` (PRD ACC-9).
 5. Fill `tutorials.track_id` from `category` by matching track names (C-2): `scripts/migrations/0001-tutorial-track-id.py`, written for 0.4.0.
 6. Fill `versions.pinned_by` and `versions.asset_ids` (D-1, C-6). Then retire `asset_refs` and `storage_files`.
-7. `email_logs`: remove `payload` from documents written before `07cb12e`. Add the TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22).
+7. `email_logs`: remove `payload` from documents written before `07cb12e`. The TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22) are created by user-svc at start-up.
 8. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
 9. Page tree 1.9 (C-9), with the DATA-10 fixes.
 10. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).

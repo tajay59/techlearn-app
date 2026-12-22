@@ -1117,11 +1117,9 @@ operations:
     action: receive
     channel:
       $ref: '#/channels/userDeleted'
-    title: tutorial-svc archives the deleted person's tutorials
+    title: tutorial-svc deletes the person's progress and notifications
     description: |
-      Sets every tutorial whose author was deleted to `archived`, which takes the
-      published ones away from readers. Decision D-2 replaces this: personal data is
-      erased and the content stays (DATA-7).
+      Their tutorials, versions and series stay as they are (Data Schema 13.3, D-2).
     tags:
       - name: kafka
     bindings:
@@ -1255,6 +1253,25 @@ operations:
         bindingVersion: 0.5.0
     x-consumer-group: notif-svc
     x-source: services/notif-svc/handlers.py:handle_otp
+  notifReceivesUserDeleted:
+    action: receive
+    channel:
+      $ref: '#/channels/userDeleted'
+    title: notif-svc forgets the person's address
+    description: |
+      Deletes the `email_logs` entries sent to the address, and the
+      `event_dead_letters` entries whose payload holds it.
+    tags:
+      - name: kafka
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          enum:
+            - notif-svc
+        bindingVersion: 0.5.0
+    x-consumer-group: notif-svc
+    x-source: services/notif-svc/kafka/consumer.py:_forget
   notifReceivesEmailAccountNotice:
     action: receive
     channel:
@@ -1843,9 +1860,13 @@ components:
         type: object
         required:
           - user_id
+          - email
         properties:
           user_id:
             $ref: '#/components/schemas/ObjectId'
+          email:
+            type: string
+            format: email
       bindings:
         kafka:
           key:
@@ -1855,6 +1876,7 @@ components:
         - name: deleted
           payload:
             user_id: 675f99e02b3e4d5f6a7b8c03
+            email: ann@example.com
 
     # ------------------------------------------------------------ e-mail
     EmailOtp:

@@ -45,6 +45,12 @@ db.progress.createIndex({ tutorial_id: 1 });
 db.analytics_events.createIndex({ tutorial_id: 1, timestamp: -1 });
 db.analytics_events.createIndex({ timestamp: 1 }, { expireAfterSeconds: 63072000 });
 
+// notifications: 12 months; email_logs: 90 days (DATA_SCHEMA D-4)
+db.notifications.createIndex({ user_id: 1, created_at: -1 });
+db.notifications.createIndex({ created_at: 1 }, { expireAfterSeconds: 31536000 });
+db.email_logs.createIndex({ to: 1 });
+db.email_logs.createIndex({ created_at: 1 }, { expireAfterSeconds: 7776000 });
+
 // mqtt_brokers
 db.mqtt_brokers.createIndex({ active: 1 });
 

@@ -32,12 +32,12 @@ Cases for PRD section 6.12 (ADM-1 to ADM-6). Invitations and sign-up settings ar
 
 ### TC-ADM-04 Delete someone
 
-*Proves* ADM-1 · *Run* auto, J-15 · *As* admin · *Today* fail (DATA-7)
+*Proves* ADM-1 · *Run* auto, J-15 · *As* admin · *Today* pass, with DATA-7
 
 1. Delete an author who wrote a published tutorial, confirming "Delete user?".
 2. As a signed-out reader, open that tutorial.
 
-**Expected:** "User deleted". Their personal data is erased; their tutorials stay published under a minimal byline, and their progress, notifications and votes are removed (Data Schema D-2). Today their tutorials are archived, so readers lose them, and their progress, notifications and uploads stay behind (DATA-7).
+**Expected:** "User deleted". Their personal data is erased; their tutorials stay published under a minimal byline, and their progress, notifications and votes are removed (Data Schema D-2). Today the whole account record goes, so the byline is empty (DATA-7); polls don't store votes yet. `services/tutorial-svc/tests/api/test_deleted_account.py` and its namesakes in user-svc and notif-svc check the records.
 
 ### TC-ADM-05 Only admins manage people
 
