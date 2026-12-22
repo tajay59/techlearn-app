@@ -22,7 +22,7 @@ describe('parseRgb', () => {
     expect(parseRgb(css)).toEqual(rgb)
   })
 
-  it.each(['', 'rebeccapurple', 'var(--ink)', '#12'])('gives null for %j', (css) => {
+  it.each(['', 'rebeccapurple', 'var(--ink)', '#12', 'constructor', '__proto__', 'toString'])('gives null for %j', (css) => {
     expect(parseRgb(css)).toBeNull()
   })
 })

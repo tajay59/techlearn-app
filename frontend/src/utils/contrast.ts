@@ -2,17 +2,21 @@
 // as text. These helpers darken a colour until it passes WCAG AA (4.5:1).
 
 import { contrastRatio, parseRgb } from '@/utils/wcagContrast'
+import { INK_TEXT, over, resolveRgba } from '@/utils/cssColour'
 
 const PAGE = [248, 249, 251]  // --b-surface, the darkest background these labels sit on
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(', ')})`
 
 /** The colour for text on a card, on the page, or on a pale tint of itself (`${hex}18`). */
 export function readable(color: string): string {
-  const base = parseRgb(color)
-  if (!base) return color
+  // Measured as painted on the page, alpha included, where the browser can
+  // (names, var()); a colour that can't be measured gives ink, never itself.
+  const seen = resolveRgba(color)
+  const base = seen ? over(seen, [PAGE[0], PAGE[1], PAGE[2], 1]).slice(0, 3) : parseRgb(color)
+  if (!base) return INK_TEXT
   const tint = css(base.map((c, i) => c * 0.1 + PAGE[i] * 0.9))
   let k = 1
-  while (k > 0 && (contrastRatio(css(base.map(c => c * k)), tint) ?? 21) < 4.6) k -= 0.02
+  while (k > 0 && (contrastRatio(css(base.map(c => c * k)), tint) ?? 0) < 4.6) k -= 0.02
   return css(base.map(c => c * k))
 }
 
