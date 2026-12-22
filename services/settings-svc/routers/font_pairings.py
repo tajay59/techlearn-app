@@ -1,6 +1,7 @@
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, field_validator
+from pymongo.errors import DuplicateKeyError
 
 from db.mongodb import get_db
 from utils.auth import get_current_user
@@ -60,9 +61,12 @@ async def create_pairing(
         )
     if await db.font_pairings.find_one({"font_a": a, "font_b": b}):
         raise HTTPException(status_code=409, detail="Pairing already exists")
-    result = await db.font_pairings.insert_one(
-        {"font_a": a, "font_b": b, "score": body.score}
-    )
+    try:
+        result = await db.font_pairings.insert_one(
+            {"font_a": a, "font_b": b, "score": body.score}
+        )
+    except DuplicateKeyError as exc:  # added by another request since the check
+        raise HTTPException(status_code=409, detail="Pairing already exists") from exc
     doc = await db.font_pairings.find_one({"_id": result.inserted_id})
     return _out(doc)
 

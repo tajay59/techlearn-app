@@ -17,6 +17,8 @@ and an API test module marks itself `pytestmark = pytest.mark.asyncio`.
   `event_outbox` collection as they would with Kafka down.
 - `tokens`: access tokens for a role, signed the way auth-svc signs them
   (`tokens.user("author").headers`).
+- `overtake`: two pieces of work racing, one fixed step at a time. All of the
+  second runs just before the first one's Nth database call.
 
 MongoDB and Redis come from TEST_MONGO_URI and TEST_REDIS_URL: service
 containers in CI, `tests/compose.test.yml` locally. There are no defaults, so a
@@ -277,3 +279,63 @@ async def db(api):
     """The test database, through the service's own connection."""
     mongodb = importlib.import_module("db.mongodb")
     return mongodb.get_db()
+
+
+# ---------------------------------------------------------------- races
+
+# The collection calls `overtake` can stop at. `find` isn't one: it returns a
+# cursor at once and reads nothing yet.
+OVERTAKEN_CALLS = (
+    "count_documents",
+    "create_index",
+    "delete_many",
+    "delete_one",
+    "drop_index",
+    "find_one",
+    "find_one_and_update",
+    "insert_many",
+    "insert_one",
+    "update_many",
+    "update_one",
+)
+
+
+@pytest.fixture
+def overtake(monkeypatch):
+    """`await overtake(work, other, at)` runs `work()`, and all of `other()`
+    just before the database call number `at` (from 0) that `work` makes. It
+    returns whether `work` got that far, so a test can go through every point
+    where one worker could overtake another:
+
+        at = 0
+        while await overtake(seed, seed, at):
+            ...  # check, then reset the database
+            at += 1
+    """
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    async def run(work, other, at: int) -> bool:
+        calls = 0
+        overtaken = False
+
+        def stopping(original):
+            async def call(self, *args, **kwargs):
+                nonlocal calls, overtaken
+                if not overtaken:
+                    if calls == at:
+                        overtaken = True  # first, so other's own calls pass
+                        await other()
+                    calls += 1
+                return await original(self, *args, **kwargs)
+
+            return call
+
+        with monkeypatch.context() as patch:
+            for name in OVERTAKEN_CALLS:
+                patch.setattr(
+                    AsyncCollection, name, stopping(getattr(AsyncCollection, name))
+                )
+            await work()
+        return overtaken
+
+    return run

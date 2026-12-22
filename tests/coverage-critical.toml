@@ -36,7 +36,7 @@ floor = 15
 files = ["utils/storage_refs.py", "routers/assets.py", "utils/auth.py"]
 
 [settings-svc]
-floor = 17
+floor = 90
 files = ["services/seeder.py", "utils/auth.py"]
 
 [search-svc]
@@ -44,7 +44,7 @@ floor = 90
 files = ["kafka/extract.py"]
 
 [shop-svc]
-floor = 24
+floor = 90
 files = ["services/seeder.py", "utils/auth.py"]
 
 [mqtt-svc]
