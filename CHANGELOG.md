@@ -21,6 +21,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - Readers get a series page at `/series/<address>` listing the parts in order, with the total time; parts not published yet show as "coming soon" and can't be opened. Each published tutorial in a series shows "Part 2 of 7", a link to the series page, links to the previous and next parts, and the earlier parts the reader hasn't finished on this device or account.
 - Published series appear on the home page and above the results in search, including a track's search; each of their tutorials is still listed on its own.
 - ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
+- pyright type checks in CI for every service and the shared package, in standard mode. Today's 290 errors are a baseline (`tests/pyright-baseline.json`) that may only shrink: a change that adds one fails. [P1-24, CD-6]
 
 ### Fixed
 

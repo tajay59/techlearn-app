@@ -155,7 +155,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 |---|---|---|
 | Python lint | `ruff check` (rules in `ruff.toml`) | In CI |
 | Python format | `ruff format --check` | Planned (CD-1) |
-| Python types | pyright, standard mode, with the baseline | Planned (CD-6) |
+| Python types | pyright 1.1.414, standard mode, in each service's job and the shared package's: its errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`). 290 errors when it was added; lower the baseline as they are fixed | In CI (CD-6); strict mode for the critical modules is still to come (CC-15) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
 | Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); `prettier --check` | ESLint in CI; Prettier planned (CD-1) |
@@ -501,7 +501,7 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
 7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
-9. **pyright** (CD-6): the configuration, the baseline of today's errors, a CI step in each service's job, and strict mode for the critical modules as their tests land (CC-15).
+9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md**: its "Checks" section lists the new commands.
 

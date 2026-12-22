@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Test the checks
-        run: python3 -m unittest discover -s scripts/ci -p 'test_pr_checks.py'
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Check the title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
