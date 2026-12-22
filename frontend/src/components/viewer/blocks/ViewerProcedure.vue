@@ -6,6 +6,7 @@ import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { blockProgressUrl } from '@/utils/blockId'
 import { useThemeColour } from '@/composables/useThemeColour'
+import { textOn } from '@/utils/cssColour'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 
@@ -82,6 +83,17 @@ function calloutConfig(ct: string): CalloutConfig {
   return CALLOUT_TYPE_MAP[ct] ?? CALLOUT_TYPE_MAP.info
 }
 
+/** A step's dot: muted while locked, green when done, else the block's step colour. */
+function dotColour(step: ProcedureStep, idx: number) {
+  if (isLocked(step, idx)) return 'var(--b-muted)'
+  return checked.value.has(step.id) ? colour('success') : colour(p.value.step_color)
+}
+
+/** The number, tick or lock on a dot: light or ink, whichever reads on its colour. */
+function onDot(step: ProcedureStep, idx: number) {
+  return { color: textOn(dotColour(step, idx), 'var(--b-surface)') }
+}
+
 function dotSize(step: ProcedureStep, idx: number) {
   if (isLocked(step, idx)) return p.value.step_size ?? 'default'
   return p.value.step_size ?? 'default'
@@ -143,26 +155,20 @@ function dotSize(step: ProcedureStep, idx: number) {
         :density="p.density ?? 'default'"
         side="end"
         truncate-line="both"
-        :line-color="p.connector === false ? 'transparent' : colour(p.connector_color, 'var(--b-border-2)')"
+        :line-color="p.connector === false ? colour('transparent') : colour(p.connector_color, 'var(--b-border-2)')"
       >
         <VTimelineItem
           v-for="(step, idx) in steps"
           :key="step.id"
-          :dot-color="
-            isLocked(step, idx)
-              ? 'var(--b-muted)'
-              : checked.has(step.id)
-                ? colour('success')
-                : colour(p.step_color)
-          "
+          :dot-color="dotColour(step, idx)"
           :size="dotSize(step, idx)"
           fill-dot
         >
           <!-- Dot content: lock icon, checkmark, or number -->
           <template #icon>
-            <AppIcon icon="lock" size="14" class="text-white" v-if="isLocked(step, idx)" />
-            <AppIcon icon="check" size="14" class="text-white" v-else-if="checked.has(step.id)" />
-            <span v-else class="text-white font-bold" style="font-size: 12px; line-height: 1;">{{ p.numbered !== false ? idx + 1 : '•' }}</span>
+            <AppIcon icon="lock" size="14" :style="onDot(step, idx)" v-if="isLocked(step, idx)" />
+            <AppIcon icon="check" size="14" :style="onDot(step, idx)" v-else-if="checked.has(step.id)" />
+            <span v-else class="font-bold" :style="[onDot(step, idx), { fontSize: '12px', lineHeight: 1 }]">{{ p.numbered !== false ? idx + 1 : '•' }}</span>
           </template>
 
           <!-- Step card -->

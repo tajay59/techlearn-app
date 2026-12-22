@@ -1,0 +1,41 @@
+# pre-commit (CONTRIBUTING CD-7): the checks that run on the changed files at
+# each commit. CI runs the same file over every file (`pre-commit run
+# --all-files`, ci.yml, job "pre-commit"), so a skipped hook is still caught.
+#
+# Install once per clone:  uv tool install pre-commit   (or pipx install pre-commit)
+#                          pre-commit install
+# Run by hand:             pre-commit run --all-files
+#
+# Versions: ruff and gitleaks match RUFF_VERSION and GITLEAKS_VERSION in
+# .github/workflows/ci.yml; change both together.
+# Coming with the rest of roadmap P1-24 (CONTRIBUTING section 13): ruff format,
+# ESLint and Prettier.
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        name: ruff check
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # LF everywhere (.gitattributes, .editorconfig), except the Windows
+      # scripts that .gitattributes keeps CRLF.
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: '\.(bat|cmd|ps1)$'
+      # No file over 1 MB. --enforce-all checks every file it is given, so CI's
+      # run over all files catches one too. The design mock-ups and their
+      # pictures predate the rule, and .claude/ holds vendored tool data.
+      - id: check-added-large-files
+        args: [--maxkb=1024, --enforce-all]
+        exclude: '^(designpages|images|\.claude)/'
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      # Scans what is staged for the commit. CI skips it here (SKIP=gitleaks):
+      # its "Secret scan" job runs gitleaks over the whole history instead.
+      - id: gitleaks
