@@ -44,7 +44,8 @@ const rows = computed<ComparisonRow[]>({
 const expandedCols = ref<Set<string>>(new Set())
 function toggleCol(id: string) {
   const s = new Set(expandedCols.value)
-  s.has(id) ? s.delete(id) : s.add(id)
+  if (s.has(id)) s.delete(id)
+  else s.add(id)
   expandedCols.value = s
 }
 
@@ -82,7 +83,8 @@ function removeColumn(idx: number) {
 const expandedRows = ref<Set<string>>(new Set())
 function toggleRow(id: string) {
   const s = new Set(expandedRows.value)
-  s.has(id) ? s.delete(id) : s.add(id)
+  if (s.has(id)) s.delete(id)
+  else s.add(id)
   expandedRows.value = s
 }
 

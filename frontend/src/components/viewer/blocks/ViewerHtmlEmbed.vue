@@ -29,6 +29,8 @@ const content = computed(() =>
   '<!DOCTYPE html>' +
   (props.css ? `<style>${props.css}</style>` : '') +
   (props.html || '') +
+  // The escape keeps this .vue file's own <script> block from ending here.
+  // eslint-disable-next-line no-useless-escape
   (props.js  ? `<script>${props.js}<\/script>` : '')
 )
 

@@ -40,7 +40,7 @@ cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
 
 cd libs/techlearn-common && uv run --all-extras pytest -q       # the shared package (ADR-0028)
 
-cd frontend && npm run type-check && npm run test:coverage && npx vite build   # all three block
+cd frontend && npm run type-check && npm run lint && npm run test:coverage && npx vite build   # all four block
 
 scripts/ci/stack-smoke-test.sh build   # build every image, boot the prod stack, run HTTP and workflow checks
 

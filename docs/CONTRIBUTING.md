@@ -158,7 +158,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Python types | pyright, standard mode, with the baseline | Planned (CD-6) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
-| Frontend lint and format | ESLint, `prettier --check` | Planned (CD-1) |
+| Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); `prettier --check` | ESLint in CI; Prettier planned (CD-1) |
 | Secret scan | gitleaks over the pull request's commits | In CI |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
 | Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
@@ -499,7 +499,7 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 4. **pre-commit** (CD-7, done): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
 5. **ruff format** (CD-1): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
 6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
-7. **ESLint** (CD-1): `frontend/eslint.config.js`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
+7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
 9. **pyright** (CD-6): the configuration, the baseline of today's errors, a CI step in each service's job, and strict mode for the critical modules as their tests land (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
