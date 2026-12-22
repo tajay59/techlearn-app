@@ -5,8 +5,9 @@
 #   pre-commit       the hooks of .pre-commit-config.yaml over every file
 #                    (CONTRIBUTING CD-7); gitleaks is left to secret-scan
 #   python-test      per service: import smoke test (tests/service_smoke), its
-#                    own unit and API tests, coverage of its critical files, and
-#                    its OpenAPI file against the code
+#                    own unit and API tests, coverage of its critical files,
+#                    pyright against its baseline, and its OpenAPI file
+#                    against the code
 #   common-test      the shared package's tests, and docs/api/ENDPOINTS.md
 #   frontend         vue-tsc type-check + ESLint + Vitest + vite build
 #   secret-scan      gitleaks over the full git history
@@ -39,6 +40,7 @@ env:
   RUFF_VERSION: "0.17.7"
   GITLEAKS_VERSION: "v8.30.1"
   PRE_COMMIT_VERSION: "4.7.0"
+  PYRIGHT_VERSION: "1.1.414"
 
 jobs:
   python-lint:
@@ -146,6 +148,13 @@ jobs:
       - name: Coverage of the critical files
         # Both runs together (Test Strategy TD-2, tests/coverage-critical.toml).
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py "${{ matrix.service }}"
+      - name: pyright, against the baseline
+        # Standard mode; errors may not exceed tests/pyright-baseline.json
+        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # scripts/ci/pyright_gate.py.
+        run: |
+          npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
+          python ../../scripts/ci/pyright_gate.py "${{ matrix.service }}" "$RUNNER_TEMP/pyright.json"
       - name: The OpenAPI file matches the code
         # As scripts/api/build-all.sh does, without Docker (docs/api/README.md,
         # section 3). To fix a failure, run that script and commit the result.
@@ -189,6 +198,13 @@ jobs:
         run: uv run --frozen python -m pytest tests -q -p no:cacheprovider --cov --cov-report=
       - name: Coverage of the critical files
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py techlearn-common
+      - name: pyright, against the baseline
+        # Standard mode; errors may not exceed tests/pyright-baseline.json
+        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # scripts/ci/pyright_gate.py.
+        run: |
+          npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
+          python ../../scripts/ci/pyright_gate.py techlearn-common "$RUNNER_TEMP/pyright.json"
       - name: The endpoint list matches the OpenAPI files
         working-directory: .
         run: uv run --no-project --with 'pyyaml>=6,<7' python scripts/api/build_openapi.py --index --check
