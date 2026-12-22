@@ -1,0 +1,7 @@
+# Findings gitleaks may skip, one fingerprint per line (commit:file:rule:line).
+# Each is a checked false positive; say why above it.
+
+# A structlog field name, `pending_key=pending_key, found=... is not None`.
+# On main it carries `# gitleaks:allow`; ruff format (#98) wrapped the call,
+# which moved that comment to the closing line, off the line gitleaks flags.
+eb37fc1c7d6fb33292db8c1f3765c41f6540e2df:services/auth-svc/routers/register.py:generic-api-key:160

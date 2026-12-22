@@ -51,6 +51,12 @@ const themeFonts = computed(() => {
 // ── UI state ────────────────────────────────────────────────────────────────
 const loading = ref(true)
 const locked = ref(false)
+// While the tutorial opens, or someone else holds it, the builder underneath
+// takes no input: a block added before the page tree arrives was wiped when
+// it did, and one added under the locked notice went into this browser's copy.
+const blocked = computed(() => loading.value || locked.value)
+// The store refuses edits too, for menus that Vuetify moved out of the page.
+watch(blocked, (value) => builder.setInputBlocked(value), { immediate: true })
 const showVersions = ref(false)
 const showAssetLibrary = ref(false)
 const showFontExplorer = ref(false)
@@ -103,6 +109,7 @@ const updateDrawerState = (mode: 'edit' | 'preview' | 'mobile')=> {
 
 // ── Keyboard shortcuts ───────────────────────────────────────────────────────
 function onKeydown(e: KeyboardEvent) {
+  if (blocked.value) return
   const tag = (e.target as HTMLElement).tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return
   if (!e.ctrlKey && !e.metaKey) return
@@ -187,6 +194,8 @@ function savesFinished(): Promise<void> {
 
 onBeforeUnmount(async () => {
   opening++
+  // Before the await: a builder opened next sets its own.
+  builder.setInputBlocked(false)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', releaseLockOnUnload)
   if (!locked.value && !isNew.value) {
@@ -331,7 +340,7 @@ async function handlePushLive() {
 
 <template>
   <!-- ── Loading ──────────────────────────────────────────────────────────── -->
-  <div v-if="loading" class="fixed inset-0 bg-white flex items-center justify-center z-50">
+  <div v-if="loading" class="fixed inset-0 bg-white flex items-center justify-center z-[1100]">
     <div class="text-center">
       <AppIcon icon="progress_activity" class="text-5xl text-gray-300 animate-spin block mb-4" />
       <p class="text-gray-500 text-sm">Opening builder…</p>
@@ -339,7 +348,7 @@ async function handlePushLive() {
   </div>
 
   <!-- ── Locked modal ─────────────────────────────────────────────────────── -->
-  <div v-else-if="locked" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50">
+  <div v-else-if="locked" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-[1100]">
     <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
       <AppIcon icon="lock" class="text-5xl text-amber-500 block mb-4" />
       <h2 class="text-xl font-bold text-gray-900 mb-2">Tutorial is locked</h2>
@@ -411,7 +420,7 @@ async function handlePushLive() {
   </div>
 
   <!-- ── Builder shell ─────────────────────────────────────────────────────── -->
-  <div v-else class="builder-shell flex flex-col h-screen overflow-hidden bg-gray-100">
+  <div v-else class="builder-shell flex flex-col h-screen overflow-hidden bg-gray-100" :inert="blocked">
 
     <!-- Top bar -->
     <header class="shrink-0 h-14 bg-white border-b border-gray-200 flex items-center px-4 gap-3 z-20">

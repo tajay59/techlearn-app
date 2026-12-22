@@ -41,6 +41,15 @@ export const useBuilderStore = defineStore('builder', () => {
   // Exposed for recovery prompt
   const pendingRecovery = ref<IDBSession | null>(null)
 
+  // The builder page sets this while the tutorial opens or someone else holds
+  // it. Edits and saves then do nothing: the page tree in hand isn't yet this
+  // tutorial's (or isn't ours to change), and a menu that Vuetify moved out of
+  // the page, still open, could otherwise call them.
+  const inputBlocked = ref(false)
+  function setInputBlocked(value: boolean) {
+    inputBlocked.value = value
+  }
+
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null
   let snapshotTimer: ReturnType<typeof setTimeout> | null = null
   let pendingSnapshot: PageTree | null = null
@@ -109,6 +118,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function undo() {
+    if (inputBlocked.value) return
     _flushPendingSnapshot()
     if (!undoStack.value.length) return
     redoStack.value.push(deepClone(pageTree.value))
@@ -119,6 +129,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function redo() {
+    if (inputBlocked.value) return
     _flushPendingSnapshot()
     if (!redoStack.value.length) return
     undoStack.value.push(deepClone(pageTree.value))
@@ -129,6 +140,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function addBlock(type: string, props: Record<string, unknown> = {}) {
+    if (inputBlocked.value) return ''
     _snapshot()
     const block = {
       id: crypto.randomUUID(),
@@ -144,12 +156,14 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function removeBlock(id: string) {
+    if (inputBlocked.value) return
     _snapshot()
     pageTree.value.layout = pageTree.value.layout.filter((b) => b.id !== id)
     useBuilderUIStore().notifyBlockRemoved(id)
   }
 
   function addChildBlock(parentId: string, tabId: string, type: string, defaultProps: Record<string, unknown> = {}): string {
+    if (inputBlocked.value) return ''
     _snapshot()
     const parent = findBlock(pageTree.value.layout, parentId)
     if (!parent) return ''
@@ -175,6 +189,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function removeChildBlock(parentId: string, childId: string) {
+    if (inputBlocked.value) return
     _snapshot()
     const parent = findBlock(pageTree.value.layout, parentId)
     if (!parent || !parent.children) return
@@ -186,6 +201,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function moveBlock(fromIndex: number, toIndex: number) {
+    if (inputBlocked.value) return
     _snapshot()
     const layout = [...pageTree.value.layout]
     const [moved] = layout.splice(fromIndex, 1)
@@ -195,6 +211,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function updateProp(id: string, key: string, value: unknown) {
+    if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
     _snapshotDebounced()
@@ -202,6 +219,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function updateStyle(id: string, key: keyof BlockStyle, value: string) {
+    if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
     _snapshotDebounced()
@@ -209,6 +227,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function updateGrid(id: string, grid: Partial<AnyBlock['grid']>) {
+    if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
     Object.assign(block.grid, grid)
@@ -218,6 +237,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function setCanvasMaxWidth(value: string) {
+    if (inputBlocked.value) return
     pageTree.value.canvas_max_width = value || undefined
     isDirty.value = true
     syncedAt.value = null
@@ -227,6 +247,7 @@ export const useBuilderStore = defineStore('builder', () => {
   // A simulation block can switch to another simulation type; its settings
   // stay. No other block changes type.
   function setSimulationType(id: string, type: string) {
+    if (inputBlocked.value) return
     const isSim = (t: string) => (SIM_BLOCK_TYPES as readonly string[]).includes(t)
     const block = findBlock(pageTree.value.layout, id)
     if (!block || block.type === type || !isSim(type) || !isSim(block.type)) return
@@ -241,6 +262,7 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   function toggleVisible(id: string) {
+    if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
     _snapshot()
@@ -361,7 +383,7 @@ export const useBuilderStore = defineStore('builder', () => {
   /** Saves a new version and returns its id. */
   async function saveManual(label?: string): Promise<string | undefined> {
     const id = tutorialId.value
-    if (!id) return undefined
+    if (!id || inputBlocked.value) return undefined
     isSaving.value = true
     try {
       const res = await api.put<{ version_id?: string }>(`/tutorials/${id}/page-tree`, {
@@ -401,7 +423,7 @@ export const useBuilderStore = defineStore('builder', () => {
   return {
     tutorialId, pageTree, undoStack, redoStack,
     isDirty, isSaving, lockInfo, lockLost,
-    localSavedAt, syncedAt, pendingRecovery,
+    localSavedAt, syncedAt, pendingRecovery, inputBlocked, setInputBlocked,
     undo, redo, addBlock, removeBlock, addChildBlock, removeChildBlock, moveBlock, updateProp, updateStyle, updateGrid,
     setCanvasMaxWidth, setSimulationType, toggleVisible, loadTutorial, resumeFromIDB, discardIDBAndLoad,
     acquireLock, releaseLock, saveManual, reset,
