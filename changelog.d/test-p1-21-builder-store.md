@@ -17,4 +17,5 @@
 ### Changed
 
 - The builder's store is tested to 99% of its branches, and CI now holds it at 90% or more. (P1-21 step 4)
+- The sign-in and notification stores have unit tests.
 - Typing in the builder is lighter on a large page: its undo history is copied faster.
