@@ -400,8 +400,9 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.2 Learn `/learn`
 - **Who:** everyone. **Header:** site header.
 - **From:** header; tutorial pages; after accepting an invitation as a learner; the "Page not found" page.
-- **Actions:** featured tutorial and list → the tutorial; paging.
-- **States:** loading; empty; "Failed to load tutorials. Please try again."
+- **Actions:** search → Search; a track → its tutorials; featured tutorial and list → the tutorial; paging. The track and page are kept in the address (`/learn?category=IoT&page=2`), so a list can be shared, reloaded and gone back to.
+- **Sections:** search and the tracks, each with its count; one featured tutorial, the first published one among the home banner's slides, on the first page of the whole list only; the list, newest first, 12 to a page.
+- **States:** loading placeholders; an empty track, with a link to every tutorial; "The tutorials couldn’t be loaded", with a button to try again.
 
 #### 6.3 Search ("Reference") `/search`
 - **Who:** everyone. **Header:** its own bar, back to Home.

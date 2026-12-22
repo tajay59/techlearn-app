@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn MQTT Service API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     External MQTT brokers (admin), their connection state, the topics and messages
     seen, and the latest value of a topic. Prefix `/api/v1/mqtt`. The live stream to
@@ -14,7 +14,7 @@ info:
     Broker passwords are encrypted with `FERNET_KEY` and never returned. A
     `broker_id` that isn't a valid ObjectId answers 500 (finding API-6).
 
-    **Contract version** 0.5.0 describes the code as released in 0.8.0. Conventions,
+    **Contract version** 0.6.0 describes the code as released in 0.9.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).

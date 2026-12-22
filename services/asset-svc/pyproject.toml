@@ -19,7 +19,7 @@ dependencies = [
     "celery[redis]",
     "structlog",
     "sentry-sdk[fastapi]",
-    "boto3>=1.45.4",
+    "boto3>=1.45.5",
 ]
 
 [dependency-groups]

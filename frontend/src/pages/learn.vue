@@ -1,252 +1,147 @@
 <template>
   <div class="min-h-screen bg-b-surface font-sans text-b-ink">
 
-    <!-- ══ TOP NAV ══════════════════════════════════════════════════════════════ -->
+    <a href="#results" class="skip-link" @click.prevent="goToResults">Skip to the tutorials</a>
+
     <SiteNav />
 
-    <!-- ══ FEATURED TUTORIAL BANNER ═════════════════════════════════════════════ -->
-    <section v-if="featured" class="border-b border-b-border bg-b-card" aria-roledescription="carousel" aria-label="Featured" v-on="featHold">
-      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-5 pb-5">
-
-        <div class="flex items-center gap-3 mb-3.5">
-          <span class="text-[13px] font-semibold text-b-ink">Featured</span>
-          <span class="flex-1 h-px bg-b-border" />
-          <span class="font-mono text-[10.5px] text-b-muted tracking-wider">
-            {{ String(featIndex + 1).padStart(2, '0') }}/{{ String(featuredTutorials.length).padStart(2, '0') }} · {{ featPaused ? 'paused' : 'auto 5.5s' }}
-          </span>
-        </div>
-
-        <div class="grid learn-feat-grid gap-6">
-
-          <!-- LEFT: featured tutorial details -->
-          <article class="flex flex-col">
-            <h1 class="display text-[28px] font-bold leading-snug text-b-ink mb-2.5 banner-fade" :key="featured.id">
-              {{ featured.title }}
-            </h1>
-            <div v-if="featured.category || difficultyLabel(featured)" class="flex items-center gap-2 mb-3">
-              <span v-if="featured.category"
-                class="text-[11px] font-bold px-2 py-0.5 rounded"
-                :style="{ color: readable(categoryColor(featured.category)), background: categoryColor(featured.category) + '18' }">
-                {{ featured.category }}
-              </span>
-              <span v-if="difficultyLabel(featured)"
-                class="text-[11px] font-semibold px-1.5 py-0.5 rounded border"
-                :style="{ color: difficultyText(difficultyLabel(featured)) }">
-                {{ difficultyLabel(featured) }}
-              </span>
-            </div>
-            <p class="text-[13.5px] text-b-muted leading-relaxed mb-5 line-clamp-2">{{ featured.description }}</p>
-
-            <div class="flex items-center gap-4 mb-5">
-              <RouterLink
-                :to="`/tutorial/${featured.slug}`"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-brand text-[13px] font-semibold text-white no-underline"
-                :style="{ background: 'var(--brand-primary)' }">
-                Open tutorial →
-              </RouterLink>
-              <span class="font-mono text-[11px] text-b-subtle">/tutorial/{{ featured.slug }}</span>
-            </div>
-
-            <div class="flex items-center gap-3 mt-auto pt-3 border-t border-b-border font-mono text-[11px] text-b-subtle">
-              <span>{{ featured.author_name ?? 'author' }}</span>
-              <span class="text-b-border">·</span>
-              <span v-if="fmtMins(featured)">{{ fmtMins(featured) }}</span>
-              <span v-if="fmtMins(featured)" class="text-b-border">·</span>
-              <span>{{ fmtDate(featured.published_at ?? null) }}</span>
-            </div>
-          </article>
-
-          <!-- RIGHT: media placeholder + queue -->
-          <div class="flex flex-col gap-3">
-            <!-- media slot -->
-            <div class="rounded-brand overflow-hidden border border-b-border bg-b-surface flex-1 min-h-[140px] flex items-center justify-center relative">
-              <div class="absolute inset-0"
-                   :style="{ background: `linear-gradient(135deg, ${categoryColor(featured.category)}22, ${categoryColor(featured.category)}44)` }" />
-              <span class="display text-[52px] font-extrabold uppercase leading-none relative"
-                    :style="{ color: readable(categoryColor(featured.category)) }">
-                {{ (featured.category || 'TL').slice(0, 4) }}
-              </span>
-            </div>
-
-            <!-- queue -->
-            <div class="flex flex-col gap-1">
-              <p class="font-mono text-[9.5px] text-b-subtle tracking-wider mb-1">queue · click to jump</p>
-              <button
-                v-for="(t, i) in queueItems"
-                :key="t.id"
-                class="flex items-center gap-2.5 px-3 py-2 rounded-brand border text-left transition-colors w-full"
-                :class="i === featIndex ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card border-b-border text-b-muted hover:border-b-border2 hover:text-b-ink'"
-                @click="goFeat(i)"
-              >
-                <span class="font-mono text-[9.5px] w-3 shrink-0" :class="i === featIndex ? 'text-white/70' : 'text-b-subtle'">
-                  {{ i === featIndex ? '▶' : String(i + 1) }}
-                </span>
-                <span class="flex-1 text-[11.5px] font-medium leading-snug line-clamp-1">{{ t.title }}</span>
-                <span class="font-mono text-[10px] shrink-0" :class="i === featIndex ? 'text-white/70' : 'text-b-subtle'">
-                  {{ t.category }}
-                  <template v-if="i === featIndex"> · NOW</template>
-                </span>
-              </button>
-            </div>
-
-            <!-- progress bar + prev/next -->
-            <div class="flex items-center gap-2">
-              <button class="font-mono text-[10.5px] text-b-subtle hover:text-b-ink transition-colors px-1 min-h-6" @click="featPrev">prev</button>
-              <button class="w-6 h-6 rounded inline-flex items-center justify-center text-b-muted hover:text-b-ink transition-colors"
-                    :aria-label="featPaused ? 'Play slides' : 'Pause slides'" @click="featPaused = !featPaused">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="featPaused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'" /></svg>
-            </button>
-              <div class="flex-1 h-px bg-b-border overflow-hidden rounded">
-                <div v-if="featRunning" class="h-full feat-prog" :key="featIndex" :style="{ background: 'var(--brand-primary)' }" />
-              </div>
-              <button class="font-mono text-[10.5px] text-b-subtle hover:text-b-ink transition-colors px-1 min-h-6" @click="featNext">next</button>
-            </div>
+    <!-- ══ WHAT THIS IS, SEARCH AND TRACKS ══════════════════════════════════════ -->
+    <section class="bg-b-card border-b border-b-border">
+      <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-6 md:pt-10 pb-5 md:pb-6">
+        <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div>
+            <h1 class="display text-[28px] md:text-[36px] font-semibold leading-tight text-b-ink">Tutorials</h1>
+            <p class="text-[14px] leading-[1.55] text-b-muted mt-1">Free to read, no account needed.</p>
           </div>
+
+          <form role="search" class="flex gap-2 w-full md:w-[380px]" @submit.prevent="submitSearch">
+            <input
+              v-model="searchText"
+              type="search"
+              enterkeyhint="search"
+              aria-label="Search tutorials"
+              placeholder="Search tutorials"
+              class="flex-1 min-w-0 h-11 md:h-10 px-3 rounded-brand border border-b-subtle bg-b-card text-[16px] md:text-[14px] text-b-ink placeholder:text-b-muted"
+            />
+            <button type="submit"
+              class="shrink-0 h-11 md:h-10 px-4 rounded-brand border border-b-border2 bg-b-card text-[13.5px] font-semibold text-b-ink hover:bg-b-surface transition-colors">
+              Search
+            </button>
+          </form>
         </div>
+
+        <nav aria-label="Tracks" class="mt-5">
+          <ul class="flex flex-wrap gap-2">
+            <li v-for="f in filters" :key="f.category" class="min-w-0">
+              <RouterLink
+                :to="listLink(f.category)"
+                :aria-current="f.category === category ? 'true' : undefined"
+                class="inline-flex max-w-full items-center gap-1.5 min-h-11 md:min-h-8 pl-3.5 md:pl-3 rounded-full border text-[13px] md:text-[12px] font-medium no-underline transition-colors"
+                :class="[
+                  f.count === null ? 'pr-3.5 md:pr-3' : 'pr-2 md:pr-1.5',
+                  f.category === category
+                    ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
+                    : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink',
+                ]"
+              >
+                <span class="truncate">{{ f.category || 'All' }}</span>
+                <span v-if="f.count !== null" class="shrink-0 font-mono text-[11px] leading-none px-1.5 py-1 rounded-full"
+                      :class="f.category === category ? 'bg-white/20 text-white' : 'bg-b-surface2 text-b-ink2'">
+                  {{ f.count ?? '—' }}<span v-if="f.count" class="sr-only"> {{ f.count === 1 ? 'tutorial' : 'tutorials' }}</span>
+                </span>
+              </RouterLink>
+            </li>
+            <!-- Hold the tracks' room until they come, so the list doesn't move -->
+            <template v-if="!tracksReady">
+              <li v-for="w in [176, 164, 80, 92, 104]" :key="w" aria-hidden="true"
+                  class="h-11 md:h-8 rounded-full bg-b-surface2 loading-card" :style="{ width: `${w}px` }" />
+            </template>
+          </ul>
+        </nav>
       </div>
     </section>
 
-    <!-- ══ MAIN LAYOUT: sidebar + content ═══════════════════════════════════════ -->
-    <div class="max-w-content mx-auto px-4 sm:px-5 md:px-7 py-8 grid learn-layout-grid gap-8">
+    <!-- ══ THE LIST ═════════════════════════════════════════════════════════════ -->
+    <section class="max-w-content mx-auto px-4 sm:px-5 md:px-7 pt-6 md:pt-8 pb-14">
 
-      <!-- ── LEFT SIDEBAR ─────────────────────────────────────────────────────── -->
-      <aside class="flex flex-col gap-1.5">
-        <p class="font-mono text-[9.5px] font-bold tracking-[.12em] text-b-muted uppercase mb-2">disciplines</p>
+      <!-- One tutorial an admin chose for the home page's banner -->
+      <RouterLink v-if="pick && status === 'ready' && !shown.category && shown.page === 1"
+        :to="`/tutorial/${pick.slug}`"
+        class="group mb-6 md:mb-8 px-4 py-3 rounded-brand border border-b-border bg-b-mauve hover:border-b-border2 transition-colors no-underline text-b-ink flex flex-wrap items-baseline gap-x-4 gap-y-1"
+      >
+        <span class="text-[13px] text-b-ink2">Featured</span>
+        <span class="display basis-full md:basis-0 md:grow min-w-0 text-[16px] font-semibold leading-snug group-hover:underline underline-offset-2 decoration-1">{{ pick.title }}</span>
+        <span class="font-mono text-[11px] text-b-ink2">{{ pickFacts }}</span>
+      </RouterLink>
 
-        <button
-          class="flex items-center gap-2 px-3 py-2 rounded-brand border text-left text-[12.5px] font-medium transition-colors w-full"
-          :class="trackFilter === null ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-          @click="setTrack(null)"
-        >
-          <span class="flex-1">all tutorials</span>
-          <span class="font-mono text-[10px] px-1.5 py-px rounded"
-                :class="trackFilter === null ? 'bg-white/20 text-white' : 'bg-b-surface2 text-b-muted'">
-            {{ total }}
-          </span>
-        </button>
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+        <h2 id="results" ref="resultsHeading" tabindex="-1"
+            class="results-heading display text-[22px] font-semibold leading-snug text-b-ink min-w-0 [overflow-wrap:anywhere]">
+          <!-- Moving focus here cuts off the status, so the heading says the page itself -->
+          <span :aria-hidden="pageNote ? 'true' : undefined">{{ heading }}</span>
+          <span v-if="pageNote" class="sr-only">{{ heading }}, {{ pageNote }}</span>
+        </h2>
+        <p v-if="status === 'ready' && shown.total" class="text-[13px] text-b-muted" aria-hidden="true">
+          Newest first <span class="font-mono text-[11px] ml-2">{{ rangeLabel }}</span>
+        </p>
+      </div>
+      <p class="sr-only" role="status">{{ announcement }}</p>
 
-        <button
-          v-for="cat in categories"
-          :key="cat"
-          class="flex items-center gap-2 px-3 py-2 rounded-brand border text-left text-[12.5px] font-medium transition-colors w-full group"
-          :class="trackFilter === cat ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-          @click="setTrack(cat)"
-        >
-          <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ background: categoryColor(cat) }" />
-          <span class="flex-1">{{ cat }}</span>
-          <svg class="w-3 h-3 shrink-0 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-      </aside>
+      <!-- Couldn't be loaded -->
+      <div v-if="status === 'failed'" role="alert" class="bg-b-card border border-b-border rounded-brand px-5 py-8">
+        <p class="text-[14px] font-semibold text-b-ink">The tutorials couldn’t be loaded</p>
+        <p class="text-[14px] text-b-muted mt-1">{{ failure }}</p>
+        <button class="mt-5 min-h-11 md:min-h-10 px-[18px] rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border2 hover:bg-b-surface transition-colors"
+                @click="retry">Try again</button>
+      </div>
 
-      <!-- ── RIGHT CONTENT ─────────────────────────────────────────────────────── -->
-      <div>
-        <!-- header row -->
-        <div class="flex items-start justify-between mb-4">
-          <div>
-            <h2 class="display text-[22px] font-bold text-b-ink">{{ trackFilter ? trackFilter : 'All tutorials' }}</h2>
-            <p class="text-[12.5px] text-b-muted mt-0.5">
-              {{ trackFilter ? `${total} tutorial${total === 1 ? '' : 's'} in ${trackFilter}` : `Across ${categories.length} disciplines.` }}
-            </p>
-          </div>
-          <div class="font-mono text-[10.5px] text-b-subtle text-right">
-            <span>{{ rangeStart }}–{{ rangeEnd }} of {{ total }}</span><br>
-            <span>page {{ String(page).padStart(2,'0') }}/{{ String(Math.max(totalPages,1)).padStart(2,'0') }}</span>
-          </div>
-        </div>
-
-        <!-- error banner -->
-        <div v-if="error" class="mb-4 flex items-center gap-3 px-4 py-3 rounded-brand border border-red-200 bg-red-50 text-red-700 text-[13px]">
-          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span class="flex-1">{{ error }}</span>
-          <button
-            class="font-mono text-[11px] font-semibold underline hover:no-underline"
-            @click="loadTutorials">
-            Retry
-          </button>
-          <button class="ml-1 opacity-60 hover:opacity-100" @click="error = null">✕</button>
-        </div>
-
-        <!-- loading skeletons -->
-        <div v-if="loading" class="grid grid-cols-3 gap-4 mb-6">
-          <div v-for="n in 6" :key="n" class="bg-b-card border border-b-border rounded-brand p-4 flex flex-col gap-3 animate-pulse">
-            <div class="h-2 bg-b-surface2 rounded w-2/5" />
-            <div class="h-4 bg-b-surface2 rounded w-4/5" />
-            <div class="h-3 bg-b-surface2 rounded" />
-            <div class="h-3 bg-b-surface2 rounded w-3/4" />
-          </div>
-        </div>
-
-        <!-- empty state -->
-        <div v-else-if="tutorials.length === 0 && !error" class="flex flex-col items-center justify-center py-20 gap-3 text-b-subtle">
-          <p class="text-[13px]">No tutorials in this track yet.</p>
-        </div>
-
-        <!-- tutorial grid -->
-        <div v-else class="grid grid-cols-3 gap-4 mb-6">
-          <RouterLink
-            v-for="(t, i) in tutorials"
-            :key="t.id"
-            :to="`/tutorial/${t.slug}`"
-            class="bg-b-card border border-b-border rounded-brand overflow-hidden flex flex-col no-underline text-b-ink hover:border-b-border2 hover:shadow-sm transition-all group"
-          >
-            <!-- colour strip -->
-            <div class="h-1.5 w-full" :style="{ background: categoryColor(t.category) }" />
-
-            <div class="p-4 flex flex-col flex-1">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                      :style="{ color: readable(categoryColor(t.category)), background: categoryColor(t.category) + '18' }">
-                  {{ t.category || 'Tutorial' }}
-                </span>
-                <code class="font-mono text-[9px] text-b-subtle tracking-wider">
-                  TUT-{{ String((page - 1) * perPage + i + 1).padStart(3, '0') }}
-                </code>
-              </div>
-              <h3 class="text-[13.5px] font-semibold leading-snug text-b-ink mb-2 line-clamp-2">{{ t.title }}</h3>
-              <p class="text-[12px] text-b-muted leading-relaxed line-clamp-2 flex-1 mb-4">{{ t.description }}</p>
-              <div class="flex items-center gap-2 pt-3 border-t border-b-surface2 mt-auto">
-                <span v-if="difficultyLabel(t)"
-                  class="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                  :style="{ color: difficultyText(difficultyLabel(t)) }">
-                  {{ difficultyLabel(t) }}
-                </span>
-                <span v-if="fmtMins(t)" class="font-mono text-[10.5px] text-b-subtle ml-auto">{{ fmtMins(t) }}</span>
-                <span class="font-mono text-[11px] font-semibold ml-auto" :style="{ color: 'var(--brand-primary)' }">Open →</span>
-              </div>
-            </div>
-          </RouterLink>
-        </div>
-
-        <!-- pagination -->
-        <div v-if="totalPages > 1" class="flex flex-wrap items-center gap-1">
-          <button
-            class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-            :disabled="page === 1"
-            @click="changePage(page - 1)">
-            prev
-          </button>
-          <template v-for="p in pageWindow" :key="String(p)">
-            <span v-if="p === '...'" class="w-8 py-1.5 text-center text-[12px] text-b-subtle">…</span>
-            <button
-              v-else
-              class="w-8 py-1.5 rounded-lg border text-[12px] font-medium transition-colors"
-              :class="p === page ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink'"
-              @click="changePage(p as number)">
-              {{ String(p).padStart(2,'0') }}
-            </button>
-          </template>
-          <button
-            class="px-3 py-1.5 rounded-lg border border-b-border bg-b-card text-[12px] font-medium text-b-muted hover:border-b-border2 hover:text-b-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-            :disabled="page === totalPages"
-            @click="changePage(page + 1)">
-            next
-          </button>
-          <span class="ml-3 font-mono text-[10.5px] text-b-subtle">
-            {{ total }} result{{ total === 1 ? '' : 's' }} · {{ perPage }} per page
-          </span>
+      <!-- Loading: cards of the real size, so nothing below jumps far -->
+      <div v-else-if="status === 'loading'" :class="GRID" aria-hidden="true">
+        <div v-for="n in 8" :key="n" class="bg-b-card border border-b-border rounded-brand p-4 h-[190px] flex flex-col gap-2.5 loading-card">
+          <div class="h-4 bg-b-surface2 rounded w-4/5" />
+          <div class="h-3 bg-b-surface2 rounded" />
+          <div class="h-3 bg-b-surface2 rounded w-2/3" />
+          <div class="h-3 bg-b-surface2 rounded w-1/2 mt-auto" />
         </div>
       </div>
-    </div>
+
+      <!-- Nothing to list -->
+      <div v-else-if="!shown.items.length" class="bg-b-card border border-b-border rounded-brand px-5 py-8">
+        <template v-if="shown.category">
+          <p class="text-[14px] text-b-muted">No tutorials here yet. Pick another track, or see them all.</p>
+          <RouterLink :to="listLink('')" :aria-current="undefined"
+            class="mt-5 inline-flex items-center min-h-11 md:min-h-10 px-[18px] rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border2 no-underline hover:bg-b-surface transition-colors">
+            Show all tutorials
+          </RouterLink>
+        </template>
+        <p v-else class="text-[14px] text-b-muted">No tutorials yet. They appear here once they are published.</p>
+      </div>
+
+      <div v-else :class="GRID">
+        <TutorialCard v-for="t in shown.items" :key="t.id" :tutorial="t" show-date />
+      </div>
+
+      <!-- Pages. RouterLink calls every link to /learn the current page, whatever
+           its query, so each one here sets aria-current itself. -->
+      <nav v-if="status === 'ready' && totalPages > 1" aria-label="Pages" class="mt-8">
+        <ul class="flex flex-wrap items-center gap-1.5">
+          <li>
+            <RouterLink v-if="shown.page > 1" :to="listLink(shown.category, shown.page - 1)" rel="prev" :aria-current="undefined" class="page-link px-3">Previous</RouterLink>
+            <span v-else class="page-link page-link--off px-3" aria-hidden="true">Previous</span>
+          </li>
+          <li v-for="(p, i) in pageWindow" :key="i">
+            <span v-if="p === '…'" class="inline-block w-6 text-center text-[13px] text-b-muted" aria-hidden="true">…</span>
+            <RouterLink v-else :to="listLink(shown.category, p)" class="page-link"
+              :class="{ 'page-link--current': p === shown.page }"
+              :aria-label="`Page ${p}`" :aria-current="p === shown.page ? 'page' : undefined">{{ p }}</RouterLink>
+          </li>
+          <li>
+            <RouterLink v-if="shown.page < totalPages" :to="listLink(shown.category, shown.page + 1)" rel="next" :aria-current="undefined" class="page-link px-3">Next</RouterLink>
+            <span v-else class="page-link page-link--off px-3" aria-hidden="true">Next</span>
+          </li>
+        </ul>
+      </nav>
+    </section>
 
     <SiteFooter />
 
@@ -255,166 +150,358 @@
 
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+// The tutorial catalogue. The address holds the track and the page
+// (/learn?category=IoT&page=2), so a list can be shared, reloaded and gone
+// back to; everything shown follows from it.
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
-import { useCarousel } from '@/composables/useCarousel'
-import { difficultyText, readable } from '@/utils/contrast'
+import TutorialCard from '@/components/TutorialCard.vue'
+import { slideTutorialSlug } from '@/utils/bannerTargets'
 import { setPageMeta } from '@/utils/pageMeta'
 
+interface PublishedPage { data: Tutorial[]; meta: { total: number } }
 
-// ── State ──────────────────────────────────────────────────────────────────────
+const PER_PAGE = 12
+const GRID = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3'
 
-const tutorials         = ref<Tutorial[]>([])
-const featuredTutorials = ref<Tutorial[]>([])
-const categories        = ref<string[]>([])
-const total             = ref(0)
-const loading           = ref(true)
-const error             = ref<string | null>(null)
-const trackFilter       = ref<string | null>(null)
-const page              = ref(1)
-const perPage           = 6
+const route  = useRoute()
+const router = useRouter()
 
-// ── Featured carousel ─────────────────────────────────────────────────────────
+// ── What the address asks for ──────────────────────────────────────────────────
 
-const queueItems = computed(() => featuredTutorials.value.slice(0, 5))
-const {
-  index: featIndex, paused: featPaused, running: featRunning, hold: featHold,
-  next: featNext, prev: featPrev, go: goFeat,
-} = useCarousel(computed(() => queueItems.value.length), 5500)
-const featured   = computed(() => queueItems.value[featIndex.value] ?? null)
-
-// ── Category colours ───────────────────────────────────────────────────────────
-
-const PALETTE = ['#2e62e8', '#7c3aed', '#dc2626', '#1e9a4a', '#d97706', '#0891b2', '#db2777', '#059669']
-
-const categoryColorMap = computed<Record<string, string>>(() => {
-  const map: Record<string, string> = {}
-  categories.value.forEach((cat, i) => {
-    map[cat.toLowerCase()] = PALETTE[i % PALETTE.length]
-  })
-  return map
+const category = computed(() => typeof route.query.category === 'string' ? route.query.category : '')
+const page     = computed(() => {
+  const n = Number(route.query.page)
+  return Number.isInteger(n) && n > 0 && n < 10_000 ? n : 1
 })
 
-function categoryColor(cat: string): string {
-  return categoryColorMap.value[(cat ?? '').toLowerCase()] ?? PALETTE[0]
+// "/learn/" is this page too, so the name is compared, not the path
+const onThisPage = () => route.name === '/learn'
+
+function listLink(cat: string, n = 1) {
+  return { path: '/learn', query: { ...(cat && { category: cat }), ...(n > 1 && { page: String(n) }) } }
 }
 
-// ── Pagination ─────────────────────────────────────────────────────────────────
+// ── The list ───────────────────────────────────────────────────────────────────
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
-const rangeStart = computed(() => total.value ? (page.value - 1) * perPage + 1 : 0)
-const rangeEnd   = computed(() => Math.min(page.value * perPage, total.value))
+// The last answer, kept with the track and page it is for: a heading or a
+// count never describes cards from another request.
+const shown  = ref({ category: '', page: 1, total: 0, items: [] as Tutorial[] })
+const status = ref<'loading' | 'ready' | 'failed'>('loading')
+const failure = ref('')
+let latest = 0
+let slowTimer: number | undefined
 
-const pageWindow = computed<(number | '...')[]>(() => {
-  const t = totalPages.value
-  const cur = page.value
-  if (t <= 7) return Array.from({ length: t }, (_, i) => i + 1)
-  const pages: (number | '...')[] = [1]
-  if (cur > 3) pages.push('...')
-  for (let p = Math.max(2, cur - 1); p <= Math.min(t - 1, cur + 1); p++) pages.push(p)
-  if (cur < t - 2) pages.push('...')
-  pages.push(t)
-  return pages
-})
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-
-function fmtMins(t: Tutorial): string {
-  const m = t.metadata?.read_time_minutes
-  return m ? `${m} min` : ''
-}
-
-function fmtDate(iso: string | null): string {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-}
-
-function difficultyLabel(t: Tutorial): string {
-  return t.metadata?.difficulty ?? ''
-}
-
-// ── Data fetching ──────────────────────────────────────────────────────────────
-
-async function loadTutorials() {
-  loading.value = true
-  error.value   = null
+/** `alongside` is waited for too, when it shows above the cards. */
+async function load(alongside?: Promise<unknown>): Promise<void> {
+  const request = ++latest
+  const asked = { category: category.value, page: page.value }
+  // A quick answer replaces the cards directly; placeholders only for a slow one
+  clearTimeout(slowTimer)
+  slowTimer = window.setTimeout(() => { status.value = 'loading' }, 250)
   try {
-    const res = await api.get<{ data: Tutorial[]; meta: { total: number } }>(
-      '/tutorials/published',
-      { params: { page: page.value, per_page: perPage, ...(trackFilter.value ? { category: trackFilter.value } : {}) } },
-    )
-    tutorials.value = res.data.data
-    total.value     = res.data.meta.total
-  } catch {
-    error.value = 'Failed to load tutorials. Please try again.'
+    const { data } = await api.get<PublishedPage>('/tutorials/published', {
+      params: { page: asked.page, per_page: PER_PAGE, ...(asked.category && { category: asked.category }) },
+    })
+    await alongside
+    if (request !== latest) return  // the reader has moved on
+    const lastPage = Math.max(1, Math.ceil(data.meta.total / PER_PAGE))
+    // An old link to a page that is gone. With no tutorials at all the track may
+    // only be misspelt: loadTracks corrects it, and the page still counts.
+    if (data.meta.total && asked.page > lastPage) {
+      await router.replace(listLink(asked.category, lastPage))
+      return
+    }
+    shown.value  = { ...asked, total: data.meta.total, items: data.data }
+    status.value = 'ready'
+  } catch (e) {
+    if (request !== latest) return
+    const answered = !!(e as { response?: unknown }).response
+    failure.value = answered ? 'Something went wrong on our side. Try again in a moment.' : 'Check your connection, then try again.'
+    status.value  = 'failed'
   } finally {
-    loading.value = false
+    if (request === latest) clearTimeout(slowTimer)
   }
 }
 
-async function loadCategories() {
+async function retry() {
+  status.value = 'loading'
+  resultsHeading.value?.focus()  // the button is about to go
+  loadTracks()
+  await load()
+}
+
+const totalPages = computed(() => Math.ceil(shown.value.total / PER_PAGE))
+
+const pageWindow = computed<(number | '…')[]>(() => {
+  const last = totalPages.value
+  const cur  = shown.value.page
+  if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1)
+  const near = [cur - 1, cur, cur + 1].filter(p => p > 1 && p < last)
+  return [1, ...(near[0] > 2 ? ['…' as const] : []), ...near, ...(near[near.length - 1] < last - 1 ? ['…' as const] : []), last]
+})
+
+const pageNote = computed(() =>
+  status.value === 'ready' && totalPages.value > 1 ? `page ${shown.value.page} of ${totalPages.value}` : '')
+
+const heading = computed(() => (status.value === 'ready' ? shown.value.category : category.value) || 'All tutorials')
+
+const rangeLabel = computed(() => {
+  const { page: n, total, items } = shown.value
+  const first = (n - 1) * PER_PAGE + 1
+  return totalPages.value > 1 ? `${first}–${first + items.length - 1} of ${total}` : `${total} ${total === 1 ? 'tutorial' : 'tutorials'}`
+})
+
+// For screen readers; the failure has its own alert
+const announcement = computed(() => {
+  if (status.value === 'loading') return 'Loading tutorials'
+  if (status.value === 'failed') return ''
+  return shown.value.total ? `${heading.value}: ${rangeLabel.value}, newest first` : `${heading.value}: no tutorials`
+})
+
+// ── Tracks ─────────────────────────────────────────────────────────────────────
+
+const tracks       = ref<{ category: string; count: number }[]>([])
+const libraryTotal = ref<number | null>(null)
+const tracksReady  = ref(false)
+
+// A count is undefined while it loads, and null when there is none to show
+interface Filter { category: string; count: number | null | undefined }
+const filters = computed<Filter[]>(() => {
+  const list: Filter[] = [{ category: '', count: tracksReady.value ? libraryTotal.value : undefined }, ...tracks.value]
+  // The chosen track stays visible even if it is empty or the list failed
+  if (!list.some(f => f.category === category.value)) list.push({ category: category.value, count: null })
+  return list
+})
+
+async function loadTracks() {
+  const [cats, stats] = await Promise.allSettled([
+    api.get<{ category: string; count: number }[]>('/tutorials/categories'),
+    api.get<{ tutorial_count: number }>('/tutorials/public/stats'),
+  ])
+  if (cats.status === 'fulfilled') tracks.value = [...cats.value.data].sort((a, b) => a.category.localeCompare(b.category))
+  if (stats.status === 'fulfilled') libraryTotal.value = stats.value.data.tutorial_count
+  tracksReady.value = true
+  // A link typed by hand may spell the track in other capitals; the filter is exact
+  const asked = category.value
+  if (!onThisPage() || tracks.value.some(t => t.category === asked)) return
+  const track = tracks.value.find(t => t.category.toLowerCase() === asked.toLowerCase())
+  if (track) router.replace(listLink(track.category, page.value))
+}
+
+// ── The featured tutorial ──────────────────────────────────────────────────────
+
+const pick = ref<Tutorial | null>(null)
+const pickFacts = computed(() => [
+  pick.value?.category,
+  pick.value?.metadata?.read_time_minutes && `${pick.value.metadata.read_time_minutes} min`,
+  pick.value?.metadata?.difficulty,
+].filter(Boolean).join(' · '))
+
+// The first of the home banner's tutorial slides that is published
+async function findPick(): Promise<Tutorial | null> {
   try {
-    const res = await api.get<{ data: Tutorial[] }>(
-      '/tutorials/published',
-      { params: { per_page: 100 } },
-    )
-    const all = res.data.data
-    featuredTutorials.value = all.slice(0, 5)
-    const cats = all.map(t => t.category).filter(Boolean)
-    categories.value = [...new Set(cats)].sort()
+    const { data: slides } = await api.get<{ kind: string; href?: string | null; tag?: string | null }[]>('/settings/banners')
+    const slugs = slides.filter(s => s.kind === 'tutorial').map(slideTutorialSlug).filter(s => s !== null)
+    if (!slugs.length) return null
+    const { data: published } = await api.get<PublishedPage>('/tutorials/published', { params: { per_page: 100 } })
+    for (const slug of slugs) {
+      const found = published.data.find(t => t.slug === slug)
+      if (found) return found
+      if (published.meta.total <= published.data.length) continue  // not published
+      try {
+        return (await api.get<Tutorial>(`/tutorials/by-slug/${slug}`)).data
+      } catch { /* not published: the next slide */ }
+    }
+  } catch { /* the page works without it */ }
+  return null
+}
+
+// ── Search ─────────────────────────────────────────────────────────────────────
+
+const searchText = ref('')
+
+function submitSearch() {
+  const q = searchText.value.trim()
+  if (q) router.push({ path: '/search', query: { q } })
+}
+
+// ── Moving around ──────────────────────────────────────────────────────────────
+
+const resultsHeading = ref<HTMLElement | null>(null)
+
+function goToResults() {
+  resultsHeading.value?.scrollIntoView()
+  resultsHeading.value?.focus({ preventScroll: true })
+}
+
+// Where the reader was in each history entry. The browser can't put them back
+// by itself: the cards aren't there yet when it tries.
+interface Place { path: string; top: number; href: string | null; unloaded: boolean }
+interface EntryState { position?: number; forward?: string | null }
+const entryState = () => (window.history.state ?? {}) as EntryState
+const placeKey   = (position: number | undefined) => `learn-place:${position}`
+
+let entry = entryState().position
+let top   = 0
+const trackTop = () => { top = window.scrollY }
+
+function savePlace(path: string, unloaded = false) {
+  // Leaving by a link, the page is still where the reader left it. After Back
+  // the browser may have moved it already, so the last scroll seen counts.
+  if (entryState().position === entry) trackTop()
+  const href  = document.activeElement?.getAttribute('href') ?? null
+  const place: Place = { path, top, href, unloaded }
+  try { sessionStorage.setItem(placeKey(entry), JSON.stringify(place)) } catch { /* storage is off or full */ }
+}
+
+/** The place to go back to, or null on a new visit. */
+function takePlace(): Place | null {
+  const { position, forward } = entryState()
+  entry = position
+  try {
+    const place = JSON.parse(sessionStorage.getItem(placeKey(position)) ?? 'null') as Place | null
+    sessionStorage.removeItem(placeKey(position))
+    // An entry gone back to has one after it; a reloaded one was unloaded. A new
+    // entry may reuse the number of an old one, and has neither.
+    return place && place.path === route.fullPath && (forward || place.unloaded) ? place : null
   } catch {
-    // sidebar and carousel degrade gracefully
+    return null
   }
 }
 
-function setTrack(cat: string | null) {
-  trackFilter.value = cat
-  page.value = 1
-  loadTutorials()
+// Once the reader scrolls, types or clicks, the page no longer moves by itself
+let busy = false
+const READER_EVENTS = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
+const onReader = () => { busy = true }
+
+async function returnTo(place: Place) {
+  await nextTick()
+  if (busy) return
+  window.scrollTo(0, place.top)
+  if (!place.href) return
+  const link = [...document.querySelectorAll<HTMLElement>('main a[href]')].find(a => a.getAttribute('href') === place.href)
+  link?.focus({ preventScroll: true })
 }
 
-function changePage(n: number) {
-  page.value = n
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-  loadTutorials()
+onBeforeRouteUpdate((_to, from) => { savePlace(from.fullPath) })
+onBeforeRouteLeave((_to, from) => { savePlace(from.fullPath) })
+const onPageHide = () => savePlace(route.fullPath, true)
+
+function describePage() {
+  setPageMeta(
+    category.value ? `${category.value} tutorials · techlearn` : 'Tutorials · techlearn',
+    `Free, hands-on ${category.value ? `${category.value} ` : ''}tutorials on TechLearn, to read without an account.`,
+  )
 }
 
-// ── Lifecycle ──────────────────────────────────────────────────────────────────
+let listed = ''  // the track and page last asked for
+
+watch(() => route.fullPath, async () => {
+  if (!onThisPage()) return  // leaving the page
+  const [oldCategory, oldPage] = JSON.parse(listed) as [string, number]
+  listed = JSON.stringify([category.value, page.value])
+  const sameTrack = category.value === oldCategory
+  const place = takePlace()
+  const path  = route.fullPath
+  busy = false
+  describePage()
+
+  const paging = !place && sameTrack && page.value !== oldPage
+  if (paging) goToResults()
+  else if (!place && (resultsHeading.value?.getBoundingClientRect().top ?? 0) < 0) window.scrollTo(0, 0)
+  if (sameTrack && page.value === oldPage) {  // only the address is spelt another way
+    if (place) await returnTo(place)
+    return
+  }
+
+  const hadFocus = document.activeElement !== document.body
+  await load()
+  if (path !== route.fullPath) return
+  if (place) return returnTo(place)
+  await nextTick()
+  if (busy) return
+  if (paging) resultsHeading.value?.scrollIntoView()  // the featured line may be back above it
+  // The link that was used may have gone with the old list
+  if (hadFocus && document.activeElement === document.body) resultsHeading.value?.focus({ preventScroll: true })
+})
 
 onMounted(async () => {
-  setPageMeta('Learn · techlearn')
-  await Promise.all([loadTutorials(), loadCategories()])
+  window.addEventListener('scroll', trackTop, { passive: true })
+  window.addEventListener('pagehide', onPageHide)
+  READER_EVENTS.forEach(e => window.addEventListener(e, onReader, { passive: true, capture: true }))
+  listed = JSON.stringify([category.value, page.value])
+  describePage()
+  const place = takePlace()
+  if (!place) window.scrollTo(0, 0)
+  loadTracks()
+  // The featured line sits above the cards: it comes with them, or not at all
+  const late   = new Promise<null>(resolve => setTimeout(() => resolve(null), 1000))
+  const picked = Promise.race([findPick(), late]).then(p => { pick.value = p })
+  await load(category.value || page.value > 1 ? undefined : picked)
+  if (place && place.path === route.fullPath) await returnTo(place)
+})
+
+onUnmounted(() => {
+  latest++
+  clearTimeout(slowTimer)
+  window.removeEventListener('scroll', trackTop)
+  window.removeEventListener('pagehide', onPageHide)
+  READER_EVENTS.forEach(e => window.removeEventListener(e, onReader, { capture: true }))
 })
 </script>
 
 
 <style scoped>
-/* Grid layouts */
-.learn-feat-grid   { grid-template-columns: 1fr 340px; }
-.learn-layout-grid { grid-template-columns: 200px minmax(0, 1fr); }
-
-/* Animations */
-.banner-fade { animation: bf .45s ease both; }
-.feat-prog   { animation: fp 5.5s linear forwards; width: 0; }
-@keyframes bf { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes fp { from { width: 0; } to { width: 100%; } }
-
-.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-@keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.45 } }
-.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
-
-@media (max-width: 1024px) {
-  .learn-feat-grid   { grid-template-columns: 1fr; }
-  .learn-layout-grid { grid-template-columns: minmax(0, 1fr); }
-  .grid.grid-cols-3  { grid-template-columns: repeat(2, 1fr); }
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 10px 16px;
+  border-radius: var(--brand-radius);
+  background: var(--brand-primary);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
 }
-@media (max-width: 640px) {
-  .grid.grid-cols-3  { grid-template-columns: 1fr; }
+.skip-link:not(:focus) { transform: translateY(-200%); }
+
+/* Clear of the header, which stays at the top (56px, 48px from 960px) */
+.results-heading { scroll-margin-top: 76px; }
+.results-heading:focus { outline: none; }
+.results-heading:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 4px; border-radius: 2px; }
+
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--b-border);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: border-color .15s;
+}
+.page-link:hover { border-color: var(--b-border-2); }
+.page-link--current { background: var(--brand-primary); border-color: var(--brand-primary); color: white; }
+.page-link--off, .page-link--off:hover { color: var(--b-subtle); background: transparent; border-color: transparent; }
+@media (min-width: 960px) {
+  .page-link { min-width: 36px; min-height: 36px; }
+}
+
+.loading-card { animation: loading 1.5s ease-in-out infinite; }
+@keyframes loading { 50% { opacity: .55 } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-card { animation: none; }
 }
 </style>

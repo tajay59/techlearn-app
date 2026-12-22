@@ -21,6 +21,18 @@
   --b-sky:       #80b5d7;  /* highlights and selected fills; never text */
   --b-mauve:     #e6dfe4;  /* one featured panel per screen */
 
+  /* Status colours (design brief 3.2, DC-16): the strong colour is for text,
+     icons, dots and borders, the tint for backgrounds. Each strong colour
+     passes 4.5:1 on cards and on its own tint. */
+  --st-info:         #1f5fcc;
+  --st-info-tint:    #eef4ff;
+  --st-success:      #1b7a48;
+  --st-success-tint: #ecf7f0;
+  --st-warning:      #9a5700;
+  --st-warning-tint: #fff5e3;
+  --st-danger:       #c0262d;
+  --st-danger-tint:  #fdeeee;
+
   --font-display: 'Inter Tight', var(--brand-font);
   --font-sans:    var(--brand-font);
   --font-mono:    'JetBrains Mono', ui-monospace, monospace;
@@ -54,6 +66,14 @@ body {
 /* specificity. Inherit blocks cascade through.                                 */
 .tutorial-canvas {
   font-family: var(--tutorial-body-font, inherit);
+}
+/* Vuetify's tonal buttons, chips and alerts tint their background with 12% of
+   their colour; on that, the status colours fall just short of 4.5:1. 8% keeps
+   them above it on cards and the page (design brief 3.2). Vuetify sets the
+   value again on each themed component, hence the second selector. */
+.tutorial-canvas,
+.tutorial-canvas .v-theme--light {
+  --v-activated-opacity: 0.08;
 }
 /* No lone word on a paragraph's last line; headings wrap into even lines. */
 .tutorial-canvas p,

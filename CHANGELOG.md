@@ -11,6 +11,25 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Upgrade
 
+- MongoDB moves from 8.0 to 9.0, the second step. **Deploy this only once production runs the previous step with feature compatibility version 8.0**; `deploy.sh` stops otherwise, changing nothing. Then, as for 8.0:
+  1. **Before the deploy, make a backup and check that it restores** (`systemctl start techlearn-backup.service` on the server, then "To check a backup" in `scripts/backup/README.md` on your own machine).
+  2. **Check that MongoDB is ready, then deploy.** From `/opt/techlearn`, `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion.version"'` must print `8.0`. Then deploy as usual: the running version's `deploy.sh` checks this too, and stops, changing nothing, if MongoDB isn't ready. MongoDB restarts once, on 9.0, and keeps its data.
+  3. **Check the app, then raise the feature compatibility version.** Sign in, open a tutorial, search, and save a draft. Then, from `/opt/techlearn`: `docker compose exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"9.0\", confirm: true })"'` answers `{ ok: 1 }`.
+- Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup`, and restore the backup ("Restore" in `scripts/backup/README.md`).
+- Development: a database still at feature compatibility version 7.0 stops 9.0 from starting ("UPGRADE PROBLEM" in `docker compose logs mongodb`). Raise it to 8.0 on the previous version first, or start from an empty database.
+
+### Changed
+
+- MongoDB 9.0, from 8.0: the second and last step (TRD DEP-8, ADR-0024). PyMongo 4.20 supports 9.0, and `deploy.sh` checks the step as it did for 8.0.
+
+## [0.9.0] - 2026-12-21
+
+Images `0.9.0` · [app#70] to [app#81] · API and events: contract 0.6.0
+
+**Release notes.** Admins and editors now sign in in two steps: after the password, a 6-digit code from an authenticator app on their phone. At their next sign-in they scan a QR code to set it up and save ten recovery codes; anyone else can turn it on in their profile. The Learn page opens with the tutorials: a search box, the tracks, then the list, and the chosen track and page stay in the address. HTML embeds can no longer open another site inside the tutorial, so put links to other sites in the tutorial's text.
+
+### Upgrade
+
 - Nothing to run before the deploy. Deploy the services and the frontend together, as `deploy.sh` does. Afterwards:
   - **Open a published tutorial with an HTML embed and check that it shows.** `curl -sI https://<site>/embed-code.html | grep -i -E 'x-frame-options|frame-ancestors'` must print nothing: a proxy in front of TechLearn that adds either header leaves embeds empty.
   - Open the MQTT admin page: a broker whose topics no tutorial uses shows "No topics in use" instead of "Connected", which is expected.
@@ -18,12 +37,12 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - **Two-step sign-in for admins and editors** (ADR-0031). After the deploy, admins and editors set up an authenticator app at their next sign-in; nobody is locked out, but they can't work until they have done it. Before the deploy:
   1. Check that at least two admin accounts are active and that their owners know their passwords. One admin can then reset the other's second factor.
   2. Check that the server's clock is synchronised, as codes are accepted only within 30 seconds of it: `timedatectl show -p NTPSynchronized --value` prints `yes`.
-  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. With `X.Y.Z` the version to deploy:
+  3. Make the key that encrypts the apps' secrets. The new version doesn't start without it, and `deploy.sh --check` says so. On the server:
 
      ```sh
      cd /opt/techlearn
      git fetch -q --tags origin
-     git show vX.Y.Z:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
+     git show v0.9.0:scripts/ops/gen-mfa-key.sh > /tmp/gen-mfa-key.sh
      bash /tmp/gen-mfa-key.sh .env && rm /tmp/gen-mfa-key.sh
      grep -c '^MFA_ENCRYPTION_KEY=.\{44\}$' .env   # 1
      ```
@@ -34,6 +53,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
   After the deploy, each admin and editor is signed out at their next page load (an access token from before the deploy works for at most 15 minutes more), signs in again, scans the QR code, enters a code and saves the 10 recovery codes. Ask them to do it the same day. Admin › Users shows who hasn't ("not set up" in the Two-step column).
 - **If an admin loses both the phone and the recovery codes**, another admin resets it in Admin › Users. If no admin can sign in, on the server: `docker compose exec auth-svc python reset_second_factor.py <admin e-mail>`; the admin then signs in with their password and sets up a new app.
 - **On a rollback** to an earlier version, everyone signs in with the password alone again, and the apps and recovery codes stay in the database. Leave `MFA_ENCRYPTION_KEY` in `.env`. When this version is deployed again, admins' and editors' sessions from the rollback end at their next page load, and they sign in with their codes as before.
+- Then deploy: from `/opt/techlearn`, `git fetch -q --tags && bash <(git show v0.9.0:scripts/deploy/deploy.sh) 0.9.0`. Going back to 0.8.0 with `deploy.sh --rollback` works; see the rollback note above.
 - Development: run `scripts/ops/gen-mfa-key.sh .env` once. The smoke admin and editor (`scripts/ci/seed_smoke_users.py`) have an app with a fixed test secret; scripts that sign in as them work out the code.
 
 ### Added
@@ -48,6 +68,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ### Changed
 
+- Minor and patch updates: boto3 1.45.4 (asset-svc), vue-router 5.7.6, and uv_build 0.14 to build the shared package. ([app#76], [app#79], [app#80])
 - Dependabot no longer offers TypeScript 7: vue-tsc can't run on it yet, so the type check and the frontend build would fail. The frontend stays on TypeScript 5 until vue-tsc supports 7.
 - mqtt-svc subscribes only to the topics in use on each broker, not to every topic. In use are the topics of live blocks in tutorials that aren't archived (the published version, the latest save, and the versions under review or approved), and those an author, editor or admin opened in the last 6 hours, such as a block in the builder before it is saved. A change takes effect within about 10 seconds. (SD-2)
   - The MQTT admin page's topics, latest messages and counters cover only those topics. It can no longer be used to find out which topics a device publishes.
@@ -55,6 +76,24 @@ Every release of TechLearn that has reached production, newest first, and the ch
   - A block whose topic has a wildcard (`#`, `+`) or starts with `$` (a broker's own figures) is left out; such a block never showed values.
 - HTML embeds stay within TechLearn: a link, script or refresh in one can't open another site in its frame. The author's code now runs in `embed-code.html`, inside `embed-frame.html`. (SD-3, ADR-0010)
 - For an admin or editor, a right password no longer signs in by itself: the session starts after the code. Wrong codes count towards the sign-in lockout like wrong passwords. A session of an admin or editor that began without a code ends at its next refresh. Turning two-step sign-in on or moving to another app signs the person out on their other devices. (P1-8)
+- The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
+- The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
+- Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").
+- Diagrams are drawn by Mermaid 13. They look a little different: a plain sans font, lighter gantt bars, and edge labels in small boxes. Text in a label that looks like HTML is shown as written instead of being removed, and `$$…$$` math in a label shows as text. A link in a label is clickable if it is `https:` or on this site.
+
+### Fixed
+
+- Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
+- The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
+
+### Security
+
+- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, nothing in it loads from another site (an `href` or a CSS `url()`), and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
+
+### Fixed
+
+- **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
+- Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
 
 ## [0.8.0] - 2026-12-21
 
@@ -519,7 +558,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/tajay59/techlearn-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/tajay59/techlearn-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tajay59/techlearn-app/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tajay59/techlearn-app/compare/v0.5.0...v0.6.0
@@ -565,3 +605,11 @@ Defaults chosen while writing, which can be changed:
 [app#67]: https://github.com/tajay59/techlearn-app/pull/67
 [app#69]: https://github.com/tajay59/techlearn-app/pull/69
 [app#74]: https://github.com/tajay59/techlearn-app/pull/74
+[app#70]: https://github.com/tajay59/techlearn-app/pull/70
+[app#71]: https://github.com/tajay59/techlearn-app/pull/71
+[app#72]: https://github.com/tajay59/techlearn-app/pull/72
+[app#76]: https://github.com/tajay59/techlearn-app/pull/76
+[app#78]: https://github.com/tajay59/techlearn-app/pull/78
+[app#79]: https://github.com/tajay59/techlearn-app/pull/79
+[app#80]: https://github.com/tajay59/techlearn-app/pull/80
+[app#81]: https://github.com/tajay59/techlearn-app/pull/81
