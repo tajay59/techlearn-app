@@ -59,7 +59,7 @@ What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 |---|---|---|
 | Versions | Every save is kept for ever | Versions that were labelled, reviewed, approved or published are kept for ever, plus the 50 newest others per tutorial |
 | Deleting an account | The user document is removed and the person's tutorials are archived; everything else is left behind | Personal data is erased. A minimal record keeps bylines, and tutorials and uploads stay as they are |
-| Deleting a tutorial | Allowed in any status; versions, progress and the rest are orphaned | Archived tutorials only, and everything linked to the tutorial goes with it |
+| Deleting a tutorial | Allowed in any status. Its versions, readers' progress, the notifications about it and its editing lock go with it; asset references are orphaned, and nothing is audited or announced | Archived tutorials only, and everything linked to the tutorial goes with it |
 | Audit | Notifications double as the audit log | `audit_log`: workflow transitions and admin actions, with who and when |
 | Retention | Nothing expires except analytics events and the trash | Notifications 12 months, e-mail logs 90 days (no codes), audit log 2 years, analytics events 2 years |
 | Schema checks | Only each service's Pydantic models | MongoDB `$jsonSchema` validators: they warn for one release, then they reject |
@@ -1153,9 +1153,9 @@ What happens to each reference when its target goes:
 | `tutorials.track_id` → `tracks` (and `category`, a copy of the name) | ObjectId, since 0.4.0 | `track_id` is cleared; `category` stays as text. A rename rewrites `category` | Built (C-2) |
 | `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
 | `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Left pointing at nothing | Point at the minimal record (D-2) |
-| `versions.tutorial_id` → `tutorials` | ObjectId | Orphaned | Deleted with the tutorial (D-5) |
-| `progress.user_id`, `progress.tutorial_id` | ObjectId | Orphaned | Deleted with either (D-2, D-5) |
-| `notifications.user_id`, `notifications.tutorial_id` | string | Orphaned | Deleted with either |
+| `versions.tutorial_id` → `tutorials` | ObjectId | Deleted with the tutorial | Deleted with the tutorial (D-5) |
+| `progress.user_id`, `progress.tutorial_id` | ObjectId | Orphaned with the user; deleted with the tutorial | Deleted with either (D-2, D-5) |
+| `notifications.user_id`, `notifications.tutorial_id` | string | Orphaned with the user; deleted with the tutorial | Deleted with either |
 | `asset_refs` → `assets`, `tutorials` | uuid; string | Deleted with the asset; orphaned with the tutorial | Retired (C-6) |
 | Page-tree props → `assets` | ID or URL | The purge breaks the block | A file stays in use while any kept version, product or banner uses it (C-6) |
 | Page-tree `brokerId` → `mqtt_brokers` | string | The block shows nothing | Unchanged |
@@ -1422,6 +1422,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 9. Page tree 1.9 (C-9), with the DATA-10 fixes.
 10. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
 11. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
+12. Remove the versions, progress and notifications of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`.
 
 ### 13.8 Change history
 

@@ -7,8 +7,9 @@ from datetime import datetime, timezone
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
 from db.mongodb import get_db
-from db.redis import get_cache
+from db.redis import get_cache, get_redis
 from kafka.producer import publish
+from routers.locks import LOCK_PREFIX
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from utils.slug import generate_slug
@@ -449,12 +450,27 @@ async def update_tutorial(
     return _serialize(result)
 
 
+async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
+    """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
+    readers' progress, the notifications about it and its editing lock.
+
+    The tutorial goes first, so a failure here leaves only documents that
+    nothing reaches; scripts/migrations/0002-tutorial-orphans.py removes them.
+    Older documents may hold the ID as a string, so both forms are matched."""
+    either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
+    await db.versions.delete_many(either)
+    await db.progress.delete_many(either)
+    await db.notifications.delete_many(either)
+    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+
+
 @router.delete("/{tutorial_id}", status_code=204)
 async def delete_tutorial(
     tutorial_id: str,
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
     cache=Depends(get_cache),
+    redis=Depends(get_redis),
 ):
     _, role = current_user
     if role != "admin":
@@ -462,6 +478,7 @@ async def delete_tutorial(
     deleted = await db.tutorials.find_one_and_delete({"_id": oid(tutorial_id)}, projection={"status": 1})
     if deleted is None:
         raise HTTPException(status_code=404)
+    await _delete_what_belongs_to(db, redis, deleted["_id"])
     if deleted.get("status") == "published":
         await invalidate_published_cache(cache)
     else:

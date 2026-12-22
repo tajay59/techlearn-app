@@ -50,6 +50,9 @@ class FakeCollection:
         self.calls.append(("find", a, k))
         return FakeFind(self.find_rows)
 
+    async def delete_many(self, *a, **k):
+        self.calls.append(("delete_many", a, k))
+
 
 class FakeDb:
     def __init__(self, **collections):
@@ -250,8 +253,9 @@ def test_deleting_a_published_tutorial_clears_the_home_page_caches(status, clear
 
     cache = FakeCache()
     cache.store = {home_counts.TRACKS_CACHE_KEY: "[]", home_counts.PUBLIC_STATS_CACHE_KEY: "{}"}
-    db = FakeDb(tutorials=FakeWrites(doc={"_id": "b" * 24, "status": status}))
-    run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"), db=db, cache=cache))
+    db = FakeDb(tutorials=FakeWrites(doc={"_id": "b" * 24, "status": status}),
+                versions=FakeCollection(), progress=FakeCollection(), notifications=FakeCollection())
+    run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"), db=db, cache=cache, redis=FakeCache()))
     assert (cache.store == {}) is cleared
 
 
