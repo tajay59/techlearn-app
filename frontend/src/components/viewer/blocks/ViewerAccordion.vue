@@ -34,27 +34,19 @@ function alignStyle(item: any): string {
 
 <template>
   <div>
-    <div v-if="!items.length" class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-600">
+    <div
+      v-if="!items.length"
+      class="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-gray-600"
+    >
       <AppIcon icon="expand" class="text-3xl block mb-1 text-gray-300" />
       <span class="text-xs">No accordion items configured</span>
     </div>
 
-    <VExpansionPanels
-      v-else
-      v-model="openIds"
-      :multiple="p.multiple !== false"
-    >
-      <VExpansionPanel
-        v-for="item in items"
-        :key="item.id"
-        :value="item.id"
-      >
+    <VExpansionPanels v-else v-model="openIds" :multiple="p.multiple !== false">
+      <VExpansionPanel v-for="item in items" :key="item.id" :value="item.id">
         <VExpansionPanelTitle>{{ item.title || 'Untitled' }}</VExpansionPanelTitle>
         <VExpansionPanelText>
-          <div
-            class="flex flex-col gap-4 py-1"
-            :style="{ alignItems: alignStyle(item) }"
-          >
+          <div class="flex flex-col gap-4 py-1" :style="{ alignItems: alignStyle(item) }">
             <template v-if="blocksForItem(item.id).length">
               <ViewerBlock
                 v-for="child in blocksForItem(item.id)"

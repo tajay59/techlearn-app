@@ -16,30 +16,41 @@ addRateLimitDetail(axios)
 const CHECKED = 'tl_session_checked'
 function mayHaveSession(): boolean {
   if (document.cookie.split('; ').includes('tl_signed_in=1')) return true
-  try { return !localStorage.getItem(CHECKED) } catch { return true }
+  try {
+    return !localStorage.getItem(CHECKED)
+  } catch {
+    return true
+  }
 }
 function noSession() {
-  try { localStorage.setItem(CHECKED, '1') } catch { /* storage blocked */ }
+  try {
+    localStorage.setItem(CHECKED, '1')
+  } catch {
+    /* storage blocked */
+  }
 }
 
 // Tabs share the refresh cookie, so they take turns: a tab that waited sends
 // the cookie the other one has just been given. Without the lock (an older
 // browser, plain HTTP) the server gives both the same new token.
 function takeTurns<T>(fn: () => Promise<T>): Promise<T> {
-  return navigator.locks ? navigator.locks.request('tl_refresh', fn) as Promise<T> : fn()
+  return navigator.locks ? (navigator.locks.request('tl_refresh', fn) as Promise<T>) : fn()
 }
 
 // A token this close to its end may expire on the way to the server
 const RENEW_BEFORE_MS = 30_000
 
-interface TokenAnswer { access_token: string; expires_in: number }
+interface TokenAnswer {
+  access_token: string
+  expires_in: number
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const accessToken = ref<string | null>(null)
   const initialized = ref(false)
-  let expiresAt = 0                              // by this device's clock
-  let refreshing: Promise<void> | null = null    // one refresh at a time
+  let expiresAt = 0 // by this device's clock
+  let refreshing: Promise<void> | null = null // one refresh at a time
 
   const isAuthenticated = computed(() => accessToken.value !== null)
   const role = computed<Role | null>(() => user.value?.role ?? null)
@@ -78,13 +89,21 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** The second step: a code from the app, or a recovery code. */
   async function finishWithCode(challenge: string, code: string): Promise<void> {
-    const res = await axios.post('/api/v1/auth/login/code', { challenge, code }, { withCredentials: true })
+    const res = await axios.post(
+      '/api/v1/auth/login/code',
+      { challenge, code },
+      { withCredentials: true },
+    )
     await signedIn(res.data)
   }
 
   /** The second step for someone who sets up the app now. Returns the recovery codes. */
   async function finishWithSetup(challenge: string, code: string): Promise<string[]> {
-    const res = await axios.post('/api/v1/auth/login/setup', { challenge, code }, { withCredentials: true })
+    const res = await axios.post(
+      '/api/v1/auth/login/setup',
+      { challenge, code },
+      { withCredentials: true },
+    )
     // The codes are shown only once: a failing /auth/me must not lose them.
     await signedIn(res.data).catch(() => {})
     return res.data.recovery_codes
@@ -98,7 +117,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Accepts an invitation: sets the password and signs in (PRD ACC-8), or
    *  returns the second step that must follow. */
-  async function acceptInvite(token: string, password: string, fullName?: string): Promise<SecondStep | null> {
+  async function acceptInvite(
+    token: string,
+    password: string,
+    fullName?: string,
+  ): Promise<SecondStep | null> {
     const res = await axios.post(
       '/api/v1/auth/invite/accept',
       { token, password, full_name: fullName || null },
@@ -110,13 +133,20 @@ export const useAuthStore = defineStore('auth', () => {
   /** Gets a new access token. A 401 means the session is over: signs out here.
    *  Any other failure (offline, a restarting server) leaves things as they are. */
   function refresh(): Promise<void> {
-    refreshing ??= takeTurns(() => axios.post('/api/v1/auth/refresh', {}, { withCredentials: true }))
-      .then((res) => setToken(res.data))
-      .catch((err) => {
-        if (err?.response?.status === 401) { clear(); noSession() }
+    refreshing ??= takeTurns(() =>
+      axios.post('/api/v1/auth/refresh', {}, { withCredentials: true }),
+    )
+      .then(res => setToken(res.data))
+      .catch(err => {
+        if (err?.response?.status === 401) {
+          clear()
+          noSession()
+        }
         throw err
       })
-      .finally(() => { refreshing = null })
+      .finally(() => {
+        refreshing = null
+      })
     return refreshing
   }
 
@@ -124,7 +154,11 @@ export const useAuthStore = defineStore('auth', () => {
    *  that don't go through `api`, which can't be repeated after a 401. */
   async function freshToken(): Promise<string | null> {
     if (accessToken.value && expiresAt && Date.now() > expiresAt - RENEW_BEFORE_MS) {
-      try { await refresh() } catch { /* the request itself will tell */ }
+      try {
+        await refresh()
+      } catch {
+        /* the request itself will tell */
+      }
     }
     return accessToken.value
   }
@@ -145,7 +179,9 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await refresh()
       await fetchMe()
-    } catch { /* no session, or the server can't be reached: signed out */ }
+    } catch {
+      /* no session, or the server can't be reached: signed out */
+    }
   }
 
   async function logout(): Promise<void> {
@@ -159,12 +195,35 @@ export const useAuthStore = defineStore('auth', () => {
   /** Ends every session of this account, on every device. Throws if the server
    *  didn't do it; then nothing changed. */
   async function logoutEverywhere(): Promise<void> {
-    await axios.post('/api/v1/auth/logout-all', {}, {
-      headers: { Authorization: `Bearer ${await freshToken()}` },
-      withCredentials: true,
-    })
+    await axios.post(
+      '/api/v1/auth/logout-all',
+      {},
+      {
+        headers: { Authorization: `Bearer ${await freshToken()}` },
+        withCredentials: true,
+      },
+    )
     clear()
   }
 
-  return { user, accessToken, isAuthenticated, initialized, role, hasRole, mayHaveSession, login, finishWithCode, finishWithSetup, signedIn, acceptInvite, refresh, freshToken, fetchMe, init, logout, logoutEverywhere }
+  return {
+    user,
+    accessToken,
+    isAuthenticated,
+    initialized,
+    role,
+    hasRole,
+    mayHaveSession,
+    login,
+    finishWithCode,
+    finishWithSetup,
+    signedIn,
+    acceptInvite,
+    refresh,
+    freshToken,
+    fetchMe,
+    init,
+    logout,
+    logoutEverywhere,
+  }
 })

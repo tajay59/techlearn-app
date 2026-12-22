@@ -9,11 +9,11 @@ import ViewerImageHotspot from '@/components/viewer/blocks/ViewerImageHotspot.vu
 
 const props = defineProps<{ block: AnyBlock; preview?: boolean }>()
 
-const builder   = useBuilderStore()
+const builder = useBuilderStore()
 const builderUI = useBuilderUIStore()
 
-const p        = computed(() => props.block.props as Record<string, any>)
-const pins     = computed<HotspotPin[]>(() => p.value.pins ?? [])
+const p = computed(() => props.block.props as Record<string, any>)
+const pins = computed<HotspotPin[]>(() => p.value.pins ?? [])
 const pinStyle = computed(() => (p.value.pin_style ?? 'dot') as 'dot' | 'numbered')
 
 const resolvedSrc = computed(() => {
@@ -39,8 +39,8 @@ function toPercent(e: MouseEvent): { x: number; y: number } | null {
   const el = containerRef.value
   if (!el) return null
   const rect = el.getBoundingClientRect()
-  const x = ((e.clientX - rect.left) / rect.width)  * 100
-  const y = ((e.clientY - rect.top)  / rect.height) * 100
+  const x = ((e.clientX - rect.left) / rect.width) * 100
+  const y = ((e.clientY - rect.top) / rect.height) * 100
   return {
     x: Math.min(100, Math.max(0, x)),
     y: Math.min(100, Math.max(0, y)),
@@ -75,7 +75,7 @@ function onPinClick(e: MouseEvent, pin: HotspotPin) {
 
 // ── Drag to reposition ─────────────────────────────────────────────────────────
 
-const draggingId   = ref<string | null>(null)
+const draggingId = ref<string | null>(null)
 const hoveredPinId = ref<string | null>(null)
 
 // ── GSAP pulse rings ───────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function startPulses() {
         ease: 'power2.out',
         repeat: -1,
         delay: i * 0.4,
-      }
+      },
     )
     tweens.push(tween)
   })
@@ -111,10 +111,13 @@ function startPulses() {
 
 onMounted(startPulses)
 // Restart when pins are added/removed so new rings get animated
-watch(() => pins.value.map(p => p.id).join(','), () => {
-  // nextTick handled by Vue's template update before watch fires
-  setTimeout(startPulses, 50)
-})
+watch(
+  () => pins.value.map(p => p.id).join(','),
+  () => {
+    // nextTick handled by Vue's template update before watch fires
+    setTimeout(startPulses, 50)
+  },
+)
 onUnmounted(() => {
   tweens.forEach(t => t.kill())
   tweens.length = 0
@@ -131,7 +134,7 @@ function onPinMousedown(e: MouseEvent, pin: HotspotPin) {
     const coords = toPercent(mv)
     if (!coords) return
     const updated = pins.value.map(p =>
-      p.id === draggingId.value ? { ...p, x: coords.x, y: coords.y } : p
+      p.id === draggingId.value ? { ...p, x: coords.x, y: coords.y } : p,
     )
     builder.updateProp(props.block.id, 'pins', updated)
   }
@@ -150,7 +153,11 @@ function onPinMousedown(e: MouseEvent, pin: HotspotPin) {
 
 function deletePin(e: MouseEvent, pinId: string) {
   e.stopPropagation()
-  builder.updateProp(props.block.id, 'pins', pins.value.filter(p => p.id !== pinId))
+  builder.updateProp(
+    props.block.id,
+    'pins',
+    pins.value.filter(p => p.id !== pinId),
+  )
 }
 </script>
 
@@ -196,7 +203,7 @@ function deletePin(e: MouseEvent, pinId: string) {
         v-for="(pin, idx) in pins"
         :key="pin.id"
         class="absolute"
-        style="transform: translate(-50%, -50%); z-index: 10;"
+        style="transform: translate(-50%, -50%); z-index: 10"
         :style="{ left: pin.x + '%', top: pin.y + '%' }"
         @mouseenter="hoveredPinId = pin.id"
         @mouseleave="hoveredPinId = null"
@@ -209,32 +216,42 @@ function deletePin(e: MouseEvent, pinId: string) {
             tooltipSide(pin) === 'top' ? 'bottom-full mb-3' : 'top-full mt-3',
             hoveredPinId === pin.id ? 'opacity-100' : 'opacity-0',
           ]"
-          style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px;"
+          style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px"
         >
-          <div class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden text-left" style="max-width: 200px;">
+          <div
+            class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden text-left"
+            style="max-width: 200px"
+          >
             <img
               v-if="pin.image_asset_id"
               :src="`/media/${pin.image_asset_id}`"
               alt=""
-              style="width: 200px; max-height: 120px; object-fit: cover; display: block;"
+              style="width: 200px; max-height: 120px; object-fit: cover; display: block"
             />
             <div class="px-3 py-2">
               <p class="text-[12px] font-semibold text-gray-800 leading-tight">{{ pin.label }}</p>
-              <p v-if="pin.description" class="text-[11px] text-gray-500 mt-0.5 leading-snug">{{ pin.description }}</p>
+              <p v-if="pin.description" class="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                {{ pin.description }}
+              </p>
             </div>
           </div>
           <div
             class="absolute left-1/2 -translate-x-1/2 w-0 h-0"
-            :class="tooltipSide(pin) === 'top'
-              ? 'top-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white'
-              : 'bottom-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-white'"
+            :class="
+              tooltipSide(pin) === 'top'
+                ? 'top-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white'
+                : 'bottom-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-white'
+            "
           />
         </div>
 
         <!-- Pin button -->
         <div
           class="relative flex items-center justify-center rounded-full text-white text-[11px] font-bold shadow-md ring-2 ring-white transition-transform"
-          :class="[draggingId === pin.id ? 'scale-110' : 'hover:scale-110', 'cursor-grab active:cursor-grabbing']"
+          :class="[
+            draggingId === pin.id ? 'scale-110' : 'hover:scale-110',
+            'cursor-grab active:cursor-grabbing',
+          ]"
           :style="{
             width: '26px',
             height: '26px',
@@ -249,7 +266,7 @@ function deletePin(e: MouseEvent, pinId: string) {
           <span
             :ref="el => setPulseRef(el as HTMLElement | null, pin.id)"
             class="absolute inset-0 rounded-full pointer-events-none"
-            style="will-change: transform, opacity;"
+            style="will-change: transform, opacity"
             :style="{ backgroundColor: pin.color || '#3b82f6' }"
           />
         </div>

@@ -5,8 +5,8 @@ export interface SecondStep {
   second_step: 'code' | 'setup'
   challenge: string
   expires_in: number
-  secret: string | null        // for a setup
-  otpauth_uri: string | null   // for a setup: what the QR code holds
+  secret: string | null // for a setup
+  otpauth_uri: string | null // for a setup: what the QR code holds
 }
 
 export interface SecondFactorStatus {

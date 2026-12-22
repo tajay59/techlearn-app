@@ -21,9 +21,9 @@ const steps = computed<ProcedureStep[]>(() => p.value.steps ?? [])
 const checked = ref<Set<string>>(new Set())
 
 const checkedCount = computed(() => checked.value.size)
-const total        = computed(() => steps.value.length)
-const isComplete   = computed(() => total.value > 0 && checkedCount.value === total.value)
-const progressPct  = computed(() => total.value > 0 ? (checkedCount.value / total.value) * 100 : 0)
+const total = computed(() => steps.value.length)
+const isComplete = computed(() => total.value > 0 && checkedCount.value === total.value)
+const progressPct = computed(() => (total.value > 0 ? (checkedCount.value / total.value) * 100 : 0))
 
 function isLocked(_step: ProcedureStep, idx: number): boolean {
   if (!p.value.require_in_order) return false
@@ -44,24 +44,25 @@ async function toggleStep(step: ProcedureStep, idx: number) {
 
 async function loadProgress() {
   if (!auth.isAuthenticated || !props.tutorialId || p.value.persist_progress === false) return
-  const url = blockProgressUrl(props.tutorialId, 'procedure', props.block.id)  // Security model TH-65
+  const url = blockProgressUrl(props.tutorialId, 'procedure', props.block.id) // Security model TH-65
   if (!url) return
   try {
     const res = await api.get<{ checked: string[] }>(url)
     checked.value = new Set(res.data.checked ?? [])
-  } catch { /* not yet saved */ }
+  } catch {
+    /* not yet saved */
+  }
 }
 
 async function saveProgress(stepId: string, isChecked: boolean) {
   if (!auth.isAuthenticated || !props.tutorialId || p.value.persist_progress === false) return
-  const url = blockProgressUrl(props.tutorialId, 'procedure', props.block.id)  // Security model TH-65
+  const url = blockProgressUrl(props.tutorialId, 'procedure', props.block.id) // Security model TH-65
   if (!url) return
   try {
-    await api.post(
-      url,
-      { step_id: stepId, checked: isChecked }
-    )
-  } catch { /* non-fatal */ }
+    await api.post(url, { step_id: stepId, checked: isChecked })
+  } catch {
+    /* non-fatal */
+  }
 }
 
 onMounted(loadProgress)
@@ -73,10 +74,10 @@ onMounted(loadProgress)
 type CalloutAlertType = 'info' | 'success' | 'warning' | 'error'
 type CalloutConfig = { type: CalloutAlertType; icon: string; tint: string }
 const CALLOUT_TYPE_MAP: Record<string, CalloutConfig> = {
-  info:    { type: 'info',    icon: 'info',      tint: 'var(--st-info-tint)'    },
-  tip:     { type: 'success', icon: 'lightbulb', tint: 'var(--st-success-tint)' },
-  warning: { type: 'warning', icon: 'warning',   tint: 'var(--st-warning-tint)' },
-  danger:  { type: 'error',   icon: 'error',     tint: 'var(--st-danger-tint)'  },
+  info: { type: 'info', icon: 'info', tint: 'var(--st-info-tint)' },
+  tip: { type: 'success', icon: 'lightbulb', tint: 'var(--st-success-tint)' },
+  warning: { type: 'warning', icon: 'warning', tint: 'var(--st-warning-tint)' },
+  danger: { type: 'error', icon: 'error', tint: 'var(--st-danger-tint)' },
 }
 
 function calloutConfig(ct: string): CalloutConfig {
@@ -102,15 +103,16 @@ function dotSize(step: ProcedureStep, idx: number) {
 
 <template>
   <div class="w-full select-none">
-
     <!-- Empty state -->
-    <div v-if="!steps.length" class="rounded-2xl border border-dashed border-b-border py-10 text-center text-b-muted">
+    <div
+      v-if="!steps.length"
+      class="rounded-2xl border border-dashed border-b-border py-10 text-center text-b-muted"
+    >
       <AppIcon icon="checklist" class="text-4xl block mb-2 text-b-faint" />
       <span class="text-sm">No steps configured</span>
     </div>
 
     <template v-else>
-
       <!-- Header -->
       <div v-if="p.title" class="mb-4">
         <h3 class="text-base font-semibold text-b-ink">{{ p.title }}</h3>
@@ -155,7 +157,11 @@ function dotSize(step: ProcedureStep, idx: number) {
         :density="p.density ?? 'default'"
         side="end"
         truncate-line="both"
-        :line-color="p.connector === false ? colour('transparent') : colour(p.connector_color, 'var(--b-border-2)')"
+        :line-color="
+          p.connector === false
+            ? colour('transparent')
+            : colour(p.connector_color, 'var(--b-border-2)')
+        "
       >
         <VTimelineItem
           v-for="(step, idx) in steps"
@@ -167,15 +173,27 @@ function dotSize(step: ProcedureStep, idx: number) {
           <!-- Dot content: lock icon, checkmark, or number -->
           <template #icon>
             <AppIcon icon="lock" size="14" :style="onDot(step, idx)" v-if="isLocked(step, idx)" />
-            <AppIcon icon="check" size="14" :style="onDot(step, idx)" v-else-if="checked.has(step.id)" />
-            <span v-else class="font-bold" :style="[onDot(step, idx), { fontSize: '12px', lineHeight: 1 }]">{{ p.numbered !== false ? idx + 1 : '•' }}</span>
+            <AppIcon
+              icon="check"
+              size="14"
+              :style="onDot(step, idx)"
+              v-else-if="checked.has(step.id)"
+            />
+            <span
+              v-else
+              class="font-bold"
+              :style="[onDot(step, idx), { fontSize: '12px', lineHeight: 1 }]"
+              >{{ p.numbered !== false ? idx + 1 : '•' }}</span
+            >
           </template>
 
           <!-- Step card -->
           <div
             class="w-full rounded-2xl border transition-all duration-200 mb-2"
             :class="[
-              isLocked(step, idx) ? 'border-b-border bg-b-surface opacity-60' : 'border-b-border bg-b-card',
+              isLocked(step, idx)
+                ? 'border-b-border bg-b-surface opacity-60'
+                : 'border-b-border bg-b-card',
               checked.has(step.id) ? 'border-st-success/25 bg-st-success-tint/40' : '',
             ]"
           >
@@ -184,7 +202,9 @@ function dotSize(step: ProcedureStep, idx: number) {
               <h4
                 class="text-sm font-semibold leading-snug"
                 :class="checked.has(step.id) ? 'line-through text-b-muted' : 'text-b-ink'"
-              >{{ step.title || 'Untitled step' }}</h4>
+              >
+                {{ step.title || 'Untitled step' }}
+              </h4>
 
               <!-- Checkbox -->
               <VCheckbox
@@ -204,10 +224,15 @@ function dotSize(step: ProcedureStep, idx: number) {
             <p
               v-if="step.body"
               class="px-4 pb-3 text-sm text-b-muted leading-relaxed whitespace-pre-wrap max-w-(--reading-measure) text-pretty"
-            >{{ step.body }}</p>
+            >
+              {{ step.body }}
+            </p>
 
             <!-- Callout -->
-            <div v-if="step.callout_type && step.callout_type !== 'none' && step.callout_text" class="px-4 pb-3">
+            <div
+              v-if="step.callout_type && step.callout_type !== 'none' && step.callout_text"
+              class="px-4 pb-3"
+            >
               <VAlert
                 :type="calloutConfig(step.callout_type).type"
                 :color="colour(calloutConfig(step.callout_type).type)"
@@ -230,17 +255,18 @@ function dotSize(step: ProcedureStep, idx: number) {
                 :src="`/media/${step.image_asset_id}`"
                 :alt="step.image_caption || step.title"
                 class="w-full rounded-xl object-cover border border-b-border"
-                style="max-height: 320px;"
+                style="max-height: 320px"
               />
-              <p v-if="step.image_caption" class="text-[11px] text-b-muted text-center mt-1.5 italic">
+              <p
+                v-if="step.image_caption"
+                class="text-[11px] text-b-muted text-center mt-1.5 italic"
+              >
                 {{ step.image_caption }}
               </p>
             </div>
           </div>
-
         </VTimelineItem>
       </VTimeline>
-
     </template>
   </div>
 </template>
@@ -248,7 +274,9 @@ function dotSize(step: ProcedureStep, idx: number) {
 <style scoped>
 /* Vuetify starts the step body at its content width; stretch it so every
    card spans the column whatever the length of its text. */
-.procedure-timeline :deep(.v-timeline-item__body) { justify-self: stretch; }
+.procedure-timeline :deep(.v-timeline-item__body) {
+  justify-self: stretch;
+}
 /* Vuetify shares spare width with the empty column on the other side of the
    line, which would push the steps to the right. The steps take it all. */
 .procedure-timeline.v-timeline--vertical.v-timeline--density-default {

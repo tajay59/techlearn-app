@@ -6,18 +6,12 @@
     @update:model-value="emit('update:modelValue', $event)"
   >
     <v-card class="fpe-card">
-
       <!-- Header -->
       <v-card-title class="fpe-header">
         <AppIcon icon="font_download" class="fpe-icon" />
         <span class="fpe-title">Font Pairing Explorer</span>
         <v-spacer />
-        <v-btn
-          icon
-          density="compact"
-          variant="text"
-          @click="emit('update:modelValue', false)"
-        >
+        <v-btn icon density="compact" variant="text" @click="emit('update:modelValue', false)">
           <AppIcon icon="close" size="18" />
         </v-btn>
       </v-card-title>
@@ -25,10 +19,24 @@
       <v-divider />
 
       <!-- Fonts aren't versioned; the server applies the rule (utils/details.py) -->
-      <VAlert v-if="readOnly" type="info" color="#1d4ed8" variant="tonal" density="compact" class="mx-5 my-3 flex-none">
+      <VAlert
+        v-if="readOnly"
+        type="info"
+        color="#1d4ed8"
+        variant="tonal"
+        density="compact"
+        class="mx-5 my-3 flex-none"
+      >
         This tutorial has been submitted, so only editors and admins can change its fonts.
       </VAlert>
-      <VAlert v-else-if="tutorialStore.current?.status === 'published'" type="warning" color="#b45309" variant="tonal" density="compact" class="mx-5 my-3 flex-none">
+      <VAlert
+        v-else-if="tutorialStore.current?.status === 'published'"
+        type="warning"
+        color="#b45309"
+        variant="tonal"
+        density="compact"
+        class="mx-5 my-3 flex-none"
+      >
         This tutorial is published. Readers see new fonts as soon as you apply them.
       </VAlert>
 
@@ -43,7 +51,7 @@
           density="compact"
           variant="solo-inverted"
           hide-details
-          class="fpe-select border-b "
+          class="fpe-select border-b"
           flat
         >
           <template #item="{ props, item }">
@@ -73,8 +81,8 @@
       <!-- Applied indicator -->
       <div v-if="applied" class="fpe-applied-banner">
         <AppIcon icon="check_circle" size="14" />
-        Applied — <strong>{{ applied.heading.split(',')[0].replace(/'/g,'') }}</strong> (heading)
-        + <strong>{{ applied.body.split(',')[0].replace(/'/g,'') }}</strong> (body)
+        Applied — <strong>{{ applied.heading.split(',')[0].replace(/'/g, '') }}</strong> (heading) +
+        <strong>{{ applied.body.split(',')[0].replace(/'/g, '') }}</strong> (body)
       </div>
 
       <!-- Results (scrollable) -->
@@ -108,7 +116,6 @@
           />
         </div>
       </v-card-text>
-
     </v-card>
   </v-dialog>
 
@@ -132,20 +139,21 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
 }>()
 
-const pairingStore  = useFontPairingStore()
+const pairingStore = useFontPairingStore()
 const tutorialStore = useTutorialStore()
-const builder       = useBuilderStore()
-const auth          = useAuthStore()
-const readOnly = computed(() =>
-  tutorialStore.current?.status !== 'draft' && !auth.hasRole('editor', 'admin'))
+const builder = useBuilderStore()
+const auth = useAuthStore()
+const readOnly = computed(
+  () => tutorialStore.current?.status !== 'draft' && !auth.hasRole('editor', 'admin'),
+)
 const snackbar = ref({ show: false, text: '', color: 'success' as 'success' | 'error' })
 function showToast(text: string, color: 'success' | 'error') {
   snackbar.value = { show: true, text, color }
 }
 
 const selectedFont = ref('')
-const minScore     = ref(70)
-const flippedSet   = ref(new Set<string>())
+const minScore = ref(70)
+const flippedSet = ref(new Set<string>())
 
 const applied = computed(() => {
   const theme = tutorialStore.current?.theme
@@ -155,8 +163,8 @@ const applied = computed(() => {
 
 // FONT_OPTIONS values are CSS stacks ("Inter, sans-serif") but the pairing map
 // is keyed by plain font name ("Inter"). These two maps bridge that gap.
-const selectedFontName = computed(() =>
-  FONT_OPTIONS.find(f => f.value === selectedFont.value)?.label ?? ''
+const selectedFontName = computed(
+  () => FONT_OPTIONS.find(f => f.value === selectedFont.value)?.label ?? '',
 )
 const fontCssMap = computed(() => {
   const m = new Map<string, string>()

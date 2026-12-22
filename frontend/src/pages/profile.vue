@@ -11,7 +11,7 @@ import TwoStepSettings from '@/components/account/TwoStepSettings.vue'
 import type { Tutorial } from '@/types/tutorial'
 
 const router = useRouter()
-const auth   = useAuthStore()
+const auth = useAuthStore()
 
 interface ProgressDoc {
   id: string
@@ -37,24 +37,29 @@ interface ProgressCard extends ProgressDoc {
   tutorial: Tutorial | null
 }
 
-const loading  = ref(true)
-const cards    = ref<ProgressCard[]>([])
-const sortKey  = ref<'last_accessed' | 'read_percentage' | 'started_at'>('last_accessed')
+const loading = ref(true)
+const cards = ref<ProgressCard[]>([])
+const sortKey = ref<'last_accessed' | 'read_percentage' | 'started_at'>('last_accessed')
 
 onMounted(async () => {
-  if (!auth.isAuthenticated) { router.push('/login'); return }
+  if (!auth.isAuthenticated) {
+    router.push('/login')
+    return
+  }
   try {
     const progRes = await api.get<ProgressDoc[]>('/progress/')
-    const docs    = progRes.data
+    const docs = progRes.data
 
     // Fetch all referenced tutorials in parallel
     const tutMap = new Map<string, Tutorial>()
     await Promise.allSettled(
-      [...new Set(docs.map(d => d.tutorial_id))].map(async (tid) => {
+      [...new Set(docs.map(d => d.tutorial_id))].map(async tid => {
         try {
           const r = await api.get<Tutorial>(`/tutorials/${tid}`)
           tutMap.set(tid, r.data)
-        } catch { /* tutorial deleted or inaccessible */ }
+        } catch {
+          /* tutorial deleted or inaccessible */
+        }
       }),
     )
 
@@ -76,8 +81,8 @@ const sorted = computed(() => {
 })
 
 // ── Sign out everywhere ──────────────────────────────────────────────────────
-const askSignOut  = ref(false)
-const signingOut  = ref(false)
+const askSignOut = ref(false)
+const signingOut = ref(false)
 const signOutError = ref('')
 
 async function signOutEverywhere() {
@@ -87,19 +92,22 @@ async function signOutEverywhere() {
     await auth.logoutEverywhere()
     router.push('/login')
   } catch {
-    signOutError.value = 'Signing out didn’t work. You are still signed in on every device; try again.'
+    signOutError.value =
+      'Signing out didn’t work. You are still signed in on every device; try again.'
   } finally {
     signingOut.value = false
   }
 }
 
 // ── Stats ────────────────────────────────────────────────────────────────────
-const totalStarted   = computed(() => cards.value.length)
+const totalStarted = computed(() => cards.value.length)
 const totalCompleted = computed(() => cards.value.filter(c => c.completed).length)
-const totalSeconds   = computed(() => cards.value.reduce((s, c) => s + (c.time_spent_seconds ?? 0), 0))
+const totalSeconds = computed(() =>
+  cards.value.reduce((s, c) => s + (c.time_spent_seconds ?? 0), 0),
+)
 
 function fmtTime(seconds: number): string {
-  if (seconds < 60)   return `${seconds}s`
+  if (seconds < 60) return `${seconds}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
@@ -108,7 +116,11 @@ function fmtTime(seconds: number): string {
 
 function fmtDate(iso?: string | null): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
 function quizSummary(results: ProgressDoc['quiz_results']): string {
@@ -149,7 +161,11 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           </div>
         </div>
         <div v-else class="grid grid-cols-3 gap-4">
-          <div v-for="n in 3" :key="n" class="rounded-xl border border-gray-100 bg-gray-50 px-5 py-4 h-20 animate-pulse" />
+          <div
+            v-for="n in 3"
+            :key="n"
+            class="rounded-xl border border-gray-100 bg-gray-50 px-5 py-4 h-20 animate-pulse"
+          />
         </div>
       </div>
     </div>
@@ -158,7 +174,9 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
     <div class="max-w-4xl mx-auto px-6 py-8">
       <!-- Sort -->
       <div v-if="!loading && cards.length" class="flex items-center justify-between mb-5">
-        <p class="text-sm text-gray-500">{{ cards.length }} tutorial{{ cards.length !== 1 ? 's' : '' }}</p>
+        <p class="text-sm text-gray-500">
+          {{ cards.length }} tutorial{{ cards.length !== 1 ? 's' : '' }}
+        </p>
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-400">Sort by</span>
           <select
@@ -218,17 +236,22 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
                 <span
                   v-if="card.tutorial?.category"
                   class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700"
-                >{{ card.tutorial.category }}</span>
+                  >{{ card.tutorial.category }}</span
+                >
                 <span
                   v-if="card.tutorial?.metadata?.difficulty"
                   class="text-xs px-2 py-0.5 rounded-full"
                   :class="{
-                    'bg-green-50 text-green-700':   card.tutorial.metadata.difficulty === 'beginner',
-                    'bg-yellow-50 text-yellow-700': card.tutorial.metadata.difficulty === 'intermediate',
-                    'bg-red-50 text-red-700':       card.tutorial.metadata.difficulty === 'advanced',
+                    'bg-green-50 text-green-700': card.tutorial.metadata.difficulty === 'beginner',
+                    'bg-yellow-50 text-yellow-700':
+                      card.tutorial.metadata.difficulty === 'intermediate',
+                    'bg-red-50 text-red-700': card.tutorial.metadata.difficulty === 'advanced',
                   }"
-                >{{ card.tutorial.metadata.difficulty }}</span>
-                <span class="text-xs text-gray-400">Last read {{ fmtDate(card.last_accessed) }}</span>
+                  >{{ card.tutorial.metadata.difficulty }}</span
+                >
+                <span class="text-xs text-gray-400"
+                  >Last read {{ fmtDate(card.last_accessed) }}</span
+                >
                 <span v-if="card.time_spent_seconds" class="text-xs text-gray-400">
                   {{ fmtTime(card.time_spent_seconds) }} spent
                 </span>
@@ -261,7 +284,9 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           <div class="mt-4">
             <div class="flex items-center justify-between mb-1">
               <span class="text-xs text-gray-400">{{ card.read_percentage }}% read</span>
-              <span v-if="card.started_at" class="text-xs text-gray-300">Started {{ fmtDate(card.started_at) }}</span>
+              <span v-if="card.started_at" class="text-xs text-gray-300"
+                >Started {{ fmtDate(card.started_at) }}</span
+              >
             </div>
             <div class="h-1.5 rounded-full bg-gray-100 overflow-hidden">
               <div
@@ -297,21 +322,53 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           Lost a device, or used a shared computer? Sign out everywhere, this browser included.
           Other devices can stay signed in for up to 15 minutes.
         </p>
-        <VBtn variant="outlined" class="text-none" @click="signOutError = ''; askSignOut = true">Sign out everywhere</VBtn>
+        <VBtn
+          variant="outlined"
+          class="text-none"
+          @click="
+            () => {
+              signOutError = ''
+              askSignOut = true
+            }
+          "
+          >Sign out everywhere</VBtn
+        >
       </section>
     </div>
 
-    <VDialog v-model="askSignOut" max-width="440" :persistent="signingOut" aria-labelledby="sign-out-title">
+    <VDialog
+      v-model="askSignOut"
+      max-width="440"
+      :persistent="signingOut"
+      aria-labelledby="sign-out-title"
+    >
       <VCard rounded="lg">
         <VCardTitle id="sign-out-title" class="pt-5 px-6">Sign out everywhere?</VCardTitle>
         <VCardText class="px-6 pt-2 pb-4">
-          <VAlert v-if="signOutError" type="error" color="#b91c1c" variant="tonal" density="compact" class="mb-4">{{ signOutError }}</VAlert>
+          <VAlert
+            v-if="signOutError"
+            type="error"
+            color="#b91c1c"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+            >{{ signOutError }}</VAlert
+          >
           You’ll need your password to sign in again on each device. Save open work on them first.
         </VCardText>
         <VCardActions class="px-6 pb-5">
           <VSpacer />
-          <VBtn variant="text" class="text-none" :disabled="signingOut" @click="askSignOut = false">Cancel</VBtn>
-          <VBtn color="#b91c1c" variant="flat" class="text-none" :loading="signingOut" @click="signOutEverywhere">Sign out everywhere</VBtn>
+          <VBtn variant="text" class="text-none" :disabled="signingOut" @click="askSignOut = false"
+            >Cancel</VBtn
+          >
+          <VBtn
+            color="#b91c1c"
+            variant="flat"
+            class="text-none"
+            :loading="signingOut"
+            @click="signOutEverywhere"
+            >Sign out everywhere</VBtn
+          >
         </VCardActions>
       </VCard>
     </VDialog>
@@ -319,6 +376,16 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
 </template>
 
 <style scoped>
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+.animate-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
 </style>

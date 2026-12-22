@@ -20,7 +20,7 @@ const result = computed(() =>
     props.elementBg,
     overrideBg.value || undefined,
     props.isLargeText,
-  )
+  ),
 )
 
 const ratioLabel = computed(() => {
@@ -32,13 +32,13 @@ const ratioLabel = computed(() => {
 const sourceLabel = computed(() => {
   if (overrideBg.value) return 'manual'
   if (result.value.source === 'element') return 'element bg'
-  if (result.value.source === 'hero')    return `hero ${props.heroProps?.bgType ?? ''}`
+  if (result.value.source === 'hero') return `hero ${props.heroProps?.bgType ?? ''}`
   return 'fallback'
 })
 
 const levelColor: Record<WcagLevel, string> = {
-  AAA:  'bg-green-100 text-green-700',
-  AA:   'bg-amber-100 text-amber-700',
+  AAA: 'bg-green-100 text-green-700',
+  AA: 'bg-amber-100 text-amber-700',
   fail: 'bg-red-100 text-red-600',
 }
 
@@ -60,7 +60,10 @@ const ratioColor = computed(() => {
     <!-- Ratio + badge -->
     <div class="flex items-center gap-2">
       <!-- Color preview swatch -->
-      <div class="flex shrink-0 rounded overflow-hidden border border-gray-200" style="width:36px;height:22px">
+      <div
+        class="flex shrink-0 rounded overflow-hidden border border-gray-200"
+        style="width: 36px; height: 22px"
+      >
         <div class="flex-1" :style="{ background: result.background }" />
         <div class="flex-1" :style="{ background: textColor }" />
       </div>
@@ -71,7 +74,8 @@ const ratioColor = computed(() => {
         v-if="result.level"
         class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded"
         :class="levelColor[result.level]"
-      >{{ result.level }}</span>
+        >{{ result.level }}</span
+      >
       <span v-else class="ml-auto text-[10px] text-gray-400">unknown</span>
     </div>
 
@@ -87,15 +91,21 @@ const ratioColor = computed(() => {
         />
         <VTextField
           v-model="overrideBg"
-          density="compact" variant="solo-inverted" flat hide-details
+          density="compact"
+          variant="solo-inverted"
+          flat
+          hide-details
           class="flex-1 border rounded-xl border-neutral-300 overflow-hidden"
           placeholder="auto-detected"
         />
         <VBtn
           v-if="overrideBg"
-          variant="plain" size="x-small" class="text-gray-400 shrink-0 px-0!"
+          variant="plain"
+          size="x-small"
+          class="text-gray-400 shrink-0 px-0!"
           @click="overrideBg = ''"
-        >Clear</VBtn>
+          >Clear</VBtn
+        >
       </div>
     </div>
   </div>

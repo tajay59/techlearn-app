@@ -6,13 +6,14 @@ import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
  * the system asks for reduced motion they start paused.
  */
 export function useCarousel(count: Ref<number>, interval: number) {
-  const index   = ref(0)
-  const paused  = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const index = ref(0)
+  const paused = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const hovered = ref(false)
   const focused = ref(false)
   const mounted = ref(false)
-  const running = computed(() =>
-    mounted.value && !paused.value && !hovered.value && !focused.value && count.value > 1)
+  const running = computed(
+    () => mounted.value && !paused.value && !hovered.value && !focused.value && count.value > 1,
+  )
   let timer: number | undefined
 
   function go(n: number) {
@@ -23,19 +24,34 @@ export function useCarousel(count: Ref<number>, interval: number) {
     clearTimeout(timer)
     if (running.value) timer = window.setTimeout(() => go(index.value + 1), interval)
   })
-  onMounted(() => { mounted.value = true })
-  onUnmounted(() => { clearTimeout(timer) })
+  onMounted(() => {
+    mounted.value = true
+  })
+  onUnmounted(() => {
+    clearTimeout(timer)
+  })
 
   return {
-    index, paused, running, go,
+    index,
+    paused,
+    running,
+    go,
     next: () => go(index.value + 1),
     prev: () => go(index.value - 1),
     // v-on="hold" on the carousel. Touch is left out: a tap has no "leave".
     hold: {
-      pointerenter: (e: PointerEvent) => { hovered.value = e.pointerType === 'mouse' },
-      pointerleave: () => { hovered.value = false },
-      focusin: (e: FocusEvent) => { focused.value = (e.target as Element).matches(':focus-visible') },
-      focusout: () => { focused.value = false },
+      pointerenter: (e: PointerEvent) => {
+        hovered.value = e.pointerType === 'mouse'
+      },
+      pointerleave: () => {
+        hovered.value = false
+      },
+      focusin: (e: FocusEvent) => {
+        focused.value = (e.target as Element).matches(':focus-visible')
+      },
+      focusout: () => {
+        focused.value = false
+      },
     },
   }
 }

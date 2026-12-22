@@ -19,9 +19,16 @@ const props = defineProps<{
 const { getHighlighter } = useShiki()
 
 const activeTheme = ref<BundledTheme>((props.theme as BundledTheme) || DEFAULT_THEME)
-watch(() => props.theme, v => { if (v) activeTheme.value = v as BundledTheme })
+watch(
+  () => props.theme,
+  v => {
+    if (v) activeTheme.value = v as BundledTheme
+  },
+)
 
-const themeInfo = computed(() => SHIKI_THEMES.find(t => t.value === activeTheme.value) ?? SHIKI_THEMES[0])
+const themeInfo = computed(
+  () => SHIKI_THEMES.find(t => t.value === activeTheme.value) ?? SHIKI_THEMES[0],
+)
 const isDark = computed(() => themeInfo.value.dark)
 
 const codeBg = ref('')
@@ -48,8 +55,10 @@ function cleanAnnotation(a: CodeAnnotation): CodeAnnotation | null {
 }
 
 const sortedAnnotations = computed<CodeAnnotation[]>(() =>
-  (props.annotations ?? []).map(cleanAnnotation).filter((a): a is CodeAnnotation => a !== null)
-    .sort((a, b) => a.line_start - b.line_start)
+  (props.annotations ?? [])
+    .map(cleanAnnotation)
+    .filter((a): a is CodeAnnotation => a !== null)
+    .sort((a, b) => a.line_start - b.line_start),
 )
 
 async function render() {
@@ -57,7 +66,7 @@ async function render() {
   const lang = (props.language || 'text').toLowerCase()
   html.value = highlight(h, props.code || '', lang, activeTheme.value, [])
   const match = html.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
-  codeBg.value = match ? match[1] : (isDark.value ? '#1e1e1e' : '#ffffff')
+  codeBg.value = match ? match[1] : isDark.value ? '#1e1e1e' : '#ffffff'
   ready.value = true
 }
 
@@ -115,11 +124,13 @@ function focusAnnotation(id: string, animate = true) {
     nextTick(() => {
       const fromCard = cardEls.value[fromIdx]
       const toCard = cardEls.value[toIdx]
-      if (fromCard) gsap.to(fromCard, { x: -20 * dir, opacity: 0.4, duration: 0.2, ease: 'power2.in' })
+      if (fromCard)
+        gsap.to(fromCard, { x: -20 * dir, opacity: 0.4, duration: 0.2, ease: 'power2.in' })
       if (toCard) {
-        gsap.fromTo(toCard,
+        gsap.fromTo(
+          toCard,
           { x: 24 * dir, opacity: 0 },
-          { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out', delay: 0.05 }
+          { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out', delay: 0.05 },
         )
       }
       // Reset fromCard after
@@ -129,19 +140,23 @@ function focusAnnotation(id: string, animate = true) {
 }
 
 function pulseCard(el: HTMLElement) {
-  gsap.fromTo(el,
+  gsap.fromTo(
+    el,
     { scale: 1 },
-    { scale: 1.03, yoyo: true, repeat: 1, duration: 0.14, ease: 'power1.inOut' }
+    { scale: 1.03, yoyo: true, repeat: 1, duration: 0.14, ease: 'power1.inOut' },
   )
 }
 
 function flashLine(lineNum: number, color: string) {
   if (!codeWrapEl.value) return
-  const lineEl = codeWrapEl.value.querySelector(`.line[data-line="${lineNum}"]`) as HTMLElement | null
+  const lineEl = codeWrapEl.value.querySelector(
+    `.line[data-line="${lineNum}"]`,
+  ) as HTMLElement | null
   if (!lineEl) return
-  gsap.fromTo(lineEl,
+  gsap.fromTo(
+    lineEl,
     { backgroundColor: color + '55' },
-    { backgroundColor: 'transparent', duration: 0.7, ease: 'power2.out' }
+    { backgroundColor: 'transparent', duration: 0.7, ease: 'power2.out' },
   )
 }
 
@@ -156,12 +171,17 @@ const lineStyles = computed<string>(() => {
   if (!sortedAnnotations.value.length) return ''
   const root = `[data-annotated="${scope}"]`
   const rules: string[] = []
-  const lastLine = (ann: CodeAnnotation) => Math.min(ann.line_end ?? ann.line_start, codeLineCount.value)
+  const lastLine = (ann: CodeAnnotation) =>
+    Math.min(ann.line_end ?? ann.line_start, codeLineCount.value)
   for (const ann of sortedAnnotations.value) {
     for (let l = ann.line_start; l <= lastLine(ann); l++) {
-      rules.push(`${root} .annotated-code-block .line[data-line="${l}"] { border-left: 3px solid ${ann.color}; padding-left: calc(1rem - 3px); background: ${ann.color}18; }`)
+      rules.push(
+        `${root} .annotated-code-block .line[data-line="${l}"] { border-left: 3px solid ${ann.color}; padding-left: calc(1rem - 3px); background: ${ann.color}18; }`,
+      )
       if (props.lineNumbers !== false) {
-        rules.push(`${root} .annotated-code-block.show-line-numbers .line[data-line="${l}"] { padding-left: calc(4.5rem - 3px); }`)
+        rules.push(
+          `${root} .annotated-code-block.show-line-numbers .line[data-line="${l}"] { padding-left: calc(4.5rem - 3px); }`,
+        )
       }
     }
   }
@@ -170,7 +190,9 @@ const lineStyles = computed<string>(() => {
     const active = sortedAnnotations.value.find(a => a.id === activeId.value)
     if (active) {
       for (let l = active.line_start; l <= lastLine(active); l++) {
-        rules.push(`${root} .annotated-code-block .line[data-line="${l}"] { background: ${active.color}30 !important; border-left-width: 4px !important; }`)
+        rules.push(
+          `${root} .annotated-code-block .line[data-line="${l}"] { background: ${active.color}30 !important; border-left-width: 4px !important; }`,
+        )
       }
     }
   }
@@ -190,14 +212,12 @@ watch(activeId, id => {
 
 <template>
   <div class="annotated-code-root not-prose" :data-annotated="scope">
-
     <!-- Dynamic line colour styles -->
     <!-- A <style> element, not a component: v-html is its CSS text. -->
     <!-- eslint-disable-next-line vue/no-v-text-v-html-on-component -->
     <component :is="'style'" v-if="lineStyles" v-html="lineStyles" />
 
     <div :class="isSidebar ? 'flex gap-4 items-start' : 'block'">
-
       <!-- ── Code panel ─────────────────────────────────────────────────────── -->
       <div
         class="rounded-xl overflow-hidden shrink-0"
@@ -213,28 +233,41 @@ watch(activeId, id => {
           }"
         >
           <div class="flex gap-1.5 shrink-0">
-            <span class="w-3 h-3 rounded-full" style="background:#ef4444" />
-            <span class="w-3 h-3 rounded-full" style="background:#f59e0b" />
-            <span class="w-3 h-3 rounded-full" style="background:#22c55e" />
+            <span class="w-3 h-3 rounded-full" style="background: #ef4444" />
+            <span class="w-3 h-3 rounded-full" style="background: #f59e0b" />
+            <span class="w-3 h-3 rounded-full" style="background: #22c55e" />
           </div>
-          <span class="text-xs font-mono truncate flex-1" :style="{ color: isDark ? '#d1d5db' : '#4b5563' }">
+          <span
+            class="text-xs font-mono truncate flex-1"
+            :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
+          >
             {{ filename || language || 'code' }}
           </span>
 
           <!-- Step-through controls -->
-          <div v-if="isSidebar && sortedAnnotations.length" class="flex items-center gap-1 shrink-0">
+          <div
+            v-if="isSidebar && sortedAnnotations.length"
+            class="flex items-center gap-1 shrink-0"
+          >
             <VBtn
-              size="x-small" variant="text" :disabled="stepIndex === 0"
+              size="x-small"
+              variant="text"
+              :disabled="stepIndex === 0"
               :style="{ color: isDark ? '#9ca3af' : '#6b7280' }"
               @click="stepTo(stepIndex - 1)"
             >
               <AppIcon icon="chevron_left" class="text-[14px]" />
             </VBtn>
-            <span class="text-[11px] font-mono tabular-nums" :style="{ color: isDark ? '#d1d5db' : '#4b5563' }">
+            <span
+              class="text-[11px] font-mono tabular-nums"
+              :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
+            >
               {{ activeId ? stepIndex + 1 : '–' }}/{{ sortedAnnotations.length }}
             </span>
             <VBtn
-              size="x-small" variant="text" :disabled="stepIndex === sortedAnnotations.length - 1 && !!activeId"
+              size="x-small"
+              variant="text"
+              :disabled="stepIndex === sortedAnnotations.length - 1 && !!activeId"
               :style="{ color: isDark ? '#9ca3af' : '#6b7280' }"
               @click="stepTo(activeId ? stepIndex + 1 : 0)"
             >
@@ -264,9 +297,12 @@ watch(activeId, id => {
           }"
         >
           <div v-if="!ready" class="px-4 py-3 space-y-1.5">
-            <div v-for="i in 6" :key="i" class="h-3 rounded animate-pulse"
+            <div
+              v-for="i in 6"
+              :key="i"
+              class="h-3 rounded animate-pulse"
               :class="isDark ? 'bg-gray-700' : 'bg-gray-200'"
-              :style="`width: ${55 + (i * 17) % 40}%`"
+              :style="`width: ${55 + ((i * 17) % 40)}%`"
             />
           </div>
 
@@ -280,9 +316,15 @@ watch(activeId, id => {
                 v-for="ann in sortedAnnotations"
                 :key="ann.id"
                 class="absolute right-3 pointer-events-auto z-10"
-                :style="{ top: `calc(0.75rem + ${(ann.line_start - 1) * lh * 0.8125}rem + ${lh * 0.8125 * 0.1}rem)` }"
+                :style="{
+                  top: `calc(0.75rem + ${(ann.line_start - 1) * lh * 0.8125}rem + ${lh * 0.8125 * 0.1}rem)`,
+                }"
               >
-                <div class="relative group/pill" @mouseenter="tooltipAnn = ann" @mouseleave="tooltipAnn = null">
+                <div
+                  class="relative group/pill"
+                  @mouseenter="tooltipAnn = ann"
+                  @mouseleave="tooltipAnn = null"
+                >
                   <span
                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-default select-none shadow-sm transition-transform hover:scale-105"
                     :style="{ backgroundColor: ann.color, color: '#fff' }"
@@ -293,9 +335,15 @@ watch(activeId, id => {
                   <div
                     v-if="tooltipAnn?.id === ann.id && ann.description"
                     class="absolute right-0 top-full mt-1.5 z-20 w-52 rounded-xl shadow-xl border text-[11px] px-3 py-2 leading-relaxed"
-                    :style="{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#d1d5db' : '#374151' }"
+                    :style="{
+                      backgroundColor: isDark ? '#1f2937' : '#fff',
+                      borderColor: isDark ? '#374151' : '#e5e7eb',
+                      color: isDark ? '#d1d5db' : '#374151',
+                    }"
                   >
-                    <p class="font-semibold mb-0.5" :style="{ color: ann.color }">{{ ann.label }}</p>
+                    <p class="font-semibold mb-0.5" :style="{ color: ann.color }">
+                      {{ ann.label }}
+                    </p>
                     {{ ann.description }}
                   </div>
                 </div>
@@ -316,17 +364,28 @@ watch(activeId, id => {
           :ref="el => setCardEl(idx, el)"
           class="relative rounded-xl border px-3 py-2.5 cursor-pointer transition-colors duration-150 select-none overflow-hidden"
           :style="{
-            borderColor: activeId === ann.id ? ann.color : (hoveredId === ann.id ? ann.color + '88' : (isDark ? '#374151' : '#e5e7eb')),
-            backgroundColor: activeId === ann.id
-              ? ann.color + '1e'
-              : hoveredId === ann.id
-                ? ann.color + '0d'
-                : (isDark ? '#111827' : '#fff'),
-            boxShadow: activeId === ann.id
-              ? `0 0 0 1px ${ann.color}40, 0 4px 12px ${ann.color}20`
-              : hoveredId === ann.id
-                ? '0 2px 8px rgba(0,0,0,0.08)'
-                : '0 1px 3px rgba(0,0,0,0.06)',
+            borderColor:
+              activeId === ann.id
+                ? ann.color
+                : hoveredId === ann.id
+                  ? ann.color + '88'
+                  : isDark
+                    ? '#374151'
+                    : '#e5e7eb',
+            backgroundColor:
+              activeId === ann.id
+                ? ann.color + '1e'
+                : hoveredId === ann.id
+                  ? ann.color + '0d'
+                  : isDark
+                    ? '#111827'
+                    : '#fff',
+            boxShadow:
+              activeId === ann.id
+                ? `0 0 0 1px ${ann.color}40, 0 4px 12px ${ann.color}20`
+                : hoveredId === ann.id
+                  ? '0 2px 8px rgba(0,0,0,0.08)'
+                  : '0 1px 3px rgba(0,0,0,0.06)',
           }"
           @mouseenter="hoveredId = ann.id"
           @mouseleave="hoveredId = null"
@@ -347,7 +406,8 @@ watch(activeId, id => {
             <span
               class="w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 text-white shadow-sm"
               :style="{ backgroundColor: ann.color }"
-            >{{ idx + 1 }}</span>
+              >{{ idx + 1 }}</span
+            >
             <!-- Line range badge -->
             <span
               class="text-[9px] font-mono px-1.5 py-0.5 rounded-md"
@@ -356,19 +416,26 @@ watch(activeId, id => {
                 color: ann.color,
               }"
             >
-              L{{ ann.line_start }}{{ ann.line_end && ann.line_end !== ann.line_start ? `–${ann.line_end}` : '' }}
+              L{{ ann.line_start
+              }}{{ ann.line_end && ann.line_end !== ann.line_start ? `–${ann.line_end}` : '' }}
             </span>
           </div>
 
-          <p class="text-[12px] font-semibold leading-snug mb-1 pl-2" :style="{ color: isDark ? '#f3f4f6' : '#111827', opacity: 1 }">
+          <p
+            class="text-[12px] font-semibold leading-snug mb-1 pl-2"
+            :style="{ color: isDark ? '#f3f4f6' : '#111827', opacity: 1 }"
+          >
             {{ ann.label }}
           </p>
-          <p v-if="ann.description" class="text-[11px] leading-relaxed pl-2" :style="{ color: isDark ? '#9ca3af' : '#4b5563', opacity: 1 }">
+          <p
+            v-if="ann.description"
+            class="text-[11px] leading-relaxed pl-2"
+            :style="{ color: isDark ? '#9ca3af' : '#4b5563', opacity: 1 }"
+          >
             {{ ann.description }}
           </p>
         </div>
       </div>
-
     </div>
   </div>
 </template>
@@ -395,7 +462,9 @@ watch(activeId, id => {
 .annotated-code-root :deep(.shiki-output) .line {
   display: block;
   padding: 0 1rem;
-  transition: background 0.2s, border-left-width 0.15s;
+  transition:
+    background 0.2s,
+    border-left-width 0.15s;
 }
 .annotated-code-root :deep(.shiki-output) .line:empty::after {
   content: '\200B';
@@ -424,7 +493,7 @@ watch(activeId, id => {
   color: #4a5568;
   user-select: none;
   pointer-events: none;
-  border-right: 1px solid rgba(255,255,255,0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
 }

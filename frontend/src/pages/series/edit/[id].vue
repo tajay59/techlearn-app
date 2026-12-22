@@ -18,7 +18,12 @@ import { objectId, seriesUrl, type SeriesAction } from '@/utils/seriesUrl'
 import { setPageMeta } from '@/utils/pageMeta'
 import { useMediaUrl } from '@/composables/useMediaUrl'
 import type { Track, TutorialDifficulty } from '@/types/tutorial'
-import type { PublicSeries, SeriesEditorData, SeriesItemState, SeriesWorkflow } from '@/types/series'
+import type {
+  PublicSeries,
+  SeriesEditorData,
+  SeriesItemState,
+  SeriesWorkflow,
+} from '@/types/series'
 import SeriesPartsEditor from '@/components/series/SeriesPartsEditor.vue'
 import SeriesView from '@/components/series/SeriesView.vue'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
@@ -75,8 +80,16 @@ function fill(d: SeriesEditorData) {
 }
 
 function snapshot() {
-  return JSON.stringify([title.value, slug.value, summary.value, whatYouBuild.value, difficulty.value,
-    trackId.value, coverId.value, items.value.map(i => i.tutorial_id)])
+  return JSON.stringify([
+    title.value,
+    slug.value,
+    summary.value,
+    whatYouBuild.value,
+    difficulty.value,
+    trackId.value,
+    coverId.value,
+    items.value.map(i => i.tutorial_id),
+  ])
 }
 const savedSnapshot = ref('')
 const dirty = computed(() => snapshot() !== savedSnapshot.value)
@@ -119,7 +132,12 @@ async function load() {
 }
 
 onMounted(load)
-watch(() => route.params.id, (now, before) => { if (now !== before && !justCreated) load() })
+watch(
+  () => route.params.id,
+  (now, before) => {
+    if (now !== before && !justCreated) load()
+  },
+)
 
 // ── Saving ───────────────────────────────────────────────────────────────────
 const saving = ref(false)
@@ -128,7 +146,10 @@ const stale = ref(false)
 let justCreated = false
 
 async function save() {
-  if (!title.value.trim()) { message.value = { text: 'Give the series a title.', kind: 'err' }; return }
+  if (!title.value.trim()) {
+    message.value = { text: 'Give the series a title.', kind: 'err' }
+    return
+  }
   saving.value = true
   message.value = null
   stale.value = false
@@ -145,7 +166,8 @@ async function save() {
       message.value = { text: 'Series created as version 1.', kind: 'ok' }
     } else if (data.value) {
       const res = await api.put<{ version_number: number }>(url('content'), {
-        base_version_number: data.value.version_number, content: content(),
+        base_version_number: data.value.version_number,
+        content: content(),
       })
       fill((await api.get<SeriesEditorData>(url())).data)
       message.value = { text: `Saved as version ${res.data.version_number}.`, kind: 'ok' }
@@ -165,18 +187,23 @@ const isAuthor = computed(() => !!data.value && auth.user?.id === data.value.aut
 const isEditor = computed(() => auth.hasRole('editor', 'admin'))
 const isAdmin = computed(() => auth.hasRole('admin'))
 const status = computed(() => data.value?.status ?? 'draft')
-const latestIsLive = computed(() => !!data.value && data.value.version_id === data.value.workflow.published_version_id)
+const latestIsLive = computed(
+  () => !!data.value && data.value.version_id === data.value.workflow.published_version_id,
+)
 
 const actions = computed(() => {
   const s = status.value
   const out: { action: SeriesAction; label: string; primary?: boolean }[] = []
-  if (s === 'draft' && isAuthor.value) out.push({ action: 'submit', label: 'Submit for review', primary: true })
+  if (s === 'draft' && isAuthor.value)
+    out.push({ action: 'submit', label: 'Submit for review', primary: true })
   if (s === 'in_review' && isEditor.value) {
     out.push({ action: 'approve', label: 'Approve the version under review', primary: true })
     out.push({ action: 'request-changes', label: 'Request changes' })
   }
-  if (s === 'approved' && isAdmin.value) out.push({ action: 'publish', label: 'Publish the series page', primary: true })
-  if (s === 'published' && isEditor.value && !latestIsLive.value) out.push({ action: 'push-live', label: 'Push the latest version live', primary: true })
+  if (s === 'approved' && isAdmin.value)
+    out.push({ action: 'publish', label: 'Publish the series page', primary: true })
+  if (s === 'published' && isEditor.value && !latestIsLive.value)
+    out.push({ action: 'push-live', label: 'Push the latest version live', primary: true })
   if (s === 'published' && isAdmin.value) out.push({ action: 'unpublish', label: 'Unpublish' })
   if (s !== 'archived' && isAdmin.value) out.push({ action: 'archive', label: 'Archive' })
   return out
@@ -184,15 +211,20 @@ const actions = computed(() => {
 
 const STATUS_TEXT: Record<string, string> = {
   draft: 'Draft. Readers can’t see it.',
-  in_review: 'In review. An editor or admin reads the version you submitted; saves made now need a new review.',
+  in_review:
+    'In review. An editor or admin reads the version you submitted; saves made now need a new review.',
   approved: 'Approved. An admin publishes it; until then readers can’t see it.',
-  published: 'Published. Readers see the approved version. Saving makes a new version that reaches readers only when an editor or admin pushes it live.',
+  published:
+    'Published. Readers see the approved version. Saving makes a new version that reaches readers only when an editor or admin pushes it live.',
   archived: 'Archived. Readers can’t see it.',
 }
 
 async function act(action: SeriesAction) {
   if (!data.value) return
-  if (dirty.value) { message.value = { text: 'Save your changes first.', kind: 'err' }; return }
+  if (dirty.value) {
+    message.value = { text: 'Save your changes first.', kind: 'err' }
+    return
+  }
   acting.value = action
   message.value = null
   try {
@@ -204,7 +236,10 @@ async function act(action: SeriesAction) {
     }
     const res = await api.post<SeriesWorkflow>(url(action), body)
     fill((await api.get<SeriesEditorData>(url())).data)
-    message.value = { text: `Done: the series is now ${res.data.status.replace('_', ' ')}.`, kind: 'ok' }
+    message.value = {
+      text: `Done: the series is now ${res.data.status.replace('_', ' ')}.`,
+      kind: 'ok',
+    }
     if (previewWhich.value) await showPreview(previewWhich.value)
   } catch (err) {
     message.value = { text: apiErrorMessage(err) ?? 'That didn’t work.', kind: 'err' }
@@ -223,7 +258,9 @@ async function showPreview(which: 'latest' | 'review' | 'published') {
   previewWhich.value = which
   previewError.value = ''
   try {
-    preview.value = (await api.get<PublicSeries>(url('preview'), { params: { version: which } })).data
+    preview.value = (
+      await api.get<PublicSeries>(url('preview'), { params: { version: which } })
+    ).data
   } catch (err) {
     preview.value = null
     previewError.value = apiErrorMessage(err) ?? 'There is no such version.'
@@ -232,84 +269,165 @@ async function showPreview(which: 'latest' | 'review' | 'published') {
 
 const previewChoices = computed(() => {
   const wf = data.value?.workflow
-  const out: { which: 'latest' | 'review' | 'published'; label: string }[] = [{ which: 'latest', label: 'Latest saved' }]
-  if (wf?.review_version_id && (status.value === 'in_review' || status.value === 'approved')) out.push({ which: 'review', label: 'Under review' })
+  const out: { which: 'latest' | 'review' | 'published'; label: string }[] = [
+    { which: 'latest', label: 'Latest saved' },
+  ]
+  if (wf?.review_version_id && (status.value === 'in_review' || status.value === 'approved'))
+    out.push({ which: 'review', label: 'Under review' })
   if (wf?.published_version_id) out.push({ which: 'published', label: 'What readers see' })
   return out
 })
 
 // ── Leaving with unsaved changes ─────────────────────────────────────────────
-function beforeUnload(e: BeforeUnloadEvent) { if (dirty.value) e.preventDefault() }
+function beforeUnload(e: BeforeUnloadEvent) {
+  if (dirty.value) e.preventDefault()
+}
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
-onBeforeRouteLeave(() => (dirty.value && !justCreated ? window.confirm('Leave without saving your changes?') : true))
+onBeforeRouteLeave(() =>
+  dirty.value && !justCreated ? window.confirm('Leave without saving your changes?') : true,
+)
 </script>
 
 <template>
   <div class="min-h-screen bg-b-surface font-sans text-b-ink">
     <nav class="bg-b-card border-b border-b-border" aria-label="Series editor">
       <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
-        <RouterLink to="/dashboard" class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink">← Dashboard</RouterLink>
+        <RouterLink
+          to="/dashboard"
+          class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink"
+          >← Dashboard</RouterLink
+        >
         <span class="flex-1" />
-        <RouterLink v-if="data?.status === 'published'" :to="`/series/${data.slug}`" class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink">View the series page</RouterLink>
+        <RouterLink
+          v-if="data?.status === 'published'"
+          :to="`/series/${data.slug}`"
+          class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink"
+          >View the series page</RouterLink
+        >
       </div>
     </nav>
 
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <h1 class="display text-[28px] font-semibold text-b-ink mb-1">{{ isNew ? 'New series' : 'Edit series' }}</h1>
-      <p class="text-[14px] text-b-muted mb-6 max-w-[640px]">A project in several tutorials, with its own page. Each tutorial is still reviewed and published on its own; the ones not published yet show on the series page as “coming soon”.</p>
+      <h1 class="display text-[28px] font-semibold text-b-ink mb-1">
+        {{ isNew ? 'New series' : 'Edit series' }}
+      </h1>
+      <p class="text-[14px] text-b-muted mb-6 max-w-[640px]">
+        A project in several tutorials, with its own page. Each tutorial is still reviewed and
+        published on its own; the ones not published yet show on the series page as “coming soon”.
+      </p>
 
       <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Loading the series">
         <div v-for="n in 4" :key="n" class="h-12 rounded-brand bg-b-surface2 animate-pulse" />
       </div>
 
-      <div v-else-if="loadError" role="alert" class="border border-b-border rounded-brand bg-b-card p-6">
+      <div
+        v-else-if="loadError"
+        role="alert"
+        class="border border-b-border rounded-brand bg-b-card p-6"
+      >
         <p class="text-[14px] text-b-ink mb-3">{{ loadError }}</p>
         <button type="button" class="btn-secondary h-10 px-4" @click="load">Try again</button>
       </div>
 
       <template v-else>
         <!-- Status and workflow -->
-        <section v-if="data" class="border border-b-border rounded-brand bg-b-card p-4 sm:p-5 mb-6" aria-labelledby="series-status-heading">
+        <section
+          v-if="data"
+          class="border border-b-border rounded-brand bg-b-card p-4 sm:p-5 mb-6"
+          aria-labelledby="series-status-heading"
+        >
           <h2 id="series-status-heading" class="sr-only">Status</h2>
           <p class="text-[14px] text-b-ink mb-1">
-            <span class="font-mono text-[11px] text-b-muted mr-2">v{{ data.version_number }}</span>{{ STATUS_TEXT[data.status] }}
+            <span class="font-mono text-[11px] text-b-muted mr-2">v{{ data.version_number }}</span
+            >{{ STATUS_TEXT[data.status] }}
           </p>
           <p class="font-mono text-[11px] text-b-muted mb-3">/series/{{ data.slug }}</p>
           <div v-if="actions.length" class="flex flex-wrap gap-2">
             <button
-              v-for="a in actions" :key="a.action" type="button"
-              :class="a.primary ? 'btn-primary' : 'btn-secondary'" class="h-10 px-4 text-[13.5px]"
-              :disabled="!!acting || saving" @click="act(a.action)"
-            >{{ acting === a.action ? 'Working…' : a.label }}</button>
+              v-for="a in actions"
+              :key="a.action"
+              type="button"
+              :class="a.primary ? 'btn-primary' : 'btn-secondary'"
+              class="h-10 px-4 text-[13.5px]"
+              :disabled="!!acting || saving"
+              @click="act(a.action)"
+            >
+              {{ acting === a.action ? 'Working…' : a.label }}
+            </button>
           </div>
-          <p v-if="dirty && actions.length" class="text-[12px] text-b-muted mt-2">You have unsaved changes: save them before a review step.</p>
+          <p v-if="dirty && actions.length" class="text-[12px] text-b-muted mt-2">
+            You have unsaved changes: save them before a review step.
+          </p>
         </section>
 
-        <form class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" novalidate @submit.prevent="save">
+        <form
+          class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+          novalidate
+          @submit.prevent="save"
+        >
           <!-- Details -->
-          <fieldset class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 grid gap-4 content-start">
+          <fieldset
+            class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 grid gap-4 content-start"
+          >
             <legend class="px-1 text-[13px] font-semibold text-b-ink">The series page</legend>
             <div>
               <label for="s-title" class="lbl">Title <span aria-hidden="true">*</span></label>
-              <input id="s-title" v-model="title" class="field w-full" maxlength="200" required aria-required="true" />
+              <input
+                id="s-title"
+                v-model="title"
+                class="field w-full"
+                maxlength="200"
+                required
+                aria-required="true"
+              />
             </div>
             <div>
               <label for="s-slug" class="lbl">Web address</label>
               <div class="flex items-center gap-1">
                 <span class="font-mono text-[12px] text-b-muted">/series/</span>
-                <input id="s-slug" v-model="slug" class="field w-full font-mono" maxlength="100" :disabled="!isNew" aria-describedby="s-slug-hint" pattern="[a-z0-9]+(-[a-z0-9]+)*" :placeholder="isNew ? 'made from the title' : ''" />
+                <input
+                  id="s-slug"
+                  v-model="slug"
+                  class="field w-full font-mono"
+                  maxlength="100"
+                  :disabled="!isNew"
+                  aria-describedby="s-slug-hint"
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  :placeholder="isNew ? 'made from the title' : ''"
+                />
               </div>
-              <p id="s-slug-hint" class="hint">{{ isNew ? 'Small letters, digits and single hyphens. It can’t be changed once the series is created.' : 'Fixed: links to the series keep working.' }}</p>
+              <p id="s-slug-hint" class="hint">
+                {{
+                  isNew
+                    ? 'Small letters, digits and single hyphens. It can’t be changed once the series is created.'
+                    : 'Fixed: links to the series keep working.'
+                }}
+              </p>
             </div>
             <div>
               <label for="s-summary" class="lbl">Summary</label>
-              <textarea id="s-summary" v-model="summary" class="field area w-full" rows="4" maxlength="2000" aria-describedby="s-summary-hint" />
-              <p id="s-summary-hint" class="hint">Needed before review. Shown under the title and in lists.</p>
+              <textarea
+                id="s-summary"
+                v-model="summary"
+                class="field area w-full"
+                rows="4"
+                maxlength="2000"
+                aria-describedby="s-summary-hint"
+              />
+              <p id="s-summary-hint" class="hint">
+                Needed before review. Shown under the title and in lists.
+              </p>
             </div>
             <div>
               <label for="s-build" class="lbl">What readers will build</label>
-              <textarea id="s-build" v-model="whatYouBuild" class="field area w-full" rows="3" maxlength="2000" />
+              <textarea
+                id="s-build"
+                v-model="whatYouBuild"
+                class="field area w-full"
+                rows="3"
+                maxlength="2000"
+              />
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
@@ -332,76 +450,203 @@ onBeforeRouteLeave(() => (dirty.value && !justCreated ? window.confirm('Leave wi
             <div>
               <span id="s-cover-label" class="lbl">Cover image</span>
               <div class="flex items-center gap-3">
-                <img v-if="coverId" :src="mediaUrl(coverId) ?? ''" alt="The cover image" class="w-28 aspect-[4/3] object-cover rounded-brand border border-b-border" />
-                <span v-else class="text-[13px] text-b-muted">None yet: the page works without one.</span>
-                <button type="button" class="btn-secondary h-9 px-3 text-[13px]" aria-describedby="s-cover-label" @click="pickerOpen = true">{{ coverId ? 'Change' : 'Choose' }}</button>
-                <button v-if="coverId" type="button" class="btn-secondary h-9 px-3 text-[13px]" @click="coverId = null">Remove</button>
+                <img
+                  v-if="coverId"
+                  :src="mediaUrl(coverId) ?? ''"
+                  alt="The cover image"
+                  class="w-28 aspect-[4/3] object-cover rounded-brand border border-b-border"
+                />
+                <span v-else class="text-[13px] text-b-muted"
+                  >None yet: the page works without one.</span
+                >
+                <button
+                  type="button"
+                  class="btn-secondary h-9 px-3 text-[13px]"
+                  aria-describedby="s-cover-label"
+                  @click="pickerOpen = true"
+                >
+                  {{ coverId ? 'Change' : 'Choose' }}
+                </button>
+                <button
+                  v-if="coverId"
+                  type="button"
+                  class="btn-secondary h-9 px-3 text-[13px]"
+                  @click="coverId = null"
+                >
+                  Remove
+                </button>
               </div>
             </div>
           </fieldset>
 
           <!-- Parts -->
-          <fieldset class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 content-start">
+          <fieldset
+            class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 content-start"
+          >
             <legend class="px-1 text-[13px] font-semibold text-b-ink">Tutorials, in order</legend>
-            <SeriesPartsEditor v-model="items" :series-id="data?.id ?? null" :can-add-others="isEditor" />
+            <SeriesPartsEditor
+              v-model="items"
+              :series-id="data?.id ?? null"
+              :can-add-others="isEditor"
+            />
           </fieldset>
 
           <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
-            <button type="submit" class="btn-primary h-10 px-5 text-[13.5px]" :disabled="saving || (!dirty && !isNew) || data?.status === 'archived'">
+            <button
+              type="submit"
+              class="btn-primary h-10 px-5 text-[13.5px]"
+              :disabled="saving || (!dirty && !isNew) || data?.status === 'archived'"
+            >
               {{ saving ? 'Saving…' : isNew ? 'Create the series' : 'Save a new version' }}
             </button>
-            <span v-if="!dirty && !isNew" class="text-[13px] text-b-muted">No unsaved changes.</span>
-            <p v-if="message" :role="message.kind === 'err' ? 'alert' : 'status'" class="text-[13.5px]" :class="message.kind === 'err' ? 'text-b-ink font-semibold' : 'text-b-ink2'">
-              <AppIcon :icon="message.kind === 'err' ? 'error' : 'check_circle'" class="text-[15px] mr-1" aria-hidden="true" />{{ message.text }}
-              <button v-if="stale" type="button" class="underline ml-1" @click="load">Reload the latest version</button>
+            <span v-if="!dirty && !isNew" class="text-[13px] text-b-muted"
+              >No unsaved changes.</span
+            >
+            <p
+              v-if="message"
+              :role="message.kind === 'err' ? 'alert' : 'status'"
+              class="text-[13.5px]"
+              :class="message.kind === 'err' ? 'text-b-ink font-semibold' : 'text-b-ink2'"
+            >
+              <AppIcon
+                :icon="message.kind === 'err' ? 'error' : 'check_circle'"
+                class="text-[15px] mr-1"
+                aria-hidden="true"
+              />{{ message.text }}
+              <button v-if="stale" type="button" class="underline ml-1" @click="load">
+                Reload the latest version
+              </button>
             </p>
           </div>
         </form>
 
         <!-- Preview -->
         <section v-if="data" class="mt-10" aria-labelledby="series-preview-heading">
-          <h2 id="series-preview-heading" class="display text-[20px] font-semibold text-b-ink mb-1">Preview</h2>
-          <p class="text-[13.5px] text-b-muted mb-3">The series page as readers would see that version, with each tutorial as it is now.</p>
+          <h2 id="series-preview-heading" class="display text-[20px] font-semibold text-b-ink mb-1">
+            Preview
+          </h2>
+          <p class="text-[13.5px] text-b-muted mb-3">
+            The series page as readers would see that version, with each tutorial as it is now.
+          </p>
           <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Version to preview">
             <button
-              v-for="c in previewChoices" :key="c.which" type="button" class="btn-secondary h-9 px-3 text-[13px]"
-              :aria-pressed="previewWhich === c.which" @click="showPreview(c.which)"
-            >{{ c.label }}</button>
+              v-for="c in previewChoices"
+              :key="c.which"
+              type="button"
+              class="btn-secondary h-9 px-3 text-[13px]"
+              :aria-pressed="previewWhich === c.which"
+              @click="showPreview(c.which)"
+            >
+              {{ c.label }}
+            </button>
           </div>
-          <p v-if="previewError" role="alert" class="text-[13.5px] text-b-ink">{{ previewError }}</p>
-          <div v-else-if="preview" class="border border-b-border2 rounded-brand overflow-hidden bg-b-surface">
-            <p class="font-mono text-[11px] text-b-muted px-4 py-2 border-b border-b-border bg-b-card">Preview of version {{ preview.preview_version_number }}</p>
+          <p v-if="previewError" role="alert" class="text-[13.5px] text-b-ink">
+            {{ previewError }}
+          </p>
+          <div
+            v-else-if="preview"
+            class="border border-b-border2 rounded-brand overflow-hidden bg-b-surface"
+          >
+            <p
+              class="font-mono text-[11px] text-b-muted px-4 py-2 border-b border-b-border bg-b-card"
+            >
+              Preview of version {{ preview.preview_version_number }}
+            </p>
             <SeriesView :series="preview" :heading-level="2" />
           </div>
         </section>
       </template>
     </main>
 
-    <AssetPickerDialog v-model="pickerOpen" :types="['image']" :current-value="coverId ?? undefined" @select="id => (coverId = id)" />
+    <AssetPickerDialog
+      v-model="pickerOpen"
+      :types="['image']"
+      :current-value="coverId ?? undefined"
+      @select="id => (coverId = id)"
+    />
   </div>
 </template>
 
 <style scoped>
-.lbl { display: block; font-size: 13px; font-weight: 600; color: var(--b-ink); margin-bottom: 4px; }
-.hint { font-size: 12px; color: var(--b-muted); margin-top: 4px; }
+.lbl {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--b-ink);
+  margin-bottom: 4px;
+}
+.hint {
+  font-size: 12px;
+  color: var(--b-muted);
+  margin-top: 4px;
+}
 .field {
-  height: 40px; padding: 0 12px; border: 1px solid var(--b-border-2); border-radius: var(--brand-radius);
-  background: var(--b-card); color: var(--b-ink); font-size: 14px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--b-border-2);
+  border-radius: var(--brand-radius);
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 14px;
 }
-.field.area { height: auto; padding: 8px 12px; line-height: 1.5; resize: vertical; }
-.field:disabled { background: var(--b-surface); color: var(--b-ink-2); }
-.btn-primary { background: var(--brand-primary); color: var(--b-card); border-radius: var(--brand-radius); font-weight: 600; }
-.btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+.field.area {
+  height: auto;
+  padding: 8px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.field:disabled {
+  background: var(--b-surface);
+  color: var(--b-ink-2);
+}
+.btn-primary {
+  background: var(--brand-primary);
+  color: var(--b-card);
+  border-radius: var(--brand-radius);
+  font-weight: 600;
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .btn-secondary {
-  border: 1px solid var(--b-border-2); border-radius: var(--brand-radius); background: var(--b-card);
-  color: var(--b-ink); font-weight: 600;
+  border: 1px solid var(--b-border-2);
+  border-radius: var(--brand-radius);
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-weight: 600;
 }
-.btn-secondary:hover:not(:disabled) { background: var(--b-surface); }
-.btn-secondary[aria-pressed="true"] { background: var(--b-sky); border-color: var(--b-ink-2); color: var(--b-ink); }
-.btn-primary:focus-visible, .btn-secondary:focus-visible, .field:focus-visible, a:focus-visible, button:focus-visible {
-  outline: 2px solid var(--b-ink); outline-offset: 2px;
+.btn-secondary:hover:not(:disabled) {
+  background: var(--b-surface);
 }
-@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
-.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .animate-pulse { animation: none; } }
+.btn-secondary[aria-pressed='true'] {
+  background: var(--b-sky);
+  border-color: var(--b-ink-2);
+  color: var(--b-ink);
+}
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.field:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--b-ink);
+  outline-offset: 2px;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.animate-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}
 </style>

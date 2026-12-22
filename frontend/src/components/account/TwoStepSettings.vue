@@ -13,26 +13,29 @@ type Action = 'setup' | 'recovery-codes' | 'disable'
 
 const FEW = 3
 
-const status   = ref<SecondFactorStatus | null>(null)
-const failed   = ref(false)
-const action   = ref<Action | null>(null)
+const status = ref<SecondFactorStatus | null>(null)
+const failed = ref(false)
+const action = ref<Action | null>(null)
 const password = ref('')
-const code     = ref('')
-const busy     = ref(false)
-const error    = ref('')
-const step     = ref<SecondStep | null>(null)
-const codes    = ref<string[]>([])
-const said     = ref('')
+const code = ref('')
+const busy = ref(false)
+const error = ref('')
+const step = ref<SecondStep | null>(null)
+const codes = ref<string[]>([])
+const said = ref('')
 
-const id        = useId()
-const title     = ref<HTMLElement | null>(null)
+const id = useId()
+const title = ref<HTMLElement | null>(null)
 const passField = ref<HTMLInputElement | null>(null)
 const codeField = ref<InstanceType<typeof CodeField> | null>(null)
-const setup     = ref<InstanceType<typeof AppSetup> | null>(null)
+const setup = ref<InstanceType<typeof AppSetup> | null>(null)
 
 const few = computed(() => !!status.value?.enabled && status.value.recovery_codes_left <= FEW)
-const since = computed(() => status.value?.enrolled_at
-  ? new Date(status.value.enrolled_at).toLocaleDateString('en-GB', { dateStyle: 'long' }) : '')
+const since = computed(() =>
+  status.value?.enrolled_at
+    ? new Date(status.value.enrolled_at).toLocaleDateString('en-GB', { dateStyle: 'long' })
+    : '',
+)
 const left = computed(() => {
   const n = status.value?.recovery_codes_left ?? 0
   if (n === 0) return 'You have no recovery codes left.'
@@ -47,10 +50,15 @@ const actions = computed<{ on: Action; text: string }[]>(() => {
   return status.value.required ? all : [...all, { on: 'disable', text: 'Turn off' }]
 })
 
-const SUBMIT: Record<Action, string> = { setup: 'Continue', 'recovery-codes': 'Make new codes', disable: 'Turn off' }
+const SUBMIT: Record<Action, string> = {
+  setup: 'Continue',
+  'recovery-codes': 'Make new codes',
+  disable: 'Turn off',
+}
 const explain = computed(() => {
   if (action.value === 'recovery-codes') return 'The codes you have now stop working.'
-  if (action.value === 'disable') return 'After this, your password alone signs you in. Your recovery codes stop working.'
+  if (action.value === 'disable')
+    return 'After this, your password alone signs you in. Your recovery codes stop working.'
   return status.value?.enabled
     ? 'Your present app keeps working until the new one is set up. Then your other devices are signed out, and you get new recovery codes.'
     : 'Your other devices are signed out once it is on.'
@@ -93,7 +101,10 @@ async function prove() {
   if (status.value?.enabled && !codeField.value?.check()) return
   busy.value = true
   try {
-    const body = { password: password.value, code: status.value?.enabled ? normaliseCode(code.value) : null }
+    const body = {
+      password: password.value,
+      code: status.value?.enabled ? normaliseCode(code.value) : null,
+    }
     const res = await api.post(`/auth/second-factor/${action.value}`, body)
     password.value = code.value = ''
     if (action.value === 'setup') {
@@ -120,13 +131,17 @@ async function confirm(typed: string) {
   busy.value = true
   error.value = ''
   try {
-    const res = await api.post('/auth/second-factor/confirm', { challenge: step.value!.challenge, code: typed })
+    const res = await api.post('/auth/second-factor/confirm', {
+      challenge: step.value!.challenge,
+      code: typed,
+    })
     codes.value = res.data.recovery_codes
     step.value = null
     await load()
   } catch (err: any) {
     const text = errorText(err, 'That didn’t work. Check your connection and try again.')
-    if (err?.response?.status === 409) {   // the setup is over
+    if (err?.response?.status === 409) {
+      // the setup is over
       await close(text)
       return
     }
@@ -141,10 +156,23 @@ async function confirm(typed: string) {
 
 <template>
   <section :aria-labelledby="`${id}-title`">
-    <h2 :id="`${id}-title`" ref="title" tabindex="-1" class="font-semibold text-gray-900 focus:outline-none">Two-step sign-in</h2>
+    <h2
+      :id="`${id}-title`"
+      ref="title"
+      tabindex="-1"
+      class="font-semibold text-gray-900 focus:outline-none"
+    >
+      Two-step sign-in
+    </h2>
     <p class="text-sm text-gray-700" role="status">{{ said }}</p>
 
-    <RecoveryCodes v-if="codes.length" class="mt-4 max-w-md" :codes="codes" done-label="I’ve saved them" @done="close('Your new recovery codes are in use.')" />
+    <RecoveryCodes
+      v-if="codes.length"
+      class="mt-4 max-w-md"
+      :codes="codes"
+      done-label="I’ve saved them"
+      @done="close('Your new recovery codes are in use.')"
+    />
 
     <AppSetup
       v-else-if="step"
@@ -161,7 +189,9 @@ async function confirm(typed: string) {
     <form v-else-if="action" class="mt-3 max-w-md space-y-4" novalidate @submit.prevent="prove">
       <p class="text-sm text-gray-700">{{ explain }}</p>
       <div>
-        <label :for="`${id}-password`" class="block text-sm font-medium text-gray-700">Your password</label>
+        <label :for="`${id}-password`" class="block text-sm font-medium text-gray-700"
+          >Your password</label
+        >
         <input
           :id="`${id}-password`"
           ref="passField"
@@ -170,7 +200,7 @@ async function confirm(typed: string) {
           autocomplete="current-password"
           :aria-describedby="error ? `${id}-error` : undefined"
           class="mt-1 w-full rounded-lg border border-gray-500 bg-white px-3 py-2.5 text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
+        />
       </div>
       <CodeField v-if="status?.enabled" ref="codeField" v-model="code" />
       <p :id="`${id}-error`" class="text-sm text-red-700" role="alert">{{ error }}</p>
@@ -179,9 +209,21 @@ async function confirm(typed: string) {
           type="submit"
           :aria-disabled="busy"
           class="rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
-          :class="[action === 'disable' ? 'bg-red-700 hover:bg-red-800' : 'bg-gray-900 hover:bg-gray-700', busy ? 'opacity-60' : '']"
-        >{{ busy ? 'Checking…' : SUBMIT[action] }}</button>
-        <button type="button" class="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100" :disabled="busy" @click="close()">Cancel</button>
+          :class="[
+            action === 'disable' ? 'bg-red-700 hover:bg-red-800' : 'bg-gray-900 hover:bg-gray-700',
+            busy ? 'opacity-60' : '',
+          ]"
+        >
+          {{ busy ? 'Checking…' : SUBMIT[action] }}
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+          :disabled="busy"
+          @click="close()"
+        >
+          Cancel
+        </button>
       </div>
     </form>
 
@@ -193,12 +235,19 @@ async function confirm(typed: string) {
     <template v-else-if="status">
       <p class="mt-1 max-w-prose text-sm text-gray-600">
         <template v-if="status.enabled">
-          On since {{ since }}. You sign in with your password and a code from your authenticator app.
+          On since {{ since }}. You sign in with your password and a code from your authenticator
+          app.
           {{ few ? '' : left }}
         </template>
-        <template v-else>Off. Turn it on to sign in with your password and a code from an app on your phone.</template>
+        <template v-else
+          >Off. Turn it on to sign in with your password and a code from an app on your
+          phone.</template
+        >
       </p>
-      <p v-if="few" class="mt-3 max-w-prose rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <p
+        v-if="few"
+        class="mt-3 max-w-prose rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+      >
         {{ left }} Make new ones now, so that you can still sign in if you lose your phone.
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
@@ -208,9 +257,13 @@ async function confirm(typed: string) {
           type="button"
           class="rounded-lg border border-gray-400 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
           @click="begin(b.on)"
-        >{{ b.text }}</button>
+        >
+          {{ b.text }}
+        </button>
       </div>
-      <p v-if="status.enabled && status.required" class="mt-3 text-sm text-gray-600">Admins and editors can’t turn it off.</p>
+      <p v-if="status.enabled && status.required" class="mt-3 text-sm text-gray-600">
+        Admins and editors can’t turn it off.
+      </p>
     </template>
   </section>
 </template>

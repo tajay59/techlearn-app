@@ -6,11 +6,13 @@ import { encodeQR } from 'qr'
 
 const props = defineProps<{ text: string; label: string }>()
 
-const QUIET = 4   // modules of white around it, as the standard asks
+const QUIET = 4 // modules of white around it, as the standard asks
 const modules = computed(() => encodeQR(props.text, 'raw', { border: QUIET }))
-const path = computed(() => modules.value
-  .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
-  .join(''))
+const path = computed(() =>
+  modules.value
+    .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
+    .join(''),
+)
 </script>
 
 <template>

@@ -15,7 +15,13 @@
 // eslint-disable-next-line no-control-regex
 const UNSAFE_CHARS = /[\x00-\x20\x7f\\]/
 
-const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'])
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+])
 const VIMEO_HOSTS = new Set(['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'])
 
 /** An absolute https: address with a host. */
@@ -85,7 +91,10 @@ export function videoEmbed(value: unknown): string | undefined {
     const m = /^\/(?:video\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/.exec(url.pathname)
     if (!m) return undefined
     const hash = m[2] || query.get('h') || ''
-    return `https://player.vimeo.com/video/${m[1]}` + (hash && /^[0-9a-f]+$/.test(hash) ? `?h=${hash}` : '')
+    return (
+      `https://player.vimeo.com/video/${m[1]}` +
+      (hash && /^[0-9a-f]+$/.test(hash) ? `?h=${hash}` : '')
+    )
   }
 
   return undefined

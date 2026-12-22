@@ -19,7 +19,12 @@ defineProps<{ block: AnyBlock; preview: boolean }>()
         <span class="text-[10px] font-mono text-gray-600 truncate">{{ topic }}</span>
         <span class="ml-auto text-[10px] text-gray-400">—</span>
       </div>
-      <p v-if="!((block.props as any).topics as string[])?.length" class="text-xs text-gray-400 italic">No topics configured</p>
+      <p
+        v-if="!((block.props as any).topics as string[])?.length"
+        class="text-xs text-gray-400 italic"
+      >
+        No topics configured
+      </p>
     </div>
   </div>
 </template>

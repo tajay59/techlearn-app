@@ -33,11 +33,7 @@ const windowMs = computed(() => (props.windowSeconds ?? 60) * 1000)
 
 // Resolve single topic or multi-topic array
 const resolvedTopics = computed<TopicDef[]>(() =>
-  props.topics?.length
-    ? props.topics
-    : props.topic
-      ? [{ topic: props.topic }]
-      : []
+  props.topics?.length ? props.topics : props.topic ? [{ topic: props.topic }] : [],
 )
 
 // Per-topic sliding buffers
@@ -45,7 +41,7 @@ const buffers = ref<Map<string, { time: number; value: number }[]>>(new Map())
 
 // Fix #12: composite status across all topics
 const topicStatuses = computed(() =>
-  resolvedTopics.value.map(t => mqtt.getStatus(props.brokerId, t.topic))
+  resolvedTopics.value.map(t => mqtt.getStatus(props.brokerId, t.topic)),
 )
 const connStatus = computed(() => {
   const ss = topicStatuses.value
@@ -56,12 +52,12 @@ const connStatus = computed(() => {
 
 // Fix #1/#2: exhausted state from store
 const exhausted = computed(() =>
-  resolvedTopics.value.some(t => mqtt.getExhausted(props.brokerId, t.topic))
+  resolvedTopics.value.some(t => mqtt.getExhausted(props.brokerId, t.topic)),
 )
 
 // Fix #13: empty state
 const hasData = computed(() =>
-  resolvedTopics.value.some(t => (buffers.value.get(t.topic)?.length ?? 0) > 0)
+  resolvedTopics.value.some(t => (buffers.value.get(t.topic)?.length ?? 0) > 0),
 )
 
 // ── Chart (Design Brief 8.2) ──────────────────────────────────────────────────
@@ -79,14 +75,19 @@ function topicColor(t: TopicDef, i: number): string {
 }
 
 const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  new Date(ms).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 
 const reading = (n: number) => formatPlain(n, props.tooltipSuffix)
 
 // The chart in words, for everyone: the latest value, the range, and any
 // threshold it is at or above.
 const summary = computed(() =>
-  resolvedTopics.value.flatMap((t) => {
+  resolvedTopics.value.flatMap(t => {
     const values = (buffers.value.get(t.topic) ?? []).map(d => d.value)
     if (!values.length) return []
     const latest = values[values.length - 1]
@@ -105,18 +106,20 @@ const summary = computed(() =>
 )
 
 const { failed } = useChart(chartContainer, () => {
-  void theme.theme   // redraw when the site's colours arrive
-  const muted  = chartColor('var(--b-muted)', '#5b6573')
+  void theme.theme // redraw when the site's colours arrive
+  const muted = chartColor('var(--b-muted)', '#5b6573')
   const border = chartColor('var(--b-border)', '#e4e7ed')
-  const card   = chartColor('var(--b-card)', '#ffffff')
-  const ink    = chartColor('var(--b-ink)', '#0e1116')
+  const card = chartColor('var(--b-card)', '#ffffff')
+  const ink = chartColor('var(--b-ink)', '#0e1116')
   const several = resolvedTopics.value.length > 1
 
   return {
     animation: false,
     aria: {
       enabled: true,
-      label: { description: `${props.title || props.yLabel || 'Live chart'}. ${summary.value.join('. ') || 'No data yet'}` },
+      label: {
+        description: `${props.title || props.yLabel || 'Live chart'}. ${summary.value.join('. ') || 'No data yet'}`,
+      },
     },
     grid: { left: 8, right: 16, top: several ? 56 : 32, bottom: 8, containLabel: true },
     legend: { show: several, top: 0, textStyle: { color: muted, fontSize: 11 } },
@@ -125,7 +128,13 @@ const { failed } = useChart(chartContainer, () => {
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: muted, fontFamily: MONO, fontSize: 11, hideOverlap: true, formatter: clock },
+      axisLabel: {
+        color: muted,
+        fontFamily: MONO,
+        fontSize: 11,
+        hideOverlap: true,
+        formatter: clock,
+      },
     },
     yAxis: {
       type: 'value',
@@ -164,18 +173,26 @@ const { failed } = useChart(chartContainer, () => {
         data: (buffers.value.get(t.topic) ?? []).map(d => [d.time, d.value]),
         itemStyle: { color },
         // Thresholds belong to the axis, so one series carries them all.
-        markLine: i > 0 ? undefined : {
-          silent: true,
-          symbol: 'none',
-          data: (props.thresholds ?? []).map(th => {
-            const line = chartColor(th.color, muted)
-            return {
-              yAxis: th.value,
-              lineStyle: { color: line, type: 'dashed', width: 1.5 },
-              label: { formatter: () => th.label || String(th.value), position: 'insideEndTop', color: line, fontSize: 11 },
-            }
-          }),
-        },
+        markLine:
+          i > 0
+            ? undefined
+            : {
+                silent: true,
+                symbol: 'none',
+                data: (props.thresholds ?? []).map(th => {
+                  const line = chartColor(th.color, muted)
+                  return {
+                    yAxis: th.value,
+                    lineStyle: { color: line, type: 'dashed', width: 1.5 },
+                    label: {
+                      formatter: () => th.label || String(th.value),
+                      position: 'insideEndTop',
+                      color: line,
+                      fontSize: 11,
+                    },
+                  }
+                }),
+              },
       }
       if (props.chartType === 'bar') return { ...common, type: 'bar', barMaxWidth: 16 }
       return {
@@ -208,7 +225,7 @@ onUnmounted(() => {
 const seen = new Map<string, unknown>()
 watch(
   () => resolvedTopics.value.map(t => mqtt.getLatest(props.brokerId, t.topic)),
-  (msgs) => {
+  msgs => {
     const now = Date.now()
     const cutoff = now - windowMs.value
     const cap = Math.min(props.maxPoints || 1000, MAX_POINTS)
@@ -232,30 +249,40 @@ watch(
 )
 
 // Fix #4: prune buffers immediately when window changes
-watch(windowMs, (ms) => {
+watch(windowMs, ms => {
   const cutoff = Date.now() - ms
   resolvedTopics.value.forEach(t => {
     const buf = buffers.value.get(t.topic) ?? []
-    buffers.value.set(t.topic, buf.filter(d => d.time >= cutoff))
+    buffers.value.set(
+      t.topic,
+      buf.filter(d => d.time >= cutoff),
+    )
   })
 })
 
 // Fix #6: reactive topic subscription — subscribe/unsubscribe on topic changes
-watch(resolvedTopics, (next, prev) => {
-  const prevSet = new Set(prev.map(t => t.topic))
-  const nextSet = new Set(next.map(t => t.topic))
+watch(
+  resolvedTopics,
+  (next, prev) => {
+    const prevSet = new Set(prev.map(t => t.topic))
+    const nextSet = new Set(next.map(t => t.topic))
 
-  prev.filter(t => !nextSet.has(t.topic)).forEach(t => {
-    mqtt.unsubscribe(props.brokerId, t.topic)
-    buffers.value.delete(t.topic)
-    seen.delete(t.topic)
-  })
-  next.filter(t => !prevSet.has(t.topic)).forEach(t => {
-    buffers.value.set(t.topic, [])
-    mqtt.subscribe(props.brokerId, t.topic)
-  })
-
-}, { deep: true })
+    prev
+      .filter(t => !nextSet.has(t.topic))
+      .forEach(t => {
+        mqtt.unsubscribe(props.brokerId, t.topic)
+        buffers.value.delete(t.topic)
+        seen.delete(t.topic)
+      })
+    next
+      .filter(t => !prevSet.has(t.topic))
+      .forEach(t => {
+        buffers.value.set(t.topic, [])
+        mqtt.subscribe(props.brokerId, t.topic)
+      })
+  },
+  { deep: true },
+)
 </script>
 
 <template>

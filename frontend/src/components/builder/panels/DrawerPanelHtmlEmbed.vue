@@ -7,7 +7,9 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -30,7 +32,6 @@ const needsNetwork = computed(() => {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -38,18 +39,22 @@ const needsNetwork = computed(() => {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
-        <VAlert v-if="needsNetwork" type="warning" variant="tonal" density="compact" class="ma-2 text-xs">
-          This code seems to load or send something over the network. Embeds can't: libraries, fonts,
-          pictures and forms from other sites, and links to them, won't work. Paste the code in here, and use pictures
-          uploaded to TechLearn.
+        <VAlert
+          v-if="needsNetwork"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="ma-2 text-xs"
+        >
+          This code seems to load or send something over the network. Embeds can't: libraries,
+          fonts, pictures and forms from other sites, and links to them, won't work. Paste the code
+          in here, and use pictures uploaded to TechLearn.
         </VAlert>
         <VExpansionPanels multiple :model-value="[0, 1, 2, 3]">
-
           <!-- HTML -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>HTML</VExpansionPanelTitle>
@@ -90,7 +95,9 @@ const needsNetwork = computed(() => {
                   spellcheck="false"
                   @update:model-value="v => update('css', v)"
                 />
-                <div class="text-[10px] text-gray-400 mt-1">Scoped to this iframe — no leaking into the page.</div>
+                <div class="text-[10px] text-gray-400 mt-1">
+                  Scoped to this iframe — no leaking into the page.
+                </div>
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -122,7 +129,6 @@ const needsNetwork = computed(() => {
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Height</div>
                   <VTextField
@@ -139,14 +145,12 @@ const needsNetwork = computed(() => {
                 </div>
 
                 <p class="text-[10px] text-gray-400">
-                  The embed always runs in a sandbox: its scripts can't reach the page,
-                  the reader's session or this site's storage.
+                  The embed always runs in a sandbox: its scripts can't reach the page, the reader's
+                  session or this site's storage.
                 </p>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -156,7 +160,6 @@ const needsNetwork = computed(() => {
       <VTabsWindowItem value="container">
         <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

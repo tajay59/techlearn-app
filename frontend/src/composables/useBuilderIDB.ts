@@ -9,8 +9,8 @@ export interface IDBSession {
   pageTree: PageTree
   undoStack: PageTree[]
   redoStack: PageTree[]
-  savedAt: number       // last local write timestamp
-  syncedAt: number | null  // null = local changes not yet pushed to server
+  savedAt: number // last local write timestamp
+  syncedAt: number | null // null = local changes not yet pushed to server
 }
 
 let _db: IDBDatabase | null = null
@@ -22,7 +22,10 @@ function openDB(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       req.result.createObjectStore(STORE, { keyPath: 'tutorialId' })
     }
-    req.onsuccess = () => { _db = req.result; resolve(_db) }
+    req.onsuccess = () => {
+      _db = req.result
+      resolve(_db)
+    }
     req.onerror = () => reject(req.error)
   })
 }

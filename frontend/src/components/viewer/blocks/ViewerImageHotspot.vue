@@ -16,7 +16,9 @@ const resolvedSrc = computed(() => {
 
 const pins = computed<HotspotPin[]>(() => p.value.pins ?? [])
 const pinStyle = computed(() => (p.value.pin_style ?? 'dot') as 'dot' | 'numbered')
-const tooltipSideGlobal = computed(() => (p.value.tooltip_side ?? 'auto') as 'top' | 'bottom' | 'auto')
+const tooltipSideGlobal = computed(
+  () => (p.value.tooltip_side ?? 'auto') as 'top' | 'bottom' | 'auto',
+)
 
 function resolvedTooltipSide(pin: HotspotPin): 'top' | 'bottom' {
   if (tooltipSideGlobal.value === 'top') return 'top'
@@ -50,7 +52,7 @@ onMounted(() => {
         ease: 'power2.out',
         repeat: -1,
         delay: i * 0.4,
-      }
+      },
     )
     tweens.push(tween)
   })
@@ -64,7 +66,6 @@ onUnmounted(() => {
 
 <template>
   <div class="w-full">
-
     <!-- Empty state -->
     <div
       v-if="!resolvedSrc"
@@ -79,7 +80,7 @@ onUnmounted(() => {
     <div
       v-else
       class="relative w-full select-none overflow-visible"
-      style="display: inline-block; width: 100%;"
+      style="display: inline-block; width: 100%"
     >
       <img
         :src="resolvedSrc"
@@ -93,7 +94,7 @@ onUnmounted(() => {
         v-for="(pin, idx) in pins"
         :key="pin.id"
         class="absolute"
-        style="transform: translate(-50%, -50%); z-index: 10;"
+        style="transform: translate(-50%, -50%); z-index: 10"
         :style="{ left: pin.x + '%', top: pin.y + '%' }"
         @mouseenter="hoveredPinId = pin.id"
         @mouseleave="hoveredPinId = null"
@@ -106,25 +107,32 @@ onUnmounted(() => {
             resolvedTooltipSide(pin) === 'top' ? 'bottom-full mb-3' : 'top-full mt-3',
             hoveredPinId === pin.id ? 'opacity-100' : 'opacity-0',
           ]"
-          style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px;"
+          style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px"
         >
-          <div class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden text-left" style="max-width: 200px;">
+          <div
+            class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden text-left"
+            style="max-width: 200px"
+          >
             <img
               v-if="pin.image_asset_id"
               :src="`/media/${pin.image_asset_id}`"
               alt=""
-              style="width: 200px; max-height: 120px; object-fit: cover; display: block;"
+              style="width: 200px; max-height: 120px; object-fit: cover; display: block"
             />
             <div class="px-3 py-2">
               <p class="text-[12px] font-semibold text-gray-800 leading-tight">{{ pin.label }}</p>
-              <p v-if="pin.description" class="text-[11px] text-gray-500 mt-0.5 leading-snug">{{ pin.description }}</p>
+              <p v-if="pin.description" class="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                {{ pin.description }}
+              </p>
             </div>
           </div>
           <div
             class="absolute left-1/2 -translate-x-1/2 w-0 h-0"
-            :class="resolvedTooltipSide(pin) === 'top'
-              ? 'top-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white'
-              : 'bottom-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-white'"
+            :class="
+              resolvedTooltipSide(pin) === 'top'
+                ? 'top-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white'
+                : 'bottom-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-white'
+            "
           />
         </div>
 
@@ -142,7 +150,7 @@ onUnmounted(() => {
           <span
             :ref="el => setPulseRef(el as HTMLElement | null, pin.id)"
             class="absolute inset-0 rounded-full pointer-events-none"
-            style="will-change: transform, opacity;"
+            style="will-change: transform, opacity"
             :style="{ backgroundColor: pin.color || '#3b82f6' }"
           />
         </div>
@@ -150,6 +158,8 @@ onUnmounted(() => {
     </div>
 
     <!-- Caption -->
-    <p v-if="p.alt && resolvedSrc" class="text-[11px] text-gray-600 mt-1 text-center">{{ p.alt }}</p>
+    <p v-if="p.alt && resolvedSrc" class="text-[11px] text-gray-600 mt-1 text-center">
+      {{ p.alt }}
+    </p>
   </div>
 </template>

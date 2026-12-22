@@ -9,11 +9,16 @@ const STORAGE_KEY = 'techlearn_progress'
 function finishedOnThisDevice(): Set<string> {
   const done = new Set<string>()
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, { read_percentage?: number }>
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<
+      string,
+      { read_percentage?: number }
+    >
     for (const [id, p] of Object.entries(stored)) {
       if ((p?.read_percentage ?? 0) >= 100) done.add(id)
     }
-  } catch { /* unreadable storage: nothing remembered */ }
+  } catch {
+    /* unreadable storage: nothing remembered */
+  }
   return done
 }
 
@@ -23,6 +28,8 @@ export async function finishedTutorials(signedIn: boolean): Promise<Set<string>>
   try {
     const res = await api.get<{ tutorial_id: string; completed?: boolean }[]>('/progress')
     for (const p of res.data) if (p.completed) done.add(p.tutorial_id)
-  } catch { /* the device's record is enough */ }
+  } catch {
+    /* the device's record is enough */
+  }
   return done
 }

@@ -7,8 +7,8 @@
 # Run by hand:             pre-commit run --all-files
 #
 # Versions: ruff and gitleaks match RUFF_VERSION and GITLEAKS_VERSION in
-# .github/workflows/ci.yml; change both together.
-# Coming with the rest of roadmap P1-24 (CONTRIBUTING section 13): Prettier.
+# .github/workflows/ci.yml, and Prettier the version in frontend/package.json;
+# change both together.
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -18,6 +18,20 @@ repos:
         name: ruff check
       - id: ruff-format
         name: ruff format
+
+  - repo: local
+    hooks:
+      # Prettier lays out the frontend (CONTRIBUTING 6.1). The hook installs its
+      # own copy, so it needs Node but not frontend/node_modules. It runs from
+      # the repository's root: --ignore-path reads frontend/.prettierignore,
+      # whose paths are relative to frontend/.
+      - id: prettier
+        name: prettier (frontend)
+        language: node
+        additional_dependencies: ["prettier@3.10.3"]
+        entry: prettier --write --ignore-unknown --ignore-path frontend/.prettierignore
+        files: ^frontend/
+        types: [text]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

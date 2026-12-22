@@ -44,10 +44,10 @@ const resolvedSrc = computed(() => {
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -61,10 +61,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -75,18 +75,22 @@ const figureStyle = computed(() => {
   const s: Record<string, string> = { display: 'block', maxWidth: '100%' }
   s.width = props.width || '100%'
   const align = props.alignment || 'left'
-  if (align === 'center') { s.marginLeft = 'auto'; s.marginRight = 'auto' }
-  else if (align === 'right') { s.marginLeft = 'auto' }
+  if (align === 'center') {
+    s.marginLeft = 'auto'
+    s.marginRight = 'auto'
+  } else if (align === 'right') {
+    s.marginLeft = 'auto'
+  }
   return s
 })
 
 const imgStyle = computed(() => {
   const s: Record<string, string> = { width: '100%', display: 'block' }
-  s.height     = props.height || 'auto'
-  s.objectFit  = props.fit    || 'contain'
-  if (props.imageBorderRadius)    s.borderRadius    = props.imageBorderRadius
-  if (props.imageObjectPosition)  s.objectPosition  = props.imageObjectPosition
-  if (props.opacity != null)      s.opacity         = String(props.opacity / 100)
+  s.height = props.height || 'auto'
+  s.objectFit = props.fit || 'contain'
+  if (props.imageBorderRadius) s.borderRadius = props.imageBorderRadius
+  if (props.imageObjectPosition) s.objectPosition = props.imageObjectPosition
+  if (props.opacity != null) s.opacity = String(props.opacity / 100)
   return s
 })
 </script>
@@ -95,14 +99,32 @@ const imgStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <figure :style="figureStyle">
-
         <!-- Image (optionally wrapped in link) -->
         <template v-if="resolvedSrc">
-          <a v-if="linkHref" :href="linkHref" target="_blank" rel="noopener noreferrer" style="display:block">
-            <img :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" loading="lazy" decoding="async" />
+          <a
+            v-if="linkHref"
+            :href="linkHref"
+            target="_blank"
+            rel="noopener noreferrer"
+            style="display: block"
+          >
+            <img
+              :src="resolvedSrc"
+              :alt="alt || ''"
+              :style="imgStyle"
+              loading="lazy"
+              decoding="async"
+            />
             <span class="sr-only">(opens in a new tab)</span>
           </a>
-          <img v-else :src="resolvedSrc" :alt="alt || ''" :style="imgStyle" loading="lazy" decoding="async" />
+          <img
+            v-else
+            :src="resolvedSrc"
+            :alt="alt || ''"
+            :style="imgStyle"
+            loading="lazy"
+            decoding="async"
+          />
         </template>
 
         <!-- Empty state -->
@@ -115,16 +137,13 @@ const imgStyle = computed(() => {
           <span class="text-xs text-gray-600">{{ alt || 'No image selected' }}</span>
         </div>
 
-        <figcaption
-          v-if="caption"
-          class="text-center text-sm text-gray-600 mt-2 px-2"
-        >{{ caption }}</figcaption>
+        <figcaption v-if="caption" class="text-center text-sm text-gray-600 mt-2 px-2">
+          {{ caption }}
+        </figcaption>
 
-        <p
-          v-if="credits"
-          class="text-[11px] text-gray-600 italic mt-1 px-2 text-right"
-        >{{ credits }}</p>
-
+        <p v-if="credits" class="text-[11px] text-gray-600 italic mt-1 px-2 text-right">
+          {{ credits }}
+        </p>
       </figure>
     </div>
   </div>

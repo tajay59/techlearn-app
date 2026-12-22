@@ -44,6 +44,10 @@ updates:
       # TypeScript 5 until a vue-tsc release supports 7, then remove this.
       - dependency-name: "typescript"
         versions: [">=7"]
+      # Prettier is updated by hand: a new version can lay the code out
+      # differently, and the pre-commit hook pins the same version
+      # (.pre-commit-config.yaml). Change both, then run `npm run format`.
+      - dependency-name: "prettier"
 
   - package-ecosystem: docker
     directories:

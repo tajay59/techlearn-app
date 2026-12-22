@@ -25,7 +25,7 @@ describe('seriesUrl', () => {
     [null],
     [42],
     [['../tutorials', ID]],
-  ])('sends nothing for %j', (value) => {
+  ])('sends nothing for %j', value => {
     expect(seriesUrl(value)).toBeUndefined()
     expect(seriesUrl(value, 'approve')).toBeUndefined()
     expect(objectId(value)).toBeUndefined()
@@ -38,8 +38,16 @@ describe('seriesSlug', () => {
     expect(seriesSlug('a'.repeat(100))).toBe('a'.repeat(100))
   })
 
-  it.each([['../tutorials/x'], ['a/b'], ['a%2Fb'], ['a.b'], [''], ['a'.repeat(101)], [undefined], [7]])(
-    'refuses %j', (value) => {
-      expect(seriesSlug(value)).toBeUndefined()
-    })
+  it.each([
+    ['../tutorials/x'],
+    ['a/b'],
+    ['a%2Fb'],
+    ['a.b'],
+    [''],
+    ['a'.repeat(101)],
+    [undefined],
+    [7],
+  ])('refuses %j', value => {
+    expect(seriesSlug(value)).toBeUndefined()
+  })
 })

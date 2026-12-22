@@ -27,9 +27,9 @@ const multi = computed(() => props.topics.length > 1)
     <span
       class="msb-dot"
       :class="{
-        'msb-dot--open':       composite === 'open',
+        'msb-dot--open': composite === 'open',
         'msb-dot--connecting': composite === 'connecting',
-        'msb-dot--error':      composite === 'error' || composite === 'closed',
+        'msb-dot--error': composite === 'error' || composite === 'closed',
       }"
     />
 
@@ -38,26 +38,14 @@ const multi = computed(() => props.topics.length > 1)
 
     <!-- Multi-topic: color pills -->
     <div v-else class="msb-pills">
-      <span
-        v-for="(topic, i) in topics"
-        :key="topic"
-        class="msb-pill"
-      >
-        <span
-          v-if="colors?.[i]"
-          class="msb-pill-dot"
-          :style="{ background: colors[i] }"
-        />
+      <span v-for="(topic, i) in topics" :key="topic" class="msb-pill">
+        <span v-if="colors?.[i]" class="msb-pill-dot" :style="{ background: colors[i] }" />
         <span class="msb-pill-text">{{ labels?.[i] || topic }}</span>
       </span>
     </div>
 
     <!-- Reconnect button when exhausted -->
-    <button
-      v-if="exhausted && onReconnect"
-      class="msb-reconnect"
-      @click="onReconnect"
-    >
+    <button v-if="exhausted && onReconnect" class="msb-reconnect" @click="onReconnect">
       Reconnect
     </button>
   </div>
@@ -77,13 +65,25 @@ const multi = computed(() => props.topics.length > 1)
   border-radius: 50%;
   flex-shrink: 0;
 }
-.msb-dot--open       { background: #22c55e; }
-.msb-dot--connecting { background: #f59e0b; animation: msb-pulse 1s infinite; }
-.msb-dot--error      { background: #ef4444; }
+.msb-dot--open {
+  background: #22c55e;
+}
+.msb-dot--connecting {
+  background: #f59e0b;
+  animation: msb-pulse 1s infinite;
+}
+.msb-dot--error {
+  background: #ef4444;
+}
 
 @keyframes msb-pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 .msb-topic {
@@ -142,5 +142,7 @@ const multi = computed(() => props.topics.length > 1)
   cursor: pointer;
   transition: background 0.15s;
 }
-.msb-reconnect:hover { background: #fecaca; }
+.msb-reconnect:hover {
+  background: #fecaca;
+}
 </style>

@@ -30,42 +30,44 @@ const allCards = computed<FlashCard[]>(() => {
   return p.value.shuffle ? shuffled(raw) : raw
 })
 
-const known    = ref<Set<string>>(new Set())
+const known = ref<Set<string>>(new Set())
 const learning = ref<Set<string>>(new Set())
 const reviewOnly = ref(false)
 
 const deck = computed<FlashCard[]>(() =>
-  reviewOnly.value ? allCards.value.filter(c => !known.value.has(c.id)) : allCards.value
+  reviewOnly.value ? allCards.value.filter(c => !known.value.has(c.id)) : allCards.value,
 )
 
 // ── Navigation ─────────────────────────────────────────────────────────────────
 
 const currentIdx = ref(0)
-const isFlipped  = ref(false)
-const showHint   = ref(false)
-const cardRef    = ref<HTMLElement | null>(null)
+const isFlipped = ref(false)
+const showHint = ref(false)
+const cardRef = ref<HTMLElement | null>(null)
 
 const currentCard = computed(() => deck.value[currentIdx.value] ?? null)
-const isComplete  = computed(() => known.value.size === allCards.value.length && allCards.value.length > 0)
+const isComplete = computed(
+  () => known.value.size === allCards.value.length && allCards.value.length > 0,
+)
 
 function go(delta: number) {
   if (!deck.value.length) return
   currentIdx.value = (currentIdx.value + delta + deck.value.length) % deck.value.length
-  isFlipped.value  = false
-  showHint.value   = false
+  isFlipped.value = false
+  showHint.value = false
 }
 
 function flip() {
   if (!currentCard.value) return
   isFlipped.value = !isFlipped.value
-  showHint.value  = false
+  showHint.value = false
 }
 
 // Swipe
 const { direction, isSwiping } = useSwipe(cardRef, { threshold: 50 })
 watch([isSwiping, direction], ([swiping]) => {
   if (!swiping) return
-  if (direction.value === 'left')  go(1)
+  if (direction.value === 'left') go(1)
   if (direction.value === 'right') go(-1)
 })
 
@@ -76,8 +78,11 @@ function onKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement
   if (el.closest('input, textarea, select, button, a, [contenteditable="true"]')) return
   if (e.key === 'ArrowRight') go(1)
-  if (e.key === 'ArrowLeft')  go(-1)
-  if (e.key === ' ')          { e.preventDefault(); flip() }
+  if (e.key === 'ArrowLeft') go(-1)
+  if (e.key === ' ') {
+    e.preventDefault()
+    flip()
+  }
 }
 onMounted(() => loadProgress())
 
@@ -99,38 +104,38 @@ async function markLearning(card: FlashCard) {
 }
 
 function reset() {
-  known.value    = new Set()
+  known.value = new Set()
   learning.value = new Set()
   reviewOnly.value = false
   currentIdx.value = 0
-  isFlipped.value  = false
+  isFlipped.value = false
 }
 
 // ── Backend progress ───────────────────────────────────────────────────────────
 
 async function loadProgress() {
   if (!auth.isAuthenticated || !props.tutorialId) return
-  const url = blockProgressUrl(props.tutorialId, 'flashcards', props.block.id)  // Security model TH-65
+  const url = blockProgressUrl(props.tutorialId, 'flashcards', props.block.id) // Security model TH-65
   if (!url) return
   try {
     const res = await api.get<{ known: string[]; learning: string[] }>(url)
-    known.value    = new Set(res.data.known ?? [])
+    known.value = new Set(res.data.known ?? [])
     learning.value = new Set(res.data.learning ?? [])
-  } catch { /* not yet saved — silently ignore */ }
+  } catch {
+    /* not yet saved — silently ignore */
+  }
 }
 
 async function saveProgress(cardId: string, isKnown: boolean) {
   if (!auth.isAuthenticated || !props.tutorialId) return
-  const url = blockProgressUrl(props.tutorialId, 'flashcards', props.block.id)  // Security model TH-65
+  const url = blockProgressUrl(props.tutorialId, 'flashcards', props.block.id) // Security model TH-65
   if (!url) return
   try {
-    await api.post(
-      url,
-      { card_id: cardId, known: isKnown }
-    )
-  } catch { /* non-fatal */ }
+    await api.post(url, { card_id: cardId, known: isKnown })
+  } catch {
+    /* non-fatal */
+  }
 }
-
 </script>
 
 <template>
@@ -140,9 +145,11 @@ async function saveProgress(cardId: string, isKnown: boolean) {
     aria-roledescription="flashcard deck"
     @keydown="onKey"
   >
-
     <!-- Empty state -->
-    <div v-if="!allCards.length" class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600">
+    <div
+      v-if="!allCards.length"
+      class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600"
+    >
       <AppIcon icon="style" class="text-4xl block mb-2 text-gray-300" />
       <span class="text-sm">No cards configured</span>
     </div>
@@ -159,10 +166,24 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           <button
             v-if="known.size > 0 && !isComplete"
             class="text-[11px] px-2 py-0.5 rounded-full border transition-colors"
-            :class="reviewOnly ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
-            @click="reviewOnly = !reviewOnly; currentIdx = 0; isFlipped = false"
-          >{{ reviewOnly ? 'All cards' : 'Review only' }}</button>
-          <span class="text-xs text-gray-600 tabular-nums">{{ currentIdx + 1 }} / {{ deck.length }}</span>
+            :class="
+              reviewOnly
+                ? 'border-orange-400 bg-orange-50 text-orange-600'
+                : 'border-gray-200 text-gray-600 hover:border-gray-300'
+            "
+            @click="
+              () => {
+                reviewOnly = !reviewOnly
+                currentIdx = 0
+                isFlipped = false
+              }
+            "
+          >
+            {{ reviewOnly ? 'All cards' : 'Review only' }}
+          </button>
+          <span class="text-xs text-gray-600 tabular-nums"
+            >{{ currentIdx + 1 }} / {{ deck.length }}</span
+          >
         </div>
       </div>
 
@@ -183,13 +204,29 @@ async function saveProgress(cardId: string, isKnown: boolean) {
       </div>
 
       <!-- Completion screen -->
-      <div v-if="isComplete" class="rounded-2xl border border-green-200 bg-green-50 p-8 text-center">
+      <div
+        v-if="isComplete"
+        class="rounded-2xl border border-green-200 bg-green-50 p-8 text-center"
+      >
         <AppIcon icon="celebration" class="text-5xl text-green-400 block mb-3" />
         <p class="text-lg font-semibold text-green-800 mb-1">All done!</p>
-        <p class="text-sm text-green-600 mb-5">You've marked all {{ allCards.length }} cards as known.</p>
+        <p class="text-sm text-green-600 mb-5">
+          You've marked all {{ allCards.length }} cards as known.
+        </p>
         <div class="flex gap-3 justify-center">
           <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
-          <VBtn variant="outlined" :color="colour('warning')" @click="reviewOnly = true; known = new Set(); currentIdx = 0; isFlipped = false">
+          <VBtn
+            variant="outlined"
+            :color="colour('warning')"
+            @click="
+              () => {
+                reviewOnly = true
+                known = new Set()
+                currentIdx = 0
+                isFlipped = false
+              }
+            "
+          >
             Review again
           </VBtn>
         </div>
@@ -197,21 +234,23 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
       <template v-else-if="currentCard">
         <!-- Card scene (3D flip) -->
-        <div
-          class="card-scene w-full mb-4"
-          style="perspective: 1000px; min-height: 220px;"
-        >
+        <div class="card-scene w-full mb-4" style="perspective: 1000px; min-height: 220px">
           <div
             ref="cardRef"
             class="card w-full cursor-pointer"
             :class="{ flipped: isFlipped }"
-            style="transform-style: preserve-3d; transition: transform 0.5s; position: relative; min-height: 220px;"
+            style="
+              transform-style: preserve-3d;
+              transition: transform 0.5s;
+              position: relative;
+              min-height: 220px;
+            "
             @click="flip"
           >
             <!-- Front -->
             <div
               class="card-face rounded-2xl border border-gray-200 bg-white shadow-sm flex flex-col items-center justify-center p-6 text-center"
-              style="backface-visibility: hidden; position: absolute; inset: 0;"
+              style="backface-visibility: hidden; position: absolute; inset: 0"
             >
               <!-- Tag -->
               <VChip
@@ -220,9 +259,12 @@ async function saveProgress(cardId: string, isKnown: boolean) {
                 :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
-              >{{ currentCard.tag }}</VChip>
+                >{{ currentCard.tag }}</VChip
+              >
 
-              <p class="text-base font-medium text-gray-900 leading-relaxed">{{ currentCard.front }}</p>
+              <p class="text-base font-medium text-gray-900 leading-relaxed">
+                {{ currentCard.front }}
+              </p>
 
               <!-- Hint -->
               <div class="mt-4">
@@ -230,8 +272,12 @@ async function saveProgress(cardId: string, isKnown: boolean) {
                   v-if="currentCard.hint && !showHint"
                   class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
                   @click.stop="showHint = true"
-                >Show hint</button>
-                <p v-if="showHint" class="text-xs text-gray-500 italic mt-1">{{ currentCard.hint }}</p>
+                >
+                  Show hint
+                </button>
+                <p v-if="showHint" class="text-xs text-gray-500 italic mt-1">
+                  {{ currentCard.hint }}
+                </p>
               </div>
 
               <p class="text-[11px] text-gray-600 mt-6">Click to reveal answer</p>
@@ -240,7 +286,12 @@ async function saveProgress(cardId: string, isKnown: boolean) {
             <!-- Back -->
             <div
               class="card-face rounded-2xl border-2 border-blue-200 bg-blue-50 flex flex-col items-center justify-center p-6 text-center"
-              style="backface-visibility: hidden; position: absolute; inset: 0; transform: rotateY(180deg);"
+              style="
+                backface-visibility: hidden;
+                position: absolute;
+                inset: 0;
+                transform: rotateY(180deg);
+              "
             >
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
@@ -248,7 +299,8 @@ async function saveProgress(cardId: string, isKnown: boolean) {
                 :color="colour('primary')"
                 variant="tonal"
                 class="mb-3"
-              >{{ currentCard.tag }}</VChip>
+                >{{ currentCard.tag }}</VChip
+              >
 
               <p class="text-base text-gray-800 leading-relaxed">{{ currentCard.back }}</p>
             </div>
@@ -279,32 +331,27 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
         <!-- Navigation -->
         <div class="flex items-center justify-between gap-3">
-          <VBtn
-            variant="outlined"
-            size="small"
-            :disabled="deck.length <= 1"
-            @click="go(-1)"
-          >
+          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(-1)">
             <AppIcon icon="arrow_back" class="text-[16px]" />
           </VBtn>
 
           <button
             class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-600 hover:border-blue-300 hover:text-blue-500 transition-colors"
             @click="flip"
-          >{{ isFlipped ? 'Hide answer' : 'Reveal answer' }}</button>
-
-          <VBtn
-            variant="outlined"
-            size="small"
-            :disabled="deck.length <= 1"
-            @click="go(1)"
           >
+            {{ isFlipped ? 'Hide answer' : 'Reveal answer' }}
+          </button>
+
+          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(1)">
             <AppIcon icon="arrow_forward" class="text-[16px]" />
           </VBtn>
         </div>
 
         <!-- Known indicator for current card -->
-        <div v-if="known.has(currentCard.id) || learning.has(currentCard.id)" class="mt-2 text-center">
+        <div
+          v-if="known.has(currentCard.id) || learning.has(currentCard.id)"
+          class="mt-2 text-center"
+        >
           <VChip
             :color="colour(known.has(currentCard.id) ? 'success' : 'warning')"
             variant="tonal"
@@ -314,7 +361,6 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           </VChip>
         </div>
       </template>
-
     </template>
   </div>
 </template>

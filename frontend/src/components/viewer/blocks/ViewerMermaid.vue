@@ -25,14 +25,14 @@ const props = defineProps<{
 }>()
 
 const svgHtml = ref('')
-const errMsg  = ref('')
+const errMsg = ref('')
 
 // Only the last render shows: an earlier one may finish after it.
 let turn = 0
 
 async function render() {
   const mine = ++turn
-  errMsg.value  = ''
+  errMsg.value = ''
   svgHtml.value = ''
   if (!props.source?.trim()) return
   try {
@@ -49,7 +49,16 @@ async function render() {
       imageLabels: false,
       // The source can't change these in a directive or front matter. The keys
       // apply at any depth.
-      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS', 'imageLabels'],
+      secure: [
+        'secure',
+        'securityLevel',
+        'startOnLoad',
+        'maxTextSize',
+        'suppressErrorRendering',
+        'maxEdges',
+        'themeCSS',
+        'imageLabels',
+      ],
       suppressErrorRendering: true,
     })
     const id = `mermaid-${props.blockId.replace(/[^a-z0-9]/gi, '')}-${mine}`
@@ -58,7 +67,7 @@ async function render() {
     // Links checked, images and HTML removed (diagramSvg.ts).
     const clean = cleanDiagramSvg(svg)
     if (clean) svgHtml.value = clean
-    else errMsg.value = 'This diagram can\'t be shown safely in this browser.'
+    else errMsg.value = "This diagram can't be shown safely in this browser."
   } catch (e: any) {
     if (mine === turn) errMsg.value = e?.message ?? 'Diagram error'
   }
@@ -71,10 +80,10 @@ watch(() => [props.source, props.theme], render)
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -93,10 +102,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -105,7 +114,6 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-
       <!-- Empty state -->
       <div v-if="!source?.trim()" class="text-center py-8 text-gray-600">
         <AppIcon icon="schema" class="text-4xl block mb-2 text-gray-300" />
@@ -132,11 +140,13 @@ const shellStyle = computed(() => {
 
       <!-- Caption -->
       <p v-if="caption" class="text-xs text-gray-500 italic mt-3 text-center px-1">{{ caption }}</p>
-
     </div>
   </div>
 </template>
 
 <style scoped>
-:deep(svg) { max-width: 100%; height: auto; }
+:deep(svg) {
+  max-width: 100%;
+  height: auto;
+}
 </style>

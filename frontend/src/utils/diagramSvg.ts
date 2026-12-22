@@ -19,12 +19,14 @@ const XLINK = 'http://www.w3.org/1999/xlink'
 
 /** CSS that fetches nothing: url() only for a #fragment, no image-set() or @import. */
 export function cssWithoutFetches(css: string): string {
-  return css
-    // Escapes could spell url( or @import without those letters.
-    .replace(/\\[0-9a-f]{1,6}\s?|\\[^\n]/gi, '')
-    .replace(/@import[^;]*;?/gi, '')
-    .replace(/image-set\([^)]*\)/gi, 'none')
-    .replace(/url\(\s*(?!['"]?\s*#)[^)]*\)/gi, 'none')
+  return (
+    css
+      // Escapes could spell url( or @import without those letters.
+      .replace(/\\[0-9a-f]{1,6}\s?|\\[^\n]/gi, '')
+      .replace(/@import[^;]*;?/gi, '')
+      .replace(/image-set\([^)]*\)/gi, 'none')
+      .replace(/url\(\s*(?!['"]?\s*#)[^)]*\)/gi, 'none')
+  )
 }
 
 // An instance of its own, so these hooks don't touch Markdown's sanitising.
@@ -38,7 +40,8 @@ function getPurifier(): ReturnType<typeof DOMPurify> | null {
     const link = node.nodeName.toLowerCase() === 'a'
     // A link: https: or this site. Anything else (gradients, patterns,
     // textPath, use): only a #fragment of the SVG itself.
-    const keep = (value: string) => (link ? safeLink(value) : value.trim().startsWith('#') ? value : undefined)
+    const keep = (value: string) =>
+      link ? safeLink(value) : value.trim().startsWith('#') ? value : undefined
     for (const name of ['href', 'xlink:href']) {
       const value = node.getAttribute(name)
       if (value === null) continue

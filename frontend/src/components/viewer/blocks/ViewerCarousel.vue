@@ -52,10 +52,10 @@ function slideImageSrc(slide: CarouselSlide): string | null {
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -69,10 +69,10 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
@@ -81,7 +81,6 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-
       <!-- Empty state -->
       <div
         v-if="resolvedSlides.length === 0"
@@ -102,12 +101,9 @@ const shellStyle = computed(() => {
         hide-delimiter-background
         :cycle="!!cycle"
         :interval="interval ?? 3000"
-        :progress="progressBar ? (progressColor || '#ef4444') : false"
+        :progress="progressBar ? progressColor || '#ef4444' : false"
       >
-        <VCarouselItem
-          v-for="(slide, i) in resolvedSlides"
-          :key="slide.id"
-        >
+        <VCarouselItem v-for="(slide, i) in resolvedSlides" :key="slide.id">
           <!-- Background image -->
           <VImg
             v-if="slideImageSrc(slide)"
@@ -116,10 +112,7 @@ const shellStyle = computed(() => {
             height="100%"
             cover
           />
-          <div
-            v-else
-            class="w-full h-full flex items-center justify-center bg-gray-200"
-          >
+          <div v-else class="w-full h-full flex items-center justify-center bg-gray-200">
             <AppIcon icon="image" class="text-5xl text-gray-400" />
           </div>
 
@@ -134,14 +127,14 @@ const shellStyle = computed(() => {
           <div
             v-if="slide.overlayEnabled"
             class="absolute bottom-0 left-0 p-4 z-10"
-            style="pointer-events:none"
+            style="pointer-events: none"
           >
             <VScrollXTransition>
               <VCard
                 v-show="currentIndex === i"
                 variant="tonal"
                 color="white"
-                style="pointer-events:auto; max-width:280px; backdrop-filter:blur(8px)"
+                style="pointer-events: auto; max-width: 280px; backdrop-filter: blur(8px)"
               >
                 <VCardText class="d-flex align-center gap-3 pa-3">
                   <VAvatar
@@ -153,8 +146,14 @@ const shellStyle = computed(() => {
                     <AppIcon icon="person" size="20" class="text-white" />
                   </VAvatar>
                   <div>
-                    <div class="text-sm font-semibold text-white leading-tight">{{ slide.authorName }}</div>
-                    <div v-if="slide.authorSubtitle" class="text-xs leading-tight" style="color:rgba(255,255,255,0.7)">
+                    <div class="text-sm font-semibold text-white leading-tight">
+                      {{ slide.authorName }}
+                    </div>
+                    <div
+                      v-if="slide.authorSubtitle"
+                      class="text-xs leading-tight"
+                      style="color: rgba(255, 255, 255, 0.7)"
+                    >
                       {{ slide.authorSubtitle }}
                     </div>
                   </div>
@@ -167,14 +166,12 @@ const shellStyle = computed(() => {
           <div
             v-if="slide.caption"
             class="absolute bottom-0 left-0 right-0 text-white text-xs text-center py-2 px-4"
-            style="background:rgba(0,0,0,0.45)"
+            style="background: rgba(0, 0, 0, 0.45)"
           >
             {{ slide.caption }}
           </div>
-
         </VCarouselItem>
       </VCarousel>
-
     </div>
   </div>
 </template>

@@ -20,20 +20,31 @@ onMounted(() => {
         {{ tutorial ? 'That tutorial isn’t available.' : 'There’s no page at this address.' }}
       </h1>
       <p class="text-[16px] leading-[1.55] text-b-muted mt-4 max-w-[560px]">
-        {{ tutorial
-          ? 'It may not be published yet, or its address may have changed.'
-          : 'The link may be old or mistyped.' }}
+        {{
+          tutorial
+            ? 'It may not be published yet, or its address may have changed.'
+            : 'The link may be old or mistyped.'
+        }}
         You can search for it, or pick a tutorial from the list.
       </p>
       <p class="font-mono text-[12px] text-b-muted mt-4 max-w-[560px] break-all">{{ path }}</p>
       <div class="mt-8 flex flex-wrap gap-3">
-        <RouterLink to="/learn"
+        <RouterLink
+          to="/learn"
           class="px-[18px] py-2.5 rounded-brand text-white text-[13.5px] font-semibold no-underline border border-transparent"
-          :style="{ background: 'var(--brand-primary)' }">Browse tutorials</RouterLink>
-        <RouterLink to="/search"
-          class="px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border no-underline hover:border-b-border2 transition-colors">Search</RouterLink>
-        <RouterLink to="/"
-          class="px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border no-underline hover:border-b-border2 transition-colors">Go to the home page</RouterLink>
+          :style="{ background: 'var(--brand-primary)' }"
+          >Browse tutorials</RouterLink
+        >
+        <RouterLink
+          to="/search"
+          class="px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border no-underline hover:border-b-border2 transition-colors"
+          >Search</RouterLink
+        >
+        <RouterLink
+          to="/"
+          class="px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border no-underline hover:border-b-border2 transition-colors"
+          >Go to the home page</RouterLink
+        >
       </div>
     </section>
   </div>

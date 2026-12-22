@@ -1,5 +1,10 @@
 import type { PageTree, AnyBlock, ElementStyle } from '@/types/tutorial'
-import type { TextComponentConfig, TypographyConfig, LayoutConfig, AppearanceConfig } from '@/types/blocks/textConfig'
+import type {
+  TextComponentConfig,
+  TypographyConfig,
+  LayoutConfig,
+  AppearanceConfig,
+} from '@/types/blocks/textConfig'
 
 type MigrationFn = (tree: PageTree) => PageTree
 
@@ -7,8 +12,8 @@ type MigrationFn = (tree: PageTree) => PageTree
 // Keys are the schema_version strings that need upgrading.
 const MIGRATIONS: Record<string, MigrationFn> = {
   // '1.0' → '1.1': rename snake_case props to camelCase for image and video blocks
-  '1.0': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.0': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type === 'image') {
         const p = block.props as Record<string, unknown>
         const migrated: Record<string, unknown> = { ...p }
@@ -112,8 +117,8 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.1' → '1.2': migrate quiz camelCase props to snake_case
-  '1.1': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.1': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'quiz') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
@@ -135,8 +140,8 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.2' → '1.3': migrate flat titleStyle/subtitleStyle to TextComponentConfig
-  '1.2': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.2': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'hero') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
@@ -156,8 +161,8 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.3' → '1.4': migrate poll camelCase props to snake_case
-  '1.3': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.3': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'poll') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
@@ -171,8 +176,8 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.4' → '1.5': migrate tabs flat structure (tab_labels/defaultTab/tabStyle) to new TabItem[] structure
-  '1.4': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.4': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'tabs') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
@@ -202,17 +207,17 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.5' → '1.6': migrate accordion items from text-body shape to nested-block shape
-  '1.5': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.5': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'accordion') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
 
       if (Array.isArray(migrated.items)) {
         migrated.items = (migrated.items as any[]).map(item => ({
-          id:       item.id ?? `acc_${Math.random().toString(36).slice(2, 10)}`,
-          title:    item.title ?? '',
-          align:    'start',
+          id: item.id ?? `acc_${Math.random().toString(36).slice(2, 10)}`,
+          title: item.title ?? '',
+          align: 'start',
           blockIds: [],
         }))
       }
@@ -229,15 +234,15 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.6' → '1.7': migrate timeline old props to new Vuetify-aligned shape
-  '1.6': (tree) => {
-    const layout = tree.layout.map((block) => {
+  '1.6': tree => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'timeline') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
 
       // layout → side
       if ('layout' in migrated && !('side' in migrated)) {
-        if (migrated.layout === 'left')  migrated.side = 'start'
+        if (migrated.layout === 'left') migrated.side = 'start'
         else if (migrated.layout === 'right') migrated.side = 'end'
         // 'alternate' → no side prop (Vuetify default)
         delete migrated.layout
@@ -249,9 +254,18 @@ const MIGRATIONS: Record<string, MigrationFn> = {
       if (Array.isArray(migrated.events)) {
         migrated.events = (migrated.events as any[]).map(ev => {
           const e: Record<string, unknown> = { ...ev }
-          if ('color' in e && !('dot_color' in e)) { e.dot_color = e.color; delete e.color }
-          if ('date' in e && !('opposite' in e))   { e.opposite  = e.date;  delete e.date }
-          if ('description' in e && !('body' in e)){ e.body = e.description; delete e.description }
+          if ('color' in e && !('dot_color' in e)) {
+            e.dot_color = e.color
+            delete e.color
+          }
+          if ('date' in e && !('opposite' in e)) {
+            e.opposite = e.date
+            delete e.date
+          }
+          if ('description' in e && !('body' in e)) {
+            e.body = e.description
+            delete e.description
+          }
           return e
         })
       }
@@ -262,17 +276,17 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 
   // '1.7' → '1.8': migrate button camelCase + legacy style prop to Vuetify VBtn props
-  '1.7': (tree) => {
+  '1.7': tree => {
     const STYLE_MAP: Record<string, { variant: string; color: string }> = {
-      primary:   { variant: 'elevated', color: 'primary' },
-      secondary: { variant: 'tonal',    color: 'primary' },
-      outline:   { variant: 'outlined', color: 'primary' },
-      ghost:     { variant: 'text',     color: 'primary' },
-      danger:    { variant: 'elevated', color: 'error'   },
+      primary: { variant: 'elevated', color: 'primary' },
+      secondary: { variant: 'tonal', color: 'primary' },
+      outline: { variant: 'outlined', color: 'primary' },
+      ghost: { variant: 'text', color: 'primary' },
+      danger: { variant: 'elevated', color: 'error' },
     }
     const SIZE_MAP: Record<string, string> = { sm: 'small', md: 'default', lg: 'large' }
 
-    const layout = tree.layout.map((block) => {
+    const layout = tree.layout.map(block => {
       if (block.type !== 'button') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
@@ -293,7 +307,7 @@ const MIGRATIONS: Record<string, MigrationFn> = {
         const mapped = STYLE_MAP[migrated.style as string]
         if (mapped) {
           migrated.variant = mapped.variant
-          migrated.color   = mapped.color
+          migrated.color = mapped.color
         }
         delete migrated.style
       }
@@ -314,35 +328,35 @@ function elementStyleToTextConfig(s: ElementStyle): TextComponentConfig {
   const layout: LayoutConfig = {}
   const appearance: AppearanceConfig = {}
 
-  if (s.fontFamily)     typography.fontFamily    = s.fontFamily
-  if (s.fontWeight)     typography.fontWeight    = s.fontWeight
-  if (s.color)          typography.color         = s.color
+  if (s.fontFamily) typography.fontFamily = s.fontFamily
+  if (s.fontWeight) typography.fontWeight = s.fontWeight
+  if (s.color) typography.color = s.color
   if (s.textDecoration) typography.textDecoration = s.textDecoration
-  if (s.fontSize)       typography.fontSize      = { desktop: s.fontSize }
-  if (s.lineHeight)     typography.lineHeight    = { desktop: s.lineHeight }
-  if (s.letterSpacing)  typography.letterSpacing = { desktop: s.letterSpacing }
-  if (s.textAlign)      typography.alignment     = { desktop: s.textAlign as any }
+  if (s.fontSize) typography.fontSize = { desktop: s.fontSize }
+  if (s.lineHeight) typography.lineHeight = { desktop: s.lineHeight }
+  if (s.letterSpacing) typography.letterSpacing = { desktop: s.letterSpacing }
+  if (s.textAlign) typography.alignment = { desktop: s.textAlign as any }
 
-  if (s.margin)         layout.margin            = { desktop: s.margin }
-  if (s.marginTop)      layout.marginTop         = s.marginTop
-  if (s.marginRight)    layout.marginRight       = s.marginRight
-  if (s.marginBottom)   layout.marginBottom      = s.marginBottom
-  if (s.marginLeft)     layout.marginLeft        = s.marginLeft
-  if (s.padding)        layout.padding           = { desktop: s.padding }
-  if (s.paddingTop)     layout.paddingTop        = s.paddingTop
-  if (s.paddingRight)   layout.paddingRight      = s.paddingRight
-  if (s.paddingBottom)  layout.paddingBottom     = s.paddingBottom
-  if (s.paddingLeft)    layout.paddingLeft       = s.paddingLeft
-  if (s.width)          layout.width             = { desktop: s.width }
-  if (s.maxWidth)       layout.maxWidth          = { desktop: s.maxWidth }
+  if (s.margin) layout.margin = { desktop: s.margin }
+  if (s.marginTop) layout.marginTop = s.marginTop
+  if (s.marginRight) layout.marginRight = s.marginRight
+  if (s.marginBottom) layout.marginBottom = s.marginBottom
+  if (s.marginLeft) layout.marginLeft = s.marginLeft
+  if (s.padding) layout.padding = { desktop: s.padding }
+  if (s.paddingTop) layout.paddingTop = s.paddingTop
+  if (s.paddingRight) layout.paddingRight = s.paddingRight
+  if (s.paddingBottom) layout.paddingBottom = s.paddingBottom
+  if (s.paddingLeft) layout.paddingLeft = s.paddingLeft
+  if (s.width) layout.width = { desktop: s.width }
+  if (s.maxWidth) layout.maxWidth = { desktop: s.maxWidth }
 
-  if (s.backgroundColor) appearance.background   = s.backgroundColor
-  if (s.borderRadius)   appearance.borderRadius  = s.borderRadius
-  if (s.opacity != null) appearance.opacity      = Number(s.opacity)
+  if (s.backgroundColor) appearance.background = s.backgroundColor
+  if (s.borderRadius) appearance.borderRadius = s.borderRadius
+  if (s.opacity != null) appearance.opacity = Number(s.opacity)
 
   const config: TextComponentConfig = {}
   if (Object.keys(typography).length) config.typography = typography
-  if (Object.keys(layout).length)     config.layout     = layout
+  if (Object.keys(layout).length) config.layout = layout
   if (Object.keys(appearance).length) config.appearance = appearance
   return config
 }

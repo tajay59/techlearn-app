@@ -48,15 +48,19 @@ const addressFixed = computed(() => {
   const t = tutorial.value
   return !!t && (t.status === 'published' || !!t.published_at || !!t.published_version_id)
 })
-const readOnly = computed(() =>
-  tutorial.value?.status !== 'draft' && !auth.hasRole('editor', 'admin'))
+const readOnly = computed(
+  () => tutorial.value?.status !== 'draft' && !auth.hasRole('editor', 'admin'),
+)
 
 const trackItems = computed(() => {
   const items = tracks.value.map(t => ({ title: t.name, value: t.name }))
   // Older tutorials have a track typed as free text: show it, don't drop it.
   const current = tutorial.value?.category
   if (current && !items.some(i => i.value.toLowerCase() === current.toLowerCase())) {
-    items.push({ title: tracks.value.length ? `${current} (not in the track list)` : current, value: current })
+    items.push({
+      title: tracks.value.length ? `${current} (not in the track list)` : current,
+      value: current,
+    })
   }
   return items
 })
@@ -69,12 +73,15 @@ const changes = computed<TutorialUpdate>(() => {
   if (form.title.trim() !== t.title) body.title = form.title.trim()
   if (!addressFixed.value && form.slug.trim() !== t.slug) body.slug = form.slug.trim()
   if ((form.category ?? '') !== (t.category ?? '')) body.category = form.category ?? ''
-  if (form.difficulty !== (t.metadata?.difficulty ?? null)) body.metadata = { difficulty: form.difficulty }
+  if (form.difficulty !== (t.metadata?.difficulty ?? null))
+    body.metadata = { difficulty: form.difficulty }
   if (JSON.stringify(form.tags) !== JSON.stringify(t.tags ?? [])) body.tags = [...form.tags]
   if (form.description.trim() !== (t.description ?? '')) body.description = form.description.trim()
   return body
 })
-const dirty = computed(() => !readOnly.value && !loading.value && Object.keys(changes.value).length > 0)
+const dirty = computed(
+  () => !readOnly.value && !loading.value && Object.keys(changes.value).length > 0,
+)
 
 function fill() {
   const t = tutorial.value
@@ -114,7 +121,7 @@ async function refresh() {
   }
 }
 
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (!isOpen) return
   fill()
   refresh()
@@ -123,7 +130,12 @@ watch(open, (isOpen) => {
 
 // Typing in a field clears the message under it.
 for (const field of Object.keys(form) as Field[]) {
-  watch(() => form[field], () => { delete errors.value[field] })
+  watch(
+    () => form[field],
+    () => {
+      delete errors.value[field]
+    },
+  )
 }
 
 function showRefusal(err: any) {
@@ -131,7 +143,9 @@ function showRefusal(err: any) {
   if (Array.isArray(detail)) {
     for (const item of detail) {
       // loc is ["body", "slug"], or ["body", "metadata", "difficulty"].
-      const field = (item.loc ?? []).find((part: unknown) => typeof part === 'string' && part in form) as Field | undefined
+      const field = (item.loc ?? []).find(
+        (part: unknown) => typeof part === 'string' && part in form,
+      ) as Field | undefined
       const text = String(item.msg ?? '').replace(/^Value error, /, '')
       if (field) errors.value[field] ??= text
       else problem.value ||= text
@@ -149,7 +163,10 @@ async function save() {
   if (!id || !dirty.value || saving.value) return
   errors.value = {}
   problem.value = ''
-  if (!form.title.trim()) { errors.value.title = 'Enter a title'; return }
+  if (!form.title.trim()) {
+    errors.value.title = 'Enter a title'
+    return
+  }
   saving.value = true
   try {
     await tutorialStore.update(id, changes.value)
@@ -165,71 +182,156 @@ async function save() {
 
 <template>
   <!-- persistent: a click outside or Escape doesn't throw away changes -->
-  <VDialog v-model="open" max-width="640" scrollable :persistent="dirty || saving" aria-labelledby="tutorial-details-title">
+  <VDialog
+    v-model="open"
+    max-width="640"
+    scrollable
+    :persistent="dirty || saving"
+    aria-labelledby="tutorial-details-title"
+  >
     <VCard rounded="lg" :loading="loading">
       <VCardTitle id="tutorial-details-title" class="pt-5 px-6">Tutorial details</VCardTitle>
 
       <VCardText class="px-6 pt-2 pb-4">
-        <VAlert v-if="readOnly" type="info" color="#1d4ed8" variant="tonal" density="compact" class="mb-5">
-          This tutorial has been submitted, so only editors and admins can change its details.
-          You can change them again if it goes back to draft.
+        <VAlert
+          v-if="readOnly"
+          type="info"
+          color="#1d4ed8"
+          variant="tonal"
+          density="compact"
+          class="mb-5"
+        >
+          This tutorial has been submitted, so only editors and admins can change its details. You
+          can change them again if it goes back to draft.
         </VAlert>
-        <VAlert v-else-if="isPublished" type="warning" color="#b45309" variant="tonal" density="compact" class="mb-5">
+        <VAlert
+          v-else-if="isPublished"
+          type="warning"
+          color="#b45309"
+          variant="tonal"
+          density="compact"
+          class="mb-5"
+        >
           This tutorial is published. Readers see these changes as soon as you save.
         </VAlert>
-        <VAlert v-if="problem" type="error" color="#b91c1c" variant="tonal" density="compact" class="mb-5">{{ problem }}</VAlert>
+        <VAlert
+          v-if="problem"
+          type="error"
+          color="#b91c1c"
+          variant="tonal"
+          density="compact"
+          class="mb-5"
+          >{{ problem }}</VAlert
+        >
 
         <div class="flex flex-col gap-4">
           <VTextField
-            v-model="form.title" label="Title" variant="outlined" density="comfortable"
-            maxlength="200" :readonly="readOnly || loading" :error-messages="errors.title"
+            v-model="form.title"
+            label="Title"
+            variant="outlined"
+            density="comfortable"
+            maxlength="200"
+            :readonly="readOnly || loading"
+            :error-messages="errors.title"
           />
 
           <VTextField
-            v-model="form.slug" label="Web address" prefix="/tutorial/" variant="outlined" density="comfortable"
-            maxlength="100" :readonly="readOnly || addressFixed || loading" :error-messages="errors.slug" persistent-hint
-            :hint="addressFixed
-              ? 'Fixed: the tutorial has been published, and other pages link to this address.'
-              : 'Small letters, digits and hyphens. It can\'t change after the tutorial is first published.'"
+            v-model="form.slug"
+            label="Web address"
+            prefix="/tutorial/"
+            variant="outlined"
+            density="comfortable"
+            maxlength="100"
+            :readonly="readOnly || addressFixed || loading"
+            :error-messages="errors.slug"
+            persistent-hint
+            :hint="
+              addressFixed
+                ? 'Fixed: the tutorial has been published, and other pages link to this address.'
+                : 'Small letters, digits and hyphens. It can\'t change after the tutorial is first published.'
+            "
           >
             <template v-if="!readOnly && !addressFixed" #append-inner>
               <VBtn
-                size="small" variant="text" :disabled="!slugify(form.title)"
+                size="small"
+                variant="text"
+                :disabled="!slugify(form.title)"
                 @click="form.slug = slugify(form.title)"
-              >Use title</VBtn>
+                >Use title</VBtn
+              >
             </template>
           </VTextField>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <VSelect
-              v-model="form.category" :items="trackItems" label="Track" variant="outlined" density="comfortable"
-              :clearable="!readOnly" :readonly="readOnly || loading"
-              :error-messages="errors.category ?? (tracksFailed ? 'The tracks could not be loaded' : undefined)"
+              v-model="form.category"
+              :items="trackItems"
+              label="Track"
+              variant="outlined"
+              density="comfortable"
+              :clearable="!readOnly"
+              :readonly="readOnly || loading"
+              :error-messages="
+                errors.category ?? (tracksFailed ? 'The tracks could not be loaded' : undefined)
+              "
             />
             <VSelect
-              v-model="form.difficulty" :items="DIFFICULTIES" label="Difficulty" variant="outlined"
-              density="comfortable" :clearable="!readOnly" :readonly="readOnly || loading" :error-messages="errors.difficulty"
+              v-model="form.difficulty"
+              :items="DIFFICULTIES"
+              label="Difficulty"
+              variant="outlined"
+              density="comfortable"
+              :clearable="!readOnly"
+              :readonly="readOnly || loading"
+              :error-messages="errors.difficulty"
             />
           </div>
 
           <VCombobox
-            v-model="form.tags" label="Tags" variant="outlined" density="comfortable" multiple chips
-            :closable-chips="!readOnly" :delimiters="[',']" :readonly="readOnly || loading" hide-no-data menu-icon=""
-            :error-messages="errors.tags" persistent-hint
+            v-model="form.tags"
+            label="Tags"
+            variant="outlined"
+            density="comfortable"
+            multiple
+            chips
+            :closable-chips="!readOnly"
+            :delimiters="[',']"
+            :readonly="readOnly || loading"
+            hide-no-data
+            menu-icon=""
+            :error-messages="errors.tags"
+            persistent-hint
             :hint="`Press Enter after each tag. At most ${MAX_TAGS}.`"
           />
 
           <VTextarea
-            v-model="form.description" label="Description" variant="outlined" density="comfortable" rows="3"
-            auto-grow maxlength="2000" counter="2000" :readonly="readOnly || loading" :error-messages="errors.description"
+            v-model="form.description"
+            label="Description"
+            variant="outlined"
+            density="comfortable"
+            rows="3"
+            auto-grow
+            maxlength="2000"
+            counter="2000"
+            :readonly="readOnly || loading"
+            :error-messages="errors.description"
           />
         </div>
       </VCardText>
 
       <VCardActions class="px-6 pb-5">
         <VSpacer />
-        <VBtn variant="text" :disabled="saving" @click="open = false">{{ dirty ? 'Discard changes' : 'Close' }}</VBtn>
-        <VBtn v-if="!readOnly" color="#111827" variant="flat" :disabled="!dirty" :loading="saving" @click="save">
+        <VBtn variant="text" :disabled="saving" @click="open = false">{{
+          dirty ? 'Discard changes' : 'Close'
+        }}</VBtn>
+        <VBtn
+          v-if="!readOnly"
+          color="#111827"
+          variant="flat"
+          :disabled="!dirty"
+          :loading="saving"
+          @click="save"
+        >
           {{ isPublished ? 'Save and update live page' : 'Save details' }}
         </VBtn>
       </VCardActions>

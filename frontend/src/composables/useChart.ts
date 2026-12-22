@@ -10,7 +10,7 @@ import type { EChartsCoreOption, EChartsType } from 'echarts/core'
  * `tooltip.renderMode: 'richText'`, never an HTML tooltip.
  */
 export function useChart(el: Ref<HTMLElement | null>, option: () => EChartsCoreOption) {
-  const chart  = shallowRef<EChartsType | null>(null)
+  const chart = shallowRef<EChartsType | null>(null)
   const failed = ref(false)
   let observer: ResizeObserver | null = null
 
@@ -38,12 +38,16 @@ export function useChart(el: Ref<HTMLElement | null>, option: () => EChartsCoreO
     }
   }
 
-  watch(el, (target) => {
-    dispose()
-    if (target) start(target)
-  }, { immediate: true, flush: 'post' })
+  watch(
+    el,
+    target => {
+      dispose()
+      if (target) start(target)
+    },
+    { immediate: true, flush: 'post' },
+  )
 
-  watch(option, (next) => {
+  watch(option, next => {
     chart.value?.setOption(next, { replaceMerge: ['series'], lazyUpdate: true })
   })
 

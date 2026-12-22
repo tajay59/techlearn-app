@@ -11,11 +11,7 @@ export function parseRgb(css: string): [number, number, number] | null {
     if (h.length === 3 || h.length === 4) {
       h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
     }
-    return [
-      parseInt(h.slice(0, 2), 16),
-      parseInt(h.slice(2, 4), 16),
-      parseInt(h.slice(4, 6), 16),
-    ]
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
   }
 
   // rgb() / rgba()
@@ -36,24 +32,42 @@ export function parseRgb(css: string): [number, number, number] | null {
 
   // Named colors — only the subset likely to appear in the builder
   const named: Record<string, [number, number, number]> = {
-    white: [255, 255, 255], black: [0, 0, 0],
-    red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255],
+    white: [255, 255, 255],
+    black: [0, 0, 0],
+    red: [255, 0, 0],
+    green: [0, 128, 0],
+    blue: [0, 0, 255],
     transparent: [255, 255, 255],
   }
-  return Object.prototype.hasOwnProperty.call(named, s) ? named[s] : null  // not constructor, __proto__...
+  return Object.prototype.hasOwnProperty.call(named, s) ? named[s] : null // not constructor, __proto__...
 }
 
 function _hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const c = (1 - Math.abs(2 * l - 1)) * s
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
   const m = l - c / 2
-  let r = 0, g = 0, b = 0
-  if (h < 60)       { r = c; g = x }
-  else if (h < 120) { r = x; g = c }
-  else if (h < 180) { g = c; b = x }
-  else if (h < 240) { g = x; b = c }
-  else if (h < 300) { r = x; b = c }
-  else              { r = c; b = x }
+  let r = 0,
+    g = 0,
+    b = 0
+  if (h < 60) {
+    r = c
+    g = x
+  } else if (h < 120) {
+    r = x
+    g = c
+  } else if (h < 180) {
+    g = c
+    b = x
+  } else if (h < 240) {
+    g = x
+    b = c
+  } else if (h < 300) {
+    r = x
+    b = c
+  } else {
+    r = c
+    b = x
+  }
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)]
 }
 
@@ -82,7 +96,7 @@ export function contrastRatio(fg: string, bg: string): number | null {
   const L1 = relativeLuminance(...fgRgb)
   const L2 = relativeLuminance(...bgRgb)
   const lighter = Math.max(L1, L2)
-  const darker  = Math.min(L1, L2)
+  const darker = Math.min(L1, L2)
   return (lighter + 0.05) / (darker + 0.05)
 }
 
@@ -96,9 +110,9 @@ export type WcagLevel = 'AAA' | 'AA' | 'fail'
  * @param isLargeText - true for text ≥ 18pt / 14pt bold (lowers thresholds)
  */
 export function wcagLevel(ratio: number, isLargeText = false): WcagLevel {
-  const aa  = isLargeText ? 3.0 : 4.5
+  const aa = isLargeText ? 3.0 : 4.5
   const aaa = isLargeText ? 4.5 : 7.0
   if (ratio >= aaa) return 'AAA'
-  if (ratio >= aa)  return 'AA'
+  if (ratio >= aa) return 'AA'
   return 'fail'
 }

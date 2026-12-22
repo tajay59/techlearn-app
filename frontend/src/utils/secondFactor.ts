@@ -10,7 +10,9 @@ export function appCodeProblem(text: string): string {
 
 /** What is wrong with a recovery code before it is sent, or ''. */
 export function recoveryCodeProblem(text: string): string {
-  return /^[0-9A-Z]{10}$/.test(normaliseCode(text)) ? '' : 'A recovery code has 10 letters and digits.'
+  return /^[0-9A-Z]{10}$/.test(normaliseCode(text))
+    ? ''
+    : 'A recovery code has 10 letters and digits.'
 }
 
 /** The server's own words for a refused request, or the given ones. */

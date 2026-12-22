@@ -31,6 +31,8 @@ The dev server sends `/api` and `/media` to Kong on `localhost:8000`, and `/ws/`
 |---|---|
 | `npm run dev` | The Vite dev server, with hot reload |
 | `npm run type-check` | `vue-tsc --noEmit` in strict mode. CI blocks on it |
+| `npm run lint` | ESLint (`eslint.config.mjs`). CI blocks on its errors; warnings are listed debts |
+| `npm run format`, `npm run format:check` | Prettier (`.prettierrc`): lay out the code, or only check it. CI blocks on the check |
 | `npm run test`, `npm run test:watch` | The unit tests (Vitest, `src/**/*.spec.ts`), once or as you edit |
 | `npm run test:coverage` | The unit tests, with the coverage thresholds of `vitest.config.mts`. CI blocks on it |
 | `npm run build` | Type-check, then build into `dist/`. The nginx image serves `dist/` |

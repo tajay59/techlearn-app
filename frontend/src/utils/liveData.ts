@@ -20,9 +20,13 @@ export function readNumber(raw: string, valueKey?: string): number | null {
  */
 export function formatPlain(n: number, unit = ''): string {
   const size = Math.abs(n)
-  const text = size > 0 && size < 1e-6
-    ? n.toExponential(2)
-    : n.toLocaleString(undefined, size > 0 && size < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 3 })
+  const text =
+    size > 0 && size < 1e-6
+      ? n.toExponential(2)
+      : n.toLocaleString(
+          undefined,
+          size > 0 && size < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 3 },
+        )
   return withUnit(text, unit)
 }
 
@@ -34,6 +38,9 @@ function withUnit(text: string, unit: unknown): string {
 /** A number in the reader's locale, with a space before its unit (72.4 °C). */
 export function formatReading(n: number, decimals = 1, unit = ''): string {
   const digits = Math.min(20, Math.max(0, Math.trunc(Number(decimals)) || 0))
-  const text = n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const text = n.toLocaleString(undefined, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
   return withUnit(text, unit)
 }

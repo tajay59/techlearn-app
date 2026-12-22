@@ -92,11 +92,16 @@ export function loadAllFonts(): void {
 /** The fonts named anywhere in a tutorial: its theme, its blocks, inline HTML. */
 export function loadFontsIn(...data: unknown[]): void {
   const found = new Set<string>()
-  const firstFamily = (stack: string) => stack.split(',')[0].replace(/&quot;|["']/g, '').trim()
+  const firstFamily = (stack: string) =>
+    stack
+      .split(',')[0]
+      .replace(/&quot;|["']/g, '')
+      .trim()
   const walk = (value: unknown): void => {
     if (typeof value === 'string') {
       if (value.length < 100) found.add(firstFamily(value))
-      for (const m of value.matchAll(/font-family:\s*((?:&quot;|[^;<>])+)/gi)) found.add(firstFamily(m[1]))
+      for (const m of value.matchAll(/font-family:\s*((?:&quot;|[^;<>])+)/gi))
+        found.add(firstFamily(m[1]))
     } else if (value && typeof value === 'object') {
       Object.values(value).forEach(walk)
     }

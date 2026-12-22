@@ -25,14 +25,24 @@ const marked = new Marked({
   },
 })
 
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
 
 /** Text as HTML that shows it literally. */
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, c => ESCAPES[c] ?? c)
 }
 
-function render(source: string, toHtml: (s: string) => string, plain: (s: string) => string): string {
+function render(
+  source: string,
+  toHtml: (s: string) => string,
+  plain: (s: string) => string,
+): string {
   // DOMPurify.sanitize returns its input unchanged where it isn't supported.
   if (!DOMPurify.isSupported) return plain(source)
   try {

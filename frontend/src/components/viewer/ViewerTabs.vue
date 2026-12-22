@@ -17,11 +17,15 @@ const activeTab = ref(0)
         v-for="(label, i) in labels"
         :key="i"
         class="px-5 py-3 text-sm font-medium transition-colors border-b-2 -mb-px"
-        :class="activeTab === i
-          ? 'border-blue-500 text-blue-700 bg-white'
-          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'"
+        :class="
+          activeTab === i
+            ? 'border-blue-500 text-blue-700 bg-white'
+            : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+        "
         @click="activeTab = i"
-      >{{ label }}</button>
+      >
+        {{ label }}
+      </button>
     </div>
 
     <!-- Tab content -->

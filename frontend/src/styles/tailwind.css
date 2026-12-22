@@ -1,6 +1,6 @@
-@import "tailwindcss/theme" layer(tailwind-theme);
-@import "tailwindcss/preflight" layer(tailwind-reset);
-@import "tailwindcss/utilities" layer(tailwind-utilities);
+@import 'tailwindcss/theme' layer(tailwind-theme);
+@import 'tailwindcss/preflight' layer(tailwind-reset);
+@import 'tailwindcss/utilities' layer(tailwind-utilities);
 
 /* Wire dark:/light: to Vuetify's theme classes */
 @custom-variant light (&:where(.v-theme--light, .v-theme--light *));
@@ -18,38 +18,52 @@
 
   /* Design-system palette — mirrors CSS vars defined in main.css.
      Generates bg-b-*, text-b-*, border-b-* utilities automatically. */
-  --color-b-surface:  var(--b-surface);
+  --color-b-surface: var(--b-surface);
   --color-b-surface2: var(--b-surface-2);
-  --color-b-card:     var(--b-card);
-  --color-b-ink:      var(--b-ink);
-  --color-b-ink2:     var(--b-ink-2);
-  --color-b-muted:    var(--b-muted);
-  --color-b-subtle:   var(--b-subtle);
-  --color-b-faint:    var(--b-faint);
-  --color-b-border:   var(--b-border);
-  --color-b-border2:  var(--b-border-2);
-  --color-b-sky:      var(--b-sky);
-  --color-b-mauve:    var(--b-mauve);
-  --color-st-info:    var(--st-info);
+  --color-b-card: var(--b-card);
+  --color-b-ink: var(--b-ink);
+  --color-b-ink2: var(--b-ink-2);
+  --color-b-muted: var(--b-muted);
+  --color-b-subtle: var(--b-subtle);
+  --color-b-faint: var(--b-faint);
+  --color-b-border: var(--b-border);
+  --color-b-border2: var(--b-border-2);
+  --color-b-sky: var(--b-sky);
+  --color-b-mauve: var(--b-mauve);
+  --color-st-info: var(--st-info);
   --color-st-success: var(--st-success);
   --color-st-warning: var(--st-warning);
-  --color-st-danger:  var(--st-danger);
-  --color-st-info-tint:    var(--st-info-tint);
+  --color-st-danger: var(--st-danger);
+  --color-st-info-tint: var(--st-info-tint);
   --color-st-success-tint: var(--st-success-tint);
   --color-st-warning-tint: var(--st-warning-tint);
-  --color-st-danger-tint:  var(--st-danger-tint);
+  --color-st-danger-tint: var(--st-danger-tint);
 
   /* Border radius — generates rounded-brand */
   --radius-brand: var(--brand-radius);
 }
 
 /* Content container width */
-@utility max-w-content { max-width: 1280px; }
+@utility max-w-content {
+  max-width: 1280px;
+}
 
 /* Elevation utilities mapped to Tailwind shadow tokens */
-@utility elevation-0 { box-shadow: none }
-@utility elevation-1 { box-shadow: var(--shadow-xs) }
-@utility elevation-2 { box-shadow: var(--shadow-sm) }
-@utility elevation-3 { box-shadow: var(--shadow-md) }
-@utility elevation-4 { box-shadow: var(--shadow-xl) }
-@utility elevation-5 { box-shadow: var(--shadow-2xl) }
+@utility elevation-0 {
+  box-shadow: none;
+}
+@utility elevation-1 {
+  box-shadow: var(--shadow-xs);
+}
+@utility elevation-2 {
+  box-shadow: var(--shadow-sm);
+}
+@utility elevation-3 {
+  box-shadow: var(--shadow-md);
+}
+@utility elevation-4 {
+  box-shadow: var(--shadow-xl);
+}
+@utility elevation-5 {
+  box-shadow: var(--shadow-2xl);
+}

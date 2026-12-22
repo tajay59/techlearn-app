@@ -20,11 +20,14 @@ describe('objectId', () => {
     '6b286584829f5dcccca615fe\n',
     'new',
     '',
-  ])('refuses %j', (value) => {
+  ])('refuses %j', value => {
     expect(objectId(value)).toBeUndefined()
   })
 
-  it.each([undefined, null, 1, ['6b286584829f5dcccca615fe'], {}])('refuses a non-string %j', (value) => {
-    expect(objectId(value)).toBeUndefined()
-  })
+  it.each([undefined, null, 1, ['6b286584829f5dcccca615fe'], {}])(
+    'refuses a non-string %j',
+    value => {
+      expect(objectId(value)).toBeUndefined()
+    },
+  )
 })

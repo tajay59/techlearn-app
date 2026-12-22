@@ -11,7 +11,10 @@ interface TableColumn {
   sortable?: boolean
 }
 
-interface SortSpec { key: string; dir: 'asc' | 'desc' }
+interface SortSpec {
+  key: string
+  dir: 'asc' | 'desc'
+}
 
 const props = defineProps<{
   columns?: TableColumn[]
@@ -94,14 +97,20 @@ function toggleSort(col: TableColumn) {
 
 const searchQuery = ref('')
 
-watch([searchQuery, () => props.rows], () => { currentPage.value = 1 })
+watch([searchQuery, () => props.rows], () => {
+  currentPage.value = 1
+})
 
 const filteredRows = computed(() => {
   const base = props.rows ?? []
   if (!props.searchable || !searchQuery.value.trim()) return base
   const q = searchQuery.value.toLowerCase()
   return base.filter(row =>
-    Object.values(row).some(val => String(val ?? '').toLowerCase().includes(q))
+    Object.values(row).some(val =>
+      String(val ?? '')
+        .toLowerCase()
+        .includes(q),
+    ),
   )
 })
 
@@ -126,7 +135,7 @@ const sortedRows = computed(() => {
 const pageSize = computed(() => Number(props.itemsPerPage) || 0)
 
 const totalPages = computed(() =>
-  pageSize.value > 0 ? Math.max(1, Math.ceil(sortedRows.value.length / pageSize.value)) : 1
+  pageSize.value > 0 ? Math.max(1, Math.ceil(sortedRows.value.length / pageSize.value)) : 1,
 )
 
 const pagedRows = computed(() => {
@@ -136,24 +145,22 @@ const pagedRows = computed(() => {
 })
 
 const rangeStart = computed(() =>
-  sortedRows.value.length === 0 ? 0 : (currentPage.value - 1) * pageSize.value + 1
+  sortedRows.value.length === 0 ? 0 : (currentPage.value - 1) * pageSize.value + 1,
 )
 const rangeEnd = computed(() =>
-  Math.min(currentPage.value * pageSize.value, sortedRows.value.length)
+  Math.min(currentPage.value * pageSize.value, sortedRows.value.length),
 )
 
 // ── Markdown ───────────────────────────────────────────────────────────────────
-
-
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.wrapperMarginTop)    s.marginTop    = props.wrapperMarginTop
-  if (props.wrapperMarginRight)  s.marginRight  = props.wrapperMarginRight
+  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
+  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
   if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft)   s.marginLeft   = props.wrapperMarginLeft
+  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
   if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
   return s
 })
@@ -167,32 +174,32 @@ const shellStyle = computed(() => {
     if (props.borderColor) s.borderColor = props.borderColor
   }
   if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop)    s.paddingTop    = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight)  s.paddingRight  = props.wrapperPaddingRight
+  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
+  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
   if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft)   s.paddingLeft   = props.wrapperPaddingLeft
+  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
   if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
   return s
 })
 
 const headerCellStyle = computed(() => {
   const s: Record<string, string> = {}
-  if (props.headerBg)    s.backgroundColor = props.headerBg
-  if (props.headerColor) s.color           = props.headerColor
+  if (props.headerBg) s.backgroundColor = props.headerBg
+  if (props.headerColor) s.color = props.headerColor
   return s
 })
 
 const tableContainerStyle = computed(() => {
   const s: Record<string, string> = { overflowX: 'auto' }
   if (props.fixedHeader && props.tableHeight) {
-    s.maxHeight  = props.tableHeight
-    s.overflowY  = 'auto'
+    s.maxHeight = props.tableHeight
+    s.overflowY = 'auto'
   }
   return s
 })
 
-const cellPad = computed(() => props.compact ? '5px 10px' : '10px 16px')
-const headPad = computed(() => props.compact ? '6px 10px' : '10px 16px')
+const cellPad = computed(() => (props.compact ? '5px 10px' : '10px 16px'))
+const headPad = computed(() => (props.compact ? '6px 10px' : '10px 16px'))
 
 const resolvedColumns = computed(() => props.columns ?? [])
 const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value.borderWidth))
@@ -201,7 +208,6 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-
       <!-- Empty state -->
       <div
         v-if="resolvedColumns.length === 0"
@@ -212,15 +218,18 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
       </div>
 
       <template v-else>
-
         <!-- Search bar -->
         <div v-if="searchable" class="mb-3 relative">
-          <AppIcon icon="search" size="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <AppIcon
+            icon="search"
+            size="18"
+            class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+          />
           <input
             v-model="searchQuery"
             type="text"
             class="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-xl outline-none bg-white transition-colors"
-            style="focus:border-blue-400"
+            style="focus: border-blue-400"
             placeholder="Search…"
           />
         </div>
@@ -231,12 +240,15 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           class="rounded-xl"
           :class="{ 'border border-gray-200': !hasBorderWrapper }"
         >
-          <table class="w-full text-sm border-collapse" style="min-width:100%">
-
+          <table class="w-full text-sm border-collapse" style="min-width: 100%">
             <caption
               v-if="caption"
               class="text-xs text-gray-500 italic pb-2 text-left px-1 caption-top"
-            >{{ caption }}</caption>
+            >
+              {{
+                caption
+              }}
+            </caption>
 
             <thead :class="{ 'sticky top-0 z-10': fixedHeader }">
               <tr>
@@ -254,7 +266,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                   }"
                   class="text-xs font-semibold uppercase tracking-wide text-balance select-none"
                   :class="[
-                    !headerBg    ? 'bg-gray-50'   : '',
+                    !headerBg ? 'bg-gray-50' : '',
                     !headerColor ? 'text-gray-600' : '',
                     isSortable(col) ? 'cursor-pointer transition-all hover:brightness-95' : '',
                   ]"
@@ -269,15 +281,20 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                         v-if="getSortSpec(col.key)"
                         class="inline-flex items-center gap-0.5 text-blue-500"
                       >
-                        <AppIcon :icon="getSortSpec(col.key)!.dir === 'asc' ? 'arrow_upward' : 'arrow_downward'" size="13" />
+                        <AppIcon
+                          :icon="
+                            getSortSpec(col.key)!.dir === 'asc' ? 'arrow_upward' : 'arrow_downward'
+                          "
+                          size="13"
+                        />
                         <span
                           v-if="multiSort && sortSpecs.length > 1"
                           class="text-[11px] font-bold leading-none"
-                        >{{ getSortPriority(col.key) }}</span>
+                          >{{ getSortPriority(col.key) }}</span
+                        >
                       </span>
                       <AppIcon icon="unfold_more" size="13" class="text-gray-300" v-else />
                     </template>
-
                   </span>
                 </th>
               </tr>
@@ -296,9 +313,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                   :style="{
                     textAlign: col.align ?? 'left',
                     padding: cellPad,
-                    ...(bordered
-                      ? { border: '1px solid #e5e7eb' }
-                      : {}),
+                    ...(bordered ? { border: '1px solid #e5e7eb' } : {}),
                   }"
                   class="text-gray-700"
                   v-html="renderInlineMarkdown(String(row[col.key] ?? ''))"
@@ -315,7 +330,6 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                 </td>
               </tr>
             </tbody>
-
           </table>
         </div>
 
@@ -325,7 +339,11 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           class="flex items-center justify-between mt-2 px-1"
         >
           <span class="text-xs text-gray-600">
-            {{ sortedRows.length === 0 ? '0 rows' : `${rangeStart}–${rangeEnd} of ${sortedRows.length}` }}
+            {{
+              sortedRows.length === 0
+                ? '0 rows'
+                : `${rangeStart}–${rangeEnd} of ${sortedRows.length}`
+            }}
           </span>
           <div v-if="totalPages > 1" class="flex items-center gap-0.5">
             <button
@@ -347,7 +365,6 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
             </button>
           </div>
         </div>
-
       </template>
     </div>
   </div>

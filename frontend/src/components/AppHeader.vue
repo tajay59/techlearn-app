@@ -7,13 +7,13 @@ import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import { Icon } from '@iconify/vue'
 
-const auth   = useAuthStore()
+const auth = useAuthStore()
 const notifs = useNotificationStore()
 
 // Connect WebSocket when user is authenticated, disconnect on logout
 watch(
   () => auth.isAuthenticated,
-  async (authed) => {
+  async authed => {
     if (authed && auth.accessToken) {
       await notifs.load()
       await notifs.connect()
@@ -28,10 +28,19 @@ onUnmounted(() => notifs.disconnect())
 
 const router = useRouter()
 const showDropdown = ref(false)
-const toggleDropdown = () => { showDropdown.value = !showDropdown.value }
-const closeDropdown = () => { showDropdown.value = false }
+const toggleDropdown = () => {
+  showDropdown.value = !showDropdown.value
+}
+const closeDropdown = () => {
+  showDropdown.value = false
+}
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 async function handleLogout() {
   await auth.logout()
@@ -48,20 +57,15 @@ async function handleLogout() {
         <RouterLink to="/">Home</RouterLink>
         <RouterLink to="/search">Search</RouterLink>
         <template v-if="auth.isAuthenticated">
-          <RouterLink
-            v-if="auth.hasRole('author', 'editor', 'admin')"
-            to="/dashboard"
-          >Dashboard</RouterLink>
-          <RouterLink
-            v-if="auth.hasRole('admin')"
-            to="/admin"
-          >Admin</RouterLink>
+          <RouterLink v-if="auth.hasRole('author', 'editor', 'admin')" to="/dashboard"
+            >Dashboard</RouterLink
+          >
+          <RouterLink v-if="auth.hasRole('admin')" to="/admin">Admin</RouterLink>
         </template>
       </div>
 
       <div class="nav-actions">
         <template v-if="auth.isAuthenticated">
-
           <!-- Notification bell -->
           <div class="notif-wrapper" v-click-outside="closeDropdown">
             <button class="notif-btn" @click="toggleDropdown">
@@ -80,7 +84,9 @@ async function handleLogout() {
                     v-if="notifs.notifications.length"
                     class="notif-clear"
                     @click="notifs.markAllRead()"
-                  >Mark all read</button>
+                  >
+                    Mark all read
+                  </button>
                 </div>
                 <div class="notif-list">
                   <div v-if="!notifs.notifications.length" class="notif-empty">
@@ -96,11 +102,15 @@ async function handleLogout() {
                   >
                     <AppIcon
                       :icon="
-                        n.event === 'submitted'   ? 'pending'     :
-                        n.event === 'approved'    ? 'verified'    :
-                        n.event === 'published'   ? 'public'      :
-                        n.event === 'unpublished' ? 'unpublished' :
-                        'notifications'
+                        n.event === 'submitted'
+                          ? 'pending'
+                          : n.event === 'approved'
+                            ? 'verified'
+                            : n.event === 'published'
+                              ? 'public'
+                              : n.event === 'unpublished'
+                                ? 'unpublished'
+                                : 'notifications'
                       "
                       class="notif-event-icon"
                     />
@@ -158,17 +168,30 @@ async function handleLogout() {
   text-decoration: none;
   margin-right: auto;
 }
-.nav-links { display: flex; gap: 1.25rem; }
-.nav-links a, .nav-username {
+.nav-links {
+  display: flex;
+  gap: 1.25rem;
+}
+.nav-links a,
+.nav-username {
   color: var(--text-primary, #202124);
   text-decoration: none;
   font-size: 0.9rem;
 }
-.nav-links a:hover, .nav-username:hover { color: var(--brand-primary); }
-.nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+.nav-links a:hover,
+.nav-username:hover {
+  color: var(--brand-primary);
+}
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
 
 /* Bell button */
-.notif-wrapper { position: relative; }
+.notif-wrapper {
+  position: relative;
+}
 .notif-btn {
   position: relative;
   width: 36px;
@@ -183,7 +206,9 @@ async function handleLogout() {
   color: var(--text-secondary, #5f6368);
   transition: background 0.15s;
 }
-.notif-btn:hover { background: rgba(0,0,0,0.06); }
+.notif-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
 .notif-badge {
   position: absolute;
   top: 3px;
@@ -210,7 +235,7 @@ async function handleLogout() {
   background: white;
   border: 1px solid #e5e7eb;
   border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
   overflow: hidden;
   z-index: 200;
 }
@@ -221,7 +246,11 @@ async function handleLogout() {
   padding: 12px 16px;
   border-bottom: 1px solid #f3f4f6;
 }
-.notif-title { font-size: 0.875rem; font-weight: 600; color: #111827; }
+.notif-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #111827;
+}
 .notif-clear {
   font-size: 0.75rem;
   color: #6b7280;
@@ -230,8 +259,13 @@ async function handleLogout() {
   cursor: pointer;
   padding: 0;
 }
-.notif-clear:hover { color: #111827; }
-.notif-list { max-height: 360px; overflow-y: auto; }
+.notif-clear:hover {
+  color: #111827;
+}
+.notif-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
 .notif-empty {
   display: flex;
   flex-direction: column;
@@ -252,13 +286,34 @@ async function handleLogout() {
   border-bottom: 1px solid #f9fafb;
   position: relative;
 }
-.notif-item:hover { background: #f9fafb; }
-.notif-unread { background: #eff6ff; }
-.notif-unread:hover { background: #dbeafe; }
-.notif-event-icon { font-size: 18px; margin-top: 1px; shrink-0: 1; }
-.notif-body { flex: 1; min-width: 0; }
-.notif-msg { font-size: 0.8125rem; color: #374151; line-height: 1.4; }
-.notif-time { font-size: 0.6875rem; color: #9ca3af; margin-top: 2px; }
+.notif-item:hover {
+  background: #f9fafb;
+}
+.notif-unread {
+  background: #eff6ff;
+}
+.notif-unread:hover {
+  background: #dbeafe;
+}
+.notif-event-icon {
+  font-size: 18px;
+  margin-top: 1px;
+  shrink-0: 1;
+}
+.notif-body {
+  flex: 1;
+  min-width: 0;
+}
+.notif-msg {
+  font-size: 0.8125rem;
+  color: #374151;
+  line-height: 1.4;
+}
+.notif-time {
+  font-size: 0.6875rem;
+  color: #9ca3af;
+  margin-top: 2px;
+}
 .notif-dot {
   width: 7px;
   height: 7px;
@@ -279,17 +334,46 @@ async function handleLogout() {
   text-decoration: none;
   cursor: pointer;
   border: none;
-  transition: background 0.15s, color 0.15s, opacity 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    opacity 0.15s;
   flex-shrink: 0;
 }
-.btn-primary { background: var(--brand-primary); color: white; }
-.btn-primary:hover { opacity: 0.9; }
-.btn-secondary { background: transparent; color: var(--text-primary, #202124); border: 1px solid #e5e7eb; }
-.btn-secondary:hover { background: #f3f4f6; }
-.btn-logout { background: transparent; color: #6b7280; }
-.btn-logout:hover { color: #ef4444; background: #fef2f2; }
+.btn-primary {
+  background: var(--brand-primary);
+  color: white;
+}
+.btn-primary:hover {
+  opacity: 0.9;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--text-primary, #202124);
+  border: 1px solid #e5e7eb;
+}
+.btn-secondary:hover {
+  background: #f3f4f6;
+}
+.btn-logout {
+  background: transparent;
+  color: #6b7280;
+}
+.btn-logout:hover {
+  color: #ef4444;
+  background: #fef2f2;
+}
 
 /* Dropdown animation */
-.dropdown-enter-active, .dropdown-leave-active { transition: opacity 0.15s, transform 0.15s; }
-.dropdown-enter-from, .dropdown-leave-to { opacity: 0; transform: translateY(-6px); }
+.dropdown-enter-active,
+.dropdown-leave-active {
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.dropdown-enter-from,
+.dropdown-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
 </style>

@@ -10,7 +10,9 @@ const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
 
-function update(key: string, value: unknown) { builder.updateProp(props.block.id, key, value) }
+function update(key: string, value: unknown) {
+  builder.updateProp(props.block.id, key, value)
+}
 
 const tab = ref('component')
 
@@ -22,12 +24,10 @@ function onAssetSelect(id: string) {
   update('asset_id', id)
   update('src', '')
 }
-
 </script>
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-
     <!-- Tabs -->
     <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
       <VTab value="component">Component</VTab>
@@ -35,19 +35,16 @@ function onAssetSelect(id: string) {
     </VTabs>
 
     <VTabsWindow v-model="tab" class="flex-1 overflow-y-auto">
-
       <!-- ══════════════════════════════════════════════
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component">
         <VExpansionPanels multiple :model-value="[0, 1, 2, 3]">
-
           <!-- PDF Source -->
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>PDF Source</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-3 pb-2">
-
                 <!-- Asset picker -->
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Library asset</div>
@@ -63,7 +60,8 @@ function onAssetSelect(id: string) {
                       color="primary"
                       prepend-icon="mdi-file-pdf-box"
                       @click="assetPickerOpen = true"
-                    >Browse</VBtn>
+                      >Browse</VBtn
+                    >
                     <VBtn
                       v-if="p.asset_id"
                       variant="text"
@@ -100,11 +98,15 @@ function onAssetSelect(id: string) {
                     hide-details
                     placeholder="https://…"
                     class="border rounded-xl border-neutral-300 overflow-hidden"
-                    @update:model-value="v => { update('src', v); update('asset_id', '') }"
+                    @update:model-value="
+                      v => {
+                        update('src', v)
+                        update('asset_id', '')
+                      }
+                    "
                   />
                   <AddressWarning :value="p.src" kind="file" />
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -114,7 +116,6 @@ function onAssetSelect(id: string) {
             <VExpansionPanelTitle>Display</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-4 pb-2">
-
                 <!-- Initial page -->
                 <div>
                   <div class="text-[11px] text-gray-500 mb-1">Initial page</div>
@@ -138,13 +139,14 @@ function onAssetSelect(id: string) {
                     <div class="flex items-center gap-1.5">
                       <span class="text-[11px] text-gray-500">Fill container</span>
                       <VSwitch
-                        :model-value="!!(p.fill_container)"
+                        :model-value="!!p.fill_container"
                         density="compact"
                         hide-details
                         color="primary"
                         class="shrink-0"
                         @update:model-value="v => update('fill_container', v)"
-                       inset/>
+                        inset
+                      />
                     </div>
                   </div>
                   <VTextField
@@ -154,7 +156,7 @@ function onAssetSelect(id: string) {
                     flat
                     hide-details
                     placeholder="600px"
-                    :disabled="!!(p.fill_container)"
+                    :disabled="!!p.fill_container"
                     class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('height', v)"
                   />
@@ -182,7 +184,6 @@ function onAssetSelect(id: string) {
                     <span>200%</span>
                   </div>
                 </div>
-
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -192,7 +193,6 @@ function onAssetSelect(id: string) {
             <VExpansionPanelTitle>Viewer Controls</VExpansionPanelTitle>
             <VExpansionPanelText>
               <div class="space-y-1 pb-2">
-
                 <div class="flex items-center justify-between py-1">
                   <span class="text-[13px] text-gray-700">Show toolbar</span>
                   <VSwitch
@@ -201,9 +201,12 @@ function onAssetSelect(id: string) {
                     hide-details
                     color="primary"
                     @update:model-value="v => update('show_toolbar', v)"
-                   inset/>
+                    inset
+                  />
                 </div>
-                <div class="text-[11px] text-gray-400 -mt-1 pb-1">Page navigation, zoom and download controls</div>
+                <div class="text-[11px] text-gray-400 -mt-1 pb-1">
+                  Page navigation, zoom and download controls
+                </div>
 
                 <VDivider />
 
@@ -215,10 +218,12 @@ function onAssetSelect(id: string) {
                     hide-details
                     color="primary"
                     @update:model-value="v => update('allow_download', v)"
-                   inset/>
+                    inset
+                  />
                 </div>
-                <div class="text-[11px] text-gray-400 -mt-1">Shows a download button in the toolbar</div>
-
+                <div class="text-[11px] text-gray-400 -mt-1">
+                  Shows a download button in the toolbar
+                </div>
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -241,7 +246,6 @@ function onAssetSelect(id: string) {
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
-
         </VExpansionPanels>
       </VTabsWindowItem>
 
@@ -249,9 +253,8 @@ function onAssetSelect(id: string) {
             CONTAINER TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="container">
-      <PanelContainerStyle :block="block" />
+        <PanelContainerStyle :block="block" />
       </VTabsWindowItem>
-
     </VTabsWindow>
   </VSheet>
 </template>

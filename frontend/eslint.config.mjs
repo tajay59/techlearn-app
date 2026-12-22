@@ -1,12 +1,14 @@
 // ESLint (CONTRIBUTING CD-1, roadmap P1-24): rules that find mistakes, not
-// style. Layout is left to Prettier, which comes with its own reformatting pull
-// request, so the two never disagree. `npm run lint`; CI runs it too.
+// style. Layout is Prettier's (.prettierrc, `npm run format`), and
+// eslint-config-prettier, last below, turns off any rule that would disagree
+// with it (CC-4). `npm run lint`; CI runs it too.
 // (.mjs: package.json has no "type": "module".)
 //
 // A rule that finds too much to fix at once is set to "warn" below, with the
 // count it had, so the check starts at zero errors; each one is to be fixed and
 // turned back to an error.
 import js from '@eslint/js'
+import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
@@ -27,12 +29,15 @@ export default tseslint.config(
   {
     rules: {
       // A leading underscore marks a name that is unused on purpose.
-      '@typescript-eslint/no-unused-vars': ['error', {
-        argsIgnorePattern: '^_',
-        varsIgnorePattern: '^_',
-        caughtErrorsIgnorePattern: '^_',
-        destructuredArrayIgnorePattern: '^_',
-      }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+        },
+      ],
       // 146 when ESLint was added (2026-12-21). Replace them with real types,
       // file by file, then make this an error again.
       '@typescript-eslint/no-explicit-any': 'warn',
@@ -63,5 +68,14 @@ export default tseslint.config(
   {
     files: ['postcss.config.js'],
     languageOptions: { sourceType: 'commonjs' },
+  },
+  // Last, so that it wins.
+  eslintConfigPrettier,
+  {
+    // The one rule eslint-config-prettier turns off that finds mistakes rather
+    // than layout: without semicolons, it catches a line that runs on into the
+    // one before. It clashes with Prettier only in rare layouts, and finds
+    // nothing in Prettier's output here.
+    rules: { 'no-unexpected-multiline': 'error' },
   },
 )

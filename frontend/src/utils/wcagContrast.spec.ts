@@ -22,9 +22,12 @@ describe('parseRgb', () => {
     expect(parseRgb(css)).toEqual(rgb)
   })
 
-  it.each(['', 'rebeccapurple', 'var(--ink)', '#12', 'constructor', '__proto__', 'toString'])('gives null for %j', (css) => {
-    expect(parseRgb(css)).toBeNull()
-  })
+  it.each(['', 'rebeccapurple', 'var(--ink)', '#12', 'constructor', '__proto__', 'toString'])(
+    'gives null for %j',
+    css => {
+      expect(parseRgb(css)).toBeNull()
+    },
+  )
 })
 
 describe('contrastRatio', () => {
@@ -50,8 +53,14 @@ describe('contrastRatio', () => {
 
 describe('wcagLevel', () => {
   it.each([
-    [7, false, 'AAA'], [6.99, false, 'AA'], [4.5, false, 'AA'], [4.49, false, 'fail'],
-    [4.5, true, 'AAA'], [4.49, true, 'AA'], [3, true, 'AA'], [2.99, true, 'fail'],
+    [7, false, 'AAA'],
+    [6.99, false, 'AA'],
+    [4.5, false, 'AA'],
+    [4.49, false, 'fail'],
+    [4.5, true, 'AAA'],
+    [4.49, true, 'AA'],
+    [3, true, 'AA'],
+    [2.99, true, 'fail'],
   ] as const)('%s:1, large text %s, is %s', (ratio, large, level) => {
     expect(wcagLevel(ratio, large)).toBe(level)
   })
