@@ -6,6 +6,12 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Next 0.x release
+
+#### Changed
+
+- `PUT /api/v1/tutorials/{tutorial_id}/page-tree` keeps only `schema_version`, `canvas_max_width` and `layout`; other top-level keys are dropped, not stored. `_save_type` other than `manual` or `autosave`, or a `_label` over 200 characters, is a `422`. The builder already keeps within these, so it needs no change.
+
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
