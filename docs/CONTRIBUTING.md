@@ -199,7 +199,7 @@ To give a service its first API tests, copy `tests/conftest.py` and the shape of
 
 - The owner merges, by **squash** (CD-3), only when every check is green, the reviews are done, the checklist is ticked and no conversation is unresolved. The squash commit's title is the pull request's title; check it before confirming.
 - The branch is deleted after the merge.
-- If `main` goes red, fixing it comes before any other merge. The `main-red` issue says which run failed **(planned, CC-10)**.
+- If `main` goes red, fixing it comes before any other merge. The `main-red` issue says which run failed (CC-10, `.github/workflows/main-red.yml`); it closes itself when `main` is green again.
 
 ### 4.8 After the merge
 
@@ -502,7 +502,7 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 7. **ESLint** (CD-1): `frontend/eslint.config.js`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I`, `UP`, `B`, then the `S` set, one pull request each (CC-2).
 9. **pyright** (CD-6): the configuration, the baseline of today's errors, a CI step in each service's job, and strict mode for the critical modules as their tests land (CC-15).
-10. **CI extras**: the title check (CC-11, done, with the changelog check) and the `main-red` report (CC-10).
+10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md**: its "Checks" section lists the new commands.
 
 The reformatting pull requests are the only ones allowed to change thousands of lines; merge them when no other branch is open, to avoid conflicts.
