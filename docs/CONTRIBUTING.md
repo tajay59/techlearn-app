@@ -41,7 +41,7 @@ A rule marked **(planned)** names a tool that was decided on 2026-12-16 but isn'
 
 - **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images; nothing deploys until the owner deploys it by hand (section 4).
 - **Who decides.** Claude Code writes and reviews. Only the owner merges and deploys (CD-5). `main` isn't protected by GitHub on the Free plan, so these rules hold because they are followed (CD-2).
-- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (five rule groups), pyright against its baseline, `vue-tsc` in strict mode, ESLint and gitleaks. Still to come: ruff's `B` and `S` rules, and Prettier. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
+- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (five rule groups), pyright against its baseline, `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. Still to come: ruff's `B` and `S` rules. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
 - **Every pull request brings its tests** (Test Strategy TD-6) **and updates the documents it makes stale** (CD-8).
 - **Dependencies are permissively licensed** if they ship in the product; anything paid needs the owner's approval first (CD-4).
 - **Never in git:** `.env`, keys, tokens, passwords, backups, production data (section 10).
@@ -159,7 +159,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Python types | pyright 1.1.414, standard mode, in each service's job and the shared package's: its errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`). 290 errors when it was added; lower the baseline as they are fixed | In CI (CD-6); strict mode for the critical modules is still to come (CC-15) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
-| Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); `prettier --check` | ESLint in CI; Prettier planned (CD-1) |
+| Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); Prettier (`npm run format:check`; `npm run format` fixes what it finds) | In CI (job *Frontend*); Prettier in pre-commit too |
 | Secret scan | gitleaks over the pull request's commits | In CI |
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
 | Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
@@ -168,7 +168,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Coverage | The critical files of each service (`tests/coverage-critical.toml`) and of the frontend (`frontend/vitest.config.mts`) stay at or above their floor; the target is 90% | In CI (Test Strategy TD-2) |
 | End-to-end, accessibility | Playwright in Chromium with axe | Planned (Test Strategy TD-3, TD-7) |
 | Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
-| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check and ruff format, LF line endings and no file over 1 MB; Prettier joins when P1-24 adds it. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
+| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check and ruff format, Prettier on `frontend/` (the hook installs its own copy, so it needs Node but not `node_modules`), LF line endings and no file over 1 MB. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
 
@@ -314,8 +314,8 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 | Tool | Settings | Status |
 |---|---|---|
 | `vue-tsc` | `strict`, `noUnusedLocals`, `noUnusedParameters` (`tsconfig.json`). A blocking gate | In CI |
-| ESLint | A flat config: `eslint-plugin-vue` recommended, `typescript-eslint` recommended, and `eslint-config-prettier` so that the two don't disagree (CC-4) | Planned (CD-1) |
-| Prettier | `semi: false`, `singleQuote: true`, `printWidth: 100`, two-space indent: the style most files already use (777 single-quoted imports, none double-quoted; almost no semicolons) (CC-3) | Planned (CD-1) |
+| ESLint | A flat config (`eslint.config.mjs`): `eslint-plugin-vue`'s essential rules, `typescript-eslint`'s recommended ones, and `eslint-config-prettier` last, so that the two don't disagree (CC-4). Of the rules it turns off, only `no-unexpected-multiline` finds mistakes rather than layout; it stays on, as the code has no semicolons | In CI |
+| Prettier | `.prettierrc`: `semi: false`, `singleQuote: true`, `printWidth: 100`, `arrowParens: avoid`, two-space indent: the style most files already used (777 single-quoted imports, none double-quoted; almost no semicolons; more `x =>` than `(x) =>`, so `avoid` made the reformat 844 lines smaller) (CC-3). Every other option keeps Prettier's default: each alternative made the reformat larger, or smaller by under ten lines. `.prettierignore` leaves out generated files, `public/` (served as written) and Markdown. The version is pinned exactly, in `package.json` and the pre-commit hook, and Dependabot leaves it alone: change both by hand, then run `npm run format` | In CI, and pre-commit |
 | Vitest | Unit tests (Test Strategy 4.2), settings in `vitest.config.mts` | In CI |
 
 ### 6.2 Vue and TypeScript
@@ -323,6 +323,7 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 - Components use `<script setup lang="ts">` and the Composition API. Props and emits are typed: `defineProps<{...}>()` and `defineEmits<{...}>()`.
 - No `any`: use `unknown` and narrow it, or write the type. Shared types live in `src/types/`; form schemas (zod) in `src/schemas/`.
 - Import with the `@/` alias, never long `../../` paths.
+- An event handler with more than one statement is an arrow function, `@click="() => { a = 1; b = 2 }"`, or a function in `<script setup>`. Prettier writes no semicolons, and Vue's compiler reads a handler as statements only when it contains one, so `@click="a = 1; b = 2"` stops compiling once Prettier has laid it out. Only `vite build` notices: `vue-tsc` and ESLint accept it.
 - Components are named in `PascalCase` (`ViewerPoll.vue`), composables `useThing.ts`, stores `useThingStore` in `src/stores/`.
 - **API calls go only through `useApi()`** (`composables/useApi.ts`), which adds the token and refreshes it once on a 401. No direct `fetch` or new axios instances.
 - The access token lives only in memory, in the auth store. Personal data isn't stored in `localStorage`, except what the Data Schema allows: reading progress on the device (D-12), and the visitor ID once the reader consents (D-10, Security SD-13).
@@ -494,12 +495,12 @@ Each service lists its direct dependencies in `pyproject.toml`, and `uv.lock` pi
 
 Roadmap item **P1-24** sets up what this guide decides. In this order, each step in its own pull request:
 
-1. **GitHub settings** (the owner): allow squash merging only, with the pull request's title as the default commit title, and delete branches after merging (CD-3). Delete the remote branches that are already merged (CON-5).
+1. **GitHub settings** (done): squash merging only, with the pull request's title as the default commit title and the branch's commit messages as its body, and branches deleted after merging (CD-3). The 64 remote branches already merged were deleted (CON-5).
 2. **`.editorconfig`** (done): UTF-8, LF, a final newline, trimmed trailing spaces; 4 spaces for Python, TOML, nginx configuration and Dockerfiles, 2 for everything else (CC-14). Add `.env.*` with `!.env.example`, and `docker-compose.override.yml`, to `.gitignore` (CON-9).
 3. **The pull-request template** (done): section 14, as `.github/pull_request_template.md`.
 4. **pre-commit** (CD-7, done): `.pre-commit-config.yaml` with `ruff` (check), `gitleaks`, the line-ending and large-file hooks, and a CI step that runs `pre-commit run --all-files`. Each developer installs it once: `uv tool install pre-commit` (or `pipx install pre-commit`), then `pre-commit install`.
 5. **ruff format** (CD-1, done): set `target-version` to the images' Python (CON-3), reformat everything in one pull request, add that commit to `.git-blame-ignore-revs`, then add the `ruff-format` hook and the CI check.
-6. **Prettier** (CD-1): `frontend/.prettierrc` with the settings of section 6.1, `.prettierignore` (generated files, `dist`), the scripts `format` and `format:check`; one reformatting pull request, added to `.git-blame-ignore-revs`.
+6. **Prettier** (CD-1, done): `frontend/.prettierrc` with the settings of section 6.1, `frontend/.prettierignore` (generated files, `dist`, `public/`, Markdown), the scripts `format` and `format:check`, `eslint-config-prettier`, the pre-commit hook and the CI step; one reformatting pull request, added to `.git-blame-ignore-revs` by the pull request after it. Its proof: the production build before and after, with component IDs taken from the file path and file names without hashes, differs only in whitespace that isn't displayed (at the edges of text in block elements, between SVG shapes) and in the spacing of inline styles.
 7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules**: `I` and `UP` (done, with step 5's reformat: both are automatic fixes), then `B` and the `S` set (CC-2).
 9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
@@ -561,11 +562,11 @@ The template, to be saved as `.github/pull_request_template.md`:
 | ID | Severity | Status | Finding | Effect | Fix |
 |---|---|---|---|---|---|
 | CON-1 | Low | Mitigated (CD-2) | `main` is protected since 2026-12-22, but an admin can still override it, and the required checks are listed by name | An override, or a renamed check that no longer matches, lets a merge through or blocks every pull request | The rules of section 4, the `main-red` report (CC-10), and the note in CD-2 on services |
-| CON-2 | Medium | Open | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
+| CON-2 | Medium | Fixed (P1-24 steps 5 to 7) | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
 | CON-3 | Low | Fixed (P1-24 step 5) | `ruff.toml` set `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
 | CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
-| CON-5 | Low | Open | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
-| CON-6 | Low | Partly fixed | No pull-request template, `.editorconfig` or pre-commit configuration. The template and `.editorconfig` are added; pre-commit is still to come | The checklist depends on memory | P1-24, steps 2 to 4 |
+| CON-5 | Low | Fixed (P1-24 step 1) | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
+| CON-6 | Low | Fixed (P1-24 steps 2 to 4) | No pull-request template, `.editorconfig` or pre-commit configuration. All three are added | The checklist depends on memory | P1-24, steps 2 to 4 |
 | CON-7 | Low | Open | 93 of the 127 operations declare no response model (API-5) | Their OpenAPI shapes are hand-written in the supplements | Section 5.3: new and changed routes declare it; the rest as they are touched |
 | CON-8 | Low | Open | The root holds files the app doesn't use (`run.py`, `HOW TO RUN.txt`, `requirements.txt`, `Docker cmds`) | New contributors may follow them | Delete them in a `chore` pull request (roadmap label `cleanup`) |
 | CON-9 | Low | Fixed | `.gitignore` covers `.env` and `*.env.local`, but not other variants such as `.env.production`, nor a local `docker-compose.override.yml` | Such a file could be committed by mistake; gitleaks would catch most secrets in it, but not all | Add `.env.*`, `!.env.example` and `docker-compose.override.yml` (P1-24, step 2) |

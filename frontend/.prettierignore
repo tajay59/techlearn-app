@@ -1,0 +1,16 @@
+# Files Prettier leaves alone (CONTRIBUTING 6.1). node_modules is skipped anyway.
+
+# Built or written by tools: laying them out would only make churn.
+dist/
+coverage/
+package-lock.json
+# unplugin-vue-router rewrites it on each dev run and build
+src/typed-router.d.ts
+# `npm run tutorial-fonts` writes them
+src/assets/tutorial-fonts/
+
+# Served byte for byte; the embed pages are the sandbox of ADR-0010.
+public/
+
+# Markdown keeps the style of the repository's other documents.
+*.md
