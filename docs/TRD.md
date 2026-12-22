@@ -86,7 +86,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 
 | Purpose | Technology | Image |
 |---|---|---|
-| Database | MongoDB, one node, database `techlearn`; on its way to 9.0 (DEP-8) | `mongo:8.0` |
+| Database | MongoDB, one node, database `techlearn` (DEP-8) | `mongo:9.0` |
 | Cache, pub/sub, locks, rate-limit counters | Redis | `redis:7-alpine` |
 | Events between services | Kafka in KRaft mode: one node, broker and controller, no ZooKeeper (ADR-0023); topics created automatically; data on the `kafka_data` volume | `confluentinc/cp-kafka:7.9.11` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
@@ -240,7 +240,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service and its own tests, vue-tsc in strict mode, the frontend's unit tests, the Vite build and gitleaks | Met |
 | DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
-| DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: the 8.0 step is built (`mongo:8.0`; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is still on 7.0, and 9.0 is the next step |
+| DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: built (`mongo:9.0`, after the 8.0 step; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is upgraded by the owner, one step per release |
 
 Risk for DEP-8: nothing is backed up today (AVL-2), so the first step of the upgrade needs a backup made by hand.
 

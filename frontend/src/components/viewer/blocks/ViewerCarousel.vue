@@ -149,7 +149,7 @@ const shellStyle = computed(() => {
                     :image="`/media/${slide.avatarAssetId}`"
                     size="40"
                   />
-                  <VAvatar v-else color="grey-darken-2" size="40">
+                  <VAvatar v-else color="var(--b-ink-2)" size="40">
                     <AppIcon icon="person" size="20" class="text-white" />
                   </VAvatar>
                   <div>

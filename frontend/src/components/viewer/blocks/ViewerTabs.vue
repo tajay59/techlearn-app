@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
+import { useThemeColour } from '@/composables/useThemeColour'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 
 const props = defineProps<{
@@ -9,6 +10,7 @@ const props = defineProps<{
 }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
+const colour = useThemeColour()
 const tabs = computed(() => p.value.tabs ?? [])
 const tabStyle = computed(() => p.value.tab_style ?? 'underline')
 
@@ -40,7 +42,6 @@ const alignStyle = computed(() => {
 })
 
 // Vuetify VTabs color + variant based on tab_style
-const tabsColor = 'primary'
 </script>
 
 <template>
@@ -57,7 +58,7 @@ const tabsColor = 'primary'
       <div :class="tabStyle === 'pills' ? 'bg-gray-100 px-2 pt-2' : 'bg-gray-50'">
         <VTabs
           v-model="activeTab"
-          :color="tabsColor"
+          :color="colour('primary')"
           :density="tabStyle === 'pills' ? 'compact' : 'default'"
           :class="[
             tabStyle === 'pills' ? 'rounded-xl' : '',

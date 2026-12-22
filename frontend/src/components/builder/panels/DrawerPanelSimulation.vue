@@ -70,7 +70,7 @@ const SIM_TYPES = [
               <input :value="p.src ?? ''" type="text" class="sid-input" placeholder="https://sim.example.com/embed/…"
                 @input="update('src', ($event.target as HTMLInputElement).value)" />
               <AddressWarning :value="p.src" kind="frame" />
-              <p v-if="siteRefused" role="alert" class="text-error text-[11px] leading-snug mt-1">
+              <p v-if="siteRefused" role="alert" class="text-st-danger text-[11px] leading-snug mt-1">
                 {{ siteRefused }} isn't on the list of simulation sites. The tutorial won't save with it; an admin can add the site under Settings, Simulation sites.
               </p>
               <p v-if="sites" class="field-hint">Allowed sites: {{ sites.length ? sites.join(', ') : 'none yet' }}.</p>
