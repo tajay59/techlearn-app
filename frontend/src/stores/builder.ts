@@ -7,6 +7,7 @@ import { idbPersist, idbLoad, idbMarkSynced, idbClear } from '@/composables/useB
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { migratePageTree } from '@/utils/blockMigrations'
+import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
 
 export interface LockInfo {
@@ -247,6 +248,8 @@ export const useBuilderStore = defineStore('builder', () => {
   }
 
   async function loadTutorial(id: string) {
+    // Every request address in this store is built from tutorialId (TH-65).
+    if (!objectId(id)) throw new Error('There is no such tutorial.')
     tutorialId.value = id
     undoStack.value = []
     redoStack.value = []

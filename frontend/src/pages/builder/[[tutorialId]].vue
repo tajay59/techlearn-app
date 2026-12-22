@@ -13,6 +13,7 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage } from '@/utils/apiError'
+import { objectId } from '@/utils/objectId'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
 import BuilderVersionPanel from '@/components/builder/BuilderVersionPanel.vue'
@@ -33,7 +34,11 @@ const tutorialStore = useTutorialStore()
 const auth = useAuthStore()
 
 const isNew = computed(() => route.path === '/builder/new')
-const tutorialId = computed(() => route.params.tutorialId as string | undefined)
+// The ID in the address, as typed or linked.
+const addressId = computed(() => route.params.tutorialId as string | undefined)
+// The tutorial to open: only an ObjectId goes into a request address, so an
+// address like /builder/..%2F<id>%2Fapprove sends nothing (Security model TH-65).
+const tutorialId = computed(() => objectId(addressId.value))
 
 const { componentDrawer } = storeToRefs(ui);
 
@@ -122,13 +127,20 @@ onMounted(async () => {
   loadAllFonts()
   useFontPairingStore().fetchPairs()
   window.addEventListener('keydown', onKeydown)
-  if (isNew.value || !tutorialId.value) {
+  if (isNew.value || !addressId.value) {
     showNewTutorialDialog.value = true
     loading.value = false
     return
   }
+  if (!tutorialId.value) return noSuchTutorial()
   await init(tutorialId.value)
 })
+
+function noSuchTutorial() {
+  loading.value = false
+  toast.add({ severity: 'error', summary: 'Error', detail: 'There is no such tutorial.', life: 4000 })
+  router.push('/dashboard')
+}
 
 // Vue reuses this page when only the tutorial in the address changes: after
 // "New tutorial" creates one, or a link from one tutorial's builder to
@@ -136,8 +148,8 @@ onMounted(async () => {
 // the previous tutorial (or none) and Save didn't save the new one (roadmap
 // P1-2, APD FLOW-3). Let a save in progress finish, release the old lock,
 // then open the new tutorial with the panels closed.
-watch(tutorialId, async (id, old) => {
-  if (id === old) return
+watch(addressId, async (raw, old) => {
+  if (raw === old) return
   const run = ++opening
   loading.value = true
   showVersions.value = false
@@ -151,7 +163,7 @@ watch(tutorialId, async (id, old) => {
   if (run !== opening) return
   builder.reset()
   locked.value = false
-  if (isNew.value || !id) {
+  if (isNew.value || !raw) {
     newTitle.value = ''
     newDesc.value = ''
     showNewTutorialDialog.value = true
@@ -159,6 +171,8 @@ watch(tutorialId, async (id, old) => {
     return
   }
   showNewTutorialDialog.value = false
+  const id = tutorialId.value
+  if (!id) return noSuchTutorial()
   await init(id)
 })
 

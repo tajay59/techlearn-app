@@ -337,8 +337,8 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | `version_number` | int | ✓ | 1, 2, 3 … per tutorial: the highest so far plus one, read and then inserted. Nothing makes it unique (DATA-21) |
 | `created_at` | date | ✓ | |
 | `created_by` | string | ✓ | `users._id` as a string (DATA-4) |
-| `label` | string or null | ✓ | The name given when saving. A restore writes `Restored from v{n}` |
-| `type` | enum | ✓ | `manual` for every save from the builder. `autosave` only when a client leaves out `_save_type`, which the builder never does. EngSpec's `published` is never written, although the builder's version panel has a style for it |
+| `label` | string or null | ✓ | The name given when saving (`_label`, at most 200 characters). A restore writes `Restored from v{n}` |
+| `type` | enum | ✓ | `manual` for every save from the builder. `autosave` only when a client leaves out `_save_type`, which the builder never does. A save with any other `_save_type` is refused (422), so a client can't write EngSpec's `published`, which the builder's version panel has a style for |
 | `page_tree` | object | ✓ | Section 6 |
 | `diff_summary` | string | ✓ | `""`, except after a restore |
 | `pinned_by` | array of enum | P | `label`, `review`, `approved`, `published`: the reasons the version is kept for ever. A reason is added when it first applies and never removed, so earlier reviewed and published versions stay too. Today the prune spares only the versions the tutorial currently points at (D-1, section 13.2) |
@@ -860,7 +860,7 @@ A tutorial's content: blocks on a 12-column grid, stored as JSON in `versions.pa
 | `canvas_max_width` | string | ○ | A CSS length |
 | `layout` | array of block | ✓ | The top-level blocks |
 
-The server stores any other top-level keys as they arrive. It reads the save request's `_save_type` and `_label` and removes them before storing.
+The server stores only these three keys. It reads the save request's `_save_type` and `_label` (section 5.5) and stores them in the version, not in the tree; any other top-level key is dropped on save.
 
 ### 6.2 Block
 

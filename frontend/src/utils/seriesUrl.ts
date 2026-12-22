@@ -9,13 +9,12 @@
 // blockId.ts: encoding alone would leave it to every proxy on the way not to
 // decode "%2F".
 
-const OBJECT_ID = /^[0-9a-fA-F]{24}$/
-const SLUG = /^[A-Za-z0-9_-]{1,100}$/
+import { objectId } from './objectId'
 
-/** The ID if it is a MongoDB ObjectId (series, version or tutorial), else undefined. */
-export function objectId(value: unknown): string | undefined {
-  return typeof value === 'string' && OBJECT_ID.test(value) ? value : undefined
-}
+// One ObjectId check for every page (series, version or tutorial IDs).
+export { objectId }
+
+const SLUG = /^[A-Za-z0-9_-]{1,100}$/
 
 /** The address if it is a plain slug, else undefined. */
 export function seriesSlug(value: unknown): string | undefined {

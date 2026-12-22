@@ -685,7 +685,10 @@ paths:
         address, property name, element name or block ID, or a simulation from a
         site that isn't on the list of simulation sites. Two extra fields in the
         body set the version: `_save_type` (`manual` or `autosave`, default
-        `autosave`; the builder sends `manual`) and `_label`. Saving is allowed in
+        `autosave`; the builder sends `manual`; anything else is a 422) and
+        `_label` (at most 200 characters). Neither is stored in the tree, and
+        neither is any other top-level key: only `schema_version`,
+        `canvas_max_width` and `layout` are kept. Saving is allowed in
         every status and never changes the versions pinned for review or
         publishing. Publishes `tutorial.saved`.
       operationId: save_page_tree_api_v1_tutorials__tutorial_id__page_tree_put
@@ -3621,7 +3624,12 @@ components:
             $ref: '#/components/schemas/BlockIn'
           type: array
           title: Layout
-      additionalProperties: true
+        _label:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Label
       type: object
       title: PageTreeIn
     ProcedureProgress:
