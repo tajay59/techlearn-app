@@ -20,6 +20,11 @@ Every release of TechLearn that has reached production, newest first, and the ch
 - A series page is reviewed like a tutorial: its author submits it, an editor or admin approves it or sends it back, and an admin publishes it. Approving it publishes no tutorial: each tutorial is still reviewed and published on its own. Once a series is published, later changes reach readers when an editor or admin pushes them live.
 - Readers get a series page at `/series/<address>` listing the parts in order, with the total time; parts not published yet show as "coming soon" and can't be opened. Each published tutorial in a series shows "Part 2 of 7", a link to the series page, links to the previous and next parts, and the earlier parts the reader hasn't finished on this device or account.
 - Published series appear on the home page and above the results in search, including a track's search; each of their tutorials is still listed on its own.
+- ESLint for the frontend (`npm run lint`, `frontend/eslint.config.mjs`): `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones, in CI. It starts at zero errors; the 146 uses of `any` are warnings to replace with real types. [P1-24, CD-1]
+
+### Fixed
+
+- The MQTT admin page's latest messages were empty until a topic was picked: the list was always filtered, by no topic. It now shows every topic's messages until one is picked. (Found by ESLint)
 
 ### Security
 

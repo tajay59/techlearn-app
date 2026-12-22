@@ -192,7 +192,8 @@ watch(activeId, id => {
   <div class="annotated-code-root not-prose" :data-annotated="scope">
 
     <!-- Dynamic line colour styles -->
-    <!-- eslint-disable-next-line vue/no-v-html -->
+    <!-- A <style> element, not a component: v-html is its CSS text. -->
+    <!-- eslint-disable-next-line vue/no-v-text-v-html-on-component -->
     <component :is="'style'" v-if="lineStyles" v-html="lineStyles" />
 
     <div :class="isSidebar ? 'flex gap-4 items-start' : 'block'">
