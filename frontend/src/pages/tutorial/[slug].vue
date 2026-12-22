@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import { objectId } from '@/utils/seriesUrl'
 import { loadFontsIn } from '@/utils/tutorialFonts'
 import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
@@ -27,8 +28,10 @@ const series = ref<PublicSeries | null>(null)
 const seriesDone = ref<Set<string>>(new Set())
 
 async function loadSeries(tutorialId: string) {
+  const tid = objectId(tutorialId)
+  if (!tid) return
   try {
-    series.value = (await api.get<PublicSeries>(`/series/for-tutorial/${tutorialId}`)).data
+    series.value = (await api.get<PublicSeries>(`/series/for-tutorial/${tid}`)).data
     seriesDone.value = await finishedTutorials(auth.isAuthenticated)
   } catch { /* 404: not in a published series; anything else: no bar */ }
 }

@@ -14,6 +14,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage } from '@/utils/apiError'
+import { objectId, seriesUrl, type SeriesAction } from '@/utils/seriesUrl'
 import { setPageMeta } from '@/utils/pageMeta'
 import { useMediaUrl } from '@/composables/useMediaUrl'
 import type { Track, TutorialDifficulty } from '@/types/tutorial'
@@ -28,6 +29,18 @@ const auth = useAuthStore()
 const { mediaUrl } = useMediaUrl()
 
 const isNew = computed(() => route.params.id === 'new')
+// Every request below is built from this checked ID, never from a reply: a
+// route ID with "../" in it would otherwise reach another API route with the
+// editor's token, and a forged reply could steer the workflow buttons
+// (Security model TH-65). An ID that isn't a plain ObjectId loads nothing.
+const seriesId = computed(() => (isNew.value ? undefined : objectId(route.params.id)))
+
+/** The URL for this series, or a thrown error that sends nothing. */
+function url(action?: SeriesAction): string {
+  const u = seriesUrl(seriesId.value, action)
+  if (!u) throw new Error('not a series ID')
+  return u
+}
 const data = ref<SeriesEditorData | null>(null)
 const tracks = ref<Track[]>([])
 const loading = ref(true)
@@ -45,6 +58,10 @@ const items = ref<SeriesItemState[]>([])
 const pickerOpen = ref(false)
 
 function fill(d: SeriesEditorData) {
+  // A reply for some other record (or not a series at all) is never shown.
+  if (!objectId(d?.id) || (seriesId.value && d.id.toLowerCase() !== seriesId.value.toLowerCase())) {
+    throw new Error('not this series')
+  }
   data.value = d
   title.value = d.content.title
   slug.value = d.slug
@@ -87,8 +104,11 @@ async function load() {
       data.value = null
       items.value = []
       savedSnapshot.value = snapshot()
+    } else if (!seriesId.value) {
+      data.value = null
+      loadError.value = 'There is no such series.'
     } else {
-      fill((await api.get<SeriesEditorData>(`/series/${route.params.id}`)).data)
+      fill((await api.get<SeriesEditorData>(url())).data)
     }
     setPageMeta(`${isNew.value ? 'New series' : title.value || 'Series'} · techlearn`)
   } catch (err) {
@@ -116,16 +136,18 @@ async function save() {
     if (isNew.value) {
       const body = { slug: slug.value.trim() || undefined, content: content() }
       const res = await api.post<SeriesEditorData>('/series', body)
+      const newId = objectId(res.data?.id)
+      if (!newId) throw new Error('not a series ID')
       justCreated = true
+      await router.replace(`/series/edit/${newId}`)
       fill(res.data)
-      await router.replace(`/series/edit/${res.data.id}`)
       justCreated = false
       message.value = { text: 'Series created as version 1.', kind: 'ok' }
     } else if (data.value) {
-      const res = await api.put<{ version_number: number }>(`/series/${data.value.id}/content`, {
+      const res = await api.put<{ version_number: number }>(url('content'), {
         base_version_number: data.value.version_number, content: content(),
       })
-      fill((await api.get<SeriesEditorData>(`/series/${data.value.id}`)).data)
+      fill((await api.get<SeriesEditorData>(url())).data)
       message.value = { text: `Saved as version ${res.data.version_number}.`, kind: 'ok' }
     }
   } catch (err) {
@@ -147,7 +169,7 @@ const latestIsLive = computed(() => !!data.value && data.value.version_id === da
 
 const actions = computed(() => {
   const s = status.value
-  const out: { action: string; label: string; primary?: boolean }[] = []
+  const out: { action: SeriesAction; label: string; primary?: boolean }[] = []
   if (s === 'draft' && isAuthor.value) out.push({ action: 'submit', label: 'Submit for review', primary: true })
   if (s === 'in_review' && isEditor.value) {
     out.push({ action: 'approve', label: 'Approve the version under review', primary: true })
@@ -168,15 +190,20 @@ const STATUS_TEXT: Record<string, string> = {
   archived: 'Archived. Readers can’t see it.',
 }
 
-async function act(action: string) {
+async function act(action: SeriesAction) {
   if (!data.value) return
   if (dirty.value) { message.value = { text: 'Save your changes first.', kind: 'err' }; return }
   acting.value = action
   message.value = null
   try {
-    const body = action === 'push-live' ? { version_id: data.value.version_id } : undefined
-    const res = await api.post<SeriesWorkflow>(`/series/${data.value.id}/${action}`, body)
-    fill((await api.get<SeriesEditorData>(`/series/${data.value.id}`)).data)
+    let body: { version_id: string } | undefined
+    if (action === 'push-live') {
+      const versionId = objectId(data.value.version_id)
+      if (!versionId) throw new Error('not a version ID')
+      body = { version_id: versionId }
+    }
+    const res = await api.post<SeriesWorkflow>(url(action), body)
+    fill((await api.get<SeriesEditorData>(url())).data)
     message.value = { text: `Done: the series is now ${res.data.status.replace('_', ' ')}.`, kind: 'ok' }
     if (previewWhich.value) await showPreview(previewWhich.value)
   } catch (err) {
@@ -196,7 +223,7 @@ async function showPreview(which: 'latest' | 'review' | 'published') {
   previewWhich.value = which
   previewError.value = ''
   try {
-    preview.value = (await api.get<PublicSeries>(`/series/${data.value.id}/preview`, { params: { version: which } })).data
+    preview.value = (await api.get<PublicSeries>(url('preview'), { params: { version: which } })).data
   } catch (err) {
     preview.value = null
     previewError.value = apiErrorMessage(err) ?? 'There is no such version.'

@@ -5,6 +5,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/composables/useApi'
+import { seriesSlug } from '@/utils/seriesUrl'
 import { useAuthStore } from '@/stores/auth'
 import { setPageMeta } from '@/utils/pageMeta'
 import { finishedTutorials } from '@/utils/seriesProgress'
@@ -27,7 +28,9 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const res = await api.get<PublicSeries>(`/series/by-slug/${route.params.slug}`)
+    const slug = seriesSlug(route.params.slug)
+    if (!slug) { notFound.value = true; return }
+    const res = await api.get<PublicSeries>(`/series/by-slug/${slug}`)
     series.value = res.data
     setPageMeta(`${res.data.title} · techlearn`, res.data.summary || undefined)
     done.value = await finishedTutorials(auth.isAuthenticated)
