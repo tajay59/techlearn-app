@@ -21,11 +21,16 @@ Every release of TechLearn that has reached production, newest first, and the ch
 ### Changed
 
 - MongoDB 9.0, from 8.0: the second and last step (TRD DEP-8, ADR-0024). PyMongo 4.20 supports 9.0, and `deploy.sh` checks the step as it did for 8.0.
+- Diagrams are drawn by Mermaid 13. They look a little different: a plain sans font, lighter gantt bars, and edge labels in small boxes. Text in a label that looks like HTML is shown as written instead of being removed, and `$$…$$` math in a label shows as text. A link in a label is clickable if it is `https:` or on this site.
 
 ### Fixed
 
 - **Procedure steps show their colours again.** The step dots are the brand colour instead of black, a finished step turns green, and the four step callouts (info, tip, warning, danger) each have their own colour and tint instead of the same grey. Timeline events, buttons, flashcard decks, comparison-table badges and tabs show their colours too. The theme's colours pass WCAG AA (4.5:1) wherever these blocks use them; a colour an author types in is shown as given.
 - Vuetify's theme takes the brand colour and the status colours from the design tokens, and follows the site's brand colour when it loads after the page.
+
+### Security
+
+- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, nothing in it loads from another site (an `href` or a CSS `url()`), and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
 
 ## [0.9.0] - 2026-12-21
 
@@ -84,16 +89,11 @@ Images `0.9.0` · [app#70] to [app#81] · API and events: contract 0.6.0
 - The Learn page opens with the tutorials: a search box, the tracks with how many tutorials each has, then the list, twelve to a page. The moving banner is gone; one featured tutorial takes its place, the first published one among the home banner's slides. On a phone the first tutorial is now on the first screen.
 - The chosen track and page are in the Learn page's address, so a list such as `/learn?category=IoT` can be shared, and reloading or going back keeps it.
 - Screen readers name a tutorial card, on the home and Learn pages, by its title and read its track, date, length and level after it, instead of the whole summary at every Tab. On the Learn page, moving to another page says which one ("All tutorials, page 2 of 2").
-- Diagrams are drawn by Mermaid 13. They look a little different: a plain sans font, lighter gantt bars, and edge labels in small boxes. Text in a label that looks like HTML is shown as written instead of being removed, and `$$…$$` math in a label shows as text. A link in a label is clickable if it is `https:` or on this site.
 
 ### Fixed
 
 - Paging through the Learn page shows every tutorial once. When several were published at the same moment, some came up on two pages and others on none.
 - The Learn page no longer shows the wrong count beside "All" or numbers that changed with every filter ("TUT-001"), and a slow or failed request can't leave one track's tutorials under another's name.
-
-### Security
-
-- Diagram SVG is cleaned before it is shown: no images, HTML or scripts, nothing in it loads from another site (an `href` or a CSS `url()`), and a link in a label that isn't `https:` or on this site loses its address. Mermaid 13 no longer cleans its own output, and turns Markdown links, `<a>` tags and `click … href` in the source into real links. A diagram can't turn on Mermaid's image labels. (TH-14, TH-61)
 
 ## [0.8.0] - 2026-12-21
 
