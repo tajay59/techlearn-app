@@ -25,6 +25,10 @@ Images `0.10.0` · [app#2], [app#48], [app#59], [app#77], [app#82], [app#85], [a
 - Going back: until step 3, `deploy.sh --rollback` starts MongoDB 8.0 on the same data, with a warning (it worked when tried). After step 3 only the backup from step 1 can, as for 8.0: copy the `mongodb_data` volume aside, remove the MongoDB container and that volume, roll back with `deploy.sh --rollback --no-backup`, and restore the backup ("Restore" in `scripts/backup/README.md`).
 - Development: a database still at feature compatibility version 7.0 stops 9.0 from starting ("UPGRADE PROBLEM" in `docker compose logs mongodb`). Raise it to 8.0 on the previous version first, or start from an empty database.
 
+### Added
+
+- pre-commit (`.pre-commit-config.yaml`): ruff check, LF line endings and no file over 1 MB on each commit, and gitleaks over what is staged. CI runs the same hooks over every file. Install once per clone: `uv tool install pre-commit`, then `pre-commit install`. [P1-24, CD-7]
+
 ### Changed
 
 - MongoDB 9.0, from 8.0: the second and last step (TRD DEP-8, ADR-0024). PyMongo 4.20 supports 9.0, and `deploy.sh` checks the step as it did for 8.0.

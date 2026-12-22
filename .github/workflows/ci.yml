@@ -2,6 +2,8 @@
 # CI — runs on every pull request, and is reused by release.yml on main.
 #
 #   python-lint      ruff (rules in ruff.toml)
+#   pre-commit       the hooks of .pre-commit-config.yaml over every file
+#                    (CONTRIBUTING CD-7); gitleaks is left to secret-scan
 #   python-test      per service: import smoke test (tests/service_smoke), its
 #                    own unit and API tests, coverage of its critical files, and
 #                    its OpenAPI file against the code
@@ -36,6 +38,7 @@ concurrency:
 env:
   RUFF_VERSION: "0.17.7"
   GITLEAKS_VERSION: "v8.30.1"
+  PRE_COMMIT_VERSION: "4.7.0"
 
 jobs:
   python-lint:
@@ -46,6 +49,19 @@ jobs:
       - uses: actions/checkout@v7
       - name: ruff check
         run: pipx run "ruff==${RUFF_VERSION}" check --output-format=github .
+
+  pre-commit:
+    name: pre-commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: pre-commit run --all-files
+        # The same hooks as on a developer's PC. gitleaks is skipped: its hook
+        # scans staged changes only, and the secret-scan job covers the history.
+        env:
+          SKIP: gitleaks
+        run: pipx run "pre-commit==${PRE_COMMIT_VERSION}" run --all-files --show-diff-on-failure --color=always
 
   python-test:
     name: Service smoke (${{ matrix.service }})
@@ -249,7 +265,7 @@ jobs:
     name: Stack smoke test
     if: github.event_name == 'pull_request' || inputs.stack-smoke
     # Only spend ~10 minutes building images once the quick checks pass.
-    needs: [python-lint, python-test, common-test, frontend, secret-scan, dependency-scan]
+    needs: [python-lint, pre-commit, python-test, common-test, frontend, secret-scan, dependency-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
