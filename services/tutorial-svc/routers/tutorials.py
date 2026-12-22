@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from bson import ObjectId
@@ -61,6 +62,7 @@ async def _cache_get(cache, key: str):
         return None
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 def _serialize(t: dict) -> dict:
@@ -456,6 +458,8 @@ async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
 
     The tutorial goes first, so a failure here leaves only documents that
     nothing reaches; scripts/migrations/0002-tutorial-orphans.py removes them.
+    A save that was under way writes its version, finds the tutorial gone and
+    takes the version back (routers/pages.py, routers/versions.py).
     Older documents may hold the ID as a string, so both forms are matched."""
     either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
     await db.versions.delete_many(either)
@@ -478,11 +482,16 @@ async def delete_tutorial(
     deleted = await db.tutorials.find_one_and_delete({"_id": oid(tutorial_id)}, projection={"status": 1})
     if deleted is None:
         raise HTTPException(status_code=404)
-    await _delete_what_belongs_to(db, redis, deleted["_id"])
     if deleted.get("status") == "published":
         await invalidate_published_cache(cache)
     else:
         await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
+    try:
+        await _delete_what_belongs_to(db, redis, deleted["_id"])
+    except Exception:
+        # The tutorial is gone either way, so the request succeeds; what is
+        # left, nothing reaches, and the 0002 migration removes it.
+        log.exception("tutorial_cleanup_failed tutorial_id=%s", deleted["_id"])
 
 
 @router.patch("/{tutorial_id}/theme", response_model=TutorialResponse)

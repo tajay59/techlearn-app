@@ -190,9 +190,14 @@ async def restore_version(
         "page_tree": source["page_tree"],
         "diff_summary": f"Restored from version {source['version_number']}",
     })
-    await db.tutorials.update_one(
+    touched = await db.tutorials.update_one(
         {"_id": ObjectId(tutorial_id)},
         {"$set": {"updated_at": datetime.now(timezone.utc)}},
     )
+    if touched.matched_count == 0:
+        # Deleted while this was saving: its versions went with it, so this one
+        # goes too (DATA_SCHEMA 13.4).
+        await db.versions.delete_one({"_id": result.inserted_id})
+        raise HTTPException(status_code=404)
     await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
     return {"restored": True, "new_version_number": next_num, "version_id": str(result.inserted_id)}

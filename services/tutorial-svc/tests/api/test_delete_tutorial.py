@@ -81,6 +81,62 @@ async def test_deleting_a_tutorial_removes_its_versions_progress_notifications_a
     assert lock.json() == {"locked": False}
 
 
+async def deleted_meanwhile(monkeypatch, module, db, tutorial_id: str) -> None:
+    """Delete the tutorial just after `module` has checked it and before it
+    writes its version, as an admin's delete could."""
+    real = module.check_tree_sites
+
+    async def check_then_delete(db_, layout):
+        await real(db_, layout)
+        await db.tutorials.delete_one({"_id": ObjectId(tutorial_id)})
+
+    monkeypatch.setattr(module, "check_tree_sites", check_then_delete)
+
+
+async def test_a_save_under_way_when_the_tutorial_goes_takes_its_version_back(api, db, tokens, monkeypatch):
+    import routers.pages as pages
+
+    author = tokens.user("author")
+    tutorial_id = await create(api, author)
+    assert (await api.post(f"{TUTORIALS}/{tutorial_id}/lock/acquire", headers=author.headers)).status_code == 200
+    await deleted_meanwhile(monkeypatch, pages, db, tutorial_id)
+
+    r = await api.put(f"{TUTORIALS}/{tutorial_id}/page-tree", json=page("Text"), headers=author.headers)
+    assert r.status_code == 404
+    assert await db.versions.count_documents({"tutorial_id": ObjectId(tutorial_id)}) == 0
+
+
+async def test_a_restore_under_way_when_the_tutorial_goes_takes_its_version_back(api, db, tokens, monkeypatch):
+    import routers.versions as versions
+
+    author = tokens.user("author")
+    tutorial_id = await create(api, author)
+    await save(api, tutorial_id, author)
+    saved = await db.versions.find_one({"tutorial_id": ObjectId(tutorial_id)})
+    assert (await api.post(f"{TUTORIALS}/{tutorial_id}/lock/acquire", headers=author.headers)).status_code == 200
+    await deleted_meanwhile(monkeypatch, versions, db, tutorial_id)
+
+    r = await api.post(f"{TUTORIALS}/{tutorial_id}/versions/{saved['_id']}/restore", headers=author.headers)
+    assert r.status_code == 404
+    # Only the earlier version, which the delete's own cleanup would remove.
+    assert await db.versions.count_documents({"tutorial_id": ObjectId(tutorial_id)}) == 1
+
+
+async def test_a_failed_cleanup_still_deletes_the_tutorial(api, db, tokens, monkeypatch):
+    import routers.tutorials as tutorials
+
+    async def fails(*_a):
+        raise ConnectionError("durable Redis down")
+
+    author, admin = tokens.user("author"), tokens.user("admin")
+    tutorial_id = await create(api, author)
+    monkeypatch.setattr(tutorials, "_delete_what_belongs_to", fails)
+
+    r = await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
+    assert r.status_code == 204
+    assert await db.tutorials.count_documents({"_id": ObjectId(tutorial_id)}) == 0
+
+
 def load_migration():
     spec = importlib.util.spec_from_file_location("migration_0002", MIGRATION)
     assert spec and spec.loader

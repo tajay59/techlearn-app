@@ -259,6 +259,21 @@ def test_deleting_a_published_tutorial_clears_the_home_page_caches(status, clear
     assert (cache.store == {}) is cleared
 
 
+def test_a_failed_cleanup_still_clears_the_home_page_caches():
+    from routers.tutorials import delete_tutorial
+
+    class Failing(FakeCollection):
+        async def delete_many(self, *a, **k):
+            raise ConnectionError
+
+    cache = FakeCache()
+    cache.store = {home_counts.TRACKS_CACHE_KEY: "[]", home_counts.PUBLIC_STATS_CACHE_KEY: "{}"}
+    db = FakeDb(tutorials=FakeWrites(doc={"_id": "b" * 24, "status": "published"}),
+                versions=Failing(), progress=FakeCollection(), notifications=FakeCollection())
+    run(delete_tutorial(tutorial_id="b" * 24, current_user=("u1", "admin"), db=db, cache=cache, redis=FakeCache()))
+    assert cache.store == {}
+
+
 def test_deleting_a_missing_tutorial_is_404():
     from routers.tutorials import delete_tutorial
 
