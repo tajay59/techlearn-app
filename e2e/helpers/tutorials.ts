@@ -84,12 +84,6 @@ export const dashboardRow = (page: Page, title: string) =>
     .getByText(title, { exact: true })
     .locator('xpath=ancestor::div[.//button[@title="Open in builder"]][1]')
 
-/** What a signed-out reader gets at the tutorial's address, once it shows `text`. */
-export async function expectReaderSees(page: Page, slug: string, text: string): Promise<void> {
-  await page.goto(`/tutorial/${slug}`)
-  await expect(page.getByRole('main').last()).toContainText(text)
-}
-
 /** Search for the words until the tutorial is there (or not): the index follows
  *  the change by a moment. */
 export async function expectSearch(

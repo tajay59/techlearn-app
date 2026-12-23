@@ -76,7 +76,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 1. With the browser's "reduce motion" setting on, open the home page and a tutorial with a hero block.
 
-**Expected:** The banner doesn't advance by itself (or can be paused with the keyboard), and entrance animations are off. Today nothing respects the setting (DES-8).
+**Expected:** The banner doesn't advance by itself (or can be paused with the keyboard), and entrance animations are off.
 
 ## PLT-4 Our own server
 

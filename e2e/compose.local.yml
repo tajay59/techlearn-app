@@ -30,7 +30,7 @@ services:
     environment: *one-worker
   asset-celery-worker:
     container_name: !reset null
-    command: celery -A celery_app worker --loglevel=info --concurrency=1
+    command: celery --quiet -A celery_app worker --loglevel=info --concurrency=1
   asset-celery-beat:
     container_name: !reset null
   settings-svc:
