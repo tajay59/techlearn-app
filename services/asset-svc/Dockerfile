@@ -22,6 +22,11 @@ WORKDIR /build/services/app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache --no-editable && rm -rf /build
 
+# uvicorn's own lines in the services' log format (techlearn_common.logs), also
+# those of its parent process, which never imports the service.
+COPY --from=common src/techlearn_common/log_config.json /etc/techlearn/log_config.json
+ENV UVICORN_LOG_CONFIG=/etc/techlearn/log_config.json
+
 WORKDIR /app
 
 COPY . .

@@ -1,4 +1,3 @@
-import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -23,13 +22,12 @@ from routers import (
     tutorials,
     versions,
 )
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils.default_tracks import DEFAULT_TRACKS
 from websockets import hub
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
+configure_logging()
 
 
 async def _ensure_tracks(db):

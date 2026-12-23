@@ -6,6 +6,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 |---|---|---|
 | `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check with auth-svc's public keys (EdDSA only, [ADR-0029](../../docs/adr/0029-ed25519-token-signing.md)) and the `get_current_user` dependency; `require_admin`; reading the Ed25519 keys and computing their IDs |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
+| `techlearn_common.logs` | none | `configure_logging`: every log line, uvicorn's, Celery's and the libraries' included, as one JSON object on stdout, without secrets or personal data (CONTRIBUTING 5.9). The images give its `log_config.json` to uvicorn |
 | `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
 | `techlearn_common.live_topics` | none | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |
@@ -66,8 +67,11 @@ drain_once = events.drain_once
 `main.py`, with a check for each database this service needs to work:
 
 ```python
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
+configure_logging()
+...
 app.add_middleware(SecurityHeadersMiddleware)
 add_health(app, "user-svc", {"mongodb": lambda: mongodb.ping()})
 ```

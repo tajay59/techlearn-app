@@ -1,4 +1,3 @@
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,11 +6,10 @@ from config import settings
 from db import mongodb
 from kafka import consumer
 from routers import search
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
+configure_logging()
 
 
 @asynccontextmanager

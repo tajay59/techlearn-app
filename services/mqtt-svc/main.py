@@ -1,4 +1,3 @@
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -8,11 +7,10 @@ from db import mongodb, redis
 from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
+configure_logging()
 
 
 @asynccontextmanager

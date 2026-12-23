@@ -12,6 +12,7 @@ dependencies = [
     "aiokafka",
     "pydantic-settings",
     "fastapi-mail",
+    "structlog",
 ]
 
 [dependency-groups]

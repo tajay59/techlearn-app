@@ -10,14 +10,15 @@ waiting for that account is not sent.
 """
 
 import asyncio
-import logging
 from datetime import UTC, datetime
+
+import structlog
 
 import handlers
 from db.mongodb import get_db
 from kafka.runner import start_consumer
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 TOPICS = [
     "email.otp",
@@ -80,10 +81,10 @@ async def _process(topic: str, payload: dict) -> None:
         return
     handler = _HANDLER_MAP.get(topic)
     if not handler:
-        logger.warning("notif-svc: no handler for topic %s", topic)
+        logger.warning("email_no_handler", topic=topic)
         return
     if await _account_gone(topic, payload):
-        logger.info("notif-svc: %s not sent, the account is gone", topic)
+        logger.info("email_not_sent", topic=topic, reason="the account is gone")
         return
     db = get_db()
     result = await db.email_logs.insert_one(
@@ -108,7 +109,7 @@ async def _process(topic: str, payload: dict) -> None:
         {"_id": result.inserted_id},
         {"$set": {"status": "sent", "sent_at": datetime.now(UTC), **extra}},
     )
-    logger.info("notif-svc: sent %s", topic)
+    logger.info("email_sent", topic=topic)
 
 
 async def start() -> None:

@@ -121,7 +121,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
-| Container logs | Service logs, including recipients' e-mail addresses (`notif-svc` logs each send) | Docker's log files, 5 × 10 MB per container | Rotated | No |
+| Container logs | The services' logs: user IDs, and IP addresses in auth-svc's security events. E-mail addresses are written as `[e-mail]` (`techlearn_common.logs`) | Docker's log files, 5 × 10 MB per container | Rotated | No |
 
 ---
 

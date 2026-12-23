@@ -1,7 +1,5 @@
-import logging
 from contextlib import asynccontextmanager
 
-import structlog
 from fastapi import FastAPI
 
 from config import settings
@@ -9,20 +7,10 @@ from db import mongodb
 from db.indexes import create_indexes
 from kafka import producer
 from routers import users
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
-structlog.configure(
-    processors=[
-        structlog.processors.TimeStamper(fmt="iso"),
-        structlog.stdlib.add_log_level,
-        structlog.processors.JSONRenderer(),
-    ]
-)
-
-
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
+configure_logging()
 
 
 @asynccontextmanager

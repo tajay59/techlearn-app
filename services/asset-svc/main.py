@@ -9,14 +9,10 @@ from db.mongodb import get_db
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
+from techlearn_common.logs import configure_logging
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
-from utils.logging_config import configure_logging
 
 configure_logging()
-
-import structlog
-
-logger = structlog.get_logger()
 
 
 @asynccontextmanager

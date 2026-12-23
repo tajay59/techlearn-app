@@ -25,12 +25,12 @@ LEADER_TTL seconds.
 
 import asyncio
 import json
-import logging
 import time
 import uuid
 from datetime import UTC, datetime
 
 import aiomqtt
+import structlog
 
 from db.mongodb import get_db
 from db.redis import get_redis
@@ -39,7 +39,7 @@ from services.broker_url import connection_args
 from services.crypto import decrypt
 from techlearn_common import live_topics
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger()
 
 LEADER_KEY = "mqtt:subscriber:leader"
 LEADER_TTL = 30  # seconds
@@ -111,7 +111,7 @@ def _stop_all():
 async def _is_leader() -> bool:
     redis = get_redis()
     if await redis.set(LEADER_KEY, _instance, nx=True, ex=LEADER_TTL):
-        log.info("MQTT subscriber: this worker is now the leader")
+        log.info("mqtt_leader_gained")
         return True
     return bool(await redis.eval(_RENEW, 1, LEADER_KEY, _instance, LEADER_TTL))
 
@@ -123,10 +123,10 @@ async def _supervisor():
             if await _is_leader():
                 await _reconcile()
             elif _tasks:
-                log.info("MQTT subscriber: lost leadership, stopping subscriptions")
+                log.info("mqtt_leader_lost")
                 _stop_all()
         except Exception as exc:
-            log.warning("Supervisor error: %s", exc)
+            log.warning("mqtt_supervisor_error", error=str(exc))
         await asyncio.sleep(SUPERVISE_EVERY)
 
 
@@ -196,16 +196,14 @@ async def _refresh_topics(db, redis) -> None:
         # The counter was read first, so a change during the build is seen next time.
         wanted = await topics_in_use(db, redis)
     except Exception as exc:
-        log.warning(
-            "MQTT topics in use unknown, keeping the current subscriptions: %s", exc
-        )
+        log.warning("mqtt_topics_unknown", error=str(exc))
         return
     _rev_seen, _built_at = rev, time.monotonic()
     if wanted != _wanted:
         log.info(
-            "MQTT topics in use: %d on %d brokers",
-            sum(map(len, wanted.values())),
-            len(wanted),
+            "mqtt_topics_in_use",
+            topics=sum(map(len, wanted.values())),
+            brokers=len(wanted),
         )
         _wanted = wanted
         for bid, event in _changed.items():
@@ -270,7 +268,10 @@ async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -
         except Exception as exc:
             complete = False
             log.warning(
-                "MQTT broker %s: can't unsubscribe from %r: %s", broker_id, topic, exc
+                "mqtt_unsubscribe_failed",
+                broker_id=broker_id,
+                topic=topic,
+                error=str(exc),
             )
     for topic in sorted(wanted - subscribed):
         try:
@@ -280,7 +281,10 @@ async def _sync_topics(client, broker_id: str, subscribed: set[str], qos: int) -
         except Exception as exc:
             complete = False
             log.warning(
-                "MQTT broker %s: can't subscribe to %r: %s", broker_id, topic, exc
+                "mqtt_subscribe_failed",
+                broker_id=broker_id,
+                topic=topic,
+                error=str(exc),
             )
     return complete
 
@@ -306,7 +310,7 @@ async def _subscribe(broker_id: str, broker: dict):
     try:
         target = connection_args(broker["url"])
     except ValueError as exc:
-        log.warning("MQTT broker %s has an invalid URL: %s", broker_id, exc)
+        log.warning("mqtt_broker_url_invalid", broker_id=broker_id, error=str(exc))
         await get_redis().set(f"mqtt:bridge:{broker_id}:state", "invalid_url", ex=300)
         return
     username = broker.get("username")
@@ -322,7 +326,7 @@ async def _subscribe(broker_id: str, broker: dict):
         try:
             await check_broker_host(target["hostname"], target["port"])
         except BrokerAddressError as exc:
-            log.warning("MQTT broker %s refused: %s", broker_id, exc)
+            log.warning("mqtt_broker_refused", broker_id=broker_id, error=str(exc))
             try:
                 await get_redis().set(
                     f"mqtt:bridge:{broker_id}:state", "refused_address", ex=300
@@ -339,11 +343,11 @@ async def _subscribe(broker_id: str, broker: dict):
                 timeout=10,
             ) as client:
                 log.info(
-                    "MQTT connected: broker=%s %s:%s tls=%s",
-                    broker_id,
-                    target["hostname"],
-                    target["port"],
-                    "tls_context" in target,
+                    "mqtt_connected",
+                    broker_id=broker_id,
+                    host=target["hostname"],
+                    port=target["port"],
+                    tls="tls_context" in target,
                 )
                 await get_redis().set(
                     f"mqtt:bridge:{broker_id}:state", "connected", ex=CONNECTED_TTL
@@ -372,10 +376,10 @@ async def _subscribe(broker_id: str, broker: dict):
             return
         except Exception as exc:
             log.warning(
-                "MQTT broker %s error: %s — reconnecting in %.1fs",
-                broker_id,
-                exc,
-                reconnect_delay,
+                "mqtt_connection_error",
+                broker_id=broker_id,
+                error=str(exc),
+                retry_in=reconnect_delay,
             )
             try:
                 await get_redis().set(

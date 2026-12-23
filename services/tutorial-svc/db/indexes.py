@@ -5,12 +5,11 @@ when every uvicorn worker runs it at once. A failure is logged, not raised:
 series pages then load more slowly, but the service still starts.
 """
 
-import logging
-
+import structlog
 from pymongo import ASCENDING, DESCENDING, TEXT
 from pymongo.errors import PyMongoError
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger()
 
 INDEXES = [
     ("series", [("slug", ASCENDING)], {"unique": True}),
@@ -37,4 +36,4 @@ async def ensure_series_indexes(db) -> None:
         try:
             await db[collection].create_index(keys, **options)
         except PyMongoError:
-            log.exception("series_index_failed collection=%s keys=%s", collection, keys)
+            log.exception("series_index_failed", collection=collection, keys=keys)

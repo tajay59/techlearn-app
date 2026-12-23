@@ -1,9 +1,9 @@
 import hashlib
 import json
-import logging
 import math
 from datetime import UTC, datetime
 
+import structlog
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
@@ -79,7 +79,7 @@ async def _cache_get(cache, key: str):
 
 
 router = APIRouter()
-log = logging.getLogger(__name__)
+log = structlog.get_logger()
 
 
 def _serialize(t: dict) -> dict:
@@ -558,8 +558,9 @@ async def delete_tutorial(
         # The tutorial is gone either way, so the request succeeds. Nothing
         # reaches what is left, and running the 0002 migration removes it.
         log.exception(
-            "tutorial_cleanup_failed tutorial_id=%s fix=scripts/migrations/0002-tutorial-orphans.py",
-            deleted["_id"],
+            "tutorial_cleanup_failed",
+            tutorial_id=str(deleted["_id"]),
+            fix="scripts/migrations/0002-tutorial-orphans.py",
         )
 
 
