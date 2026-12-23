@@ -8,6 +8,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
+from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
@@ -47,7 +48,7 @@ def _published_cache_key(
     return f"tutorials:published:{digest}"
 
 
-async def invalidate_published_cache(cache) -> None:
+async def invalidate_published_cache(cache: Redis) -> None:
     """Wipe all published-list and category caches, and the home page's track
     counts and stats. Called by publish/unpublish transitions.
 

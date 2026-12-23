@@ -1,14 +1,18 @@
 # pyright: strict
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
+from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from models.addresses import check_tree_addresses
 from models.block_props import check_tree_block_props
+from techlearn_common.mongo import Database, Document
+from techlearn_common.narrow import is_dict
 from utils import mqtt_access
 from utils.access import can_edit, get_editable_tutorial, oid
 from utils.auth import get_current_user
@@ -19,7 +23,9 @@ LOCK_PREFIX = "lock:tutorial:"
 router = APIRouter()
 
 
-async def _assert_version_access(tutorial_id: str, user_id: str, role: str, db) -> None:
+async def _assert_version_access(
+    tutorial_id: str, user_id: str, role: str, db: Database
+) -> None:
     """Raise 403/404 unless the caller may edit the tutorial (utils/access.py)."""
     tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)}, {"author_id": 1})
     if not tutorial:
@@ -31,8 +37,8 @@ async def _assert_version_access(tutorial_id: str, user_id: str, role: str, db) 
 @router.get("/{tutorial_id}/versions")
 async def list_versions(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
@@ -57,8 +63,8 @@ async def compare_versions(
     tutorial_id: str,
     v1: str = Query(..., description="version id (older)"),
     v2: str = Query(..., description="version id (newer)"),
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
@@ -68,17 +74,17 @@ async def compare_versions(
     if not from_ver or not to_ver:
         raise HTTPException(status_code=404)
 
-    def index_blocks(page_tree: dict) -> dict[str, dict]:
-        result = {}
+    def index_blocks(page_tree: Any) -> dict[str, dict[str, Any]]:
+        result: dict[str, dict[str, Any]] = {}
 
-        def _recurse(blocks: list) -> None:
+        def _recurse(blocks: list[dict[str, Any]]) -> None:
             for block in blocks:
                 result[block["id"]] = block
                 if block.get("children"):
                     _recurse(block["children"])
 
-        layout = (
-            (page_tree or {}).get("layout", []) if isinstance(page_tree, dict) else []
+        layout: list[dict[str, Any]] = (
+            page_tree.get("layout", []) if is_dict(page_tree) else []
         )
         _recurse(layout)
         return result
@@ -89,7 +95,7 @@ async def compare_versions(
     old_ids = set(old_blocks)
     new_ids = set(new_blocks)
 
-    changes = []
+    changes: list[dict[str, str]] = []
 
     for bid in new_ids - old_ids:
         b = new_blocks[bid]
@@ -116,7 +122,7 @@ async def compare_versions(
     for bid in old_ids & new_ids:
         ob, nb = old_blocks[bid], new_blocks[bid]
         if ob != nb:
-            diffs = []
+            diffs: list[str] = []
             for key in set(list(ob.keys()) + list(nb.keys())):
                 if ob.get(key) != nb.get(key):
                     diffs.append(key)
@@ -132,7 +138,7 @@ async def compare_versions(
     _order = {"remove": 0, "add": 1, "modify": 2}
     changes.sort(key=lambda c: (_order.get(c["op"], 9), c["block_id"]))
 
-    def fmt_ver(v: dict) -> dict:
+    def fmt_ver(v: Document) -> dict[str, Any]:
         return {
             "id": str(v["_id"]),
             "version_number": v["version_number"],
@@ -159,8 +165,8 @@ async def compare_versions(
 async def get_version(
     tutorial_id: str,
     version_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
@@ -178,9 +184,9 @@ async def get_version(
 async def restore_version(
     tutorial_id: str,
     version_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     user_id, role = current_user
     await get_editable_tutorial(db, tutorial_id, user_id, role)  # TAD RISK-3
@@ -201,7 +207,8 @@ async def restore_version(
     # A version saved before these checks must pass them to come back
     # (Security model TH-61, TH-63, TH-64, TH-65).
     try:
-        layout = (source.get("page_tree") or {}).get("layout", [])
+        page_tree: Document = source.get("page_tree") or {}
+        layout = page_tree.get("layout", [])
         check_tree_addresses(layout)
         check_tree_block_props(layout)
         await check_tree_sites(db, layout)

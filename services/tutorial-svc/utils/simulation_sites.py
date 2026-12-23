@@ -16,9 +16,12 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Iterable
+from typing import Any
 from urllib.parse import urlsplit
 
 from models.addresses import FRAME_PROPS
+from techlearn_common.mongo import Database
 
 COLLECTION = "simulation_sites"
 DOC_ID = "allow_list"
@@ -84,12 +87,12 @@ def address_host(address: str) -> str:
     return host.lower()
 
 
-def host_allowed(host: str, sites) -> bool:
+def host_allowed(host: str, sites: Iterable[str]) -> bool:
     host = host.lower().rstrip(".")
     return bool(host) and any(host == s or host.endswith("." + s) for s in sites)
 
 
-def tree_refusals(layout: list, sites) -> list[str]:
+def tree_refusals(layout: list[Any], sites: Iterable[str]) -> list[str]:
     """One message per simulation address whose site isn't on the list,
     children included."""
     found: list[str] = []
@@ -110,7 +113,7 @@ def tree_refusals(layout: list, sites) -> list[str]:
     return found
 
 
-async def load_sites(db) -> tuple[list[str], bool]:
+async def load_sites(db: Database) -> tuple[list[str], bool]:
     """The list and whether it is still the default (no admin has saved one)."""
     doc = await db[COLLECTION].find_one({"_id": DOC_ID})
     if doc is None:
@@ -118,7 +121,7 @@ async def load_sites(db) -> tuple[list[str], bool]:
     return list(doc.get("sites") or []), False
 
 
-async def check_tree_sites(db, layout: list) -> None:
+async def check_tree_sites(db: Database, layout: list[Any]) -> None:
     """Raise ValueError naming every simulation whose site isn't allowed."""
     if not _has_frames(layout):
         return
@@ -132,7 +135,7 @@ async def check_tree_sites(db, layout: list) -> None:
         )
 
 
-def _has_frames(layout: list) -> bool:
+def _has_frames(layout: list[Any]) -> bool:
     for block in layout or []:
         if isinstance(block, dict):
             if block.get("type") in FRAME_PROPS:

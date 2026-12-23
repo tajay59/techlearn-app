@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import time
 
+from redis.asyncio import Redis
+
 from techlearn_common import live_topics
 from techlearn_common.live_topics import LIVE_BLOCKS, pair, tree_pairs  # noqa: F401  (used by tests and callers)
 
@@ -30,7 +32,7 @@ ANY_TOPIC_ROLES = {"author", "editor", "admin"}
 _BUILT = ""
 
 
-async def topics_changed(cache) -> None:
+async def topics_changed(cache: Redis) -> None:
     """Tell mqtt-svc that the pairs in use may have changed, so it subscribes
     to new ones and drops old ones within seconds (SD-2). Never raises: mqtt-svc
     also rebuilds its list every few minutes."""

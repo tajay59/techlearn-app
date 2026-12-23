@@ -1,12 +1,16 @@
 # pyright: strict
 import json
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
+from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_redis
+from techlearn_common.mongo import Database
 from utils.access import get_editable_tutorial, oid
 from utils.auth import get_current_user
 
@@ -21,8 +25,8 @@ LOCK_TTL = (
 @router.get("/{tutorial_id}/lock")
 async def check_lock(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     oid(tutorial_id)
     raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
@@ -35,9 +39,9 @@ async def check_lock(
 @router.post("/{tutorial_id}/lock/acquire")
 async def acquire_lock(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     # Only the author, an editor or an admin may take the lock (TAD RISK-3).
@@ -81,8 +85,8 @@ async def acquire_lock(
 @router.put("/{tutorial_id}/lock/heartbeat")
 async def heartbeat(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     user_id, _ = current_user
     raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
@@ -98,8 +102,8 @@ async def heartbeat(
 @router.delete("/{tutorial_id}/lock/release", status_code=204)
 async def release_lock(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     user_id, _ = current_user
     raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
@@ -114,8 +118,8 @@ async def release_lock(
 @router.delete("/admin/locks/{tutorial_id}", status_code=204)
 async def force_release_lock(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     _, role = current_user
     if role != "admin":
@@ -125,14 +129,17 @@ async def force_release_lock(
 
 @router.get("/admin/locks")
 async def list_locks(
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    locks = []
-    async for key in redis.scan_iter(f"{LOCK_PREFIX}*"):
+    locks: list[dict[str, Any]] = []
+    # redis-py gives scan_iter's result no type; it is text (db/redis.py decodes).
+    keys: AsyncIterator[str]
+    keys = redis.scan_iter(f"{LOCK_PREFIX}*")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    async for key in keys:
         raw = await redis.get(key)
         if raw:
             lock = json.loads(raw)

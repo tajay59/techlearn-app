@@ -24,17 +24,19 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from pymongo import ReturnDocument
+from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
 from routers.tutorials import invalidate_published_cache
+from techlearn_common.mongo import Database, Document
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
 
 router = APIRouter()
 
-VALID_TRANSITIONS = {
+VALID_TRANSITIONS: dict[str, tuple[str | None, str]] = {
     "submit": ("draft", "in_review"),
     "request-changes": ("in_review", "draft"),
     "approve": ("in_review", "approved"),
@@ -68,14 +70,14 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-async def _load(db, tutorial_id: str) -> dict:
+async def _load(db: Database, tutorial_id: str) -> Document:
     tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)})
     if not tutorial:
         raise HTTPException(status_code=404)
     return tutorial
 
 
-def _check(action: str, tutorial: dict, user_id: str, role: str) -> None:
+def _check(action: str, tutorial: Document, user_id: str, role: str) -> None:
     if role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
@@ -86,7 +88,9 @@ def _check(action: str, tutorial: dict, user_id: str, role: str) -> None:
         )
 
 
-async def _check_may_submit(db, tutorial: dict, user_id: str, role: str) -> None:
+async def _check_may_submit(
+    db: Database, tutorial: Document, user_id: str, role: str
+) -> None:
     if role == "author" and str(tutorial.get("author_id")) == user_id:
         return
     if role == "admin" and await author_gone(db, tutorial):
@@ -97,15 +101,15 @@ async def _check_may_submit(db, tutorial: dict, user_id: str, role: str) -> None
 
 
 async def _apply(
-    db,
-    tutorial: dict,
+    db: Database,
+    tutorial: Document,
     action: str,
-    set_fields: dict | None = None,
+    set_fields: Document | None = None,
     unset_fields: list[str] | None = None,
-) -> dict:
+) -> Document:
     """Move the tutorial to the action's status, only if nobody moved it first."""
     _, to_status = VALID_TRANSITIONS[action]
-    update: dict = {
+    update: Document = {
         "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
     }
     if unset_fields:
@@ -123,8 +127,8 @@ async def _apply(
     return result
 
 
-def _workflow_out(tutorial: dict) -> dict:
-    wf = tutorial.get("workflow") or {}
+def _workflow_out(tutorial: Document) -> Document:
+    wf: Document = tutorial.get("workflow") or {}
     return {
         "status": tutorial["status"],
         "review_version_id": str(wf["review_version_id"])
@@ -142,8 +146,8 @@ def _workflow_out(tutorial: dict) -> dict:
 @router.post("/{tutorial_id}/submit")
 async def submit(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
@@ -184,8 +188,8 @@ async def submit(
 @router.post("/{tutorial_id}/request-changes")
 async def request_changes(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
@@ -206,13 +210,13 @@ async def request_changes(
 @router.post("/{tutorial_id}/approve")
 async def approve(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("approve", tutorial, user_id, role)
-    wf = tutorial.get("workflow") or {}
+    wf: Document = tutorial.get("workflow") or {}
     if not wf.get("review_version_id"):
         raise HTTPException(
             status_code=409,
@@ -243,14 +247,15 @@ async def approve(
 @router.post("/{tutorial_id}/publish")
 async def publish_tutorial(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-    cache=Depends(get_cache),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+    cache: Redis = Depends(get_cache),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("publish", tutorial, user_id, role)
-    approved_id = (tutorial.get("workflow") or {}).get("approved_version_id")
+    wf: Document = tutorial.get("workflow") or {}
+    approved_id = wf.get("approved_version_id")
     if not approved_id or not await db.versions.find_one(
         {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
     ):
@@ -278,9 +283,9 @@ async def publish_tutorial(
 @router.post("/{tutorial_id}/unpublish")
 async def unpublish(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-    cache=Depends(get_cache),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+    cache: Redis = Depends(get_cache),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
@@ -295,9 +300,9 @@ async def unpublish(
 async def push_live(
     tutorial_id: str,
     body: PushLiveIn,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-    cache=Depends(get_cache),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+    cache: Redis = Depends(get_cache),
 ):
     """Publish a newer version of a published tutorial without a new review
     (PRD PUB-5). The request names the version the editor previewed."""
@@ -344,9 +349,9 @@ async def push_live(
 @router.post("/{tutorial_id}/archive")
 async def archive(
     tutorial_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-    cache=Depends(get_cache),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+    cache: Redis = Depends(get_cache),
 ):
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
