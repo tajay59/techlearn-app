@@ -10,10 +10,10 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 *Proves* MED-1, TRD PERF-9 · *Run* auto, J-11 · *As* author · *Today* pass
 
-1. In the builder's Assets panel, upload a large JPEG photo (several MB) and the seed PNG.
+1. In the builder's Assets panel, upload a large JPEG photo (several MB), taken with a phone held upright, and the seed PNG.
 2. Place the photo in an image block, save and preview; open the reader page and look at the image request.
 
-**Expected:** Both upload and show a thumbnail. The library shows each one's dimensions and marks them optimised. Readers receive a WebP version, smaller than the original, at the original's proportions and no larger than 1920 × 1920.
+**Expected:** Both upload and show a thumbnail. The library shows each one's dimensions and marks them optimised. Readers receive a WebP version, smaller than the original, upright, at the original's proportions and no larger than 1920 × 1920.
 
 ### TC-MED-02 A file of a type that isn't allowed
 

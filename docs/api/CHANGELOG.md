@@ -33,6 +33,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `GET /api/v1/assets` with `q` answered `500`.
 - `GET /api/v1/assets/{asset_id}/refs` and the `409` of `DELETE /api/v1/assets/{asset_id}` name the tutorials that use the file. (DATA-3)
+- An image's WebP copies, `image_width` and `image_height` follow the rotation in its EXIF data. Images uploaded before keep the copies they have.
 - Listing files no longer counts against the limit of 20 uploads a minute.
 
 ### 1.0.0 (planned)
