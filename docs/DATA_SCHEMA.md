@@ -447,7 +447,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `optimized_size_bytes` | int or null | ✓ | Images: the size of the WebP copy |
 | `storage_path` | string | ✓ | The original file. With the local backend, a stored reference is an absolute path inside the container; with S3/R2 it is the object key (section 8) |
 | `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
-| `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`), each added when first requested |
+| `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`, `w1920`), each added when first requested |
 | `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
 | `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
 | `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
@@ -563,7 +563,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `sku` | string | ✓ | Unique; 3–64 characters: letters, digits, `-`, `_` |
+| `sku` | string | ✓ | Unique among products that aren't deleted; 3–64 characters: letters, digits, `-`, `_` |
 | `category` | enum | ✓ | `mcu`, `sensors`, `pcbs`, `cables`, `tools` |
 | `name` | string | ✓ | 1–200 characters |
 | `description` | string | ✓ | Up to 2,000 characters |
@@ -580,7 +580,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `created_at`, `updated_at` | date | ✓ | |
 
 - **Indexes created by shop-svc:**
-  - `{sku: 1}` unique; `{badge: 1}`; `{is_active: 1}`;
+  - `{sku: 1}` unique among products with `is_active: true` (`sku_active`); `{badge: 1}`; `{is_active: 1}`;
   - `{category: 1, stock: 1, sku: 1}`, `{category: 1, stock: 1, price: 1}`, `{category: 1, stock: 1, name: 1}`;
   - text index `products_text_search`: `name` (weight 10), `sku` (8), `tags` (4), `description` (1).
 - **Seeding:** 20 products when the collection is empty (safe when two workers start at once). A deleted product stays in the collection, so the samples never come back, even when all are deleted.
@@ -1058,12 +1058,12 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 - **`GET /media/{id}`**, for everyone:
   - No sign-in is needed. Any asset that isn't in the trash is served, whether or not a published tutorial uses it.
-  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640` or `-w960` for those variants).
+  - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640`, `-w960` or `-w1920` for those variants).
   - `?variant=`:
-    - images: `optimized` (the default), `original`, or `w640` and `w960`, copies at most that wide, made on the first request and kept in `sized_paths`;
+    - images: `optimized` (the default), or `w640`, `w960` and `w1920`, copies at most that wide, made on the first request and kept in `sized_paths`. `original` gives the optimised copy too;
     - videos: the transcoded file (or the original until it exists), or `thumbnail`;
-    - PDFs: the original.
-- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins.
+    - PDFs: the original, or `thumbnail`, its first page.
+- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins. Here `original` is an image as it was uploaded.
 - **Decided** (D-13): `/media/{id}` stays public for every file not in the trash, including files that only unpublished tutorials use. The IDs are random UUIDs and can't be guessed, so only someone who has the link can fetch a file. To be revisited if private or paid content is ever added.
 
 ### 8.3 De-duplication
@@ -1074,8 +1074,8 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 ### 8.4 Trash and purge
 
-- **Move to the trash** (editors and admins): sets `deleted_at` and `deleted_by`.
-  - It is refused with 409 if `asset_refs` says the file is in use, unless `force=true` is given.
+- **Move to the trash** (editors and admins; authors for their own uploads): sets `deleted_at` and `deleted_by`.
+  - It is refused with 409 while the file is in use: when its ID is in a tutorial, a kept version, a series, a track, a product the shop shows or the site's settings (`services/usage.py`). Editors and admins are also stopped by `asset_refs`, which can know of a page that isn't saved yet, and can go on with `force=true`.
   - A bulk move to the trash, for up to 200 assets, skips that check.
 - **Restore** (admins): clears `deleted_at` and `deleted_by`.
 - **Delete for good** (admins, from the trash only): removes the document, its `asset_refs` and the files no other document holds.
@@ -1189,7 +1189,8 @@ What each role can do with each kind of data, as built at `07cb12e`. "Own" means
 | Asset metadata: list, read, serve with sign-in | No | Own | Own | All | All |
 | Upload a file | No | No | Up to 20 GB | Up to 20 GB | Yes |
 | Rename a file; alt text; tags | No | Own | Own | All | All |
-| Move to the trash; retry a video | No | No | No | Yes | Yes |
+| Move to the trash | No | No | Own uploads that are not in use | Yes | Yes |
+| Retry a video | No | No | No | Yes | Yes |
 | Restore; delete for good; usage; the trash list | No | No | No | No | Yes |
 | Files at `/media/{id}` | Any file not in the trash, published or not (D-13) | Same | Same | Same | Same |
 | Brokers | No | List, without passwords | List | List | Create, edit, delete, test |
@@ -1261,7 +1262,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
   [*] --> live
-  live --> trashed : move to the trash (editor, admin)
+  live --> trashed : move to the trash (uploader, editor, admin)
   trashed --> live : restore (admin)
   trashed --> [*] : delete for good (admin), or nightly after 7 days
 ```

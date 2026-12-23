@@ -23,6 +23,11 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/assets` answers `415` for an image that can't be read. A second upload of a video that isn't converted yet answers `status: pending` and is converted itself.
 - `POST /api/v1/assets/{asset_id}/tags` answers `422` for a tag of only spaces.
 - `asset.ready` and `asset.failed` carry the uploader's ID after a retry too. (API-21)
+- `DELETE /api/v1/assets/{asset_id}` accepts authors, for their own uploads; `force` counts only for editors and admins. The `409` now rests on what is saved (kept versions, covers, series, tracks, shop products, the site's settings), and its `detail` has `places` beside `tutorials`. At most 60 a minute for each person.
+- `GET /media/{asset_id}` answers `variant=original` for an image with its WebP copy. The upload itself is at `GET /api/v1/assets/{asset_id}/serve`, signed in.
+- `variant=thumbnail` answers with a picture of a PDF's first page, or `404` if there is none; it used to answer with the PDF. `variant=w1920` is new.
+- `POST /api/v1/assets` answers `415` for a JPEG of more than 51 million pixels, or another image of more than 20 million.
+- `POST /api/v1/shop/products` accepts the `sku` of a deleted product.
 
 #### Fixed
 

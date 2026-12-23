@@ -2,6 +2,7 @@
 for those signed in (Data Schema 8.2), from local storage and from a bucket."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from samples import (
@@ -9,6 +10,7 @@ from samples import (
     add_asset,
     content,
     mp4,
+    one_page_pdf,
     opened,
     pdf,
     picture,
@@ -23,6 +25,10 @@ from routers import assets as router
 pytestmark = pytest.mark.asyncio
 
 
+def damage(path: str) -> None:
+    Path(path).write_bytes(b"no picture")
+
+
 async def media(api, asset_id: str, variant: str | None = None, **headers):
     params = {"variant": variant} if variant else {}
     headers = {k.replace("_", "-"): v for k, v in headers.items()}
@@ -32,19 +38,57 @@ async def media(api, asset_id: str, variant: str | None = None, **headers):
 # ---------------------------------------------------------------- pictures
 
 
-async def test_a_picture_is_served_as_its_web_copy_or_as_uploaded(api, db, tokens):
+async def test_everyone_gets_a_pictures_web_copy_and_its_people_the_upload(
+    api, db, tokens
+):
     data = picture("PNG", (2400, 1200))
-    asset_id = await upload(api, tokens.user("author"), data, "a.png")
+    author = tokens.user("author")
+    asset_id = await upload(api, author, data, "a.png")
     doc = await db.assets.find_one({"_id": asset_id})
-    for variant in (None, "optimized", "nonsense"):
+    for variant in (None, "optimized", "original", "nonsense"):
         r = await media(api, asset_id, variant)
         assert (r.status_code, r.headers["content-type"]) == (200, "image/webp")
         assert r.content == content(doc["optimized_path"])
         assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
         assert r.headers["etag"] == f'"{asset_id}"'
         assert r.headers["x-content-type-options"] == "nosniff"
-    r = await media(api, asset_id, "original")
+    r = await api.get(
+        f"{ASSETS}/{asset_id}/serve?variant=original", headers=author.headers
+    )
     assert (r.content, r.headers["content-type"]) == (data, "image/png")
+
+
+async def test_a_picture_without_a_web_copy_gets_one_when_asked_for(
+    api, db, stored, tokens
+):
+    """A record from before the copies, or one whose copy was never made."""
+    asset_id = await upload(api, tokens.user("author"), picture(size=(2400, 1200)))
+    doc = await db.assets.find_one({"_id": asset_id})
+    await db.assets.update_one({"_id": asset_id}, {"$set": {"optimized_path": None}})
+    for variant in (None, "original"):
+        r = await media(api, asset_id, variant)
+        assert (r.status_code, r.headers["content-type"]) == (200, "image/webp")
+        assert opened(r.content).size == (1920, 960)
+    # Nothing to copy: then nothing, rather than the file as uploaded.
+    damage(doc["storage_path"])
+    await db.assets.update_one({"_id": asset_id}, {"$unset": {"sized_paths": ""}})
+    assert (await media(api, asset_id, "original")).status_code == 404
+
+
+async def test_a_pdfs_thumbnail(api, db, stored, tokens):
+    author = tokens.user("author")
+    for size, expected in (((200, 100), (400, 200)), ((100, 14000), (5, 800))):
+        asset_id = await upload(api, author, one_page_pdf(*size), "a.pdf")
+        r = await media(api, asset_id, "thumbnail")
+        assert (r.status_code, r.headers["content-type"]) == (200, "image/webp")
+        got = opened(r.content).size
+        assert all(abs(a - b) <= 1 for a, b in zip(got, expected, strict=True)), got
+        assert (await media(api, asset_id)).headers["content-type"] == "application/pdf"
+    # One that can't be drawn is kept, without a thumbnail.
+    asset_id = await upload(api, author, pdf(b"broken"), "b.pdf")
+    assert (await db.assets.find_one({"_id": asset_id}))["thumbnail_path"] is None
+    assert (await media(api, asset_id, "thumbnail")).status_code == 404
+    assert (await media(api, asset_id)).status_code == 200
 
 
 async def test_narrower_copies_are_made_once_on_request(
@@ -94,11 +138,13 @@ async def test_the_web_copy_stands_in_when_a_narrower_one_cannot_be_made(
     assert "sized_paths" not in await db.assets.find_one({"_id": asset_id})
 
 
-async def test_an_old_picture_without_a_web_copy_is_served_as_uploaded(api, db, tokens):
-    data = picture("GIF")
-    asset_id = await upload(api, tokens.user("author"), data)
+async def test_its_people_get_an_old_picture_without_a_web_copy_as_uploaded(
+    api, db, tokens
+):
+    data, author = picture("GIF"), tokens.user("author")
+    asset_id = await upload(api, author, data)
     await db.assets.update_one({"_id": asset_id}, {"$set": {"optimized_path": None}})
-    r = await media(api, asset_id)
+    r = await api.get(f"{ASSETS}/{asset_id}/serve", headers=author.headers)
     assert (r.content, r.headers["content-type"]) == (data, "image/gif")
 
 

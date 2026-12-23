@@ -1,4 +1,7 @@
 import io
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import IO
 
@@ -8,6 +11,15 @@ from PIL import Image
 from storage import storage
 
 logger = structlog.get_logger()
+
+WEB_SIZE = (1920, 1920)  # the largest copy that pages show
+# A small file can hold a picture that fills the memory once it is decoded: the
+# container has 320 MB, and about 200 are free. A JPEG is decoded at a smaller
+# size, so the photos of today's phones fit (50 million pixels, 80 MB). Other
+# formats are decoded whole, at up to 10 bytes a pixel.
+MAX_PIXELS = 20_000_000
+MAX_PIXELS_JPEG = 51_000_000
+PDF_SECONDS = 20  # to draw a PDF's first page
 
 
 class UnreadablePicture(Exception):
@@ -24,18 +36,31 @@ async def save_file(
 
 
 def _read_picture(stored_ref: str) -> Image.Image:
-    """The whole picture, decoded, without its EXIF data and colour profile."""
+    """The picture at the size for pages, without its EXIF data and colour
+    profile. Made small straight away, as the full size is the most memory."""
     try:
         with Image.open(stored_ref) as img:
-            # Strip EXIF/metadata to avoid leaking location or device info.
-            img.info.pop("exif", None)
-            img.info.pop("icc_profile", None)
-
+            limit = MAX_PIXELS_JPEG if img.format == "JPEG" else MAX_PIXELS
+            if img.width * img.height > limit:
+                raise UnreadablePicture("too many pixels")
+            # Only a JPEG does something here: it is read at a half, a quarter or
+            # an eighth of its size, as long as that is enough for a sharp copy.
+            enough = 1.5 * max(WEB_SIZE) / max(img.size)
+            img.draft(None, (int(img.width * enough), int(img.height * enough)))
             # Preserve transparency: P+transparency, RGBA, LA all map to RGBA.
             has_alpha = img.mode in ("RGBA", "LA") or (
                 img.mode == "P" and "transparency" in img.info
             )
-            return img.convert("RGBA" if has_alpha else "RGB")
+            mode = "RGBA" if has_alpha else "RGB"
+            small = img if img.mode == mode else img.convert(mode)
+            small.thumbnail(WEB_SIZE, Image.LANCZOS)
+            small.load()
+            # Strip EXIF/metadata to avoid leaking location or device info.
+            small.info.pop("exif", None)
+            small.info.pop("icc_profile", None)
+            return small.copy()
+    except UnreadablePicture:
+        raise
     except Exception as exc:
         # An error of the disk has a number, one of Pillow's about the content
         # hasn't, although some of them are OSErrors as well.
@@ -57,16 +82,13 @@ def optimise_image(
     Raises UnreadablePicture if the original can't be decoded.
     """
     try:
-        img = _read_picture(original_stored_ref)
-
-        opt = img.copy()
-        opt.thumbnail((1920, 1920), Image.LANCZOS)
+        opt = _read_picture(original_stored_ref)
         width, height = opt.size
         opt_io = io.BytesIO()
         opt.save(opt_io, "WEBP", quality=85, exif=b"")
         opt_data = opt_io.getvalue()
 
-        thumb = img.copy()
+        thumb = opt.copy()
         thumb.thumbnail((200, 200), Image.LANCZOS)
         thumb_io = io.BytesIO()
         thumb.save(thumb_io, "WEBP", quality=75, exif=b"")
@@ -100,25 +122,31 @@ def resize_image(source_ref: str, asset_id: str, variant: str, width: int) -> st
 
 
 def extract_pdf_thumbnail(pdf_path: str, asset_id: str) -> str | None:
-    """Render page 0 of a PDF to a 400px-wide WebP thumbnail.
-    Returns the stored_ref string, or None on failure.
-    Requires pymupdf (import fitz).
+    """A picture of a PDF's first page, 400 pixels wide, as WebP. Returns its
+    stored ref, or None if the page can't be drawn: the PDF is kept all the same.
+
+    Drawn in a process of its own (pdf_first_page.py says why), which gets none
+    of the service's settings.
     """
     try:
-        import fitz  # pymupdf
-
-        doc = fitz.open(pdf_path)
-        page = doc[0]
-        # Scale to ~400px wide at 72 dpi → matrix scales proportionally
-        zoom = 400 / page.rect.width
-        mat = fitz.Matrix(zoom, zoom)
-        pix = page.get_pixmap(matrix=mat, alpha=False)
-        img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-        buf = io.BytesIO()
-        img.save(buf, "WEBP", quality=75)
-        thumb_ref = storage.save(buf.getvalue(), f"pdfs/thumbnails/{asset_id}.webp")
-        doc.close()
-        return thumb_ref
+        done = subprocess.run(  # noqa: S603 - our own script, no shell
+            [
+                sys.executable,
+                str(Path(__file__).with_name("pdf_first_page.py")),
+                pdf_path,
+            ],
+            capture_output=True,
+            timeout=PDF_SECONDS,
+            check=True,
+            env={"PATH": os.environ.get("PATH", "")},
+        )
+        return storage.save(done.stdout, f"pdfs/thumbnails/{asset_id}.webp")
+    except subprocess.CalledProcessError as exc:
+        # The last line of the traceback says what PDFium made of the file.
+        reason = exc.stderr.decode(errors="replace").strip().rpartition("\n")[2]
+        logger.warning(
+            "pdf_thumbnail_failed", asset_id=asset_id, code=exc.returncode, error=reason
+        )
     except Exception as exc:
-        logger.warning("PDF thumbnail extraction failed for %s: %s", asset_id, exc)
-        return None
+        logger.warning("pdf_thumbnail_failed", asset_id=asset_id, error=str(exc))
+    return None

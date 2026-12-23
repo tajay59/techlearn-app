@@ -59,6 +59,24 @@ def pdf(tail: bytes = b"") -> bytes:
     return b"%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n" + tail
 
 
+def one_page_pdf(width: int = 200, height: int = 100) -> bytes:
+    """A real PDF: one blank page of this size."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] >>" % (width, height),
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + (
+        b"xref\n0 4\n0000000000 65535 f \n%strailer\n<< /Size 4 /Root 1 0 R >>\n"
+        b"startxref\n%d\n%%%%EOF\n" % (table, len(out))
+    )
+
+
 async def upload(api, user, data: bytes, name: str = "file.bin"):
     # The type the browser claims is wrong on purpose: it must not matter.
     return await api.post(

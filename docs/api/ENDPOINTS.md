@@ -154,7 +154,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | DELETE | `/api/v1/assets/{asset_id}/permanent` | Delete a trashed file for good | admin | — |
 | PATCH | `/api/v1/assets/{asset_id}` | Change a file's name, alt text, focal point or purpose | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}` | One file's record | signed-in (+ rule) | — |
-| DELETE | `/api/v1/assets/{asset_id}` | Move a file to the trash | editor, admin | — |
+| DELETE | `/api/v1/assets/{asset_id}` | Move a file to the trash | author, editor, admin (+ rule) | — |
 | POST | `/api/v1/assets/{asset_id}/tags` | Add a tag | signed-in (+ rule) | — |
 | DELETE | `/api/v1/assets/{asset_id}/tags/{tag}` | Remove a tag | signed-in (+ rule) | — |
 | POST | `/api/v1/assets/bulk-delete` | Move up to 200 files to the trash | editor, admin | — |

@@ -35,6 +35,7 @@ from services.asset_service import (
     resize_image,
     save_file,
 )
+from services.usage import find_uses
 from storage import storage
 from techlearn_common.mongo import Database, Document
 from utils.auth import get_current_user
@@ -542,7 +543,7 @@ async def upload_asset(
 # Narrower copies of a picture, for phones (srcset). Made from the optimised
 # picture the first time one is asked for, then stored. Only these names are
 # accepted, so a request can't make the service resize to any width.
-IMAGE_WIDTHS = {"w640": 640, "w960": 960}
+IMAGE_WIDTHS = {"w640": 640, "w960": 960, "w1920": 1920}
 
 
 async def _sized_image(
@@ -578,7 +579,11 @@ async def _sized_image(
     return ref
 
 
-async def _serve(asset_id: str, variant: str, request: Request, db: Database):
+async def _serve(
+    asset_id: str, variant: str, request: Request, db: Database, public: bool = False
+):
+    """A stored file. `public` is `/media/`, which asks for no sign-in: it gives
+    a picture only as a copy made for pages, never the file as uploaded."""
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
@@ -597,13 +602,18 @@ async def _serve(asset_id: str, variant: str, request: Request, db: Database):
     }
 
     if asset_type == "image":
-        if variant == "original":
+        if variant == "original" and not public:
             path = asset.get("storage_path")
             media_type = asset.get("mime_type", "image/jpeg")
         elif variant in IMAGE_WIDTHS and (
             sized := await _sized_image(asset, variant, request, db)
         ):
             path = sized
+            media_type = "image/webp"
+        elif public:
+            path = asset.get("optimized_path") or await _sized_image(
+                asset, "w1920", request, db
+            )
             media_type = "image/webp"
         else:
             path = asset.get("optimized_path") or asset.get("storage_path")
@@ -628,8 +638,12 @@ async def _serve(asset_id: str, variant: str, request: Request, db: Database):
                 else asset.get("mime_type", "video/mp4")
             )
     elif asset_type == "pdf":
-        path = asset.get("storage_path")
-        media_type = "application/pdf"
+        if variant == "thumbnail":
+            path = asset.get("thumbnail_path")
+            media_type = "image/webp"
+        else:
+            path = asset.get("storage_path")
+            media_type = "application/pdf"
     else:
         raise HTTPException(status_code=415, detail="Unknown asset type")
 
@@ -817,7 +831,8 @@ async def _tutorials(db: Database, ids: set[str]) -> dict[str, Document]:
     a tutorial's ID as text (DATA-3)."""
     object_ids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
     cursor = db.tutorials.find(
-        {"_id": {"$in": object_ids}}, {"title": 1, "slug": 1, "status": 1}
+        {"_id": {"$in": object_ids}},
+        {"title": 1, "slug": 1, "status": 1, "author_id": 1},
     )
     return {str(t["_id"]): t async for t in cursor}
 
@@ -1055,18 +1070,40 @@ async def delete_asset(
     force: bool = Query(False),
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
+    _rl: None = Depends(rate_limiter(max_calls=60, window_seconds=60, name="asset")),
 ):
     user_id, role = current_user
-    if role not in ("admin", "editor"):
+    any_file = role in ("admin", "editor")
+    if not any_file and role != "author":
         raise HTTPException(status_code=403)
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
+    if not any_file and asset.get("uploaded_by") != user_id:
+        raise HTTPException(status_code=403)
 
-    if not force:
-        refs = await db.asset_refs.find({"asset_id": asset_id}).to_list(length=50)
-        if refs:
-            tutorials = await _tutorials(db, {r["tutorial_id"] for r in refs})
+    # A file in the trash is gone from every page at once, so an author, who may
+    # not see all the pages that use it, can't force this.
+    if not (force and any_file):
+        used_by, places = await find_uses(db, asset_id)
+        in_use = bool(used_by or places)
+        if any_file:  # they are also warned of a use that isn't saved yet
+            refs = await db.asset_refs.find({"asset_id": asset_id}).to_list(length=50)
+            used_by |= {r["tutorial_id"] for r in refs}
+            in_use = in_use or bool(refs)
+        if in_use:
+            tutorials = await _tutorials(db, used_by)
+            if not any_file:  # the title of someone else's draft isn't theirs to see
+                hidden = [
+                    tutorial_id
+                    for tutorial_id, t in tutorials.items()
+                    if t.get("status") != "published"
+                    and str(t.get("author_id")) != user_id
+                ]
+                if hidden:
+                    places.append("another author's tutorial")
+                for tutorial_id in hidden:
+                    del tutorials[tutorial_id]
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -1075,6 +1112,7 @@ async def delete_asset(
                         {"id": tutorial_id, "title": t.get("title", "Untitled")}
                         for tutorial_id, t in tutorials.items()
                     ],
+                    "places": places,
                 },
             )
 
@@ -1082,6 +1120,8 @@ async def delete_asset(
         {"_id": asset_id},
         {"$set": {"deleted_at": datetime.now(UTC), "deleted_by": user_id}},
     )
+    # The room it took is free at once.
+    await _forget_usage(_get_redis(), asset.get("uploaded_by") or "")
 
 
 # ── Bulk soft-delete ──────────────────────────────────────────────────────────

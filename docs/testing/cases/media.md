@@ -132,11 +132,12 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-14 A file in use needs confirmation
 
-*Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* pass
+*Proves* MED-6 · *Run* auto, J-11 · *As* admin, author · *Today* pass
 
-1. Move an image used by a published tutorial to the trash.
+1. As an admin, move an image used by a published tutorial to the trash.
+2. As an author, open the file picker in the builder. Delete one of your own files that a saved draft uses, then one that nothing uses.
 
-**Expected:** The library refuses at first (`409`), lists where the file is used, and offers "Delete anyway". Only that moves it.
+**Expected:** Step 1: the library refuses at first (`409`), lists where the file is used, and offers "Delete anyway". Only that moves it. Step 2: the first is refused, with the draft's title and no way to go on; the second goes to the trash.
 
 ### TC-MED-15 Delete for good
 

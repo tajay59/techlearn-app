@@ -36,7 +36,12 @@ files = [
 
 [asset-svc]
 floor = 90
-files = ["utils/storage_refs.py", "routers/assets.py", "utils/auth.py"]
+files = [
+    "utils/storage_refs.py",
+    "routers/assets.py",
+    "services/usage.py",
+    "utils/auth.py",
+]
 
 [settings-svc]
 floor = 90

@@ -6,7 +6,7 @@ Idempotent: runs only when the collection is empty.
 
 from datetime import UTC, datetime
 
-from pymongo.errors import BulkWriteError
+from pymongo.errors import BulkWriteError, OperationFailure
 
 from db.mongodb import get_db
 from techlearn_common.mongo import Document
@@ -224,7 +224,20 @@ SEED_PRODUCTS: list[Document] = [
 
 async def ensure_indexes() -> None:
     db = get_db()
-    await db.shop_products.create_index("sku", unique=True)
+    # A part number belongs to one product of the shop; a deleted product, kept
+    # as inactive, gives its number back. Made before the older index goes, so
+    # that two products can't take one number in between.
+    await db.shop_products.create_index(
+        "sku",
+        unique=True,
+        partialFilterExpression={"is_active": True},
+        name="sku_active",
+    )
+    try:
+        await db.shop_products.drop_index("sku_1")  # unique over every product
+    except OperationFailure as exc:
+        if exc.code not in (26, 27):  # no such collection or index: gone already
+            raise
     await db.shop_products.create_index("badge")
     await db.shop_products.create_index("is_active")
     # Compound index covering the most common admin filter combos (category + stock + sort fields)

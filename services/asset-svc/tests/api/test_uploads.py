@@ -250,10 +250,29 @@ async def test_a_damaged_picture_is_refused_and_leaves_nothing(
 async def test_a_picture_with_too_many_pixels_is_refused(
     api, db, stored, kafka_events, tokens, jobs, monkeypatch
 ):
-    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
-    r = await upload(api, tokens.user("author"), picture(size=(40, 40)))
-    assert r.status_code == 415
+    """A photo may have more: a JPEG needs less memory for each pixel."""
+    author = tokens.user("author")
+    monkeypatch.setattr("services.asset_service.MAX_PIXELS", 1000)
+    monkeypatch.setattr("services.asset_service.MAX_PIXELS_JPEG", 2000)
+    for fmt, size in (("PNG", (40, 26)), ("WEBP", (40, 26)), ("JPEG", (40, 51))):
+        r = await upload(api, author, picture(fmt, size))
+        assert r.status_code == 415
     await nothing_was_added(db, stored, kafka_events, jobs)
+    for fmt, size in (("PNG", (40, 25)), ("JPEG", (40, 50))):
+        assert (await upload(api, author, picture(fmt, size))).status_code == 202
+
+
+@pytest.mark.parametrize(
+    "size", [(6000, 3000), (3000, 6000), (2500, 2000), (20000, 90)]
+)
+async def test_a_large_photo_keeps_its_shape(api, db, tokens, size):
+    asset_id = await uploaded(api, tokens.user("author"), picture("JPEG", size))
+    doc = await db.assets.find_one({"_id": asset_id})
+    web = opened(content(doc["optimized_path"]))
+    scale = 1920 / max(size)
+    assert web.size == (doc["image_width"], doc["image_height"])
+    for got, whole in zip(web.size, size, strict=True):
+        assert abs(got - whole * scale) <= 1
 
 
 # ---------------------------------------------------------------- sizes and quotas
