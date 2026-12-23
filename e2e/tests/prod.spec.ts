@@ -37,7 +37,10 @@ const SOCKET = '/ws/mqtt?broker_id=verification&topic=verification/none'
 async function openFirstTutorial(page: Page): Promise<string> {
   await page.goto('/learn')
   await expect(page.getByRole('heading', { level: 1, name: 'Tutorials' })).toBeVisible()
-  const card = page.locator('#results a[href^="/tutorial/"]').first()
+  const card = page
+    .locator('a[href^="/tutorial/"]')
+    .filter({ has: page.locator('h3') })
+    .first()
   await expect(card).toBeVisible()
   const title = await card.getByRole('heading').innerText()
   await card.click()
