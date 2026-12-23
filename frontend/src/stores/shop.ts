@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import api from '@/composables/useApi'
+import type { Page } from '@/utils/paging'
 import type { Product, ProductPayload, WarehouseStats, CategoryCounts } from '@/types/shop'
 import { apiErrorMessage } from '@/utils/apiError'
 
 export interface FetchParams {
   page?: number
-  page_size?: number
+  per_page?: number
   category?: string | null
   stock?: string | null
   q?: string | null
@@ -13,14 +14,6 @@ export interface FetchParams {
   in_stock_only?: boolean
   used_in_tutorial?: boolean
   has_bundle?: boolean
-}
-
-export interface ProductPage {
-  items: Product[]
-  total: number
-  page: number
-  page_size: number
-  pages: number
 }
 
 interface State {
@@ -71,7 +64,7 @@ export const useShopStore = defineStore('shop', {
 
       const query: Record<string, string | number | boolean> = {
         page: params.page ?? this.page,
-        page_size: params.page_size ?? this.pageSize,
+        per_page: params.per_page ?? this.pageSize,
         sort: params.sort ?? 'featured',
       }
       if (params.category && params.category !== 'all') query.category = params.category
@@ -82,16 +75,16 @@ export const useShopStore = defineStore('shop', {
       if (params.has_bundle) query.has_bundle = true
 
       try {
-        const res = await api.get<ProductPage>('/shop/products', {
+        const res = await api.get<Page<Product>>('/shop/products', {
           params: query,
           signal: _abortCtrl.signal,
         })
-        const data = res.data
-        this.products = data.items ?? []
-        this.page = data.page
-        this.pageSize = data.page_size
-        this.total = data.total
-        this.pages = data.pages
+        const { data, meta } = res.data
+        this.products = data
+        this.page = meta.page
+        this.pageSize = meta.per_page
+        this.total = meta.total
+        this.pages = meta.pages
         this.loaded = true
       } catch (err: any) {
         // Ignore abort errors — they're intentional cancellations

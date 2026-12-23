@@ -7,7 +7,6 @@ series is still reviewed and published on its own (SER-9): nothing here
 changes a tutorial's status.
 """
 
-import math
 import re
 from datetime import UTC, datetime
 
@@ -22,7 +21,7 @@ from models.series import (
     AddableTutorialOut,
     PublicSeries,
     PushLiveIn,
-    SeriesCardPage,
+    SeriesCard,
     SeriesCreate,
     SeriesEditorOut,
     SeriesSave,
@@ -32,6 +31,7 @@ from models.series import (
     SeriesWorkflowOut,
 )
 from routers.publishing import VALID_TRANSITIONS, refused_transition
+from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
 from utils.access import EDITOR_ROLES, author_gone, oid, own_id
@@ -290,11 +290,10 @@ async def _new_slug(db, title: str) -> str:
 # ── Public (readers) ─────────────────────────────────────────────────────────
 
 
-@router.get("/published", response_model=SeriesCardPage)
+@router.get("/published", response_model=Page[SeriesCard])
 async def list_published(
     track: str | None = Query(default=None, max_length=100),
-    page: int = Query(default=1, ge=1),
-    per_page: int = Query(default=12, ge=1, le=50),
+    paging: Paging = Depends(),
     db=Depends(get_db),
 ):
     """Published series, newest first, for the home page and tracks (SER-4).
@@ -302,13 +301,11 @@ async def list_published(
     query: dict = {"status": "published"}
     if track:
         query["listing.category"] = track
-    total = await db.series.count_documents(query)
-    docs = await (
-        db.series.find(query, {"slug": 1, "listing": 1, "published_at": 1})
-        .sort("published_at", -1)
-        .skip((page - 1) * per_page)
-        .limit(per_page)
-        .to_list(length=per_page)
+    docs, total = await paging.find(
+        db.series,
+        query,
+        [("published_at", -1), ("_id", -1)],
+        {"slug": 1, "listing": 1, "published_at": 1},
     )
     data = []
     for d in docs:
@@ -326,15 +323,7 @@ async def list_published(
                 "published_at": d.get("published_at"),
             }
         )
-    return {
-        "data": data,
-        "meta": {
-            "total": total,
-            "page": page,
-            "per_page": per_page,
-            "pages": max(1, math.ceil(total / per_page)),
-        },
-    }
+    return paging.answer(data, total)
 
 
 @router.get("/by-slug/{slug}", response_model=PublicSeries)
@@ -418,9 +407,10 @@ async def addable_tutorials(
     ]
 
 
-@router.get("", response_model=list[SeriesSummaryOut])
+@router.get("", response_model=Page[SeriesSummaryOut])
 async def list_series(
     status_filter: str | None = Query(default=None, alias="status"),
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -435,12 +425,7 @@ async def list_series(
         )
     if status_filter:
         query["status"] = status_filter
-    docs = (
-        await db.series.find(query)
-        .sort("updated_at", -1)
-        .limit(MAX_LIST)
-        .to_list(length=MAX_LIST)
-    )
+    docs, total = await paging.find(db.series, query, [("updated_at", -1), ("_id", -1)])
     out = []
     for s in docs:
         latest = await _latest(db, s["_id"])
@@ -458,7 +443,7 @@ async def list_series(
                 "updated_at": s["updated_at"],
             }
         )
-    return out
+    return paging.answer(out, total)
 
 
 @router.post("", response_model=SeriesEditorOut, status_code=201)
@@ -616,22 +601,23 @@ async def save_series(
     return {"version_id": str(result.inserted_id), "version_number": latest_number + 1}
 
 
-@router.get("/{series_id}/versions", response_model=list[SeriesVersionOut])
+@router.get("/{series_id}/versions", response_model=Page[SeriesVersionOut])
 async def list_versions(
     series_id: str,
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
-    docs = await (
-        db.series_versions.find({"series_id": series["_id"]}, {"content": 0})
-        .sort("version_number", -1)
-        .limit(50)
-        .to_list(length=50)
+    docs, total = await paging.find(
+        db.series_versions,
+        {"series_id": series["_id"]},
+        [("version_number", -1)],
+        {"content": 0},
     )
-    return [
+    versions = [
         {
             "id": str(v["_id"]),
             "version_number": v["version_number"],
@@ -641,6 +627,7 @@ async def list_versions(
         }
         for v in docs
     ]
+    return paging.answer(versions, total)
 
 
 @router.get("/{series_id}/preview", response_model=PublicSeries)

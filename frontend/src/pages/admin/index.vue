@@ -6,6 +6,7 @@
 import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import api from '@/composables/useApi'
+import { countOf } from '@/utils/paging'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 
 const SVG: Record<string, string> = {
@@ -118,22 +119,13 @@ function fmtSince(iso: string) {
 
 onMounted(async () => {
   try {
-    const [usersRes, tutRes, assetRes] = await Promise.all([
-      api.get('/users'),
-      api.get('/tutorials'),
-      api.get('/assets'),
+    const [total_users, total_tutorials, published_tutorials, total_assets] = await Promise.all([
+      countOf('/users'),
+      countOf('/tutorials'),
+      countOf('/tutorials', { status: 'published' }),
+      countOf('/assets'),
     ])
-    const users = Array.isArray(usersRes.data) ? usersRes.data : []
-    const tuts = Array.isArray(tutRes.data) ? tutRes.data : (tutRes.data?.data ?? [])
-    const assets = Array.isArray(assetRes.data) ? assetRes.data : []
-    const published = tuts.filter((t: any) => t.status === 'published').length
-
-    stats.value = {
-      total_users: users.length,
-      total_tutorials: tuts.length,
-      published_tutorials: published,
-      total_assets: assets.length,
-    }
+    stats.value = { total_users, total_tutorials, published_tutorials, total_assets }
   } catch {
     /* show partial */
   } finally {

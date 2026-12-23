@@ -33,9 +33,7 @@ paths:
       tags:
       - users
       summary: List accounts
-      description: |
-        The first 200 accounts, in storage order. No paging, search or filter
-        (finding API-8).
+      description: Every account, newest first.
       operationId: list_users_api_v1_users_get
       x-source: services/user-svc/routers/users.py:list_users
       x-roles:
@@ -43,16 +41,32 @@ paths:
       x-kong-route: user-routes
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UserResponse'
-                title: Response List Users Api V1 Users Get
+                $ref: '#/components/schemas/Page_UserResponse_'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -582,6 +596,41 @@ components:
             - string
             - 'null'
             format: date-time
+    PageMeta:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        per_page:
+          type: integer
+          title: Per Page
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - total
+      - page
+      - per_page
+      - pages
+      title: PageMeta
+    Page_UserResponse_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/UserResponse'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[UserResponse]
     Problem:
       type: object
       description: |

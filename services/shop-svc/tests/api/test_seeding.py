@@ -155,7 +155,7 @@ async def test_a_shop_with_every_product_removed_stays_empty(api, db, tokens):
         r = await api.delete(f"/api/v1/shop/products/{doc['_id']}", headers=admin)
         assert r.status_code == 204
     await start()
-    assert (await api.get("/api/v1/shop/products")).json()["total"] == 0
+    assert (await api.get("/api/v1/shop/products")).json()["meta"]["total"] == 0
 
 
 # ---------------------------------------------------------------- a start that stopped half-way

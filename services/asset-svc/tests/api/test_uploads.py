@@ -220,7 +220,7 @@ async def test_the_content_decides_the_type_not_the_name(
             name
         )
     listed = await api.get(ASSETS, headers=author.headers)
-    assert listed.json()["items"] == []
+    assert listed.json()["data"] == []
     await nothing_was_added(db, stored, kafka_events, jobs)
 
     allowed = {

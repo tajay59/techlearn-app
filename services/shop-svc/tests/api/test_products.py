@@ -22,14 +22,14 @@ def admin(tokens):
 async def listed(api, **params) -> list[str]:
     r = await api.get(PRODUCTS, params=params)
     assert r.status_code == 200, r.text
-    return [item["sku"] for item in r.json()["items"]]
+    return [item["sku"] for item in r.json()["data"]]
 
 
 async def seen(api) -> dict:
     """What readers are shown; asking also fills all three caches."""
-    page = (await api.get(PRODUCTS, params={"page_size": 100})).json()
+    page = (await api.get(PRODUCTS, params={"per_page": 100})).json()
     return {
-        "prices": {item["sku"]: item["price"] for item in page["items"]},
+        "prices": {item["sku"]: item["price"] for item in page["data"]},
         "categories": (await api.get(f"{SHOP}/categories")).json(),
         "stock": (await api.get(f"{SHOP}/warehouse")).json(),
     }
@@ -43,12 +43,16 @@ async def product(db, sku: str = "TL-MCU-001") -> dict:
 
 
 async def test_anyone_browses_the_catalogue_a_page_at_a_time(api):
-    first = (await api.get(PRODUCTS, params={"page_size": 15})).json()
-    assert (first["total"], first["pages"], len(first["items"])) == (20, 2, 15)
-    second = (await api.get(PRODUCTS, params={"page_size": 15, "page": 2})).json()
-    skus = [i["sku"] for i in first["items"] + second["items"]]
+    first = (await api.get(PRODUCTS, params={"per_page": 15})).json()
+    assert (first["meta"]["total"], first["meta"]["pages"], len(first["data"])) == (
+        20,
+        2,
+        15,
+    )
+    second = (await api.get(PRODUCTS, params={"per_page": 15, "page": 2})).json()
+    skus = [i["sku"] for i in first["data"] + second["data"]]
     assert len(set(skus)) == 20
-    again = (await api.get(PRODUCTS, params={"page_size": 15})).json()
+    again = (await api.get(PRODUCTS, params={"per_page": 15})).json()
     assert again == first  # from the cache
 
 

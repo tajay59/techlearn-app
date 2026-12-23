@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from db.mongodb import get_db
 from db.redis import get_redis
+from techlearn_common.paging import Paging
 from utils.access import oid
 from utils.auth import get_current_claims, get_current_user
 
@@ -21,18 +22,15 @@ def _ser(doc: dict) -> dict:
 
 @router.get("")
 async def list_notifications(
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    docs = (
-        await db.notifications.find(
-            {"user_id": user_id},
-        )
-        .sort("created_at", -1)
-        .to_list(length=50)
+    docs, total = await paging.find(
+        db.notifications, {"user_id": user_id}, [("created_at", -1), ("_id", -1)]
     )
-    return [_ser(d) for d in docs]
+    return paging.answer([_ser(d) for d in docs], total)
 
 
 @router.put("/{notification_id}/read")
@@ -64,8 +62,8 @@ async def mark_all_read(
 
 @router.get("/admin/audit")
 async def admin_audit_log(
-    limit: int = Query(default=100, le=500),
     event: str = Query(default=None),
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -75,10 +73,8 @@ async def admin_audit_log(
     query: dict = {}
     if event:
         query["event"] = event
-    docs = (
-        await db.notifications.find(query).sort("created_at", -1).to_list(length=limit)
-    )
-    return [_ser(d) for d in docs]
+    docs, total = await paging.find(db.notifications, query, [("_id", -1)])
+    return paging.answer([_ser(d) for d in docs], total)
 
 
 @router.post("/ws-ticket")

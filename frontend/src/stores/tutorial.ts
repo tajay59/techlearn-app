@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import type { Tutorial, TutorialDifficulty, TutorialStatus, TutorialTheme } from '@/types/tutorial'
 
 export interface TutorialCreate {
@@ -25,9 +26,7 @@ export const useTutorialStore = defineStore('tutorial', () => {
   async function fetchMine() {
     loading.value = true
     try {
-      const res = await api.get<{ data?: Tutorial[] } | Tutorial[]>('/tutorials')
-      const raw = res.data
-      tutorials.value = Array.isArray(raw) ? raw : (raw.data ?? [])
+      tutorials.value = await allPages<Tutorial>('/tutorials')
     } finally {
       loading.value = false
     }

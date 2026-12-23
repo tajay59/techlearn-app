@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import { useBuilderStore } from '@/stores/builder'
 import { apiErrorMessage } from '@/utils/apiError'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
@@ -114,8 +115,7 @@ onMounted(fetchVersions)
 async function fetchVersions() {
   loading.value = true
   try {
-    const res = await api.get(`/tutorials/${props.tutorialId}/versions`)
-    versions.value = Array.isArray(res.data) ? res.data : []
+    versions.value = await allPages<Version>(`/tutorials/${props.tutorialId}/versions`, {}, 500)
   } catch {
     showToast('Could not load versions', 'err')
   } finally {

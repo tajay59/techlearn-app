@@ -13,6 +13,7 @@ from models.addresses import check_tree_addresses
 from models.block_props import check_tree_block_props
 from techlearn_common.mongo import Database, Document
 from techlearn_common.narrow import is_dict
+from techlearn_common.paging import Paging
 from techlearn_common.problems import Problem
 from utils import mqtt_access
 from utils.access import can_edit, get_editable_tutorial, oid
@@ -38,23 +39,22 @@ async def _assert_version_access(
 @router.get("/{tutorial_id}/versions")
 async def list_versions(
     tutorial_id: str,
+    paging: Paging = Depends(),
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
-    versions = (
-        await db.versions.find(
-            {"tutorial_id": ObjectId(tutorial_id)},
-            {"page_tree": 0},
-        )
-        .sort("version_number", -1)
-        .to_list(length=50)
+    versions, total = await paging.find(
+        db.versions,
+        {"tutorial_id": ObjectId(tutorial_id)},
+        [("version_number", -1)],
+        {"page_tree": 0},
     )
     for v in versions:
         v["id"] = str(v.pop("_id"))
         v["tutorial_id"] = str(v["tutorial_id"])
-    return versions
+    return paging.answer(versions, total)
 
 
 # Declared before /versions/{version_id}: routes match in order, and "compare"

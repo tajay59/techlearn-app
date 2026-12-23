@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from bson import ObjectId
 
 from routers.tutorials import list_published
+from techlearn_common.paging import Paging
 
 SAME_INSTANT = datetime(2026, 12, 21, 1, 51, 51, tzinfo=UTC)
 
@@ -66,11 +67,11 @@ def test_pages_together_hold_every_tutorial_once():
 
     async def all_pages():
         first = await list_published(
-            category=None, tags=None, page=1, per_page=6, db=db, redis=NoCache()
+            category=None, tags=None, paging=Paging(1, 6), db=db, redis=NoCache()
         )
         rest = [
             await list_published(
-                category=None, tags=None, page=n, per_page=6, db=db, redis=NoCache()
+                category=None, tags=None, paging=Paging(n, 6), db=db, redis=NoCache()
             )
             for n in range(2, first["meta"]["pages"] + 1)
         ]

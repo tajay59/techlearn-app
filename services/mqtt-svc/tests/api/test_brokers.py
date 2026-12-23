@@ -66,7 +66,8 @@ async def test_brokers_are_listed_oldest_first_with_their_state(api, admin):
         r = await api.post(BROKERS, json=LAB | {"name": name}, headers=admin)
         assert r.status_code == 201, r.text
     r = await api.get(BROKERS, headers=admin)
-    assert [b["name"] for b in r.json()] == ["First", "Second"]
+    assert r.json()["meta"]["total"] == 2
+    assert [b["name"] for b in r.json()["data"]] == ["First", "Second"]
     r = await api.get(f"{BROKERS}/bridges/state", headers=admin)
     assert [(b["name"], b["state"]) for b in r.json()] == [
         ("First", "disconnected"),

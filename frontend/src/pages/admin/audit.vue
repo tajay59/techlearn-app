@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 
 const SVG: Record<string, string> = {
@@ -131,8 +131,7 @@ const counts = computed(() => {
 async function fetchAudit() {
   loading.value = true
   try {
-    const res = await api.get('/notifications/admin/audit?limit=200')
-    entries.value = Array.isArray(res.data) ? res.data : []
+    entries.value = await allPages('/notifications/admin/audit', {}, 200)
   } catch {
     entries.value = []
   } finally {

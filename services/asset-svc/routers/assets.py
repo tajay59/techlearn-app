@@ -38,6 +38,7 @@ from services.asset_service import (
 from services.usage import find_uses
 from storage import storage
 from techlearn_common.mongo import Database, Document
+from techlearn_common.paging import DEFAULT_PER_PAGE, MAX_PER_PAGE, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import rfc3339
 from utils.auth import get_current_user
@@ -176,21 +177,20 @@ async def get_usage(
 
 @router.get("/trash")
 async def list_trash(
+    paging: Paging = Depends(),
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    items = (
-        await db.assets.find({"deleted_at": {"$ne": None}})
-        .sort("deleted_at", -1)
-        .to_list(length=200)
+    items, total = await paging.find(
+        db.assets, {"deleted_at": {"$ne": None}}, [("deleted_at", -1), ("_id", -1)]
     )
     for a in items:
         a["id"] = str(a.pop("_id"))
         a.setdefault("public_url", _public_url(a["id"]))
-    return {"items": items}
+    return paging.answer(items, total)
 
 
 _SORT_MAP = {
@@ -220,7 +220,7 @@ async def list_tags(
 @router.get("")
 async def list_assets(
     cursor: str | None = Query(None),
-    limit: int = Query(50, ge=1, le=100),
+    per_page: int = Query(DEFAULT_PER_PAGE, ge=1, le=MAX_PER_PAGE),
     type: str | None = Query(None),
     q: str | None = Query(None),
     sort: str | None = Query(None),
@@ -275,7 +275,7 @@ async def list_assets(
     if skip:
         items_pipeline.append({"$skip": skip})
     items_pipeline += [
-        {"$limit": limit + 1},
+        {"$limit": per_page + 1},
         {
             "$lookup": {
                 "from": "asset_refs",
@@ -293,9 +293,9 @@ async def list_assets(
     items = await (await db.assets.aggregate(items_pipeline)).to_list()
     total = await db.assets.count_documents(base_query)
 
-    has_more = len(items) > limit
+    has_more = len(items) > per_page
     if has_more:
-        items = items[:limit]
+        items = items[:per_page]
 
     next_cursor = None
     if has_more and items:
@@ -304,13 +304,14 @@ async def list_assets(
             if isinstance(last_dt, datetime):
                 next_cursor = rfc3339(last_dt)
         else:
-            next_cursor = str(skip + limit)
+            next_cursor = str(skip + per_page)
 
     for a in items:
         a["id"] = str(a.pop("_id"))
         a.setdefault("public_url", _public_url(a["id"]))
 
-    return {"items": items, "next_cursor": next_cursor, "total": total}
+    # By cursor, so without page numbers: files arrive while someone scrolls.
+    return {"data": items, "meta": {"total": total, "next_cursor": next_cursor}}
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)

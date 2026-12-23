@@ -14,8 +14,7 @@ operations:
     summary: Products, paged
     description: |
       Active products only. Cached for 60 seconds per combination of filters and
-      page. Paging uses `page_size` and returns `items`, unlike the tutorial lists
-      (`per_page`, `data`; finding API-8).
+      page.
     roles: [anyone]
     parameters:
       category: {description: 'A category key, or `all`.'}

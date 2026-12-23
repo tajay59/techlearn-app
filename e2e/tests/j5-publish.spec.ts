@@ -280,7 +280,7 @@ interface Notice {
   tutorial_id: string
   read: boolean
 }
-const noticesOf = (api: Api) => api.get<Notice[]>('/notifications')
+const noticesOf = async (api: Api) => (await api.get<{ data: Notice[] }>('/notifications')).data
 const about = (notices: Notice[], title: string) =>
   notices.filter(n => n.message.includes(title)).map(n => n.message)
 

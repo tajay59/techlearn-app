@@ -27,17 +27,18 @@ operations:
 
   GET /api/v1/assets/trash:
     summary: Files in the trash
-    description: The 200 most recently deleted. Purged for good after 7 days.
+    description: Latest deletion first. Purged for good after 7 days.
     roles: [admin]
     responses:
       "200":
         schema:
           type: object
-          required: [items]
+          required: [data, meta]
           properties:
-            items:
+            data:
               type: array
               items: {$ref: '#/components/schemas/Asset'}
+            meta: {$ref: '#/components/schemas/PageMeta'}
 
   GET /api/v1/assets/tags:
     summary: Every tag in use
@@ -53,13 +54,13 @@ operations:
     summary: The media library
     description: |
       Editors and admins see every file; others see their own uploads. Paged by
-      cursor: pass back `next_cursor` (a time when sorted by upload date, an
-      offset for other sorts) until it is null. `total` counts every match.
+      cursor, not by page number: pass back `meta.next_cursor` (a time when sorted by upload date, an
+      offset for other sorts) until it is null. `meta.total` counts every match.
     roles: [signed-in]
     errors: [400]
     app_rate_limit: 120 a minute per user
     parameters:
-      cursor: {description: '`next_cursor` from the previous page.'}
+      cursor: {description: '`meta.next_cursor` from the previous page.'}
       type:
         description: 'Only this kind of file: `image`, `video`, `pdf`.'
       q: {description: "Whole words of the file's name, in any case."}
@@ -409,13 +410,25 @@ schemas:
       ref_count: {type: integer, description: 'In lists and `GET /{id}` only.'}
   AssetPage:
     type: object
-    required: [items, next_cursor, total]
+    required: [data, meta]
     properties:
-      items:
+      data:
         type: array
         items: {$ref: '#/components/schemas/Asset'}
-      next_cursor: {type: [string, 'null']}
+      meta:
+        type: object
+        required: [total, next_cursor]
+        properties:
+          total: {type: integer}
+          next_cursor: {type: [string, 'null']}
+  PageMeta:
+    type: object
+    required: [total, page, per_page, pages]
+    properties:
       total: {type: integer}
+      page: {type: integer}
+      per_page: {type: integer}
+      pages: {type: integer, description: At least 1.}
   UploadResult:
     type: object
     required: [asset_id, public_url, status]

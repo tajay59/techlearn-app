@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 CategoryKey = Literal["mcu", "sensors", "pcbs", "cables", "tools"]
 StockStatus = Literal["in_stock", "low", "backorder"]
@@ -88,13 +88,3 @@ class ProductResponse(BaseModel):
     is_active: bool = True
     created_at: datetime
     updated_at: datetime
-
-
-class ProductListResponse(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    items: list[ProductResponse]
-    total: int
-    page: int
-    page_size: int
-    pages: int

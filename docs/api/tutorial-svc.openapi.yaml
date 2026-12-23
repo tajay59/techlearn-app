@@ -108,9 +108,8 @@ paths:
       - tutorials
       summary: List tutorials (Dashboard and admin view)
       description: |
-        An author's own tutorials, or everyone's for editors and admins: the first
-        200 in storage order, with their workflow, optionally of one status. No
-        paging or sorting (finding API-8).
+        An author's own tutorials, or everyone's for editors and admins, newest
+        first, with their workflow, optionally of one status.
       operationId: list_tutorials_api_v1_tutorials_get
       x-source: services/tutorial-svc/routers/tutorials.py:list_tutorials
       x-roles:
@@ -132,16 +131,31 @@ paths:
           - type: 'null'
           title: Status
         description: 'Only tutorials in this status: `draft`, `in_review`, `approved`, `published`, `archived`.'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TutorialResponse'
-                title: Response List Tutorials Api V1 Tutorials Get
+                $ref: '#/components/schemas/Page_TutorialResponse_'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -272,6 +286,7 @@ paths:
         required: false
         schema:
           type: integer
+          maximum: 1000000
           minimum: 1
           default: 1
           title: Page
@@ -686,8 +701,8 @@ paths:
     get:
       tags:
       - versions
-      summary: The 50 newest versions
-      description: Without their page trees. No paging (finding API-8).
+      summary: A tutorial's versions, newest first
+      description: Without their page trees.
       operationId: list_versions_api_v1_tutorials__tutorial_id__versions_get
       x-source: services/tutorial-svc/routers/versions.py:list_versions
       x-roles:
@@ -705,15 +720,41 @@ paths:
         schema:
           type: string
           title: Tutorial Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/VersionSummary'
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VersionSummary'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1367,7 +1408,7 @@ paths:
       tags:
       - progress
       summary: The caller's progress in every tutorial
-      description: Up to 200 records, in storage order.
+      description: Latest reading first.
       operationId: list_progress_api_v1_progress_get
       x-source: services/tutorial-svc/routers/progress.py:list_progress
       x-roles:
@@ -1375,15 +1416,42 @@ paths:
       x-kong-route: progress-routes
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Progress'
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Progress'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
@@ -1706,7 +1774,7 @@ paths:
     get:
       tags:
       - notifications
-      summary: The caller's 50 newest notifications
+      summary: The caller's notifications, newest first
       operationId: list_notifications_api_v1_notifications_get
       x-source: services/tutorial-svc/routers/notifications.py:list_notifications
       x-roles:
@@ -1714,15 +1782,42 @@ paths:
       x-kong-route: notification-routes
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Notification'
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
@@ -1803,15 +1898,6 @@ paths:
       security:
       - bearerAuth: []
       parameters:
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 500
-          default: 100
-          title: Limit
-        description: At most 500.
       - name: event
         in: query
         required: false
@@ -1820,15 +1906,41 @@ paths:
           title: Event
         description: 'Only this event: `submitted`, `approved`, `published`, `unpublished`, `transcode_ready`,
           `transcode_failed`.'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Notification'
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2027,6 +2139,7 @@ paths:
         required: false
         schema:
           type: integer
+          maximum: 1000000
           minimum: 1
           default: 1
           title: Page
@@ -2035,9 +2148,9 @@ paths:
         required: false
         schema:
           type: integer
-          maximum: 50
+          maximum: 100
           minimum: 1
-          default: 12
+          default: 20
           title: Per Page
       responses:
         '200':
@@ -2045,7 +2158,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SeriesCardPage'
+                $ref: '#/components/schemas/Page_SeriesCard_'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '429':
@@ -2177,7 +2290,7 @@ paths:
       tags:
       - series
       summary: Series to work on
-      description: Authors get their own; editors and admins all. At most 200, latest change first.
+      description: Authors get their own; editors and admins all. Latest change first.
       operationId: list_series_api_v1_series_get
       x-source: services/tutorial-svc/routers/series.py:list_series
       x-roles:
@@ -2198,16 +2311,31 @@ paths:
           - type: string
           - type: 'null'
           title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SeriesSummaryOut'
-                title: Response List Series Api V1 Series Get
+                $ref: '#/components/schemas/Page_SeriesSummaryOut_'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2394,7 +2522,7 @@ paths:
       tags:
       - series
       summary: The series' versions, newest first
-      description: At most 50, without their content.
+      description: Without their content.
       operationId: list_versions_api_v1_series__series_id__versions_get
       x-source: services/tutorial-svc/routers/series.py:list_versions
       x-roles:
@@ -2413,16 +2541,31 @@ paths:
         schema:
           type: string
           title: Series Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SeriesVersionOut'
-                title: Response List Versions Api V1 Series  Series Id  Versions Get
+                $ref: '#/components/schemas/Page_SeriesVersionOut_'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3342,22 +3485,26 @@ components:
           type: boolean
           const: true
     PageMeta:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        per_page:
+          type: integer
+          title: Per Page
+        pages:
+          type: integer
+          title: Pages
       type: object
       required:
       - total
       - page
       - per_page
       - pages
-      properties:
-        total:
-          type: integer
-        page:
-          type: integer
-        per_page:
-          type: integer
-        pages:
-          type: integer
-          description: At least 1.
+      title: PageMeta
     PageTreeIn:
       properties:
         schema_version:
@@ -3382,6 +3529,62 @@ components:
           title: Label
       type: object
       title: PageTreeIn
+    Page_SeriesCard_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/SeriesCard'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[SeriesCard]
+    Page_SeriesSummaryOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/SeriesSummaryOut'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[SeriesSummaryOut]
+    Page_SeriesVersionOut_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/SeriesVersionOut'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[SeriesVersionOut]
+    Page_TutorialResponse_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/TutorialResponse'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[TutorialResponse]
     Problem:
       type: object
       description: |
@@ -3823,20 +4026,6 @@ components:
       - title
       title: SeriesCard
       description: 'A published series in a list: home page, search (SER-4).'
-    SeriesCardPage:
-      properties:
-        data:
-          items:
-            $ref: '#/components/schemas/SeriesCard'
-          type: array
-          title: Data
-        meta:
-          $ref: '#/components/schemas/SeriesPageMeta'
-      type: object
-      required:
-      - data
-      - meta
-      title: SeriesCardPage
     SeriesContentIn:
       properties:
         title:
@@ -4032,27 +4221,6 @@ components:
       - tutorial_id
       - title
       title: SeriesItemOut
-    SeriesPageMeta:
-      properties:
-        total:
-          type: integer
-          title: Total
-        page:
-          type: integer
-          title: Page
-        per_page:
-          type: integer
-          title: Per Page
-        pages:
-          type: integer
-          title: Pages
-      type: object
-      required:
-      - total
-      - page
-      - per_page
-      - pages
-      title: SeriesPageMeta
     SeriesSave:
       properties:
         base_version_number:

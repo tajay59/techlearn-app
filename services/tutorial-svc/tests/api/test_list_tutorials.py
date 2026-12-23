@@ -15,7 +15,7 @@ async def create(api, user, title: str) -> None:
 async def titles(api, user, query: str = "") -> list[str]:
     r = await api.get(f"{TUTORIALS}{query}", headers=user.headers)
     assert r.status_code == 200, r.text
-    return [t["title"] for t in r.json()]
+    return [t["title"] for t in r.json()["data"]]
 
 
 async def test_authors_get_their_own_tutorials_and_editors_everyones(api, db, tokens):
@@ -26,7 +26,7 @@ async def test_authors_get_their_own_tutorials_and_editors_everyones(api, db, to
     assert await titles(api, ben, "?status=draft") == ["Ben's"]
     assert await titles(api, ben, "?status=published") == []
     for role in ("editor", "admin"):
-        assert await titles(api, tokens.user(role)) == ["Ann's", "Ben's"]
+        assert await titles(api, tokens.user(role)) == ["Ben's", "Ann's"]
 
 
 async def test_learners_get_no_list(api, tokens):

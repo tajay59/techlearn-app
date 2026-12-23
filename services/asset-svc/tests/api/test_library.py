@@ -24,21 +24,21 @@ async def listed(api, user, **params) -> dict:
 
 
 async def names(api, user, **params) -> list[str]:
-    return [a["original_name"] for a in (await listed(api, user, **params))["items"]]
+    return [a["original_name"] for a in (await listed(api, user, **params))["data"]]
 
 
 async def pages(api, user, **params) -> list[list[str]]:
     """Every page of the list, following the cursors. The total stays that of
     the whole list."""
     found, cursor = [], {}
-    total = (await listed(api, user, **params))["total"]
+    total = (await listed(api, user, **params))["meta"]["total"]
     while True:
         page = await listed(api, user, **params, **cursor)
-        assert page["total"] == total
-        found.append([a["id"] for a in page["items"]])
-        if page["next_cursor"] is None:
+        assert page["meta"]["total"] == total
+        found.append([a["id"] for a in page["data"]])
+        if page["meta"]["next_cursor"] is None:
             return found
-        cursor = {"cursor": page["next_cursor"]}
+        cursor = {"cursor": page["meta"]["next_cursor"]}
 
 
 @pytest_asyncio.fixture
@@ -76,11 +76,14 @@ async def test_authors_see_their_own_files_and_editors_everyones(
     await add_asset(db, stored.assets, author.id, original_name="binned", **trashed)
 
     page = await listed(api, author)
-    assert ([a["original_name"] for a in page["items"]], page["total"]) == (["mine"], 1)
+    assert ([a["original_name"] for a in page["data"]], page["meta"]["total"]) == (
+        ["mine"],
+        1,
+    )
     for role in ("editor", "admin"):
         page = await listed(api, tokens.user(role))
-        assert {a["original_name"] for a in page["items"]} == {"mine", "theirs"}
-        assert page["total"] == 2
+        assert {a["original_name"] for a in page["data"]} == {"mine", "theirs"}
+        assert page["meta"]["total"] == 2
 
 
 @pytest.mark.parametrize(
@@ -99,10 +102,10 @@ async def test_each_order_holds_across_pages(api, library, tokens, sort, expecte
     editor = tokens.user("editor")
     params = {"sort": sort} if sort else {}
     assert await names(api, editor, **params) == expected
-    found = await pages(api, editor, limit=2, **params)
+    found = await pages(api, editor, per_page=2, **params)
     ids = {doc["_id"]: name for name, doc in library.items()}
     assert [[ids[i] for i in page] for page in found] == [expected[:2], expected[2:]]
-    assert (await listed(api, editor, limit=2, **params))["total"] == 4
+    assert (await listed(api, editor, per_page=2, **params))["meta"]["total"] == 4
 
 
 @pytest.mark.parametrize("sort", ["largest", "smallest", "name"])
@@ -110,7 +113,7 @@ async def test_files_alike_are_each_listed_once_across_pages(
     api, db, stored, tokens, sort
 ):
     ids = [(await add_asset(db, stored.assets))["_id"] for _ in range(25)]
-    found = await pages(api, tokens.user("editor"), limit=4, sort=sort)
+    found = await pages(api, tokens.user("editor"), per_page=4, sort=sort)
     assert sorted(i for page in found for i in page) == sorted(ids)
 
 
@@ -137,8 +140,8 @@ async def test_filters_and_search(api, db, library, tokens, params, expected):
         {"original_name": "resistor codes.pdf"}, {"$set": {"purpose": "product"}}
     )
     page = await listed(api, tokens.user("editor"), **params)
-    assert {a["original_name"] for a in page["items"]} == expected
-    assert page["total"] == len(expected)
+    assert {a["original_name"] for a in page["data"]} == expected
+    assert page["meta"]["total"] == len(expected)
 
 
 @pytest.mark.parametrize(
@@ -155,7 +158,7 @@ async def test_what_a_listed_file_carries(api, db, library, tokens):
             {"asset_id": video, "tutorial_id": "t", "block_id": block}
         )
     page = await listed(api, tokens.user("editor"))
-    by_name = {a["original_name"]: a for a in page["items"]}
+    by_name = {a["original_name"]: a for a in page["data"]}
     assert by_name["Lab tour.mp4"]["ref_count"] == 2
     assert by_name["board wiring.png"]["ref_count"] == 0
     assert by_name["Lab tour.mp4"]["public_url"] == f"/media/{video}"
@@ -179,16 +182,15 @@ async def test_a_cursor_that_is_none_is_refused(api, library, tokens, params):
 
 async def test_a_page_holds_1_to_100_files(api, tokens):
     editor = tokens.user("editor")
-    for limit, status in ((0, 422), (1, 200), (100, 200), (101, 422)):
-        r = await api.get(ASSETS, params={"limit": limit}, headers=editor.headers)
-        assert r.status_code == status, limit
+    for per_page, status in ((0, 422), (1, 200), (100, 200), (101, 422)):
+        r = await api.get(ASSETS, params={"per_page": per_page}, headers=editor.headers)
+        assert r.status_code == status, per_page
 
 
 async def test_an_empty_library(api, tokens):
     assert await listed(api, tokens.user("editor")) == {
-        "items": [],
-        "next_cursor": None,
-        "total": 0,
+        "data": [],
+        "meta": {"total": 0, "next_cursor": None},
     }
 
 
@@ -373,7 +375,7 @@ async def test_into_the_trash_and_back(api, db, stored, tokens):
 
     async def trash():
         r = await api.get(f"{ASSETS}/trash", headers=admin.headers)
-        return [(a["id"], a["public_url"]) for a in r.json()["items"]]
+        return [(a["id"], a["public_url"]) for a in r.json()["data"]]
 
     r = await api.post(f"{ASSETS}/{asset_id}/restore", headers=admin.headers)
     assert (r.status_code, r.json()["detail"]) == (400, "Asset is not in trash")
@@ -411,7 +413,7 @@ async def test_the_trash_lists_the_latest_first(api, db, stored, tokens):
         for h in (2, 1, 3)
     ]
     r = await api.get(f"{ASSETS}/trash", headers=tokens.user("admin").headers)
-    assert [a["id"] for a in r.json()["items"]] == [ids[1], ids[0], ids[2]]
+    assert [a["id"] for a in r.json()["data"]] == [ids[1], ids[0], ids[2]]
 
 
 async def test_deleting_for_good_removes_the_uses_of_that_file_only(

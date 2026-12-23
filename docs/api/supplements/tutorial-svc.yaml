@@ -20,9 +20,8 @@ operations:
   GET /api/v1/tutorials:
     summary: List tutorials (Dashboard and admin view)
     description: |
-      An author's own tutorials, or everyone's for editors and admins: the first
-      200 in storage order, with their workflow, optionally of one status. No
-      paging or sorting (finding API-8).
+      An author's own tutorials, or everyone's for editors and admins, newest
+      first, with their workflow, optionally of one status.
     roles: [author, editor, admin]
     parameters:
       status:
@@ -177,16 +176,21 @@ operations:
 
   # ── Versions ─────────────────────────────────────────────────────────────
   GET /api/v1/tutorials/{tutorial_id}/versions:
-    summary: The 50 newest versions
-    description: Without their page trees. No paging (finding API-8).
+    summary: A tutorial's versions, newest first
+    description: Without their page trees.
     roles: [signed-in]
     access: Whoever may edit the tutorial.
     errors: [403, 404]
     responses:
       "200":
         schema:
-          type: array
-          items: {$ref: '#/components/schemas/VersionSummary'}
+          type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/VersionSummary'}
+            meta: {$ref: '#/components/schemas/PageMeta'}
 
   GET /api/v1/tutorials/{tutorial_id}/versions/compare:
     summary: Compare two versions block by block
@@ -361,13 +365,18 @@ operations:
   # ── Progress ─────────────────────────────────────────────────────────────
   GET /api/v1/progress:
     summary: The caller's progress in every tutorial
-    description: Up to 200 records, in storage order.
+    description: Latest reading first.
     roles: [signed-in]
     responses:
       "200":
         schema:
-          type: array
-          items: {$ref: '#/components/schemas/Progress'}
+          type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Progress'}
+            meta: {$ref: '#/components/schemas/PageMeta'}
 
   GET /api/v1/progress/resume:
     summary: Where to resume reading
@@ -455,13 +464,18 @@ operations:
 
   # ── Notifications ────────────────────────────────────────────────────────
   GET /api/v1/notifications:
-    summary: The caller's 50 newest notifications
+    summary: The caller's notifications, newest first
     roles: [signed-in]
     responses:
       "200":
         schema:
-          type: array
-          items: {$ref: '#/components/schemas/Notification'}
+          type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Notification'}
+            meta: {$ref: '#/components/schemas/PageMeta'}
 
   PUT /api/v1/notifications/{notification_id}/read:
     summary: Mark a notification read
@@ -490,14 +504,18 @@ operations:
       (DATA-11; decision D-3 adds `audit_log`).
     roles: [admin]
     parameters:
-      limit: {description: 'At most 500.'}
       event:
         description: 'Only this event: `submitted`, `approved`, `published`, `unpublished`, `transcode_ready`, `transcode_failed`.'
     responses:
       "200":
         schema:
-          type: array
-          items: {$ref: '#/components/schemas/Notification'}
+          type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Notification'}
+            meta: {$ref: '#/components/schemas/PageMeta'}
 
   POST /api/v1/notifications/ws-ticket:
     summary: Get a ticket for a WebSocket
@@ -597,7 +615,7 @@ operations:
 
   GET /api/v1/series:
     summary: Series to work on
-    description: Authors get their own; editors and admins all. At most 200, latest change first.
+    description: Authors get their own; editors and admins all. Latest change first.
     roles: [author, editor, admin]
 
   POST /api/v1/series:
@@ -636,7 +654,7 @@ operations:
 
   GET /api/v1/series/{series_id}/versions:
     summary: The series' versions, newest first
-    description: At most 50, without their content.
+    description: Without their content.
     roles: [author, editor, admin]
     errors: [403, 404]
 
@@ -721,14 +739,6 @@ schemas:
     properties:
       category: {type: string}
       count: {type: integer}
-  PageMeta:
-    type: object
-    required: [total, page, per_page, pages]
-    properties:
-      total: {type: integer}
-      page: {type: integer}
-      per_page: {type: integer}
-      pages: {type: integer, description: At least 1.}
   PublishedPage:
     type: object
     required: [data, meta]
