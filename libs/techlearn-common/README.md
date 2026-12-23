@@ -11,6 +11,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.logs` | none | `configure_logging`: every log line, uvicorn's, Celery's and the libraries' included, as one JSON object on stdout, without secrets or personal data (CONTRIBUTING 5.9). The images give its `log_config.json` to uvicorn |
 | `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping`. `object_id`: an ID from a request, or a 404. `Database` and `Document`, the types of what they give |
+| `techlearn_common.times` | none | `rfc3339`, `json_default`: times with their offset in JSON that a service writes itself, such as a cached answer |
 | `techlearn_common.narrow` | none | `is_dict`, `is_list`: `isinstance` for data of unknown shape, in a form pyright's strict mode understands (CONTRIBUTING 5.1) |
 | `techlearn_common.live_topics` | none | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |
 | `techlearn_common.web` | none | `SecurityHeadersMiddleware`, the headers every answer carries; `add_health`: the `GET /api/v1/health` that Docker's health check asks |

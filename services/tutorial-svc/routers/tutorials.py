@@ -16,6 +16,7 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from techlearn_common.times import json_default
 from utils import home_counts, mqtt_access
 from utils.access import get_editable_tutorial, oid, own_id
 from utils.auth import get_current_user
@@ -280,7 +281,9 @@ async def list_published(
 
     try:
         await redis.setex(
-            cache_key, PUBLISHED_LIST_CACHE_TTL, json.dumps(payload, default=str)
+            cache_key,
+            PUBLISHED_LIST_CACHE_TTL,
+            json.dumps(payload, default=json_default),
         )
     except Exception:
         pass

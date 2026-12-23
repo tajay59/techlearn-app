@@ -47,10 +47,7 @@ export function fmtSize(bytes: number | null | undefined): string {
 }
 
 export function fmtAge(iso: string): string {
-  // Backend stores naive UTC datetimes (no Z/offset). Appending Z forces
-  // the browser to parse as UTC rather than local time.
-  const utc = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z'
-  const diff = Date.now() - new Date(utc).getTime()
+  const diff = Date.now() - new Date(iso).getTime()
   const m = Math.floor(diff / 60_000)
   if (m < 1) return 'just now'
   if (m < 60) return `${m}m ago`
@@ -58,7 +55,7 @@ export function fmtAge(iso: string): string {
   if (h < 24) return `${h}h ago`
   const d = Math.floor(h / 24)
   if (d < 7) return `${d}d ago`
-  return new Date(utc).toLocaleDateString()
+  return new Date(iso).toLocaleDateString()
 }
 
 /**

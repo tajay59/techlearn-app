@@ -13,11 +13,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 
 if os.environ.get("TL_IMPL") == "service":
     pytest.importorskip("pymongo")  # a service without the mongo extra skips these
 
-from techlearn_common.mongo import CLIENT_OPTIONS, MongoConnection  # noqa: E402
+from techlearn_common.mongo import (  # noqa: E402
+    CLIENT_OPTIONS,
+    MongoConnection,
+    object_id,
+)
 
 URI = "mongodb://127.0.0.1:1/techlearn-tests"
 
@@ -38,6 +43,7 @@ def test_ping_before_connect_fails():
 
 def test_the_client_options_are_the_services_ones():
     assert CLIENT_OPTIONS == {
+        "tz_aware": True,
         "serverSelectionTimeoutMS": 5000,
         "connectTimeoutMS": 5000,
         "socketTimeoutMS": 10000,
@@ -132,3 +138,18 @@ def test_the_services_module_configures_the_package():
     assert (conn._uri, conn._db_name) == (settings.mongo_uri, settings.mongo_db_name)
     for name in ("connect", "disconnect", "get_db", "ping"):
         assert getattr(mongodb, name) == getattr(conn, name)
+
+
+@pytest.mark.parametrize("bad", ["", "not-an-id", "675f9a1c2b3e4d5f6a7b8c9"])
+def test_an_id_that_isnt_well_formed_is_not_found(bad):
+    with pytest.raises(HTTPException) as refused:
+        object_id(bad, "Tutorial not found")
+    assert (refused.value.status_code, refused.value.detail) == (
+        404,
+        "Tutorial not found",
+    )
+
+
+def test_a_well_formed_id_is_read():
+    text = "675f9a1c2b3e4d5f6a7b8c9d"
+    assert str(object_id(text)) == text

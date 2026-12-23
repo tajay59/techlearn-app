@@ -38,6 +38,7 @@ from services.asset_service import (
 from services.usage import find_uses
 from storage import storage
 from techlearn_common.mongo import Database, Document
+from techlearn_common.times import rfc3339
 from utils.auth import get_current_user
 from utils.rate_limit import rate_limiter
 from utils.sanitise import sanitise_filename
@@ -299,7 +300,7 @@ async def list_assets(
         if use_cursor:
             last_dt = items[-1].get("uploaded_at")
             if isinstance(last_dt, datetime):
-                next_cursor = last_dt.isoformat()
+                next_cursor = rfc3339(last_dt)
         else:
             next_cursor = str(skip + limit)
 

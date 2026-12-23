@@ -435,7 +435,7 @@ async def test_deleting_for_good_removes_the_uses_of_that_file_only(
 
 async def test_moving_many_files_to_the_trash(api, db, stored, tokens):
     editor = tokens.user("editor")
-    long_ago = datetime(2026, 1, 1)
+    long_ago = datetime(2026, 1, 1, tzinfo=UTC)
     one, two, kept = [(await add_asset(db, stored.assets))["_id"] for _ in range(3)]
     already = await add_asset(
         db, stored.assets, deleted_at=long_ago, deleted_by="someone"

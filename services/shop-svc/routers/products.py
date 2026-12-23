@@ -17,6 +17,7 @@ from models.product import (
     ProductUpdate,
 )
 from techlearn_common.mongo import object_id
+from techlearn_common.times import json_default
 from utils.auth import get_current_user, require_admin
 
 router = APIRouter()
@@ -201,7 +202,7 @@ async def list_products(
 
     try:
         await redis.setex(
-            cache_key, PRODUCT_LIST_CACHE_TTL, json.dumps(payload, default=str)
+            cache_key, PRODUCT_LIST_CACHE_TTL, json.dumps(payload, default=json_default)
         )
     except Exception:
         pass

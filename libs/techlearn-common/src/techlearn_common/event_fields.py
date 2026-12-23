@@ -10,6 +10,8 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from techlearn_common.times import rfc3339
+
 SCHEMA_VERSION = 1
 
 # The field that holds the entity's ID, by the first part of the topic's name.
@@ -29,7 +31,7 @@ def with_event_fields(payload: dict[str, Any]) -> dict[str, Any]:
     that has them keeps them."""
     return {
         "event_id": str(uuid.uuid4()),
-        "occurred_at": datetime.now(UTC).isoformat(),
+        "occurred_at": rfc3339(datetime.now(UTC)),
         "schema_version": SCHEMA_VERSION,
         **payload,
     }

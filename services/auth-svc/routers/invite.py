@@ -46,8 +46,6 @@ async def _find_invite(db, token: str) -> dict:
         {"invite_token_hash": _hash(token), "invite_status": "pending"}
     )
     expires = (user or {}).get("invite_expires_at")
-    if expires is not None and expires.tzinfo is None:
-        expires = expires.replace(tzinfo=UTC)
     if not user or expires is None or expires < datetime.now(UTC):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID)
     return user

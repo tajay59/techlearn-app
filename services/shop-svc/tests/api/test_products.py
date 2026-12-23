@@ -102,7 +102,7 @@ async def test_one_product_is_read_by_its_id(api, db):
     r = await api.get(f"{PRODUCTS}/{doc['_id']}")
     assert (r.status_code, r.json()["sku"]) == (200, "TL-MCU-001")
     assert (await api.get(f"{PRODUCTS}/{ObjectId()}")).status_code == 404
-    assert (await api.get(f"{PRODUCTS}/nonsense")).status_code == 400
+    assert (await api.get(f"{PRODUCTS}/nonsense")).status_code == 404
 
 
 async def test_a_damaged_cache_entry_is_read_again_from_the_database(api):
@@ -270,8 +270,8 @@ async def test_an_id_that_isnt_well_formed_names_no_product(api, admin):
     bad = f"{PRODUCTS}/not-an-id"
     answers = [
         await api.get(bad),
-        await api.put(bad, json={"name": "Board"}, headers=admin),
-        await api.delete(bad, headers=admin),
+        await api.put(bad, json={"name": "Board"}, headers=admin.headers),
+        await api.delete(bad, headers=admin.headers),
     ]
     assert [(r.status_code, r.json()["detail"]) for r in answers] == [
         (404, "Product not found")

@@ -36,6 +36,7 @@ from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
 
 from techlearn_common.event_fields import event_key, with_event_fields
+from techlearn_common.times import json_default
 
 if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
     from techlearn_common.mongo import Database, Document
@@ -54,7 +55,7 @@ class _Sender(Protocol):
 
 
 def _serialize(value: Any) -> bytes:
-    return json.dumps(value, default=str).encode()
+    return json.dumps(value, default=json_default).encode()
 
 
 class EventProducer:

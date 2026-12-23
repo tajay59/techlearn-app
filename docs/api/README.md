@@ -120,7 +120,7 @@ An ID that isn't well formed is a `404`, like any other ID that names nothing (`
 
 ### 4.4 Timestamps
 
-The convention (C-4): RFC 3339, in UTC, with the offset, for example `2026-12-16T14:02:11Z`. Responses don't follow it yet. Times read back from MongoDB have no offset (`2026-12-16T14:02:11.482000`), and the cached list of published tutorials writes them with a space (`2026-12-16 14:02:11`). A browser reads a time without an offset as local time, so the SPA shows them 5 hours off in Jamaica (API-2). Times that a service creates and sends straight away (notifications, MQTT values) do carry `+00:00`.
+RFC 3339, in UTC, with the offset (C-4): `2026-12-16T14:02:11Z`, or with `+00:00` instead of `Z`. Clients must accept both, and any number of decimals in the seconds. Cached answers follow it too.
 
 ### 4.5 Pagination
 
@@ -423,7 +423,7 @@ The release in which the services and the SPA switch together, before the public
 
 1. **Problem details** for every error, from the services and from Kong (A-2, section 5.4). Fixes API-3 and API-4.
 2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29.
-3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2.
+3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2. Built, ahead of 1.0.0.
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.
 6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.

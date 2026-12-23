@@ -245,7 +245,6 @@ paths:
       tags:
       - shop
       summary: One active product
-      description: An ID that isn't an ObjectId is a 400 here.
       operationId: get_product_api_v1_shop_products__product_id__get
       x-source: services/shop-svc/routers/products.py:get_product
       x-roles:
@@ -268,8 +267,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -316,8 +313,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -360,8 +355,6 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

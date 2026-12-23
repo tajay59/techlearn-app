@@ -20,7 +20,10 @@ Database = AsyncDatabase[Document]
 # A request waits at most 5 s for a server or a pooled connection, so a
 # database that is down fails health checks and requests quickly instead of
 # holding them for PyMongo's 30 s default.
+# Times come back in UTC and say so, as they were written: without tz_aware
+# they have no offset, and a browser reads such a time as local.
 CLIENT_OPTIONS: dict[str, Any] = {
+    "tz_aware": True,
     "serverSelectionTimeoutMS": 5000,
     "connectTimeoutMS": 5000,
     "socketTimeoutMS": 10000,
