@@ -163,7 +163,14 @@ remaining() {
   curl -s -o /dev/null -D - -H "X-Forwarded-For: $1" "$BASE_URL/api/v1/tutorials/published" \
     | tr -d '\r' | awk -F': ' 'tolower($1) == "x-ratelimit-remaining-minute" {print $2}'
 }
-a1="$(remaining 203.0.113.7)"; a2="$(remaining 203.0.113.7)"; b1="$(remaining 198.51.100.9)"
+a1="$(remaining 203.0.113.7)"
+# Kong counts a request in the background, so the next one may still see the old count.
+for _ in 1 2 3 4 5; do
+  a2="$(remaining 203.0.113.7)"
+  [[ -n "$a1" && "$a2" -lt "$a1" ]] && break
+  sleep 1
+done
+b1="$(remaining 198.51.100.9)"
 [[ -n "$a1" && "$a2" -lt "$a1" && "$b1" -gt "$a2" ]] \
   || fail "rate limits don't count clients separately (A: $a1 then $a2, B: $b1)"
 pass "rate limits count each client separately (A: $a1 then $a2, B: $b1)"
