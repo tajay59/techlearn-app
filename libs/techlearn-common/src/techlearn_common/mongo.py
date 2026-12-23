@@ -5,13 +5,20 @@ sizes everywhere. A service's `db/mongodb.py` makes one `MongoConnection` from
 its settings and exposes `connect`, `disconnect`, `get_db` and `ping`.
 """
 
+from typing import Any
+
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
+
+# What PyMongo reads and writes. The values are Any: MongoDB checks no shape
+# yet (Data Schema D-8), and older documents lack newer fields.
+Document = dict[str, Any]
+Database = AsyncDatabase[Document]
 
 # A request waits at most 5 s for a server or a pooled connection, so a
 # database that is down fails health checks and requests quickly instead of
 # holding them for PyMongo's 30 s default.
-CLIENT_OPTIONS = {
+CLIENT_OPTIONS: dict[str, Any] = {
     "serverSelectionTimeoutMS": 5000,
     "connectTimeoutMS": 5000,
     "socketTimeoutMS": 10000,
@@ -27,7 +34,7 @@ class MongoConnection:
     def __init__(self, uri: str, db_name: str):
         self._uri = uri
         self._db_name = db_name
-        self.client: AsyncMongoClient | None = None
+        self.client: AsyncMongoClient[Document] | None = None
 
     async def connect(self) -> None:
         # The client connects in the background; this doesn't wait for a server.
@@ -37,7 +44,7 @@ class MongoConnection:
         if self.client:
             await self.client.close()
 
-    def get_db(self) -> AsyncDatabase:
+    def get_db(self) -> Database:
         assert self.client is not None, (
             "MongoDB client not initialised — call connect() first"
         )

@@ -1,3 +1,6 @@
+# pyright: strict
+# pyright: reportMissingTypeStubs=false
+# (aiokafka has annotations, but isn't marked as typed: PEP 561)
 """The Kafka producer every publishing service uses, with a fallback outbox
 (TAD RISK-14, ADR-0028).
 
@@ -23,28 +26,40 @@ import asyncio
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any, Protocol
 
 import structlog
 from aiokafka import AIOKafkaProducer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
 
+if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
+    from techlearn_common.mongo import Database, Document
+
 log = structlog.get_logger("kafka.producer")
 
 
-def _serialize(value) -> bytes:
+class _Sender(Protocol):
+    """What this uses of a connected AIOKafkaProducer, whose own `send_and_wait`
+    says nothing about its parameters."""
+
+    async def send_and_wait(self, topic: str, value: Any, /) -> object: ...
+    async def stop(self) -> None: ...
+
+
+def _serialize(value: Any) -> bytes:
     return json.dumps(value, default=str).encode()
 
 
 class EventProducer:
-    SEND_TIMEOUT = 5  # seconds to wait for Kafka's acknowledgement
+    SEND_TIMEOUT: float = 5  # seconds to wait for Kafka's acknowledgement
     DRAIN_INTERVAL = 15  # seconds between outbox passes
     LEASE = timedelta(seconds=60)
 
     def __init__(
         self,
         bootstrap_servers: str,
-        get_db: Callable,
+        get_db: Callable[[], Database],
         ensure_topics: dict[str, dict[str, str]] | None = None,
     ):
         """`get_db` is called when the outbox is needed, so it may be the
@@ -55,9 +70,9 @@ class EventProducer:
         self.bootstrap_servers = bootstrap_servers
         self.get_db = get_db
         self.ensure_topics = ensure_topics if ensure_topics is not None else {}
-        self._producer: AIOKafkaProducer | None = None
+        self._producer: _Sender | None = None
         self._ready = False
-        self._tasks: list[asyncio.Task] = []
+        self._tasks: list[asyncio.Task[None]] = []
 
     async def _ensure_topics(self) -> None:
         if not self.ensure_topics:
@@ -128,8 +143,8 @@ class EventProducer:
         if self._producer:
             await self._producer.stop()
 
-    async def _send(self, topic: str, payload: dict) -> bool:
-        if not self._ready:
+    async def _send(self, topic: str, payload: dict[str, Any]) -> bool:
+        if not self._ready or self._producer is None:
             return False
         try:
             await asyncio.wait_for(
@@ -140,12 +155,12 @@ class EventProducer:
             log.warning("kafka_send_failed", topic=topic, error=repr(exc))
             return False
 
-    async def publish(self, topic: str, payload: dict) -> None:
+    async def publish(self, topic: str, payload: dict[str, Any]) -> None:
         """Send an event; if Kafka can't take it now, queue it in the outbox."""
         if await self._send(topic, payload):
             return
         now = datetime.now(UTC)
-        entry = {
+        entry: Document = {
             "topic": topic,
             "payload": payload,
             "created_at": now,
