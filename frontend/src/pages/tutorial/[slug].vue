@@ -21,6 +21,7 @@ const pageTree = ref<PageTree | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 const readPct = ref(0)
+const resumedAt = ref(0) // where an earlier visit stopped; 0 on a first visit
 const lastBlockId = ref<string | null>(null)
 
 // The series this tutorial is part of, if any (PRD SER-2, SER-3)
@@ -132,6 +133,8 @@ async function loadProgress() {
       /* 404 = no record yet, that's fine */
     }
   }
+
+  resumedAt.value = readPct.value
 
   // Scroll to last position after DOM renders
   if (lastBlockId.value) {
@@ -453,13 +456,13 @@ function safeCssValue(v: string | null | undefined): string | undefined {
             {{ tutorial.metadata.read_time_minutes }} min read
           </span>
           <!-- Resume indicator -->
-          <span v-if="readPct > 0 && readPct < 100" class="flex items-center gap-1 text-blue-700">
-            <AppIcon icon="bookmark" class="text-[13px]" aria-hidden="true" />
-            Resuming at {{ readPct }}%
-          </span>
-          <span v-else-if="readPct >= 100" class="flex items-center gap-1 text-green-700">
+          <span v-if="readPct >= 100" class="flex items-center gap-1 text-green-700">
             <AppIcon icon="check_circle" class="text-[13px]" aria-hidden="true" />
             Completed
+          </span>
+          <span v-else-if="resumedAt > 0" class="flex items-center gap-1 text-blue-700">
+            <AppIcon icon="bookmark" class="text-[13px]" aria-hidden="true" />
+            Resuming at {{ resumedAt }}%
           </span>
         </div>
       </header>
