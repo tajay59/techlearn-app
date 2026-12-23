@@ -8,15 +8,19 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x. Everything is built.
+The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
 
-#### Changed
+## [0.10.0] - 2026-12-24
+
+Ships with TechLearn 0.14.0. All of this was planned for 1.0.0 and is breaking for a client of 0.9.0. 0.x makes no compatibility promise yet: the SPA in the same release already follows it.
+
+### Changed
 
 - **Errors** are RFC 9457 problem details (`application/problem+json`) from every service and from Kong, with the problem types in README section 5.2. `detail` is always a sentence. Clients act on `type`. (A-2; API-3, API-4)
 - **A workflow action in the wrong state** answers `409` with type `invalid-transition`, not `422`. (A-8; API-29)
 - **Lists** all take `page` and `per_page` (default 20, max 100) and answer `{data: [...], meta: {total, page, per_page, pages}}`. The shop's `items`, `page_size` and the asset library's `items` move into that shape; the asset library keeps its cursor in `meta.next_cursor`. The library's `limit` is `per_page`, and the audit list's too. Lists that had no paging (users, all tutorials, versions, progress, notifications, trash, MQTT brokers, series and their versions) get it, newest first. (A-6; API-8, API-17)
 
-#### Removed
+### Removed
 
 What nothing used, from README section 11 (A-7):
 

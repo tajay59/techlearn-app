@@ -10,6 +10,41 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
+Images `0.14.0` · [app#125], [app#126], [app#127], [app#130] · API and events: contract 0.10.0
+
+**Release notes.** Error messages now say what is wrong, field by field, and who is editing a tutorial that is locked. Admin > Users, Admin > Tutorials and the Dashboard show everything, not only the first 200. Annotated code can be read on a phone, and the builder's top bar fits a small laptop's screen. The Learn page lists the tracks, so a category without a track no longer shows there. Admins: the welcome e-mail is gone; only accounts made with a password got it, and people are invited instead. Pages that were open during the update need to be reloaded.
+
+### Upgrade
+
+- **From 0.13.0**, which production runs: nothing to run before the deploy, and nothing to add to `.env`. Deploy as usual, `git fetch -q --tags && bash <(git show v0.14.0:scripts/deploy/deploy.sh) 0.14.0`, then restart Kong (the next bullet). From an older version, do the *Upgrade* steps of the versions in between too.
+- **After the deploy, restart Kong** so that it reads the new `kong/kong.yml`: from `/opt/techlearn`, `docker compose restart kong` (plain `docker compose`, no `-f`). `deploy.sh` recreates only containers whose definition changed, and Kong's didn't. Until then the gateway's own errors, such as "too many requests", keep the old format, and the site shows a general message for them. Do the same after a rollback.
+- The site and the services change together. A page that was open before the deploy still speaks the old API: some of its lists and messages fail until it is reloaded. Work in the builder is kept on the device meanwhile.
+- The database doesn't change, so going back with `deploy.sh --rollback` works.
+- Anything outside TechLearn that uses the API must follow docs/api/CHANGELOG.md, contract 0.10.0: errors, lists and some addresses are different.
+
+### Changed
+
+- Error messages say what is wrong, field by field, and who is editing a locked tutorial. The services and the gateway answer every error in one standard format (problem details). (P1-23)
+- Every list of the API comes in pages of the same shape. (P1-23)
+
+### Removed
+
+- API routes and events that nothing used: `POST /users`, `GET /users/me`, `GET /tutorials/categories`, `GET /mqtt/latest`, and the events about uploads and shop products. (P1-23)
+- The welcome e-mail. Only accounts that an admin made with a password got one, and admins invite people instead. (P1-23)
+
+### Fixed
+
+- Annotated code can be read on a phone: the notes are under the code, where they used to stand beside it and leave it no room. (BLK-1)
+- The builder's top bar fits a 1,280 px window, with the whole of "Submit for Review" and the tutorial's title in sight. On smaller windows Edit, Preview and Mobile are icons, whose names show when you point at them. (Design Brief DES-19)
+- Asset library in the builder:
+  - Cancel can be seen in the message that a file is in use, and in the list view; it was white on white.
+  - The question before a delete says that the file goes to the trash and an admin can restore it for 7 days, where it said it couldn't be undone.
+- The settings of the MQTT value and gauge blocks show the number of decimals that readers get. For a new value block they said 1 where readers got 2.
+- Admin > Users, Admin > Tutorials and the Dashboard show everything, not only the first 200, and the version history the newest 500 versions, not 50. (P1-23)
+- The admin home page counts files, and counts past 200. (P1-23)
+
 ## [0.13.0] - 2026-12-23
 
 Images `0.13.0` · [app#104], [app#105], [app#106], [app#107], [app#108], [app#109], [app#110], [app#111], [app#112], [app#113], [app#114], [app#115], [app#116], [app#117], [app#118], [app#119], [app#120], [app#121], [app#124], [app#128] · API and events: contract 0.9.0
@@ -759,7 +794,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/tajay59/techlearn-app/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...v0.11.0
@@ -858,3 +894,7 @@ Defaults chosen while writing, which can be changed:
 [app#121]: https://github.com/tajay59/techlearn-app/pull/121
 [app#124]: https://github.com/tajay59/techlearn-app/pull/124
 [app#128]: https://github.com/tajay59/techlearn-app/pull/128
+[app#125]: https://github.com/tajay59/techlearn-app/pull/125
+[app#126]: https://github.com/tajay59/techlearn-app/pull/126
+[app#127]: https://github.com/tajay59/techlearn-app/pull/127
+[app#130]: https://github.com/tajay59/techlearn-app/pull/130

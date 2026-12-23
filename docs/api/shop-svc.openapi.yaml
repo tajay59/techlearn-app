@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: TechLearn Shop Service API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     The hardware catalogue: products, category counts and warehouse figures.
     Prefix `/api/v1/shop`. Reading is public; changes are for admins. Prices are
@@ -14,7 +14,7 @@ info:
     **Every product change hangs** (finding API-1): create, update and delete save
     the change, then never answer, and the request ends in a gateway timeout.
 
-    **Contract version** 0.9.0 describes the code as released in 0.13.0. Conventions,
+    **Contract version** 0.10.0 describes the code as released in 0.14.0. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
