@@ -102,3 +102,13 @@ async def test_topics_in_use_come_from_the_latest_and_the_published_versions(api
     )
     wanted = await subscriber.topics_in_use(db, get_redis())
     assert wanted == {"b1": {"shown", "newest"}}
+
+
+async def test_an_id_that_isnt_well_formed_names_no_broker(api, admin):
+    bad = f"{BROKERS}/not-an-id"
+    answers = [
+        await api.put(bad, json={"name": "Lab"}, headers=admin),
+        await api.delete(bad, headers=admin),
+        await api.post(f"{bad}/test", headers=admin),
+    ]
+    assert [r.status_code for r in answers] == [404, 404, 404]

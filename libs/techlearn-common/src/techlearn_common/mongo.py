@@ -7,6 +7,8 @@ its settings and exposes `connect`, `disconnect`, `get_db` and `ping`.
 
 from typing import Any
 
+from bson import ObjectId
+from fastapi import HTTPException
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -26,6 +28,14 @@ CLIENT_OPTIONS: dict[str, Any] = {
     "minPoolSize": 5,
     "waitQueueTimeoutMS": 5000,
 }
+
+
+def object_id(value: str, detail: str | None = None) -> ObjectId:
+    """An ID from a request. One that isn't well formed names nothing, so it is
+    a 404 like any other unknown ID (docs/api/README.md, section 4.3)."""
+    if not ObjectId.is_valid(value):
+        raise HTTPException(status_code=404, detail=detail)
+    return ObjectId(value)
 
 
 class MongoConnection:

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db.mongodb import get_db
+from techlearn_common.mongo import object_id
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -57,7 +58,7 @@ async def _take_back_if_gone(db, result, user_id: str, tutorial_id: str) -> None
         return
     if not await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 1}):
         code = 401
-    elif not await db.tutorials.find_one({"_id": ObjectId(tutorial_id)}, {"_id": 1}):
+    elif not await db.tutorials.find_one({"_id": object_id(tutorial_id)}, {"_id": 1}):
         code = 404
     else:
         return
@@ -124,7 +125,7 @@ async def get_progress(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         }
     )
     if not doc:
@@ -158,13 +159,13 @@ async def upsert_progress(
     result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         },
         {
             "$set": update_fields,
             "$setOnInsert": {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
                 "started_at": now,
                 "quiz_results": [],
             },
@@ -188,12 +189,12 @@ async def submit_quiz(
     result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         },
         {
             "$setOnInsert": {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
                 "read_percentage": 0,
                 "started_at": now,
                 "last_accessed": now,
@@ -209,7 +210,7 @@ async def submit_quiz(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
             "quiz_results.quiz_block_id": body.quiz_block_id,
         }
     )
@@ -218,7 +219,7 @@ async def submit_quiz(
         await db.progress.update_one(
             {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
                 "quiz_results.quiz_block_id": body.quiz_block_id,
             },
             {
@@ -235,7 +236,7 @@ async def submit_quiz(
         await db.progress.update_one(
             {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
             },
             {
                 "$push": {
@@ -265,7 +266,7 @@ async def get_flashcard_progress(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         }
     )
     if not doc:
@@ -295,12 +296,12 @@ async def save_flashcard_progress(
     result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         },
         {
             "$setOnInsert": {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
                 "read_percentage": 0,
                 "started_at": now,
                 "last_accessed": now,
@@ -316,7 +317,7 @@ async def save_flashcard_progress(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
             "flashcard_results.block_id": block_id,
         }
     )
@@ -326,7 +327,7 @@ async def save_flashcard_progress(
             await db.progress.update_one(
                 {
                     "user_id": ObjectId(user_id),
-                    "tutorial_id": ObjectId(tutorial_id),
+                    "tutorial_id": object_id(tutorial_id),
                     "flashcard_results.block_id": block_id,
                 },
                 {
@@ -339,7 +340,7 @@ async def save_flashcard_progress(
             await db.progress.update_one(
                 {
                     "user_id": ObjectId(user_id),
-                    "tutorial_id": ObjectId(tutorial_id),
+                    "tutorial_id": object_id(tutorial_id),
                     "flashcard_results.block_id": block_id,
                 },
                 {
@@ -358,7 +359,7 @@ async def save_flashcard_progress(
         await db.progress.update_one(
             {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
             },
             {"$push": {"flashcard_results": entry}},
         )
@@ -377,7 +378,7 @@ async def get_procedure_progress(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         }
     )
     if not doc:
@@ -404,12 +405,12 @@ async def save_procedure_progress(
     result = await db.progress.update_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
         },
         {
             "$setOnInsert": {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
                 "read_percentage": 0,
                 "started_at": now,
                 "last_accessed": now,
@@ -425,7 +426,7 @@ async def save_procedure_progress(
     doc = await db.progress.find_one(
         {
             "user_id": ObjectId(user_id),
-            "tutorial_id": ObjectId(tutorial_id),
+            "tutorial_id": object_id(tutorial_id),
             "procedure_results.block_id": block_id,
         }
     )
@@ -435,7 +436,7 @@ async def save_procedure_progress(
             await db.progress.update_one(
                 {
                     "user_id": ObjectId(user_id),
-                    "tutorial_id": ObjectId(tutorial_id),
+                    "tutorial_id": object_id(tutorial_id),
                     "procedure_results.block_id": block_id,
                 },
                 {
@@ -447,7 +448,7 @@ async def save_procedure_progress(
             await db.progress.update_one(
                 {
                     "user_id": ObjectId(user_id),
-                    "tutorial_id": ObjectId(tutorial_id),
+                    "tutorial_id": object_id(tutorial_id),
                     "procedure_results.block_id": block_id,
                 },
                 {
@@ -464,7 +465,7 @@ async def save_procedure_progress(
         await db.progress.update_one(
             {
                 "user_id": ObjectId(user_id),
-                "tutorial_id": ObjectId(tutorial_id),
+                "tutorial_id": object_id(tutorial_id),
             },
             {"$push": {"procedure_results": entry}},
         )

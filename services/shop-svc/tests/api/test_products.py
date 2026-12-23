@@ -264,3 +264,15 @@ async def test_a_deleted_products_number_can_be_used_again(api, db, tokens):
         assert r.status_code == status
     kept = await db.shop_products.find({"sku": old["sku"]}).to_list()
     assert sorted(d["is_active"] for d in kept) == [False, True]
+
+
+async def test_an_id_that_isnt_well_formed_names_no_product(api, admin):
+    bad = f"{PRODUCTS}/not-an-id"
+    answers = [
+        await api.get(bad),
+        await api.put(bad, json={"name": "Board"}, headers=admin),
+        await api.delete(bad, headers=admin),
+    ]
+    assert [(r.status_code, r.json()["detail"]) for r in answers] == [
+        (404, "Product not found")
+    ] * 3

@@ -13,8 +13,7 @@ description: |
   `author`, and any editor or admin. That rule covers the draft page tree, saving,
   versions, restoring and the lock.
 
-  Tutorial, version and notification IDs that aren't valid ObjectIds answer 404.
-  Progress and track IDs that aren't answer 500 (finding API-6).
+  An ID that isn't a valid ObjectId answers 404.
 
 operations:
   # ── Tutorials ────────────────────────────────────────────────────────────

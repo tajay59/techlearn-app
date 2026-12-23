@@ -3,8 +3,6 @@ import json
 import math
 from datetime import UTC, datetime
 
-from bson import ObjectId
-from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pymongo.errors import DuplicateKeyError
 
@@ -18,6 +16,7 @@ from models.product import (
     ProductResponse,
     ProductUpdate,
 )
+from techlearn_common.mongo import object_id
 from utils.auth import get_current_user, require_admin
 
 router = APIRouter()
@@ -41,13 +40,6 @@ def _serialize(doc: dict) -> dict:
     doc["id"] = str(doc.pop("_id"))
     doc.setdefault("is_active", True)
     return doc
-
-
-def _object_id(product_id: str) -> ObjectId:
-    try:
-        return ObjectId(product_id)
-    except (InvalidId, TypeError) as exc:
-        raise HTTPException(status_code=400, detail="Invalid product id") from exc
 
 
 def _list_cache_key(
@@ -303,7 +295,7 @@ async def warehouse_stats(db=Depends(get_db), redis=Depends(get_redis)):
 @router.get("/products/{product_id}", response_model=ProductResponse)
 async def get_product(product_id: str, db=Depends(get_db)):
     doc = await db.shop_products.find_one(
-        {"_id": _object_id(product_id), "is_active": True}
+        {"_id": object_id(product_id, "Product not found"), "is_active": True}
     )
     if not doc:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -362,7 +354,7 @@ async def update_product(
         raise HTTPException(status_code=400, detail="No fields to update")
     updates["updated_at"] = datetime.now(UTC)
 
-    oid = _object_id(product_id)
+    oid = object_id(product_id, "Product not found")
     try:
         result = await db.shop_products.find_one_and_update(
             {"_id": oid, "is_active": True}, {"$set": updates}, return_document=True
@@ -390,7 +382,7 @@ async def delete_product(
     _, role = current_user
     require_admin(role)
 
-    oid = _object_id(product_id)
+    oid = object_id(product_id, "Product not found")
     result = await db.shop_products.find_one_and_update(
         {"_id": oid, "is_active": True},
         {"$set": {"is_active": False, "updated_at": datetime.now(UTC)}},

@@ -76,7 +76,6 @@ operations:
 
   PATCH /api/v1/font-pairings/{pairing_id}:
     summary: Change a pairing's score
-    description: An ID that isn't an ObjectId is a 422 here.
     roles: [admin]
     errors: [404]
     responses:

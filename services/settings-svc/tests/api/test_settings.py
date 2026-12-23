@@ -225,3 +225,14 @@ async def test_a_pair_that_isnt_there_cant_be_changed(api, admin):
     url = f"{PAIRS}/{(await a_pair(api))['id']}"
     r = await api.patch(url, json={"score": 101}, headers=admin.headers)
     assert r.status_code == 422
+
+
+async def test_an_id_that_isnt_well_formed_names_no_font_pairing(api, admin):
+    bad = f"{PAIRS}/not-an-id"
+    answers = [
+        await api.put(bad, json={"score": 5}, headers=admin),
+        await api.delete(bad, headers=admin),
+    ]
+    assert [(r.status_code, r.json()["detail"]) for r in answers] == [
+        (404, "Pairing not found")
+    ] * 2

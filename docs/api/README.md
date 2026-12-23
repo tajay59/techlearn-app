@@ -116,7 +116,7 @@ These describe contract 0.8.0, the code as built. Section 11 lists what changes 
 | Files (`assets`) | UUID | `3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34` |
 | Published tutorials, for readers | Slug | `/api/v1/tutorials/by-slug/esp32-temperature-logger` |
 
-An ID that isn't well formed should be a `404`. Today it is a `404` in tutorials, a `400` in the shop, a `422` for font pairings and a `500` in user-svc, progress, tracks, MQTT brokers and auth (API-6).
+An ID that isn't well formed is a `404`, like any other ID that names nothing (`object_id` in `techlearn_common.mongo`).
 
 ### 4.4 Timestamps
 
@@ -151,7 +151,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 
 | Status | Meaning in TechLearn |
 |---|---|
-| `400` | The request is malformed in a way the service checks itself: an invalid file, an unknown filter, a bad ID in the shop |
+| `400` | The request is malformed in a way the service checks itself: an invalid file, an unknown filter |
 | `401` | No access token, or it is invalid or expired. The SPA then refreshes once and retries. Also: a wrong or used WebSocket ticket or stream token, and a two-step sign-in challenge that has ended (`login/code`, `login/setup`): the SPA asks for the password again |
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
@@ -161,7 +161,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | `422` | The request body or parameters don't match the schema (FastAPI's validation). Today also a workflow action in the wrong state (API-29) |
 | `423` | The tutorial is locked by another editor |
 | `429` | Rate limited, by Kong or by the service; or an account locked after failed sign-ins. With `Retry-After` |
-| `500` | A bug. Today also a malformed ID in some services (API-6) |
+| `500` | A bug |
 | `502`, `503`, `504` | From nginx or Kong: the service is down, starting, or didn't answer within 60 seconds |
 | `507` | Storage is full |
 
@@ -427,7 +427,7 @@ The release in which the services and the SPA switch together, before the public
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.
 6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.
-7. **Malformed IDs answer `404`** everywhere (API-6).
+7. **Malformed IDs answer `404`** everywhere (API-6). Built, ahead of 1.0.0.
 
 **Unused surface: the proposal for A-7.** Kept items stay because a planned feature or an integrator needs them; removed items are duplicates or leftovers.
 

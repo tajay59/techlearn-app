@@ -11,6 +11,7 @@ from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserCreate, UserInvite, UserResponse, UserUpdate
+from techlearn_common.mongo import object_id
 from techlearn_common.sessions import end_sessions
 from utils.auth import get_current_user
 from utils.passwords import hash_password
@@ -230,7 +231,7 @@ async def get_user(
     caller_id, role = current_user
     if role != "admin" and caller_id != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    user = await db.users.find_one({"_id": object_id(user_id)})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return _serialize(user)
@@ -249,7 +250,7 @@ async def update_user(
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     # The account as it was, to see what this change changed.
     before = await db.users.find_one_and_update(
-        {"_id": ObjectId(user_id)},
+        {"_id": object_id(user_id)},
         {"$set": update},
         return_document=ReturnDocument.BEFORE,
     )
@@ -276,7 +277,7 @@ async def delete_user(
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     deleted = await db.users.find_one_and_delete(
-        {"_id": ObjectId(user_id)}, projection={"email": 1}
+        {"_id": object_id(user_id)}, projection={"email": 1}
     )
     if deleted is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)

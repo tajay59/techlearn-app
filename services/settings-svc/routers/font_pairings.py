@@ -1,9 +1,9 @@
-from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, field_validator
 from pymongo.errors import DuplicateKeyError
 
 from db.mongodb import get_db
+from techlearn_common.mongo import object_id
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -81,10 +81,7 @@ async def update_pairing(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    try:
-        oid = ObjectId(pairing_id)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail="Invalid id") from exc
+    oid = object_id(pairing_id, "Pairing not found")
     result = await db.font_pairings.update_one(
         {"_id": oid}, {"$set": {"score": body.score}}
     )
@@ -103,10 +100,7 @@ async def delete_pairing(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    try:
-        oid = ObjectId(pairing_id)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail="Invalid id") from exc
+    oid = object_id(pairing_id, "Pairing not found")
     result = await db.font_pairings.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Pairing not found")

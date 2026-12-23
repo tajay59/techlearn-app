@@ -64,3 +64,14 @@ async def test_an_index_that_never_expired_is_replaced(api, db):
     await create_indexes()
     info = await db.email_logs.index_information()
     assert info["created_at_1"]["expireAfterSeconds"] == 90 * 24 * 60 * 60
+
+
+@pytest.mark.parametrize("bad", ["not-an-id", "675f9a1c2b3e4d5f6a7b8c9"])
+async def test_an_id_that_isnt_well_formed_names_nobody(api, tokens, bad):
+    admin = tokens.user("admin").headers
+    answers = [
+        await api.get(f"{USERS}/{bad}", headers=admin),
+        await api.put(f"{USERS}/{bad}", json={"full_name": "Ann"}, headers=admin),
+        await api.delete(f"{USERS}/{bad}", headers=admin),
+    ]
+    assert [r.status_code for r in answers] == [404, 404, 404]
