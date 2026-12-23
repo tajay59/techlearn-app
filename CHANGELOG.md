@@ -10,6 +10,117 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-23
+
+Images `0.13.0` · [app#104], [app#105], [app#106], [app#107], [app#108], [app#109], [app#110], [app#111], [app#112], [app#113], [app#114], [app#115], [app#116], [app#117], [app#118], [app#119], [app#120], [app#121], [app#124], [app#128] · API and events: contract 0.9.0
+
+**Release notes.** TechLearn now has **Terms of Use** and a **Privacy Policy**, linked from the site's footer and where people sign up. Authors can see their own tutorials on the Dashboard, move their own unused files to the trash, and see who is editing a tutorial that is locked. The builder is safer with unsaved work: a block added, moved or removed just before a crash, or a change made while a save is under way, is no longer lost. Photos taken with the phone held upright show the right way up, new PDFs get a picture of their first page, and searching the asset library by name works again. Admins: deleting an account now also deletes the person's progress, notifications and e-mail records, and leaves their published tutorials online.
+
+### Upgrade
+
+- **From 0.12.0**, which production runs: nothing to run before the deploy, and nothing to add to `.env`. Deploy as usual, `git fetch -q --tags && bash <(git show v0.13.0:scripts/deploy/deploy.sh) 0.13.0`. Kong's settings in the Compose file changed, so the deploy starts it again by itself; nothing needs a restart afterwards. From an older version, do the *Upgrade* steps of the versions in between too.
+- When they start, the services make their new indexes. From then on MongoDB deletes notifications older than 12 months and records of sent e-mails older than 90 days.
+- After the deploy, turn the photos that were uploaded before and lie on their side. From `/opt/techlearn`, see which they are, then turn them:
+
+  ```sh
+  docker exec -i -u 10001 techlearn-asset-svc python - < scripts/migrations/0003-photo-rotation.py
+  docker exec -i -u 10001 techlearn-asset-svc python - --apply < scripts/migrations/0003-photo-rotation.py
+  ```
+
+  It makes the copies shown on pages again from the file as uploaded, which it never changes. It can be run again at any time. Someone who has seen a photo before may keep seeing the old copy until their browser's cache is cleared.
+- Every service's log has a new format (under *Changed*): anything that searches the logs for the old text needs the new event names.
+- Going back with `deploy.sh --rollback` works, with one exception: once a deleted product's part number has been used again, 0.12.0's shop-svc can't start, because it wants every number to be unique, deleted products included. Before going back, change one of the two numbers.
+
+### Added
+
+- An admin can submit a tutorial or a series for review when its author's account has been deleted, so it can still be corrected and published again. Until now such work could never leave draft. (Data Schema 13.3)
+- A Terms of Use page (`/terms`): who can have an account (16 or older, younger learners by invitation), the licences of the tutorials, what authors agree to, safety and contact. The footer links to it, and the sign-up and invitation pages say that joining means agreeing to it. (P1-10, Security SD-12; PRD PLT-7's wording)
+- A Privacy Policy page (`/privacy`): what is stored about readers and account holders, why, for how long, who receives it, and how to get a copy or have it deleted. The footer, the sign-up page and the invitation page link to it. (Security SD-4; PRD PLT-5)
+- Authors can move their own files to the trash when nothing uses them. The file is looked for in every saved version, cover, series, track and shop product and in the site's settings; if it is in use, they are told where. An admin can take it out of the trash for 7 days.
+- New PDF uploads get a picture of their first page.
+- Browser tests of the first seven journeys: reading, signing up, resetting a password, building with every block, publishing, pushing a fix live, and the editing locks. They run in Chromium, on a computer's and a phone's screen, for every pull request, and in Firefox and WebKit too before a release's images are promoted. Every page they visit is checked for accessibility. `e2e/README.md` says how to run them. (P1-22)
+- A test layer for the stack, `docker-compose.test.yml` (a mail catcher, a test broker, HTTPS), and one set of test data, `tests/seed/seed.py`, for the browser tests and the manual pass before a release. (P1-22)
+- Read-only tests of the live site, for after a deploy: `npm run test:prod` in `e2e/`. And an issue template, *Release test*, with the manual pass as a checklist. (P1-22)
+
+### Changed
+
+- The frontend is laid out by Prettier (no semicolons, single quotes, 100 columns): run `npm run format` before you push a frontend change; CI and pre-commit check it. ESLint gets `eslint-config-prettier`. Event handlers with more than one statement are arrow functions now, as Vue can't compile them once Prettier drops their semicolons. `.git-blame-ignore-revs` lists the reformatting commits, starting with the Python one. The built site is unchanged but for whitespace that isn't displayed. (CON-2 fixed; CONTRIBUTING CD-1, P1-24 steps 1 and 6)
+- ruff also checks for likely bugs (`B`, bugbear) and for a chosen set of security problems (`S`: hard-coded passwords, temp files, `pickle`, `eval`, weak hashes, `verify=False`, unsafe YAML loading, subprocess and shell calls); CI and pre-commit run both. In new code, a `raise` inside an `except` names its cause (`raise ... from exc`) and `zip()` says `strict=`. Ignore a false alarm on its own line, with the reason: `# noqa: S603 - why this call is safe`. Test files are exempt from `S105`, `S106` (a password in the code) and `S603`. Nothing changes in what the services do. `.git-blame-ignore-revs` lists the Prettier commit too. (CONTRIBUTING CC-2, amended; P1-24 step 8)
+- Deleting an account in Admin › Users also deletes the person's reading progress, notifications and the records of e-mails sent to them. The tutorials they wrote keep their status, so published ones stay with readers, where they used to be archived. The confirmation says so. (Data Schema 13.3, D-2)
+- Notifications are deleted after 12 months, and the records of sent e-mails after 90 days. MongoDB does both by itself from the first start of this release. (Data Schema D-4)
+- tutorial-svc's critical files (publishing, versions, locks, page trees and who may edit) are tested to 99%, and CI now holds them at 90% or more. (P1-21 step 1)
+- The start-up seeding of settings-svc and shop-svc is tested with many workers racing, restarts and data already in place, and so are both services' routes. CI now holds their critical files at 90% coverage or more. (P1-21 step 3)
+- The builder's store is tested to 99% of its branches, and CI now holds it at 90% or more. (P1-21 step 4)
+- The sign-in and notification stores have unit tests.
+- Typing in the builder is lighter on a large page: its undo history is copied faster.
+- asset-svc's critical files (uploads, the library, serving and deleting files) are tested to 99%, and CI now holds them at 90% or more. (P1-21 step 2)
+- Every service writes its log as one JSON object per line, where six wrote plain text: `timestamp`, `level`, `logger`, `event`, then the event's own fields, with a traceback in `exception`. The lines of uvicorn, the Celery worker and beat have the same format. `docker compose logs <service>` still shows them; to pick lines out, add `--no-log-prefix` and pipe them through `jq`, for example the warnings and errors of the last day (CON-4, P1-4):
+
+  ```sh
+  docker compose logs --no-log-prefix --since 24h tutorial-svc | jq -R 'fromjson? | select(.level != "info")'
+  ```
+
+  Without `jq`, `| grep -v '"level": "info"'` does the same, unformatted. Anything that searched the log for the old text needs the new event names, such as `email_sent` or `mqtt_connected`.
+- Log lines leave out the query strings of requests, one-time codes, tokens, passwords and e-mail addresses.
+- mqtt-svc connects to MongoDB with PyMongo's own async driver, as the other services do, instead of Motor, which MongoDB has deprecated (DEP-7).
+- pyright checks the critical Python modules (Test Strategy section 5) in strict mode, everything else in standard mode as before. Such a module's first line is `# pyright: strict`; CI fails if a file listed in `tests/coverage-critical.toml` lacks it, or has a new error. Their 965 strict errors are fixed with real types, and the baseline of known errors falls from 262 to 81, none of them in a critical module. The shared package is marked as typed and has two new names for types, `Database` and `Document` (`techlearn_common.mongo`), and two checks for data of unknown shape, `is_dict` and `is_list` (`techlearn_common.narrow`). Nothing changes in what the services do. (CONTRIBUTING CD-6 and CC-15, amended; P1-21 step 5, P1-24)
+- Pictures on public pages are always the web copies. The file as uploaded is for its uploader, editors and admins.
+- A JPEG photo of more than 51 million pixels, or another picture of more than 20 million, is refused with the reason.
+- The warning before deleting a file in use also names a shop product, a series, a track or the site's settings.
+- Events between the services carry an ID, a time and a version, and a service drops an event it has already handled: a slow moment in Kafka no longer sends an e-mail or a notification twice. (P1-23)
+
+### Removed
+
+- Sentry, the error reporting that was built in 0.5.0 and never switched on. Nothing was ever sent to it. `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and the repository variable `SENTRY_DSN_BROWSER` no longer do anything, and the Privacy Policy no longer names it. Errors stay in the containers' logs. (TRD OPS-2 and TQ-1, dropped; P1-19)
+
+### Fixed
+
+- Saving a page that is nested too deeply or is larger than 16 MB is refused with the reason (`422`), where it used to fail as a server error. (Test Strategy section 5)
+- Opening a tutorial in the builder at the moment its editing lock ends takes the lock, where it could fail as a server error.
+- Adding a font pairing twice at the same moment is refused the second time with "Pairing already exists" (`409`), where it could fail as a server error.
+- `PUT /shop/products/{id}` refuses `null` for a detail every product has, such as its name (`422`). It used to be stored, and the shop's list then failed for everyone. The admin page never sends it.
+- Home-page banners an admin saves in the moment settings-svc restarts are no longer overwritten when old picture addresses are updated.
+- Builder, unsaved work kept on the device (BLD-7):
+  - A block that was just added, removed, moved or hidden is in the local copy at once. It used to be missing until the next change, so a crash straight after it lost it.
+  - A change made while a save is under way stays unsaved, on the screen and in the local copy. It used to count as saved, so leaving the page lost it without a word.
+  - Discarding local edits opens the builder only when the saved version has loaded, and keeps the edits if it doesn't. It could open an empty page, which Save would have stored as the newest version.
+  - A save the server accepted is reported as saved in a browser that keeps nothing on the device, where it used to say "Not saved".
+  - Typing just before Save no longer turns the page back to unsaved a moment later.
+  - Recovered work of an older format is upgraded with its undo history, not only the page.
+- Builder, undo (BLD-6): typing followed straight away by another change is a step of its own, and the canvas width can be undone.
+- Builder, blocks (BLD-2):
+  - Delete in the settings drawer removes a block inside tabs or an accordion. It used to close the drawer and leave the block.
+  - A block added after others were removed comes last for readers too, as it does in the builder.
+  - Two tabs blocks added in one visit no longer write into each other's settings.
+- Builder, editing lock (BLD-9): leaving a tutorial while its lock is being taken or renewed gives the lock back. It could stay taken for 10 minutes, or be reported lost in the tutorial opened next.
+- Searching the asset library by name works again; it failed with a server error on MongoDB 9.
+- The asset library's total stays the same from page to page, and files of the same size or name are each listed once when sorted by size or name.
+- "Where is this file used" and the warning before deleting a file in use name the tutorials. (DATA-3)
+- Uploading a video again while the first copy is still being converted, or after that failed, converts it; the new copy used to stay unfinished for good.
+- After a retry, the uploader is told whether the video is ready or has failed. (API-21, NTF-6)
+- A damaged picture is refused with the reason, where it used to fail as a server error and leave its file behind. A file with a very long extension can be uploaded.
+- Browsing the library no longer uses up the 20 uploads a minute.
+- A tag of only spaces is refused.
+- The part number of a deleted product can be used again.
+- A file that couldn't be deleted from the picker says so.
+- The storage a trashed file took is free at once, not after a minute.
+- A photo taken with the phone held upright is no longer shown on its side. This counts for new uploads; photos uploaded before are turned by the step under *Upgrade*.
+- A tutorial opened for the first time no longer says "Resuming at 5%" while it is being read. The label is shown only when an earlier visit stopped part of the way. (LRN-1)
+- Authors see their own tutorials on the Dashboard. `GET /api/v1/tutorials` answered them 403, so the list was always empty; it now returns the tutorials they wrote. (PUB-1)
+- A message that a page shows while it is still opening, such as "Could not open builder", is no longer lost on a slow connection.
+- Builder:
+  - The list of components no longer covers the back arrow, the title and the status in the top bar.
+  - The preview leaves out hidden blocks, as the reader's page does.
+  - Code, annotated code, Mermaid, serial monitor and quiz blocks show a change to their settings at once. They kept showing the old ones until the page was reloaded.
+  - Closing the tab gives the editing lock back in Safari too. The tutorial stayed locked for others for up to ten minutes.
+  - "Add block" in a tabs block opens the choice of blocks once. From the second tab on, it opened one for every tab visited.
+- After a deploy, the API no longer answers 502 for up to ten minutes when a service came back at another internal address. Kong now asks for the addresses again after ten seconds, as nginx does.
+- An author who opens a tutorial that an editor or admin is editing sees who has it and since when, instead of "Could not open builder".
+- Save can't be pressed again while a save is under way.
+- When an earlier version can't be restored, the builder says why.
+- An address or request with an ID that isn't well formed gets "not found" everywhere, instead of a server error in some places. (P1-23)
+- Times show in the reader's own time zone everywhere. Some were hours off, such as when a version was saved. (P1-23)
+
 ## [0.12.0] - 2026-12-22
 
 Images `0.12.0` · [app#98], [app#99], [app#100], [app#101], [app#102] · API and events: contract 0.8.0
@@ -648,7 +759,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tajay59/techlearn-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tajay59/techlearn-app/compare/v0.9.0...v0.10.0
@@ -726,3 +838,23 @@ Defaults chosen while writing, which can be changed:
 [app#100]: https://github.com/tajay59/techlearn-app/pull/100
 [app#101]: https://github.com/tajay59/techlearn-app/pull/101
 [app#102]: https://github.com/tajay59/techlearn-app/pull/102
+[app#104]: https://github.com/tajay59/techlearn-app/pull/104
+[app#105]: https://github.com/tajay59/techlearn-app/pull/105
+[app#106]: https://github.com/tajay59/techlearn-app/pull/106
+[app#107]: https://github.com/tajay59/techlearn-app/pull/107
+[app#108]: https://github.com/tajay59/techlearn-app/pull/108
+[app#109]: https://github.com/tajay59/techlearn-app/pull/109
+[app#110]: https://github.com/tajay59/techlearn-app/pull/110
+[app#111]: https://github.com/tajay59/techlearn-app/pull/111
+[app#112]: https://github.com/tajay59/techlearn-app/pull/112
+[app#113]: https://github.com/tajay59/techlearn-app/pull/113
+[app#114]: https://github.com/tajay59/techlearn-app/pull/114
+[app#115]: https://github.com/tajay59/techlearn-app/pull/115
+[app#116]: https://github.com/tajay59/techlearn-app/pull/116
+[app#117]: https://github.com/tajay59/techlearn-app/pull/117
+[app#118]: https://github.com/tajay59/techlearn-app/pull/118
+[app#119]: https://github.com/tajay59/techlearn-app/pull/119
+[app#120]: https://github.com/tajay59/techlearn-app/pull/120
+[app#121]: https://github.com/tajay59/techlearn-app/pull/121
+[app#124]: https://github.com/tajay59/techlearn-app/pull/124
+[app#128]: https://github.com/tajay59/techlearn-app/pull/128

@@ -6,39 +6,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
-### Next 0.x release
-
-#### Added
-
-- `GET /api/v1/series/{series_id}` and `POST /api/v1/series` answer with `author_gone`: whether the author's account was deleted.
-- `user.deleted` carries the person's `email`, and notif-svc consumes it: it deletes the records of the e-mails sent to that address. An event without `email`, from before this release, changes nothing there.
-- **Event metadata.** Every Kafka event carries `event_id`, `occurred_at` and `schema_version` (1), and has a message key: the entity's ID (none for `settings.*`). Consumers drop events they have already handled. A consumer that ignores unknown fields needs no change. (A-3; API-19)
-
-#### Changed
-
-- `POST /api/v1/series/{series_id}/submit` accepts an admin when the author's account is deleted.
-- `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an admin when the author's account is deleted. `tutorial.submitted` then carries the admin's ID as `author_id`.
-- `DELETE /api/v1/users/{user_id}` no longer archives the person's tutorials: they keep their status, and readers keep the published ones. It deletes the person's progress and notifications.
-- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` answer `401` when they would start a record for an account that is gone.
-- `GET /api/v1/assets`: `total` counts every match on every page, not only the ones from that page on. A cursor that is negative or too large answers `400`.
-- `POST /api/v1/assets` answers `415` for an image that can't be read. A second upload of a video that isn't converted yet answers `status: pending` and is converted itself.
-- `POST /api/v1/assets/{asset_id}/tags` answers `422` for a tag of only spaces.
-- `asset.ready` and `asset.failed` carry the uploader's ID after a retry too. (API-21)
-- `DELETE /api/v1/assets/{asset_id}` accepts authors, for their own uploads; `force` counts only for editors and admins. The `409` now rests on what is saved (kept versions, covers, series, tracks, shop products, the site's settings), and its `detail` has `places` beside `tutorials`. At most 60 a minute for each person.
-- `GET /media/{asset_id}` answers `variant=original` for an image with its WebP copy. The upload itself is at `GET /api/v1/assets/{asset_id}/serve`, signed in.
-- `variant=thumbnail` answers with a picture of a PDF's first page, or `404` if there is none; it used to answer with the PDF. `variant=w1920` is new.
-- `POST /api/v1/assets` answers `415` for a JPEG of more than 51 million pixels, or another image of more than 20 million.
-- `POST /api/v1/shop/products` accepts the `sku` of a deleted product.
-- **Timestamps** are RFC 3339 in UTC with the offset (`Z` or `+00:00`) everywhere, including cached responses. A client that added the offset itself must stop. (C-4; API-2)
-- **An ID that isn't well formed** answers `404` in every service: it was `400` in the shop, `422` for font pairings, and `500` for users, progress, tracks and MQTT brokers. (API-6)
-
-#### Fixed
-
-- `GET /api/v1/assets` with `q` answered `500`.
-- `GET /api/v1/assets/{asset_id}/refs` and the `409` of `DELETE /api/v1/assets/{asset_id}` name the tutorials that use the file. (DATA-3)
-- An image's WebP copies, `image_width` and `image_height` follow the rotation in its EXIF data. Images uploaded before keep the copies they have.
-- Listing files no longer counts against the limit of 20 uploads a minute.
-
 ### 1.0.0 (planned)
 
 The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
@@ -60,6 +27,41 @@ The proposal of README section 11, to be confirmed route by route in the release
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)
+
+## [0.9.0] - 2026-12-23
+
+Ships with TechLearn 0.13.0. 0.x makes no compatibility promise: the SPA in the same release already follows these.
+
+### Added
+
+- `GET /api/v1/series/{series_id}` and `POST /api/v1/series` answer with `author_gone`: whether the author's account was deleted.
+- `user.deleted` carries the person's `email`, and notif-svc consumes it: it deletes the records of the e-mails sent to that address. An event without `email`, from before this release, changes nothing there.
+- **Event metadata.** Every Kafka event carries `event_id`, `occurred_at` and `schema_version` (1), and has a message key: the entity's ID (none for `settings.*`). Consumers drop events they have already handled. A consumer that ignores unknown fields needs no change. (A-3; API-19)
+
+### Changed
+
+- `POST /api/v1/series/{series_id}/submit` accepts an admin when the author's account is deleted.
+- `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an admin when the author's account is deleted. `tutorial.submitted` then carries the admin's ID as `author_id`.
+- `DELETE /api/v1/users/{user_id}` no longer archives the person's tutorials: they keep their status, and readers keep the published ones. It deletes the person's progress and notifications.
+- `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` answer `401` when they would start a record for an account that is gone.
+- `GET /api/v1/assets`: `total` counts every match on every page, not only the ones from that page on. A cursor that is negative or too large answers `400`.
+- `POST /api/v1/assets` answers `415` for an image that can't be read. A second upload of a video that isn't converted yet answers `status: pending` and is converted itself.
+- `POST /api/v1/assets/{asset_id}/tags` answers `422` for a tag of only spaces.
+- `asset.ready` and `asset.failed` carry the uploader's ID after a retry too. (API-21)
+- `DELETE /api/v1/assets/{asset_id}` accepts authors, for their own uploads; `force` counts only for editors and admins. The `409` now rests on what is saved (kept versions, covers, series, tracks, shop products, the site's settings), and its `detail` has `places` beside `tutorials`. At most 60 a minute for each person.
+- `GET /media/{asset_id}` answers `variant=original` for an image with its WebP copy. The upload itself is at `GET /api/v1/assets/{asset_id}/serve`, signed in.
+- `variant=thumbnail` answers with a picture of a PDF's first page, or `404` if there is none; it used to answer with the PDF. `variant=w1920` is new.
+- `POST /api/v1/assets` answers `415` for a JPEG of more than 51 million pixels, or another image of more than 20 million.
+- `POST /api/v1/shop/products` accepts the `sku` of a deleted product.
+- **Timestamps** are RFC 3339 in UTC with the offset (`Z` or `+00:00`) everywhere, including cached responses. A client that added the offset itself must stop. (C-4; API-2)
+- **An ID that isn't well formed** answers `404` in every service: it was `400` in the shop, `422` for font pairings, and `500` for users, progress, tracks and MQTT brokers. (API-6)
+
+### Fixed
+
+- `GET /api/v1/assets` with `q` answered `500`.
+- `GET /api/v1/assets/{asset_id}/refs` and the `409` of `DELETE /api/v1/assets/{asset_id}` name the tutorials that use the file. (DATA-3)
+- An image's WebP copies, `image_width` and `image_height` follow the rotation in its EXIF data. Images uploaded before keep the copies they have until the release's repair script has run.
+- Listing files no longer counts against the limit of 20 uploads a minute.
 
 ## [0.8.0] - 2026-12-22
 
