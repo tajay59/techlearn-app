@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '@/composables/useApi'
 import { useBuilderStore } from '@/stores/builder'
+import { apiErrorMessage } from '@/utils/apiError'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import type { AnyBlock, PageTree } from '@/types/tutorial'
 
@@ -69,11 +70,11 @@ const canCompare = computed(
 )
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-function showToast(msg: string, type: 'ok' | 'err') {
+function showToast(msg: string, type: 'ok' | 'err', shownMs = 3000) {
   toast.value = { msg, type }
   setTimeout(() => {
     toast.value = null
-  }, 3000)
+  }, shownMs)
 }
 
 const TYPE_STYLE: Record<string, string> = {
@@ -144,8 +145,11 @@ async function restore(v: Version) {
     previewing.value = null
     showToast(`Restored to v${v.version_number}`, 'ok')
     emit('restored')
-  } catch {
-    showToast('Restore failed', 'err')
+  } catch (err) {
+    // An old version can hold a setting that is refused today; the answer names it.
+    const reason = apiErrorMessage(err)
+    if (reason) showToast(`Not restored: ${reason}`, 'err', 8000)
+    else showToast('Restore failed', 'err')
   } finally {
     restoring.value = null
   }

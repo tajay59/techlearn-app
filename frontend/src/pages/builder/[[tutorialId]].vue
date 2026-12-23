@@ -263,8 +263,16 @@ async function init(id: string) {
     if (run !== opening) return
     if (builder.pendingRecovery !== null) return // wait for recovery modal
     await finishInit(run)
-  } catch {
+  } catch (err: any) {
     if (run !== opening) return
+    // While an editor or admin has the lock, the author isn't given the page
+    // either, so the answer that says who has it comes before the lock is tried.
+    if (err?.response?.status === 423) {
+      builder.lockInfo = err.response.data?.detail ?? null
+      locked.value = true
+      loading.value = false
+      return
+    }
     toast.add({ severity: 'error', summary: 'Error', detail: 'Could not open builder', life: 4000 })
     router.push('/dashboard')
   }
@@ -293,16 +301,6 @@ async function createTutorial() {
   }
 }
 
-// A 422 from the page-tree check names the block setting it refused, such as
-// an unsafe link (Security model TH-61).
-function saveRefusal(err: any): string | undefined {
-  const detail = err?.response?.data?.detail
-  if (typeof detail === 'string') return detail
-  return Array.isArray(detail) && typeof detail[0]?.msg === 'string'
-    ? detail[0].msg.replace(/^Value error, /, '')
-    : undefined
-}
-
 async function handleSave() {
   try {
     await builder.saveManual()
@@ -311,7 +309,9 @@ async function handleSave() {
     toast.add({
       severity: 'error',
       summary: 'Not saved',
-      detail: saveRefusal(err) ?? 'The save failed. Try again.',
+      // A 422 from the page-tree check names the block setting it refused, such
+      // as an unsafe link (Security model TH-61).
+      detail: apiErrorMessage(err) ?? 'The save failed. Try again.',
       life: 8000,
     })
   }
@@ -360,7 +360,7 @@ async function handlePushLive() {
     await tutorialStore.pushLive(id, versionId)
     toast.add({ severity: 'success', summary: 'Changes pushed to live site', life: 3000 })
   } catch (err: any) {
-    const reason = saveRefusal(err)
+    const reason = apiErrorMessage(err)
     toast.add({
       severity: 'error',
       summary: 'Push to live failed',
@@ -729,6 +729,7 @@ async function handlePushLive() {
         flat
         density="compact"
         class="p-[15px] rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"
+        :disabled="builder.isSaving"
         @click="handleSave"
       >
         <template #append>
