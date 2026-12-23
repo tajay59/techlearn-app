@@ -104,7 +104,6 @@ async def invite_user(
             "user.invited",
             {
                 "user_id": str(result.inserted_id),
-                "email": body.email,
                 "role": body.role,
             },
         )

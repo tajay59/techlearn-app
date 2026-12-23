@@ -803,8 +803,7 @@ operations:
       $ref: '#/channels/userCreated'
     title: auth-svc sends user.created
     description: |
-      Sent when a sign-up is verified (role `student`). No service consumes it, and it carries an e-mail
-      address with 7-day retention (API-22).
+      Sent when a sign-up is verified (role `student`). No service consumes it.
     tags:
       - name: kafka
     x-source: services/auth-svc/routers/register.py:verify_register
@@ -815,7 +814,7 @@ operations:
     title: user-svc sends user.invited
     description: |
       Sent only for a first invitation, which creates the account; a re-sent
-      invitation sends `email.user_invited` alone. No service consumes it (API-22).
+      invitation sends `email.user_invited` alone. No service consumes it.
     tags:
       - name: kafka
     x-source: services/user-svc/routers/users.py:invite_user
@@ -1572,7 +1571,6 @@ components:
               - user_id
               - username
               - role
-              - email
             properties:
               user_id:
                 $ref: '#/components/schemas/ObjectId'
@@ -1580,9 +1578,6 @@ components:
                 type: string
               role:
                 $ref: '#/components/schemas/Role'
-              email:
-                type: string
-                format: email
       bindings:
         kafka:
           key:
@@ -1597,7 +1592,6 @@ components:
             user_id: 675f99e02b3e4d5f6a7b8c03
             username: ada
             role: student
-            email: learner@example.com
     UserInvited:
       name: user.invited
       title: Person invited
@@ -1607,14 +1601,10 @@ components:
           - type: object
             required:
               - user_id
-              - email
               - role
             properties:
               user_id:
                 $ref: '#/components/schemas/ObjectId'
-              email:
-                type: string
-                format: email
               role:
                 $ref: '#/components/schemas/Role'
       bindings:
@@ -1629,7 +1619,6 @@ components:
             occurred_at: '2026-12-16T14:02:11.482000+00:00'
             schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c04
-            email: instructor@example.com
             role: author
     UserUpdated:
       name: user.updated
