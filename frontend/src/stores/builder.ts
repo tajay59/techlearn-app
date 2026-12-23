@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, toRaw } from 'vue'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { useBuilderUIStore } from '@/stores/builderUI'
@@ -16,8 +16,9 @@ export interface LockInfo {
   since: string
 }
 
+// From the raw value: the history is large, and slow to read through Vue.
 function deepClone<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v))
+  return JSON.parse(JSON.stringify(toRaw(v)))
 }
 
 const UNDO_LIMIT = 50
@@ -54,6 +55,11 @@ export const useBuilderStore = defineStore('builder', () => {
   let snapshotTimer: ReturnType<typeof setTimeout> | null = null
   let pendingSnapshot: PageTree | null = null
 
+  // Changes to the open tutorial, counted so that a save knows whether there
+  // were any while it was under way. Opening a tutorial starts a new count.
+  let edits = { count: 0 }
+  let savesUnderWay = 0
+
   function findBlock(blocks: AnyBlock[], id: string): AnyBlock | null {
     for (const b of blocks) {
       if (b.id === id) return b
@@ -65,62 +71,77 @@ export const useBuilderStore = defineStore('builder', () => {
     return null
   }
 
+  function findParent(blocks: AnyBlock[], id: string): AnyBlock | null {
+    for (const b of blocks) {
+      if (b.children?.some(c => c.id === id)) return b
+      const found = findParent(b.children ?? [], id)
+      if (found) return found
+    }
+    return null
+  }
+
+  // Readers sort by display_order, so a new block needs the highest: after
+  // blocks were removed, their number is no longer it.
+  function nextOrder(blocks: AnyBlock[]): number {
+    return Math.max(-1, ...blocks.map(b => b.display_order)) + 1
+  }
+
   function _persistToIDB() {
     if (!tutorialId.value) return
     localSavedAt.value = Date.now()
+    // The step of typing under way counts too: recovery can undo it.
+    const undo = pendingSnapshot
+      ? [...undoStack.value, pendingSnapshot].slice(-UNDO_LIMIT)
+      : undoStack.value
     idbPersist(
       tutorialId.value,
       deepClone(pageTree.value),
-      deepClone(undoStack.value),
-      deepClone(redoStack.value),
+      deepClone(undo),
+      deepClone(pendingSnapshot ? [] : redoStack.value),
       syncedAt.value,
     ).catch(() => {
       /* IDB unavailable — not fatal */
     })
   }
 
-  function _commitSnapshot(state: PageTree) {
-    undoStack.value.push(state)
-    if (undoStack.value.length > UNDO_LIMIT) undoStack.value.shift()
-    redoStack.value = []
+  // Every change ends here, after the page tree has it: the local copy is what
+  // comes back after a crash.
+  function _changed() {
+    edits.count++
     isDirty.value = true
     syncedAt.value = null
     _persistToIDB()
+  }
+
+  function _pushUndo(state: PageTree) {
+    undoStack.value.push(state)
+    if (undoStack.value.length > UNDO_LIMIT) undoStack.value.shift()
+    redoStack.value = []
   }
 
   // Immediate snapshot — used for structural changes (add, remove, move, toggle)
   function _snapshot() {
-    if (snapshotTimer) {
-      clearTimeout(snapshotTimer)
-      snapshotTimer = null
-      pendingSnapshot = null
-    }
-    _commitSnapshot(deepClone(pageTree.value))
+    _flushPendingSnapshot() // typing just before it is a step of its own
+    _pushUndo(deepClone(pageTree.value))
   }
 
   // Debounced snapshot — used for prop/style edits so rapid typing coalesces into one entry
   function _snapshotDebounced() {
-    if (!snapshotTimer) {
-      pendingSnapshot = deepClone(pageTree.value)
-    }
     if (snapshotTimer) clearTimeout(snapshotTimer)
-    snapshotTimer = setTimeout(() => {
-      if (pendingSnapshot) _commitSnapshot(pendingSnapshot)
-      snapshotTimer = null
-      pendingSnapshot = null
-    }, SNAPSHOT_DEBOUNCE_MS)
-    isDirty.value = true
-    syncedAt.value = null
-    _persistToIDB()
+    else pendingSnapshot = deepClone(pageTree.value)
+    snapshotTimer = setTimeout(_flushPendingSnapshot, SNAPSHOT_DEBOUNCE_MS)
+  }
+
+  function _dropPendingSnapshot() {
+    if (snapshotTimer) clearTimeout(snapshotTimer)
+    snapshotTimer = null
+    pendingSnapshot = null
   }
 
   function _flushPendingSnapshot() {
-    if (snapshotTimer) {
-      clearTimeout(snapshotTimer)
-      snapshotTimer = null
-      if (pendingSnapshot) _commitSnapshot(pendingSnapshot)
-      pendingSnapshot = null
-    }
+    const state = pendingSnapshot
+    _dropPendingSnapshot()
+    if (state) _pushUndo(state)
   }
 
   function undo() {
@@ -129,9 +150,7 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!undoStack.value.length) return
     redoStack.value.push(deepClone(pageTree.value))
     pageTree.value = undoStack.value.pop()!
-    isDirty.value = true
-    syncedAt.value = null
-    _persistToIDB()
+    _changed()
   }
 
   function redo() {
@@ -140,9 +159,7 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!redoStack.value.length) return
     undoStack.value.push(deepClone(pageTree.value))
     pageTree.value = redoStack.value.pop()!
-    isDirty.value = true
-    syncedAt.value = null
-    _persistToIDB()
+    _changed()
   }
 
   function addBlock(type: string, props: Record<string, unknown> = {}) {
@@ -152,19 +169,26 @@ export const useBuilderStore = defineStore('builder', () => {
       id: crypto.randomUUID(),
       type,
       grid: { x: 0, y: 0, w: 12, h: 4 },
-      display_order: pageTree.value.layout.length,
+      display_order: nextOrder(pageTree.value.layout),
       visible: true,
-      props,
+      props: deepClone(props), // the palette passes the same object each time
       children: [],
     } as AnyBlock
     pageTree.value.layout.push(block)
+    _changed()
     return block.id
   }
 
+  /** Removes a block of the page, or one inside a container: the settings
+   *  drawer deletes either. */
   function removeBlock(id: string) {
     if (inputBlocked.value) return
+    const parent = findParent(pageTree.value.layout, id)
+    if (parent) return removeChildBlock(parent.id, id)
+    if (!pageTree.value.layout.some(b => b.id === id)) return
     _snapshot()
     pageTree.value.layout = pageTree.value.layout.filter(b => b.id !== id)
+    _changed()
     useBuilderUIStore().notifyBlockRemoved(id)
   }
 
@@ -175,17 +199,17 @@ export const useBuilderStore = defineStore('builder', () => {
     defaultProps: Record<string, unknown> = {},
   ): string {
     if (inputBlocked.value) return ''
-    _snapshot()
     const parent = findBlock(pageTree.value.layout, parentId)
     if (!parent) return ''
+    _snapshot()
     const id = crypto.randomUUID()
     const child = {
       id,
       type,
       grid: { x: 0, y: 0, w: 12, h: 4 },
-      display_order: parent.children?.length ?? 0,
+      display_order: nextOrder(parent.children ?? []),
       visible: true,
-      props: defaultProps,
+      props: deepClone(defaultProps),
       children: [],
     } as AnyBlock
     if (!parent.children) (parent as any).children = []
@@ -197,14 +221,15 @@ export const useBuilderStore = defineStore('builder', () => {
       const slot = containers.find(t => t.id === tabId)
       if (slot) slot.blockIds.push(id)
     }
+    _changed()
     return id
   }
 
   function removeChildBlock(parentId: string, childId: string) {
     if (inputBlocked.value) return
-    _snapshot()
     const parent = findBlock(pageTree.value.layout, parentId)
-    if (!parent || !parent.children) return
+    if (!parent?.children?.some(c => c.id === childId)) return
+    _snapshot()
     parent.children = parent.children.filter(c => c.id !== childId)
     const containers: Array<{ id: string; blockIds: string[] }> | undefined =
       (parent.props as any).tabs ?? (parent.props as any).items
@@ -212,6 +237,7 @@ export const useBuilderStore = defineStore('builder', () => {
       containers.forEach(t => {
         t.blockIds = t.blockIds.filter(id => id !== childId)
       })
+    _changed()
     useBuilderUIStore().notifyBlockRemoved(childId)
   }
 
@@ -225,6 +251,7 @@ export const useBuilderStore = defineStore('builder', () => {
       b.display_order = i
     })
     pageTree.value.layout = layout
+    _changed()
   }
 
   function updateProp(id: string, key: string, value: unknown) {
@@ -233,6 +260,7 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!block) return
     _snapshotDebounced()
     block.props = { ...block.props, [key]: value }
+    _changed()
   }
 
   function updateStyle(id: string, key: keyof BlockStyle, value: string) {
@@ -241,24 +269,23 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!block) return
     _snapshotDebounced()
     block.style = { ...(block.style ?? {}), [key]: value !== '' ? value : undefined }
+    _changed()
   }
 
   function updateGrid(id: string, grid: Partial<AnyBlock['grid']>) {
     if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
     if (!block) return
+    _snapshotDebounced()
     Object.assign(block.grid, grid)
-    isDirty.value = true
-    syncedAt.value = null
-    _persistToIDB()
+    _changed()
   }
 
   function setCanvasMaxWidth(value: string) {
     if (inputBlocked.value) return
+    _snapshotDebounced()
     pageTree.value.canvas_max_width = value || undefined
-    isDirty.value = true
-    syncedAt.value = null
-    _persistToIDB()
+    _changed()
   }
 
   // A simulation block can switch to another simulation type; its settings
@@ -275,7 +302,7 @@ export const useBuilderStore = defineStore('builder', () => {
       const { type: _unused, ...rest } = block.props as Record<string, unknown>
       block.props = rest as AnyBlock['props']
     }
-    _persistToIDB()
+    _changed()
   }
 
   function toggleVisible(id: string) {
@@ -284,12 +311,15 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!block) return
     _snapshot()
     block.visible = !block.visible
+    _changed()
   }
 
   async function loadTutorial(id: string) {
     // Every request address in this store is built from tutorialId (TH-65).
     if (!objectId(id)) throw new Error('There is no such tutorial.')
     tutorialId.value = id
+    _dropPendingSnapshot()
+    edits = { count: 0 }
     undoStack.value = []
     redoStack.value = []
     isDirty.value = false
@@ -311,57 +341,86 @@ export const useBuilderStore = defineStore('builder', () => {
     await _loadFromServer(id)
   }
 
-  async function _loadFromServer(id: string) {
+  // False if the answer came too late: another tutorial was opened meanwhile,
+  // or `unwanted` says so.
+  async function _loadFromServer(id: string, unwanted = () => false): Promise<boolean> {
     const res = await api.get<PageTree>(`/tutorials/${id}/page-tree`)
-    if (tutorialId.value !== id) return // another tutorial was opened meanwhile
+    if (tutorialId.value !== id || unwanted()) return false
     pageTree.value = migratePageTree(res.data)
     isDirty.value = false
     syncedAt.value = Date.now()
     localSavedAt.value = Date.now()
+    return true
   }
 
   async function resumeFromIDB() {
     const session = pendingRecovery.value
     if (!session) return
     pageTree.value = migratePageTree(session.pageTree)
-    undoStack.value = session.undoStack
-    redoStack.value = session.redoStack
+    undoStack.value = session.undoStack.map(migratePageTree)
+    redoStack.value = session.redoStack.map(migratePageTree)
     localSavedAt.value = session.savedAt
     syncedAt.value = null
     isDirty.value = true
     pendingRecovery.value = null
   }
 
+  /** Loads the saved version, and only then drops the local copy and closes
+   *  the recovery prompt, which opens the builder: opened without the saved
+   *  version, it would show an empty page that Save could store over it. If
+   *  the load fails, this throws and the choice is still open. */
   async function discardIDBAndLoad() {
     const id = tutorialId.value
-    if (!id) return
+    const session = pendingRecovery.value
+    if (!id || !session) return
+    // The author may choose to resume after all while this loads.
+    if (!(await _loadFromServer(id, () => pendingRecovery.value !== session))) return
     pendingRecovery.value = null
     try {
       await idbClear(id)
     } catch {
       /* ok */
     }
-    await _loadFromServer(id)
+  }
+
+  // Takes the lock of `id`. False if the builder left that tutorial while the
+  // request was under way: then the lock is given back, as nothing else would
+  // release it before it expires.
+  async function _takeLock(id: string): Promise<boolean> {
+    await api.post(`/tutorials/${id}/lock/acquire`)
+    if (tutorialId.value === id) return true
+    await _giveBackLock(id)
+    return false
+  }
+
+  async function _giveBackLock(id: string) {
+    try {
+      await api.delete(`/tutorials/${id}/lock/release`)
+    } catch {
+      /* already gone */
+    }
   }
 
   async function acquireLock(): Promise<boolean> {
-    if (!tutorialId.value) return false
+    const id = tutorialId.value
+    if (!id) return false
     try {
-      await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
-      _startHeartbeat()
+      if (!(await _takeLock(id))) return false
+      _startHeartbeat(id)
       return true
     } catch (err: any) {
+      if (tutorialId.value !== id) return false
       if (err.response?.status === 423) {
         const detail = err.response.data.detail
         const auth = useAuthStore()
         if (detail?.locked_by_id && auth.user && detail.locked_by_id === auth.user.id) {
           try {
-            await api.delete(`/tutorials/${tutorialId.value}/lock/release`)
-            await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
-            _startHeartbeat()
+            await api.delete(`/tutorials/${id}/lock/release`)
+            if (!(await _takeLock(id))) return false
+            _startHeartbeat(id)
             return true
           } catch {
-            /* fall through */
+            if (tutorialId.value !== id) return false
           }
         }
         lockInfo.value = detail
@@ -373,26 +432,24 @@ export const useBuilderStore = defineStore('builder', () => {
   async function releaseLock() {
     if (!tutorialId.value) return
     _stopHeartbeat()
-    try {
-      await api.delete(`/tutorials/${tutorialId.value}/lock/release`)
-    } catch {
-      /* already gone */
-    }
+    await _giveBackLock(tutorialId.value)
   }
 
-  function _startHeartbeat() {
+  function _startHeartbeat(id: string) {
     _stopHeartbeat()
-    heartbeatInterval = setInterval(
+    const heartbeat = setInterval(
       async () => {
-        if (!tutorialId.value) return
         try {
-          await api.put(`/tutorials/${tutorialId.value}/lock/heartbeat`)
+          await api.put(`/tutorials/${id}/lock/heartbeat`)
         } catch {
+          // Released meanwhile: the author left, and doesn't want it back
+          if (heartbeatInterval !== heartbeat) return
           // Lock expired or evicted — attempt silent re-acquire once
           try {
-            await api.post(`/tutorials/${tutorialId.value}/lock/acquire`)
+            await _takeLock(id)
             // Re-acquired successfully; continue editing
           } catch {
+            if (heartbeatInterval !== heartbeat) return
             // Another user holds it or server error — stop editing
             _stopHeartbeat()
             lockLost.value = true
@@ -401,6 +458,7 @@ export const useBuilderStore = defineStore('builder', () => {
       },
       5 * 60 * 1000,
     )
+    heartbeatInterval = heartbeat
   }
 
   function _stopHeartbeat() {
@@ -414,6 +472,10 @@ export const useBuilderStore = defineStore('builder', () => {
   async function saveManual(label?: string): Promise<string | undefined> {
     const id = tutorialId.value
     if (!id || inputBlocked.value) return undefined
+    _flushPendingSnapshot() // typing after the save is a new step
+    const opened = edits
+    const sent = opened.count
+    savesUnderWay++
     isSaving.value = true
     try {
       const res = await api.put<{ version_id?: string }>(`/tutorials/${id}/page-tree`, {
@@ -421,25 +483,31 @@ export const useBuilderStore = defineStore('builder', () => {
         _save_type: 'manual',
         _label: label ?? null,
       })
-      await idbMarkSynced(id)
+      // What was changed while this saved is still unsaved, here and in the
+      // local copy.
+      if (opened.count === sent) {
+        try {
+          await idbMarkSynced(id)
+        } catch {
+          /* IDB unavailable — the server has the page */
+        }
+      }
       // If another tutorial was opened while this one saved, its state stays as it is.
-      if (tutorialId.value === id) {
+      if (edits === opened && opened.count === sent) {
         isDirty.value = false
         syncedAt.value = Date.now()
       }
       return res.data?.version_id
     } finally {
-      isSaving.value = false
+      savesUnderWay--
+      isSaving.value = savesUnderWay > 0
     }
   }
 
   function reset() {
     _stopHeartbeat()
-    if (snapshotTimer) {
-      clearTimeout(snapshotTimer)
-      snapshotTimer = null
-      pendingSnapshot = null
-    }
+    _dropPendingSnapshot()
+    edits = { count: 0 }
     tutorialId.value = null
     pageTree.value = { schema_version: '1.0', layout: [] }
     undoStack.value = []

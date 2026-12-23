@@ -145,10 +145,10 @@ Each block type has three components, chosen by its `type` (for example `paragra
 
 `pages/builder/[[tutorialId]].vue` with `stores/builder.ts`:
 
-1. **Load.** The page loads the tutorial's metadata, then the builder store checks IndexedDB for changes that were never saved to the server. If there are some, `BuilderRecoveryModal.vue` asks whether to resume them or load the server's copy.
+1. **Load.** The page loads the tutorial's metadata, then the builder store checks IndexedDB for changes that were never saved to the server. If there are some, `BuilderRecoveryModal.vue` asks whether to resume them or load the server's copy; the local copy goes only once the server's has loaded.
 2. **Lock.** The builder takes the tutorial's editing lock (`POST /tutorials/{id}/lock/acquire`). Only one person edits at a time. If someone else holds the lock, the builder opens read-only.
 3. **Edit.** The builder keeps the blocks in one column, in order: each new block goes at the end, full width (`grid.w` 12), and dragging a block moves it, with the browser's own drag and drop. The reader sets each block's width from `grid.w`, as columns of a 12-column grid. Each change records an undo step (at most 50). Edits to a prop or a style are grouped while you type, 600 ms at a time. Every change is also written to IndexedDB, so a crash or a closed tab loses nothing on this device.
-4. **Save.** "Save" sends the page tree to the server (`PUT /tutorials/{id}/page-tree`), which stores it as a new version. Until then, changes exist only in this browser.
+4. **Save.** "Save" sends the page tree to the server (`PUT /tutorials/{id}/page-tree`), which stores it as a new version. What the author changes while a save is under way stays unsaved. Until a save succeeds, changes exist only in this browser.
 5. **Keep the lock.** Every 5 minutes a heartbeat renews the lock. If the lock has gone, the builder tries once to take it again; if someone else has it, editing stops and the author is told.
 6. **Leave.** Leaving the page releases the lock. Closing the tab releases it with a `keepalive` request; if that fails, the lock expires on its own.
 

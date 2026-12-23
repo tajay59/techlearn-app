@@ -30,9 +30,7 @@ export default defineConfig({
         'src/utils/blockMigrations.ts': { branches: 90 },
         'src/utils/wcagContrast.ts': { branches: 90 },
         'src/composables/useApi.ts': { branches: 90 },
-        // Not there yet: the coverage when the gate was added (P1-20). Raise
-        // it with the rest of the store's tests (P1-21), never lower it.
-        'src/stores/builder.ts': { branches: 40 },
+        'src/stores/builder.ts': { branches: 90 },
       },
     },
   },
