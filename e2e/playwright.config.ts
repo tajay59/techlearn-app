@@ -44,7 +44,18 @@ export default defineConfig({
     // The journeys of readers, on a phone's screen with touch.
     { name: 'phone', grep: /@phone/, grepInvert: /@prod/, use: { ...devices['Pixel 7'] } },
     { name: 'firefox', grepInvert: /@prod/, use: { ...devices['Desktop Firefox'], ...desktop } },
-    { name: 'webkit', grepInvert: /@prod/, use: { ...devices['Desktop Safari'], ...desktop } },
+    {
+      name: 'webkit',
+      grepInvert: /@prod/,
+      // The slowest of the three.
+      timeout: 120_000,
+      use: {
+        ...devices['Desktop Safari'],
+        ...desktop,
+        // Nobody answers there, so no request to another site leaves (helpers/test.ts).
+        proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' },
+      },
+    },
     // Read-only, for the live site after a deploy (README.md, "After a deploy").
     { name: 'prod', grep: /@prod/, use: { ...devices['Desktop Chrome'], ...desktop } },
   ],

@@ -3,6 +3,7 @@
 // The cases are in docs/testing/cases/ (reading, learning, platform).
 import { expectAccessible } from '../helpers/a11y.ts'
 import { Api } from '../helpers/api.ts'
+import { expectClip } from '../helpers/media.ts'
 import { expect, test, watchOf, type Page } from '../helpers/test.ts'
 
 const TUTORIAL = { slug: 'seed-published-tutorial', title: 'Seed published tutorial' }
@@ -89,13 +90,7 @@ test('TC-READ-02 Every block type renders for a reader @phone', async ({ page })
     /^https:\/\/www\.youtube-nocookie\.com\/embed\//,
   )
   await shows('video-own', 'Our own five-second clip')
-  await expect
-    .poll(() =>
-      block(page, 'video-own')
-        .locator('video')
-        .evaluate((v: HTMLVideoElement) => v.duration),
-    )
-    .toBeGreaterThan(4)
+  await expectClip(block(page, 'video-own').locator('video'))
 
   await shows('table', 'Resistor values')
   await expect(block(page, 'table').getByRole('row')).toHaveCount(4)

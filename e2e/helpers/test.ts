@@ -15,7 +15,7 @@ import {
   type Session,
 } from './accounts.ts'
 import { Api } from './api.ts'
-import { BASE_URL, clientAddress } from './env.ts'
+import { BASE_URL, clientAddress, inWebKit } from './env.ts'
 import { ADMIN_FILE } from './global-setup.ts'
 import { createTutorial, type Tutorial } from './tutorials.ts'
 
@@ -38,13 +38,20 @@ async function watch(context: BrowserContext): Promise<Watch> {
   const seen: Watch = { outside: [], errors: [] }
   watches.set(context, seen)
   const home = new URL(BASE_URL).host
-  await context.route(
-    url => /^(https?|wss?):$/.test(url.protocol) && url.host !== home,
-    route => {
+  const outside = (url: URL) => /^(https?|wss?):$/.test(url.protocol) && url.host !== home
+  if (inWebKit(context)) {
+    // Once requests are routed, WebKit loses those that a page sends as it goes
+    // away, such as the one that gives an editing lock back. So there the proxy
+    // of playwright.config.ts refuses them.
+    context.on('request', r => {
+      if (outside(new URL(r.url()))) seen.outside.push(r.url())
+    })
+  } else {
+    await context.route(outside, route => {
       seen.outside.push(route.request().url())
       return route.abort('blockedbyclient')
-    },
-  )
+    })
+  }
   context.on('weberror', e => seen.errors.push(`${e.page()?.url()}: ${e.error()}`))
   return seen
 }

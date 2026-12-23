@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import type { BrowserContext } from '@playwright/test'
 
 /** Where the stack is. The defaults are docker-compose.test.yml's ports. */
 export const BASE_URL = (process.env.BASE_URL ?? 'https://localhost:8443').replace(/\/$/, '')
@@ -16,6 +17,10 @@ export const BROKER_URL = process.env.BROKER_URL ?? 'mqtt://127.0.0.1:1884'
 export function clientAddress(): string {
   return `198.${randomInt(18, 20)}.${randomInt(256)}.${randomInt(1, 255)}`
 }
+
+/** WebKit needs another way here and there; each place says why. */
+export const inWebKit = (context: BrowserContext): boolean =>
+  context.browser()?.browserType().name() === 'webkit'
 
 /** Letters and digits for names that must be new: two runs may share a stack. */
 export function unique(): string {

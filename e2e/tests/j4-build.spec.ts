@@ -6,6 +6,7 @@ import type { Session } from '../helpers/accounts.ts'
 import type { Api } from '../helpers/api.ts'
 import { Builder } from '../helpers/builder.ts'
 import { BASE_URL, unique } from '../helpers/env.ts'
+import { expectClip } from '../helpers/media.ts'
 import { expect, test as base, watchOf, type Page } from '../helpers/test.ts'
 import {
   dashboardRow,
@@ -61,11 +62,13 @@ const test = base.extend<{
         const reader = await openAs(undefined, { viewport: { width, height: 800 } })
         const problems: string[] = []
         reader.on('console', m => {
-          // An answer such as "in no series" (404) is noted here too, and is no fault.
+          // No fault: an answer such as "in no series" (404), and WebKit's word
+          // that it has no `allow-presentation`, which the video frames ask for.
+          const harmless = /^Failed to load resource|is an invalid sandbox flag/
           if (
             m.type() === 'error' &&
             m.location().url.startsWith(BASE_URL) &&
-            !m.text().startsWith('Failed to load resource')
+            !harmless.test(m.text())
           )
             problems.push(m.text())
         })
@@ -496,12 +499,7 @@ test('TC-BLK-02 Media and file blocks', async ({ roundTrip }) => {
           file('clip.mp4'),
         )
       },
-      shows: async block => {
-        const clip = block.locator('video')
-        await expect
-          .poll(() => clip.evaluate((v: HTMLVideoElement) => v.duration), { timeout: 20_000 })
-          .toBeGreaterThan(4)
-      },
+      shows: block => expectClip(block.locator('video')),
     },
     {
       group: 'Content',
@@ -680,7 +678,10 @@ test('TC-BLK-06 Quiz, poll, tabs, accordion, timeline and procedure', async ({ r
         const block = b.blocks.nth(2)
         for (const name of ['Tab 1', 'Tab 2', 'Third tab']) {
           await block.getByRole('tab', { name }).click()
-          await block.getByRole('button', { name: 'Add block' }).filter({ visible: true }).click()
+          // While one tab slides out and the next one in, both have the button in sight.
+          const add = block.getByRole('button', { name: 'Add block' }).filter({ visible: true })
+          await expect(add).toHaveCount(1)
+          await add.click()
           const choices = b.page
             .locator('.v-overlay--active')
             .getByRole('button', { name: 'Paragraph' })

@@ -2,6 +2,7 @@
 // docs/testing/cases/ (builder, admin, notifications).
 import { expectAccessible } from '../helpers/a11y.ts'
 import { Builder } from '../helpers/builder.ts'
+import { inWebKit } from '../helpers/env.ts'
 import { expect, test, type Page } from '../helpers/test.ts'
 
 /** The clock the builder renews its lock by, which the test moves on. */
@@ -56,6 +57,9 @@ test('TC-BLD-23 Leaving the builder releases the lock', async ({
   await expect(mine).toHaveURL('/dashboard')
   await editorGetsIt()
 
+  // WebKit asks a page about the test stack's own certificate, and one that is
+  // closed can't answer. pages/builder/leave.spec.ts checks what Safari sends.
+  if (inWebKit(mine.context())) return
   await Builder.open(mine, made.id)
   await mine.close({ runBeforeUnload: true })
   await editorGetsIt()
