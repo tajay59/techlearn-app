@@ -30,8 +30,6 @@ from utils.details import (
 from utils.slug import generate_slug
 
 PUBLISHED_LIST_CACHE_TTL = 60  # seconds
-PUBLISHED_CATS_CACHE_KEY = "tutorials:categories"
-PUBLISHED_CATS_CACHE_TTL = 300  # seconds
 
 # Minimal projection for homepage cards — excludes large fields not needed in listings
 _LIST_PROJECTION = {
@@ -62,7 +60,6 @@ async def invalidate_published_cache(cache: Redis) -> None:
             async for key in cache.scan_iter(match="tutorials:published:*", count=100)
         ]
         keys += [
-            PUBLISHED_CATS_CACHE_KEY,
             home_counts.TRACKS_CACHE_KEY,
             home_counts.PUBLIC_STATS_CACHE_KEY,
         ]
@@ -196,32 +193,6 @@ async def public_stats(db=Depends(get_db), cache=Depends(get_cache)):
         ) from exc
     await home_counts.cache_set(cache, home_counts.PUBLIC_STATS_CACHE_KEY, stats)
     return stats
-
-
-@router.get("/categories")
-async def list_categories(db=Depends(get_db), redis=Depends(get_cache)):
-    """Published tutorial category counts. Used by the homepage filter pills."""
-    cached = await _cache_get(redis, PUBLISHED_CATS_CACHE_KEY)
-    if cached:
-        return json.loads(cached)
-
-    pipeline = [
-        {"$match": {"status": "published", "category": {"$ne": None}}},
-        {"$group": {"_id": "$category", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}},
-    ]
-    cursor = await db.tutorials.aggregate(pipeline)
-    rows = await cursor.to_list(length=100)
-    result = [{"category": r["_id"], "count": r["count"]} for r in rows if r["_id"]]
-
-    try:
-        await redis.setex(
-            PUBLISHED_CATS_CACHE_KEY, PUBLISHED_CATS_CACHE_TTL, json.dumps(result)
-        )
-    except Exception:
-        pass
-
-    return result
 
 
 @router.get("/published")

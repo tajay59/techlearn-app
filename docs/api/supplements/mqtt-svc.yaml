@@ -124,25 +124,6 @@ operations:
           type: array
           items: {$ref: '#/components/schemas/MqttMessage'}
 
-  GET /api/v1/mqtt/latest:
-    summary: The latest value of a topic
-    description: |
-      For authors, editors and admins. The value cached for an hour after each
-      message. 404 when there is none. The SPA doesn't use it: `/ws/mqtt` sends the
-      cached value first, and limits other readers to the topics published
-      tutorials use.
-    roles: [author, editor, admin]
-    errors: [403, 404]
-    responses:
-      "200":
-        schema:
-          type: object
-          required: [broker_id, topic, value]
-          properties:
-            broker_id: {type: string}
-            topic: {type: string}
-            value: {type: string, description: The payload as text.}
-
   GET /api/v1/health:
     summary: Health of mqtt-svc
     roles: [anyone]

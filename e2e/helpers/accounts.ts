@@ -1,6 +1,7 @@
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test'
 import { Api } from './api.ts'
 import { BASE_URL, clientAddress, unique } from './env.ts'
+import { mailTo } from './mail.ts'
 import { fromBase32, totp, untilNextCode } from './totp.ts'
 
 export type Role = 'admin' | 'editor' | 'author' | 'viewer' | 'student'
@@ -79,24 +80,27 @@ export async function signIn(person: Person): Promise<Session> {
   }
 }
 
-/** A new person, made by an admin. */
+/** A new person: invited by an admin, and in with the link in the e-mail. */
 export async function createPerson(admin: Api, role: Role): Promise<Person> {
   const id = unique()
   const person: Person = {
     email: `e2e-${role}-${id}@example.com`,
-    username: `e2e_${role}_${id}`,
+    username: `e2e-${role}-${id}`, // the address before the @
     fullName: `Test ${role} ${id}`,
     password: PASSWORD,
     role,
   }
-  const { id: userId } = await admin.post('/users', {
-    username: person.username,
+  const { id: userId } = await admin.post('/users/invite', {
     email: person.email,
-    password: person.password,
     full_name: person.fullName,
     role,
   })
   person.id = userId
+  const mail = await mailTo(person.email, "You've been invited to TechLearn")
+  const token = /accept-invite\?token=([\w-]+)/.exec(mail.text)?.[1]
+  const visitor = await Api.as()
+  await visitor.post('/auth/invite/accept', { token, password: person.password })
+  await visitor.close()
   return person
 }
 

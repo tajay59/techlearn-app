@@ -195,7 +195,6 @@ async def verify_register(
             "user_id": user_id,
             "username": pending["username"],
             "role": "student",
-            "email": pending["email"],
         },
     )
 

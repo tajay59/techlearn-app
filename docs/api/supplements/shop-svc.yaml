@@ -58,24 +58,18 @@ operations:
 
   POST /api/v1/shop/products:
     summary: Add a product
-    description: |
-      Publishes `shop.product_created`. Hangs after saving (finding API-1).
     roles: [admin]
     errors: [409]
 
   PUT /api/v1/shop/products/{product_id}:
     summary: Change a product
-    description: |
-      Only the fields sent change. Publishes `shop.product_updated`. Hangs after
-      saving (finding API-1).
+    description: Only the fields sent change.
     roles: [admin]
     errors: [404, 409]
 
   DELETE /api/v1/shop/products/{product_id}:
     summary: Withdraw a product
-    description: |
-      Marks it inactive; the record stays. Publishes `shop.product_deleted`. Hangs
-      after saving (finding API-1).
+    description: Marks it inactive; the record stays.
     roles: [admin]
     errors: [404]
 

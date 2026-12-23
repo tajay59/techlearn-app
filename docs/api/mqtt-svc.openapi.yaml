@@ -375,65 +375,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
-  /api/v1/mqtt/latest:
-    get:
-      tags:
-      - mqtt-public
-      summary: The latest value of a topic
-      description: |
-        For authors, editors and admins. The value cached for an hour after each
-        message. 404 when there is none. The SPA doesn't use it: `/ws/mqtt` sends the
-        cached value first, and limits other readers to the topics published
-        tutorials use.
-      operationId: get_latest_api_v1_mqtt_latest_get
-      x-source: services/mqtt-svc/routers/brokers.py:get_latest
-      x-roles:
-      - author
-      - editor
-      - admin
-      x-kong-route: mqtt-routes
-      security:
-      - bearerAuth: []
-      parameters:
-      - name: broker_id
-        in: query
-        required: true
-        schema:
-          type: string
-          title: Broker Id
-      - name: topic
-        in: query
-        required: true
-        schema:
-          type: string
-          title: Topic
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - broker_id
-                - topic
-                - value
-                properties:
-                  broker_id:
-                    type: string
-                  topic:
-                    type: string
-                  value:
-                    type: string
-                    description: The payload as text.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
   /api/v1/health:
     get:
       summary: Health of mqtt-svc

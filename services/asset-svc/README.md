@@ -8,7 +8,7 @@ Uploads (images, video, PDF), checked by their content; images resized to WebP a
 | **Routes** | `/api/v1/assets/*`; `/media/{id}`, public |
 | **Owns** | [`assets`](../../docs/DATA_SCHEMA.md#59-assets), [`asset_refs`](../../docs/DATA_SCHEMA.md#510-asset_refs-to-be-retired), [`storage_files`](../../docs/DATA_SCHEMA.md#511-storage_files-to-be-retired) |
 | **Redis** | The durable instance: the Celery queue and results, the quota counter, single-use progress-stream tokens, the upload rate limit; publishes upload and transcoding progress |
-| **Kafka** | Publishes `asset.uploaded` (API), `asset.ready` and `asset.failed` (worker) |
+| **Kafka** | Publishes `asset.ready` and `asset.failed` (worker; the API sends the ones that had to wait) |
 | **Documents** | TAD · [OpenAPI](../../docs/api/asset-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

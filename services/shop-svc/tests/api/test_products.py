@@ -138,9 +138,7 @@ async def test_only_an_admin_changes_the_catalogue(api, db, tokens):
     assert await db.shop_products.find().sort("_id").to_list() == before
 
 
-async def test_a_product_added_changed_and_removed_shows_at_once(
-    api, admin, kafka_events
-):
+async def test_a_product_added_changed_and_removed_shows_at_once(api, admin):
     before = await seen(api)
     body = {**NEW, "tags": [" lab ", ""], "tutorial_paths": ["ohms-law"]}
     r = await api.post(PRODUCTS, json=body, headers=admin.headers)
@@ -176,12 +174,6 @@ async def test_a_product_added_changed_and_removed_shows_at_once(
         await api.put(url, json={"price": 1}, headers=admin.headers),
     ):
         assert again.status_code == 404
-
-    assert kafka_events.events == [
-        ("shop.product_created", {"product_id": made["id"], "sku": "TL-NEW-1"}),
-        ("shop.product_updated", {"product_id": made["id"]}),
-        ("shop.product_deleted", {"product_id": made["id"]}),
-    ]
 
 
 async def test_a_part_number_is_used_once(api, db, admin):

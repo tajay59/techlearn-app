@@ -46,16 +46,6 @@ operations:
       "200":
         schema: {$ref: '#/components/schemas/PublicStats'}
 
-  GET /api/v1/tutorials/categories:
-    summary: Categories of published tutorials, with counts
-    description: Cached for 5 minutes, cleared on publish, unpublish and archive.
-    roles: [anyone]
-    responses:
-      "200":
-        schema:
-          type: array
-          items: {$ref: '#/components/schemas/CategoryCount'}
-
   GET /api/v1/tutorials/published:
     summary: Published tutorials, newest first
     description: |
@@ -733,12 +723,6 @@ schemas:
       active_learners: {type: integer, description: Signed-in learners active in the last 7 days.}
       reading_hours: {type: integer, description: Hours read in the last 30 days.}
       author_count: {type: integer}
-  CategoryCount:
-    type: object
-    required: [category, count]
-    properties:
-      category: {type: string}
-      count: {type: integer}
   PublishedPage:
     type: object
     required: [data, meta]

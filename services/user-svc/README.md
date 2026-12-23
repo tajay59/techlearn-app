@@ -8,7 +8,7 @@ Users for admins (list, create, edit, deactivate, delete) and invitations; each 
 | **Routes** | `/api/v1/users/*` |
 | **Owns** | [`users`](../../docs/DATA_SCHEMA.md#53-users) |
 | **Redis** | None |
-| **Kafka** | Publishes `user.created`, `user.invited`, `user.updated`, `user.deleted`, `email.user_created`, `email.user_invited`. Consumes nothing |
+| **Kafka** | Publishes `user.invited`, `user.updated`, `user.deleted`, `email.user_invited`. Consumes nothing |
 | **Documents** | TAD · [OpenAPI](../../docs/api/user-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

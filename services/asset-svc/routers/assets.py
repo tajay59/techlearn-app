@@ -27,7 +27,6 @@ from redis.asyncio import Redis
 from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis as _get_redis
-from kafka.producer import publish
 from services.asset_service import (
     UnreadablePicture,
     extract_pdf_thumbnail,
@@ -55,26 +54,6 @@ logger = structlog.get_logger()
 
 QUOTA_CACHE_KEY = "assets:quota:used_bytes"
 QUOTA_CACHE_TTL = 60  # seconds
-
-
-async def _publish_with_retry(
-    topic: str, payload: dict[str, Any], retries: int = 3
-) -> None:
-    for attempt in range(retries):
-        try:
-            await publish(topic, payload)
-            return
-        except Exception as exc:
-            if attempt < retries - 1:
-                await asyncio.sleep(2**attempt)
-            else:
-                logger.warning(
-                    "kafka_publish_failed",
-                    retries=retries,
-                    topic=topic,
-                    payload=payload,
-                    error=str(exc),
-                )
 
 
 # Who may upload (TAD RISK-27). Readers have nothing to upload: everything
@@ -420,14 +399,6 @@ async def upload_asset(
         # other still holds (utils/storage_refs.py, DATA-1).
         await db.assets.insert_one(dedup_doc)
         await _forget_usage(redis, user_id)  # a copy counts too (DATA-21)
-        await _publish_with_retry(
-            "asset.uploaded",
-            {
-                "asset_id": new_id,
-                "asset_type": existing["asset_type"],
-                "uploaded_by": user_id,
-            },
-        )
         if convert:
             _queue_conversion(new_id, existing["storage_path"], user_id)
         return {
@@ -534,10 +505,6 @@ async def upload_asset(
     }
     await db.assets.insert_one(doc)
     await _forget_usage(redis, user_id)  # Invalidate quota caches after new upload
-    await _publish_with_retry(
-        "asset.uploaded",
-        {"asset_id": asset_id, "asset_type": asset_type, "uploaded_by": user_id},
-    )
 
     if asset_type == "video":
         _queue_conversion(asset_id, storage_path, user_id)

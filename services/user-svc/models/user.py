@@ -7,14 +7,6 @@ Role = Literal["admin", "author", "editor", "viewer", "student"]
 InviteStatus = Literal["active", "pending", "disabled"]
 
 
-class UserCreate(BaseModel):
-    username: str
-    email: EmailStr
-    password: str
-    full_name: str
-    role: Role = "student"
-
-
 class UserInvite(BaseModel):
     email: EmailStr
     full_name: str

@@ -279,8 +279,7 @@ paths:
         `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
         upload identical to a stored file isn't stored again
         (`deduplicated: true`); a video that isn't converted yet, or whose
-        conversion failed, is queued again for the new ID. Publishes
-        `asset.uploaded`.
+        conversion failed, is queued again for the new ID.
       operationId: upload_asset_api_v1_assets_post
       x-source: services/asset-svc/routers/assets.py:upload_asset
       x-roles:

@@ -5,6 +5,7 @@ import {
   createPerson,
   enterCode,
   PASSWORD,
+  seedPerson,
   signIn,
   signInOnPage,
   signOutOnPage,
@@ -102,9 +103,6 @@ test('TC-ACC-01 Sign up with an e-mail code and become a learner @phone', async 
   const api = await Api.as(token)
   expect(await api.get('/auth/me')).toMatchObject({ email: details.email, role: 'student' })
   await api.close()
-
-  test.fail(true, 'TPF-10: only people an admin adds get the welcome e-mail')
-  await mailTo(details.email, 'Welcome to TechLearn', { timeout: 5_000 })
 })
 
 test('TC-ACC-02 A wrong code is refused, and repeated wrong codes stop', async ({ page }) => {
@@ -151,7 +149,7 @@ test('TC-ACC-05 An address or username already in use', async ({ page, admin }) 
   expect(note.html).toContain('/forgot-password')
   expect((await mailsTo(owner.email)).map(m => m.subject)).not.toContain(VERIFY)
 
-  const details = { ...newDetails(), username: owner.username }
+  const details = { ...newDetails(), username: seedPerson('student').username }
   await page.goto('/register')
   await fillIn(page, details)
   await page.getByLabel('I am 16 or older').check()

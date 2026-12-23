@@ -8,7 +8,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x. The changes are built; the removals wait for their confirmation.
+The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x. Everything is built.
 
 #### Changed
 
@@ -18,12 +18,11 @@ The release in which the services and the SPA switch together, and after which t
 
 #### Removed
 
-The proposal of README section 11, to be confirmed route by route in the release (A-7):
+What nothing used, from README section 11 (A-7):
 
 - `POST /api/v1/users` and the `email.user_created` topic. Use the invitation instead. (API-12)
 - `GET /api/v1/users/me`. Use `GET /api/v1/auth/me`. (API-11)
-- `GET /api/v1/tutorials/categories`. Use the tracks.
-- `GET /api/v1/assets/{asset_id}/serve`. Use `/media/{asset_id}`.
+- `GET /api/v1/tutorials/categories`. Use `GET /api/v1/tracks`: `name` and `tutorial_count`.
 - `GET /api/v1/mqtt/latest`. Use `/ws/mqtt`, which sends the latest value first.
 - The `asset.uploaded` and `shop.product_*` topics, which nothing reads.
 - The e-mail address in `user.created` and `user.invited`. (API-22)

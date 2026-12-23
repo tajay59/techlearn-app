@@ -4,7 +4,6 @@ from fastapi import FastAPI
 
 from config import settings
 from db import mongodb, redis
-from kafka import producer
 from routers import products as products_router
 from services.seeder import ensure_indexes, seed_products
 from techlearn_common.logs import configure_logging
@@ -18,11 +17,9 @@ configure_logging()
 async def lifespan(app: FastAPI):
     await mongodb.connect()
     await redis.connect()
-    await producer.start()
     await ensure_indexes()
     await seed_products()
     yield
-    await producer.stop()
     await redis.disconnect()
     await mongodb.disconnect()
 

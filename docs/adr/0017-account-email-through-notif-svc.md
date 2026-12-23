@@ -23,7 +23,7 @@ The EngSpec ruled out e-mail. Sign-up with a one-time code (PRD ACC-1), password
 
 Option 2, as built:
 
-- `auth-svc` publishes `email.otp` (sign-up and password-reset codes) and `email.account_notice` (notes to an account's owner: a sign-up with their address, many failed sign-ins; added 2026-12-21); `user-svc` publishes `email.user_created` and `email.user_invited`.
+- `auth-svc` publishes `email.otp` (sign-up and password-reset codes) and `email.account_notice` (notes to an account's owner: a sign-up with their address, many failed sign-ins; added 2026-12-21); `user-svc` publishes `email.user_invited` (and, until contract 1.0.0, `email.user_created`, a welcome e-mail to accounts an admin made with a password).
 - `notif-svc` consumes those topics (consumer group `notif-svc`), builds an HTML and a plain-text message, and sends it with fastapi-mail over SMTP using the `MAIL_*` settings. It records every attempt in `email_logs` as pending, then sent or error.
 - Decision of 2026-12-15: e-mail is only for account events. Workflow notifications stay in the app (PRD NTF-1 to NTF-6).
 

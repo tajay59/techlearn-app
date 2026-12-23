@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-156 operations in 9 services.
+152 operations in 9 services.
 
 ## auth-svc
 
@@ -19,7 +19,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/auth/refresh` | Get a new access token | signed-in (+ rule) | — |
 | POST | `/api/v1/auth/logout` | Sign out | anyone | — |
 | POST | `/api/v1/auth/logout-all` | Sign out everywhere | signed-in | — |
-| GET | `/api/v1/auth/me` | The signed-in user (auth-svc copy) | signed-in | — |
+| GET | `/api/v1/auth/me` | The signed-in user | signed-in | — |
 | POST | `/api/v1/auth/forgot-password` | Ask for a password-reset code | anyone | 5 a minute per client IP |
 | POST | `/api/v1/auth/verify-otp` | Check a password-reset code | anyone | 10 a minute per client IP; 10 tries per e-mail address while a code is valid (15 minutes) |
 | POST | `/api/v1/auth/reset-password` | Set a new password | anyone | 10 a minute per client IP |
@@ -39,14 +39,12 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## user-svc
 
-[user-svc.openapi.yaml](user-svc.openapi.yaml): 10 operations.
+[user-svc.openapi.yaml](user-svc.openapi.yaml): 8 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
 | GET | `/api/v1/users` | List accounts | admin | — |
-| POST | `/api/v1/users` | Create an account | admin | — |
 | POST | `/api/v1/users/invite` | Invite someone | admin | — |
-| GET | `/api/v1/users/me` | The signed-in user | signed-in | — |
 | GET | `/api/v1/users/me/editor-prefs` | The signed-in user's builder preferences | signed-in | — |
 | PUT | `/api/v1/users/me/editor-prefs` | Save the signed-in user's builder preferences | signed-in | — |
 | GET | `/api/v1/users/{user_id}` | One account | signed-in (+ rule) | — |
@@ -56,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 70 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 69 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -65,7 +63,6 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials` | List tutorials (Dashboard and admin view) | author, editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/tutorials` | Create a tutorial | author, editor, admin | — |
 | GET | `/api/v1/tutorials/public/stats` | Figures for the home page | anyone | 600 a minute per client IP |
-| GET | `/api/v1/tutorials/categories` | Categories of published tutorials, with counts | anyone | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/published` | Published tutorials, newest first | anyone | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/admin/analytics` | Reading analytics | editor, admin | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/by-slug/{slug}` | A published tutorial's details, by slug | anyone | 600 a minute per client IP |
@@ -189,7 +186,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## mqtt-svc
 
-[mqtt-svc.openapi.yaml](mqtt-svc.openapi.yaml): 11 operations.
+[mqtt-svc.openapi.yaml](mqtt-svc.openapi.yaml): 10 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -202,7 +199,6 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/mqtt/brokers/bridges/state` | Connection state of each external broker | admin | — |
 | GET | `/api/v1/mqtt/brokers/topics` | The 20 topics with the most cached values | admin | — |
 | GET | `/api/v1/mqtt/brokers/payload-tail` | The newest messages from all brokers | admin | — |
-| GET | `/api/v1/mqtt/latest` | The latest value of a topic | author, editor, admin | — |
 | GET | `/api/v1/health` | Health of mqtt-svc | anyone | internal only |
 
 ## notif-svc

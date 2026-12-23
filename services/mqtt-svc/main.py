@@ -45,7 +45,6 @@ add_problem_details(app)
 app.include_router(
     brokers.broker_router, prefix="/api/v1/mqtt/brokers", tags=["mqtt-brokers"]
 )
-app.include_router(brokers.public_router, prefix="/api/v1/mqtt", tags=["mqtt-public"])
 
 
 add_health(

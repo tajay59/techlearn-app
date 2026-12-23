@@ -252,7 +252,6 @@ def test_an_event_that_has_its_fields_keeps_them():
         ("asset.ready", {"asset_id": "a1", "uploaded_by": "u1"}, b"a1"),
         ("user.updated", {"user_id": "u1"}, b"u1"),
         ("session.ended", {"user_id": "u1", "session_id": "s1"}, b"u1"),
-        ("shop.product_created", {"product_id": "p1"}, b"p1"),
         ("email.otp", {"email": "ada@example.com"}, b"ada@example.com"),
         ("settings.banners_updated", {"count": 5}, None),
         ("tutorial.saved", {}, None),

@@ -111,7 +111,7 @@ Cases for PRD section 6.9 (NTF-1 to NTF-7). The format, the seed and the meaning
 
 1. Sign up (TC-ACC-01), ask for a password reset (TC-ACC-13), and invite someone (TC-ACC-20).
 
-**Expected:** Four e-mails arrive at the right addresses: "Verify your TechLearn email" with an 8-digit code; "Your TechLearn password reset code" with an 8-digit code; "Welcome to TechLearn"; and an invitation naming the role, with the `/accept-invite` link. Each has a plain-text part as well as HTML. No e-mail contains a password. Their look and wording have known gaps (Design Brief DES-14).
+**Expected:** Three e-mails arrive at the right addresses: "Verify your TechLearn email" with an 8-digit code; "Your TechLearn password reset code" with an 8-digit code; and an invitation naming the role, with the `/accept-invite` link. Each has a plain-text part as well as HTML. No e-mail contains a password. Their look and wording have known gaps (Design Brief DES-14).
 
 ### TC-NTF-12 E-mails reach a real inbox
 

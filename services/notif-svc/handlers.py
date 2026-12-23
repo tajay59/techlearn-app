@@ -59,35 +59,6 @@ async def handle_otp(payload: dict) -> dict:
     }
 
 
-async def handle_user_created(payload: dict) -> dict:
-    to = payload["email"]
-    username = escape(payload.get("username", ""))
-    full_name = escape(payload.get("full_name") or payload.get("username", ""))
-
-    plain = (
-        f"Welcome to {_BRAND}, {full_name}!\n\n"
-        f"Your account has been created. You can sign in at any time:\n{_SITE}/login\n\n"
-        f"Username: {username}"
-    )
-    html = f"""
-    <html><body style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
-      <h2 style="color:#111827">Welcome to {_BRAND}!</h2>
-      <p>Hi {full_name}, your account is ready.</p>
-      <p>Sign in to start learning:</p>
-      <p style="margin:32px 0">
-        <a href="{_SITE}/login"
-           style="background:#111827;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">
-          Sign in
-        </a>
-      </p>
-      <p style="color:#6b7280;font-size:0.875rem">Username: <strong>{username}</strong></p>
-    </body></html>
-    """
-
-    await send_email(f"Welcome to {_BRAND}", to, html, plain)
-    return {"type": "user_created", "to": to}
-
-
 async def handle_user_invited(payload: dict) -> dict:
     to = payload["email"]
     role = escape(payload.get("role", "student"))

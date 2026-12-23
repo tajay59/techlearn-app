@@ -8,7 +8,7 @@ The hardware catalogue: products with categories, tags, stock, bundles and the t
 | **Routes** | `/api/v1/shop/products`, `/api/v1/shop/products/{id}`, `/api/v1/shop/categories`, `/api/v1/shop/warehouse` |
 | **Owns** | [`shop_products`](../../docs/DATA_SCHEMA.md#515-shop_products) |
 | **Redis** | The cache instance: product lists and categories (60 s), the stock overview (30 s) |
-| **Kafka** | Publishes `shop.product_created`, `shop.product_updated`, `shop.product_deleted`; nothing consumes them yet |
+| **Kafka** | None |
 | **Documents** | TAD · [OpenAPI](../../docs/api/shop-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing
@@ -32,7 +32,7 @@ Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../
 
 ## Before changing it
 
-- The token check, the MongoDB connection, the Kafka producer, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` (with this service's topics); a change there reaches every service.
+- The token check, the MongoDB connection, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` (with this service's topics); a change there reaches every service.
 - A new path prefix needs a route in `kong/kong.yml`, with all its HTTP methods ([section 5.3](../../docs/CONTRIBUTING.md#53-routes-and-the-api)).
 - A change to a route, event or collection updates its document in the same pull request ([section 9](../../docs/CONTRIBUTING.md#9-documentation-in-every-pull-request)).
 - The Python rules are in [CONTRIBUTING, section 5](../../docs/CONTRIBUTING.md#5-python-standards).

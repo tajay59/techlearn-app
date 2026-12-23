@@ -433,8 +433,6 @@ services:
         condition: service_healthy
       redis-cache:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
     networks:
       - techlearn
     restart: unless-stopped

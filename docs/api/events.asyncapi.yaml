@@ -21,7 +21,7 @@ info:
 
     | Transport | Where | Who uses it |
     |---|---|---|
-    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (22 topics) |
+    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (17 topics) |
     | Redis pub/sub | `redis-cache` and `redis`, internal | Live messages on their way to browsers |
     | WebSocket | `/ws/notifications`, `/ws/mqtt` | Browsers: in-app notifications and live MQTT values |
     | Server-sent events | `/api/v1/assets/{asset_id}/events` | Browsers: video transcoding progress |
@@ -36,7 +36,7 @@ info:
       `event_id`, a UUID, the same on every resend; `occurred_at`, when the change
       happened, in UTC (RFC 3339 with an offset); and `schema_version`, an integer,
       1 for the payloads below. A change that isn't additive raises it.
-    - **Key.** The entity's ID (`tutorial_id`, `asset_id`, `user_id`, `product_id`;
+    - **Key.** The entity's ID (`tutorial_id`, `asset_id`, `user_id`;
       the e-mail address for `email.*`), so that a future second partition keeps each
       entity's events in order. `settings.*` events have none.
     - **Topics.** One broker, one partition and one replica per topic. Topics are
@@ -272,25 +272,6 @@ channels:
         bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Kafka: assets
-  assetUploaded:
-    address: asset.uploaded
-    title: asset.uploaded
-    description: A file was uploaded, or an upload matched a file already stored.
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      assetUploaded:
-        $ref: '#/components/messages/AssetUploaded'
-    bindings:
-      kafka:
-        topic: asset.uploaded
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
   assetReady:
     address: asset.ready
     title: asset.ready
@@ -334,7 +315,7 @@ channels:
   userCreated:
     address: user.created
     title: user.created
-    description: An account was created, by sign-up or by an admin.
+    description: An account was created by sign-up.
     servers:
       - $ref: '#/servers/kafka'
     messages:
@@ -472,25 +453,6 @@ channels:
             - delete
           retention.ms: 86400000
         bindingVersion: 0.5.0
-  emailUserCreated:
-    address: email.user_created
-    title: email.user_created
-    description: A welcome e-mail for an account an admin created. Kept for 1 day.
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      emailUserCreated:
-        $ref: '#/components/messages/EmailUserCreated'
-    bindings:
-      kafka:
-        topic: email.user_created
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 86400000
-        bindingVersion: 0.5.0
   emailUserInvited:
     address: email.user_invited
     title: email.user_invited
@@ -554,63 +516,6 @@ channels:
         bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Kafka: shop
-  shopProductCreated:
-    address: shop.product_created
-    title: shop.product_created
-    description: An admin added a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductCreated:
-        $ref: '#/components/messages/ShopProductCreated'
-    bindings:
-      kafka:
-        topic: shop.product_created
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
-  shopProductUpdated:
-    address: shop.product_updated
-    title: shop.product_updated
-    description: An admin changed a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductUpdated:
-        $ref: '#/components/messages/ShopProductUpdated'
-    bindings:
-      kafka:
-        topic: shop.product_updated
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
-  shopProductDeleted:
-    address: shop.product_deleted
-    title: shop.product_deleted
-    description: An admin deleted a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductDeleted:
-        $ref: '#/components/messages/ShopProductDeleted'
-    bindings:
-      kafka:
-        topic: shop.product_deleted
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Redis pub/sub
   redisUserNotifications:
@@ -867,15 +772,6 @@ operations:
     tags:
       - name: kafka
     x-source: services/tutorial-svc/routers/publishing.py:unpublish
-  sendAssetUploaded:
-    action: send
-    channel:
-      $ref: '#/channels/assetUploaded'
-    title: asset-svc sends asset.uploaded
-    description: No service consumes it (API-16).
-    tags:
-      - name: kafka
-    x-source: services/asset-svc/routers/assets.py:upload_asset
   sendAssetReady:
     action: send
     channel:
@@ -905,16 +801,12 @@ operations:
     action: send
     channel:
       $ref: '#/channels/userCreated'
-    title: auth-svc and user-svc send user.created
+    title: auth-svc sends user.created
     description: |
-      auth-svc sends it when a sign-up is verified (role `student`); user-svc when
-      an admin creates an account. No service consumes it, and it carries an e-mail
-      address with 7-day retention (API-22).
+      Sent when a sign-up is verified (role `student`). No service consumes it.
     tags:
       - name: kafka
-    x-source:
-      - services/auth-svc/routers/register.py:verify_register
-      - services/user-svc/routers/users.py:create_user
+    x-source: services/auth-svc/routers/register.py:verify_register
   sendUserInvited:
     action: send
     channel:
@@ -922,7 +814,7 @@ operations:
     title: user-svc sends user.invited
     description: |
       Sent only for a first invitation, which creates the account; a re-sent
-      invitation sends `email.user_invited` alone. No service consumes it (API-22).
+      invitation sends `email.user_invited` alone. No service consumes it.
     tags:
       - name: kafka
     x-source: services/user-svc/routers/users.py:invite_user
@@ -987,14 +879,6 @@ operations:
       - services/auth-svc/utils/account_notices.py:notify_existing_account
       - services/auth-svc/utils/account_notices.py:record_daily_failure
       - services/auth-svc/utils/account_notices.py:notify
-  sendEmailUserCreated:
-    action: send
-    channel:
-      $ref: '#/channels/emailUserCreated'
-    title: user-svc sends email.user_created
-    tags:
-      - name: kafka
-    x-source: services/user-svc/routers/users.py:create_user
   sendEmailUserInvited:
     action: send
     channel:
@@ -1021,39 +905,6 @@ operations:
     tags:
       - name: kafka
     x-source: services/settings-svc/routers/settings.py:update_banners
-  sendShopProductCreated:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductCreated'
-    title: shop-svc would send shop.product_created
-    description: |
-      Written to be sent after the product is saved, but the request hangs while
-      clearing the list cache first, so it is never sent (API-1). No service would
-      consume it (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:create_product
-  sendShopProductUpdated:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductUpdated'
-    title: shop-svc would send shop.product_updated
-    description: Never sent (API-1); no consumer (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:update_product
-  sendShopProductDeleted:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductDeleted'
-    title: shop-svc would send shop.product_deleted
-    description: Never sent (API-1); no consumer (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:delete_product
 
   # ================================================================ Kafka consumers
   searchReceivesTutorialSaved:
@@ -1293,22 +1144,6 @@ operations:
         bindingVersion: 0.5.0
     x-consumer-group: notif-svc
     x-source: services/notif-svc/handlers.py:handle_account_notice
-  notifReceivesEmailUserCreated:
-    action: receive
-    channel:
-      $ref: '#/channels/emailUserCreated'
-    title: notif-svc sends the welcome e-mail
-    tags:
-      - name: kafka
-    bindings:
-      kafka:
-        groupId:
-          type: string
-          enum:
-            - notif-svc
-        bindingVersion: 0.5.0
-    x-consumer-group: notif-svc
-    x-source: services/notif-svc/handlers.py:handle_user_created
   notifReceivesEmailUserInvited:
     action: receive
     channel:
@@ -1651,44 +1486,6 @@ components:
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
 
     # ------------------------------------------------------------ assets
-    AssetUploaded:
-      name: asset.uploaded
-      title: File uploaded
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - asset_id
-              - asset_type
-              - uploaded_by
-            properties:
-              asset_id:
-                $ref: '#/components/schemas/Uuid'
-              asset_type:
-                type: string
-                enum:
-                  - image
-                  - video
-                  - pdf
-              uploaded_by:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            type: string
-            format: uuid
-            description: The file's ID, `asset_id`.
-          bindingVersion: 0.5.0
-      examples:
-        - name: uploaded
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000061
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
-            asset_type: video
-            uploaded_by: 675f99e02b3e4d5f6a7b8c01
     AssetReady:
       name: asset.ready
       title: Video ready
@@ -1774,7 +1571,6 @@ components:
               - user_id
               - username
               - role
-              - email
             properties:
               user_id:
                 $ref: '#/components/schemas/ObjectId'
@@ -1782,9 +1578,6 @@ components:
                 type: string
               role:
                 $ref: '#/components/schemas/Role'
-              email:
-                type: string
-                format: email
       bindings:
         kafka:
           key:
@@ -1799,7 +1592,6 @@ components:
             user_id: 675f99e02b3e4d5f6a7b8c03
             username: ada
             role: student
-            email: learner@example.com
     UserInvited:
       name: user.invited
       title: Person invited
@@ -1809,14 +1601,10 @@ components:
           - type: object
             required:
               - user_id
-              - email
               - role
             properties:
               user_id:
                 $ref: '#/components/schemas/ObjectId'
-              email:
-                type: string
-                format: email
               role:
                 $ref: '#/components/schemas/Role'
       bindings:
@@ -1831,7 +1619,6 @@ components:
             occurred_at: '2026-12-16T14:02:11.482000+00:00'
             schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c04
-            email: instructor@example.com
             role: author
     UserUpdated:
       name: user.updated
@@ -2045,45 +1832,6 @@ components:
             schema_version: 1
             email: admin@example.com
             kind: recovery_code_used
-    EmailUserCreated:
-      name: email.user_created
-      title: Welcome e-mail
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - email
-              - username
-              - full_name
-              - role
-            properties:
-              email:
-                type: string
-                format: email
-              username:
-                type: string
-              full_name:
-                type: string
-              role:
-                $ref: '#/components/schemas/Role'
-      bindings:
-        kafka:
-          key:
-            type: string
-            format: email
-            description: The address in `email`.
-          bindingVersion: 0.5.0
-      examples:
-        - name: created
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000101
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            email: editor@example.com
-            username: grace
-            full_name: Grace Hopper
-            role: editor
     EmailUserInvited:
       name: email.user_invited
       title: Invitation e-mail
@@ -2190,82 +1938,6 @@ components:
             count: 3
 
     # ------------------------------------------------------------ shop
-    ShopProductCreated:
-      name: shop.product_created
-      title: Product added
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-              - sku
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-              sku:
-                type: string
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: added
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000141
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
-            sku: ESP32-DEVKIT-V1
-    ShopProductUpdated:
-      name: shop.product_updated
-      title: Product changed
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: changed
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000151
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
-    ShopProductDeleted:
-      name: shop.product_deleted
-      title: Product deleted
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: deleted
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000161
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
 
     # ------------------------------------------------------------ real time
     Notification:

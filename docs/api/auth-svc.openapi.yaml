@@ -185,10 +185,8 @@ paths:
     get:
       tags:
       - auth
-      summary: The signed-in user (auth-svc copy)
-      description: |
-        Reads the account from the database. `GET /api/v1/users/me` in user-svc
-        returns nearly the same (finding API-11).
+      summary: The signed-in user
+      description: Reads the account from the database.
       operationId: me_api_v1_auth_me_get
       x-source: services/auth-svc/routers/auth.py:me
       x-roles:

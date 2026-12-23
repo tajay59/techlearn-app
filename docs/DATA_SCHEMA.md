@@ -117,7 +117,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
-| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
@@ -594,10 +594,10 @@ One document per attempt to send an e-mail. Since `07cb12e` it no longer stores 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
-| `topic` | string | ✓ | `email.otp`, `email.account_notice`, `email.user_created`, `email.user_invited` |
+| `topic` | string | ✓ | `email.otp`, `email.account_notice`, `email.user_invited` |
 | `to` | string | ✓ | The recipient |
 | `status` | enum | ✓ | `pending`, `sent`, `error` |
-| `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_created`, `user_invited` |
+| `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_invited`; `user_created` in records from before the welcome e-mail was removed |
 | `sent_at` | date or null | ✓ | |
 | `error` | string or null | ✓ | |
 | `created_at` | date | ✓ | |
@@ -1015,7 +1015,7 @@ Which instance each service uses:
 | `rl:{method}:{path}:{user_id}` | Durable | asset-svc | Counter per signed-in user: 20 uploads or 120 list requests a minute | 60 s |
 | `sse_token:{uuid}` | Durable | asset-svc | `{user_id}:{role}:{asset_id}`; usable once | 30 s |
 | `celery` (a list), `celery-task-meta-{task_id}`, `_kombu.*`, `unacked*` | Durable | asset-svc and its worker | The video job queue; task results | Results 24 h |
-| `tutorials:published:{md5}`, `tutorials:categories` | Cache | tutorial-svc | Cached published lists; category counts | 60 s; 300 s |
+| `tutorials:published:{md5}` | Cache | tutorial-svc | Cached published lists | 60 s |
 | `cache:theme`, `cache:banners` | Cache | settings-svc | Cached theme; banners | 3600 s; 300 s |
 | `shop:products:{hash}`, `shop:categories`, `shop:warehouse` | Cache | shop-svc | Cached lists and counts | 60 s, 60 s, 30 s |
 | `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
@@ -1205,7 +1205,7 @@ What each role can do with each kind of data, as built at `07cb12e`. "Own" means
 | Restore; delete for good; usage; the trash list | No | No | No | No | Yes |
 | Files at `/media/{id}` | Any file not in the trash, published or not (D-13) | Same | Same | Same | Same |
 | Brokers | No | List, without passwords | List | List | Create, edit, delete, test |
-| Live MQTT values (`/mqtt/latest`, `/ws/mqtt`) | Every topic of every broker | Same | Same | Same | Same |
+| Live MQTT values (`/ws/mqtt`) | Every topic of every broker | Same | Same | Same | Same |
 | MQTT admin views (topics, the message tail, connection state) | No | No | No | No | Read |
 | Platform settings, in full | No | No | No | No | Read, edit |
 | Shop products | Read | Read | Read | Read | Create, edit, delete |
@@ -1315,7 +1315,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | `analytics_events` | 2 years | TTL index on `timestamp` (already exists) |
 | Assets in the trash | 7 days | Nightly purge (section 8.4) |
 | A deleted account's minimal record | For ever | Section 13.3 |
-| Kafka topics | `email.otp` 1 hour; `email.account_notice`, `email.user_created` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
+| Kafka topics | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
 | Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |
