@@ -126,13 +126,15 @@ test('TC-ACC-17 Repeated failures lock the account for 15 minutes, from that add
   }
   await expireNow(`login_rl:${address}`)
   let locked = await attempt(student.password)
-  if ((await locked.text()).includes('Please wait and try again')) {
+  const kind = async () => (await locked.json()).type.split('/').pop()
+  if ((await kind()) === 'rate-limited') {
     // The gateway's own limit, 10 a minute. Only time lifts it: as long as it says.
     const seconds = Number(locked.headers()['retry-after'])
     await new Promise(done => setTimeout(done, (seconds + 1) * 1000))
     locked = await attempt(student.password)
   }
   expect(locked.status()).toBe(429)
+  expect(await kind()).toBe('account-locked')
   expect(await locked.text()).toContain('Account locked due to too many failed attempts')
   expect(Number(locked.headers()['retry-after'])).toBeGreaterThan(0)
 
