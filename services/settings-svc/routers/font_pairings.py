@@ -4,6 +4,7 @@ from pymongo.errors import DuplicateKeyError
 
 from db.mongodb import get_db
 from techlearn_common.mongo import object_id
+from techlearn_common.problems import Problem
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -60,13 +61,13 @@ async def create_pairing(
             status_code=422, detail="font_a and font_b must be different"
         )
     if await db.font_pairings.find_one({"font_a": a, "font_b": b}):
-        raise HTTPException(status_code=409, detail="Pairing already exists")
+        raise Problem("already-exists", "Pairing already exists")
     try:
         result = await db.font_pairings.insert_one(
             {"font_a": a, "font_b": b, "score": body.score}
         )
     except DuplicateKeyError as exc:  # added by another request since the check
-        raise HTTPException(status_code=409, detail="Pairing already exists") from exc
+        raise Problem("already-exists", "Pairing already exists") from exc
     doc = await db.font_pairings.find_one({"_id": result.inserted_id})
     return _out(doc)
 

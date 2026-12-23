@@ -9,6 +9,7 @@ from routers import font_pairings as font_pairings_router
 from routers import settings as settings_router
 from services.seeder import seed_defaults
 from techlearn_common.logs import configure_logging
+from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -42,6 +43,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _API_DOCS else None,
 )
 app.add_middleware(SecurityHeadersMiddleware)
+add_problem_details(app)
 
 app.include_router(settings_router.router, prefix="/api/v1/settings", tags=["settings"])
 app.include_router(

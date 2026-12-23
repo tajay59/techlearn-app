@@ -17,6 +17,7 @@ from models.product import (
     ProductUpdate,
 )
 from techlearn_common.mongo import object_id
+from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils.auth import get_current_user, require_admin
 
@@ -327,8 +328,8 @@ async def create_product(
     try:
         result = await db.shop_products.insert_one(doc)
     except DuplicateKeyError as exc:
-        raise HTTPException(
-            status_code=409, detail=f"SKU '{body.sku}' already exists"
+        raise Problem(
+            "already-exists", f"SKU '{body.sku}' already exists", field="sku"
         ) from exc
 
     doc["_id"] = result.inserted_id
@@ -361,8 +362,8 @@ async def update_product(
             {"_id": oid, "is_active": True}, {"$set": updates}, return_document=True
         )
     except DuplicateKeyError as exc:
-        raise HTTPException(
-            status_code=409, detail="Another product already has that SKU"
+        raise Problem(
+            "already-exists", "Another product already has that SKU", field="sku"
         ) from exc
 
     if not result:

@@ -66,11 +66,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     put:
@@ -105,11 +101,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials:
     get:
       tags:
@@ -155,11 +147,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     post:
@@ -196,11 +184,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/public/stats:
     get:
       tags:
@@ -308,11 +292,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishedPage'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/admin/analytics:
@@ -355,11 +335,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/by-slug/{slug}:
@@ -395,11 +371,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}:
@@ -438,11 +410,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     put:
@@ -493,11 +461,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     delete:
       tags:
       - tutorials
@@ -531,11 +495,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/theme:
     patch:
       tags:
@@ -581,11 +541,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/by-slug/{slug}/page-tree:
     get:
       tags:
@@ -619,11 +575,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/page-tree:
@@ -666,11 +618,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
         '429':
@@ -729,11 +677,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
         '429':
@@ -777,11 +721,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/versions/compare:
@@ -836,11 +776,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/versions/{version_id}:
@@ -885,11 +821,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore:
@@ -937,11 +869,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
   /api/v1/tutorials/{tutorial_id}/submit:
@@ -952,8 +880,8 @@ paths:
       description: |
         `draft` → `in_review`. Pins the newest saved version for review and
         publishes `tutorial.submitted`. A tutorial in the wrong status, or with no
-        saved version, answers 422 (finding API-29); one changed by someone else
-        meanwhile, 409.
+        saved version, answers 409, and so does one changed by someone else
+        meanwhile; `type` tells them apart.
       operationId: submit_api_v1_tutorials__tutorial_id__submit_post
       x-source: services/tutorial-svc/routers/publishing.py:submit
       x-roles:
@@ -987,11 +915,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/request-changes:
     post:
       tags:
@@ -1031,11 +955,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/approve:
     post:
       tags:
@@ -1076,11 +996,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/publish:
     post:
       tags:
@@ -1119,11 +1035,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/unpublish:
     post:
       tags:
@@ -1162,18 +1074,14 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/push-live:
     post:
       tags:
       - publishing
       summary: Publish a newer version without a new review
       description: |
-        Only for a published tutorial (else 422, finding API-29). Readers get the named version, the
+        Only for a published tutorial (else 409). Readers get the named version, the
         one the editor previewed (PRD PUB-5). Publishes `tutorial.published`.
       operationId: push_live_api_v1_tutorials__tutorial_id__push_live_post
       x-source: services/tutorial-svc/routers/publishing.py:push_live
@@ -1212,11 +1120,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/archive:
     post:
       tags:
@@ -1253,11 +1157,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/lock:
     get:
       tags:
@@ -1292,11 +1192,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/lock/acquire:
@@ -1337,11 +1233,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
   /api/v1/tutorials/{tutorial_id}/lock/heartbeat:
@@ -1379,11 +1271,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/lock/release:
     delete:
       tags:
@@ -1413,11 +1301,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/admin/locks/{tutorial_id}:
     delete:
       tags:
@@ -1446,11 +1330,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/admin/locks:
     get:
       tags:
@@ -1479,11 +1359,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/progress:
@@ -1511,11 +1387,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/progress/resume:
     get:
       tags:
@@ -1543,11 +1415,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/progress/{tutorial_id}:
     get:
       tags:
@@ -1579,11 +1447,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     put:
       tags:
       - progress
@@ -1628,11 +1492,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/progress/{tutorial_id}/quiz:
     post:
       tags:
@@ -1675,11 +1535,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
     get:
       tags:
@@ -1717,11 +1573,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     post:
       tags:
       - progress
@@ -1766,11 +1618,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
     get:
       tags:
@@ -1808,11 +1656,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     post:
       tags:
       - progress
@@ -1857,11 +1701,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/notifications:
     get:
       tags:
@@ -1886,11 +1726,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/notifications/{notification_id}/read:
     put:
       tags:
@@ -1926,11 +1762,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/notifications/read-all:
     put:
       tags:
@@ -1953,11 +1785,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/notifications/admin/audit:
     get:
       tags:
@@ -2006,11 +1834,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/notifications/ws-ticket:
     post:
       tags:
@@ -2039,11 +1863,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tracks:
     get:
       tags:
@@ -2103,11 +1923,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tracks/{track_id}:
     put:
       tags:
@@ -2149,11 +1965,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     delete:
       tags:
       - tracks
@@ -2183,11 +1995,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/series/published:
     get:
       tags:
@@ -2239,11 +2047,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SeriesCardPage'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/by-slug/{slug}:
@@ -2282,11 +2086,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/for-tutorial/{tutorial_id}:
@@ -2322,11 +2122,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/addable-tutorials:
@@ -2373,11 +2169,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series:
@@ -2421,11 +2213,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     post:
@@ -2468,11 +2256,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}:
@@ -2513,11 +2297,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     delete:
@@ -2551,11 +2331,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/content:
@@ -2610,11 +2386,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/versions:
@@ -2658,11 +2430,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/preview:
@@ -2713,11 +2481,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/submit:
@@ -2764,11 +2528,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/request-changes:
@@ -2809,11 +2569,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/approve:
@@ -2855,11 +2611,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/publish:
@@ -2900,11 +2652,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/unpublish:
@@ -2944,11 +2692,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/push-live:
@@ -2997,11 +2741,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/archive:
@@ -3043,11 +2783,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/health:
@@ -3101,72 +2837,92 @@ components:
         and never longer than 30 days after the sign-in. Each refresh replaces it.
   responses:
     BadRequest:
-      description: The request can't be carried out, for a reason given in `detail`.
+      description: The request can't be carried out, for the reason in `detail`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: |
         No access token, or one that is invalid, expired or not an access token.
         The SPA then refreshes once and retries.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
+            type: https://tutorials.yanacreations.com/problems/unauthenticated
+            title: Sign in first
+            status: 401
             detail: Invalid token
     Forbidden:
       description: The caller's role, or a rule in `x-access`, doesn't allow this.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
-            detail: Forbidden
+            type: https://tutorials.yanacreations.com/problems/forbidden
+            title: Not allowed
+            status: 403
+            detail: Your account may not do this.
     NotFound:
       description: No such record, or the caller may not know it exists.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
-            detail: Not Found
+            type: https://tutorials.yanacreations.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: There is nothing here, or not for you.
     Conflict:
-      description: The record already exists, or its state doesn't allow this.
+      description: |
+        The record's state doesn't allow this. `type` says why, `invalid-transition`
+        (with `current_status` and `allowed_actions`), `edited-meanwhile`,
+        `already-exists` (with `field`) or `conflict`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/ConflictProblem'
     PayloadTooLarge:
-      description: The upload is larger than the limit for its type.
+      description: The upload is larger than the limit for its type, `max_bytes`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
     UnsupportedMediaType:
-      description: The file type isn't accepted.
+      description: The file type isn't accepted. `accepted` lists the types that are.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: |
+        The body or parameters don't match the schema. Every wrong field is listed.
+        What was sent is never repeated.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblem'
     Locked:
       description: |
-        The editing lock is in the way. Taking the lock, or reading the draft, while
-        someone else holds it gives an object naming the holder; saving or restoring
-        without holding the lock gives text (finding API-4).
+        The editing lock is in the way. `tutorial-locked` names the person who holds it;
+        `lock-needed` means the caller must take the lock first.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            oneOf:
-            - $ref: '#/components/schemas/LockedError'
-            - $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/LockedProblem'
     TooManyRequests:
       description: |
-        A rate limit was reached. From Kong (`x-rate-limit`), the body is
-        `{"message": ...}` and the `RateLimit-*` headers say when to retry. From the
-        service itself, the body is `{"detail": ...}`, sometimes with `Retry-After`.
+        A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+        is `rate-limited`, or `account-locked` after too many failed sign-ins.
       headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
         RateLimit-Limit:
           description: Kong only. Requests allowed in the window.
           schema:
@@ -3179,30 +2935,22 @@ components:
           description: Kong only. Seconds until the window resets.
           schema:
             type: integer
-        Retry-After:
-          description: Some service limits only. Seconds to wait.
-          schema:
-            type: integer
       content:
-        application/json:
+        application/problem+json:
           schema:
-            oneOf:
-            - $ref: '#/components/schemas/KongError'
-            - $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/RateLimitProblem'
     ServiceUnavailable:
-      description: |
-        A dependency is down. From Kong, `{"message": ...}` when the service can't be
-        reached.
+      description: The service, or something it depends on, is down. Try again in a moment.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/KongError'
+            $ref: '#/components/schemas/Problem'
     InsufficientStorage:
       description: The uploader's storage quota, or the server's, is used up.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
   schemas:
     AddableTutorialOut:
       properties:
@@ -3392,19 +3140,24 @@ components:
           type: string
         count:
           type: integer
+    ConflictProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          current_status:
+            type: string
+          allowed_actions:
+            type: array
+            description: What the caller may do in this state.
+            items:
+              type: string
+          field:
+            type: string
+            description: The field whose value is taken.
     Detail:
       type: object
       description: A plain acknowledgement.
-      required:
-      - detail
-      properties:
-        detail:
-          type: string
-    Error:
-      type: object
-      description: |
-        FastAPI's error body. `detail` is text for every error except 409 from
-        asset deletion, 423 (objects) and 422 (a list, `HTTPValidationError`).
       required:
       - detail
       properties:
@@ -3436,15 +3189,6 @@ components:
       required:
       - card_id
       title: FlashcardUpdate
-    HTTPValidationError:
-      properties:
-        detail:
-          items:
-            $ref: '#/components/schemas/ValidationError'
-          type: array
-          title: Detail
-      type: object
-      title: HTTPValidationError
     Health:
       type: object
       required:
@@ -3469,16 +3213,6 @@ components:
             enum:
             - ok
             - error
-    KongError:
-      type: object
-      description: Kong's own error body (rate limits, no route, service unreachable).
-      required:
-      - message
-      properties:
-        message:
-          type: string
-        request_id:
-          type: string
     LockAcquired:
       type: object
       properties:
@@ -3517,30 +3251,24 @@ components:
           type: string
           format: date-time
           description: Only when locked.
-    LockedError:
-      type: object
-      required:
-      - detail
-      properties:
-        detail:
-          type: object
-          required:
-          - locked_by
-          - since
-          properties:
-            locked_by:
-              type: string
-              description: Display name of the lock holder.
-            locked_by_id:
-              type:
-              - string
-              - 'null'
-              description: |
-                User ID of the lock holder. Only from `POST .../lock/acquire`;
-                `GET .../page-tree` leaves it out (finding API-4).
-            since:
-              type: string
-              format: date-time
+    LockedProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          locked_by:
+            type: string
+            description: Display name of the lock holder.
+          locked_by_id:
+            type:
+            - string
+            - 'null'
+            description: User ID of the lock holder.
+          since:
+            type:
+            - string
+            - 'null'
+            format: date-time
     MetadataIn:
       properties:
         difficulty:
@@ -3654,6 +3382,36 @@ components:
           title: Label
       type: object
       title: PageTreeIn
+    Problem:
+      type: object
+      description: |
+        An RFC 9457 problem. Act on `type` (and `status`), never on the text. Some
+        types carry more members (docs/api/README.md, section 5).
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      properties:
+        type:
+          type: string
+          format: uri
+          description: The kind of problem. `about:blank` when the status says it all.
+        title:
+          type: string
+          description: A short, fixed summary of the type.
+        status:
+          type: integer
+        detail:
+          type: string
+          description: A sentence about this occurrence, for the reader.
+        instance:
+          type: string
+          description: The request's path.
+        request_id:
+          type: string
+          description: Kong's ID of the request, for the logs.
     ProcedureProgress:
       type: object
       properties:
@@ -3946,6 +3704,14 @@ components:
       - max_score
       - passed
       title: QuizSubmission
+    RateLimitProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          retry_after:
+            type: integer
+            description: Seconds to wait.
     Recorded:
       type: object
       properties:
@@ -4797,32 +4563,28 @@ components:
       properties:
         updated:
           type: boolean
-    ValidationError:
-      properties:
-        loc:
-          items:
-            anyOf:
-            - type: string
-            - type: integer
-          type: array
-          title: Location
-        msg:
-          type: string
-          title: Message
-        type:
-          type: string
-          title: Error Type
-        input:
-          title: Input
-        ctx:
-          type: object
-          title: Context
-      type: object
-      required:
-      - loc
-      - msg
-      - type
-      title: ValidationError
+    ValidationProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        required:
+        - errors
+        properties:
+          errors:
+            type: array
+            items:
+              type: object
+              required:
+              - detail
+              properties:
+                pointer:
+                  type: string
+                  description: A JSON Pointer into the body, such as `#/email`.
+                parameter:
+                  type: string
+                  description: 'Instead of `pointer`: the query, path or header parameter.'
+                detail:
+                  type: string
     Version:
       allOf:
       - $ref: '#/components/schemas/VersionSummary'

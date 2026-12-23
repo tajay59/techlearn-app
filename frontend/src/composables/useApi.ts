@@ -1,6 +1,5 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth'
-import { addRateLimitDetail } from '@/utils/rateLimit'
 
 const api: AxiosInstance = axios.create({
   baseURL: '/api/v1',
@@ -14,9 +13,6 @@ api.interceptors.request.use(async config => {
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
-
-// A rate limit's 429 says how long to wait (utils/rateLimit.ts)
-addRateLimitDetail(api)
 
 // On 401: get a new access token once and repeat the request. If the session
 // is over, the store signs out; if the server can't be reached, it doesn't.

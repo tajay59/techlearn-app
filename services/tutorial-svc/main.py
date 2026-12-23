@@ -2,9 +2,6 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Query, WebSocket
-from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.exceptions import RequestValidationError
-from starlette.requests import Request
 
 from config import settings
 from db import mongodb, redis
@@ -23,6 +20,7 @@ from routers import (
     versions,
 )
 from techlearn_common.logs import configure_logging
+from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils.default_tracks import DEFAULT_TRACKS
 from websockets import hub
@@ -78,22 +76,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _API_DOCS else None,
 )
 app.add_middleware(SecurityHeadersMiddleware)
-
-
-@app.exception_handler(RequestValidationError)
-async def refused_body(request: Request, exc: RequestValidationError):
-    """FastAPI's own 422, which repeats the refused input. A page nested about
-    1,000 levels deep can't be repeated (the encoder is recursive), so then the
-    answer has the reasons alone."""
-    try:
-        return await request_validation_exception_handler(request, exc)
-    except RecursionError:
-        reasons = [
-            {k: v for k, v in error.items() if k != "input"} for error in exc.errors()
-        ]
-        return await request_validation_exception_handler(
-            request, RequestValidationError(reasons)
-        )
+add_problem_details(app)
 
 
 # Before tutorials.router, whose /{tutorial_id} would take this path.

@@ -95,14 +95,14 @@ describe('signing in', () => {
     expect(auth.user).toEqual(ANN)
   })
 
-  it('passes on a refusal, and how long to wait after too many tries', async () => {
-    answers.login = [401, { detail: 'Incorrect email or password' }]
+  it('passes on a refusal', async () => {
     const auth = useAuthStore()
-    await expect(auth.login('a', 'b')).rejects.toMatchObject({ response: { status: 401 } })
-    answers.login = [429, { message: 'API rate limit exceeded' }, { 'retry-after': '20' }]
-    await expect(auth.login('a', 'b')).rejects.toMatchObject({
-      response: { data: { detail: 'Too many attempts. Wait 20 seconds, then try again.' } },
-    })
+    for (const status of [401, 429]) {
+      answers.login = [status, { type: 'about:blank', status, detail: 'No.' }]
+      await expect(auth.login('a', 'b')).rejects.toMatchObject({
+        response: { status, data: { detail: 'No.' } },
+      })
+    }
     expect(auth.isAuthenticated).toBe(false)
   })
 })

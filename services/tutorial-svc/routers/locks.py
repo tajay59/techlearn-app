@@ -11,7 +11,7 @@ from redis.asyncio import Redis
 from db.mongodb import get_db
 from db.redis import get_redis
 from techlearn_common.mongo import Database
-from utils.access import get_editable_tutorial, oid
+from utils.access import get_editable_tutorial, oid, tutorial_locked
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -69,16 +69,8 @@ async def acquire_lock(
         if not raw:
             continue  # released or expired since the line above: it is free now
         lock = json.loads(raw)
-        raise HTTPException(
-            status_code=423,
-            detail={
-                "locked_by": lock.get("locked_by_name")
-                or lock.get("locked_by")
-                or "another user",
-                "locked_by_id": lock.get("locked_by_id"),
-                "since": lock.get("since"),
-            },
-        )
+        holder = lock.get("locked_by_name") or lock.get("locked_by") or "another user"
+        raise tutorial_locked(holder, lock.get("locked_by_id"), lock.get("since"))
     return {"locked": True}
 
 

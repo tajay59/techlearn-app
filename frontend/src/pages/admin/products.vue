@@ -36,6 +36,7 @@ import ConfirmDialog from 'primevue/confirmdialog'
 import Toast from 'primevue/toast'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
 const router = useRouter()
@@ -325,7 +326,7 @@ async function submit() {
     }
     showDialog.value = false
   } catch (err: any) {
-    const detail = err?.response?.data?.detail ?? 'Save failed'
+    const detail = apiErrorMessage(err) ?? 'Save failed'
     toast.add({ severity: 'error', summary: 'Save failed', detail, life: 5000 })
   } finally {
     submitting.value = false
@@ -349,7 +350,7 @@ function confirmDelete(p: Product) {
         await shop.remove(p.id)
         toast.add({ severity: 'success', summary: 'Deleted', detail: p.sku, life: 3000 })
       } catch (err: any) {
-        const detail = err?.response?.data?.detail ?? 'Delete failed'
+        const detail = apiErrorMessage(err) ?? 'Delete failed'
         toast.add({ severity: 'error', summary: 'Delete failed', detail, life: 5000 })
       }
     },

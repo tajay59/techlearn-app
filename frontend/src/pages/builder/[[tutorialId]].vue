@@ -12,7 +12,7 @@ import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
-import { apiErrorMessage } from '@/utils/apiError'
+import { apiErrorMessage, problemKind } from '@/utils/apiError'
 import { objectId } from '@/utils/objectId'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
@@ -267,8 +267,8 @@ async function init(id: string) {
     if (run !== opening) return
     // While an editor or admin has the lock, the author isn't given the page
     // either, so the answer that says who has it comes before the lock is tried.
-    if (err?.response?.status === 423) {
-      builder.lockInfo = err.response.data?.detail ?? null
+    if (problemKind(err) === 'tutorial-locked') {
+      builder.lockInfo = err.response.data ?? null
       locked.value = true
       loading.value = false
       return

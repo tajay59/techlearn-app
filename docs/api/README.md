@@ -155,39 +155,19 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | `401` | No access token, or it is invalid or expired. The SPA then refreshes once and retries. Also: a wrong or used WebSocket ticket or stream token, and a two-step sign-in challenge that has ended (`login/code`, `login/setup`): the SPA asks for the password again |
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
-| `409` | The request conflicts with the current state: the tutorial changed meanwhile, the file is used by tutorials, the name is taken |
+| `409` | The request conflicts with the current state: a workflow action in the wrong state, the tutorial changed meanwhile, the file is used by tutorials, the name is taken |
 | `413` | The upload is too large |
 | `415` | The file type isn't accepted |
-| `422` | The request body or parameters don't match the schema (FastAPI's validation). Today also a workflow action in the wrong state (API-29) |
+| `422` | The request body or parameters don't match the schema |
 | `423` | The tutorial is locked by another editor |
 | `429` | Rate limited, by Kong or by the service; or an account locked after failed sign-ins. With `Retry-After` |
 | `500` | A bug |
 | `502`, `503`, `504` | From nginx or Kong: the service is down, starting, or didn't answer within 60 seconds |
 | `507` | Storage is full |
 
-### 5.2 Body shapes as built
+### 5.2 Problem details (decision A-2)
 
-| Source | Shape |
-|---|---|
-| A service, most errors | `{"detail": "A sentence"}` |
-| A service, validation (`422`) | `{"detail": [{"loc": ["body", "email"], "msg": "...", "type": "..."}]}` |
-| A service, lock (`423`) and file in use (`409`) | `{"detail": {...}}`, an object (5.3) |
-| Kong (`404` no route, `429` rate limit) | `{"message": "...", "request_id": "..."}` |
-
-The SPA shows `detail` in a toast as if it were always text, so a `422` shows "[object Object]" (API-3).
-
-### 5.3 Objects inside `detail`
-
-| Where | Fields |
-|---|---|
-| `POST /api/v1/tutorials/{id}/lock/acquire`, `423` | `locked_by` (name), `locked_by_id`, `since` |
-| `GET /api/v1/tutorials/{id}/page-tree`, `423` | `locked_by`, `since` (no `locked_by_id`: API-4) |
-| `PUT .../page-tree` and version restore without the lock, `423` | Text, not an object |
-| `DELETE /api/v1/assets/{asset_id}`, `409` | `message`, `tutorials: [{id, title}]` |
-
-### 5.4 Contract 1.0.0: problem details (decision A-2)
-
-From contract 1.0.0, every error from every service is an RFC 9457 problem details object with the media type `application/problem+json`. Services and the SPA switch in the same release, before the public-API policy starts (A-5).
+Every error, from every service and from Kong, is an RFC 9457 problem details object with the media type `application/problem+json`. A service makes it with `Problem` of `techlearn_common.problems`; Kong with the `post-function` plugin in `kong/kong.yml`.
 
 ```http
 HTTP/1.1 423 Locked
@@ -233,7 +213,7 @@ Content-Type: application/problem+json
 
 `pointer` is a JSON Pointer into the body; a query or path parameter uses `"parameter": "per_page"` instead.
 
-**Problem types** in 1.0.0:
+**Problem types:**
 
 | `type` (after `/problems/`) | Status | When | Extensions |
 |---|---|---|---|
@@ -242,20 +222,22 @@ Content-Type: application/problem+json
 | `unauthenticated` | 401 | No token, or an invalid or expired one | |
 | `forbidden` | 403 | The role or ownership rule doesn't allow it | |
 | `not-found` | 404 | No such record, or not visible to the caller; also a malformed ID | |
-| `invalid-transition` | 409 | A workflow action in the wrong state (decision A-8) | `current_status`, `allowed_actions[]` |
+| `invalid-transition` | 409 | A workflow action in the wrong state (decision A-8) | `current_status`, `allowed_actions[]`, when the status is the reason |
+| `conflict` | 409 | The current state doesn't allow it, for another reason: something must be saved or filled in first | |
 | `edited-meanwhile` | 409 | Someone else changed the record since the caller read it | |
-| `file-in-use` | 409 | Deleting a file that tutorials use | `tutorials[]: {id, title}` |
+| `file-in-use` | 409 | Deleting a file that something uses | `tutorials[]: {id, title}`, `places[]` |
 | `already-exists` | 409 | A unique value is taken (e-mail, username, SKU, slug) | `field` |
 | `payload-too-large` | 413 | The upload is too large | `max_bytes` |
 | `unsupported-media-type` | 415 | The file type isn't accepted | `accepted[]` |
 | `tutorial-locked` | 423 | Another editor holds the lock | `locked_by`, `locked_by_id`, `since` |
+| `lock-needed` | 423 | Saving or restoring without holding the lock | |
 | `rate-limited` | 429 | Too many requests | `retry_after` (seconds; also the `Retry-After` header) |
 | `account-locked` | 429 | Too many failed sign-ins | `retry_after` |
 | `insufficient-storage` | 507 | Storage is full | |
-| `service-unavailable` | 503 | A dependency (MongoDB, Redis, Kafka) is down | |
+| `service-unavailable` | 503; 502 or 504 from Kong | A dependency (MongoDB, Redis, Kafka) or the service itself is down | |
 | `internal-error` | 500 | A bug | |
 
-Kong's own errors (no route, its rate limit) are formatted the same way through Kong's JSON error template, so a client never meets `{"message": ...}`; the implementation confirms the details. The `type` URIs are identifiers first; each will also lead to a short page describing the problem.
+A status without a type of its own has the type `about:blank`, as RFC 9457 says. nginx's own errors (Kong is down) are still HTML pages. The `type` URIs are identifiers: nothing is served there yet.
 
 ## 6. Authentication and roles
 
@@ -421,8 +403,8 @@ Clients must ignore fields they don't know, accept unknown enum values, and act 
 
 The release in which the services and the SPA switch together, before the public-API policy starts (A-5). It contains:
 
-1. **Problem details** for every error, from the services and from Kong (A-2, section 5.4). Fixes API-3 and API-4.
-2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29.
+1. **Problem details** for every error, from the services and from Kong (A-2, section 5.2). Fixes API-3 and API-4. Built.
+2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29. Built.
 3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2. Built, ahead of 1.0.0.
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.

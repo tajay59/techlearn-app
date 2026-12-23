@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 from techlearn_common.mongo import Database, Document
 from techlearn_common.mongo import object_id as oid
+from techlearn_common.problems import Problem
 
 EDITOR_ROLES = {"editor", "admin"}
 
@@ -23,6 +24,17 @@ def own_id(user_id: str) -> Document:
     if ObjectId.is_valid(user_id):
         ids.append(ObjectId(user_id))
     return {"$in": ids}
+
+
+def tutorial_locked(holder: str, holder_id: str | None, since: str | None) -> Problem:
+    """Someone else is editing: who, and since when."""
+    return Problem(
+        "tutorial-locked",
+        f"{holder} is editing this tutorial.",
+        locked_by=holder,
+        locked_by_id=holder_id,
+        since=since,
+    )
 
 
 def can_edit(tutorial: Document, user_id: str, role: str) -> bool:

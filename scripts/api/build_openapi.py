@@ -262,6 +262,9 @@ def build(service: str, raw: dict, kong_file: Path = KONG_FILE) -> dict:
         problems.append(f"{key}: in supplements/{service}.yaml but not in the code")
 
     schemas = dict(raw.get("components", {}).get("schemas", {}))
+    # FastAPI declares its own 422 body; add_problem_details() answers another.
+    for name in ("HTTPValidationError", "ValidationError"):
+        schemas.pop(name, None)
     for source, extra in (
         ("_common.yaml", common.get("schemas", {})),
         (f"{service}.yaml", supp.get("schemas", {})),
@@ -351,6 +354,8 @@ def _build_op(
                 if k in new:
                     merged[k] = new[k]
             responses[code] = merged
+    if "HTTPValidationError" in str(responses.get("422")):
+        responses["422"] = {"$ref": f"#/components/responses/{error_map[422]}"}
     for code in s.get("errors") or []:
         if int(code) not in error_map:
             raise SpecError(f"error {code} has no entry in _common.yaml errors")

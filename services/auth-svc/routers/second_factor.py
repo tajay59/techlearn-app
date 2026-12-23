@@ -27,6 +27,7 @@ from models.auth import (
 )
 from techlearn_common.auth import require_admin
 from techlearn_common.mongo import object_id
+from techlearn_common.problems import Problem
 from utils import challenges, second_factor
 from utils.account_notices import notify
 from utils.auth import get_current_claims
@@ -294,8 +295,8 @@ async def new_recovery_codes(
     await _prove(db, redis, request, user, body.password, body.code)
     codes = await second_factor.replace_recovery_codes(db, user)
     if codes is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
+        raise Problem(
+            "edited-meanwhile",
             "Your two-step sign-in has changed meanwhile. Reload the page.",
         )
     log.info(

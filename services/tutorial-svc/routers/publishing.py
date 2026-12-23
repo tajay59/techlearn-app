@@ -31,6 +31,7 @@ from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
 from routers.tutorials import invalidate_published_cache
 from techlearn_common.mongo import Database, Document
+from techlearn_common.problems import Problem
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
 
@@ -53,6 +54,8 @@ ROLE_PERMISSIONS = {
     "unpublish": ["admin"],
     "archive": ["admin"],
 }
+
+PUSH_LIVE_ROLES = ("editor", "admin")
 
 _PINNED = [
     "workflow.review_version_id",
@@ -77,15 +80,37 @@ async def _load(db: Database, tutorial_id: str) -> Document:
     return tutorial
 
 
+def _allowed_actions(status: str, role: str) -> list[str]:
+    if status == "archived":
+        return []
+    allowed = [
+        action
+        for action, (from_status, _) in VALID_TRANSITIONS.items()
+        if from_status in (None, status) and role in ROLE_PERMISSIONS[action]
+    ]
+    if status == "published" and role in PUSH_LIVE_ROLES:
+        allowed.append("push-live")
+    return allowed
+
+
+def refused_transition(what: str, action: str, status: str, role: str) -> Problem:
+    """The answer to an action in the wrong state, for tutorials and series:
+    what the state is, and what the caller may do in it (decision A-8)."""
+    needed = "published" if action == "push-live" else VALID_TRANSITIONS[action][0]
+    return Problem(
+        "invalid-transition",
+        f"{what} must be '{needed}' to perform '{action}'",
+        current_status=status,
+        allowed_actions=_allowed_actions(status, role),
+    )
+
+
 def _check(action: str, tutorial: Document, user_id: str, role: str) -> None:
     if role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and tutorial["status"] != from_status:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Tutorial must be '{from_status}' to perform '{action}'",
-        )
+        raise refused_transition("Tutorial", action, tutorial["status"], role)
 
 
 async def _check_may_submit(
@@ -120,9 +145,8 @@ async def _apply(
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(
-            status_code=409,
-            detail="The tutorial changed meanwhile; reload and try again",
+        raise Problem(
+            "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
     return result
 
@@ -159,9 +183,7 @@ async def submit(
         sort=[("version_number", -1)],
     )
     if not latest:
-        raise HTTPException(
-            status_code=422, detail="Save the tutorial before submitting it for review"
-        )
+        raise Problem("conflict", "Save the tutorial before submitting it for review")
     result = await _apply(
         db,
         tutorial,
@@ -218,9 +240,9 @@ async def approve(
     _check("approve", tutorial, user_id, role)
     wf: Document = tutorial.get("workflow") or {}
     if not wf.get("review_version_id"):
-        raise HTTPException(
-            status_code=409,
-            detail="No version is pinned for review; request changes and submit again",
+        raise Problem(
+            "invalid-transition",
+            "No version is pinned for review; request changes and submit again",
         )
     result = await _apply(
         db,
@@ -259,9 +281,9 @@ async def publish_tutorial(
     if not approved_id or not await db.versions.find_one(
         {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="No approved version to publish; request changes and submit again",
+        raise Problem(
+            "invalid-transition",
+            "No approved version to publish; request changes and submit again",
         )
     result = await _apply(
         db,
@@ -307,13 +329,11 @@ async def push_live(
     """Publish a newer version of a published tutorial without a new review
     (PRD PUB-5). The request names the version the editor previewed."""
     user_id, role = current_user
-    if role not in ("editor", "admin"):
+    if role not in PUSH_LIVE_ROLES:
         raise HTTPException(status_code=403)
     tutorial = await _load(db, tutorial_id)
-    if tutorial.get("status") != "published":
-        raise HTTPException(
-            status_code=422, detail="Tutorial must be 'published' to push live"
-        )
+    if tutorial["status"] != "published":
+        raise refused_transition("Tutorial", "push-live", tutorial["status"], role)
     version = await db.versions.find_one(
         {"_id": oid(body.version_id), "tutorial_id": tutorial["_id"]},
         {"_id": 1},
@@ -335,9 +355,8 @@ async def push_live(
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(
-            status_code=409,
-            detail="The tutorial changed meanwhile; reload and try again",
+        raise Problem(
+            "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
     await invalidate_published_cache(cache)
     await kafka_publish(

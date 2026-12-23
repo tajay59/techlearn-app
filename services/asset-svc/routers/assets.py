@@ -38,6 +38,7 @@ from services.asset_service import (
 from services.usage import find_uses
 from storage import storage
 from techlearn_common.mongo import Database, Document
+from techlearn_common.problems import Problem
 from techlearn_common.times import rfc3339
 from utils.auth import get_current_user
 from utils.rate_limit import rate_limiter
@@ -129,6 +130,7 @@ ALLOWED_VIDEO_TYPES = {
     "video/webm",
 }
 ALLOWED_PDF_TYPES = {"application/pdf"}
+ACCEPTED_TYPES = sorted(ALLOWED_IMAGE_TYPES | ALLOWED_VIDEO_TYPES | ALLOWED_PDF_TYPES)
 
 router = APIRouter()
 
@@ -348,7 +350,9 @@ async def upload_asset(
     mime = magic.from_buffer(header_buf[:2048], mime=True)
     if mime not in (ALLOWED_IMAGE_TYPES | ALLOWED_VIDEO_TYPES | ALLOWED_PDF_TYPES):
         spool.close()
-        raise HTTPException(status_code=415, detail="Unsupported file type")
+        raise Problem(
+            "unsupported-media-type", "Unsupported file type", accepted=ACCEPTED_TYPES
+        )
 
     # ── Step 22: quota check ─────────────────────────────────────────────────
     redis = _get_redis()
@@ -464,9 +468,10 @@ async def upload_asset(
     elif mime in ALLOWED_VIDEO_TYPES:
         if size_mb > settings.video_max_upload_mb:
             spool.close()
-            raise HTTPException(
-                status_code=413,
-                detail=f"File exceeds {settings.video_max_upload_mb}MB limit",
+            raise Problem(
+                "payload-too-large",
+                f"File exceeds {settings.video_max_upload_mb}MB limit",
+                max_bytes=settings.video_max_upload_mb * 1024 * 1024,
             )
         asset_type = "video"
         spool.seek(0)
@@ -492,7 +497,9 @@ async def upload_asset(
         transcode_status = "n_a"
     else:
         spool.close()
-        raise HTTPException(status_code=415, detail="Unsupported file type")
+        raise Problem(
+            "unsupported-media-type", "Unsupported file type", accepted=ACCEPTED_TYPES
+        )
 
     public_url = _public_url(asset_id)
 
@@ -1105,16 +1112,14 @@ async def delete_asset(
                     places.append("another author's tutorial")
                 for tutorial_id in hidden:
                     del tutorials[tutorial_id]
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "message": "Asset is referenced in tutorials",
-                    "tutorials": [
-                        {"id": tutorial_id, "title": t.get("title", "Untitled")}
-                        for tutorial_id, t in tutorials.items()
-                    ],
-                    "places": places,
-                },
+            raise Problem(
+                "file-in-use",
+                "This file is in use, so it wasn't moved to the trash.",
+                tutorials=[
+                    {"id": tutorial_id, "title": t.get("title", "Untitled")}
+                    for tutorial_id, t in tutorials.items()
+                ],
+                places=places,
             )
 
     await db.assets.update_one(

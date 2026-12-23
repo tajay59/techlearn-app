@@ -7,6 +7,7 @@ import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
 import SecondStepForm from '@/components/account/SecondStepForm.vue'
 import type { SecondStep } from '@/types/secondFactor'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
 const router = useRouter()
@@ -55,7 +56,7 @@ onMounted(async () => {
     role.value = res.data.role
     fullName.value = res.data.full_name ?? ''
   } catch (err: any) {
-    invalid.value = err?.response?.data?.detail ?? INVALID_LINK
+    invalid.value = apiErrorMessage(err) ?? INVALID_LINK
   } finally {
     checking.value = false
   }
@@ -85,8 +86,7 @@ async function submit() {
     )
     if (!secondStep.value) await enter()
   } catch (err: any) {
-    const detail = err?.response?.data?.detail
-    error.value = typeof detail === 'string' ? detail : 'Could not set your password. Try again.'
+    error.value = apiErrorMessage(err) ?? 'Could not set your password. Try again.'
   } finally {
     saving.value = false
   }

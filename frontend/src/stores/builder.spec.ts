@@ -53,7 +53,12 @@ function answerLater<T = unknown>() {
   return { promise, arrive, fail }
 }
 
-const refused = (status: number, detail: unknown) => ({ response: { status, data: { detail } } })
+const refused = (status: number, kind: string, detail: string, more = {}) => ({
+  response: {
+    status,
+    data: { type: `https://example.org/problems/${kind}`, status, detail, ...more },
+  },
+})
 
 // Only the store's own timers: IndexedDB needs setImmediate.
 const fakeTimers = () =>
@@ -623,7 +628,7 @@ describe('opening a tutorial', () => {
   })
 
   it('passes on why the server refused it', async () => {
-    vi.mocked(api.get).mockRejectedValueOnce(refused(423, { locked_by: 'Ann' }))
+    vi.mocked(api.get).mockRejectedValueOnce(refused(423, 'tutorial-locked', 'Ann is editing.'))
     await expect(open()).rejects.toMatchObject({ response: { status: 423 } })
   })
 
@@ -700,11 +705,14 @@ describe('saving', () => {
 
   it.each([
     ['a network failure', new Error('offline')],
-    ['a lost lock', refused(423, 'No active lock — acquire lock before saving')],
-    ['a page that is too large', refused(422, 'The page is too large to save: at most 16 MB')],
+    ['a lost lock', refused(423, 'lock-needed', 'No active lock — acquire lock before saving')],
+    [
+      'a page that is too large',
+      refused(422, 'validation-failed', 'The page is too large to save: at most 16 MB'),
+    ],
     [
       'a page nested too deeply',
-      refused(422, [{ msg: 'Value error, The page is nested more than 150 levels deep' }]),
+      refused(422, 'validation-failed', 'The page is nested more than 150 levels deep'),
     ],
   ])('leaves the work unsaved after %s, and passes the reason on', async (_, reason) => {
     put.mockRejectedValue(reason)
@@ -807,7 +815,11 @@ describe('saving', () => {
 })
 
 describe('the editing lock', () => {
-  const held = refused(423, { locked_by: 'Ann', locked_by_id: 'u2', since: '' })
+  const held = refused(423, 'tutorial-locked', 'Ann is editing.', {
+    locked_by: 'Ann',
+    locked_by_id: 'u2',
+    since: '',
+  })
   const lock = `/tutorials/${ID}/lock`
   let post: Spy
   let put: Spy
@@ -837,7 +849,7 @@ describe('the editing lock', () => {
 
   it.each([
     ['a network failure', new Error('offline')],
-    ['a refusal', refused(403, 'Not yours')],
+    ['a refusal', refused(403, 'forbidden', 'Not yours')],
   ])('is not taken after %s, and nobody is named', async (_, reason) => {
     post.mockRejectedValue(reason)
     const store = await open()
@@ -846,7 +858,11 @@ describe('the editing lock', () => {
   })
 
   describe("that is the author's own, left by another tab", () => {
-    const own = refused(423, { locked_by: 'Me', locked_by_id: 'u1', since: '' })
+    const own = refused(423, 'tutorial-locked', 'You are editing.', {
+      locked_by: 'Me',
+      locked_by_id: 'u1',
+      since: '',
+    })
     beforeEach(() => {
       useAuthStore().user = { id: 'u1' } as User
     })
@@ -893,7 +909,7 @@ describe('the editing lock', () => {
     expect(await store.acquireLock()).toBe(true)
     await vi.advanceTimersByTimeAsync(2 * HEARTBEAT)
     expect(put).toHaveBeenCalledTimes(2)
-    remove.mockRejectedValue(refused(403, 'You do not hold this lock')) // it had gone: no matter
+    remove.mockRejectedValue(refused(403, 'forbidden', 'You do not hold this lock')) // it had gone: no matter
     await store.releaseLock()
     expect(remove).toHaveBeenCalledExactlyOnceWith(`${lock}/release`)
     await vi.advanceTimersByTimeAsync(2 * HEARTBEAT)
@@ -965,7 +981,7 @@ describe('the editing lock', () => {
     it('does not take the lock again', async () => {
       const { store, beat } = await leaveDuringHeartbeat()
       await openOther(store)
-      beat.fail(refused(404, 'Lock not found'))
+      beat.fail(refused(404, 'not-found', 'Lock not found'))
       await flushPromises()
       expect(post.mock.calls.map(c => c[0])).toEqual([
         `${lock}/acquire`,

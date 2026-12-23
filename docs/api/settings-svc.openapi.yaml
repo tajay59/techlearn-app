@@ -75,11 +75,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     put:
       tags:
       - settings
@@ -114,11 +110,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/settings/banners:
     get:
       tags:
@@ -175,11 +167,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/font-pairings:
     get:
       tags:
@@ -232,11 +220,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/font-pairings/{pairing_id}:
     patch:
       tags:
@@ -276,11 +260,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
     delete:
       tags:
       - font-pairings
@@ -309,11 +289,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/health:
     get:
       summary: Health of settings-svc
@@ -363,72 +339,92 @@ components:
         and never longer than 30 days after the sign-in. Each refresh replaces it.
   responses:
     BadRequest:
-      description: The request can't be carried out, for a reason given in `detail`.
+      description: The request can't be carried out, for the reason in `detail`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: |
         No access token, or one that is invalid, expired or not an access token.
         The SPA then refreshes once and retries.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
+            type: https://tutorials.yanacreations.com/problems/unauthenticated
+            title: Sign in first
+            status: 401
             detail: Invalid token
     Forbidden:
       description: The caller's role, or a rule in `x-access`, doesn't allow this.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
-            detail: Forbidden
+            type: https://tutorials.yanacreations.com/problems/forbidden
+            title: Not allowed
+            status: 403
+            detail: Your account may not do this.
     NotFound:
       description: No such record, or the caller may not know it exists.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
           example:
-            detail: Not Found
+            type: https://tutorials.yanacreations.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: There is nothing here, or not for you.
     Conflict:
-      description: The record already exists, or its state doesn't allow this.
+      description: |
+        The record's state doesn't allow this. `type` says why, `invalid-transition`
+        (with `current_status` and `allowed_actions`), `edited-meanwhile`,
+        `already-exists` (with `field`) or `conflict`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/ConflictProblem'
     PayloadTooLarge:
-      description: The upload is larger than the limit for its type.
+      description: The upload is larger than the limit for its type, `max_bytes`.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
     UnsupportedMediaType:
-      description: The file type isn't accepted.
+      description: The file type isn't accepted. `accepted` lists the types that are.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: |
+        The body or parameters don't match the schema. Every wrong field is listed.
+        What was sent is never repeated.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblem'
     Locked:
       description: |
-        The editing lock is in the way. Taking the lock, or reading the draft, while
-        someone else holds it gives an object naming the holder; saving or restoring
-        without holding the lock gives text (finding API-4).
+        The editing lock is in the way. `tutorial-locked` names the person who holds it;
+        `lock-needed` means the caller must take the lock first.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            oneOf:
-            - $ref: '#/components/schemas/LockedError'
-            - $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/LockedProblem'
     TooManyRequests:
       description: |
-        A rate limit was reached. From Kong (`x-rate-limit`), the body is
-        `{"message": ...}` and the `RateLimit-*` headers say when to retry. From the
-        service itself, the body is `{"detail": ...}`, sometimes with `Retry-After`.
+        A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+        is `rate-limited`, or `account-locked` after too many failed sign-ins.
       headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
         RateLimit-Limit:
           description: Kong only. Requests allowed in the window.
           schema:
@@ -441,30 +437,22 @@ components:
           description: Kong only. Seconds until the window resets.
           schema:
             type: integer
-        Retry-After:
-          description: Some service limits only. Seconds to wait.
-          schema:
-            type: integer
       content:
-        application/json:
+        application/problem+json:
           schema:
-            oneOf:
-            - $ref: '#/components/schemas/KongError'
-            - $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/RateLimitProblem'
     ServiceUnavailable:
-      description: |
-        A dependency is down. From Kong, `{"message": ...}` when the service can't be
-        reached.
+      description: The service, or something it depends on, is down. Try again in a moment.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/KongError'
+            $ref: '#/components/schemas/Problem'
     InsufficientStorage:
       description: The uploader's storage quota, or the server's, is used up.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/Problem'
   schemas:
     BannerSlide:
       properties:
@@ -537,19 +525,24 @@ components:
       - kind
       - title
       title: BannerSlide
+    ConflictProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          current_status:
+            type: string
+          allowed_actions:
+            type: array
+            description: What the caller may do in this state.
+            items:
+              type: string
+          field:
+            type: string
+            description: The field whose value is taken.
     Detail:
       type: object
       description: A plain acknowledgement.
-      required:
-      - detail
-      properties:
-        detail:
-          type: string
-    Error:
-      type: object
-      description: |
-        FastAPI's error body. `detail` is text for every error except 409 from
-        asset deletion, 423 (objects) and 422 (a list, `HTTPValidationError`).
       required:
       - detail
       properties:
@@ -599,15 +592,6 @@ components:
           type: integer
           minimum: 0
           maximum: 100
-    HTTPValidationError:
-      properties:
-        detail:
-          items:
-            $ref: '#/components/schemas/ValidationError'
-          type: array
-          title: Detail
-      type: object
-      title: HTTPValidationError
     Health:
       type: object
       required:
@@ -632,40 +616,24 @@ components:
             enum:
             - ok
             - error
-    KongError:
-      type: object
-      description: Kong's own error body (rate limits, no route, service unreachable).
-      required:
-      - message
-      properties:
-        message:
-          type: string
-        request_id:
-          type: string
-    LockedError:
-      type: object
-      required:
-      - detail
-      properties:
-        detail:
-          type: object
-          required:
-          - locked_by
-          - since
-          properties:
-            locked_by:
-              type: string
-              description: Display name of the lock holder.
-            locked_by_id:
-              type:
-              - string
-              - 'null'
-              description: |
-                User ID of the lock holder. Only from `POST .../lock/acquire`;
-                `GET .../page-tree` leaves it out (finding API-4).
-            since:
-              type: string
-              format: date-time
+    LockedProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          locked_by:
+            type: string
+            description: Display name of the lock holder.
+          locked_by_id:
+            type:
+            - string
+            - 'null'
+            description: User ID of the lock holder.
+          since:
+            type:
+            - string
+            - 'null'
+            format: date-time
     PlatformSettings:
       type: object
       description: The settings document as stored, without `_id`.
@@ -692,6 +660,44 @@ components:
         updated_by:
           type: string
       additionalProperties: true
+    Problem:
+      type: object
+      description: |
+        An RFC 9457 problem. Act on `type` (and `status`), never on the text. Some
+        types carry more members (docs/api/README.md, section 5).
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      properties:
+        type:
+          type: string
+          format: uri
+          description: The kind of problem. `about:blank` when the status says it all.
+        title:
+          type: string
+          description: A short, fixed summary of the type.
+        status:
+          type: integer
+        detail:
+          type: string
+          description: A sentence about this occurrence, for the reader.
+        instance:
+          type: string
+          description: The request's path.
+        request_id:
+          type: string
+          description: Kong's ID of the request, for the logs.
+    RateLimitProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        properties:
+          retry_after:
+            type: integer
+            description: Seconds to wait.
     SettingsUpdate:
       properties:
         theme:
@@ -789,29 +795,25 @@ components:
           title: Code Theme
       type: object
       title: ThemeUpdate
-    ValidationError:
-      properties:
-        loc:
-          items:
-            anyOf:
-            - type: string
-            - type: integer
-          type: array
-          title: Location
-        msg:
-          type: string
-          title: Message
-        type:
-          type: string
-          title: Error Type
-        input:
-          title: Input
-        ctx:
-          type: object
-          title: Context
-      type: object
-      required:
-      - loc
-      - msg
-      - type
-      title: ValidationError
+    ValidationProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        required:
+        - errors
+        properties:
+          errors:
+            type: array
+            items:
+              type: object
+              required:
+              - detail
+              properties:
+                pointer:
+                  type: string
+                  description: A JSON Pointer into the body, such as `#/email`.
+                parameter:
+                  type: string
+                  description: 'Instead of `pointer`: the query, path or header parameter.'
+                detail:
+                  type: string

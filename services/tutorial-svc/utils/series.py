@@ -21,7 +21,12 @@ The functions here don't touch the database, so they are tested on their own.
 
 from fastapi import HTTPException
 
-from routers.publishing import ROLE_PERMISSIONS, VALID_TRANSITIONS
+from routers.publishing import (
+    ROLE_PERMISSIONS,
+    VALID_TRANSITIONS,
+    refused_transition,
+)
+from techlearn_common.problems import Problem
 from utils.access import EDITOR_ROLES, can_edit
 
 # Statuses of a tutorial a reader can open from a series page. Archived or
@@ -50,10 +55,7 @@ def check_transition(
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and series["status"] != from_status:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Series must be '{from_status}' to perform '{action}'",
-        )
+        raise refused_transition("Series", action, series["status"], role)
 
 
 def check_ready_for_review(content: dict) -> None:
@@ -67,9 +69,8 @@ def check_ready_for_review(content: dict) -> None:
     if not content.get("items"):
         missing.append("at least one tutorial")
     if missing:
-        raise HTTPException(
-            status_code=422,
-            detail="Add " + " and ".join(missing) + " before submitting the series",
+        raise Problem(
+            "conflict", "Add " + " and ".join(missing) + " before submitting the series"
         )
 
 
@@ -98,9 +99,9 @@ def check_items(
             raise HTTPException(status_code=422, detail=f"Tutorial {tid} doesn't exist")
         other = tutorial.get("series_id")
         if other and str(other) != series_id:
-            raise HTTPException(
-                status_code=409,
-                detail=f"“{tutorial.get('title', tid)}” is already in another series",
+            raise Problem(
+                "conflict",
+                f"“{tutorial.get('title', tid)}” is already in another series",
             )
         if tid in previous_ids or role in EDITOR_ROLES:
             continue

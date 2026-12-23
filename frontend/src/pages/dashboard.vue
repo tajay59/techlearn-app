@@ -101,7 +101,7 @@ async function doTransition(id: string, action: string, label: string) {
     const status = await tutorialStore.transition(id, action)
     showToast(`${label} — ${status.replace('_', ' ')}`, 'ok')
   } catch (err: any) {
-    showToast(`Action failed: ${err.response?.data?.detail ?? ''}`, 'err')
+    showToast(`Action failed: ${apiErrorMessage(err) ?? ''}`, 'err')
   } finally {
     actioning.value = null
   }

@@ -9,6 +9,7 @@ import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { migratePageTree } from '@/utils/blockMigrations'
 import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
+import { problemKind } from '@/utils/apiError'
 
 export interface LockInfo {
   locked_by: string
@@ -410,10 +411,10 @@ export const useBuilderStore = defineStore('builder', () => {
       return true
     } catch (err: any) {
       if (tutorialId.value !== id) return false
-      if (err.response?.status === 423) {
-        const detail = err.response.data.detail
+      if (problemKind(err) === 'tutorial-locked') {
+        const holder = err.response.data
         const auth = useAuthStore()
-        if (detail?.locked_by_id && auth.user && detail.locked_by_id === auth.user.id) {
+        if (holder.locked_by_id && auth.user && holder.locked_by_id === auth.user.id) {
           try {
             await api.delete(`/tutorials/${id}/lock/release`)
             if (!(await _takeLock(id))) return false
@@ -423,7 +424,7 @@ export const useBuilderStore = defineStore('builder', () => {
             if (tutorialId.value !== id) return false
           }
         }
-        lockInfo.value = detail
+        lockInfo.value = holder
       }
       return false
     }

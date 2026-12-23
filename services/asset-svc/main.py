@@ -10,6 +10,7 @@ from kafka import producer
 from routers import assets
 from routers.assets import _serve
 from techlearn_common.logs import configure_logging
+from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -94,6 +95,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _API_DOCS else None,
 )
 app.add_middleware(SecurityHeadersMiddleware)
+add_problem_details(app)
 
 app.include_router(assets.router, prefix="/api/v1/assets", tags=["assets"])
 

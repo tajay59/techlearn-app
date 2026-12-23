@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
+import { uploadErrorMessage } from '@/utils/apiError'
 
 export class TranscodeTimeoutError extends Error {
   assetId: string
@@ -176,12 +177,7 @@ export function useAssets() {
           }
         } else {
           uploading.value = false
-          try {
-            const body = JSON.parse(xhr.responseText)
-            reject(new XhrError(body?.detail ?? 'Upload failed', xhr.status))
-          } catch {
-            reject(new XhrError('Upload failed', xhr.status))
-          }
+          reject(new XhrError(uploadErrorMessage(xhr.responseText) ?? 'Upload failed', xhr.status))
         }
       }
 

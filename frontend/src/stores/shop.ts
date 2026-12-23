@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import api from '@/composables/useApi'
 import type { Product, ProductPayload, WarehouseStats, CategoryCounts } from '@/types/shop'
+import { apiErrorMessage } from '@/utils/apiError'
 
 export interface FetchParams {
   page?: number
@@ -100,7 +101,7 @@ export const useShopStore = defineStore('shop', {
           err?.name === 'CanceledError'
         )
           return
-        this.error = err?.response?.data?.detail ?? 'Failed to load products'
+        this.error = apiErrorMessage(err) ?? 'Failed to load products'
       } finally {
         this.loading = false
       }

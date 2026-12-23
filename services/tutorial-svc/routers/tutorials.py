@@ -16,6 +16,7 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils import home_counts, mqtt_access
 from utils.access import get_editable_tutorial, oid, own_id
@@ -508,9 +509,8 @@ async def update_tutorial(
             409, "slug", "Another tutorial already has this address"
         ) from exc
     if result is None:
-        raise HTTPException(
-            status_code=409,
-            detail="The tutorial changed meanwhile; reload and try again",
+        raise Problem(
+            "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
     if tutorial.get("status") == "published":
         # Its title, category or tags are in the cached lists and counts.
@@ -588,8 +588,7 @@ async def update_tutorial_theme(
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(
-            status_code=409,
-            detail="The tutorial changed meanwhile; reload and try again",
+        raise Problem(
+            "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
     return _serialize(result)

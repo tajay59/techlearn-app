@@ -12,6 +12,7 @@ import re
 from fastapi import HTTPException
 
 from models.details import TutorialUpdate
+from techlearn_common.problems import Problem
 from utils.access import EDITOR_ROLES
 from utils.slug import MAX_SLUG_LENGTH
 
@@ -19,12 +20,13 @@ SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 def field_error(status: int, field: str, message: str) -> HTTPException:
-    """An error about one field, in the shape of FastAPI's own 422 errors."""
-    return HTTPException(
-        status_code=status,
-        detail=[
-            {"type": "value_error", "loc": ["body", field], "msg": message},
-        ],
+    """An error about one field: a value that is taken, or one that isn't valid."""
+    if status == 409:
+        return Problem("already-exists", message, field=field)
+    return Problem(
+        "validation-failed",
+        message,
+        errors=[{"pointer": f"#/{field}", "detail": message}],
     )
 
 

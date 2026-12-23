@@ -90,6 +90,15 @@ def expect(status: int, wanted, what: str, text: str = "") -> None:
         fail(f"{what}: got {status}, wanted {'/'.join(map(str, wanted))}. {text[:300]}")
 
 
+def expect_problem(status: int, text: str, headers, wanted: int, kind: str, what: str):
+    """The answer is an RFC 9457 problem of this kind (docs/api/README.md, 5.2)."""
+    expect(status, wanted, what, text)
+    media = (headers.get("Content-Type") or "").split(";")[0]
+    problem = as_json(text) if media == "application/problem+json" else {}
+    if problem.get("type", "").rsplit("/")[-1] != kind or problem["status"] != wanted:
+        fail(f"{what}: not a {kind} problem ({media}): {text[:300]}")
+
+
 def as_json(text: str):
     try:
         return json.loads(text)
@@ -263,6 +272,12 @@ tutorial = as_json(text)
 tid, slug = tutorial["id"], tutorial["slug"]
 ok(f"author created tutorial {slug}")
 
+# --- errors (docs/api/README.md, section 5.2): a service's own, and Kong's
+status, text, headers = call("GET", "/tutorials/by-slug/no-such-tutorial")
+expect_problem(status, text, headers, 404, "not-found", "a slug nobody has")
+status, text, headers = call("GET", "/no-such-route")
+expect_problem(status, text, headers, 404, "not-found", "a path Kong doesn't route")
+
 # --- details (PRD BLD-1) ------------------------------------------------------
 details = {
     "slug": f"smoke-address-{run}",
@@ -331,10 +346,12 @@ expect(status, 200, "author taking the lock", text)
 # A block id that would change the address it is put in (Security model TH-65).
 bad_tree = page_tree(reviewed)
 bad_tree["layout"][0]["id"] = f"../../../tutorials/{tid}/approve?x="
-status, text, _ = call(
+status, text, headers = call(
     "PUT", f"/tutorials/{tid}/page-tree", token=tokens["author"], body=bad_tree
 )
-expect(status, 422, "a block id with ../ in it", text)
+expect_problem(
+    status, text, headers, 422, "validation-failed", "a block id with ../ in it"
+)
 status, text, _ = call(
     "PUT",
     f"/tutorials/{tid}/page-tree",

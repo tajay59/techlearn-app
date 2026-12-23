@@ -9,8 +9,9 @@ from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from kafka.producer import publish
 from models.page_tree import PageTreeIn
+from techlearn_common.problems import Problem
 from utils import mqtt_access
-from utils.access import get_editable_tutorial
+from utils.access import get_editable_tutorial, tutorial_locked
 from utils.auth import get_current_user
 from utils.simulation_sites import check_tree_sites
 
@@ -86,9 +87,8 @@ async def get_page_tree(
     if lock_raw:
         lock = json.loads(lock_raw)
         if lock["locked_by_id"] != user_id and role not in ("editor", "admin"):
-            raise HTTPException(
-                status_code=423,
-                detail={"locked_by": lock["locked_by_name"], "since": lock["since"]},
+            raise tutorial_locked(
+                lock["locked_by_name"], lock["locked_by_id"], lock["since"]
             )
 
     version = await db.versions.find_one(
@@ -115,12 +115,10 @@ async def save_page_tree(
     tutorial = await get_editable_tutorial(db, tutorial_id, user_id, role)
     lock_raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
     if not lock_raw:
-        raise HTTPException(
-            status_code=423, detail="No active lock — acquire lock before saving"
-        )
+        raise Problem("lock-needed", "No active lock — acquire lock before saving")
     lock = json.loads(lock_raw)
     if lock["locked_by_id"] != user_id:
-        raise HTTPException(status_code=423, detail="You do not hold the lock")
+        raise Problem("lock-needed", "You do not hold the lock")
 
     save_type = body.save_type
     label = body.label
