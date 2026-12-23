@@ -152,6 +152,17 @@ def call(
     return json.loads(text) if text else None
 
 
+def every(path: str, token: str) -> list[dict]:
+    """A whole list, page by page."""
+    found, page, pages = [], 1, 1
+    while page <= pages:
+        sign = "&" if "?" in path else "?"
+        answer = call("GET", f"{path}{sign}page={page}&per_page=100", token)
+        found += answer["data"]
+        page, pages = page + 1, answer["meta"]["pages"]
+    return found
+
+
 def totp(secret: bytes) -> str:
     """The authenticator app's code for now (RFC 6238)."""
     counter = struct.pack(">Q", int(time.time()) // 30)
@@ -190,7 +201,7 @@ def sign_in(name: str) -> str:
 
 
 def seed_invited_user(admin: str) -> None:
-    if not any(u["email"] == INVITED for u in call("GET", "/users", admin)):
+    if not any(u["email"] == INVITED for u in every("/users", admin)):
         call(
             "POST",
             "/users/invite",
@@ -208,7 +219,7 @@ def seed_tracks(editor: str) -> None:
 
 def upload(author: str, name: str) -> str:
     """The ID of the author's own copy of a seed file; uploaded once."""
-    mine = call("GET", "/assets?limit=100&sort=oldest", author)["items"]
+    mine = call("GET", "/assets?per_page=100&sort=oldest", author)["data"]
     for asset in mine:
         if asset["original_name"] == name:
             return asset["id"]
@@ -238,7 +249,7 @@ def wait_for_video(author: str, asset_id: str) -> None:
 
 
 def seed_broker(admin: str) -> str:
-    for broker in call("GET", "/mqtt/brokers", admin):
+    for broker in every("/mqtt/brokers", admin):
         if broker["name"] == BROKER["name"]:
             return broker["id"]
     return call("POST", "/mqtt/brokers", admin, BROKER)["id"]
@@ -298,11 +309,10 @@ def seed_tutorial(
 
 
 def seed_tutorials(tokens: dict[str, str], media: dict[str, str], broker: str) -> None:
-    # One list per status: each answers with at most 200, the oldest first, and
-    # the seed's own are the oldest of a stack that has just started.
+    # Oldest first, so that of two with one title the seed's own is kept.
     have: dict[str, dict] = {}
     for status in STATUSES:
-        for t in call("GET", f"/tutorials?status={status}", tokens["editor"]):
+        for t in reversed(every(f"/tutorials?status={status}", tokens["editor"])):
             if t["title"].startswith("Seed "):
                 have.setdefault(t["title"], t)
 
