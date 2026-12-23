@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useTutorialStore, type TutorialUpdate } from '@/stores/tutorial'
 import { slugify } from '@/utils/slugify'
 import type { Track, Tutorial, TutorialDifficulty } from '@/types/tutorial'
+import { apiProblem } from '@/utils/apiError'
 
 const open = defineModel<boolean>({ required: true })
 
@@ -138,21 +139,18 @@ for (const field of Object.keys(form) as Field[]) {
   )
 }
 
-function showRefusal(err: any) {
-  const detail = err?.response?.data?.detail
-  if (Array.isArray(detail)) {
-    for (const item of detail) {
-      // loc is ["body", "slug"], or ["body", "metadata", "difficulty"].
-      const field = (item.loc ?? []).find(
-        (part: unknown) => typeof part === 'string' && part in form,
-      ) as Field | undefined
-      const text = String(item.msg ?? '').replace(/^Value error, /, '')
-      if (field) errors.value[field] ??= text
-      else problem.value ||= text
-    }
-  } else if (typeof detail === 'string') {
-    problem.value = detail
+function showRefusal(err: unknown) {
+  const refusal = apiProblem(err)
+  const wrong =
+    refusal?.errors ??
+    (refusal?.field ? [{ pointer: `#/${refusal.field}`, detail: refusal.detail }] : [])
+  for (const item of wrong) {
+    // The pointer is "#/slug", or "#/metadata/difficulty".
+    const field = item.pointer?.split('/').find(part => part in form) as Field | undefined
+    if (field) errors.value[field] ??= item.detail
+    else problem.value ||= item.detail
   }
+  if (!wrong.length) problem.value = refusal?.detail ?? ''
   if (!problem.value && !Object.keys(errors.value).length) {
     problem.value = 'The details were not saved. Try again.'
   }

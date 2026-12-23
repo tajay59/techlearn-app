@@ -8,11 +8,11 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x; nothing is built yet.
+The release in which the services and the SPA switch together, and after which the public-API policy applies (decisions A-4 and A-5). Everything below is breaking for a client of 0.x. The errors are built; the rest isn't yet.
 
 #### Changed
 
-- **Errors** are RFC 9457 problem details (`application/problem+json`) from every service and from Kong, with the problem types in README section 5.4. `detail` is always a sentence. Clients act on `type`. (A-2; API-3, API-4)
+- **Errors** are RFC 9457 problem details (`application/problem+json`) from every service and from Kong, with the problem types in README section 5.2. `detail` is always a sentence. Clients act on `type`. (A-2; API-3, API-4)
 - **A workflow action in the wrong state** answers `409` with type `invalid-transition`, not `422`. (A-8; API-29)
 - **Lists** all take `page` and `per_page` (default 20, max 100) and answer `{data: [...], meta: {total, page, per_page, pages}}`. The shop's `items`, `page_size` and the asset library's `items` move into that shape; the asset library keeps its cursor in `meta.next_cursor`. Lists that had no paging (users, all tutorials, versions, progress, notifications, trash, MQTT brokers) get it. (A-6; API-8, API-17)
 

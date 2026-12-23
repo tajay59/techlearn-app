@@ -9,6 +9,7 @@ from db.redis import get_cache
 from models.tutorial import TrackCreate, TrackResponse, TrackUpdate
 from routers.tutorials import invalidate_published_cache
 from techlearn_common.mongo import object_id
+from techlearn_common.problems import Problem
 from utils import home_counts
 from utils.auth import get_current_user
 
@@ -60,7 +61,9 @@ async def create_track(
         raise HTTPException(status_code=403)
     existing = await db.tracks.find_one({"slug": body.slug})
     if existing:
-        raise HTTPException(status_code=409, detail="slug already exists")
+        raise Problem(
+            "already-exists", "Another track already has this address", field="slug"
+        )
     doc = {
         **body.model_dump(),
         "created_at": datetime.now(UTC),

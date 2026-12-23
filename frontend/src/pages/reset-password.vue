@@ -6,6 +6,7 @@ import { gsap } from 'gsap'
 import { z } from 'zod'
 import api from '@/composables/useApi'
 import InputText from 'primevue/inputtext'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const router = useRouter()
 const route = useRoute()
@@ -76,7 +77,7 @@ async function verifyOtp() {
     await nextTick()
     animateFields()
   } catch (err: any) {
-    otpError.value = err.response?.data?.detail ?? 'Invalid or expired code'
+    otpError.value = apiErrorMessage(err) ?? 'Invalid or expired code'
     otpDigits.value = Array(8).fill('')
     otpRefs.value[0]?.focus()
   } finally {
@@ -111,7 +112,7 @@ async function submitPassword() {
     })
     step.value = 'done'
   } catch (err: any) {
-    const detail = err.response?.data?.detail ?? 'Reset failed. Please request a new code.'
+    const detail = apiErrorMessage(err) ?? 'Reset failed. Please request a new code.'
     toast.add({ severity: 'error', summary: 'Error', detail, life: 6000 })
   } finally {
     pwLoading.value = false

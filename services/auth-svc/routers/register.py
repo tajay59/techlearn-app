@@ -9,6 +9,7 @@ from pydantic import BaseModel, EmailStr, Field
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
+from techlearn_common.problems import Problem
 from utils.account_notices import notify_existing_account
 from utils.passwords import hash_password
 from utils.sign_in import finish_sign_in
@@ -82,9 +83,7 @@ async def pre_register(
         )
 
     if await db.users.find_one({"username": body.username}, {"_id": 1}):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
-        )
+        raise Problem("already-exists", "Username already taken", field="username")
     registered = await db.users.find_one({"email": body.email}, {"_id": 1}) is not None
 
     # Check for an already-pending registration — return remaining TTL so
@@ -171,10 +170,7 @@ async def verify_register(
     )
     if existing:
         await redis.delete(otp_key, pending_key)
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email or username already taken",
-        )
+        raise Problem("already-exists", "Email or username already taken")
 
     doc = {
         "username": pending["username"],

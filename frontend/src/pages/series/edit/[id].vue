@@ -13,7 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
-import { apiErrorMessage } from '@/utils/apiError'
+import { apiErrorMessage, problemKind } from '@/utils/apiError'
 import { objectId, seriesUrl, type SeriesAction } from '@/utils/seriesUrl'
 import { setPageMeta } from '@/utils/pageMeta'
 import { useMediaUrl } from '@/composables/useMediaUrl'
@@ -173,8 +173,7 @@ async function save() {
       message.value = { text: `Saved as version ${res.data.version_number}.`, kind: 'ok' }
     }
   } catch (err) {
-    const status = (err as { response?: { status?: number } }).response?.status
-    stale.value = status === 409 && !!apiErrorMessage(err)?.includes('meanwhile')
+    stale.value = problemKind(err) === 'edited-meanwhile'
     message.value = { text: apiErrorMessage(err) ?? 'The series couldn’t be saved.', kind: 'err' }
   } finally {
     saving.value = false

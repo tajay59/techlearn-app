@@ -1,9 +1,9 @@
 # Shared part of every docs/api/<service>.openapi.yaml. Read by
 # scripts/api/build_openapi.py; see docs/api/README.md, section 3.
 #
-# The error responses below describe the API as built (contract 0.1.0): FastAPI's
-# {"detail": ...}, and Kong's {"message": ...} for its own errors. Contract 1.0.0
-# replaces them with RFC 9457 problem details (README section 5.6, decision A-2).
+# Every error is an RFC 9457 problem, from the services
+# (libs/techlearn-common, problems.py) and from Kong (kong/kong.yml): README
+# section 5, decision A-2.
 
 contract_version: 0.9.0
 
@@ -34,6 +34,7 @@ errors:
   409: Conflict
   413: PayloadTooLarge
   415: UnsupportedMediaType
+  422: ValidationFailed
   423: Locked
   429: TooManyRequests
   503: ServiceUnavailable
@@ -64,62 +65,82 @@ securitySchemes:
 
 responses:
   BadRequest:
-    description: The request can't be carried out, for a reason given in `detail`.
+    description: The request can't be carried out, for the reason in `detail`.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
   Unauthorized:
     description: |
       No access token, or one that is invalid, expired or not an access token.
       The SPA then refreshes once and retries.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
-        example: {detail: Invalid token}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
+        example:
+          type: https://tutorials.yanacreations.com/problems/unauthenticated
+          title: Sign in first
+          status: 401
+          detail: Invalid token
   Forbidden:
     description: The caller's role, or a rule in `x-access`, doesn't allow this.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
-        example: {detail: Forbidden}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
+        example:
+          type: https://tutorials.yanacreations.com/problems/forbidden
+          title: Not allowed
+          status: 403
+          detail: Your account may not do this.
   NotFound:
     description: No such record, or the caller may not know it exists.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
-        example: {detail: Not Found}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
+        example:
+          type: https://tutorials.yanacreations.com/problems/not-found
+          title: Not found
+          status: 404
+          detail: "There is nothing here, or not for you."
   Conflict:
-    description: The record already exists, or its state doesn't allow this.
+    description: |
+      The record's state doesn't allow this. `type` says why, `invalid-transition`
+      (with `current_status` and `allowed_actions`), `edited-meanwhile`,
+      `already-exists` (with `field`) or `conflict`.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/ConflictProblem'}
   PayloadTooLarge:
-    description: The upload is larger than the limit for its type.
+    description: The upload is larger than the limit for its type, `max_bytes`.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
   UnsupportedMediaType:
-    description: The file type isn't accepted.
+    description: The file type isn't accepted. `accepted` lists the types that are.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
+  ValidationFailed:
+    description: |
+      The body or parameters don't match the schema. Every wrong field is listed.
+      What was sent is never repeated.
+    content:
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/ValidationProblem'}
   Locked:
     description: |
-      The editing lock is in the way. Taking the lock, or reading the draft, while
-      someone else holds it gives an object naming the holder; saving or restoring
-      without holding the lock gives text (finding API-4).
+      The editing lock is in the way. `tutorial-locked` names the person who holds it;
+      `lock-needed` means the caller must take the lock first.
     content:
-      application/json:
-        schema:
-          oneOf:
-            - {$ref: '#/components/schemas/LockedError'}
-            - {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/LockedProblem'}
   TooManyRequests:
     description: |
-      A rate limit was reached. From Kong (`x-rate-limit`), the body is
-      `{"message": ...}` and the `RateLimit-*` headers say when to retry. From the
-      service itself, the body is `{"detail": ...}`, sometimes with `Retry-After`.
+      A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+      is `rate-limited`, or `account-locked` after too many failed sign-ins.
     headers:
+      Retry-After:
+        description: Seconds to wait.
+        schema: {type: integer}
       RateLimit-Limit:
         description: Kong only. Requests allowed in the window.
         schema: {type: integer}
@@ -129,64 +150,77 @@ responses:
       RateLimit-Reset:
         description: Kong only. Seconds until the window resets.
         schema: {type: integer}
-      Retry-After:
-        description: Some service limits only. Seconds to wait.
-        schema: {type: integer}
     content:
-      application/json:
-        schema:
-          oneOf:
-            - {$ref: '#/components/schemas/KongError'}
-            - {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/RateLimitProblem'}
   ServiceUnavailable:
-    description: |
-      A dependency is down. From Kong, `{"message": ...}` when the service can't be
-      reached.
+    description: The service, or something it depends on, is down. Try again in a moment.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/KongError'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
   InsufficientStorage:
     description: The uploader's storage quota, or the server's, is used up.
     content:
-      application/json:
-        schema: {$ref: '#/components/schemas/Error'}
+      application/problem+json:
+        schema: {$ref: '#/components/schemas/Problem'}
 
 schemas:
-  Error:
+  Problem:
     type: object
     description: |
-      FastAPI's error body. `detail` is text for every error except 409 from
-      asset deletion, 423 (objects) and 422 (a list, `HTTPValidationError`).
-    required: [detail]
+      An RFC 9457 problem. Act on `type` (and `status`), never on the text. Some
+      types carry more members (docs/api/README.md, section 5).
+    required: [type, title, status, detail, instance]
     properties:
-      detail:
+      type:
         type: string
-  KongError:
-    type: object
-    description: Kong's own error body (rate limits, no route, service unreachable).
-    required: [message]
-    properties:
-      message: {type: string}
-      request_id: {type: string}
-  LockedError:
-    type: object
-    required: [detail]
-    properties:
-      detail:
-        type: object
-        required: [locked_by, since]
+        format: uri
+        description: The kind of problem. `about:blank` when the status says it all.
+      title: {type: string, description: "A short, fixed summary of the type."}
+      status: {type: integer}
+      detail: {type: string, description: "A sentence about this occurrence, for the reader."}
+      instance: {type: string, description: "The request's path."}
+      request_id: {type: string, description: "Kong's ID of the request, for the logs."}
+  ConflictProblem:
+    allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
         properties:
-          locked_by:
-            type: string
-            description: Display name of the lock holder.
-          locked_by_id:
-            type: [string, 'null']
-            description: |
-              User ID of the lock holder. Only from `POST .../lock/acquire`;
-              `GET .../page-tree` leaves it out (finding API-4).
-          since:
-            type: string
-            format: date-time
+          current_status: {type: string}
+          allowed_actions:
+            type: array
+            description: What the caller may do in this state.
+            items: {type: string}
+          field: {type: string, description: The field whose value is taken.}
+  ValidationProblem:
+    allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        required: [errors]
+        properties:
+          errors:
+            type: array
+            items:
+              type: object
+              required: [detail]
+              properties:
+                pointer: {type: string, description: "A JSON Pointer into the body, such as `#/email`."}
+                parameter: {type: string, description: "Instead of `pointer`: the query, path or header parameter."}
+                detail: {type: string}
+  LockedProblem:
+    allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        properties:
+          locked_by: {type: string, description: Display name of the lock holder.}
+          locked_by_id: {type: [string, 'null'], description: User ID of the lock holder.}
+          since: {type: [string, 'null'], format: date-time}
+  RateLimitProblem:
+    allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        properties:
+          retry_after: {type: integer, description: Seconds to wait.}
   Health:
     type: object
     required: [service, status, checks]

@@ -30,6 +30,7 @@ from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from fastapi import HTTPException, status
 
 from config import settings
+from techlearn_common.problems import Problem
 from utils.account_notices import notify
 from utils.passwords import PROFILE, in_hash_slot
 
@@ -168,9 +169,9 @@ async def _use_app_code(db, redis, user: dict, code: str) -> bool:
     user_id, mfa = str(user["_id"]), user["mfa"]
     key = f"{WRONG_CODES_PREFIX}{user_id}"
     if int(await redis.get(key) or 0) >= WRONG_CODES_LIMIT:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many wrong codes for this account. Use a recovery code, or try again in a few hours.",
+        raise Problem(
+            "account-locked",
+            "Too many wrong codes for this account. Use a recovery code, or try again in a few hours.",
             headers={"Retry-After": str(await redis.ttl(key))},
         )
     try:

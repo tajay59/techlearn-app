@@ -6,7 +6,7 @@ import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { gsap } from 'gsap'
 import api from '@/composables/useApi'
-import { isGatewayRateLimit } from '@/utils/rateLimit'
+import { apiErrorMessage, isRateLimit } from '@/utils/apiError'
 import InputText from 'primevue/inputtext'
 
 const router = useRouter()
@@ -35,8 +35,8 @@ const onSubmit = handleSubmit(async values => {
   } catch (err: any) {
     // Otherwise always show success — backend never leaks registration status.
     // A rate limit sent no code for any address, so it says so.
-    if (isGatewayRateLimit(err)) {
-      limitError.value = err.response.data.detail
+    if (isRateLimit(err)) {
+      limitError.value = apiErrorMessage(err) ?? ''
       submitState.value = 'idle'
       return
     }

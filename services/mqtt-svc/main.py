@@ -8,6 +8,7 @@ from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
 from techlearn_common.logs import configure_logging
+from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -39,6 +40,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _API_DOCS else None,
 )
 app.add_middleware(SecurityHeadersMiddleware)
+add_problem_details(app)
 
 app.include_router(
     brokers.broker_router, prefix="/api/v1/mqtt/brokers", tags=["mqtt-brokers"]

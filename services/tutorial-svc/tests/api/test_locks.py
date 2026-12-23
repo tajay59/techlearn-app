@@ -72,10 +72,14 @@ async def test_a_second_editor_is_told_who_holds_the_lock_and_since_when(
     seen = await state(api, tutorial_id, editor)
     assert (seen["locked"], seen["locked_by"]) == (True, "Ann Ohm")
     r = await acquire(api, tutorial_id, editor)
-    assert (r.status_code, r.json()["detail"]) == (
-        423,
-        {"locked_by": "Ann Ohm", "locked_by_id": author.id, "since": seen["since"]},
-    )
+    problem = r.json()
+    assert (r.status_code, problem["type"].rsplit("/")[-1]) == (423, "tutorial-locked")
+    assert problem["detail"] == "Ann Ohm is editing this tutorial."
+    assert {k: problem[k] for k in ("locked_by", "locked_by_id", "since")} == {
+        "locked_by": "Ann Ohm",
+        "locked_by_id": author.id,
+        "since": seen["since"],
+    }
 
 
 @pytest.mark.parametrize(
@@ -103,7 +107,7 @@ async def test_of_two_editors_at_the_same_moment_one_gets_the_lock(api, tokens):
     assert sorted(r.status_code for r in answers) == [200, 423]
     winner = one if answers[0].status_code == 200 else two
     loser = next(r for r in answers if r.status_code == 423)
-    assert loser.json()["detail"]["locked_by_id"] == winner.id
+    assert loser.json()["locked_by_id"] == winner.id
 
 
 async def test_a_lock_that_ends_while_another_editor_asks_goes_to_them(api, tokens):

@@ -1,3 +1,5 @@
+import { apiErrorMessage } from '@/utils/apiError'
+
 /** A code as it is sent: people type "123 456" and "ABCDE-FGHJK". */
 export function normaliseCode(text: string): string {
   return text.replace(/[\s-]/g, '').toUpperCase()
@@ -17,6 +19,5 @@ export function recoveryCodeProblem(text: string): string {
 
 /** The server's own words for a refused request, or the given ones. */
 export function errorText(err: unknown, otherwise: string): string {
-  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
-  return typeof detail === 'string' ? detail : otherwise
+  return apiErrorMessage(err) ?? otherwise
 }

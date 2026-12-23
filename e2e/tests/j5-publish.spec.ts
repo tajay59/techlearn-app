@@ -189,7 +189,7 @@ test('TC-PUB-11 Archive from any status', async ({ page, newPerson, newTutorial,
       [someone.api, 'approve'],
       [someone.api, 'publish'],
     ] as const)
-      await expect(who.post(`/tutorials/${made.id}/${action}`), action).rejects.toThrow(/ 422 /)
+      await expect(who.post(`/tutorials/${made.id}/${action}`), action).rejects.toThrow(/ 409 /)
     expect(await statusOf(someone.api, made.id)).toBe('archived')
   }
 })

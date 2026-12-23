@@ -6,7 +6,7 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/auth'
-import { isGatewayRateLimit } from '@/utils/rateLimit'
+import { apiErrorMessage, isRateLimit } from '@/utils/apiError'
 import { gsap } from 'gsap'
 import InputText from 'primevue/inputtext'
 import SecondStepForm from '@/components/account/SecondStepForm.vue'
@@ -63,7 +63,7 @@ const onSubmit = handleSubmit(async values => {
     })
   } catch (err: any) {
     submitState.value = 'error'
-    const detail = isGatewayRateLimit(err) ? err.response.data.detail : 'Invalid email or password'
+    const detail = (isRateLimit(err) && apiErrorMessage(err)) || 'Invalid email or password'
     toast.add({ severity: 'error', summary: 'Login failed', detail, life: 4000 })
     gsap.to(formEl.value, {
       keyframes: { x: [-10, 10, -7, 7, -4, 4, 0] },

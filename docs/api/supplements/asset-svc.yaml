@@ -166,10 +166,12 @@ operations:
         media: text/event-stream
       "401":
         description: Unknown, used or expired token.
-        schema: {$ref: '#/components/schemas/Error'}
+        media: application/problem+json
+        schema: {$ref: '#/components/schemas/Problem'}
       "403":
         description: The token was issued for another file.
-        schema: {$ref: '#/components/schemas/Error'}
+        media: application/problem+json
+        schema: {$ref: '#/components/schemas/Problem'}
 
   GET /api/v1/assets/{asset_id}/status:
     summary: Video processing status
@@ -253,7 +255,8 @@ operations:
       force: {description: Trash it even if it is in use. Editors and admins only; ignored for authors.}
     responses:
       "409":
-        description: The file is in use. `detail` is an object (finding API-4).
+        description: The file is in use (type `file-in-use`).
+        media: application/problem+json
         schema: {$ref: '#/components/schemas/AssetInUse'}
 
   POST /api/v1/assets/{asset_id}/tags:
@@ -439,13 +442,11 @@ schemas:
       block_id: {type: string}
       field: {type: string}
   AssetInUse:
-    type: object
-    required: [detail]
-    properties:
-      detail:
-        type: object
+    allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        required: [tutorials, places]
         properties:
-          message: {type: string}
           tutorials:
             type: array
             items:

@@ -352,14 +352,9 @@ async def test_a_file_in_use_goes_to_the_trash_only_when_forced(
     url = f"{ASSETS}/{doc['_id']}"
 
     r = await api.delete(url, headers=editor.headers)
-    assert (r.status_code, r.json()["detail"]) == (
-        409,
-        {
-            "message": "Asset is referenced in tutorials",
-            "tutorials": [{"id": ids["Ohms law"], "title": "Ohms law"}],
-            "places": [],
-        },
-    )
+    problem = r.json()
+    assert (r.status_code, problem["places"]) == (409, [])
+    assert problem["tutorials"] == [{"id": ids["Ohms law"], "title": "Ohms law"}]
     assert (await db.assets.find_one({"_id": doc["_id"]}))["deleted_at"] is None
 
     r = await api.delete(url, params={"force": "true"}, headers=editor.headers)
@@ -558,7 +553,8 @@ async def test_an_author_cannot_trash_a_file_that_a_kept_version_uses(
     for params in ({}, {"force": "true"}):
         r = await trash_it(api, doc["_id"], author, **params)
         assert r.status_code == 409
-        detail = r.json()["detail"]
+        detail = r.json()
+        assert detail["type"].endswith("/file-in-use")
         assert {t["title"] for t in detail["tutorials"]} == {
             "Mine",
             "Theirs, published",
@@ -569,7 +565,7 @@ async def test_an_author_cannot_trash_a_file_that_a_kept_version_uses(
 
     editor = tokens.user("editor")
     r = await trash_it(api, doc["_id"], editor)
-    assert (r.status_code, len(r.json()["detail"]["tutorials"])) == (409, 3)
+    assert (r.status_code, len(r.json()["tutorials"])) == (409, 3)
     assert (await trash_it(api, doc["_id"], editor, force="true")).status_code == 204
 
 
@@ -601,7 +597,7 @@ async def test_every_place_that_can_use_a_file_counts(
     await db[collection].insert_one(record)
     r = await trash_it(api, doc["_id"], author)
     assert r.status_code == 409
-    detail = r.json()["detail"]
+    detail = r.json()
     assert detail["places"] == ([place] if place else [])
     assert [t["title"] for t in detail["tutorials"]] == ([] if place else ["T"])
     # Gone from there: it can go too.

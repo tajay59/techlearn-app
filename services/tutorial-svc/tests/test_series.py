@@ -102,7 +102,7 @@ def test_wrong_status_is_refused():
         status_of(
             lambda: rules.check_transition("approve", series("draft"), EDITOR, "editor")
         )
-        == 422
+        == 409
     )
     assert (
         status_of(
@@ -110,7 +110,7 @@ def test_wrong_status_is_refused():
                 "publish", series("in_review"), EDITOR, "admin"
             )
         )
-        == 422
+        == 409
     )
     assert (
         status_of(
@@ -118,7 +118,7 @@ def test_wrong_status_is_refused():
                 "submit", series("published"), AUTHOR, "author"
             )
         )
-        == 422
+        == 409
     )
     rules.check_transition("archive", series("published"), EDITOR, "admin")
 
@@ -139,7 +139,7 @@ def test_tc_ser_09_a_series_needs_a_title_summary_and_a_tutorial_before_review()
         rules.check_ready_for_review(
             {"title": "AVR Basics", "summary": " ", "items": []}
         )
-    assert e.value.status_code == 422
+    assert e.value.status_code == 409
     assert "a summary and at least one tutorial" in e.value.detail
 
 

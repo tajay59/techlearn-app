@@ -13,6 +13,7 @@ import { FONT_OPTIONS } from '@/composables/useBlockPanel'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import SimulationSitesPanel from '@/components/admin/SimulationSitesPanel.vue'
 import { MEDIA_POSITIONS, slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const themeStore = useThemeStore()
 
@@ -341,7 +342,7 @@ async function addPairing() {
     newPairing.value = { font_a: '', font_b: '', score: 80 }
     showToast('Pairing added', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Failed to add pairing', 'err')
+    showToast(apiErrorMessage(err) ?? 'Failed to add pairing', 'err')
   } finally {
     addingPairing.value = false
   }

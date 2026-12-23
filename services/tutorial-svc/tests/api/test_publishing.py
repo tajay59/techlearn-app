@@ -131,7 +131,7 @@ async def test_a_tutorial_never_saved_cannot_be_submitted(
     kafka_events.clear()
     r = await act(api, tutorial_id, "submit", author)
     assert (r.status_code, r.json()["detail"]) == (
-        422,
+        409,
         "Save the tutorial before submitting it for review",
     )
     assert await status_of(db, tutorial_id) == "draft"
@@ -241,7 +241,7 @@ async def test_every_action_for_everyone_in_every_status(
                 assert await status_of(db, tutorial_id) == moves[status], what
                 assert kafka_events.topics == ([topic] if topic else []), what
                 continue
-            assert r.status_code == (422 if who in may else 403), what
+            assert r.status_code == (409 if who in may else 403), what
             assert await db.tutorials.find_one({"_id": start["_id"]}) == before, what
             assert kafka_events.events == [], what
 
@@ -372,10 +372,14 @@ async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(
 ):
     tutorial_id, _ = await tutorial_in(api, db, "draft", tokens)
     r = await act(api, tutorial_id, "approve", tokens.user("editor"))
-    assert (r.status_code, r.json()["detail"]) == (
-        422,
-        "Tutorial must be 'in_review' to perform 'approve'",
+    problem = r.json()
+    assert (r.status_code, problem["type"].rsplit("/")[-1]) == (
+        409,
+        "invalid-transition",
     )
+    assert problem["detail"] == "Tutorial must be 'in_review' to perform 'approve'"
+    assert problem["current_status"] == "draft"
+    assert problem["allowed_actions"] == []  # only its author submits a draft
     assert await status_of(db, tutorial_id) == "draft"
 
 
@@ -396,6 +400,32 @@ async def test_push_live_publishes_the_named_version(api, db, kafka_events, toke
     assert r.status_code == 200
     assert r.json()["published_version_id"] == fix != reviewed
     assert kafka_events.topics == ["tutorial.published"]
+
+
+async def test_a_refusal_says_what_the_caller_may_do_instead(api, db, tokens):
+    allowed = {
+        "draft": ["submit", "archive"],
+        "in_review": ["request-changes", "approve", "archive"],
+        "approved": ["publish", "archive"],
+        "archived": [],
+    }
+    for status, actions in allowed.items():
+        reached = "draft" if status == "archived" else status
+        tutorial_id, version = await tutorial_in(api, db, reached, tokens)
+        if status == "archived":
+            await act(api, tutorial_id, "archive", tokens.user("admin"))
+        r = await act(
+            api,
+            tutorial_id,
+            "push-live",
+            tokens.user("admin"),
+            json={"version_id": version},
+        )
+        assert (r.status_code, r.json()["current_status"]) == (409, status)
+        assert r.json()["allowed_actions"] == actions, status
+    tutorial_id, _ = await tutorial_in(api, db, "published", tokens)
+    r = await act(api, tutorial_id, "approve", tokens.user("editor"))
+    assert r.json()["allowed_actions"] == ["push-live"]
 
 
 async def test_push_live_refuses_another_tutorials_version(api, db, tokens):

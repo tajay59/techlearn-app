@@ -6,9 +6,9 @@ who knows an e-mail address can lock it only for their own network address,
 not for its owner.
 """
 
-from fastapi import HTTPException, status
 from redis.asyncio import Redis
 
+from techlearn_common.problems import Problem
 from utils.account_notices import record_daily_failure
 
 LOCKOUT_PREFIX = "login_fail:"
@@ -25,9 +25,9 @@ async def check_lockout(user_id: str, redis: Redis, ip: str) -> None:
     count = await redis.get(key)
     if count and int(count) >= LOCKOUT_THRESHOLD:
         ttl = await redis.ttl(key)
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Account locked due to too many failed attempts. Try again in {ttl}s.",
+        raise Problem(
+            "account-locked",
+            f"Account locked due to too many failed attempts. Try again in {ttl}s.",
             headers={"Retry-After": str(ttl)},
         )
 

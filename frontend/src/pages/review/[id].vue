@@ -13,6 +13,7 @@ import { loadFontsIn } from '@/utils/tutorialFonts'
 import { useAuthStore } from '@/stores/auth'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -111,8 +112,7 @@ async function act(action: string) {
     message.value = DONE[action] ?? 'Done.'
     await load()
   } catch (err: any) {
-    const detail = err?.response?.data?.detail
-    message.value = typeof detail === 'string' ? detail : `Could not ${action.replace('-', ' ')}.`
+    message.value = apiErrorMessage(err) ?? `Could not ${action.replace('-', ' ')}.`
   } finally {
     acting.value = ''
   }

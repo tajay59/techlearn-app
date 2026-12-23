@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import type { Track } from '@/types/tutorial'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const auth = useAuthStore()
 
@@ -137,7 +138,7 @@ async function saveTrack() {
     await fetchTracks()
     showToast(editingTrackId.value ? 'Track updated' : 'Track created', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Save failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Save failed', 'err')
   } finally {
     trackSaving.value = false
   }
@@ -152,7 +153,7 @@ async function deleteTrack() {
     await fetchTracks()
     showToast('Track deleted', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Delete failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Delete failed', 'err')
   }
 }
 
@@ -188,7 +189,7 @@ async function forceRelease(tutorialId: string) {
     await fetchLocks()
     showToast('Lock released', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Release failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Release failed', 'err')
   } finally {
     releasing.value = null
   }
@@ -327,7 +328,7 @@ async function doAction(t: Tutorial, action: string) {
     await fetchTutorials()
     showToast(ACTION_DONE[action] ?? 'Done', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? `${action} failed`, 'err')
+    showToast(apiErrorMessage(err) ?? `${action} failed`, 'err')
   } finally {
     actioning.value = null
   }
@@ -342,7 +343,7 @@ async function confirmDelete() {
     await fetchTutorials()
     showToast('Tutorial deleted', 'ok')
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Delete failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Delete failed', 'err')
   }
 }
 </script>

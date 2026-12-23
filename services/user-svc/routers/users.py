@@ -12,6 +12,7 @@ from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserCreate, UserInvite, UserResponse, UserUpdate
 from techlearn_common.mongo import object_id
+from techlearn_common.problems import Problem
 from techlearn_common.sessions import end_sessions
 from utils.auth import get_current_user
 from utils.passwords import hash_password
@@ -59,10 +60,7 @@ async def create_user(
     )
 
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email or username already taken",
-        )
+        raise Problem("already-exists", "Email or username already taken")
 
     hashed = await hash_password(body.password)
     doc = {
@@ -127,9 +125,7 @@ async def invite_user(
     token, invite_fields = _new_invite()
     existing = await db.users.find_one({"email": body.email})
     if existing and existing.get("invite_status") != "pending":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
-        )
+        raise Problem("already-exists", "Email already registered", field="email")
     if existing:
         doc = await db.users.find_one_and_update(
             {"_id": existing["_id"], "invite_status": "pending"},
@@ -137,9 +133,7 @@ async def invite_user(
             return_document=ReturnDocument.AFTER,
         )
         if doc is None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
-            )
+            raise Problem("already-exists", "Email already registered", field="email")
     else:
         username = body.email.split("@")[0]
         if await db.users.find_one({"username": username}, {"_id": 1}):

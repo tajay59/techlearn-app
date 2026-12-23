@@ -13,6 +13,7 @@ from models.addresses import check_tree_addresses
 from models.block_props import check_tree_block_props
 from techlearn_common.mongo import Database, Document
 from techlearn_common.narrow import is_dict
+from techlearn_common.problems import Problem
 from utils import mqtt_access
 from utils.access import can_edit, get_editable_tutorial, oid
 from utils.auth import get_current_user
@@ -192,12 +193,10 @@ async def restore_version(
     await get_editable_tutorial(db, tutorial_id, user_id, role)  # TAD RISK-3
     lock_raw = await redis.get(f"{LOCK_PREFIX}{tutorial_id}")
     if not lock_raw:
-        raise HTTPException(
-            status_code=423, detail="No active lock — acquire lock before restoring"
-        )
+        raise Problem("lock-needed", "No active lock — acquire lock before restoring")
     lock = json.loads(lock_raw)
     if lock["locked_by_id"] != user_id:
-        raise HTTPException(status_code=423, detail="You do not hold the lock")
+        raise Problem("lock-needed", "You do not hold the lock")
 
     source = await db.versions.find_one(
         {"_id": oid(version_id), "tutorial_id": oid(tutorial_id)}

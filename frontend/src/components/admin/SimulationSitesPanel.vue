@@ -3,6 +3,7 @@
 // frames any other site won't save. Each entry also allows its subdomains.
 import { computed, ref, watch } from 'vue'
 import { useSimulationSites } from '@/composables/useSimulationSites'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const emit = defineEmits<{ toast: [msg: string, type: 'ok' | 'err'] }>()
 const { sites, isDefault, save } = useSimulationSites()
@@ -53,9 +54,8 @@ async function saveSites() {
   try {
     await save(draft.value)
     emit('toast', 'Simulation sites saved', 'ok')
-  } catch (err: any) {
-    const detail = err?.response?.data?.detail
-    emit('toast', typeof detail === 'string' ? detail : 'Failed to save', 'err')
+  } catch (err) {
+    emit('toast', apiErrorMessage(err) ?? 'Failed to save', 'err')
   } finally {
     saving.value = false
   }

@@ -21,6 +21,57 @@ _transform: true
 # a window, so they stay out of the durable Redis (ADR-0027).
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Kong's own errors (no route, a rate limit, a service that doesn't answer) as
+# problem details, like the services' (docs/api/README.md, section 5.2). What a
+# service answers passes unchanged: get_source() is "service" then.
+# ---------------------------------------------------------------------------
+plugins:
+  - name: post-function
+    config:
+      header_filter:
+        - |
+          if kong.response.get_source() == "service" then return end
+          kong.response.clear_header("Content-Length")
+          kong.response.set_header("Content-Type", "application/problem+json")
+      body_filter:
+        - |
+          if kong.response.get_source() == "service" then return end
+          if not ngx.arg[2] then ngx.arg[1] = nil return end
+          local status = kong.response.get_status()
+          local kind, title, detail = nil, "Error", "The request could not be answered."
+          local wait
+          if status == 404 then
+            kind, title = "not-found", "Not found"
+            detail = "There is no such address in this API."
+          elseif status == 429 then
+            kind, title = "rate-limited", "Too many requests"
+            wait = tonumber(kong.response.get_header("Retry-After"))
+            local time = "a minute"
+            if wait and wait <= 1 then time = "a second"
+            elseif wait and wait < 60 then time = math.ceil(wait) .. " seconds"
+            elseif wait and wait > 60 then time = math.ceil(wait / 60) .. " minutes" end
+            detail = "Too many attempts. Wait " .. time .. ", then try again."
+          elseif status == 413 then
+            kind, title = "payload-too-large", "The upload is too large"
+            detail = "The upload is too big."
+          elseif status >= 500 then
+            kind, title = "service-unavailable", "Not available right now"
+            detail = "The site is busy. Try again in a moment."
+          end
+          local function quoted(text)
+            return '"' .. tostring(text):gsub('[%c"\\]', function(c)
+              return string.format("\\u%04x", c:byte())
+            end) .. '"'
+          end
+          local body = '{"type":' .. quoted(kind and "https://tutorials.yanacreations.com/problems/" .. kind or "about:blank")
+            .. ',"title":' .. quoted(title) .. ',"status":' .. status
+            .. ',"detail":' .. quoted(detail) .. ',"instance":' .. quoted(kong.request.get_path())
+          local id = kong.response.get_header("X-Kong-Request-Id")
+          if id then body = body .. ',"request_id":' .. quoted(id) end
+          if wait then body = body .. ',"retry_after":' .. math.ceil(wait) end
+          ngx.arg[1] = body .. "}"
+
 services:
 
   # ---------------------------------------------------------------------------

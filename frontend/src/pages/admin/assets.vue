@@ -17,6 +17,7 @@ import {
 } from '@/composables/useAssets'
 import AssetDetailPanel from '@/components/admin/AssetDetailPanel.vue'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { problemKind, uploadErrorMessage } from '@/utils/apiError'
 
 const auth = useAuthStore()
 
@@ -206,12 +207,7 @@ async function xhrUpload(row: QueueRow): Promise<Asset> {
           reject(e)
         }
       } else {
-        try {
-          const body = JSON.parse(xhr.responseText)
-          reject(new Error(body?.detail ?? `HTTP ${xhr.status}`))
-        } catch {
-          reject(new Error(`HTTP ${xhr.status}`))
-        }
+        reject(new Error(uploadErrorMessage(xhr.responseText) ?? `HTTP ${xhr.status}`))
       }
     }
 
@@ -541,8 +537,8 @@ async function confirmDelete(force = false) {
     inUseTarget.value = null
     inUseTutorials.value = []
   } catch (err: any) {
-    if (err?.response?.status === 409) {
-      const data = err.response.data?.detail
+    if (problemKind(err) === 'file-in-use') {
+      const data = err.response.data
       inUseTutorials.value = data?.tutorials ?? []
       inUsePlaces.value = data?.places ?? []
       inUseTarget.value = target

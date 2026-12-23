@@ -13,6 +13,7 @@ from pymongo.errors import DuplicateKeyError
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialTheme
 from routers import tutorials as routes
+from techlearn_common.problems import Problem
 
 NOW = datetime(2026, 12, 18, tzinfo=UTC)
 AUTHOR, OTHER = str(ObjectId()), str(ObjectId())
@@ -120,6 +121,11 @@ def refused(doc, body, **kwargs):
     with pytest.raises(HTTPException) as e:
         change(doc, body, **kwargs)
     return e.value
+
+
+def extensions(error: HTTPException) -> dict:
+    assert isinstance(error, Problem)
+    return error.extensions
 
 
 # --- who and when -------------------------------------------------------------
@@ -273,7 +279,10 @@ def test_a_track_saved_with_a_space_can_be_chosen():
 
 def test_an_unknown_track_is_refused_unless_the_tutorial_already_has_it():
     error = refused(tutorial(), {"category": "Nonsense"})
-    assert error.status_code == 422 and error.detail[0]["loc"] == ["body", "category"]
+    assert (
+        error.status_code == 422
+        and extensions(error)["errors"][0]["pointer"] == "#/category"
+    )
     kept = change(tutorial(), {"category": "Electronics Basics"})[0]
     assert kept["category"] == "Electronics Basics" and kept["track_id"] is None
 
@@ -295,7 +304,7 @@ def test_the_address_changes_before_the_first_publication():
 )
 def test_the_address_is_fixed_after_publication_even_for_an_admin(over):
     error = refused(tutorial(**over), {"slug": "new-address"}, role="admin")
-    assert error.status_code == 409 and error.detail[0]["loc"] == ["body", "slug"]
+    assert error.status_code == 409 and extensions(error) == {"field": "slug"}
     # Sending the same address back is not a change.
     assert (
         change(tutorial(**over), {"slug": "old-address", "title": "New"}, role="admin")[
@@ -308,7 +317,7 @@ def test_the_address_is_fixed_after_publication_even_for_an_admin(over):
 @pytest.mark.parametrize("fake", [{"taken": ["new-address"]}, {"duplicate": True}])
 def test_an_address_another_tutorial_has_is_refused(fake):
     error = refused(tutorial(), {"slug": "new-address"}, **fake)
-    assert error.status_code == 409 and error.detail[0]["loc"] == ["body", "slug"]
+    assert error.status_code == 409 and extensions(error) == {"field": "slug"}
 
 
 @pytest.mark.parametrize(
@@ -317,7 +326,10 @@ def test_an_address_another_tutorial_has_is_refused(fake):
 )
 def test_a_bad_address_is_refused(slug):
     error = refused(tutorial(), {"slug": slug})
-    assert error.status_code == 422 and error.detail[0]["loc"] == ["body", "slug"]
+    assert (
+        error.status_code == 422
+        and extensions(error)["errors"][0]["pointer"] == "#/slug"
+    )
 
 
 def test_an_older_address_can_be_sent_back_unchanged():

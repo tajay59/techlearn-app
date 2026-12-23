@@ -31,7 +31,8 @@ from models.series import (
     SeriesVersionOut,
     SeriesWorkflowOut,
 )
-from routers.publishing import VALID_TRANSITIONS
+from routers.publishing import VALID_TRANSITIONS, refused_transition
+from techlearn_common.problems import Problem
 from utils import series as rules
 from utils.access import EDITOR_ROLES, author_gone, oid, own_id
 from utils.auth import get_current_user
@@ -226,9 +227,7 @@ async def _claim(db, series_id: ObjectId, ids: list[str]) -> list[ObjectId]:
         if current is None or current.get("series_id") != series_id:
             await _unclaim(db, series_id, claimed)
             title = current.get("title", tid) if current else tid
-            raise HTTPException(
-                status_code=409, detail=f"“{title}” is already in another series"
-            )
+            raise Problem("conflict", f"“{title}” is already in another series")
     return claimed
 
 
@@ -474,8 +473,8 @@ async def create_series(
     if role not in ("author", *EDITOR_ROLES):
         raise HTTPException(status_code=403)
     if body.slug and await db.series.find_one({"slug": body.slug}, {"_id": 1}):
-        raise HTTPException(
-            status_code=409, detail="Another series already has this address"
+        raise Problem(
+            "already-exists", "Another series already has this address", field="slug"
         )
     series_id = ObjectId()
     content = await _snapshot_content(
@@ -497,8 +496,8 @@ async def create_series(
     try:
         await db.series.insert_one(doc)
     except DuplicateKeyError as exc:
-        raise HTTPException(
-            status_code=409, detail="Another series already has this address"
+        raise Problem(
+            "already-exists", "Another series already has this address", field="slug"
         ) from exc
     try:
         claimed = await _claim(
@@ -553,15 +552,18 @@ async def save_series(
     series = await _load(db, series_id)
     rules.check_may_edit(series, user_id, role)
     if series.get("status") == "archived":
-        raise HTTPException(
-            status_code=422, detail="This series is archived and can't be changed"
+        raise Problem(
+            "invalid-transition",
+            "This series is archived and can't be changed",
+            current_status="archived",
+            allowed_actions=[],
         )
     latest = await _latest(db, series["_id"])
     latest_number = latest["version_number"] if latest else 0
     if body.base_version_number != latest_number:
-        raise HTTPException(
-            status_code=409,
-            detail="Someone saved this series meanwhile; reload it and make your changes again",
+        raise Problem(
+            "edited-meanwhile",
+            "Someone saved this series meanwhile; reload it and make your changes again",
         )
     content = await _snapshot_content(
         db,
@@ -583,8 +585,11 @@ async def save_series(
         await db.tutorials.update_many(
             {"series_id": series["_id"]}, {"$set": {"series_id": None}}
         )
-        raise HTTPException(
-            status_code=422, detail="This series is archived and can't be changed"
+        raise Problem(
+            "invalid-transition",
+            "This series is archived and can't be changed",
+            current_status="archived",
+            allowed_actions=[],
         )
     try:
         result = await db.series_versions.insert_one(
@@ -602,9 +607,9 @@ async def save_series(
         )
     except DuplicateKeyError as exc:
         await _unclaim(db, series["_id"], claimed)
-        raise HTTPException(
-            status_code=409,
-            detail="Someone saved this series meanwhile; reload it and make your changes again",
+        raise Problem(
+            "edited-meanwhile",
+            "Someone saved this series meanwhile; reload it and make your changes again",
         ) from exc
     await db.series.update_one({"_id": series["_id"]}, {"$set": {"updated_at": _now()}})
     await _release_unlisted(db, series)
@@ -690,8 +695,8 @@ async def _apply(
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(
-            status_code=409, detail="The series changed meanwhile; reload and try again"
+        raise Problem(
+            "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
     return result
 
@@ -720,9 +725,7 @@ async def submit(
     rules.check_transition("submit", series, user_id, role, gone)
     latest = await _latest(db, series["_id"])
     if not latest:
-        raise HTTPException(
-            status_code=422, detail="Save the series before submitting it for review"
-        )
+        raise Problem("conflict", "Save the series before submitting it for review")
     rules.check_ready_for_review(latest["content"])
     result = await _apply(
         db,
@@ -770,9 +773,9 @@ async def approve(
     rules.check_transition("approve", series, user_id, role)
     wf = series.get("workflow") or {}
     if not wf.get("review_version_id"):
-        raise HTTPException(
-            status_code=409,
-            detail="No version is pinned for review; request changes and submit again",
+        raise Problem(
+            "invalid-transition",
+            "No version is pinned for review; request changes and submit again",
         )
     result = await _apply(
         db,
@@ -801,9 +804,9 @@ async def publish(
         db, series["_id"], (series.get("workflow") or {}).get("approved_version_id")
     )
     if not version:
-        raise HTTPException(
-            status_code=409,
-            detail="No approved version to publish; request changes and submit again",
+        raise Problem(
+            "invalid-transition",
+            "No approved version to publish; request changes and submit again",
         )
     result = await _apply(
         db,
@@ -847,9 +850,7 @@ async def push_live(
         raise HTTPException(status_code=403)
     series = await _load(db, series_id)
     if series.get("status") != "published":
-        raise HTTPException(
-            status_code=422, detail="Series must be 'published' to push live"
-        )
+        raise refused_transition("Series", "push-live", series["status"], role)
     version = await _version(db, series["_id"], oid(body.version_id))
     if not version:
         raise HTTPException(
@@ -859,9 +860,9 @@ async def push_live(
     # whereas an older one may list a tutorial since given to another series.
     latest = await _latest(db, series["_id"])
     if not latest or latest["_id"] != version["_id"]:
-        raise HTTPException(
-            status_code=409,
-            detail="Only the latest saved version can be pushed live; reload and preview it first",
+        raise Problem(
+            "edited-meanwhile",
+            "Only the latest saved version can be pushed live; reload and preview it first",
         )
     rules.check_ready_for_review(version["content"])
     result = await db.series.find_one_and_update(
@@ -878,8 +879,8 @@ async def push_live(
         return_document=ReturnDocument.AFTER,
     )
     if result is None:
-        raise HTTPException(
-            status_code=409, detail="The series changed meanwhile; reload and try again"
+        raise Problem(
+            "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
     await _release_unlisted(db, result)
     return _workflow_out(result)

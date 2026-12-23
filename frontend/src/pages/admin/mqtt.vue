@@ -6,6 +6,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import api from '@/composables/useApi'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const SVG: Record<string, string> = {
   dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
@@ -235,7 +236,7 @@ async function saveBroker() {
     showModal.value = false
     await fetchAll()
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Save failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Save failed', 'err')
   } finally {
     saving.value = false
   }
@@ -262,7 +263,7 @@ async function deleteBroker(id: string) {
     deleteConfirm.value = null
     await fetchAll()
   } catch (err: any) {
-    showToast(err?.response?.data?.detail ?? 'Delete failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Delete failed', 'err')
   }
 }
 

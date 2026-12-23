@@ -11,6 +11,7 @@ import {
   TranscodeTimeoutError,
 } from '@/composables/useAssets'
 import { useAuthStore } from '@/stores/auth'
+import { problemKind } from '@/utils/apiError'
 
 // ── Props / emits ────────────────────────────────────────────────────────────
 
@@ -413,8 +414,8 @@ async function confirmDelete(id: string) {
     if (detailAsset.value?.id === id) detailAsset.value = null
     deleteTarget.value = null
   } catch (err: any) {
-    if (err?.response?.status === 409) {
-      const data = err.response.data?.detail
+    if (problemKind(err) === 'file-in-use') {
+      const data = err.response.data
       inUseTutorials.value = data?.tutorials ?? []
       inUsePlaces.value = data?.places ?? []
       inUseTarget.value = id

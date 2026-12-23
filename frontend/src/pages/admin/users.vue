@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import { errorText } from '@/utils/secondFactor'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const auth = useAuthStore()
 
@@ -296,8 +297,7 @@ async function submitInvite() {
     showToast(`Invite sent to ${inviteEmail.value}`, 'ok')
     showInvite.value = false
   } catch (err: any) {
-    const detail = err?.response?.data?.detail
-    showToast(typeof detail === 'string' ? detail : 'Invite failed', 'err')
+    showToast(apiErrorMessage(err) ?? 'Invite failed', 'err')
   } finally {
     inviting.value = false
   }

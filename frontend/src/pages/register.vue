@@ -8,6 +8,7 @@ import { gsap } from 'gsap'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import InputText from 'primevue/inputtext'
+import { apiErrorMessage } from '@/utils/apiError'
 
 type Step = 'details' | 'otp' | 'done'
 
@@ -103,7 +104,7 @@ const onSubmit = handleSubmit(async values => {
         ? 'Registration is currently closed.'
         : httpStatus === 409
           ? 'That username is taken. Choose another.'
-          : (err.response?.data?.detail ?? 'Registration failed')
+          : (apiErrorMessage(err) ?? 'Registration failed')
     toast.add({ severity: 'error', summary: 'Error', detail, life: 5000 })
     gsap.to(formEl.value, {
       keyframes: { x: [-10, 10, -7, 7, -4, 4, 0] },
@@ -180,7 +181,7 @@ async function submitOtp() {
     await auth.signedIn(res.data)
     goToStep('done')
   } catch (err: any) {
-    const detail = err.response?.data?.detail ?? 'Invalid code'
+    const detail = apiErrorMessage(err) ?? 'Invalid code'
     toast.add({ severity: 'error', summary: 'Verification failed', detail, life: 4000 })
     otpDigits.value = Array(8).fill('')
     nextTick(() => otpInputs.value[0]?.focus())
@@ -219,7 +220,7 @@ async function resendOtp() {
     toast.add({
       severity: 'error',
       summary: 'Error',
-      detail: err.response?.data?.detail ?? 'Could not resend',
+      detail: apiErrorMessage(err) ?? 'Could not resend',
       life: 4000,
     })
   }

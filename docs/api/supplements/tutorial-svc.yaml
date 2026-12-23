@@ -229,8 +229,8 @@ operations:
     description: |
       `draft` → `in_review`. Pins the newest saved version for review and
       publishes `tutorial.submitted`. A tutorial in the wrong status, or with no
-      saved version, answers 422 (finding API-29); one changed by someone else
-      meanwhile, 409.
+      saved version, answers 409, and so does one changed by someone else
+      meanwhile; `type` tells them apart.
     roles: [author, admin]
     access: Only the tutorial's author, and only with the `author` role (DATA-20). An admin may once the author's account is deleted.
     errors: [404, 409]
@@ -286,7 +286,7 @@ operations:
   POST /api/v1/tutorials/{tutorial_id}/push-live:
     summary: Publish a newer version without a new review
     description: |
-      Only for a published tutorial (else 422, finding API-29). Readers get the named version, the
+      Only for a published tutorial (else 409). Readers get the named version, the
       one the editor previewed (PRD PUB-5). Publishes `tutorial.published`.
     roles: [editor, admin]
     errors: [404, 409]
