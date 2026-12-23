@@ -334,11 +334,13 @@ Estimates, to check against real runs once the suites exist:
 
 | Run | Today | With this strategy |
 |---|---|---|
-| A pull request that changes code | About 21 billable minutes | About 35: API tests add about a minute per service for the database containers; Chromium end-to-end and axe about 8 minutes inside the stack job |
-| A merge to `main` (release) | About 30 | About 50: Firefox and WebKit add about 15–20 minutes |
+| A pull request that changes code | About 21 billable minutes | About 35 to 40: API tests add about a minute per service for the database containers; Chromium end-to-end and axe about 8 to 13 minutes inside the stack job |
+| A merge to `main` (release) | About 30 | About 65 to 80: Firefox and WebKit add about 25 to 35 minutes |
 | A documentation-only pull request | About 21 | About 2 (Infrastructure ID-3) |
 
-A month like the one in Infrastructure section 14 (15 code pull requests, 15 merges, about 12 Dependabot pull requests, 10 documentation pull requests) comes to about 1,750 minutes for TechLearn. The free 2,000 minutes and the $10 budget (about 1,650 more) are shared with the account's other private repositories, one of which used about 2,700 minutes in December. CI can therefore still stop near the end of a busy month. The first month's real figures decide whether the budget or the suite changes (section 14).
+Measured on a PC, one test at a time (2026-12-23): Chromium with the phone 13 minutes, Firefox 16, WebKit 30. CI runs two at a time; its first runs show what that takes there, and correct the table.
+
+A month like the one in Infrastructure section 14 (15 code pull requests, 15 merges, about 12 Dependabot pull requests, 10 documentation pull requests) comes to about 2,100 minutes for TechLearn. The free 2,000 minutes and the $10 budget (about 1,650 more) are shared with the account's other private repositories, one of which used about 2,700 minutes in December. CI can therefore still stop near the end of a busy month. The first month's real figures decide whether the budget or the suite changes (section 14).
 
 ---
 
@@ -392,7 +394,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 |---|---|---|
 | [TRD](TRD.md) TST-3 | Pull requests run the suite in Chromium; Firefox and WebKit run on every merge to `main` and stop the release when they fail (TD-7). TST-2 still holds: every test runs in all three engines before a release | The TAD session (owner of the TRD) |
 | [TRD](TRD.md) section 12 | The Test Strategy now exists; TST-4's admin authenticator secret exists since SEC-9 was built | Same |
-| Infrastructure Plan section 14 | The minutes estimate grows to about 1,750 a month for TechLearn (section 10); review the budget after the first full month | This strategy's author |
+| Infrastructure Plan section 14 | The minutes estimate grows to about 2,100 a month for TechLearn (section 10); review the budget after the first full month | This strategy's author |
 | deployment.md | The deploy check becomes the `@prod` Playwright run; the manual pass is a pre-deploy step | Whoever builds the `@prod` tests |
 | [CLAUDE.md](../CLAUDE.md) "Checks" | New commands (`npm run test`, the API test containers, Playwright) once they exist | Done 2026-12-22 |
 | [Design Brief](DESIGN_BRIEF.md) | Its accessibility findings become entries in `e2e/a11y-known.json` until fixed | Done 2026-12-22, with three new findings (DES-17 to DES-19) |
