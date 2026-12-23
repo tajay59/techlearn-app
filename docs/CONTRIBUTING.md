@@ -161,14 +161,14 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
 | Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); Prettier (`npm run format:check`; `npm run format` fixes what it finds) | In CI (job *Frontend*); Prettier in pre-commit too |
 | Secret scan | gitleaks over the pull request's commits | In CI |
-| Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks | In CI |
+| Stack smoke test | `scripts/ci/stack-smoke-test.sh`: builds every image, boots the production stack, runs the workflow checks; then `scripts/ci/browser-tests.sh` on the same stack | In CI |
 | Pull request title | The commit convention (section 4.3): a known type, an optional lower-case scope, `!` for a breaking change, a summary of at most 72 characters without a full stop | In CI, `pr-checks.yml` (CC-11) |
 | Changelog entry | A pull request that changes code, configuration or workflows but not `CHANGELOG.md` fails, unless it carries the `no-changelog` label or comes from Dependabot. Documentation alone (Markdown files, or anything under `docs/`) needs no entry | In CI, `pr-checks.yml` (changelog CL-6) |
 | API files up to date | The same check as `CHECK=1 scripts/api/build-all.sh`, in each service's job, without Docker | In CI ([API README](api/README.md) A-1; [API reference](api/REFERENCE.md#5-keeping-it-current) section 5) |
 | Coverage | The critical files of each service (`tests/coverage-critical.toml`) and of the frontend (`frontend/vitest.config.mts`) stay at or above their floor; the target is 90% | In CI (Test Strategy TD-2) |
-| End-to-end, accessibility | Playwright in Chromium with axe | Planned (Test Strategy TD-3, TD-7) |
+| End-to-end, accessibility | Playwright in Chromium with axe ([e2e/README.md](../e2e/README.md)) | Yes, in the Stack smoke test check (Test Strategy TD-3, TD-7) |
 | Dependency scan | `scripts/ci/osv-scan.sh`: osv-scanner over each service's `uv.lock` and the frontend's `package-lock.json`. `scripts/ci/scan-images.sh`: Trivy over the images the stack smoke test built, and over the release's images. Both fail on a High or Critical vulnerability that has a fix; `.trivyignore` lists the findings that don't apply, each with its reason | In CI from #50 (Security SC-9) |
-| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check and ruff format, Prettier on `frontend/` (the hook installs its own copy, so it needs Node but not `node_modules`), LF line endings and no file over 1 MB. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
+| pre-commit | `pre-commit run --all-files`: the hooks of `.pre-commit-config.yaml` (CD-7). Today ruff check and ruff format, Prettier on `frontend/` and `e2e/` (the hooks install their own copy, so they need Node but not `node_modules`), LF line endings and no file over 1 MB. CI skips the gitleaks hook, which scans only staged changes: the secret scan covers the history | In CI (`ci.yml`, job `pre-commit`) |
 
 Pull requests that change only documentation skip the service, frontend, stack and end-to-end jobs; ruff and gitleaks still run (Infrastructure Plan ID-3).
 

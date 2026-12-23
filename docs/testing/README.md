@@ -32,9 +32,9 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 - **212 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests will carry the case ID in their titles. **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
-- **47 cases are expected to fail today** (section 9), three of them because the behaviour isn't built yet. Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10).
+- **35 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the first run of the browser tests seven more (TPF-6 to TPF-12).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
 
 ## 2. Decisions of 2026-12-16
@@ -119,7 +119,7 @@ Cases use the names of the Test Strategy's seed (section 7.2):
 | the test broker and the test topic | A password-protected Mosquitto from the test Compose layer |
 | the seed products | Three products: one out of stock, one linked to a published tutorial |
 
-The cases need a few additions to the seed, listed in section 11: a second student, enough published tutorials to fill more than one Learn page, page trees saved at older schema versions, a damaged video and a large photo.
+The seed also has what these cases need besides: a second student, enough published tutorials to fill more than one Learn page, page trees saved at older schema versions, a damaged video and a large photo.
 
 ### 4.4 Keeping cases true
 
@@ -143,40 +143,7 @@ Before every deploy to production (Test Strategy TD-5). Every deploy is a versio
 
 ### 5.3 The issue template
 
-Roadmap P1-22 adds this as `.github/ISSUE_TEMPLATE/release-test.md`:
-
-```markdown
----
-name: Release test
-about: The plan and results for one release, before it is deployed
-title: "Release test: vX.Y.Z"
-labels: release-test
----
-
-## Release
-- Version: `vX.Y.Z` (the release pull request's merge commit); images `sha-<commit>`
-- Changelog: the `## [X.Y.Z]` entry in CHANGELOG.md, with its *Upgrade* steps
-- Pull requests in it: #…, #…
-- PRD areas touched: <READ, BLD, …>
-
-## Gates
-- [ ] CI green on these images, including Firefox and WebKit on `main`
-- [ ] No open S1 or S2 bug, except those whose fix is in this release and re-tested on its images
-- [ ] Manual pass (Test Strategy 9.4) on a local stack with these images
-
-## Cases to run by hand
-<!-- From docs/testing/README.md section 5.2: the touched areas' cases not yet
-     automated, their manual cases, the cases fixed in this release, and on a
-     phase-end or major release every manual case. One line each. -->
-- [ ] TC-…  <title>  (result: pass / fail → #bug)
-
-## Bugs raised
-- #… (S…) TC-…
-
-## Deploy
-- [ ] Deployed <date, time>; `TECHLEARN_TAG=X.Y.Z`
-- [ ] `@prod` checks passed (Test Strategy 9.5)
-```
+[`.github/ISSUE_TEMPLATE/release-test.md`](../../.github/ISSUE_TEMPLATE/release-test.md): **New issue › Release test** on GitHub. It holds what is in the release, the gates with the manual pass as a checklist, the cases to run by hand, the bugs raised, and the deploy.
 
 ### 5.4 Recording results and bugs
 
@@ -351,42 +318,34 @@ The [EngSpec](../../TechLearn_EngSpec_v2_final.md) section 31 was the starting l
 
 ## 9. Expected to fail today
 
-Grouped by the finding that explains each failure. Findings in other documents are linked; TPF findings are in section 10.
+Grouped by the finding that explains each failure. Findings in other documents are linked; TPF findings are in section 10. A browser test of one of these cases carries out its steps up to the fault and says which finding it waits for (`test.fail` in `e2e/tests/`). When the fault is fixed that test fails, as a reminder to take the mark out and the case off this list.
 
 | Finding | Where | Cases |
 |---|---|---|
-| TPF-1 | [This document](#10-findings) | TC-BLD-03 |
 | TPF-2 | [This document](#10-findings) | TC-BLD-14 |
 | TPF-3 | [This document](#10-findings) | TC-LRN-13, TC-LRN-14 |
-| TPF-4 | [This document](#10-findings) | TC-MED-08 |
 | TPF-5 | [This document](#10-findings) | TC-ADM-09 |
+| TPF-6 | [This document](#10-findings) | TC-LRN-02 |
+| TPF-7 | [This document](#10-findings) | TC-BLK-10 |
+| TPF-8 | [This document](#10-findings) | TC-BLD-06 |
+| TPF-10 | [This document](#10-findings) | TC-ACC-01 |
+| TPF-12 | [This document](#10-findings) | TC-BLK-09 |
 | FLOW-1 | [APD](../APD.md#9-findings) | TC-NTF-01, TC-NTF-02, TC-NTF-03, TC-NTF-04, TC-NTF-07, TC-NTF-08, TC-NTF-09 |
-| FLOW-2 | [APD](../APD.md#9-findings) | TC-SHOP-03 |
-| FLOW-3 | [APD](../APD.md#9-findings) | TC-BLD-02 |
 | FLOW-6 | [APD](../APD.md#9-findings) | TC-LIVE-05 |
 | FLOW-7 | [APD](../APD.md#9-findings) | TC-NTF-05 |
 | FLOW-9 | [APD](../APD.md#9-findings) | TC-BLD-15, TC-BLD-16 |
 | FLOW-14 | [APD](../APD.md#9-findings) | TC-ACC-12 |
-| FLOW-16 | [APD](../APD.md#9-findings) | TC-READ-05, TC-SHOP-05 |
 | FLOW-17 | [APD](../APD.md#9-findings) | TC-ACC-19 |
 | FLOW-20 | [APD](../APD.md#9-findings) | TC-NTF-06, TC-ADM-12 |
-| API-1 | [API spec](../api/README.md#12-findings) | TC-SHOP-06, TC-SHOP-07 |
 | API-18 | [API spec](../api/README.md#12-findings) | TC-LIVE-04 |
 | API-25 | [API spec](../api/README.md#12-findings) | TC-NTF-10 |
-| DATA-7 | [Data Schema](../DATA_SCHEMA.md#15-findings) | TC-ADM-04 |
 | DATA-11 | [Data Schema](../DATA_SCHEMA.md#15-findings) | TC-PUB-18 |
 | DES-1 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05 |
 | DES-2 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-ADM-07 |
-| DES-5 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-09 |
-| DES-6 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-09 |
 | DES-7 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05, TC-PLT-06 |
-| DES-8 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-08 |
-| TH-13 | Security | TC-PLT-04 |
 | ADM-6 partial | [PRD](../PRD.md#6-requirements) | TC-ADM-14 |
 | BLD-11 partial | [PRD](../PRD.md#6-requirements) | TC-BLD-27 |
-| BLK-1 partial | [PRD](../PRD.md#6-requirements) | TC-LRN-16, TC-BLK-03, TC-BLK-05, TC-BLK-07 |
 | MED-3 partial | [PRD](../PRD.md#6-requirements) | TC-MED-07 |
-| PUB-4 partial | [PRD](../PRD.md#6-requirements) | TC-PUB-13 |
 | READ-4 partial | [PRD](../PRD.md#6-requirements) | TC-READ-09 |
 | READ-6 partial | [PRD](../PRD.md#6-requirements) | TC-READ-15 |
 
@@ -401,6 +360,13 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | TPF-3 | Medium | Open (probable) | The poll block has no sign-in gate and stores nothing: anyone can vote, the vote exists only in the open page and is gone after a reload, the "results" show only the reader's own choice, and "Vote again" allows repeat votes | PRD LRN-5 fails for polls and LRN-6 fails; the PRD's LRN-6 note ("kept only in the reader's own browser") overstates what is kept | The decided `poll_votes` (Data Schema: the first vote is final), the same gate as quizzes, and the author's results setting (PRD LRN-6 decision) |
 | TPF-4 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | The video block frames its external address exactly as entered, with no sandbox. Only the providers' embed addresses play (a `youtube.com/watch` or `youtu.be` address shows the provider's error), and any `https` page can be framed | Authors paste the address from the browser and get a broken video. An author can frame any site without the limits that HTML embeds and simulations have; the Security model's data-flow F12 doesn't list this frame | Accept watch, short and Vimeo page addresses and build the embed address; frame only `youtube-nocookie.com` and `player.vimeo.com`; give the frame a sandbox that video players allow |
 | TPF-5 | Low | Open (probable) | The site name and description saved in Admin › Settings aren't read anywhere outside that page | PRD ADM-3 isn't met: changing them has no visible effect (PRD draft 5 marks it Partial) | Use them in the header, the footer, page titles and the home page's description, and in the server-built pages of TRD PERF-2 |
+| TPF-6 | Medium | Open (found by TC-LRN-02, 2026-12-22) | Home offers "Continue where you left off" only to someone signed in, though a reader without an account has their place kept on the device | PRD LRN-1 is met on the tutorial's own page only. Most readers have no account, so most never see the offer | Read the place kept on the device when nobody is signed in |
+| TPF-7 | Medium | Open (found by TC-BLK-10, 2026-12-22) | A page saved by an older version is upgraded when it opens in the builder (`utils/blockMigrations.ts`), but not when a reader opens it. Settings that were renamed since are ignored: the tabs of a page saved at 1.4, and a timeline's dates and texts of one saved at 1.6, are missing | A tutorial published before such a change loses part of its content for readers, until someone saves and publishes it again. The author sees it whole in the builder, so nobody notices | Upgrade the page on the reader's side too, or once for all stored pages. First check the 1.0 step: it gives images and videos names that the reader's blocks don't read |
+| TPF-8 | Low | Open (found by TC-BLD-06, 2026-12-22) | The builder has no control for a block's width. The grid, the store and the reader's page support it, but no screen sets it, so every block is full width | PRD BLD-2's "resize" isn't possible | A width setting in the block's drawer |
+| TPF-9 | Medium | Open (found while writing the browser tests, 2026-12-22) | `GET /api/v1/tutorials` returns at most 200 tutorials, the oldest first, and the Dashboard and Admin › Tutorials show no more | From the 201st tutorial on, new ones are missing from both lists | Newest first and in pages, as `/tutorials/published` does |
+| TPF-10 | Low | Open (found by TC-ACC-01, 2026-12-22) | Someone who signs up gets no welcome e-mail. Only an account that an admin makes with `POST /api/v1/users` sends one | NTF-7 isn't met for the usual way in | Decide: send it when the address is confirmed, or take it out of NTF-7 |
+| TPF-11 | Low | Fixed (2026-12-22, P1-22) | The builder's preview showed hidden blocks; a first-time reader was told "Resuming at 5%"; an author's Dashboard was always empty; the builder's palette covered the top bar's title; five kinds of block showed changed settings only after a reload; "Add block" in tabs opened several menus | Found by the first run of the browser tests | — |
+| TPF-12 | Medium | Open (found by TC-BLK-09, 2026-12-22) | The palette has no simulation blocks. The builder can show and change them, and readers get them, but no screen adds one | PRD BLK-1's simulations can't be used by an author | A Simulations group in the palette, and in the tabs' and accordion's choice of blocks |
 
 ## 11. Follow-ups for other documents
 

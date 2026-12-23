@@ -245,14 +245,14 @@ Risk for DEP-1: Python 3.15 came out in October 2026, and some libraries may pub
 
 ## 12. Testing
 
-Today the tests of the whole application are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). The tools for unit and API tests, and the first of them, exist since 2026-12-21; there are no end-to-end tests. The [Test Strategy](TEST_STRATEGY.md) covers unit and API tests; this section sets the end-to-end requirements.
+Today the tests of the whole application are the smoke test of each service (the app loads, its routes are sound) and the stack smoke test (HTTP checks against the release images). The tools for unit and API tests, and the first of them, exist since 2026-12-21, and the first end-to-end tests, journeys J-1 to J-7 of the Test Strategy, since 2026-12-22. The [Test Strategy](TEST_STRATEGY.md) covers unit and API tests; this section sets the end-to-end requirements.
 
 | ID | Requirement | Status |
 |---|---|---|
-| TST-1 | A Playwright suite covers every user journey in the PRD that is live: reading without an account; sign-up with the e-mail code, sign-in and password reset; admin sign-in with MFA; building and saving a tutorial with every block type; versions and restore; editing locks; review from draft to published, and push-live; notifications; search; progress and quizzes; live data; uploads; series; the shop; admin settings. Each new PRD requirement gets its journey when it goes live | Planned |
-| TST-2 | Every test runs in Chromium, Firefox and WebKit, the engines behind the browsers in CMP-1, and reader journeys also run on a phone-sized screen | Planned |
-| TST-3 | The full suite runs on every pull request, against the whole stack built from that pull request, and a failure blocks merging | Planned |
-| TST-4 | Tests are repeatable. Each run starts from an empty database loaded with known test data, including an admin with a known authenticator secret (SEC-9) and a test MQTT broker, and no test depends on another having run first. On a failure, the trace, screenshots and video are kept for 14 days. A failed test is retried at most twice in CI, and a test that passes only on a retry is reported as flaky | Planned |
+| TST-1 | A Playwright suite covers every user journey in the PRD that is live: reading without an account; sign-up with the e-mail code, sign-in and password reset; admin sign-in with MFA; building and saving a tutorial with every block type; versions and restore; editing locks; review from draft to published, and push-live; notifications; search; progress and quizzes; live data; uploads; series; the shop; admin settings. Each new PRD requirement gets its journey when it goes live | Partial: journeys J-1 to J-7 (2026-12-22); the others are roadmap P2-21 and P3-7 |
+| TST-2 | Every test runs in Chromium, Firefox and WebKit, the engines behind the browsers in CMP-1, and reader journeys also run on a phone-sized screen | Met: Chromium on pull requests, all three before a release is promoted (Test Strategy TD-7) |
+| TST-3 | The full suite runs on every pull request, against the whole stack built from that pull request, and a failure blocks merging | Met: in Chromium (Test Strategy TD-7) |
+| TST-4 | Tests are repeatable. Each run starts from an empty database loaded with known test data, including an admin with a known authenticator secret (SEC-9) and a test MQTT broker, and no test depends on another having run first. On a failure, the trace, screenshots and video are kept for 14 days. A failed test is retried at most twice in CI, and a test that passes only on a retry is reported as flaky | Met |
 
 ## 13. Constraints
 
