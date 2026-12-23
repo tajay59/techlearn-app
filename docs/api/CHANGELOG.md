@@ -19,6 +19,16 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an admin when the author's account is deleted. `tutorial.submitted` then carries the admin's ID as `author_id`.
 - `DELETE /api/v1/users/{user_id}` no longer archives the person's tutorials: they keep their status, and readers keep the published ones. It deletes the person's progress and notifications.
 - `PUT /api/v1/progress/{tutorial_id}` and the `POST`s to `/api/v1/progress/{tutorial_id}/quiz`, `.../flashcards/{block_id}/progress` and `.../procedure/{block_id}/progress` answer `401` when they would start a record for an account that is gone.
+- `GET /api/v1/assets`: `total` counts every match on every page, not only the ones from that page on. A cursor that is negative or too large answers `400`.
+- `POST /api/v1/assets` answers `415` for an image that can't be read. A second upload of a video that isn't converted yet answers `status: pending` and is converted itself.
+- `POST /api/v1/assets/{asset_id}/tags` answers `422` for a tag of only spaces.
+- `asset.ready` and `asset.failed` carry the uploader's ID after a retry too. (API-21)
+
+#### Fixed
+
+- `GET /api/v1/assets` with `q` answered `500`.
+- `GET /api/v1/assets/{asset_id}/refs` and the `409` of `DELETE /api/v1/assets/{asset_id}` name the tutorials that use the file. (DATA-3)
+- Listing files no longer counts against the limit of 20 uploads a minute.
 
 ### 1.0.0 (planned)
 

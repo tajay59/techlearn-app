@@ -1,0 +1,113 @@
+"""Files to upload and ready-made assets for the API tests.
+
+The videos and PDFs are only the first bytes of one, which is what decides a
+file's type; no test converts them. `tail` makes the content, and so its hash,
+differ from another sample's.
+"""
+
+import io
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+from PIL import Image
+
+ASSETS = "/api/v1/assets"
+
+
+def picture(fmt: str = "PNG", size: tuple[int, int] = (32, 24), colour="red") -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, fmt)
+    return out.getvalue()
+
+
+def opened(data: bytes) -> Image.Image:
+    return Image.open(io.BytesIO(data))
+
+
+def content(path: str) -> bytes:
+    return Path(path).read_bytes()
+
+
+def remove(path: str) -> None:
+    Path(path).unlink()
+
+
+def mp4(tail: bytes = b"") -> bytes:
+    return b"\0\0\0\x20ftypisom\0\0\x02\0isomiso2avc1mp41\0\0\0\x08free" + tail
+
+
+def quicktime() -> bytes:
+    return b"\0\0\0\x14ftypqt  \0\0\x02\0qt  \0\0\0\x08wide"
+
+
+def avi() -> bytes:
+    return b"RIFF\x24\0\0\0AVI LIST" + b"\0" * 40
+
+
+def matroska(doctype: bytes) -> bytes:
+    return (
+        b"\x1a\x45\xdf\xa3\x93\x42\x82"
+        + bytes([0x80 + len(doctype)])
+        + doctype
+        + b"\x42\x87\x81\x04"
+        + b"\0" * 20
+    )
+
+
+def pdf(tail: bytes = b"") -> bytes:
+    return b"%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n" + tail
+
+
+async def upload(api, user, data: bytes, name: str = "file.bin"):
+    # The type the browser claims is wrong on purpose: it must not matter.
+    return await api.post(
+        ASSETS, files={"file": (name, data, "text/plain")}, headers=user.headers
+    )
+
+
+async def uploaded(api, user, data: bytes, name: str = "file.bin") -> str:
+    r = await upload(api, user, data, name)
+    assert r.status_code == 202, r.text
+    return r.json()["asset_id"]
+
+
+async def add_asset(db, folder: Path, owner: str = "someone", **fields) -> dict:
+    """An asset as an upload leaves it, with a stored original, without
+    uploading one. A field given as None is stored as None."""
+    asset_id = str(uuid.uuid4())
+    original = folder / "originals" / f"{asset_id}.pdf"
+    original.parent.mkdir(parents=True, exist_ok=True)
+    original.write_bytes(pdf(asset_id.encode()))
+    doc = {
+        "_id": asset_id,
+        "original_name": "notes.pdf",
+        "mime_type": "application/pdf",
+        "asset_type": "pdf",
+        "size_bytes": 100,
+        "storage_path": str(original),
+        "thumbnail_path": None,
+        "optimized_path": None,
+        "transcoded_path": None,
+        "transcode_status": "n_a",
+        "transcode_progress": None,
+        "error_message": None,
+        "uploaded_by": owner,
+        "uploaded_at": datetime.now(UTC),
+        "deleted_at": None,
+        "deleted_by": None,
+        "tags": [],
+        "alt_text": "",
+        **fields,
+    }
+    await db.assets.insert_one(doc)
+    return doc
+
+
+async def to_trash(api, asset_id: str, user) -> None:
+    r = await api.delete(f"{ASSETS}/{asset_id}", headers=user.headers)
+    assert r.status_code == 204, r.text
+
+
+async def purge(api, asset_id: str, admin):
+    return await api.delete(f"{ASSETS}/{asset_id}/permanent", headers=admin.headers)

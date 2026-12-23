@@ -28,10 +28,10 @@ docker compose exec asset-svc python -c "import urllib.request; print(urllib.req
 
 cd services/asset-svc
 uv sync --frozen                                   # installs exactly what uv.lock pins
-uv run --frozen python -m pytest ../../tests/service_smoke -q
+uv run --frozen python -m pytest tests ../../tests/service_smoke -q
 ```
 
-Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../docs/TEST_STRATEGY.md#41-unit-and-api-tests-in-the-services)); CI runs them when the folder exists. Dependencies are listed in `pyproject.toml`; after changing them, run `uv lock` here and commit both files.
+The tests in `tests/api/` need MongoDB and Redis, and skip without them: start `tests/compose.test.yml` first ([Test Strategy, section 4.1](../../docs/TEST_STRATEGY.md#41-unit-and-api-tests-in-the-services)). `tests/conftest.py` gives every test storage folders of its own and records the video jobs instead of queuing them, so no FFmpeg, Celery worker or bucket is needed. CI holds the critical files at 90% coverage or more. Dependencies are listed in `pyproject.toml`; after changing them, run `uv lock` here and commit both files.
 
 ## Before changing it
 

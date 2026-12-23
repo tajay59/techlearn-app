@@ -32,7 +32,7 @@ files = [
 ]
 
 [asset-svc]
-floor = 15
+floor = 90
 files = ["utils/storage_refs.py", "routers/assets.py", "utils/auth.py"]
 
 [settings-svc]
