@@ -340,6 +340,18 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial
   await expect(page.getByTitle('Edit block')).toHaveCount(1)
   await expect(builder.bar.getByText('Saved', { exact: true })).toBeVisible()
   await expect(builder.bar.getByTitle('Undo (Ctrl+Z)')).toBeDisabled()
+
+  // The top bar fits a small laptop's window, with its last button in sight.
+  for (const width of [1280, 1366, 1536]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect
+      .poll(() => builder.bar.evaluate(bar => bar.scrollWidth - innerWidth), `bar at ${width} px`)
+      .toBeLessThanOrEqual(0)
+    await expect(builder.bar.getByRole('button', { name: 'Submit for Review' })).toBeInViewport({
+      ratio: 1,
+    })
+    expect((await builder.bar.getByTitle(made.title).boundingBox())!.width).toBeGreaterThan(100)
+  }
 })
 
 // ── The blocks ────────────────────────────────────────────────────────────────
@@ -635,6 +647,11 @@ test('TC-BLK-05 Annotated code', async ({ roundTrip }) => {
         }
       },
       shows: text('led = 13', 'print(led)', 'The pin', 'Show it'),
+      // On a phone the notes are under the code; beside it they left no room.
+      reads: async block => {
+        const code = await block.locator('.annotated-code-block').boundingBox()
+        expect(code!.width).toBeGreaterThan(250)
+      },
     },
   ])
 })

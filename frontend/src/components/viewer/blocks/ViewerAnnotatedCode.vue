@@ -211,17 +211,21 @@ watch(activeId, id => {
 </script>
 
 <template>
-  <div class="annotated-code-root not-prose" :data-annotated="scope">
+  <div class="annotated-code-root not-prose @container" :data-annotated="scope">
     <!-- Dynamic line colour styles -->
     <!-- A <style> element, not a component: v-html is its CSS text. -->
     <!-- eslint-disable-next-line vue/no-v-text-v-html-on-component -->
     <component :is="'style'" v-if="lineStyles" v-html="lineStyles" />
 
-    <div :class="isSidebar ? 'flex gap-4 items-start' : 'block'">
+    <!-- The notes stand beside the code when the block is wide enough for both
+         (36rem), and under it when it isn't, as on a phone. -->
+    <div :class="isSidebar ? 'flex flex-col gap-4 @xl:flex-row @xl:items-start' : 'block'">
       <!-- ── Code panel ─────────────────────────────────────────────────────── -->
       <div
         class="rounded-xl overflow-hidden shrink-0"
-        :class="isSidebar && sortedAnnotations.length ? 'flex-1 min-w-0' : 'w-full'"
+        :class="
+          isSidebar && sortedAnnotations.length ? 'w-full @xl:w-auto @xl:flex-1 min-w-0' : 'w-full'
+        "
         :style="{ border: isDark ? '1px solid #374151' : '1px solid #e5e7eb' }"
       >
         <!-- Header bar -->
@@ -356,7 +360,7 @@ watch(activeId, id => {
       <!-- ── Sidebar annotation cards ──────────────────────────────────────── -->
       <div
         v-if="isSidebar && sortedAnnotations.length"
-        class="shrink-0 w-56 space-y-2 self-stretch"
+        class="shrink-0 w-full @xl:w-56 space-y-2 self-stretch"
       >
         <div
           v-for="(ann, idx) in sortedAnnotations"

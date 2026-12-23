@@ -814,8 +814,8 @@ function onKeydown(e: KeyboardEvent) {
                 <!-- Delete -->
                 <div v-if="deleteTarget === asset.id" class="delete-confirm" @click.stop>
                   <span class="delete-confirm-label">
-                    Delete asset?
-                    <small>This cannot be undone</small>
+                    Move to trash?
+                    <small>An admin can restore it for 7 days</small>
                   </span>
                   <div class="delete-confirm-actions">
                     <button class="del-no" @click.stop="deleteTarget = null">Cancel</button>
@@ -1737,14 +1737,23 @@ function onKeydown(e: KeyboardEvent) {
   font-size: 11px;
   padding: 4px 12px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #fff;
+  color: #374151;
+  border: 1px solid #d1d5db;
   cursor: pointer;
   font-weight: 600;
   transition: background 0.12s;
 }
 .del-no:hover {
+  background: #f3f4f6;
+}
+/* Over a picture, on the dark cover. */
+.delete-confirm .del-no {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.delete-confirm .del-no:hover {
   background: rgba(255, 255, 255, 0.2);
 }
 
