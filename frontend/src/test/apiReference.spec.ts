@@ -60,9 +60,9 @@ describe('the API reference', () => {
   })
 
   it('has a skip link that Redoc does not take for a page of its own', () => {
-    // The script moves the focus to <main>, which has to be able to take it.
+    // Only the script lets <main> take the focus: otherwise each click on a text would.
     for (const name of ['auth-svc', 'events'])
-      expect(read(`${name}/index.html`)).toContain('<main id="main" class="wide" tabindex="-1">')
+      expect(read(`${name}/index.html`)).toContain('<main id="main" class="wide">')
     expect(read('assets/reference.js')).toMatch(/\.skip[\s\S]*preventDefault[\s\S]*import\(/)
   })
 

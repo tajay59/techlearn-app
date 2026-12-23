@@ -456,7 +456,9 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   await operations.click()
   await page.getByRole('link', { name: 'Sign in post' }).click()
   await expect(page.getByRole('heading', { level: 3, name: /Sign in$/ })).toBeVisible()
-  await expect(page.getByText('anyone, no sign-in needed').first()).toBeVisible()
+  // A click on a text leaves the focus there, so Tab goes on from it.
+  await page.getByText('anyone, no sign-in needed').first().click()
+  await expect(page.locator('#main')).not.toBeFocused()
 
   const bar = page.getByRole('navigation', { name: 'API reference' })
   await bar.getByRole('link', { name: 'Events' }).click()

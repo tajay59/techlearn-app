@@ -227,7 +227,7 @@ function page({ title, current, version, main, scripts = '', wide = false }) {
       </nav>
       <span class="version">Contract ${escapeHtml(version)}</span>
     </header>
-    <main id="main"${wide ? ' class="wide" tabindex="-1"' : ''}>
+    <main id="main"${wide ? ' class="wide"' : ''}>
 ${main}
     </main>
 ${scripts}  </body>

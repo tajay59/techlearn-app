@@ -93,10 +93,10 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 *Proves* PLT-4 · *Run* auto, J-1 · *As* anonymous · *Today* pass
 
 1. Signed out, follow "API" at the foot of the home page. Open a service, the events, the guide and the changelog.
-2. On the service's page, use "Skip to content" with the keyboard.
+2. On the service's page, use "Skip to content" with the keyboard. Then click a text further down.
 3. Open `/developers` and `/developers/`.
 
-**Expected:** Each page opens without an account and names the contract's version. The service's page lists its operations and who may use each; the events page lists the topics. The skip link moves the focus to the content, which stays as it was. Both short addresses lead to the overview. No request goes to another site, and the browser reports nothing that the page's policy refused.
+**Expected:** Each page opens without an account and names the contract's version. The service's page lists its operations and who may use each; the events page lists the topics. The skip link moves the focus to the content, which stays as it was; the click doesn't, so Tab goes on from the text. Both short addresses lead to the overview. No request goes to another site, and the browser reports nothing that the page's policy refused.
 
 ### TC-PLT-10 Readers' data stays on the server
 
