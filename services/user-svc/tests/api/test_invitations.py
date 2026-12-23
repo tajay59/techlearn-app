@@ -63,3 +63,10 @@ async def test_only_admins_invite(api, db, kafka_events, tokens, role):
     assert (await invite(api, tokens.user(role))).status_code == 403
     assert await db.users.count_documents({}) == 0
     assert kafka_events.events == []
+
+
+async def test_a_wrong_address_is_refused_in_one_sentence(api, db, tokens):
+    r = await invite(api, tokens.user("admin"), email="nobody at example")
+    assert r.status_code == 422
+    assert r.json()["detail"] == "An email address must have an @-sign."
+    assert await db.users.count_documents({}) == 0

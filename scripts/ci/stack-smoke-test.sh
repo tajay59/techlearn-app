@@ -175,6 +175,10 @@ b1="$(remaining 198.51.100.9)"
   || fail "rate limits don't count clients separately (A: $a1 then $a2, B: $b1)"
 pass "rate limits count each client separately (A: $a1 then $a2, B: $b1)"
 
+# Kong may use an idle connection to a service again without it closing meanwhile.
+"${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/keepalive_check.py || fail "services close idle connections too soon"
+pass "services keep idle connections open for Kong"
+
 # Mosquitto refuses anonymous clients (ADR-0013 step 1, TAD RISK-9).
 mqtt_out="$("${COMPOSE[@]}" exec -T mosquitto mosquitto_sub -h localhost -p 1883 -t '#' -C 1 -W 5 2>&1 || true)"
 grep -qi "not authori" <<<"$mqtt_out" || fail "Mosquitto accepted an anonymous client or didn't answer: $mqtt_out"

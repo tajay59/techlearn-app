@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from techlearn_common.problems import (
     KINDS,
@@ -32,6 +33,20 @@ class Person(BaseModel):
         return v
 
 
+class Invite(BaseModel):
+    to: str
+
+    @field_validator("to")
+    @classmethod
+    def as_email_str_does(cls, v: str) -> str:
+        """pydantic's EmailStr, whose library this package doesn't have."""
+        raise PydanticCustomError(
+            "value_error",
+            "value is not a valid email address: {reason}",
+            {"reason": "An email address must have an @-sign."},
+        )
+
+
 GOOD = {"email": "ada@example.com", "password": "correct horse"}
 
 
@@ -51,6 +66,10 @@ def client():
     @app.get("/bug")
     async def bug():
         raise RuntimeError("the secret reason")
+
+    @app.post("/invite")
+    async def invite(body: Invite):
+        return body
 
     @app.post("/people")
     async def people(body: Person, page: int = Query(1, ge=1)):
@@ -149,6 +168,13 @@ def test_one_wrong_field_is_said_in_the_sentence(client):
     missing = refused(client, {"email": "ada@example.com"})
     assert missing["detail"] == "password: Field required."
     assert missing["errors"][0]["pointer"] == "#/password"
+
+
+def test_a_wrong_address_is_said_in_one_sentence(client):
+    problem = client.post("/invite", json={"to": "nobody"}).json()
+    says = "An email address must have an @-sign."
+    assert problem["detail"] == says
+    assert problem["errors"] == [{"pointer": "#/to", "detail": says}]
 
 
 def test_a_parameter_is_named_as_one(client):

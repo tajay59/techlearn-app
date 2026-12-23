@@ -207,12 +207,22 @@ def _escape(step: str) -> str:
     return step.replace("~", "~0").replace("/", "~1")
 
 
+def _text(error: Mapping[str, Any]) -> str:
+    """What is wrong, without what pydantic puts before a validator's sentence."""
+    text = str(error["msg"])
+    for prefix in (
+        "Value error, ",
+        "Assertion failed, ",
+        "value is not a valid email address: ",
+    ):
+        text = text.removeprefix(prefix)
+    return text
+
+
 def _field_error(error: Mapping[str, Any], body: object) -> tuple[str, dict[str, str]]:
     """The field's name, for the sentence, and its entry in `errors`."""
     where, *loc = error["loc"] or ("body",)
-    text = str(error["msg"])
-    for prefix in ("Value error, ", "Assertion failed, "):
-        text = text.removeprefix(prefix)
+    text = _text(error)
     if error["type"] == "json_invalid":
         return "", {"pointer": "#", "detail": "The body isn't valid JSON."}
     if where == "body":
@@ -229,11 +239,11 @@ def _field_error(error: Mapping[str, Any], body: object) -> tuple[str, dict[str,
 def _sentence(errors: Sequence[Mapping[str, Any]], names: Sequence[str]) -> str:
     if len(errors) == 1:
         (error,) = errors
-        # Our own validators write a sentence; pydantic's say what, not where.
-        ours = error["type"] in ("value_error", "assertion_error")
-        text = str(error["msg"])
-        if ours:
-            return text.removeprefix("Value error, ").removeprefix("Assertion failed, ")
+        text = _text(error)
+        # Validators, ours and the e-mail one, write a sentence; pydantic's own
+        # checks say what, not where.
+        if error["type"] in ("value_error", "assertion_error"):
+            return text
         if error["type"] == "json_invalid":
             return "The body isn't valid JSON."
         return f"{names[0]}: {text}." if names[0] else f"{text}."
