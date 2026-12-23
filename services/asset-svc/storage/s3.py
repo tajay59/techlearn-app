@@ -1,5 +1,7 @@
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
+
+from fastapi import Response
 
 from .base import StorageBackend
 
@@ -26,7 +28,7 @@ class S3StorageBackend(StorageBackend):
             aws_secret_access_key=secret_key,
         )
 
-    def save_stream(self, stream: BinaryIO, key: str) -> str:
+    def save_stream(self, stream: IO[bytes], key: str) -> str:
         self._s3.upload_fileobj(stream, self._bucket, key)
         return key
 
@@ -43,7 +45,9 @@ class S3StorageBackend(StorageBackend):
         except Exception:
             return False
 
-    def serve_response(self, stored_ref: str, media_type: str, headers: dict):
+    def serve_response(
+        self, stored_ref: str, media_type: str, headers: dict[str, str]
+    ) -> Response:
         from fastapi.responses import RedirectResponse
 
         if self._cdn_base_url:

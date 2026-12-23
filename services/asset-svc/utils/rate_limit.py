@@ -18,7 +18,9 @@ def rate_limiter(max_calls: int, window_seconds: int):
     get_current_user once per request, so the endpoint reuses the result.
     """
 
-    async def _check(request: Request, current_user: tuple = Depends(get_current_user)):
+    async def _check(
+        request: Request, current_user: tuple[str, str] = Depends(get_current_user)
+    ):
         user_id, _ = current_user
         redis = _get_redis()
         # With the method: uploading and listing share a path, not a limit.

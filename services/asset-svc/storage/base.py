@@ -1,11 +1,13 @@
 import io
 from abc import ABC, abstractmethod
-from typing import BinaryIO
+from typing import IO
+
+from fastapi import Response
 
 
 class StorageBackend(ABC):
     @abstractmethod
-    def save_stream(self, stream: BinaryIO, key: str) -> str:
+    def save_stream(self, stream: IO[bytes], key: str) -> str:
         """Persist a file-like object under relative key.
         Returns a stored reference used by all other methods."""
         ...
@@ -25,7 +27,9 @@ class StorageBackend(ABC):
         ...
 
     @abstractmethod
-    def serve_response(self, stored_ref: str, media_type: str, headers: dict):
+    def serve_response(
+        self, stored_ref: str, media_type: str, headers: dict[str, str]
+    ) -> Response:
         """Return a FastAPI Response to serve the file (FileResponse for local,
         RedirectResponse to a presigned URL for S3)."""
         ...

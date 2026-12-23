@@ -2,10 +2,11 @@
 import asyncio
 import hashlib
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
-from typing import Annotated
+from typing import Annotated, Any
 
 import magic
 import structlog
@@ -21,6 +22,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field, StringConstraints
+from redis.asyncio import Redis
 
 from config import settings
 from db.mongodb import get_db
@@ -34,6 +36,7 @@ from services.asset_service import (
     save_file,
 )
 from storage import storage
+from techlearn_common.mongo import Database, Document
 from utils.auth import get_current_user
 from utils.rate_limit import rate_limiter
 from utils.sanitise import sanitise_filename
@@ -50,7 +53,9 @@ QUOTA_CACHE_KEY = "assets:quota:used_bytes"
 QUOTA_CACHE_TTL = 60  # seconds
 
 
-async def _publish_with_retry(topic: str, payload: dict, retries: int = 3) -> None:
+async def _publish_with_retry(
+    topic: str, payload: dict[str, Any], retries: int = 3
+) -> None:
     for attempt in range(retries):
         try:
             await publish(topic, payload)
@@ -77,13 +82,15 @@ def _quota_key(user_id: str | None) -> str:
     return f"assets:quota:user:{user_id}" if user_id else QUOTA_CACHE_KEY
 
 
-async def _get_used_bytes(db, redis, user_id: str | None = None) -> int:
+async def _get_used_bytes(
+    db: Database, redis: Redis, user_id: str | None = None
+) -> int:
     """Bytes used by live assets: everyone's, or one uploader's."""
     key = _quota_key(user_id)
     cached = await redis.get(key)
     if cached is not None:
         return int(cached)
-    match: dict = {"deleted_at": None}
+    match: Document = {"deleted_at": None}
     if user_id:
         match["uploaded_by"] = user_id
     cursor = await db.assets.aggregate(
@@ -98,14 +105,17 @@ async def _get_used_bytes(db, redis, user_id: str | None = None) -> int:
     return used
 
 
-async def _forget_usage(redis, user_id: str) -> None:
+async def _forget_usage(redis: Redis, user_id: str) -> None:
     await redis.delete(QUOTA_CACHE_KEY, _quota_key(user_id))
 
 
 def _queue_conversion(asset_id: str, original: str, uploaded_by: str | None) -> None:
     """Have the Celery worker convert a video; the uploader is told how it
     ends (PRD NTF-6)."""
-    transcode_video.delay(asset_id, original, uploaded_by)
+    # Celery has no types: pyright sees the function, not the task made of it.
+    transcode_video.delay(  # pyright: ignore[reportFunctionMemberAccess]
+        asset_id, original, uploaded_by
+    )
 
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
@@ -130,7 +140,7 @@ def _public_url(asset_id: str) -> str:
 
 
 @router.get("/workers/status")
-async def get_worker_status(current_user: tuple = Depends(get_current_user)):
+async def get_worker_status(current_user: tuple[str, str] = Depends(get_current_user)):
     _, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
@@ -142,8 +152,8 @@ async def get_worker_status(current_user: tuple = Depends(get_current_user)):
 
 @router.get("/usage")
 async def get_usage(
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
@@ -162,8 +172,8 @@ async def get_usage(
 
 @router.get("/trash")
 async def list_trash(
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
@@ -190,8 +200,8 @@ _SORT_MAP = {
 
 @router.get("/tags")
 async def list_tags(
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role not in ("admin", "editor"):
@@ -212,8 +222,8 @@ async def list_assets(
     sort: str | None = Query(None),
     tag: str | None = Query(None),
     purpose: str | None = Query(None),
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
     _rl: None = Depends(rate_limiter(max_calls=120, window_seconds=60)),
 ):
     user_id, role = current_user
@@ -221,7 +231,7 @@ async def list_assets(
     sort_key, sort_dir = _SORT_MAP.get(sort or "newest", ("uploaded_at", -1))
     use_cursor = sort_key == "uploaded_at"
 
-    base_query: dict = (
+    base_query: Document = (
         {"deleted_at": None}
         if role in ("admin", "editor")
         else {"uploaded_by": user_id, "deleted_at": None}
@@ -257,7 +267,7 @@ async def list_assets(
         # Files alike in size or name need an order too, or a page can repeat
         # one and leave out another.
         order["_id"] = 1
-    items_pipeline: list[dict] = [{"$match": page_query}, {"$sort": order}]
+    items_pipeline: list[Document] = [{"$match": page_query}, {"$sort": order}]
     if skip:
         items_pipeline.append({"$skip": skip})
     items_pipeline += [
@@ -303,8 +313,8 @@ async def list_assets(
 async def upload_asset(
     request: Request,
     file: UploadFile = File(...),
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
     _rl: None = Depends(rate_limiter(max_calls=20, window_seconds=60)),
 ):
     user_id, role = current_user
@@ -369,7 +379,7 @@ async def upload_asset(
         convert = existing["asset_type"] == "video" and transcode_status != "ready"
         if convert:
             transcode_status = "pending"
-        dedup_doc = {
+        dedup_doc: Document = {
             "_id": new_id,
             "filename": f"{new_id}{Path(safe_name).suffix}",
             "original_name": safe_name,
@@ -484,7 +494,7 @@ async def upload_asset(
 
     public_url = _public_url(asset_id)
 
-    doc = {
+    doc: Document = {
         "_id": asset_id,
         "filename": f"{asset_id}{Path(safe_name).suffix}",
         "original_name": safe_name,
@@ -535,8 +545,11 @@ async def upload_asset(
 IMAGE_WIDTHS = {"w640": 640, "w960": 960}
 
 
-async def _sized_image(asset: dict, variant: str, request: Request, db) -> str | None:
-    stored = (asset.get("sized_paths") or {}).get(variant)
+async def _sized_image(
+    asset: Document, variant: str, request: Request, db: Database
+) -> str | None:
+    sized_paths: Document = asset.get("sized_paths") or {}
+    stored = sized_paths.get(variant)
     if stored and storage.exists(stored):
         return stored
     source = asset.get("optimized_path") or asset.get("storage_path")
@@ -565,7 +578,7 @@ async def _sized_image(asset: dict, variant: str, request: Request, db) -> str |
     return ref
 
 
-async def _serve(asset_id: str, variant: str, request: Request, db):
+async def _serve(asset_id: str, variant: str, request: Request, db: Database):
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
@@ -631,8 +644,8 @@ async def serve_asset(
     asset_id: str,
     request: Request,
     variant: str = "optimized",
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
@@ -649,8 +662,8 @@ async def serve_asset(
 @router.post("/{asset_id}/retry-transcode", status_code=status.HTTP_202_ACCEPTED)
 async def retry_transcode(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role not in ("admin", "editor"):
@@ -684,8 +697,8 @@ async def retry_transcode(
 @router.post("/{asset_id}/events/token", status_code=200)
 async def get_events_token(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Issue a short-lived token (30 s) for use with the SSE endpoint.
     Browser EventSource cannot set Authorization headers, so auth is done
@@ -706,7 +719,7 @@ async def get_events_token(
 async def stream_asset_events(
     asset_id: str,
     token: str = Query(...),
-    db=Depends(get_db),
+    db: Database = Depends(get_db),
 ):
     """SSE stream of transcode progress events for one asset.
     Authenticate via a short-lived token from POST /{asset_id}/events/token."""
@@ -718,7 +731,11 @@ async def stream_asset_events(
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     await redis.delete(f"sse_token:{token}")  # one-time use
 
-    _user_id, _role, stored_asset_id = token_data.split(":", 2)
+    # Text, not bytes: the client decodes what it reads (db/redis.py).
+    _user_id, _role, stored_asset_id = token_data.split(
+        ":",  # pyright: ignore[reportArgumentType]
+        2,
+    )
     if stored_asset_id != asset_id:
         raise HTTPException(status_code=403)
 
@@ -740,10 +757,13 @@ async def stream_asset_events(
             return
 
         # Subscribe to Redis pub/sub for live progress
-        pubsub = redis.pubsub()
+        # redis-py gives these methods' parameters and messages no types.
+        pubsub = redis.pubsub()  # pyright: ignore[reportUnknownMemberType]
         await pubsub.subscribe(f"asset:{asset_id}:progress")
         try:
-            async for message in pubsub.listen():
+            messages: AsyncIterator[dict[str, Any]]
+            messages = pubsub.listen()  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+            async for message in messages:
                 if message["type"] != "message":
                     continue
                 yield f"data: {message['data']}\n\n"
@@ -751,7 +771,9 @@ async def stream_asset_events(
                 if parsed.get("status") in ("ready", "failed"):
                     break
         finally:
-            await pubsub.unsubscribe(f"asset:{asset_id}:progress")
+            await pubsub.unsubscribe(  # pyright: ignore[reportUnknownMemberType]
+                f"asset:{asset_id}:progress"
+            )
             await pubsub.aclose()
 
     return StreamingResponse(
@@ -764,8 +786,8 @@ async def stream_asset_events(
 @router.get("/{asset_id}/status")
 async def get_asset_status(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     asset = await db.assets.find_one(
         {"_id": asset_id},
@@ -790,7 +812,7 @@ async def get_asset_status(
 # ── Step 20: asset reference tracking ────────────────────────────────────────
 
 
-async def _tutorials(db, ids: set[str]) -> dict[str, dict]:
+async def _tutorials(db: Database, ids: set[str]) -> dict[str, Document]:
     """These tutorials by ID, without those that are gone. `asset_refs` keeps
     a tutorial's ID as text (DATA-3)."""
     object_ids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
@@ -810,8 +832,8 @@ class AssetRefBody(BaseModel):
 async def upsert_asset_ref(
     asset_id: str,
     body: AssetRefBody,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     await db.asset_refs.update_one(
         {
@@ -828,8 +850,8 @@ async def upsert_asset_ref(
 @router.get("/{asset_id}/refs", status_code=200)
 async def list_asset_refs(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Return all tutorials that reference this asset, deduplicated by tutorial."""
     _, role = current_user
@@ -840,7 +862,7 @@ async def list_asset_refs(
     tut_map = await _tutorials(db, {r["tutorial_id"] for r in refs})
 
     seen: set[str] = set()
-    result = []
+    result: list[Document] = []
     for ref in refs:
         tid = ref["tutorial_id"]
         if tid in seen:
@@ -867,8 +889,8 @@ async def list_asset_refs(
 @router.post("/{asset_id}/restore", status_code=200)
 async def restore_asset(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
@@ -891,8 +913,8 @@ async def restore_asset(
 @router.delete("/{asset_id}/permanent", status_code=204)
 async def purge_asset(
     asset_id: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
@@ -927,8 +949,8 @@ class AssetPatch(BaseModel):
 async def patch_asset(
     asset_id: str,
     body: AssetPatch,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id})
@@ -936,7 +958,7 @@ async def patch_asset(
         raise HTTPException(status_code=404)
     if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
         raise HTTPException(status_code=403)
-    update: dict = {}
+    update: Document = {}
     if body.alt_text is not None:
         update["alt_text"] = body.alt_text
     if body.original_name is not None:
@@ -972,8 +994,8 @@ class TagBody(BaseModel):
 async def add_tag(
     asset_id: str,
     body: TagBody,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
@@ -991,8 +1013,8 @@ async def add_tag(
 async def remove_tag(
     asset_id: str,
     tag: str,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
@@ -1008,7 +1030,9 @@ async def remove_tag(
 
 @router.get("/{asset_id}")
 async def get_asset(
-    asset_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+    asset_id: str,
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
@@ -1029,8 +1053,8 @@ async def get_asset(
 async def delete_asset(
     asset_id: str,
     force: bool = Query(False),
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     if role not in ("admin", "editor"):
@@ -1070,8 +1094,8 @@ class BulkDeleteBody(BaseModel):
 @router.post("/bulk-delete", status_code=200)
 async def bulk_delete_assets(
     body: BulkDeleteBody,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     user_id, role = current_user
     if role not in ("admin", "editor"):
