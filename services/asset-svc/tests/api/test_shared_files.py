@@ -39,11 +39,10 @@ async def two_uploads(api, tokens, data: bytes) -> list[str]:
     return [await uploaded(api, tokens.user("author"), data) for _ in range(2)]
 
 
-async def test_the_same_content_is_stored_once(api, db, stored, kafka_events, tokens):
+async def test_the_same_content_is_stored_once(api, db, stored, tokens):
     first_author, second_author = tokens.user("author"), tokens.user("author")
     first = await uploaded(api, first_author, picture(), "one.png")
     files = stored.all()
-    kafka_events.clear()
 
     r = await api.post(
         ASSETS,
@@ -70,16 +69,6 @@ async def test_the_same_content_is_stored_once(api, db, stored, kafka_events, to
         k: v for k, v in b.items() if k not in own
     }
     assert (b["original_name"], b["uploaded_by"]) == ("two.png", second_author.id)
-    assert kafka_events.events == [
-        (
-            "asset.uploaded",
-            {
-                "asset_id": second,
-                "asset_type": "image",
-                "uploaded_by": second_author.id,
-            },
-        )
-    ]
 
 
 @pytest.mark.parametrize("nightly", [False, True], ids=["by hand", "nightly"])

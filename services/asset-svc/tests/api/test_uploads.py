@@ -6,12 +6,10 @@ A test that carries out all of a catalogued case names it
 (docs/testing/cases/media.md).
 """
 
-import asyncio
 import errno
 import hashlib
 import io
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -34,7 +32,6 @@ from samples import (
 
 from config import settings
 from db.redis import get_redis
-from techlearn_common.testing import own_fields
 from workers.purge_task import recover_stuck_pending
 from workers.transcode_task import transcode_video
 
@@ -101,12 +98,6 @@ async def test_a_picture_is_stored_with_a_web_copy_and_a_thumbnail(
         "content_hash": hashlib.sha256(data).hexdigest(),
         "deleted_at": None,
     }
-    assert kafka_events.events == [
-        (
-            "asset.uploaded",
-            {"asset_id": asset_id, "asset_type": "image", "uploaded_by": author.id},
-        )
-    ]
     assert jobs == []
 
 
@@ -122,9 +113,6 @@ async def test_a_video_is_stored_and_queued_for_conversion(
     doc = await db.assets.find_one({"_id": asset_id})
     assert (doc["asset_type"], doc["transcode_status"]) == ("video", "pending")
     assert jobs == [(asset_id, doc["storage_path"], author.id)]
-    assert kafka_events.payloads("asset.uploaded") == [
-        {"asset_id": asset_id, "asset_type": "video", "uploaded_by": author.id}
-    ]
 
 
 async def test_a_pdf_is_stored_as_it_is(api, db, stored, tokens, jobs):
@@ -420,48 +408,6 @@ async def test_a_failing_disk_is_not_blamed_on_the_picture(
     with pytest.raises(OSError, match="No space left"):
         await upload(api, tokens.user("author"), picture())
     await nothing_was_added(db, stored, kafka_events, jobs)
-
-
-async def test_with_kafka_down_the_upload_succeeds_and_its_event_waits(
-    api, db, kafka_events, tokens
-):
-    kafka_events.down = True
-    author = tokens.user("author")
-    asset_id = await uploaded(api, author, pdf())
-    queued = await db.event_outbox.find({}).to_list()
-    assert [(e["topic"], own_fields(e["payload"])) for e in queued] == [
-        (
-            "asset.uploaded",
-            {"asset_id": asset_id, "asset_type": "pdf", "uploaded_by": author.id},
-        )
-    ]
-
-
-@pytest.mark.parametrize("failures", [2, 3])
-async def test_an_event_that_cannot_be_published_never_fails_the_upload(
-    api, db, tokens, monkeypatch, failures
-):
-    tries = []
-
-    async def publish(topic, payload):
-        tries.append(topic)
-        if len(tries) <= failures:
-            raise ConnectionError
-
-    waits = []
-
-    async def sleep(seconds):
-        waits.append(seconds)
-
-    monkeypatch.setattr("routers.assets.publish", publish)
-    # Only this module's asyncio: everything else must really sleep.
-    monkeypatch.setattr(
-        "routers.assets.asyncio", SimpleNamespace(**{**vars(asyncio), "sleep": sleep})
-    )
-    r = await upload(api, tokens.user("author"), pdf())
-    assert r.status_code == 202
-    assert (tries, waits) == (["asset.uploaded"] * 3, [1, 2])
-    assert await db.assets.count_documents({}) == 1
 
 
 async def test_a_video_that_could_not_be_queued_is_picked_up_later(

@@ -272,25 +272,6 @@ channels:
         bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Kafka: assets
-  assetUploaded:
-    address: asset.uploaded
-    title: asset.uploaded
-    description: A file was uploaded, or an upload matched a file already stored.
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      assetUploaded:
-        $ref: '#/components/messages/AssetUploaded'
-    bindings:
-      kafka:
-        topic: asset.uploaded
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
   assetReady:
     address: asset.ready
     title: asset.ready
@@ -867,15 +848,6 @@ operations:
     tags:
       - name: kafka
     x-source: services/tutorial-svc/routers/publishing.py:unpublish
-  sendAssetUploaded:
-    action: send
-    channel:
-      $ref: '#/channels/assetUploaded'
-    title: asset-svc sends asset.uploaded
-    description: No service consumes it (API-16).
-    tags:
-      - name: kafka
-    x-source: services/asset-svc/routers/assets.py:upload_asset
   sendAssetReady:
     action: send
     channel:
@@ -1651,44 +1623,6 @@ components:
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
 
     # ------------------------------------------------------------ assets
-    AssetUploaded:
-      name: asset.uploaded
-      title: File uploaded
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - asset_id
-              - asset_type
-              - uploaded_by
-            properties:
-              asset_id:
-                $ref: '#/components/schemas/Uuid'
-              asset_type:
-                type: string
-                enum:
-                  - image
-                  - video
-                  - pdf
-              uploaded_by:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            type: string
-            format: uuid
-            description: The file's ID, `asset_id`.
-          bindingVersion: 0.5.0
-      examples:
-        - name: uploaded
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000061
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
-            asset_type: video
-            uploaded_by: 675f99e02b3e4d5f6a7b8c01
     AssetReady:
       name: asset.ready
       title: Video ready
