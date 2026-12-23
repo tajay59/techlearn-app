@@ -12,6 +12,7 @@ from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserCreate, UserInvite, UserResponse, UserUpdate
 from techlearn_common.mongo import object_id
+from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.sessions import end_sessions
 from utils.auth import get_current_user
@@ -32,8 +33,9 @@ def _serialize(user: dict) -> dict:
     return user
 
 
-@router.get("", response_model=list[UserResponse])
+@router.get("", response_model=Page[UserResponse])
 async def list_users(
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -41,8 +43,8 @@ async def list_users(
     log.debug("list_users_called", role=role)
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-    users = await db.users.find().to_list(length=200)
-    return [_serialize(u) for u in users]
+    users, total = await paging.find(db.users, {}, [("_id", -1)])
+    return paging.answer([_serialize(u) for u in users], total)
 
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

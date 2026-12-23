@@ -310,7 +310,7 @@ test('TC-BLD-13 Save makes a new version', async ({ author, newTutorial, openAs 
   const newest = page.getByText(/^v?(ersion )?2\b/i).first()
   await expect(newest).toBeVisible()
   await expectAccessible(page, 'builder: versions')
-  const versions = await author.api.get<{ version_number: number }[]>(
+  const { data: versions } = await author.api.get<{ data: { version_number: number }[] }>(
     `/tutorials/${made.id}/versions`,
   )
   expect(versions.map(v => v.version_number)).toEqual([2, 1])
@@ -910,7 +910,9 @@ test('TC-BLK-10 A tutorial saved by an older version still opens', async ({
     '1.6': ['An old event', '2020', 'Written before the timeline changed'],
     '1.7': ['An old button'],
   }
-  const all = await admin.get<Tutorial[]>('/tutorials?status=published')
+  const { data: all } = await admin.get<{ data: Tutorial[] }>(
+    '/tutorials?status=published&per_page=100',
+  )
   const missing: string[] = []
   const page = await openAs(author.session)
   for (const [version, texts] of Object.entries(SHOWN)) {

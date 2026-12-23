@@ -6,6 +6,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import { errorText } from '@/utils/secondFactor'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -113,8 +114,7 @@ const filtered = computed(() => {
 
 onMounted(async () => {
   try {
-    const res = await api.get('/users')
-    users.value = Array.isArray(res.data) ? res.data : []
+    users.value = await allPages('/users')
   } catch {
     showToast('Failed to load users', 'err')
   } finally {

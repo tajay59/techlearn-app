@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import { useAuthStore } from '@/stores/auth'
 import { uploadErrorMessage } from '@/utils/apiError'
 
@@ -103,7 +104,7 @@ export function useAssets() {
     }
     loading.value = true
     try {
-      const params: Record<string, string | number> = { limit: 50 }
+      const params: Record<string, string | number> = { per_page: 50 }
       if (opts.cursor) params.cursor = opts.cursor
       if (opts.type && opts.type !== 'all') params.type = opts.type
       if (opts.q?.trim()) params.q = opts.q.trim()
@@ -112,17 +113,16 @@ export function useAssets() {
       if (opts.purpose?.trim()) params.purpose = opts.purpose.trim()
 
       const res = await api.get('/assets', { params })
-      const data = res.data
-
-      const items: Asset[] = data.items ?? (Array.isArray(data) ? data : [])
+      const items: Asset[] = res.data.data
+      const meta: { total: number; next_cursor: string | null } = res.data.meta
       if (opts.cursor) {
         assets.value = [...assets.value, ...items]
       } else {
         assets.value = items
       }
-      nextCursor.value = data.next_cursor ?? null
-      hasMore.value = !!data.next_cursor
-      total.value = data.total ?? assets.value.length
+      nextCursor.value = meta.next_cursor
+      hasMore.value = !!meta.next_cursor
+      total.value = meta.total
     } finally {
       loading.value = false
     }
@@ -219,8 +219,7 @@ export function useAssets() {
   const trashAssets = ref<Asset[]>([])
 
   async function fetchTrash(): Promise<void> {
-    const res = await api.get('/assets/trash')
-    trashAssets.value = res.data.items ?? []
+    trashAssets.value = await allPages<Asset>('/assets/trash')
   }
 
   async function fetchAllTags(): Promise<string[]> {

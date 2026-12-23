@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,11 +11,11 @@ from db.redis import get_redis
 from kafka.producer import publish
 from models.product import (
     ProductCreate,
-    ProductListResponse,
     ProductResponse,
     ProductUpdate,
 )
 from techlearn_common.mongo import object_id
+from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils.auth import get_current_user, require_admin
@@ -28,9 +27,6 @@ CATEGORIES_CACHE_KEY = "shop:categories"
 CATEGORIES_CACHE_TTL = 60  # seconds
 WAREHOUSE_CACHE_KEY = "shop:warehouse"
 WAREHOUSE_CACHE_TTL = 30  # seconds
-
-PAGE_SIZE_DEFAULT = 20
-PAGE_SIZE_MAX = 100
 
 VALID_SORT_FIELDS = {"featured", "price_asc", "price_desc", "name"}
 
@@ -53,7 +49,7 @@ def _list_cache_key(
     q,
     sort,
     page,
-    page_size,
+    per_page,
 ) -> str:
     fingerprint = json.dumps(
         [
@@ -65,12 +61,13 @@ def _list_cache_key(
             q,
             sort,
             page,
-            page_size,
+            per_page,
         ],
         sort_keys=True,
     )
     digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
-    return f"shop:products:{digest}"
+    # v2: a cached answer from before contract 1.0.0 has another shape.
+    return f"shop:products:v2:{digest}"
 
 
 CACHE_CLEAR_BATCH = 500
@@ -110,7 +107,7 @@ async def _invalidate_list_caches(redis) -> None:
 # ── Public — list / detail ───────────────────────────────────────────────────
 
 
-@router.get("/products", response_model=ProductListResponse)
+@router.get("/products", response_model=Page[ProductResponse])
 async def list_products(
     category: str | None = Query(default=None),
     stock: str | None = Query(default=None, description="in_stock | low | backorder"),
@@ -119,8 +116,7 @@ async def list_products(
     has_bundle: bool = Query(default=False),
     q: str | None = Query(default=None, description="full-text search"),
     sort: str = Query(default="featured"),
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=PAGE_SIZE_DEFAULT, ge=1, le=PAGE_SIZE_MAX),
+    paging: Paging = Depends(),
     db=Depends(get_db),
     redis=Depends(get_redis),
 ):
@@ -135,8 +131,8 @@ async def list_products(
         has_bundle,
         q,
         sort,
-        page,
-        page_size,
+        paging.page,
+        paging.per_page,
     )
     cached = await redis.get(cache_key)
     if cached:
@@ -169,16 +165,14 @@ async def list_products(
     else:
         sort_stage = {"$sort": {"category": 1, "sku": 1}}
 
-    skip = (page - 1) * page_size
-
     pipeline = [
         {"$match": match},
         {
             "$facet": {
                 "items": [
                     sort_stage,
-                    {"$skip": skip},
-                    {"$limit": page_size},
+                    {"$skip": paging.skip},
+                    {"$limit": paging.per_page},
                 ],
                 "meta": [{"$count": "total"}],
             }
@@ -191,15 +185,7 @@ async def list_products(
 
     total = facet["meta"][0]["total"] if facet["meta"] else 0
     items = [_serialize(d) for d in facet["items"]]
-    pages = max(1, math.ceil(total / page_size))
-
-    payload = {
-        "items": items,
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "pages": pages,
-    }
+    payload = paging.answer(items, total)
 
     try:
         await redis.setex(

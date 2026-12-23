@@ -127,8 +127,8 @@ async function checkSlideTarget(s: BannerSlide | null) {
   if (s.kind === 'product') {
     const sku = slideSku(s)
     shopSkus ??= api
-      .get<{ items: { sku: string }[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
-      .then(r => new Set(r.data.items.map(p => p.sku)))
+      .get<{ data: { sku: string }[] }>('/shop/products', { params: { page: 1, per_page: 100 } })
+      .then(r => new Set(r.data.data.map(p => p.sku)))
       .catch(() => null)
     const skus = await shopSkus
     next = !skus

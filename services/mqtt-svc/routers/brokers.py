@@ -11,6 +11,7 @@ from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt, encrypt
 from techlearn_common.mongo import object_id
+from techlearn_common.paging import Paging
 from utils.auth import get_current_user, require_admin
 
 broker_router = APIRouter()  # /api/v1/mqtt/brokers — JWT protected
@@ -76,11 +77,14 @@ async def _require_public_address(url: str) -> None:
 
 @broker_router.get("")
 async def list_brokers(
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
-    brokers = await db.mqtt_brokers.find({}).sort("created_at", 1).to_list(100)
-    return [_serialise(b) for b in brokers]
+    brokers, total = await paging.find(
+        db.mqtt_brokers, {}, [("created_at", 1), ("_id", 1)]
+    )
+    return paging.answer([_serialise(b) for b in brokers], total)
 
 
 @broker_router.post("", status_code=201)

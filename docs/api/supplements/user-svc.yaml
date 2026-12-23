@@ -10,8 +10,7 @@ operations:
   GET /api/v1/users:
     summary: List accounts
     description: |
-      The first 200 accounts, in storage order. No paging, search or filter
-      (finding API-8).
+      Every account, newest first.
     roles: [admin]
 
   POST /api/v1/users:

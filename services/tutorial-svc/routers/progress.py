@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from db.mongodb import get_db
 from techlearn_common.mongo import object_id
+from techlearn_common.paging import Paging
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -68,12 +69,17 @@ async def _take_back_if_gone(db, result, user_id: str, tutorial_id: str) -> None
 
 @router.get("")
 async def list_progress(
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    docs = await db.progress.find({"user_id": ObjectId(user_id)}).to_list(length=200)
-    return [_serialize(d) for d in docs]
+    docs, total = await paging.find(
+        db.progress,
+        {"user_id": ObjectId(user_id)},
+        [("last_accessed", -1), ("_id", -1)],
+    )
+    return paging.answer([_serialize(d) for d in docs], total)
 
 
 @router.get("/resume")

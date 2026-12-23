@@ -88,7 +88,7 @@ paths:
       tags:
       - assets
       summary: Files in the trash
-      description: The 200 most recently deleted. Purged for good after 7 days.
+      description: Latest deletion first. Purged for good after 7 days.
       operationId: list_trash_api_v1_assets_trash_get
       x-source: services/asset-svc/routers/assets.py:list_trash
       x-roles:
@@ -96,6 +96,25 @@ paths:
       x-kong-route: asset-routes
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
       responses:
         '200':
           description: Successful Response
@@ -104,12 +123,15 @@ paths:
               schema:
                 type: object
                 required:
-                - items
+                - data
+                - meta
                 properties:
-                  items:
+                  data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Asset'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -154,8 +176,8 @@ paths:
       summary: The media library
       description: |
         Editors and admins see every file; others see their own uploads. Paged by
-        cursor: pass back `next_cursor` (a time when sorted by upload date, an
-        offset for other sorts) until it is null. `total` counts every match.
+        cursor, not by page number: pass back `meta.next_cursor` (a time when sorted by upload date, an
+        offset for other sorts) until it is null. `meta.total` counts every match.
       operationId: list_assets_api_v1_assets_get
       x-source: services/asset-svc/routers/assets.py:list_assets
       x-roles:
@@ -174,16 +196,16 @@ paths:
           - type: string
           - type: 'null'
           title: Cursor
-        description: '`next_cursor` from the previous page.'
-      - name: limit
+        description: '`meta.next_cursor` from the previous page.'
+      - name: per_page
         in: query
         required: false
         schema:
           type: integer
           maximum: 100
           minimum: 1
-          default: 50
-          title: Limit
+          default: 20
+          title: Per Page
       - name: type
         in: query
         required: false
@@ -1338,20 +1360,25 @@ components:
     AssetPage:
       type: object
       required:
-      - items
-      - next_cursor
-      - total
+      - data
+      - meta
       properties:
-        items:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/Asset'
-        next_cursor:
-          type:
-          - string
-          - 'null'
-        total:
-          type: integer
+        meta:
+          type: object
+          required:
+          - total
+          - next_cursor
+          properties:
+            total:
+              type: integer
+            next_cursor:
+              type:
+              - string
+              - 'null'
     AssetPatch:
       properties:
         alt_text:
@@ -1536,6 +1563,23 @@ components:
         ok:
           type: boolean
           const: true
+    PageMeta:
+      type: object
+      required:
+      - total
+      - page
+      - per_page
+      - pages
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        pages:
+          type: integer
+          description: At least 1.
     Problem:
       type: object
       description: |

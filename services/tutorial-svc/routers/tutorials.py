@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 from datetime import UTC, datetime
 
 import structlog
@@ -16,6 +15,7 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils import home_counts, mqtt_access
@@ -125,9 +125,10 @@ async def _enrich_with_authors(tutorials: list[dict], db) -> list[dict]:
     return tutorials
 
 
-@router.get("", response_model=list[TutorialResponse])
+@router.get("", response_model=Page[TutorialResponse])
 async def list_tutorials(
     status_filter: str | None = Query(default=None, alias="status"),
+    paging: Paging = Depends(),
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -137,8 +138,8 @@ async def list_tutorials(
     query: dict = {"status": status_filter} if status_filter else {}
     if role == "author":
         query["author_id"] = own_id(user_id)  # for their Dashboard (PRD PUB-6)
-    tutorials = await db.tutorials.find(query).to_list(length=200)
-    return [_serialize(t) for t in tutorials]
+    tutorials, total = await paging.find(db.tutorials, query, [("_id", -1)])
+    return paging.answer([_serialize(t) for t in tutorials], total)
 
 
 @router.post("", response_model=TutorialResponse, status_code=201)
@@ -227,12 +228,11 @@ async def list_categories(db=Depends(get_db), redis=Depends(get_cache)):
 async def list_published(
     category: str = Query(default=None),
     tags: str = Query(default=None),
-    page: int = Query(default=1, ge=1),
-    per_page: int = Query(default=20, ge=1, le=100),
+    paging: Paging = Depends(),
     db=Depends(get_db),
     redis=Depends(get_cache),
 ):
-    cache_key = _published_cache_key(category, tags, page, per_page)
+    cache_key = _published_cache_key(category, tags, paging.page, paging.per_page)
     cached = await _cache_get(redis, cache_key)
     if cached:
         return json.loads(cached)
@@ -242,8 +242,6 @@ async def list_published(
         match["category"] = category
     if tags:
         match["tags"] = {"$in": tags.split(",")}
-
-    skip = (page - 1) * per_page
 
     # $facet buffers its input (up to 100 MB), so the large fields are dropped
     # before it: with whole tutorials, a few cache misses at once pushed
@@ -258,8 +256,8 @@ async def list_published(
                     # bulk import) otherwise change order between pages, and the
                     # pages repeat some and never show others.
                     {"$sort": {"published_at": -1, "_id": -1}},
-                    {"$skip": skip},
-                    {"$limit": per_page},
+                    {"$skip": paging.skip},
+                    {"$limit": paging.per_page},
                 ],
                 "meta": [{"$count": "total"}],
             }
@@ -273,12 +271,7 @@ async def list_published(
     total = facet["meta"][0]["total"] if facet["meta"] else 0
     serialized = [_serialize(t) for t in facet["items"]]
     serialized = await _enrich_with_authors(serialized, db)
-    pages = max(1, math.ceil(total / per_page))
-
-    payload = {
-        "data": serialized,
-        "meta": {"total": total, "page": page, "per_page": per_page, "pages": pages},
-    }
+    payload = paging.answer(serialized, total)
 
     try:
         await redis.setex(

@@ -34,8 +34,7 @@ paths:
       summary: Search published tutorials
       description: |
         With `q`, sorted by relevance (MongoDB text search over title, subtitle,
-        description, tags and `search_text`); without it, newest first. `meta`
-        has no `pages`, unlike the published list (finding API-8). Counting stops
+        description, tags and `search_text`); without it, newest first. Counting stops
         at 1,000 matches: `meta.total_capped` is then true, and pages past that
         are empty. 503 when too many searches run at once.
 
@@ -90,6 +89,7 @@ paths:
         required: false
         schema:
           type: integer
+          maximum: 1000000
           minimum: 1
           default: 1
           title: Page

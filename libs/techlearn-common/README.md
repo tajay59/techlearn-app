@@ -12,6 +12,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping`. `object_id`: an ID from a request, or a 404. `Database` and `Document`, the types of what they give |
 | `techlearn_common.problems` | FastAPI | Every error answer as an RFC 9457 problem: `Problem(kind, detail, **members)`, and `add_problem_details(app)` for `main.py` |
+| `techlearn_common.paging` | `mongo`, FastAPI | `Paging` and `Page`: `page`, `per_page` and the `{data, meta}` answer of every list |
 | `techlearn_common.times` | none | `rfc3339`, `json_default`: times with their offset in JSON that a service writes itself, such as a cached answer |
 | `techlearn_common.narrow` | none | `is_dict`, `is_list`: `isinstance` for data of unknown shape, in a form pyright's strict mode understands (CONTRIBUTING 5.1) |
 | `techlearn_common.live_topics` | none | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |

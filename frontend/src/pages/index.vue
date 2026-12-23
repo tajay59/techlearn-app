@@ -853,8 +853,8 @@ let publishedRequest = requestPublished()
 let publishedTried = false
 
 const shopRequest: Promise<Product[] | null> = api
-  .get<{ items: Product[] }>('/shop/products', { params: { page: 1, page_size: 100 } })
-  .then(res => res.data.items)
+  .get<{ data: Product[] }>('/shop/products', { params: { page: 1, per_page: 100 } })
+  .then(res => res.data.data)
   .catch(() => null)
 
 // Published series, newest first; the section stays hidden without any

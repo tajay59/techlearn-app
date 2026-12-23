@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo.errors import ExecutionTimeout, OperationFailure
 
 from db.mongodb import get_db
+from techlearn_common.paging import Paging
 from utils.ttl_cache import TTLCache
 
 router = APIRouter()
@@ -110,11 +111,11 @@ async def search(
     category: str | None = Query(default=None),
     tags: str | None = Query(default=None),
     difficulty: str | None = Query(default=None),
-    page: int = Query(default=1, ge=1),
-    per_page: int = Query(default=20, ge=1, le=100),
+    paging: Paging = Depends(),
     db=Depends(get_db),
 ):
     q = q.strip()
+    page, per_page = paging.page, paging.per_page
     key = cache_key(q, category, tags, difficulty, page, per_page)
     cached = results_cache.get(key)
     if cached is not None:
@@ -143,7 +144,7 @@ async def search(
     if q:
         projection["score"] = {"$meta": "textScore"}
 
-    skip = (page - 1) * per_page
+    skip = paging.skip
     sort = [("score", {"$meta": "textScore"})] if q else [("published_at", -1)]
 
     slots = search_slots
@@ -185,11 +186,9 @@ async def search(
         # Page 1 only: up to SERIES_LIMIT published series (PRD SER-4).
         "series": series,
         "meta": {
-            "total": total,
+            **paging.meta(total),
             # True when there are at least `total` matches, possibly more.
             "total_capped": total >= SEARCH_TOTAL_CAP,
-            "page": page,
-            "per_page": per_page,
         },
     }
     # An empty answer isn't kept: a tutorial published a moment later should

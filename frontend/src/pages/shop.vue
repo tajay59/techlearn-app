@@ -41,9 +41,9 @@ onMounted(async () => {
   if (!shopStore.loaded) await loadParts()
 })
 
-// Storefront fetches everything at once for client-side filtering; use max page_size
+// Storefront fetches everything at once for client-side filtering; use max per_page
 function loadParts() {
-  return shopStore.fetchAll({ page: 1, page_size: 100 })
+  return shopStore.fetchAll({ page: 1, per_page: 100 })
 }
 
 // A link to one part (/shop?sku=TL-MCU-001) scrolls to it and marks it

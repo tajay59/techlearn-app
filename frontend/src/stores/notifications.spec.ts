@@ -49,10 +49,12 @@ afterEach(() => {
 
 describe('the list', () => {
   it('comes from the server, with the number not read', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [note('1'), note('2', true), note('3')] })
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { data: [note('1'), note('2', true), note('3')], meta: { total: 3 } },
+    })
     const store = useNotificationStore()
     await store.load()
-    expect(api.get).toHaveBeenCalledWith('/notifications')
+    expect(api.get).toHaveBeenCalledWith('/notifications', { params: { per_page: 50 } })
     expect(store.notifications.map(n => n.id)).toEqual(['1', '2', '3'])
     expect(store.unreadCount).toBe(2)
   })

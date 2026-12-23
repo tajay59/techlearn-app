@@ -9,6 +9,7 @@ from pymongo.errors import ExecutionTimeout, OperationFailure
 
 from routers import search as search_module
 from routers.search import SEARCH_MAX_TIME_MS, SEARCH_TOTAL_CAP, cache_key, search
+from techlearn_common.paging import Paging
 from utils.ttl_cache import TTLCache
 
 
@@ -97,8 +98,7 @@ def run_search(db, q="sensor", page=1, per_page=20):
             category=None,
             tags=None,
             difficulty=None,
-            page=page,
-            per_page=per_page,
+            paging=Paging(page, per_page),
             db=db,
         )
     )
@@ -152,8 +152,7 @@ def test_tc_ser_13_series_come_with_the_first_page_of_results():
             category="Microcontrollers",
             tags=None,
             difficulty="beginner",
-            page=1,
-            per_page=20,
+            paging=Paging(),
             db=FakeDb(FakeTutorials(matches=0), series),
         )
     )
@@ -181,8 +180,7 @@ def test_no_series_on_later_pages_or_with_a_tag_filter():
             category=None,
             tags="i2c",
             difficulty=None,
-            page=1,
-            per_page=20,
+            paging=Paging(),
             db=FakeDb(FakeTutorials(), series),
         )
     )
@@ -298,8 +296,7 @@ def test_only_one_uncached_search_queries_mongodb_at_a_time(monkeypatch):
                     category=None,
                     tags=None,
                     difficulty=None,
-                    page=1,
-                    per_page=20,
+                    paging=Paging(),
                     db=db,
                 )
             )
@@ -327,8 +324,7 @@ def test_a_search_that_cannot_start_in_time_gets_503_and_frees_nothing(monkeypat
                 category=None,
                 tags=None,
                 difficulty=None,
-                page=1,
-                per_page=20,
+                paging=Paging(),
                 db=FakeDb(FakeTutorials()),
             )
         assert e.value.status_code == 503
@@ -348,8 +344,7 @@ def test_the_slot_is_freed_when_mongodb_times_out(monkeypatch):
                 category=None,
                 tags=None,
                 difficulty=None,
-                page=1,
-                per_page=20,
+                paging=Paging(),
                 db=FakeDb(FakeTutorials(fail_count=True)),
             )
         assert not slots.locked()
@@ -378,8 +373,7 @@ def test_searches_queued_behind_the_same_search_use_its_answer(monkeypatch):
                     category=None,
                     tags=None,
                     difficulty=None,
-                    page=1,
-                    per_page=20,
+                    paging=Paging(),
                     db=db,
                 )
             )

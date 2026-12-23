@@ -76,7 +76,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/by-slug/{slug}/page-tree` | A published tutorial's content | anyone | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/page-tree` | The latest saved draft | signed-in (+ rule) | 600 a minute per client IP |
 | PUT | `/api/v1/tutorials/{tutorial_id}/page-tree` | Save the page tree as a new version | signed-in (+ rule) | 60 a minute per client IP |
-| GET | `/api/v1/tutorials/{tutorial_id}/versions` | The 50 newest versions | signed-in (+ rule) | 600 a minute per client IP |
+| GET | `/api/v1/tutorials/{tutorial_id}/versions` | A tutorial's versions, newest first | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/compare` | Compare two versions block by block | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | — |
@@ -102,7 +102,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` | Mark a flashcard known or still being learned | signed-in | — |
 | GET | `/api/v1/progress/{tutorial_id}/procedure/{block_id}/progress` | Steps ticked in a procedure block | signed-in | — |
 | POST | `/api/v1/progress/{tutorial_id}/procedure/{block_id}/progress` | Tick or untick a procedure step | signed-in | — |
-| GET | `/api/v1/notifications` | The caller's 50 newest notifications | signed-in | — |
+| GET | `/api/v1/notifications` | The caller's notifications, newest first | signed-in | — |
 | PUT | `/api/v1/notifications/{notification_id}/read` | Mark a notification read | signed-in | — |
 | PUT | `/api/v1/notifications/read-all` | Mark all the caller's notifications read | signed-in | — |
 | GET | `/api/v1/notifications/admin/audit` | Workflow history (from everyone's notifications) | admin | — |

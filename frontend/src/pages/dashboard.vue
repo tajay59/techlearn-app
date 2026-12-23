@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTutorialStore } from '@/stores/tutorial'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { Track, TutorialStatus } from '@/types/tutorial'
 import type { SeriesSummary } from '@/types/series'
@@ -52,7 +53,7 @@ const seriesList = ref<SeriesSummary[] | null>(null)
 const seriesError = ref(false)
 async function fetchSeries() {
   try {
-    seriesList.value = (await api.get<SeriesSummary[]>('/series')).data
+    seriesList.value = await allPages<SeriesSummary>('/series')
   } catch {
     seriesError.value = true
   }

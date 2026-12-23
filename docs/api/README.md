@@ -124,17 +124,14 @@ RFC 3339, in UTC, with the offset (C-4): `2026-12-16T14:02:11Z`, or with `+00:00
 
 ### 4.5 Pagination
 
-Four styles are in use, and seven lists have no paging at all (API-8):
+Every list takes `page` (from 1) and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}` (decision A-6; `Paging` and `Page` in `techlearn_common.paging`). A page past the end has empty `data`. Two lists add to that:
 
-| Style | Used by | Request | Response |
-|---|---|---|---|
-| Page, with page count | Published tutorials | `page`, `per_page` (default 20, max 100) | `{data: [...], meta: {total, page, per_page, pages}}` |
-| Page, no page count | Search | `page`, `per_page` (default 20, max 100) | `{data: [...], meta: {total, page, per_page}}` |
-| Page, other names | Shop products | `page`, `page_size` (default 20, max 100) | `{items: [...], total, page, page_size, pages}` |
-| Cursor | Asset library | `cursor`, `limit` (default 50, max 100) | `{items: [...], next_cursor, total}` |
-| None: the list stops at a fixed size without saying so | Users (200), all tutorials (200), versions (50), progress (200), notifications (50), trash (200), MQTT brokers (100) | | A bare array |
+- **The media library** (`GET /api/v1/assets`) is read by cursor: `cursor` and `per_page`, answered with `meta: {total, next_cursor}`.
+- **Search** adds `series` and `meta.total_capped`.
 
-Decision A-6 makes the first style the only one in 1.0.0 (section 11).
+Short lists that are always whole have no pages: tracks, tags, categories, font pairings, simulation sites, banners, editing locks and the state of the MQTT bridges. So does the choice of tutorials for a series (`GET /api/v1/series/addable-tutorials`): the 200 latest that match `q`.
+
+On the site, `allPages` in `src/utils/paging.ts` reads a whole list for a screen that filters in the browser.
 
 ### 4.6 Health
 
@@ -406,7 +403,7 @@ The release in which the services and the SPA switch together, before the public
 1. **Problem details** for every error, from the services and from Kong (A-2, section 5.2). Fixes API-3 and API-4. Built.
 2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29. Built.
 3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2. Built, ahead of 1.0.0.
-4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
+4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17. Built.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.
 6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.
 7. **Malformed IDs answer `404`** everywhere (API-6). Built, ahead of 1.0.0.

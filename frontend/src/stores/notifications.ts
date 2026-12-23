@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/composables/useApi'
+import type { Page } from '@/utils/paging'
 import { useAuthStore } from '@/stores/auth'
 import { CLOSE_SESSION_ENDED } from '@/utils/socketCodes'
 
@@ -21,8 +22,10 @@ export const useNotificationStore = defineStore('notifications', () => {
 
   async function load() {
     try {
-      const res = await api.get('/notifications')
-      notifications.value = Array.isArray(res.data) ? res.data : []
+      const res = await api.get<Page<AppNotification>>('/notifications', {
+        params: { per_page: 50 },
+      })
+      notifications.value = Array.isArray(res.data?.data) ? res.data.data : []
     } catch {
       /* ignore */
     }

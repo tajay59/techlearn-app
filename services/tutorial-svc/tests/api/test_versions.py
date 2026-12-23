@@ -133,13 +133,13 @@ async def test_what_does_not_exist_is_not_found(api, tokens):
 async def test_versions_are_listed_newest_first_without_their_content(api, tokens):
     author = tokens.user("author")
     tutorial_id = await create(api, author)
-    assert (await get(api, tutorial_id, author)).json() == []
+    assert (await get(api, tutorial_id, author)).json()["data"] == []
     await lock(api, tutorial_id, author)
     first = await save(api, tutorial_id, author, block("b1", "One"))
     second = await save(
         api, tutorial_id, author, block("b1", "Two"), _save_type="manual", _label="Two"
     )
-    listed = (await get(api, tutorial_id, author)).json()
+    listed = (await get(api, tutorial_id, author)).json()["data"]
     assert [
         (v["id"], v["version_number"], v["type"], v["label"], v["created_by"])
         for v in listed

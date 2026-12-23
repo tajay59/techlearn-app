@@ -201,15 +201,3 @@ class SeriesCard(BaseModel):
     category: str | None = None
     tutorial_count: int = 0
     published_at: datetime | None = None
-
-
-class SeriesPageMeta(BaseModel):
-    total: int
-    page: int
-    per_page: int
-    pages: int
-
-
-class SeriesCardPage(BaseModel):
-    data: list[SeriesCard]
-    meta: SeriesPageMeta

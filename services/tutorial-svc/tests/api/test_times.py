@@ -31,6 +31,6 @@ async def test_a_time_read_back_says_its_offset(api, tokens):
     created = datetime.fromisoformat(r.json()["created_at"])
     assert before <= created <= datetime.now(UTC)  # only comparable with an offset
     listed = await api.get("/api/v1/tutorials", headers=author.headers)
-    assert datetime.fromisoformat(listed.json()[0]["created_at"]).utcoffset() == (
-        timedelta(0)
-    )
+    assert datetime.fromisoformat(
+        listed.json()["data"][0]["created_at"]
+    ).utcoffset() == (timedelta(0))

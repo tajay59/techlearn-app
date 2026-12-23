@@ -7,6 +7,7 @@ import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
+import { allPages } from '@/utils/paging'
 import type { Track } from '@/types/tutorial'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -303,8 +304,7 @@ function availableActions(t: Tutorial): { label: string; action: string; danger?
 async function fetchTutorials() {
   loading.value = true
   try {
-    const res = await api.get('/tutorials')
-    tutorials.value = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
+    tutorials.value = await allPages<Tutorial>('/tutorials')
   } catch {
     showToast('Could not load tutorials', 'err')
   } finally {
