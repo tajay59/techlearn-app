@@ -267,10 +267,14 @@ async def seed_defaults() -> None:
         except DuplicateKeyError:
             pass
     else:
-        updates: dict = {}
-
+        # Another worker may already serve requests, so an admin can save banners
+        # between the read above and the write below. The filter names what was
+        # read: if that has changed, their banners stay and nothing is written.
         if "banners" not in existing:
-            updates["banners"] = _default_banners()
+            await db.platform_settings.update_one(
+                {"_id": existing["_id"], "banners": {"$exists": False}},
+                {"$set": {"banners": _default_banners()}},
+            )
         else:
             # Migrate any banner whose media_url uses the old /assets/ path
             migrated = []
@@ -282,9 +286,9 @@ async def seed_defaults() -> None:
                     changed = True
                 migrated.append(b)
             if changed:
-                updates["banners"] = migrated
-
-        if updates:
-            await db.platform_settings.update_one({}, {"$set": updates})
+                await db.platform_settings.update_one(
+                    {"_id": existing["_id"], "banners": existing["banners"]},
+                    {"$set": {"banners": migrated}},
+                )
 
     await seed_font_pairings()

@@ -46,11 +46,28 @@ class ProductUpdate(BaseModel):
     tutorial_paths: list[str] | None = None
     image_ids: list[str] | None = None
 
+    @field_validator(
+        "sku",
+        "category",
+        "name",
+        "description",
+        "tags",
+        "price",
+        "stock",
+        "tutorial_paths",
+        "image_ids",
+    )
+    @classmethod
+    def _not_null(cls, v):
+        # Every product has these (Data Schema 5.15): leaving one out keeps its
+        # value, but null would be stored, and no list with it could be shown.
+        if v is None:
+            raise ValueError("must not be null; leave it out to keep its value")
+        return v
+
     @field_validator("tags", "tutorial_paths")
     @classmethod
-    def _strip_empties(cls, v: list[str] | None) -> list[str] | None:
-        if v is None:
-            return v
+    def _strip_empties(cls, v: list[str]) -> list[str]:
         return [s.strip() for s in v if s and s.strip()]
 
 

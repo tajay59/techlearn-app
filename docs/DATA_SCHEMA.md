@@ -524,7 +524,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 - **Seeding:** at startup, with a fixed `_id`, so workers starting together create only one document.
   - The seeded banners are placeholders that link to tutorials and products that don't exist.
   - The home page checks each slide when it shows it: a slide whose tutorial isn't published, or whose product isn't in the shop, is left out, and with no slide left the band is hidden. The slide's facts (track, minutes and difficulty, or part number, price and stock) and its button words come from that tutorial or product, not from the stored slide.
-  - At each start, banner `media_url`s in the old `/assets/…` form are rewritten to `/media/{id}`.
+  - At each start, banner `media_url`s in the old `/assets/…` form are rewritten to `/media/{id}`, unless an admin saves banners at that moment: theirs stay, and the next start looks at them.
 - **Caches:** the theme and banners are cached in Redis (`cache:theme` for 1 hour, `cache:banners` for 5 minutes).
 
 ### 5.13 `font_pairings`
@@ -536,7 +536,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `score` | int | ✓ | 0–100 |
 
 - **Index:** `{font_a: 1, font_b: 1}`, unique.
-- **Seeding:** about 100 pairs are seeded when the collection is empty. Seeding is safe when two workers start at once.
+- **Seeding:** about 100 pairs are seeded when the collection is empty. Seeding is safe when two workers start at once. So a pair an admin deletes stays deleted, but deleting all of them brings the defaults back at the next start.
 - **Access:** anyone can read; admins write.
 
 ### 5.14 `mqtt_brokers`
@@ -584,7 +584,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
   - `{sku: 1}` unique; `{badge: 1}`; `{is_active: 1}`;
   - `{category: 1, stock: 1, sku: 1}`, `{category: 1, stock: 1, price: 1}`, `{category: 1, stock: 1, name: 1}`;
   - text index `products_text_search`: `name` (weight 10), `sku` (8), `tags` (4), `description` (1).
-- **Seeding:** 20 products when the collection is empty (safe when two workers start at once).
+- **Seeding:** 20 products when the collection is empty (safe when two workers start at once). A deleted product stays in the collection, so the samples never come back, even when all are deleted.
 - **The planned store** (PRD SHOP-6) will add carts and orders. They will be designed once PRD Q-3 (the payment provider and taxes) is answered. How prices are stored is already decided (D-11): money is always a whole number of minor units, never a floating-point number.
 
 ### 5.16 `email_logs`
@@ -1404,9 +1404,9 @@ Then:
 
 Startup code runs in every uvicorn worker, so it must be safe when two workers race:
 - **`platform_settings`:** inserted with a fixed `_id`; the worker that loses the race ignores the duplicate-key error.
-- **`font_pairings` and `shop_products`:** `insert_many(ordered=False)` into an empty collection; only duplicate-key errors (11000) are ignored.
+- **`font_pairings` and `shop_products`:** `insert_many(ordered=False)` into an empty collection; only duplicate-key errors (11000) are ignored. A collection that holds anything is left alone, also when an earlier seeding stopped part-way: a missing entry can't be told from one an admin deleted.
 - **`tracks`:** upsert by `slug` with `$setOnInsert`. This is safe, but it brings back deleted default tracks (DATA-15). It should seed only an empty collection.
-- **Indexes:** `create_index` is idempotent.
+- **Indexes:** `create_index` is idempotent. A unique index can't be made while two documents hold the same value: the service then doesn't start, and logs which value it is, until someone removes one of them.
 - **Validators** (D-8): applied with `collMod`, which is also idempotent.
 
 ### 13.7 Migrations

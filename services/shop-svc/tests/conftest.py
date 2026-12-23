@@ -13,3 +13,6 @@ for key, value in {
     "KAFKA_BOOTSTRAP_SERVERS": "127.0.0.1:1",
 }.items():
     os.environ[key] = value
+
+# The API test fixtures (api, db, kafka_events, tokens, overtake), for tests/api/.
+pytest_plugins = ["techlearn_common.testing"]

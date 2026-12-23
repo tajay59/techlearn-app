@@ -23,6 +23,7 @@ from techlearn_common.testing import (  # noqa: E402,F401
     fake_kafka,
     kafka_events,
     mint_access_token,
+    overtake,
 )
 
 
@@ -141,3 +142,34 @@ def test_with_kafka_down_the_event_goes_to_the_outbox(faked):
 def test_the_recorder_starts_empty():
     recorder = KafkaRecorder()
     assert recorder.events == [] and recorder.down is False
+
+
+def test_overtake_runs_the_other_work_before_each_call_in_turn(monkeypatch, request):
+    pytest.importorskip("pymongo")
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    done = []
+
+    def recorded(name):
+        async def call(self, who):
+            done.append((who, name))
+
+        return call
+
+    for name in ("find_one", "insert_one"):
+        monkeypatch.setattr(AsyncCollection, name, recorded(name))
+    collection = AsyncCollection.__new__(AsyncCollection)  # no server needed
+    run = request.getfixturevalue("overtake")
+
+    async def seed(who):
+        await AsyncCollection.find_one(collection, who)
+        await AsyncCollection.insert_one(collection, who)
+
+    def order(at):
+        done.clear()
+        reached = asyncio.run(run(lambda: seed("a"), lambda: seed("b"), at))
+        return reached, "".join(who for who, _ in done)
+
+    assert order(0) == (True, "bbaa")
+    assert order(1) == (True, "abba")
+    assert order(2) == (False, "aa")  # `a` makes two calls
