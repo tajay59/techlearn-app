@@ -810,7 +810,7 @@ async function handlePushLive() {
     </header>
 
     <!-- Body: palette | canvas | sidebar -->
-    <VLayout class="flex-1 overflow-hidden">
+    <VLayout class="relative flex-1 overflow-hidden">
       <!-- Left palette componentDrawer -->
       <!-- <BuilderPalette
         v-if="ui.previewMode === 'edits'"
@@ -848,8 +848,10 @@ async function handlePushLive() {
 
             <!-- Block list -->
             <div class="space-y-2">
+              <!-- The preview leaves out hidden blocks, as readers get the page (BLD-10) -->
               <div
                 v-for="(block, index) in builder.pageTree.layout"
+                v-show="block.visible || ui.previewMode === 'edit'"
                 :key="block.id"
                 class="block-row"
                 :class="{
