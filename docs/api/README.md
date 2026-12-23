@@ -51,9 +51,9 @@ Open them with a viewer that runs on your own machine, not by pasting them into 
 | | |
 |---|---|
 | Services with an HTTP API | 9 |
-| HTTP operations | 127: 119 reached through Kong, 8 internal (the health checks of every service except tutorial-svc) |
-| Operations that need no sign-in | 34, nine of them health checks |
-| Kafka topics | 22: 13 with a consumer, 9 without (API-16); 3 of them never actually sent (API-1) |
+| HTTP operations | 152: 144 reached through Kong, 8 internal (the health checks of every service except tutorial-svc) |
+| Operations that need no sign-in | 37, nine of them health checks |
+| Kafka topics | 17: 12 with a consumer, 5 without (API-16) |
 | Kafka consumer groups | 3: `tutorial-svc`, `search-svc`, `notif-svc` |
 | Redis pub/sub channel patterns | 4 |
 | WebSockets | 2: `/ws/notifications` (ticket), `/ws/mqtt` (published topics; any topic with an author's ticket) |
@@ -332,21 +332,18 @@ Events tell other services what happened. The value is a flat JSON object withou
 | `tutorial.approved` | tutorial-svc | tutorial-svc (notifies admins) | 7 days |
 | `tutorial.published` | tutorial-svc | search-svc; tutorial-svc (notifies the author) | 7 days |
 | `tutorial.unpublished` | tutorial-svc | tutorial-svc (notifies the author) | 7 days |
-| `asset.uploaded` | asset-svc | Nobody | 7 days |
 | `asset.ready` | Transcoding worker | tutorial-svc (notifies the uploader) | 7 days |
 | `asset.failed` | Transcoding worker | tutorial-svc (notifies the uploader) | 7 days |
-| `user.created` | auth-svc, user-svc | Nobody | 7 days |
+| `user.created` | auth-svc | Nobody | 7 days |
 | `user.invited` | user-svc | Nobody | 7 days |
 | `user.updated` | user-svc | Nobody | 7 days |
 | `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications), notif-svc (deletes the records of e-mails to their address) | 7 days |
 | `session.ended` | auth-svc, user-svc | tutorial-svc (closes the session's WebSockets) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
 | `email.account_notice` | auth-svc | notif-svc | 1 day |
-| `email.user_created` | user-svc | notif-svc | 1 day |
 | `email.user_invited` | user-svc | notif-svc | 1 day |
 | `settings.theme_updated` | settings-svc | Nobody | 7 days |
 | `settings.banners_updated` | settings-svc | Nobody | 7 days |
-| `shop.product_created`, `shop.product_updated`, `shop.product_deleted` | shop-svc, but never actually sent (API-1) | Nobody | 7 days |
 
 ### 9.2 Redis channels
 
@@ -404,27 +401,27 @@ The release in which the services and the SPA switch together, before the public
 2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29. Built.
 3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2. Built, ahead of 1.0.0.
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17. Built.
-5. **Unused routes and topics reviewed** (A-7), as proposed below.
+5. **Unused routes and topics removed** (A-7), as listed below. Built.
 6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.
 7. **Malformed IDs answer `404`** everywhere (API-6). Built, ahead of 1.0.0.
 
-**Unused surface: the proposal for A-7.** Kept items stay because a planned feature or an integrator needs them; removed items are duplicates or leftovers.
+**Unused surface (A-7).** Kept items stay because a planned feature or an integrator needs them; removed items are duplicates or leftovers.
 
-| Item | Proposal | Why |
+| Item | Outcome | Why |
 |---|---|---|
-| `POST /api/v1/users` (admin creates an account with a password) | Remove, with `email.user_created` | Invitations cover it, and it skips the password rules (API-12) |
-| `GET /api/v1/users/me` | Remove | Duplicates `GET /api/v1/auth/me`, which the SPA uses (API-11) |
-| `GET /api/v1/users/{user_id}` | Keep | An admin user page and integrators need it |
-| `GET /api/v1/tutorials/categories` | Remove | Tracks replaced categories in the SPA |
-| `GET /api/v1/tutorials/{tutorial_id}/lock` | Keep | Lets the dashboard show who is editing before opening the builder |
-| `GET /api/v1/assets/{asset_id}/serve` | Remove | Duplicates `/media/{asset_id}` |
-| `POST .../events/token` and `GET /api/v1/assets/{asset_id}/events` | Keep | The SPA should use the stream instead of polling, once API-20 is fixed |
-| `GET /api/v1/mqtt/latest` | Remove | `/ws/mqtt` sends the latest value first |
-| `GET /api/v1/shop/products/{product_id}` | Keep | Product pages and parts lists (Data Schema D-9) need it |
-| `user.created`, `user.invited`, `user.updated` | Keep, without e-mail addresses (API-22) | The audit log (Data Schema D-3) records these changes |
-| `settings.theme_updated`, `settings.banners_updated` | Keep | The audit log records settings and theme changes |
-| `asset.uploaded` | Remove | Nothing needs it |
-| `shop.product_created`, `shop.product_updated`, `shop.product_deleted` | Remove | Nothing needs them, and they have never been sent (API-1) |
+| `POST /api/v1/users` (admin creates an account with a password) | Removed, with `email.user_created` | Invitations cover it, and it skipped the password rules (API-12) |
+| `GET /api/v1/users/me` | Removed | Duplicates `GET /api/v1/auth/me`, which the SPA uses (API-11) |
+| `GET /api/v1/users/{user_id}` | Kept | An admin user page and integrators need it |
+| `GET /api/v1/tutorials/categories` | Removed | The Learn page takes the names and counts from `GET /api/v1/tracks` |
+| `GET /api/v1/tutorials/{tutorial_id}/lock` | Kept | Lets the dashboard show who is editing before opening the builder |
+| `GET /api/v1/assets/{asset_id}/serve` | Kept | The only way to an image as it was uploaded: `/media/{asset_id}` answers with the web copy |
+| `POST .../events/token` and `GET /api/v1/assets/{asset_id}/events` | Kept | The SPA should use the stream instead of polling, once API-20 is fixed |
+| `GET /api/v1/mqtt/latest` | Removed | `/ws/mqtt` sends the latest value first |
+| `GET /api/v1/shop/products/{product_id}` | Kept | Product pages and parts lists (Data Schema D-9) need it |
+| `user.created`, `user.invited`, `user.updated` | Kept, without e-mail addresses (API-22) | The audit log (Data Schema D-3) records these changes |
+| `settings.theme_updated`, `settings.banners_updated` | Kept | The audit log records settings and theme changes |
+| `asset.uploaded` | Removed | Nothing needs it |
+| `shop.product_created`, `shop.product_updated`, `shop.product_deleted` | Removed | Nothing needs them |
 
 If the audit log is fed from these events, the kept events gain an `actor_id` field (additive). If it is written directly by the services instead, the kept topics are reviewed again.
 

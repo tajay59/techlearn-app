@@ -227,31 +227,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/tutorials/categories:
-    get:
-      tags:
-      - tutorials
-      summary: Categories of published tutorials, with counts
-      description: Cached for 5 minutes, cleared on publish, unpublish and archive.
-      operationId: list_categories_api_v1_tutorials_categories_get
-      x-source: services/tutorial-svc/routers/tutorials.py:list_categories
-      x-roles:
-      - anyone
-      x-kong-route: tutorial-read-routes
-      x-rate-limit:
-      - 600 a minute per client IP
-      security: []
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CategoryCount'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/published:
     get:
       tags:
@@ -3273,16 +3248,6 @@ components:
       - grid
       - display_order
       title: BlockIn
-    CategoryCount:
-      type: object
-      required:
-      - category
-      - count
-      properties:
-        category:
-          type: string
-        count:
-          type: integer
     ConflictProblem:
       allOf:
       - $ref: '#/components/schemas/Problem'

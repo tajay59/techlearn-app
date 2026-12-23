@@ -84,8 +84,7 @@ operations:
       `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
       upload identical to a stored file isn't stored again
       (`deduplicated: true`); a video that isn't converted yet, or whose
-      conversion failed, is queued again for the new ID. Publishes
-      `asset.uploaded`.
+      conversion failed, is queued again for the new ID.
     roles: [author, editor, admin]
     errors: [413, 415, 507]
     app_rate_limit: 20 a minute per user

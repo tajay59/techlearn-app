@@ -21,7 +21,7 @@ info:
 
     | Transport | Where | Who uses it |
     |---|---|---|
-    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (22 topics) |
+    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (17 topics) |
     | Redis pub/sub | `redis-cache` and `redis`, internal | Live messages on their way to browsers |
     | WebSocket | `/ws/notifications`, `/ws/mqtt` | Browsers: in-app notifications and live MQTT values |
     | Server-sent events | `/api/v1/assets/{asset_id}/events` | Browsers: video transcoding progress |
@@ -36,7 +36,7 @@ info:
       `event_id`, a UUID, the same on every resend; `occurred_at`, when the change
       happened, in UTC (RFC 3339 with an offset); and `schema_version`, an integer,
       1 for the payloads below. A change that isn't additive raises it.
-    - **Key.** The entity's ID (`tutorial_id`, `asset_id`, `user_id`, `product_id`;
+    - **Key.** The entity's ID (`tutorial_id`, `asset_id`, `user_id`;
       the e-mail address for `email.*`), so that a future second partition keeps each
       entity's events in order. `settings.*` events have none.
     - **Topics.** One broker, one partition and one replica per topic. Topics are

@@ -73,42 +73,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
-    post:
-      tags:
-      - users
-      summary: Create an account
-      description: |
-        Creates an active account with the given password and publishes
-        `user.created` and `email.user_created` (the welcome e-mail). The password has
-        no length check here, unlike sign-up (finding API-12).
-      operationId: create_user_api_v1_users_post
-      x-source: services/user-svc/routers/users.py:create_user
-      x-roles:
-      - admin
-      x-kong-route: user-routes
-      security:
-      - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserCreate'
-      responses:
-        '201':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
   /api/v1/users/invite:
     post:
       tags:
@@ -147,31 +111,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
-  /api/v1/users/me:
-    get:
-      tags:
-      - users
-      summary: The signed-in user
-      operationId: get_me_api_v1_users_me_get
-      x-source: services/user-svc/routers/users.py:get_me
-      x-roles:
-      - signed-in
-      x-kong-route: user-routes
-      security:
-      - bearerAuth: []
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/users/me/editor-prefs:
@@ -669,38 +608,6 @@ components:
           retry_after:
             type: integer
             description: Seconds to wait.
-    UserCreate:
-      properties:
-        username:
-          type: string
-          title: Username
-        email:
-          type: string
-          format: email
-          title: Email
-        password:
-          type: string
-          title: Password
-        full_name:
-          type: string
-          title: Full Name
-        role:
-          type: string
-          enum:
-          - admin
-          - author
-          - editor
-          - viewer
-          - student
-          title: Role
-          default: student
-      type: object
-      required:
-      - username
-      - email
-      - password
-      - full_name
-      title: UserCreate
     UserInvite:
       properties:
         email:

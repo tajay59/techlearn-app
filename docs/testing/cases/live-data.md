@@ -100,7 +100,7 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 2. Unpublish the tutorial and open the first socket again.
 3. As an author, open the builder of a draft with a live-data block on an unpublished topic.
 
-**Expected:** Step 1: the first socket stays open and sends values; the second closes with `4003`, and the block shows the retry state without retrying by itself. Step 2: it closes with `4003` too. Step 3: the block shows values: the builder asks for a ticket first. A student is treated as signed out. `GET /api/v1/mqtt/latest` answers `401` when signed out and `403` to a student (Security SD-2).
+**Expected:** Step 1: the first socket stays open and sends values; the second closes with `4003`, and the block shows the retry state without retrying by itself. Step 2: it closes with `4003` too. Step 3: the block shows values: the builder asks for a ticket first. A student is treated as signed out. (Security SD-2.)
 
 ### TC-LIVE-12 mqtt-svc subscribes only to the topics in use
 
