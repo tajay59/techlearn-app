@@ -63,7 +63,7 @@ Every case below follows the same steps, with the block-specific settings named 
 
 - Annotated code: a snippet with two notes on lines.
 
-**Expected:** As above.
+**Expected:** As above. The notes stand beside the code on a computer and under it on a phone, where the code has the whole width.
 
 ## BLK-1 Interactive blocks
 

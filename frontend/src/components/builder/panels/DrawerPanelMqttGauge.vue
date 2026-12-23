@@ -140,7 +140,9 @@ function removeZone(i: number) {
                     <div>
                       <div class="text-[11px] text-gray-500 mb-1">Decimal places</div>
                       <VTextField
-                        :model-value="String(p.decimalPlaces ?? 1)"
+                        :model-value="
+                          String(p.decimalPlaces ?? p.decimals ?? p.decimal_places ?? 1)
+                        "
                         density="compact"
                         variant="solo-inverted"
                         flat

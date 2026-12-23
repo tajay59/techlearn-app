@@ -498,12 +498,18 @@ async function handlePushLive() {
         </svg>
       </button>
 
-      <div class="flex items-center gap-2 mr-auto">
-        <span class="text-sm font-semibold text-gray-900 truncate max-w-xs">
+      <!-- The bar must fit a 1,280 px window (Design Brief DES-19). Below 1,536 px
+           the modes show only their icons, below 1,700 px the fonts aren't named, and
+           the title is what gives way. -->
+      <div class="flex items-center gap-2 mr-auto min-w-0">
+        <span
+          class="text-sm font-semibold text-gray-900 truncate max-w-xs"
+          :title="tutorialStore.current?.title"
+        >
           {{ tutorialStore.current?.title ?? 'Untitled' }}
         </span>
         <span
-          class="text-xs px-2 py-0.5 rounded-full font-medium"
+          class="shrink-0 whitespace-nowrap text-xs px-2 py-0.5 rounded-full font-medium"
           :class="{
             'bg-gray-100 text-gray-500': tutorialStore.current?.status === 'draft',
             'bg-yellow-100 text-yellow-700': tutorialStore.current?.status === 'in_review',
@@ -512,12 +518,15 @@ async function handlePushLive() {
           }"
           >{{ tutorialStore.current?.status?.replace('_', ' ') ?? 'draft' }}</span
         >
-        <span v-if="builder.isSaving" class="text-xs text-gray-400 flex items-center gap-1">
+        <span
+          v-if="builder.isSaving"
+          class="shrink-0 text-xs text-gray-400 flex items-center gap-1"
+        >
           <AppIcon icon="progress_activity" class="text-[13px] animate-spin" />Saving…
         </span>
         <span
           v-else-if="builder.syncedAt && !builder.isDirty"
-          class="text-xs text-gray-400 flex items-center gap-1"
+          class="shrink-0 text-xs text-gray-400 flex items-center gap-1"
         >
           <AppIcon icon="cloud_done" class="text-[13px] text-green-500" />Saved
         </span>
@@ -628,7 +637,8 @@ async function handlePushLive() {
         <button
           v-for="mode in ['edit', 'preview', 'mobile'] as const"
           :key="mode"
-          class="px-4 py-1 rounded-md text-xs font-medium transition-colors capitalize"
+          class="px-2 min-[1536px]:px-4 py-1 rounded-md text-xs font-medium transition-colors capitalize"
+          :title="mode"
           :class="
             ui.previewMode === mode
               ? 'bg-white shadow-sm text-gray-900'
@@ -674,7 +684,7 @@ async function handlePushLive() {
               <path fill="currentColor" d="M472 786a40 40 0 1 0 80 0a40 40 0 1 0-80 0" />
             </svg>
 
-            <p>{{ mode }}</p>
+            <p class="max-[1536px]:sr-only">{{ mode }}</p>
           </div>
         </button>
       </div>
@@ -687,7 +697,7 @@ async function handlePushLive() {
           type="text"
           placeholder="max-width…"
           title="Tutorial canvas max width (e.g. 860px, 70ch)"
-          class="w-24 px-2 py-1 text-xs rounded-lg border border-gray-200 focus:outline-none focus:border-blue-400 transition-colors"
+          class="w-20 min-[1536px]:w-24 px-2 py-1 text-xs rounded-lg border border-gray-200 focus:outline-none focus:border-blue-400 transition-colors"
           @input="builder.setCanvasMaxWidth(($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -700,7 +710,7 @@ async function handlePushLive() {
         title="Font Pairing Explorer"
         @click="showFontExplorer = !showFontExplorer"
       >
-        <svg class="h-6 w-6 mx-3" viewBox="0 0 24 24">
+        <svg class="h-6 w-6 min-[1536px]:mx-3" viewBox="0 0 24 24">
           <path d="M0 0h24v24H0z" fill="none" />
           <path
             fill="currentColor"
@@ -715,11 +725,11 @@ async function handlePushLive() {
 
         <template v-if="themeFonts.heading || themeFonts.body">
           <span
-            class="text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-xl p-[8px] leading-none"
+            class="max-[1700px]:hidden text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-xl p-[8px] leading-none"
             >H · {{ themeFonts.heading ?? '—' }}</span
           >
           <span
-            class="text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl p-[8px] leading-none"
+            class="max-[1700px]:hidden text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl p-[8px] leading-none"
             >B · {{ themeFonts.body ?? '—' }}</span
           >
         </template>

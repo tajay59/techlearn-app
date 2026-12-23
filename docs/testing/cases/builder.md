@@ -242,8 +242,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-10 · *Run* auto, J-4 · *As* author · *Today* pass
 
 1. In the builder, choose Preview, then switch to the mobile preview.
+2. Go back to editing, and make the window 1,280, 1,366 and 1,536 px wide.
 
-**Expected:** The preview matches what readers will see on a computer and on a phone, with the builder's handles and outlines gone; hidden blocks aren't shown. Closing the preview returns to editing with nothing changed.
+**Expected:** The preview matches what readers will see on a computer and on a phone, with the builder's handles and outlines gone; hidden blocks aren't shown. Closing the preview returns to editing with nothing changed. At every width the top bar fits the window, and shows the title and the whole of "Submit for Review".
 
 ## BLD-11 Accessibility warnings
 
