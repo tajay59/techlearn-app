@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import IO
 
 import structlog
-from PIL import Image
+from PIL import Image, ImageOps
 
 from storage import storage
 
@@ -35,9 +35,19 @@ async def save_file(
     return storage.save_stream(stream, key)
 
 
+def _upright(img: Image.Image) -> Image.Image:
+    """The picture turned the way its EXIF data says it was taken. A phone stores
+    a photo as the sensor saw it, and the copies have no EXIF data to say so."""
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception as exc:  # damaged EXIF data; the picture itself is fine
+        logger.warning("image_orientation_unreadable", error=str(exc))
+        return img
+
+
 def _read_picture(stored_ref: str) -> Image.Image:
-    """The picture at the size for pages, without its EXIF data and colour
-    profile. Made small straight away, as the full size is the most memory."""
+    """The picture at the size for pages, upright, without its EXIF data and
+    colour profile. Made small straight away, as the full size is the most memory."""
     try:
         with Image.open(stored_ref) as img:
             limit = MAX_PIXELS_JPEG if img.format == "JPEG" else MAX_PIXELS
@@ -55,6 +65,7 @@ def _read_picture(stored_ref: str) -> Image.Image:
             small = img if img.mode == mode else img.convert(mode)
             small.thumbnail(WEB_SIZE, Image.LANCZOS)
             small.load()
+            small = _upright(small)
             # Strip EXIF/metadata to avoid leaking location or device info.
             small.info.pop("exif", None)
             small.info.pop("icc_profile", None)
@@ -111,7 +122,9 @@ def resize_image(source_ref: str, asset_id: str, variant: str, width: int) -> st
     filesystem path (local backend).
     """
     with Image.open(source_ref) as img:
-        img = img.convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
+        img = _upright(
+            img.convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
+        )
         if img.width > width:
             img = img.resize(
                 (width, round(img.height * width / img.width)), Image.LANCZOS

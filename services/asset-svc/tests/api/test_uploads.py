@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageColor
 from samples import (
     ASSETS,
     avi,
@@ -152,6 +152,67 @@ async def test_the_web_copy_keeps_transparency_and_drops_the_cameras_details(
     assert web.getchannel("A").getextrema() == (0, 0)
     for copy in ("optimized_path", "thumbnail_path"):
         assert not opened(content(docs[photo][copy])).getexif()
+
+
+FLIP = Image.Transpose
+# How a camera stores an upright picture, by the EXIF mark that says so.
+STORED = {
+    1: None,
+    2: FLIP.FLIP_LEFT_RIGHT,
+    3: FLIP.ROTATE_180,
+    4: FLIP.FLIP_TOP_BOTTOM,
+    5: FLIP.TRANSPOSE,
+    6: FLIP.ROTATE_90,
+    7: FLIP.TRANSVERSE,
+    8: FLIP.ROTATE_270,
+}
+CORNERS = {(0, 0): "red", (1, 0): "lime", (0, 1): "blue", (1, 1): "white"}
+
+
+def photo(mark: int, fmt: str = "JPEG") -> bytes:
+    """96 by 48 when upright, with a colour in each corner."""
+    upright = Image.new("RGB", (96, 48))
+    for (x, y), colour in CORNERS.items():
+        upright.paste(colour, (x * 48, y * 24, x * 48 + 48, y * 24 + 24))
+    stored = upright.transpose(STORED[mark]) if STORED[mark] is not None else upright
+    exif = Image.Exif()
+    exif[0x0112] = mark
+    out = io.BytesIO()
+    stored.save(out, fmt, exif=exif)
+    return out.getvalue()
+
+
+def assert_upright(copy: Image.Image) -> None:
+    assert copy.width == 2 * copy.height
+    for (x, y), colour in CORNERS.items():
+        at = (copy.width * (1 + 2 * x) // 4, copy.height * (1 + 2 * y) // 4)
+        got, wanted = copy.convert("RGB").getpixel(at), ImageColor.getrgb(colour)
+        assert isinstance(got, tuple)
+        assert all(abs(g - w) < 40 for g, w in zip(got, wanted, strict=True)), (x, y)
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+@pytest.mark.parametrize("mark", STORED)
+async def test_a_photo_is_shown_the_way_it_was_taken(api, db, tokens, mark, fmt):
+    asset_id = await uploaded(api, tokens.user("author"), photo(mark, fmt))
+    doc = await db.assets.find_one({"_id": asset_id})
+    assert (doc["image_width"], doc["image_height"]) == (96, 48)
+    for copy in ("optimized_path", "thumbnail_path"):
+        assert_upright(opened(content(doc[copy])))
+    # Also when its web copy is only made now, from the file as uploaded.
+    await db.assets.update_one({"_id": asset_id}, {"$set": {"optimized_path": None}})
+    r = await api.get(f"/media/{asset_id}")
+    assert r.status_code == 200
+    assert_upright(opened(r.content))
+
+
+@pytest.mark.parametrize("junk", [b"Exif\0\0junk", b"Exif\0\0MM\0*\xff\xff\xff\xff"])
+async def test_a_photo_with_damaged_exif_data_is_still_accepted(api, db, tokens, junk):
+    out = io.BytesIO()
+    Image.new("RGB", (96, 48)).save(out, "JPEG", exif=junk)
+    asset_id = await uploaded(api, tokens.user("author"), out.getvalue())
+    doc = await db.assets.find_one({"_id": asset_id})
+    assert (doc["image_width"], doc["image_height"]) == (96, 48)
 
 
 async def test_a_file_larger_than_the_memory_buffer_is_stored_whole(
