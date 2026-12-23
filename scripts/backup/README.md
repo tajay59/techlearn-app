@@ -1,8 +1,8 @@
 # Backups
 
 `techlearn-backup.sh` runs every night on the production server
-(`techlearn-backup.timer`, about 03:15 server time). Each run writes a folder
-under `/var/backups/techlearn/` and the newest 7 are kept:
+(`techlearn-backup.timer`, about 03:15 server time), and `deploy.sh` runs it
+before every deploy. Each run writes a folder under `/var/backups/techlearn/`:
 
 | File | What |
 |---|---|
@@ -10,6 +10,10 @@ under `/var/backups/techlearn/` and the newest 7 are kept:
 | `media.tar.gz.age` | the `assets` and `videos` volumes |
 | `env.age` | the server's `.env`; `FERNET_KEY` in it is needed to read stored broker passwords, and `MFA_ENCRYPTION_KEY` to read authenticator-app secrets: without it nobody with two-step sign-in can sign in |
 | `SHA256SUMS`, `COMMIT` | checksums of the encrypted files; the commit that was checked out |
+
+Kept are the newest run of each of the last 7 days that have one, and the 2
+newest runs: at most 8. So a day of deploys doesn't push out the nights before
+it. A day is the UTC date in the run's name.
 
 Every file is encrypted with [age](https://age-encryption.org) to the public
 keys in `/etc/techlearn-backup/recipients.txt`. The private key is not on the
@@ -37,7 +41,8 @@ journalctl -u techlearn-backup.service -n 20  # check it
 ```
 
 Settings can be overridden in `/etc/techlearn-backup/backup.env`, for example
-`KEEP=14` or `MIN_FREE_GB=20`. The run refuses to start when the media copy
+`KEEP_DAYS=14` or `MIN_FREE_GB=20` (`KEEP_NEWEST` is the number of newest runs
+kept besides). The run refuses to start when the media copy
 would leave less than `MIN_FREE_GB` (default 10) free.
 
 ## Restore
@@ -105,7 +110,7 @@ visible to it.
 
 | Script | Runs on | Keeps |
 |---|---|---|
-| `pull-backups.ps1` | Your Windows PC, daily and at logon | The newest 7 |
+| `pull-backups.ps1` | Your Windows PC, daily and at logon | What the server keeps: the newest run of each of the last 7 days, and the 2 newest runs |
 | `pull-backups.sh` | A NAS or any Linux machine, every night | The newest run of each of the last 7 days, 4 weeks and 6 months |
 
 Both copy only the runs they will keep, check every file against the run's
@@ -148,10 +153,15 @@ Set-Content $HOME\.ssh\techlearn_pull_ping.txt '<ping URL>'
 $a = New-ScheduledTaskAction -Execute powershell.exe -Argument ('-NoProfile -ExecutionPolicy Bypass -File "C:\path\to\scripts\backup\pull-backups.ps1" ' +
   "-From techlearn-pull@<server> -Dest D:\TechLearnBackups -Key $HOME\.ssh\techlearn_pull -PingUrlFile $HOME\.ssh\techlearn_pull_ping.txt")
 $t = @((New-ScheduledTaskTrigger -Daily -At 9am), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+$t[1].Delay = 'PT3M'   # after logon the network needs a moment
 Register-ScheduledTask -TaskName 'TechLearn backup pull' -Action $a -Trigger $t `
-  -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2))
+  -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)
 Start-ScheduledTask 'TechLearn backup pull'
 ```
+
+Without the two battery settings, Windows doesn't start the task while a
+laptop runs on its battery.
 
 ### A NAS or a Linux machine
 
@@ -171,7 +181,7 @@ then run it every night after the server's backup, for example from cron:
 It needs bash, `sftp`, `sha256sum`, `awk` and `curl`.
 
 Once the NAS has pulled for a week without a miss, the server needs to keep
-only 2 nights: `KEEP=2` in `/etc/techlearn-backup/backup.env`.
+only 2 nights: `KEEP_DAYS=2` in `/etc/techlearn-backup/backup.env`.
 
 ## Healthchecks.io and the disk check
 

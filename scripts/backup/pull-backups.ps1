@@ -5,11 +5,12 @@ Copies TechLearn's encrypted backups off the server to this Windows PC.
 .DESCRIPTION
 Run by a Task Scheduler task, daily and at logon (scripts/backup/README.md).
 Over SFTP, read-only, as the server's techlearn-pull account. Of the server's
-runs and the copies here together it keeps the newest -Keep. It copies each
-of those this PC doesn't have into a .partial- folder, checks every file
-against the run's SHA256SUMS, and only then gives it its name. It removes the
-older copies only when every copy this time checked out. The copies stay encrypted: the backup key is not
-needed here.
+runs and the copies here together it keeps what the server keeps: the newest
+of each of the last -KeepDays days that have one, and the -KeepNewest newest.
+It copies each of those this PC doesn't have into a .partial- folder, checks
+every file against the run's SHA256SUMS, and only then gives it its name. It
+removes the other copies only when every copy this time checked out. The
+copies stay encrypted: the backup key is not needed here.
 
 With -PingUrlFile, Healthchecks.io is told how it went. The file holds the
 check's ping URL, which is a secret, so it isn't passed on the command line.
@@ -26,7 +27,8 @@ param(
     [int]$Port = 22,
     [string]$Key = '',
     [string]$KnownHosts = '',
-    [ValidateRange(1, 1000)][int]$Keep = 7,
+    [ValidateRange(1, 1000)][int]$KeepDays = 7,
+    [ValidateRange(0, 1000)][int]$KeepNewest = 2,
     [int]$MaxAgeHours = 72,
     [string]$PingUrlFile = ''
 )
@@ -100,6 +102,19 @@ function Get-LocalRuns {
     @(Get-ChildItem -LiteralPath $Dest -Directory | Where-Object { $_.Name -match $RunRe } | Sort-Object Name | ForEach-Object { $_.Name })
 }
 
+# Of these runs, those to keep. A day is the UTC date in a run's name.
+function Select-RunsToKeep([string[]]$Runs) {
+    $days = @{}
+    $n = 0
+    foreach ($run in @($Runs | Sort-Object -Unique -Descending)) {
+        $n++
+        $day = $run.Substring(0, 8)
+        $newDay = -not $days.ContainsKey($day)
+        $days[$day] = $true
+        if ($n -le $KeepNewest -or ($newDay -and $days.Count -le $KeepDays)) { $run }
+    }
+}
+
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 Send-Ping 'start' ''
 
@@ -108,8 +123,8 @@ if ($list.Code -ne 0) { Stop-Run "couldn't list the server's backups: $($list.Ou
 $remote = @($list.Out | ForEach-Object { $_.Trim() -replace '^\./', '' } | Where-Object { $_ -match $RunRe } | Sort-Object)
 if ($remote.Count -eq 0) { Stop-Run 'the server lists no backups' }
 
-# The newest -Keep of the server's runs and the copies here together.
-$keepSet = @(@($remote) + @(Get-LocalRuns) | Sort-Object -Unique | Select-Object -Last $Keep)
+# What to keep, of the server's runs and the copies here together.
+$keepSet = @(Select-RunsToKeep (@($remote) + @(Get-LocalRuns)))
 
 Get-ChildItem -LiteralPath $Dest -Directory -Filter '.partial-*' | Remove-Item -Recurse -Force
 $pulled = 0
