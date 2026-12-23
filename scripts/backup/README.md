@@ -148,7 +148,7 @@ restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... pc
 ssh-keygen -t ed25519 -f $HOME\.ssh\techlearn_pull -N '""'   # add the .pub line on the server
 # Once, to check the server's key and remember it:
 sftp -i $HOME\.ssh\techlearn_pull -o StrictHostKeyChecking=accept-new techlearn-pull@<server>
-# The Healthchecks.io ping URL of the "off-site (PC)" check, kept out of the task's command line:
+# The ping URL of the "off-site (PC)" check (or an Uptime Kuma push address, see below), kept out of the task's command line:
 Set-Content $HOME\.ssh\techlearn_pull_ping.txt '<ping URL>'
 $a = New-ScheduledTaskAction -Execute powershell.exe -Argument ('-NoProfile -ExecutionPolicy Bypass -File "C:\path\to\scripts\backup\pull-backups.ps1" ' +
   "-From techlearn-pull@<server> -Dest D:\TechLearnBackups -Key $HOME\.ssh\techlearn_pull -PingUrlFile $HOME\.ssh\techlearn_pull_ping.txt")
@@ -161,7 +161,8 @@ Start-ScheduledTask 'TechLearn backup pull'
 ```
 
 Without the two battery settings, Windows doesn't start the task while a
-laptop runs on its battery.
+laptop runs on its battery. With `-MaxAgeHours 30`, a night without a backup
+counts as a fault the next day, not after 3 days.
 
 ### A NAS or a Linux machine
 
@@ -197,6 +198,16 @@ with it can report "all good".
 | disk | `techlearn-diskcheck.sh`, hourly: success while every disk is under 80% full, failure above | 1 hour, 1 hour |
 | off-site (PC) | `pull-backups.ps1` | 1 day, 2 days |
 | off-site (NAS) | `pull-backups.sh` | 1 day, 2 hours |
+
+Where Uptime Kuma runs on the PC that pulls, a **Push** monitor in it can take
+the place of "off-site (PC)": put its push address in the ping file. Give it a
+heartbeat interval of 172800 seconds (2 days), 1 retry and a retry interval of
+3600 seconds. `pull-backups.ps1` reports each good copy and each fault, and
+Uptime Kuma alerts after two faults in a row. A laptop is often without a
+connection, so not reaching the server counts as a fault only once the newest
+copy on the PC is older than `-MaxAgeHours`. The 2 days are for a task that no
+longer runs at all: Uptime Kuma counts them again each time it starts, so a PC
+that restarts more often than that doesn't get this last alert.
 
 The disk check, once, as root on the server:
 
