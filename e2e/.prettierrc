@@ -1,0 +1,8 @@
+# Prettier (CONTRIBUTING 6.1, CC-3): the style most files already had, so that
+# the one reformat stayed small. `npm run format` lays out the frontend;
+# `npm run format:check` is the CI check. Two-space indent and LF come from
+# Prettier's defaults and .editorconfig.
+semi: false
+singleQuote: true
+printWidth: 100
+arrowParens: avoid

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import ViewerSerialMonitor from '@/components/viewer/blocks/ViewerSerialMonitor.vue'
 
 const props = defineProps<{ block: AnyBlock; preview: boolean }>()
-const p = props.block.props as Record<string, any>
+// The store replaces a block's settings on each change, so read them each time.
+const p = computed(() => props.block.props as Record<string, any>)
 </script>
 
 <template>

@@ -32,7 +32,7 @@ Option 3, as built:
 ## Consequences
 
 - No merge screen is needed; a second person sees "locked by …" (PRD BLD-9).
-- **A closed tab keeps the lock for up to 10 minutes.** The release on tab close doesn't work: `navigator.sendBeacon` sends a POST with no token to a DELETE route (TAD RISK-25).
+- **A closed tab keeps the lock for up to 10 minutes.** The release on tab close doesn't work: `navigator.sendBeacon` sends a POST with no token to a DELETE route (TAD RISK-25). **Fixed:** the builder sends the DELETE with a `keepalive` fetch, since 2026-12-23 on `pagehide`, which Safari sends too.
 - **The lock isn't tied to permission.** Any signed-in user, a reader included, can take the lock on any tutorial and then save versions into it (TAD RISK-3). Fix: acquiring the lock, saving and restoring require the tutorial's author, or an editor or admin.
 - **Redis may evict a lock** under memory pressure (`allkeys-lru`), which lets a second editor in (RISK-13, [ADR-0027](0027-separate-durable-and-cache-redis.md)).
 - Editors and admins can read a locked tutorial's tree; others get 423.

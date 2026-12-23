@@ -11,7 +11,7 @@ Cases for PRD section 6.1 (READ-1 to READ-6). The format, the seed and the meani
 1. Signed out, open `/learn` and open the seed's published tutorial.
 2. Scroll to the end.
 
-**Expected:** The tutorial opens at `/tutorial/<slug>` and every block is shown, in order. Nothing asks the reader to sign in except quizzes and polls. No error toast. The tutorial's own bar shows Back to Learn and a progress bar, and no Edit button.
+**Expected:** The tutorial opens at `/tutorial/<slug>` and every block is shown, in order. Nothing asks the reader to sign in except quizzes and polls. No error toast. The tutorial's own bar shows All tutorials and a progress bar, and no Edit button.
 
 ### TC-READ-02 Every block type renders for a reader
 
@@ -24,11 +24,11 @@ Cases for PRD section 6.1 (READ-1 to READ-6). The format, the seed and the meani
 
 ### TC-READ-03 An unpublished tutorial is never shown
 
-*Proves* READ-1, PUB-4 · *Run* auto, J-5 · *As* anonymous · *Today* pass, with FLOW-5
+*Proves* READ-1, PUB-4 · *Run* auto, J-5 · *As* anonymous · *Today* pass
 
 1. Signed out, open `/tutorial/<slug>` for the seed's draft, in-review, approved and archived tutorials, and for a slug that doesn't exist.
 
-**Expected:** None of their content is shown. Today the reader lands on `/learn` without a message (FLOW-5). *Changes with* APD F-3: a "Page not found" page with search, Learn and Home.
+**Expected:** None of their content is shown. Each address says "That tutorial isn't available.", with ways to other tutorials.
 
 ## READ-2 Home page
 

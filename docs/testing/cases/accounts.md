@@ -8,7 +8,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 ### TC-ACC-01 Sign up with an e-mail code and become a learner
 
-*Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* pass, with FLOW-19
+*Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* fail for the welcome e-mail (TPF-10); the rest passes
 
 1. Open `/register`. Enter a username, a new e-mail address and a password that meets the rules; confirm the password; tick "I am 16 or older".
 2. Read the code in the e-mail "Verify your TechLearn email" and enter it.
@@ -92,14 +92,14 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 **Expected:** Both times the person is still signed in without seeing the Log in page. The sign-in lasts up to 7 days without a visit, and at most 30 days in all.
 
-### TC-ACC-10 Log out
+### TC-ACC-10 Sign out
 
 *Proves* ACC-3 · *Run* auto, J-2 · *As* student · *Today* pass
 
-1. Sign in, then choose Log out.
+1. Sign in, then choose Sign out.
 2. Press Back, then reload.
 
-**Expected:** Step 1 opens `/login`. After step 2 the person is still signed out: guarded pages send them to Log in, and the old refresh cookie can't start a new session (the API refuses it).
+**Expected:** Step 1 opens `/login`. After step 2 the person is still signed out: guarded pages send them to Sign in, and the old refresh cookie can't start a new session (the API refuses it).
 
 ### TC-ACC-11 Wrong password
 

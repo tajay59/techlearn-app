@@ -49,6 +49,17 @@ updates:
       # (.pre-commit-config.yaml). Change both, then run `npm run format`.
       - dependency-name: "prettier"
 
+  # The browser tests (e2e/). A new Playwright brings new browsers.
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    groups:
+      e2e:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "prettier"   # the same version as the frontend's
+
   - package-ecosystem: docker
     directories:
       - /frontend

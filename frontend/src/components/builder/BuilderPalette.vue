@@ -417,8 +417,10 @@ function addBlock(item: ComponentDef) {
 </script>
 
 <template>
+  <!-- absolute: inside the layout below the top bar, not over the bar -->
   <VNavigationDrawer
     v-model="componentDrawer"
+    absolute
     location="left"
     :width="250"
     color="white"

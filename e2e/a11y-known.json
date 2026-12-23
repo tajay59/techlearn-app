@@ -1,0 +1,242 @@
+[
+  {
+    "page": "admin tutorials",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin tutorials",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin tutorials",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin tutorials",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder locked",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: details",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: details",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: details",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: details",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: mobile",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: mobile",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: preview",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: preview",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: settings",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: settings",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: settings",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: settings",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: versions",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: versions",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: versions",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: versions",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "dashboard",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "dashboard",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "dashboard: new tutorial",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "dashboard: new tutorial",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "forgot password",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "home",
+    "rule": "label-content-name-mismatch",
+    "finding": "DES-18"
+  },
+  {
+    "page": "learn",
+    "rule": "label-content-name-mismatch",
+    "finding": "DES-18"
+  },
+  {
+    "page": "profile",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "reset password: code",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "reset password: code",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "reset password: done",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "reset password: new password",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "reset password: new password",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign in",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign in",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "sign in",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign up",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign up",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "sign up",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "tutorial with every block",
+    "rule": "aria-progressbar-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "tutorial with every block",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "tutorial with every block",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "tutorial with every block",
+    "rule": "scrollable-region-focusable",
+    "finding": "DES-17"
+  }
+]

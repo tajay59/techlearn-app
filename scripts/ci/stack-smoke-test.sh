@@ -11,7 +11,13 @@
 # (outside CI), so it can never clobber real configuration: run it from a
 # clean checkout, e.g. `git worktree add ../techlearn-smoke && cd ../techlearn-smoke`.
 #
-# KEEP_STACK=1 leaves the stack running afterwards for debugging.
+# KEEP_STACK=1 leaves the stack and its .env in place: for debugging, or for the
+# browser tests, which run on it next (scripts/ci/browser-tests.sh).
+#
+# To run it beside a development stack, give it a project name, the layer that
+# moves it off port 80, and its address (e2e/README.md):
+#   COMPOSE_PROJECT_NAME=techlearn-e2e EXTRA_LAYER=e2e/compose.local.yml \
+#     BASE_URL=http://localhost:8180 KEEP_STACK=1 scripts/ci/stack-smoke-test.sh build
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -26,7 +32,9 @@ cd "$(dirname "$0")/../.."
 export IMAGE_REGISTRY="${IMAGE_REGISTRY:-local}"
 export TECHLEARN_TAG="${TECHLEARN_TAG:-smoke}"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
-BASE_URL="http://localhost"
+[[ -n "${EXTRA_LAYER:-}" ]] && COMPOSE+=(-f "$EXTRA_LAYER")
+BASE_URL="${BASE_URL:-http://localhost}"
+PYTHON="${PYTHON:-python3}"
 CREATED_ENV=0
 
 log()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -155,7 +163,14 @@ remaining() {
   curl -s -o /dev/null -D - -H "X-Forwarded-For: $1" "$BASE_URL/api/v1/tutorials/published" \
     | tr -d '\r' | awk -F': ' 'tolower($1) == "x-ratelimit-remaining-minute" {print $2}'
 }
-a1="$(remaining 203.0.113.7)"; a2="$(remaining 203.0.113.7)"; b1="$(remaining 198.51.100.9)"
+a1="$(remaining 203.0.113.7)"
+# Kong counts a request in the background, so the next one may still see the old count.
+for _ in 1 2 3 4 5; do
+  a2="$(remaining 203.0.113.7)"
+  [[ -n "$a1" && "$a2" -lt "$a1" ]] && break
+  sleep 1
+done
+b1="$(remaining 198.51.100.9)"
 [[ -n "$a1" && "$a2" -lt "$a1" && "$b1" -gt "$a2" ]] \
   || fail "rate limits don't count clients separately (A: $a1 then $a2, B: $b1)"
 pass "rate limits count each client separately (A: $a1 then $a2, B: $b1)"
@@ -180,7 +195,7 @@ pass "services run as non-root and use their own MongoDB users"
 # Access rules and the review workflow, end to end (ADR-0009).
 log "Workflow checks"
 "${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
-python3 scripts/ci/workflow_check.py "$BASE_URL"
+"$PYTHON" scripts/ci/workflow_check.py "$BASE_URL"
 
 # Only nginx may publish ports to the host in production.
 exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"

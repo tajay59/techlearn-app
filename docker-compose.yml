@@ -101,6 +101,11 @@ services:
       KONG_TRUSTED_IPS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
       KONG_REAL_IP_HEADER: X-Real-IP
       KONG_REAL_IP_RECURSIVE: "off"
+      # A container that is made again, as in a deploy, can get another address.
+      # Docker says an address holds for 10 minutes; ask again after 10 seconds,
+      # as nginx does, and don't use the old one meanwhile.
+      KONG_DNS_VALID_TTL: "10"
+      KONG_DNS_STALE_TTL: "0"
     volumes:
       - ./kong/kong.yml:/kong/kong.yml:ro
     depends_on:

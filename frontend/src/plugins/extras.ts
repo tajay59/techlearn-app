@@ -3,7 +3,7 @@
 // pages only PrimeVue: on a slow phone the rest would hold up the first paint
 // or compete with the page's own code and pictures.
 
-import { ref, watch, type App } from 'vue'
+import { shallowRef, watch, type App, type Component } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { tokenColours } from './vuetifyTheme'
@@ -15,8 +15,9 @@ const READING_PAGES = new Set(['/tutorial/[slug]'])
 /** Account pages: PrimeVue's text inputs and toasts, but neither Vuetify nor the icon font. */
 const ACCOUNT_PAGES = new Set(['/login', '/register', '/forgot-password', '/reset-password'])
 
-/** True once PrimeVue is installed, so the app shell can show its toasts. */
-export const primeVueReady = ref(false)
+/** What shows PrimeVue's messages (toasts), for the app shell. It loads with
+ *  PrimeVue, before the page is set up: a message that nothing shows yet is lost. */
+export const messages = shallowRef<Component | null>(null)
 
 let icons: Promise<unknown> | null = null
 let vuetify: Promise<void> | null = null
@@ -85,11 +86,13 @@ function loadPrimeVue(app: App) {
         { default: Aura },
         { default: ToastService },
         { default: ConfirmationService },
+        { default: Toast },
       ] = await Promise.all([
         import('primevue/config'),
         import('@primevue/themes/aura'),
         import('primevue/toastservice'),
         import('primevue/confirmationservice'),
+        import('primevue/toast'),
         import('primeicons/primeicons.css'),
       ])
       app.use(PrimeVue, {
@@ -97,7 +100,7 @@ function loadPrimeVue(app: App) {
       })
       app.use(ToastService)
       app.use(ConfirmationService)
-      primeVueReady.value = true
+      messages.value = Toast
     })(),
     () => {
       primeVue = null

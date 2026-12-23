@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { AnyBlock } from '@/types/tutorial'
 import { useShiki, highlight, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
@@ -9,7 +9,8 @@ import ViewerCodeBlock from '@/components/viewer/blocks/ViewerCodeBlock.vue'
 const props = defineProps<{ block: AnyBlock; preview: boolean }>()
 
 const builder = useBuilderStore()
-const p = props.block.props as Record<string, any>
+// The store replaces a block's settings on each change, so read them each time.
+const p = computed(() => props.block.props as Record<string, any>)
 
 const codeEditMode = ref<'edit' | 'preview'>('edit')
 const { getHighlighter } = useShiki()
@@ -32,17 +33,26 @@ function parseHighlightLines(v: unknown): number[] {
 
 async function renderCode() {
   const h = await getHighlighter()
-  const theme = (p.theme as BundledTheme) || DEFAULT_THEME
-  const lang = ((p.language as string) || 'text').toLowerCase()
-  const lines = parseHighlightLines(p.highlight_lines ?? p.highlightLines)
-  codeHtml.value = highlight(h, (p.code as string) || '', lang, theme, lines)
+  const theme = (p.value.theme as BundledTheme) || DEFAULT_THEME
+  const lang = ((p.value.language as string) || 'text').toLowerCase()
+  const lines = parseHighlightLines(p.value.highlight_lines ?? p.value.highlightLines)
+  codeHtml.value = highlight(h, (p.value.code as string) || '', lang, theme, lines)
   const match = codeHtml.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
   const themeIsDark = SHIKI_THEMES.find(t => t.value === theme)?.dark !== false
   codeBg.value = match ? match[1] : themeIsDark ? '#1e1e1e' : '#ffffff'
 }
 
 onMounted(renderCode)
-watch(() => [p.code, p.language, p.theme, p.highlight_lines, p.highlightLines], renderCode)
+watch(
+  () => [
+    p.value.code,
+    p.value.language,
+    p.value.theme,
+    p.value.highlight_lines,
+    p.value.highlightLines,
+  ],
+  renderCode,
+)
 
 function onCodeInput(e: Event) {
   builder.updateProp(props.block.id, 'code', (e.target as HTMLTextAreaElement).value)

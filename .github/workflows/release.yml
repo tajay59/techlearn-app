@@ -4,7 +4,8 @@
 # Push to main:
 #   1. checks       the CI checks (lint, tests, type-check, secret scan)
 #   2. publish      build each image ONCE, push as  :sha-<commit>
-#   3. stack-smoke  pull exactly those images, boot the prod stack, test it
+#   3. stack-smoke  pull exactly those images, boot the prod stack, test it, and
+#                   run the browser tests in Chromium, Firefox and WebKit
 #   4. promote      point  :main  at the tested images (re-tag, no rebuild)
 #
 # Push a tag vX.Y.Z (on a release commit that already went through main):
@@ -99,7 +100,7 @@ jobs:
     if: github.ref_type == 'branch'
     needs: [meta, publish]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     permissions:
       contents: read
       packages: read
@@ -115,6 +116,11 @@ jobs:
         env:
           IMAGE_REGISTRY: ${{ needs.meta.outputs.registry }}
           TECHLEARN_TAG: ${{ needs.meta.outputs.sha-tag }}
+          KEEP_STACK: "1"   # the browser tests use it next (TC-3)
+      # A failure in any browser stops the images from being promoted (TD-7).
+      - uses: ./.github/actions/browser-tests
+        with:
+          browsers: all
       - name: Scan the pushed images (Trivy; fails on High or Critical with a fix)
         run: scripts/ci/scan-images.sh
         env:

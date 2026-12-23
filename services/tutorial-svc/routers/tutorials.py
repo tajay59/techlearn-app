@@ -17,7 +17,7 @@ from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
 from utils import home_counts, mqtt_access
-from utils.access import get_editable_tutorial, oid
+from utils.access import get_editable_tutorial, oid, own_id
 from utils.auth import get_current_user
 from utils.details import (
     check_may_change_details,
@@ -129,10 +129,12 @@ async def list_tutorials(
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
-    _, role = current_user
-    if role not in ("editor", "admin"):
+    user_id, role = current_user
+    if role not in ("author", "editor", "admin"):
         raise HTTPException(status_code=403)
-    query = {"status": status_filter} if status_filter else {}
+    query: dict = {"status": status_filter} if status_filter else {}
+    if role == "author":
+        query["author_id"] = own_id(user_id)  # for their Dashboard (PRD PUB-6)
     tutorials = await db.tutorials.find(query).to_list(length=200)
     return [_serialize(t) for t in tutorials]
 

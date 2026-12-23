@@ -84,6 +84,7 @@ mosquitto/passwd
 # Local media and third-party reference material (not used at runtime)
 videos/
 *.mp4
+!/tests/seed/files/*.mp4
 /localhost_5173_.png
 /vuetifyjs.com_*.png
 /Vuetify + TailwindCSS*.pdf

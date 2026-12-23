@@ -148,7 +148,13 @@ function openDrawer(child: AnyBlock) {
 
             <!-- Add block button + picker -->
             <div v-if="!preview">
-              <VMenu v-model="showPicker" :close-on-content-click="false" location="bottom start">
+              <!-- Every tab opened so far stays on the page, so only the open tab's menu may show. -->
+              <VMenu
+                :model-value="showPicker && activeTab === t.id"
+                :close-on-content-click="false"
+                location="bottom start"
+                @update:model-value="v => (showPicker = v)"
+              >
                 <template #activator="{ props: menuProps }">
                   <button
                     v-bind="menuProps"

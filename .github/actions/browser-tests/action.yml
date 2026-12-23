@@ -1,0 +1,45 @@
+# The browser tests (Test Strategy section 4.4), on the stack that
+# scripts/ci/stack-smoke-test.sh left running in the same job (KEEP_STACK=1).
+# Used by ci.yml (Chromium) and release.yml (all browsers, on the published
+# images).
+name: Browser tests
+description: Run the Playwright suite in e2e/ on the running stack
+
+inputs:
+  browsers:
+    description: '"chromium" (desktop and phone) or "all" (Firefox and WebKit too)'
+    default: chromium
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        cache: npm
+        cache-dependency-path: e2e/package-lock.json
+    - name: Install Playwright and its browsers
+      shell: bash
+      working-directory: e2e
+      env:
+        BROWSERS: ${{ inputs.browsers == 'all' && 'chromium firefox webkit' || 'chromium' }}
+      run: |
+        npm ci --no-audit --no-fund
+        # shellcheck disable=SC2086  # one word per browser
+        npx playwright install --with-deps $BROWSERS
+    - name: Browser tests
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: scripts/ci/browser-tests.sh "$BROWSERS"
+    - name: Keep the traces, screenshots and videos
+      # Also after a pass with a flaky test, whose first try left a trace.
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: browser-tests
+        path: |
+          e2e/playwright-report/
+          e2e/test-results/
+        if-no-files-found: ignore
+        retention-days: 14

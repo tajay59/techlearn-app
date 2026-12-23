@@ -62,7 +62,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 |---|---|---|---|---|
 | GET | `/api/v1/tutorials/simulation-sites` | The sites simulation blocks may show | signed-in | 600 a minute per client IP |
 | PUT | `/api/v1/tutorials/simulation-sites` | Replace the list of simulation sites | admin | — |
-| GET | `/api/v1/tutorials` | List tutorials (admin view) | editor, admin | 600 a minute per client IP |
+| GET | `/api/v1/tutorials` | List tutorials (Dashboard and admin view) | author, editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/tutorials` | Create a tutorial | author, editor, admin | — |
 | GET | `/api/v1/tutorials/public/stats` | Figures for the home page | anyone | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/categories` | Categories of published tutorials, with counts | anyone | 600 a minute per client IP |

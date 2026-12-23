@@ -15,16 +15,17 @@ interface Question {
   explanation?: string
 }
 
-const p = props.block.props as Record<string, any>
-const questions: Question[] = p.questions ?? []
-const passScore: number = p.pass_score ?? 70
-const showAnswers: boolean = p.show_answers !== false
+// The store replaces a block's settings on each change, so read them each time.
+const p = computed(() => props.block.props as Record<string, any>)
+const questions = computed<Question[]>(() => p.value.questions ?? [])
+const passScore = computed<number>(() => p.value.pass_score ?? 70)
+const showAnswers = computed<boolean>(() => p.value.show_answers !== false)
 
 const selected = ref<Record<number, number>>({})
 const submitted = ref(false)
 const score = ref(0)
 
-const allAnswered = computed(() => questions.every((_, i) => selected.value[i] !== undefined))
+const allAnswered = computed(() => questions.value.every((_, i) => selected.value[i] !== undefined))
 
 function choose(qIdx: number, optIdx: number) {
   if (submitted.value) return
@@ -35,11 +36,12 @@ function choose(qIdx: number, optIdx: number) {
 // (PRODUCT.md). Only a signed-in learner's score is saved.
 function submit() {
   let correct = 0
-  questions.forEach((q, i) => {
+  questions.value.forEach((q, i) => {
     const chosen = selected.value[i]
     if (chosen !== undefined && q.options[chosen]?.correct) correct++
   })
-  score.value = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0
+  score.value =
+    questions.value.length > 0 ? Math.round((correct / questions.value.length) * 100) : 0
   submitted.value = true
 
   if (!auth.isAuthenticated) return
@@ -47,8 +49,8 @@ function submit() {
     .post(`/progress/${props.tutorialId}/quiz`, {
       quiz_block_id: props.block.id,
       score: correct,
-      max_score: questions.length,
-      passed: score.value >= passScore,
+      max_score: questions.value.length,
+      passed: score.value >= passScore.value,
     })
     .catch(() => {})
 }
@@ -59,7 +61,7 @@ function retry() {
   score.value = 0
 }
 
-const passed = computed(() => score.value >= passScore)
+const passed = computed(() => score.value >= passScore.value)
 </script>
 
 <template>

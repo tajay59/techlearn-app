@@ -28,10 +28,11 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 *Proves* PLT-2, BLK-1 · *Run* auto, J-4 (security checks) · *As* author, anonymous · *Today* pass
 
-1. Add simulation blocks pointing at an `https` page on another site, at an `http` page, and at a TechLearn page.
-2. Publish; open the tutorial as a reader and inspect the frames.
+1. Save simulation blocks pointing at an `https` page on a site that isn't on the admin's list, at an `http` page, and at a TechLearn page.
+2. Add the first site to the list, save the block again, and take the site off the list.
+3. Publish; open the tutorial as a reader and inspect the frame.
 
-**Expected:** The `https` page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`; the other two frames stay empty. A site that isn't on the admin's list of simulation sites can't be saved or restored (Security SD-7); a tutorial saved before the list keeps showing it until it is next saved. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
+**Expected:** Step 1 is refused each time (422, Security SD-7). In step 3 the page loads with `sandbox="allow-scripts allow-forms"` and `referrerpolicy="no-referrer"`, never `allow-same-origin`: a tutorial saved while its site was allowed keeps showing it until it is next saved. (The PRD's PLT-2 note describes an older build; this case is the current behaviour.)
 
 ### TC-PLT-04 Text from authors can't run scripts in the page
 
@@ -71,17 +72,17 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 ### TC-PLT-08 Motion can be reduced
 
-*Proves* PLT-3 · *Run* auto, J-1 (reduced-motion setting) · *As* anonymous · *Today* fail (DES-8)
+*Proves* PLT-3 · *Run* auto, J-1 (reduced-motion setting) · *As* anonymous · *Today* pass since 2026-12-20
 
 1. With the browser's "reduce motion" setting on, open the home page and a tutorial with a hero block.
 
-**Expected:** The banner doesn't advance by itself (or can be paused with the keyboard), and entrance animations are off. Today nothing respects the setting (DES-8).
+**Expected:** The banner doesn't advance by itself (or can be paused with the keyboard), and entrance animations are off.
 
 ## PLT-4 Our own server
 
 ### TC-PLT-09 Pages load nothing from other sites by default
 
-*Proves* PLT-4 · *Run* auto, J-1 (network log) · *As* anonymous · *Today* fail (DES-5, DES-6)
+*Proves* PLT-4 · *Run* auto, J-1 (network log) · *As* anonymous · *Today* pass since #51
 
 1. Signed out, with no optional extras configured (no R2 or CDN), open the home page, Learn, search, the shop, and a tutorial with live-data blocks but no embeds, videos from other sites or simulations. Record every network request.
 

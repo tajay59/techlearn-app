@@ -7,8 +7,8 @@
 # Run by hand:             pre-commit run --all-files
 #
 # Versions: ruff and gitleaks match RUFF_VERSION and GITLEAKS_VERSION in
-# .github/workflows/ci.yml, and Prettier the version in frontend/package.json;
-# change both together.
+# .github/workflows/ci.yml, and Prettier the version in frontend/package.json
+# and e2e/package.json; change them together.
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -31,6 +31,13 @@ repos:
         additional_dependencies: ["prettier@3.10.3"]
         entry: prettier --write --ignore-unknown --ignore-path frontend/.prettierignore
         files: ^frontend/
+        types: [text]
+      - id: prettier-e2e
+        name: prettier (browser tests)
+        language: node
+        additional_dependencies: ["prettier@3.10.3"]
+        entry: prettier --write --ignore-unknown --ignore-path e2e/.prettierignore
+        files: ^e2e/
         types: [text]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
