@@ -88,6 +88,14 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 **Expected:** Every request goes to TechLearn's own address. On `main` pages load tutorial fonts from Google Fonts and icons from Iconify's public API (Design Brief DES-5), so each reader's address reaches those sites; #51 serves both from TechLearn (checked on 2026-12-21 against the local stack: the home page, Learn, search, the shop, sign-in and 12 tutorials made no request to another site).
 
+### TC-PLT-12 The API reference is public and loads nothing from other sites
+
+*Proves* PLT-4 · *Run* auto, J-1 · *As* anonymous · *Today* pass
+
+1. Signed out, follow "API" at the foot of the home page. Open a service, the events, the guide and the changelog.
+
+**Expected:** Each page opens without an account and names the contract's version. The service's page lists its operations and who may use each; the events page lists the topics. No request goes to another site, and the browser reports nothing that the page's policy refused.
+
 ### TC-PLT-10 Readers' data stays on the server
 
 *Proves* PLT-4 · *Run* manual (with each change to storage or e-mail) · *As* admin · *Today* pass

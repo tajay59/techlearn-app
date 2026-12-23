@@ -6,9 +6,6 @@ description: |
   floats with no currency today; the Data Schema's decision D-11 moves them to
   whole cents in one store currency.
 
-  **Every product change hangs** (finding API-1): create, update and delete save
-  the change, then never answer, and the request ends in a gateway timeout.
-
 operations:
   GET /api/v1/shop/products:
     summary: Products, paged

@@ -102,9 +102,7 @@ operations:
     summary: Delete a tutorial
     description: |
       Deletes the tutorial in any status, with its versions, readers' progress, the
-      notifications about it and its editing lock; asset references stay (DATA-8;
-      the Data Schema's decision D-5 allows it only for archived tutorials, with
-      everything linked).
+      notifications about it and its editing lock; asset references stay.
     roles: [admin]
     errors: [404]
 
@@ -340,7 +338,7 @@ operations:
 
   DELETE /api/v1/tutorials/admin/locks/{tutorial_id}:
     summary: Force-release a lock
-    description: Unrecorded (DATA-11; the audit log of decision D-3 will record it).
+    description: Nothing records who did it.
     roles: [admin]
 
   GET /api/v1/tutorials/admin/locks:
@@ -490,8 +488,7 @@ operations:
     summary: Workflow history (from everyone's notifications)
     description: |
       The newest stored notifications of all users, optionally of one event. Not
-      an audit log: no actor, one record per recipient, and only some events
-      (DATA-11; decision D-3 adds `audit_log`).
+      an audit log: no actor, one record per recipient, and only some events.
     roles: [admin]
     parameters:
       event:

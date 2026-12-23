@@ -88,7 +88,10 @@ jobs:
         with:
           context: ${{ matrix.image == 'frontend' && 'frontend' || format('services/{0}', matrix.image) }}
           # The services also get the shared package as context "common" (ADR-0028).
-          build-contexts: ${{ matrix.image == 'frontend' && 'nginx=./nginx' || 'common=./libs/techlearn-common' }}
+          # The frontend gets nginx's config and the API contract, one a line.
+          build-contexts: |
+            ${{ matrix.image == 'frontend' && 'nginx=./nginx' || 'common=./libs/techlearn-common' }}
+            ${{ matrix.image == 'frontend' && 'apidocs=./docs/api' || '' }}
           push: true
           tags: ${{ steps.labels.outputs.tags }}
           labels: ${{ steps.labels.outputs.labels }}

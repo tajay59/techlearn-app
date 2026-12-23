@@ -264,7 +264,7 @@ jobs:
           jq -r '"### Coverage: frontend\n\nStores, utilities and composables: **\(.total.branches.pct)%** of branches, \(.total.lines.pct)% of lines (reported, not enforced)."' \
             coverage/coverage-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build
-        run: npx vite build
+        run: npx vite build && node scripts/build-api-reference.mjs
       - name: nginx config starts without its upstreams
         # nginx/nginx.conf resolves upstreams per request. A host it had to resolve
         # at startup fails here: this container has no network and no other services.

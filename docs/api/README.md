@@ -98,7 +98,7 @@ These describe contract 0.10.0, the code as built. Section 11 lists what changes
 
 - Every API path starts with `/api/v1`. Files are served at `/media/{asset_id}`.
 - nginx passes `/api/` and `/media/` to Kong, which routes by path prefix to a service (section 8). Kong doesn't check tokens; each service does (section 6).
-- A path that no Kong route matches gets Kong's own `404` (`{"message": "no Route matched with those values"}`), even if a service has the route. A method missing from the route's `methods` list gets the same 404.
+- A path that no Kong route matches gets Kong's own `404`, a problem of type `not-found` (section 5.2), even if a service has the route. A method missing from the route's `methods` list gets the same 404.
 - The WebSockets (`/ws/notifications`, `/ws/mqtt`) go from nginx straight to tutorial-svc, bypassing Kong and its rate limits.
 
 ### 4.2 Requests and responses
@@ -305,13 +305,13 @@ The exact limit of every route is in its `x-rate-limit` and in [ENDPOINTS.md](EN
 
 | Service | Path prefixes (after `/api/v1`) | Operations | File |
 |---|---|---|---|
-| auth-svc | `/auth` | 12 | [auth-svc.openapi.yaml](auth-svc.openapi.yaml) |
-| user-svc | `/users` | 10 | [user-svc.openapi.yaml](user-svc.openapi.yaml) |
-| tutorial-svc | `/tutorials`, `/progress`, `/tracks`, `/notifications`, and `/health` through Kong | 50 | [tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml) |
+| auth-svc | `/auth` | 21 | [auth-svc.openapi.yaml](auth-svc.openapi.yaml) |
+| user-svc | `/users` | 8 | [user-svc.openapi.yaml](user-svc.openapi.yaml) |
+| tutorial-svc | `/tutorials`, `/progress`, `/tracks`, `/notifications`, and `/health` through Kong | 69 | [tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml) |
 | asset-svc | `/assets`, and `/media` outside `/api/v1` | 23 | [asset-svc.openapi.yaml](asset-svc.openapi.yaml) |
 | settings-svc | `/settings`, `/font-pairings` | 10 | [settings-svc.openapi.yaml](settings-svc.openapi.yaml) |
 | search-svc | `/search` | 2 | [search-svc.openapi.yaml](search-svc.openapi.yaml) |
-| mqtt-svc | `/mqtt` | 11 | [mqtt-svc.openapi.yaml](mqtt-svc.openapi.yaml) |
+| mqtt-svc | `/mqtt` | 10 | [mqtt-svc.openapi.yaml](mqtt-svc.openapi.yaml) |
 | notif-svc | None: health only, internal | 1 | [notif-svc.openapi.yaml](notif-svc.openapi.yaml) |
 | shop-svc | `/shop` | 8 | [shop-svc.openapi.yaml](shop-svc.openapi.yaml) |
 

@@ -35,6 +35,7 @@ services:
       context: ./frontend
       additional_contexts:
         nginx: ./nginx
+        apidocs: ./docs/api
     # SPA and nginx.conf are baked into the image; no host mounts.
     volumes: !reset []
     # Every address, as before: DEV_BIND is for development only. HTTP_BIND

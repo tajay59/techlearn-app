@@ -109,6 +109,12 @@ const groups = computed(() => {
             class="inline-block py-1.5 text-[13px] hover:text-b-ink hover:underline no-underline transition-colors"
             >Terms of Use</RouterLink
           >
+          <!-- Not a page of the app: nginx serves it (docs/api/REFERENCE.md, section 6). -->
+          <a
+            href="/developers/api/"
+            class="inline-block py-1.5 text-[13px] hover:text-b-ink hover:underline no-underline transition-colors"
+            >API</a
+          >
         </div>
       </div>
     </div>
