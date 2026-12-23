@@ -29,6 +29,24 @@ test('TC-BLD-21 A second editor sees who holds the lock', async ({
   await expect(page).toHaveURL('/dashboard')
 })
 
+test('TC-BLD-21 An author sees that an editor holds the lock', async ({
+  newPerson,
+  newTutorial,
+  openAs,
+}) => {
+  const author = await newPerson('author')
+  const editor = await newPerson('editor')
+  const made = await newTutorial(author.api)
+  await Builder.open(await openAs(editor.session), made.id)
+
+  const page = await openAs(author.session)
+  await page.goto(`/builder/${made.id}`)
+  await expect(locked(page)).toBeVisible()
+  await expect(page.getByText(`Currently being edited by ${editor.person.fullName}`)).toBeVisible()
+  await expect(page.getByText(/Since\s+\d{1,2}:\d{2}/)).toBeVisible()
+  await expect(page).toHaveURL(`/builder/${made.id}`)
+})
+
 test('TC-BLD-23 Leaving the builder releases the lock', async ({
   newPerson,
   newTutorial,

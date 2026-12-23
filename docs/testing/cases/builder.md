@@ -204,8 +204,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. As the seed author, open a draft in the builder.
 2. As the seed editor, in another browser, open the same tutorial in the builder.
+3. The other way round: the editor has a draft open, and its author opens it.
 
-**Expected:** The editor sees "Tutorial is locked: currently being edited by *author*, since *time*" with Back to Dashboard, and can't change anything.
+**Expected:** The second person sees "Tutorial is locked: currently being edited by *name*, since *time*" with Back to Dashboard, and can't change anything.
 
 ### TC-BLD-22 The lock lasts while the builder is open
 
