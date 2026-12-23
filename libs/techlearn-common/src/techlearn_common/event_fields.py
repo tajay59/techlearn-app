@@ -20,7 +20,6 @@ _KEY_FIELDS = {
     "asset": "asset_id",
     "user": "user_id",
     "session": "user_id",
-    "shop": "product_id",
     "email": "email",
 }
 

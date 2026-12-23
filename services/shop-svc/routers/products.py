@@ -8,7 +8,6 @@ from pymongo.errors import DuplicateKeyError
 from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis
-from kafka.producer import publish
 from models.product import (
     ProductCreate,
     ProductResponse,
@@ -320,9 +319,6 @@ async def create_product(
 
     doc["_id"] = result.inserted_id
     await _invalidate_list_caches(redis)
-    await publish(
-        "shop.product_created", {"product_id": str(result.inserted_id), "sku": body.sku}
-    )
     return _serialize(doc)
 
 
@@ -356,7 +352,6 @@ async def update_product(
         raise HTTPException(status_code=404, detail="Product not found")
 
     await _invalidate_list_caches(redis)
-    await publish("shop.product_updated", {"product_id": product_id})
     return _serialize(result)
 
 
@@ -379,4 +374,3 @@ async def delete_product(
         raise HTTPException(status_code=404, detail="Product not found")
 
     await _invalidate_list_caches(redis)
-    await publish("shop.product_deleted", {"product_id": product_id})

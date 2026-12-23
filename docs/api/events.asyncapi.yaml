@@ -535,63 +535,6 @@ channels:
         bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Kafka: shop
-  shopProductCreated:
-    address: shop.product_created
-    title: shop.product_created
-    description: An admin added a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductCreated:
-        $ref: '#/components/messages/ShopProductCreated'
-    bindings:
-      kafka:
-        topic: shop.product_created
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
-  shopProductUpdated:
-    address: shop.product_updated
-    title: shop.product_updated
-    description: An admin changed a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductUpdated:
-        $ref: '#/components/messages/ShopProductUpdated'
-    bindings:
-      kafka:
-        topic: shop.product_updated
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
-  shopProductDeleted:
-    address: shop.product_deleted
-    title: shop.product_deleted
-    description: An admin deleted a product. Never sent today (API-1).
-    servers:
-      - $ref: '#/servers/kafka'
-    messages:
-      shopProductDeleted:
-        $ref: '#/components/messages/ShopProductDeleted'
-    bindings:
-      kafka:
-        topic: shop.product_deleted
-        partitions: 1
-        replicas: 1
-        topicConfiguration:
-          cleanup.policy:
-            - delete
-          retention.ms: 604800000
-        bindingVersion: 0.5.0
 
   # ---------------------------------------------------------------- Redis pub/sub
   redisUserNotifications:
@@ -993,39 +936,6 @@ operations:
     tags:
       - name: kafka
     x-source: services/settings-svc/routers/settings.py:update_banners
-  sendShopProductCreated:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductCreated'
-    title: shop-svc would send shop.product_created
-    description: |
-      Written to be sent after the product is saved, but the request hangs while
-      clearing the list cache first, so it is never sent (API-1). No service would
-      consume it (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:create_product
-  sendShopProductUpdated:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductUpdated'
-    title: shop-svc would send shop.product_updated
-    description: Never sent (API-1); no consumer (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:update_product
-  sendShopProductDeleted:
-    action: send
-    channel:
-      $ref: '#/channels/shopProductDeleted'
-    title: shop-svc would send shop.product_deleted
-    description: Never sent (API-1); no consumer (API-16).
-    tags:
-      - name: kafka
-    x-status: never sent (API-1)
-    x-source: services/shop-svc/routers/products.py:delete_product
 
   # ================================================================ Kafka consumers
   searchReceivesTutorialSaved:
@@ -2124,82 +2034,6 @@ components:
             count: 3
 
     # ------------------------------------------------------------ shop
-    ShopProductCreated:
-      name: shop.product_created
-      title: Product added
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-              - sku
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-              sku:
-                type: string
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: added
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000141
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
-            sku: ESP32-DEVKIT-V1
-    ShopProductUpdated:
-      name: shop.product_updated
-      title: Product changed
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: changed
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000151
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
-    ShopProductDeleted:
-      name: shop.product_deleted
-      title: Product deleted
-      payload:
-        allOf:
-          - $ref: '#/components/schemas/EventMetadata'
-          - type: object
-            required:
-              - product_id
-            properties:
-              product_id:
-                $ref: '#/components/schemas/ObjectId'
-      bindings:
-        kafka:
-          key:
-            $ref: '#/components/schemas/ObjectId'
-          bindingVersion: 0.5.0
-      examples:
-        - name: deleted
-          payload:
-            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000161
-            occurred_at: '2026-12-16T14:02:11.482000+00:00'
-            schema_version: 1
-            product_id: 675fb1002b3e4d5f6a7b8e01
 
     # ------------------------------------------------------------ real time
     Notification:

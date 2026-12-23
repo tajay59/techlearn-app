@@ -9,9 +9,8 @@ dependencies = [
     "uvicorn",
     "pymongo[srv]",
     "redis[asyncio]",
-    "aiokafka",
     "pydantic-settings",
-    "techlearn-common[auth,kafka,mongo]",
+    "techlearn-common[auth,mongo]",
     "structlog",
 ]
 
