@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageColor
 
 ASSETS = "/api/v1/assets"
 
@@ -75,6 +75,43 @@ def one_page_pdf(width: int = 200, height: int = 100) -> bytes:
         b"xref\n0 4\n0000000000 65535 f \n%strailer\n<< /Size 4 /Root 1 0 R >>\n"
         b"startxref\n%d\n%%%%EOF\n" % (table, len(out))
     )
+
+
+FLIP = Image.Transpose
+# How a camera stores an upright picture, by the EXIF mark that says so.
+STORED = {
+    1: None,
+    2: FLIP.FLIP_LEFT_RIGHT,
+    3: FLIP.ROTATE_180,
+    4: FLIP.FLIP_TOP_BOTTOM,
+    5: FLIP.TRANSPOSE,
+    6: FLIP.ROTATE_90,
+    7: FLIP.TRANSVERSE,
+    8: FLIP.ROTATE_270,
+}
+CORNERS = {(0, 0): "red", (1, 0): "lime", (0, 1): "blue", (1, 1): "white"}
+
+
+def photo(mark: int, fmt: str = "JPEG") -> bytes:
+    """96 by 48 when upright, with a colour in each corner."""
+    upright = Image.new("RGB", (96, 48))
+    for (x, y), colour in CORNERS.items():
+        upright.paste(colour, (x * 48, y * 24, x * 48 + 48, y * 24 + 24))
+    stored = upright.transpose(STORED[mark]) if STORED[mark] is not None else upright
+    exif = Image.Exif()
+    exif[0x0112] = mark
+    out = io.BytesIO()
+    stored.save(out, fmt, exif=exif)
+    return out.getvalue()
+
+
+def assert_upright(copy: Image.Image) -> None:
+    assert copy.width == 2 * copy.height
+    for (x, y), colour in CORNERS.items():
+        at = (copy.width * (1 + 2 * x) // 4, copy.height * (1 + 2 * y) // 4)
+        got, wanted = copy.convert("RGB").getpixel(at), ImageColor.getrgb(colour)
+        assert isinstance(got, tuple)
+        assert all(abs(g - w) < 40 for g, w in zip(got, wanted, strict=True)), (x, y)
 
 
 async def upload(api, user, data: bytes, name: str = "file.bin"):

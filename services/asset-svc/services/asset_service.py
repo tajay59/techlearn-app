@@ -80,6 +80,19 @@ def _read_picture(stored_ref: str) -> Image.Image:
         raise UnreadablePicture(str(exc)) from exc
 
 
+def web_copies(original_stored_ref: str) -> tuple[bytes, bytes, int, int]:
+    """The copy for pages and the thumbnail, as WebP, and the first one's width
+    and height. Raises UnreadablePicture if the original can't be decoded."""
+    opt = _read_picture(original_stored_ref)
+    opt_io = io.BytesIO()
+    opt.save(opt_io, "WEBP", quality=85, exif=b"")
+    thumb = opt.copy()
+    thumb.thumbnail((200, 200), Image.LANCZOS)
+    thumb_io = io.BytesIO()
+    thumb.save(thumb_io, "WEBP", quality=75, exif=b"")
+    return opt_io.getvalue(), thumb_io.getvalue(), opt.width, opt.height
+
+
 def optimise_image(
     original_stored_ref: str, asset_id: str
 ) -> tuple[str, str, int, int, int]:
@@ -93,18 +106,7 @@ def optimise_image(
     Raises UnreadablePicture if the original can't be decoded.
     """
     try:
-        opt = _read_picture(original_stored_ref)
-        width, height = opt.size
-        opt_io = io.BytesIO()
-        opt.save(opt_io, "WEBP", quality=85, exif=b"")
-        opt_data = opt_io.getvalue()
-
-        thumb = opt.copy()
-        thumb.thumbnail((200, 200), Image.LANCZOS)
-        thumb_io = io.BytesIO()
-        thumb.save(thumb_io, "WEBP", quality=75, exif=b"")
-        thumb_data = thumb_io.getvalue()
-
+        opt_data, thumb_data, width, height = web_copies(original_stored_ref)
         opt_ref = storage.save(opt_data, f"images/optimized/{asset_id}.webp")
         thumb_ref = storage.save(thumb_data, f"images/thumbnails/{asset_id}.webp")
         return opt_ref, thumb_ref, len(opt_data), width, height
