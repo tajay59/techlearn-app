@@ -204,7 +204,7 @@ onBeforeUnmount(async () => {
   // Before the await: a builder opened next sets its own.
   builder.setInputBlocked(false)
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('beforeunload', releaseLockOnUnload)
+  window.removeEventListener('pagehide', releaseLockOnLeaving)
   if (!locked.value && !isNew.value) {
     await builder.releaseLock()
   }
@@ -213,8 +213,9 @@ onBeforeUnmount(async () => {
 
 // Closing the tab releases the lock. sendBeacon can't send the DELETE or the
 // Authorization header the route needs; a keepalive fetch can, and the browser
-// finishes it after the page is gone (TAD RISK-25).
-function releaseLockOnUnload() {
+// finishes it after the page is gone (TAD RISK-25). On pagehide, because Safari
+// doesn't send beforeunload when a tab is closed.
+function releaseLockOnLeaving() {
   if (locked.value || isNew.value || !builder.tutorialId || !auth.accessToken) return
   void fetch(`/api/v1/tutorials/${builder.tutorialId}/lock/release`, {
     method: 'DELETE',
@@ -224,7 +225,7 @@ function releaseLockOnUnload() {
     /* the lock expires on its own */
   })
 }
-window.addEventListener('beforeunload', releaseLockOnUnload)
+window.addEventListener('pagehide', releaseLockOnLeaving)
 
 async function finishInit(run = opening) {
   if (run !== opening) return
