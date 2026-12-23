@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Runs the test stack on your own PC beside the development stack: its own
+# container names, nothing on port 80, and less memory. Goes before
+# docker-compose.test.yml (e2e/README.md). CI doesn't use it.
+# ---------------------------------------------------------------------------
+
+x-one-worker: &one-worker
+  UVICORN_WORKERS: '1'
+
+services:
+  nginx:
+    container_name: !reset null
+    ports: !override
+      - '127.0.0.1:${TEST_HTTP_PORT:-8180}:80'
+  kong:
+    container_name: !reset null
+    environment:
+      KONG_NGINX_WORKER_PROCESSES: '1'
+  auth-svc:
+    container_name: !reset null
+    environment: *one-worker
+  user-svc:
+    container_name: !reset null
+    environment: *one-worker
+  tutorial-svc:
+    container_name: !reset null
+    environment: *one-worker
+  asset-svc:
+    container_name: !reset null
+    environment: *one-worker
+  asset-celery-worker:
+    container_name: !reset null
+    command: celery -A celery_app worker --loglevel=info --concurrency=1
+  asset-celery-beat:
+    container_name: !reset null
+  settings-svc:
+    container_name: !reset null
+    environment: *one-worker
+  search-svc:
+    container_name: !reset null
+    environment: *one-worker
+  mqtt-svc:
+    container_name: !reset null
+    environment: *one-worker
+  shop-svc:
+    container_name: !reset null
+    environment: *one-worker
+  notif-svc:
+    container_name: !reset null
+    environment: *one-worker
+  mongodb:
+    container_name: !reset null
+    command: --wiredTigerCacheSizeGB 0.25
+  redis:
+    container_name: !reset null
+  redis-cache:
+    container_name: !reset null
+  kafka:
+    container_name: !reset null
+    environment:
+      KAFKA_HEAP_OPTS: '-Xms256m -Xmx256m'
+  mosquitto:
+    container_name: !reset null
