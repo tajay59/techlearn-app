@@ -19,11 +19,12 @@ description: |
 operations:
   # ── Tutorials ────────────────────────────────────────────────────────────
   GET /api/v1/tutorials:
-    summary: List tutorials (admin view)
+    summary: List tutorials (Dashboard and admin view)
     description: |
-      The first 200 tutorials in storage order, with their workflow, optionally of
-      one status. No paging or sorting (finding API-8).
-    roles: [editor, admin]
+      An author's own tutorials, or everyone's for editors and admins: the first
+      200 in storage order, with their workflow, optionally of one status. No
+      paging or sorting (finding API-8).
+    roles: [author, editor, admin]
     parameters:
       status:
         description: 'Only tutorials in this status: `draft`, `in_review`, `approved`, `published`, `archived`.'

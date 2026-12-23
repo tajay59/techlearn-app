@@ -33,7 +33,7 @@ from models.series import (
 )
 from routers.publishing import VALID_TRANSITIONS
 from utils import series as rules
-from utils.access import EDITOR_ROLES, author_gone, oid
+from utils.access import EDITOR_ROLES, author_gone, oid, own_id
 from utils.auth import get_current_user
 from utils.slug import MAX_SLUG_LENGTH
 
@@ -393,13 +393,7 @@ async def addable_tutorials(
         raise HTTPException(status_code=403)
     query: dict = {"status": {"$ne": "archived"}}
     if role not in EDITOR_ROLES:
-        # tutorials.author_id is stored as a string (create_tutorial).
-        query["author_id"] = {
-            "$in": [
-                user_id,
-                *([ObjectId(user_id)] if ObjectId.is_valid(user_id) else []),
-            ]
-        }
+        query["author_id"] = own_id(user_id)
     if q.strip():
         query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
     docs = await (

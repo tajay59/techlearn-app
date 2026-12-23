@@ -115,13 +115,15 @@ paths:
     get:
       tags:
       - tutorials
-      summary: List tutorials (admin view)
+      summary: List tutorials (Dashboard and admin view)
       description: |
-        The first 200 tutorials in storage order, with their workflow, optionally of
-        one status. No paging or sorting (finding API-8).
+        An author's own tutorials, or everyone's for editors and admins: the first
+        200 in storage order, with their workflow, optionally of one status. No
+        paging or sorting (finding API-8).
       operationId: list_tutorials_api_v1_tutorials_get
       x-source: services/tutorial-svc/routers/tutorials.py:list_tutorials
       x-roles:
+      - author
       - editor
       - admin
       x-kong-route: tutorial-read-routes
