@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -69,7 +70,7 @@ def sessions(monkeypatch):
 
 
 async def open_socket(session_id="s1", user="u1"):
-    ws = Socket()
+    ws: Any = Socket()
     ticket = (
         {"user_id": user, "role": "author", "session_id": session_id}
         if session_id

@@ -1,3 +1,6 @@
+# pyright: strict
+# pyright: reportMissingTypeStubs=false
+# (aiokafka has annotations, but isn't marked as typed: PEP 561)
 """The Kafka consumer of every service that handles events (ADR-0028).
 
 - The service starts without waiting for Kafka; the consumer connects when
@@ -17,26 +20,32 @@ import contextlib
 import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 
 import structlog
-from aiokafka import AIOKafkaConsumer
+from aiokafka import AIOKafkaConsumer, ConsumerRecord
+
+from techlearn_common.narrow import is_dict, is_list
+
+if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
+    from techlearn_common.mongo import Database
 
 log = structlog.get_logger("kafka.consumer")
 
-Handler = Callable[[str, dict], Awaitable[None]]
+Handler = Callable[[str, dict[str, Any]], Awaitable[None]]
 
 # Never written to the dead letters: one-time codes and invitation links stay
 # usable after the event fails (DATA-22).
 SECRET_FIELDS = {"otp", "invite_token", "token", "password"}
 
 
-def _redact(value):
-    if isinstance(value, dict):
+def _redact(value: Any) -> Any:
+    if is_dict(value):
         return {
             k: "[redacted]" if k in SECRET_FIELDS else _redact(v)
             for k, v in value.items()
         }
-    if isinstance(value, list):
+    if is_list(value):
         return [_redact(v) for v in value]
     return value
 
@@ -47,7 +56,7 @@ class EventConsumer:
     def __init__(
         self,
         bootstrap_servers: str,
-        get_db: Callable,
+        get_db: Callable[[], Database],
         group_id: str,
         topics: list[str],
         handler: Handler,
@@ -60,7 +69,7 @@ class EventConsumer:
         self.group_id = group_id
         self.topics = topics
         self.handler = handler
-        self._task: asyncio.Task | None = None
+        self._task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run())
@@ -69,9 +78,9 @@ class EventConsumer:
         if self._task:
             self._task.cancel()
 
-    async def _handle(self, msg) -> None:
+    async def _handle(self, msg: ConsumerRecord[bytes, bytes]) -> None:
         try:
-            payload = json.loads(msg.value)
+            payload = json.loads(msg.value or b"")
         except Exception:
             log.error("kafka_bad_message", topic=msg.topic, offset=msg.offset)
             return
@@ -140,9 +149,11 @@ class EventConsumer:
                 "kafka_consumer_connected", group=self.group_id, topics=self.topics
             )
             try:
-                async for msg in consumer:
+                # aiokafka doesn't say what its records hold, nor what commit() takes.
+                msg: ConsumerRecord[bytes, bytes]
+                async for msg in consumer:  # pyright: ignore[reportUnknownVariableType]
                     await self._handle(msg)
-                    await consumer.commit()
+                    await consumer.commit()  # pyright: ignore[reportUnknownMemberType]
             except asyncio.CancelledError:
                 raise
             except Exception as exc:

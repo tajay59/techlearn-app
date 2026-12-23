@@ -8,9 +8,11 @@ outbox is an in-memory stand-in, and Kafka a stand-in producer.
 """
 
 import asyncio
+import importlib
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -102,7 +104,7 @@ class Harness:
 
     def __init__(self, ev: EventProducer):
         self.ev = ev
-        self.db = DB()
+        self.db: Any = DB()
         self.kafka = Kafka()
         ev.get_db = lambda: self.db
         ev.SEND_TIMEOUT = 0.05
@@ -127,8 +129,8 @@ def h():
     if SERVICE:
         if not Path("kafka/producer.py").is_file():
             pytest.skip("this service doesn't publish events")
-        from kafka import producer  # the service's own module, from its folder
-
+        # The service's own module, from its folder.
+        producer = importlib.import_module("kafka.producer")
         ev = producer.events
         assert isinstance(ev, EventProducer)
         assert ev.ensure_topics is producer.ENSURE_TOPICS
@@ -137,7 +139,13 @@ def h():
         ev.get_db, ev._producer, ev._ready = saved
         del ev.SEND_TIMEOUT
         return
-    yield Harness(EventProducer("127.0.0.1:1", get_db=None, ensure_topics=dict(TOPICS)))
+    yield Harness(
+        EventProducer(
+            "127.0.0.1:1",
+            get_db=lambda: pytest.fail("the real database was asked for"),
+            ensure_topics=dict(TOPICS),
+        )
+    )
 
 
 def plain_topic(h):

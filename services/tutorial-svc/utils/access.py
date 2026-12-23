@@ -1,3 +1,4 @@
+# pyright: strict
 """Who may work on a tutorial (TAD section 9.3).
 
 Editing (taking the lock, reading the draft page tree, saving, restoring a
@@ -9,6 +10,8 @@ user could do it (TAD RISK-3, RISK-4).
 from bson import ObjectId
 from fastapi import HTTPException
 
+from techlearn_common.mongo import Database, Document
+
 EDITOR_ROLES = {"editor", "admin"}
 
 
@@ -19,13 +22,13 @@ def oid(value: str) -> ObjectId:
     return ObjectId(value)
 
 
-def can_edit(tutorial: dict, user_id: str, role: str) -> bool:
+def can_edit(tutorial: Document, user_id: str, role: str) -> bool:
     if role in EDITOR_ROLES:
         return True
     return role == "author" and str(tutorial.get("author_id")) == user_id
 
 
-async def author_gone(db, item: dict) -> bool:
+async def author_gone(db: Database, item: Document) -> bool:
     """Whether the account of a tutorial's or series' author was deleted. The
     work stays, and an admin then submits it in the author's place, or it could
     never leave draft again (DATA_SCHEMA 13.3)."""
@@ -35,7 +38,9 @@ async def author_gone(db, item: dict) -> bool:
     return not await db.users.find_one({"_id": ObjectId(author_id)}, {"_id": 1})
 
 
-async def get_editable_tutorial(db, tutorial_id: str, user_id: str, role: str) -> dict:
+async def get_editable_tutorial(
+    db: Database, tutorial_id: str, user_id: str, role: str
+) -> Document:
     tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)})
     if not tutorial:
         raise HTTPException(status_code=404)

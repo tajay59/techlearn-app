@@ -1,3 +1,4 @@
+# pyright: strict
 """Access-token check for this service's own routes, from the shared package
 (libs/techlearn-common, ADR-0028).
 

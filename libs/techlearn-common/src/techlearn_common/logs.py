@@ -1,3 +1,4 @@
+# pyright: strict
 """One log format for every service: a JSON object per line on stdout
 (CONTRIBUTING 5.9 and CON-4, ADR-0028).
 
@@ -18,10 +19,12 @@ import json
 import logging.config
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeIs
 
 import structlog
 from structlog.typing import EventDict
+
+from techlearn_common.narrow import is_dict
 
 CONFIG_FILE = Path(__file__).with_name("log_config.json")
 
@@ -54,7 +57,17 @@ _IN_TEXT = (
 )
 
 
-def _clean(value, name: str | None = None) -> Any:
+def _is_collection(
+    value: object,
+) -> TypeIs[list[Any] | tuple[Any, ...] | set[Any] | frozenset[Any]]:
+    return isinstance(value, (list, tuple, set, frozenset))
+
+
+def _is_tuple(value: object) -> TypeIs[tuple[Any, ...]]:
+    return isinstance(value, tuple)
+
+
+def _clean(value: Any, name: str | None = None) -> Any:
     """A copy of a field's value without secrets and personal data. The rules
     for what to log (CONTRIBUTING 5.9) come first; this catches what slips
     past them, and what libraries write."""
@@ -62,9 +75,9 @@ def _clean(value, name: str | None = None) -> Any:
         return REDACTED
     if value is None or isinstance(value, (bool, int, float)):
         return value
-    if isinstance(value, dict):
+    if is_dict(value):
         return {str(k): _clean(v, str(k).lower()) for k, v in value.items()}
-    if isinstance(value, (list, tuple, set, frozenset)):
+    if _is_collection(value):
         return [_clean(v) for v in value]
     text = value if isinstance(value, str) else repr(value)
     for pattern, instead in _IN_TEXT:
@@ -72,13 +85,13 @@ def _clean(value, name: str | None = None) -> Any:
     return text
 
 
-def _uvicorn_request(_logger, _method: str, event: EventDict) -> EventDict:
+def _uvicorn_request(_logger: Any, _method: str, event: EventDict) -> EventDict:
     """Give uvicorn's line about a request or a WebSocket fields of its own.
     The query string stays out (it can hold a socket's ticket, or what someone
     searched for), and so does the client, which is nginx or Kong."""
-    record = event["_record"]
+    record: logging.LogRecord = event["_record"]
     args = event.pop("positional_args", None)
-    if not record.name.startswith("uvicorn.") or not isinstance(args, tuple):
+    if not record.name.startswith("uvicorn.") or not _is_tuple(args):
         return event
     if record.name == "uvicorn.access" and len(args) == 5:
         _client, method, path, _version, status = args
@@ -94,7 +107,7 @@ def _uvicorn_request(_logger, _method: str, event: EventDict) -> EventDict:
     return event
 
 
-def _finish(_logger, _method: str, event: EventDict) -> EventDict:
+def _finish(_logger: Any, _method: str, event: EventDict) -> EventDict:
     """The fields every line has come first, then the others, cleaned."""
     event = _clean(dict(event))
     names = ("timestamp", "level", "logger", "event")

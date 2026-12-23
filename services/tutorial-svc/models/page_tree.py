@@ -1,11 +1,13 @@
+# pyright: strict
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, TypeGuard
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from models.addresses import check_block_addresses
 from models.block_props import check_block_id, check_block_props
+from techlearn_common.narrow import is_dict, is_list
 
 KNOWN_BLOCK_TYPES = {
     "hero",
@@ -66,7 +68,7 @@ class BlockIn(BaseModel):
     visible: bool = True
     style: dict[str, Any] | None = None
     props: dict[str, Any] = Field(default_factory=dict)
-    children: list[BlockIn] = Field(default_factory=list)
+    children: list[BlockIn] = Field(default_factory=list["BlockIn"])
 
     @field_validator("type")
     @classmethod
@@ -104,14 +106,12 @@ MAX_NESTING = 150
 def _check_nesting(value: Any) -> None:
     """Level by level, not by recursion: the tree may be deeper than Python can
     recurse, and this runs before anything else has looked at it."""
-    level = [value]
+    level: list[Any] = [value]
     for _ in range(MAX_NESTING):
         level = [
             item
             for container in level
-            for item in (
-                container.values() if isinstance(container, dict) else container
-            )
+            for item in (container.values() if is_dict(container) else container)
             if isinstance(item, (dict, list))
         ]
         if not level:
@@ -122,7 +122,7 @@ def _check_nesting(value: Any) -> None:
 class PageTreeIn(BaseModel):
     schema_version: str = "1.0"
     canvas_max_width: str | None = None
-    layout: list[BlockIn] = Field(default_factory=list)
+    layout: list[BlockIn] = Field(default_factory=list[BlockIn])
     # How the version was saved, sent as "_save_type" and "_label" and never
     # stored in the tree (see tree_doc). A client can't mark its own save as
     # "published", the type the version panel shows for a published version.
@@ -140,7 +140,7 @@ class PageTreeIn(BaseModel):
     @field_validator("layout", mode="before")
     @classmethod
     def nesting_must_be_bounded(cls, v: Any) -> Any:
-        if isinstance(v, list):
+        if is_list(v):
             _check_nesting(v)
         return v
 
@@ -166,7 +166,7 @@ _ANNOTATION_RULE = (
 )
 
 
-def _whole(value: Any) -> bool:
+def _whole(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -182,13 +182,13 @@ def _hex_colour(value: Any) -> bool:
 def _check_annotated_code(blocks: list[BlockIn]) -> None:
     for block in blocks:
         if block.type == "annotated_code":
-            annotations = block.props.get("annotations") or []
-            if not isinstance(annotations, list) or len(annotations) > MAX_ANNOTATIONS:
+            annotations: Any | list[Any] = block.props.get("annotations") or []
+            if not is_list(annotations) or len(annotations) > MAX_ANNOTATIONS:
                 raise ValueError(
                     f"Annotated code: at most {MAX_ANNOTATIONS} annotations"
                 )
             for a in annotations:
-                if not isinstance(a, dict):
+                if not is_dict(a):
                     raise ValueError(f"Annotated code: {_ANNOTATION_RULE}")
                 start, end = a.get("line_start"), a.get("line_end")
                 end = start if end is None else end

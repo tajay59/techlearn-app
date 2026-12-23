@@ -1,6 +1,6 @@
 import io
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 import structlog
 from PIL import Image
@@ -15,7 +15,7 @@ class UnreadablePicture(Exception):
 
 
 async def save_file(
-    stream: BinaryIO, asset_id: str, original_name: str, subdir: str
+    stream: IO[bytes], asset_id: str, original_name: str, subdir: str
 ) -> str:
     # Cut short: with the ID in front, a file name can't pass 255 bytes.
     ext = Path(original_name).suffix.lower()[:16]

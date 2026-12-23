@@ -8,13 +8,16 @@
 # service's folder. A pull request that adds a critical module adds it here
 # and to section 5.
 #
+# pyright checks these files in strict mode: the first line of each is
+# `# pyright: strict`, and scripts/ci/pyright_gate.py fails if it is missing.
+#
 # The figure is coverage.py's branch measure (statements and branches
 # together), over the service's own tests plus the shared package's tests run
 # from its folder (TL_IMPL=service). Every other file is reported, not enforced.
 
 [auth-svc]
 floor = 90
-files = ["utils/jwt.py", "routers/auth.py", "utils/sessions.py"]
+files = ["utils/jwt.py", "routers/auth.py", "utils/sessions.py", "utils/auth.py"]
 
 [user-svc]
 floor = 90

@@ -5,7 +5,7 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 2) and the defaults chosen while writing (section 17). No questions remain open. 2026-12-17: the changelog and release rules added to sections 4.4, 4.5, 4.8, 4.9, 9 and 14, as decided in [CHANGELOG.md](../CHANGELOG.md) (CL-1 to CL-9) |
-| **Describes** | `main` at `c6ca915` (2026-12-16, PR #22): `ruff.toml`, `.github/workflows/`, `.github/dependabot.yml`, `.gitattributes`, `.gitignore`, each service's `pyproject.toml`, `frontend/package.json` and `tsconfig.json`, and the repository's GitHub settings. Roadmap item P1-24 has since set up the tools decided here (section 13); pyright's strict mode is the one still to come |
+| **Describes** | `main` at `c6ca915` (2026-12-16, PR #22): `ruff.toml`, `.github/workflows/`, `.github/dependabot.yml`, `.gitattributes`, `.gitignore`, each service's `pyproject.toml`, `frontend/package.json` and `tsconfig.json`, and the repository's GitHub settings. Roadmap item P1-24 has since set up all the tools decided here (section 13) |
 | **Related** | [CLAUDE.md](../CLAUDE.md) · TAD · [API and Event Specification](api/README.md) · [Data Schema](DATA_SCHEMA.md) · [Design Brief](DESIGN_BRIEF.md) · Security and Threat Model · [Test Strategy](TEST_STRATEGY.md) · Infrastructure Plan · Roadmap · deployment.md · [ADR-0022](adr/0022-python-lock-files-with-uv.md) · [ADR-0025](adr/0025-vuetify-only-component-library.md) |
 
 This guide sets the rules for writing, reviewing and merging TechLearn's code: the style and the tools that check it, how a change gets from a branch to production, the conventions each part of the code follows, and what never goes into git. It applies to everyone who changes the repository, including Claude Code sessions.
@@ -41,7 +41,7 @@ A rule marked **(planned)** names a tool that is decided but isn't set up yet. U
 
 - **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images; nothing deploys until the owner deploys it by hand (section 4).
 - **Who decides.** Claude Code writes and reviews. Only the owner merges and deploys (CD-5). `main` isn't protected by GitHub on the Free plan, so these rules hold because they are followed (CD-2).
-- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (six rule groups and a chosen set of security rules), pyright against its baseline, `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
+- **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (six rule groups and a chosen set of security rules), pyright against its baseline (in strict mode for the critical modules), `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
 - **Every pull request brings its tests** (Test Strategy TD-6) **and updates the documents it makes stale** (CD-8).
 - **Dependencies are permissively licensed** if they ship in the product; anything paid needs the owner's approval first (CD-4).
 - **Never in git:** `.env`, keys, tokens, passwords, backups, production data (section 10).
@@ -156,7 +156,7 @@ CI checks the pull request's title against this pattern (the *PR title* job, CC-
 |---|---|---|
 | Python lint | `ruff check` (rules in `ruff.toml`) | In CI |
 | Python format | `ruff format --check` | In CI (job *Python lint*, and pre-commit) |
-| Python types | pyright 1.1.414, standard mode, in each service's job and the shared package's: its errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`). 290 errors when it was added; lower the baseline as they are fixed | In CI (CD-6); strict mode for the critical modules is still to come (CC-15) |
+| Python types | pyright 1.1.414 in each service's job and the shared package's: standard mode, and strict mode for the critical modules (section 5.1). The errors, counted per file and rule, may not exceed `tests/pyright-baseline.json` (`scripts/ci/pyright_gate.py`): 81 now, 290 when it was added, none in a critical module. Lower the baseline as they are fixed | In CI (CD-6) |
 | Service tests (per service) | The shared smoke tests and the service's own `tests/`, after `uv sync --frozen`; API tests with a real MongoDB and Redis and a fake Kafka | In CI; the service tests as they're written (Test Strategy 4.1) |
 | Frontend | `npm run type-check` (`vue-tsc`), `npm run test:coverage` (Vitest), `vite build`, the nginx config check | In CI |
 | Frontend lint and format | ESLint (`npm run lint`: `eslint-plugin-vue`'s essential rules and typescript-eslint's recommended ones; errors fail, warnings are listed debts); Prettier (`npm run format:check`; `npm run format` fixes what it finds) | In CI (job *Frontend*); Prettier in pre-commit too |
@@ -225,8 +225,15 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 |---|---|---|
 | ruff check | `ruff.toml` at the root, one version for everyone (`0.17.7`, as in CI). The rule groups: `E9`, `F`, `ASYNC`, `I` (import order; each service's folder is a source root, so its own modules sort as first-party), `UP` (pyupgrade), `B` (bugbear; FastAPI's `Depends()` and its other parameter functions are allowed in a default) and a chosen set of `S` (security) rules (CC-2). Each was added at zero findings. Fix a new finding, or ignore it on its own line with the reason: `# noqa: S603 - why this call is safe` | All in CI |
 | ruff format | The defaults: 88 columns, double quotes. The one reformatting commit is in `.git-blame-ignore-revs` | In CI |
-| pyright | Standard mode everywhere; strict for the critical modules (Test Strategy section 5); a baseline of today's errors that may only shrink (CC-15) | In CI (CD-6); strict mode is still to come (CC-15) |
+| pyright | Standard mode, its default; strict mode for the critical modules (Test Strategy section 5), whose first line is `# pyright: strict`. A baseline of today's errors, which may only shrink (CC-15) | In CI (CD-6) |
 | Python version | The images' version, `python:3.15-slim`; each service's `requires-python` matches it, and so does `ruff.toml`'s `target-version` (`py315`) | |
+
+**Strict mode** reports everything whose type isn't known: a parameter without a type, a bare `dict` or `list`, a value from a library without types. A critical module has no errors in it and none in the baseline, and CI fails if one of the files in `tests/coverage-critical.toml` lacks the first line. In such a file:
+
+- A database is a `Database` and a stored document a `Document`, from `techlearn_common.mongo`; a Redis client is `redis.asyncio.Redis`; the caller is `tuple[str, str]`.
+- For JSON and other data of unknown shape, `is_dict` and `is_list` from `techlearn_common.narrow` say what `isinstance` can't: that the items may be anything.
+- A route's return type is part of the API (section 5.3). Don't add one only to please pyright.
+- Where a library has no types, ignore the one rule on the one line and say why: `# pyright: ignore[reportUnknownMemberType]`, with a comment. No bare `# type: ignore`, and no `cast` to silence an error.
 
 ### 5.2 Style
 
@@ -506,7 +513,7 @@ Roadmap item **P1-24** sets up what this guide decides. In this order, each step
 6. **Prettier** (CD-1, done): `frontend/.prettierrc` with the settings of section 6.1, `frontend/.prettierignore` (generated files, `dist`, `public/`, Markdown), the scripts `format` and `format:check`, `eslint-config-prettier`, the pre-commit hook and the CI step; one reformatting pull request, added to `.git-blame-ignore-revs` by the pull request after it. Its proof: the production build before and after, with component IDs taken from the file path and file names without hashes, differs only in whitespace that isn't displayed (at the edges of text in block elements, between SVG shapes) and in the spacing of inline styles.
 7. **ESLint** (CD-1, done): `frontend/eslint.config.mjs`, the script `lint`. Fix the findings, or turn a rule down to a warning with an issue to fix it, so that the check starts at zero errors.
 8. **More ruff rules** (done): `I` and `UP` with step 5's reformat (both are automatic fixes), then `B` and the `S` set (CC-2), each at zero findings.
-9. **pyright** (CD-6, done but for strict mode): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default, so there is no configuration file yet. Still to come: strict mode for the critical modules as their tests land (CC-15).
+9. **pyright** (CD-6, done): the baseline of today's errors (`tests/pyright-baseline.json`, checked by `scripts/ci/pyright_gate.py`, as pyright has no baseline of its own) and a CI step in each service's job and the shared package's. Standard mode is pyright's default and each critical module asks for strict mode itself, so there is no configuration file (CC-15).
 10. **CI extras** (done): the title check (CC-11, with the changelog check) and the `main-red` report (CC-10).
 11. **CLAUDE.md** (done, with each step): its "Checks" section lists the new commands.
 
@@ -607,7 +614,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 | CC-12 | The security-critical list for `/security-review`: `services/auth-svc/`; `utils/auth.py` in any service; `tutorial-svc/utils/access.py` and `routers/publishing.py`; `tutorial-svc/websockets/`; asset-svc's upload, storage and transcoding code; `services/mqtt-svc/`; the frontend's Markdown, HTML-embed and simulation viewers, `stores/auth.ts`, `composables/useApi.ts` and the router guard; `kong/`, `nginx/`, `docker-compose*.yml`, `mongo/init/`, `mosquitto/`; `.github/workflows/`, `scripts/backup/`, `.gitleaksignore`; and any new dependency that ships in the product |
 | CC-13 | Log levels and field names as in section 5.9 |
 | CC-14 | `.editorconfig`: UTF-8, LF, final newline, trailing spaces trimmed (not in Markdown), 4 spaces for Python, TOML, nginx configuration and Dockerfiles (as those files are written today), 2 for everything else |
-| CC-15 | pyright runs as basedpyright (MIT, free), a fork of pyright installed with `uv`, without Node. It adds the baseline file CD-6 needs, and in `standard` mode it reports what pyright and Pylance report. One root configuration with an execution environment per service, each using that service's `.venv` |
+| CC-15 | pyright itself, run with `npx` in each service's folder with that service's `.venv`, not the fork basedpyright chosen first (amended when it was set up): a short script, `scripts/ci/pyright_gate.py`, does the baseline. There is no configuration file. A critical module turns on strict mode in its first line, `# pyright: strict`, not through a list of paths in a file: Pylance reads the comment whichever folder is open, and it stays with the module when that moves. The script checks that every file in `tests/coverage-critical.toml` has it |
 
 ---
 

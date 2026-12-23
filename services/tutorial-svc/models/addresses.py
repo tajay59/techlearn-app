@@ -13,6 +13,7 @@ The viewer applies the same rules to what is already stored
 from __future__ import annotations
 
 import re
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 # Block type -> props holding a link that readers can click.
@@ -146,7 +147,7 @@ def video_embed(value: str) -> str | None:
     return None
 
 
-def check_block_addresses(block_type: str, props: dict) -> None:
+def check_block_addresses(block_type: str, props: dict[str, Any]) -> None:
     """Raise ValueError for an unsafe address in a block's props. Surrounding
     spaces are removed in place (an address pasted with a trailing space)."""
 
@@ -189,7 +190,7 @@ def check_block_addresses(block_type: str, props: dict) -> None:
             )
 
 
-def check_tree_addresses(layout: list) -> None:
+def check_tree_addresses(layout: list[Any]) -> None:
     """check_block_addresses for every block of a stored page tree, children
     included: for trees that don't pass through PageTreeIn, such as a version
     being restored."""

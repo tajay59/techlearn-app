@@ -7,6 +7,7 @@ not for its owner.
 """
 
 from fastapi import HTTPException, status
+from redis.asyncio import Redis
 
 from utils.account_notices import record_daily_failure
 
@@ -19,7 +20,7 @@ def _key(user_id: str, ip: str) -> str:
     return f"{LOCKOUT_PREFIX}{user_id}:{ip}"
 
 
-async def check_lockout(user_id: str, redis, ip: str) -> None:
+async def check_lockout(user_id: str, redis: Redis, ip: str) -> None:
     key = _key(user_id, ip)
     count = await redis.get(key)
     if count and int(count) >= LOCKOUT_THRESHOLD:
@@ -31,7 +32,7 @@ async def check_lockout(user_id: str, redis, ip: str) -> None:
         )
 
 
-async def count_failure(user_id: str, redis, ip: str) -> None:
+async def count_failure(user_id: str, redis: Redis, ip: str) -> None:
     """A wrong password or a wrong code: both count towards the lockout."""
     key = _key(user_id, ip)
     pipe = redis.pipeline()
@@ -40,12 +41,14 @@ async def count_failure(user_id: str, redis, ip: str) -> None:
     await pipe.execute()
 
 
-async def record_wrong_password(user_id: str, redis, ip: str, email: str) -> None:
+async def record_wrong_password(
+    user_id: str, redis: Redis, ip: str, email: str
+) -> None:
     await count_failure(user_id, redis, ip)
     # From every address together: at the daily ceiling the owner is
     # e-mailed, and the account isn't locked (SC-2).
     await record_daily_failure(user_id, email, redis)
 
 
-async def clear_failures(user_id: str, redis, ip: str) -> None:
+async def clear_failures(user_id: str, redis: Redis, ip: str) -> None:
     await redis.delete(_key(user_id, ip))

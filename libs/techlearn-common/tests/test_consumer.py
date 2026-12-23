@@ -20,6 +20,8 @@ SERVICE = os.environ.get("TL_IMPL") == "service"
 if SERVICE:
     pytest.importorskip("aiokafka")  # a service without the kafka extra skips these
 
+from aiokafka import ConsumerRecord  # noqa: E402
+
 import techlearn_common.consumer as module  # noqa: E402
 from techlearn_common.consumer import EventConsumer  # noqa: E402
 
@@ -68,7 +70,19 @@ class Harness:
 
 def message(payload=None, value=None, topic="thing.created", offset=7):
     value = json.dumps(payload).encode() if value is None else value
-    return SimpleNamespace(topic=topic, partition=0, offset=offset, value=value)
+    return ConsumerRecord(
+        topic=topic,
+        partition=0,
+        offset=offset,
+        timestamp=0,
+        timestamp_type=0,
+        key=None,
+        value=value,
+        checksum=None,
+        serialized_key_size=-1,
+        serialized_value_size=len(value),
+        headers=(),
+    )
 
 
 @pytest.fixture
@@ -84,7 +98,11 @@ def h(monkeypatch):
             pass
 
         ev = EventConsumer(
-            "127.0.0.1:1", lambda: None, "thing-svc", ["thing.created"], nothing
+            "127.0.0.1:1",
+            lambda: pytest.fail("the real database was asked for"),
+            "thing-svc",
+            ["thing.created"],
+            nothing,
         )
     yield Harness(ev, monkeypatch)
     ev._task = None

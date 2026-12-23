@@ -29,6 +29,7 @@ reviewing editor's token, to another API address.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
 
@@ -47,7 +48,7 @@ REFUSED_NAMES = frozenset(
 )
 
 
-def check_prop_names(props: dict) -> None:
+def check_prop_names(props: dict[str, Any]) -> None:
     """Raise ValueError naming the first prop that could run as script."""
     for key in props or {}:
         if not NAME.fullmatch(str(key)):
@@ -71,7 +72,7 @@ TEXT_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6", "p", "span"})
 LEVEL_BLOCKS = frozenset({"heading", "section_heading"})
 
 
-def _check_tag(key: str, value) -> None:
+def _check_tag(key: str, value: Any) -> None:
     if value in (None, ""):
         return
     if not isinstance(value, str) or value not in TEXT_TAGS:
@@ -81,7 +82,7 @@ def _check_tag(key: str, value) -> None:
         )
 
 
-def _check_semantic_tags(value) -> None:
+def _check_semantic_tags(value: Any) -> None:
     """Every `semanticTag`, however deep in the props (text configs nest)."""
     if isinstance(value, dict):
         for key, item in value.items():
@@ -94,7 +95,7 @@ def _check_semantic_tags(value) -> None:
             _check_semantic_tags(item)
 
 
-def check_tag_names(block_type: str, props: dict) -> None:
+def check_tag_names(block_type: str, props: dict[str, Any]) -> None:
     """Raise ValueError if a prop names an element other than a text element."""
     if block_type in LEVEL_BLOCKS:
         _check_tag("level", (props or {}).get("level"))
@@ -105,7 +106,7 @@ def check_tag_names(block_type: str, props: dict) -> None:
 BLOCK_ID = re.compile(r"[A-Za-z0-9_-]{1,64}", re.ASCII)
 
 
-def check_block_id(block_id) -> None:
+def check_block_id(block_id: Any) -> None:
     """Raise ValueError if the ID could change an address it is put in."""
     if not isinstance(block_id, str) or not BLOCK_ID.fullmatch(block_id):
         raise ValueError(
@@ -114,12 +115,12 @@ def check_block_id(block_id) -> None:
         )
 
 
-def check_block_props(block_type: str, props: dict) -> None:
+def check_block_props(block_type: str, props: dict[str, Any]) -> None:
     check_prop_names(props)
     check_tag_names(block_type, props)
 
 
-def check_tree_block_props(layout: list) -> None:
+def check_tree_block_props(layout: list[Any]) -> None:
     """check_block_id and check_block_props for every block of a stored page tree,
     children included: for trees that don't pass through PageTreeIn, such as a version
     being restored."""

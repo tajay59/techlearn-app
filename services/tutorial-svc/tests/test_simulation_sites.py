@@ -1,6 +1,7 @@
 """Simulation blocks frame only sites on the admin's list (Security model SD-7)."""
 
 import asyncio
+from typing import Any
 
 import pytest
 from fastapi import HTTPException
@@ -48,6 +49,10 @@ class FakeDb:
 
 def run(coro):
     return asyncio.run(coro)
+
+
+def check(db: Any, layout):
+    run(check_tree_sites(db, layout))
 
 
 # --- matching ---------------------------------------------------------------
@@ -181,25 +186,23 @@ def test_default_list_is_valid_and_covers_the_builder_names():
 
 
 def test_default_list_applies_until_an_admin_saves_one():
-    run(check_tree_sites(FakeDb(), [sim_block("https://wokwi.com/projects/1")]))
+    check(FakeDb(), [sim_block("https://wokwi.com/projects/1")])
     with pytest.raises(ValueError, match="An admin can add a site"):
-        run(check_tree_sites(FakeDb(), [sim_block("https://evil.example/")]))
+        check(FakeDb(), [sim_block("https://evil.example/")])
 
 
 def test_saved_list_replaces_the_default():
     db = FakeDb({"_id": sim.DOC_ID, "sites": ["evil.example"]})
-    run(check_tree_sites(db, [sim_block("https://evil.example/")]))
+    check(db, [sim_block("https://evil.example/")])
     with pytest.raises(ValueError):
-        run(check_tree_sites(db, [sim_block("https://wokwi.com/projects/1")]))
+        check(db, [sim_block("https://wokwi.com/projects/1")])
 
 
 def test_empty_saved_list_refuses_every_simulation():
     with pytest.raises(ValueError):
-        run(
-            check_tree_sites(
-                FakeDb({"_id": sim.DOC_ID, "sites": []}),
-                [sim_block("https://falstad.com/")],
-            )
+        check(
+            FakeDb({"_id": sim.DOC_ID, "sites": []}),
+            [sim_block("https://falstad.com/")],
         )
 
 
@@ -208,13 +211,13 @@ def test_tree_without_simulations_skips_the_database():
         def __getitem__(self, name):
             raise AssertionError("read the list for a tree without simulations")
 
-    run(check_tree_sites(NoDb(), [{"type": "text", "props": {}}]))
+    check(NoDb(), [{"type": "text", "props": {}}])
 
 
 def test_many_refusals_are_summarised():
     layout = [sim_block(f"https://s{i}.evil.example/") for i in range(7)]
     with pytest.raises(ValueError, match=r"\(and 2 more\)"):
-        run(check_tree_sites(FakeDb(), layout))
+        check(FakeDb(), layout)
 
 
 # --- the routes -------------------------------------------------------------------

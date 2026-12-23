@@ -3,6 +3,7 @@ one bounded pass per figure, cached, and cleared when something is published."""
 
 import asyncio
 import json
+from typing import Any
 
 import pytest
 from fastapi import HTTPException
@@ -251,7 +252,7 @@ def test_public_stats_endpoint_is_cached():
 def test_publishing_clears_the_home_page_caches():
     from routers.tutorials import invalidate_published_cache
 
-    cache = FakeCache()
+    cache: Any = FakeCache()
     cache.store = {
         home_counts.TRACKS_CACHE_KEY: "[]",
         home_counts.PUBLIC_STATS_CACHE_KEY: "{}",

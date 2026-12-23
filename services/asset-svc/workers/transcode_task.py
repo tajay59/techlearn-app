@@ -5,6 +5,7 @@ from datetime import UTC
 import pymongo
 import redis as sync_redis
 import structlog
+from celery import Task
 
 from celery_app import celery_app
 from config import settings
@@ -86,7 +87,7 @@ def _publish(topic: str, payload: dict) -> None:
     retry_jitter=True,
 )
 def transcode_video(
-    self, asset_id: str, storage_path: str, uploaded_by: str | None = None
+    self: Task, asset_id: str, storage_path: str, uploaded_by: str | None = None
 ):
     db = _get_db()
     r = _get_redis()

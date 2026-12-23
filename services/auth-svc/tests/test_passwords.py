@@ -3,6 +3,7 @@ checked, and old hashes upgraded at sign-in."""
 
 import asyncio
 import time
+from typing import Any
 
 import bcrypt
 import pytest
@@ -119,7 +120,7 @@ class FakeUsers:
 
 
 def test_upgrade_replaces_the_old_hash(bcrypt_hash):
-    users = FakeUsers({"_id": 1, "hashed_password": bcrypt_hash})
+    users: Any = FakeUsers({"_id": 1, "hashed_password": bcrypt_hash})
     assert asyncio.run(upgrade_hash(users, 1, bcrypt_hash, PASSWORD)) is True
     assert users.filters == [{"_id": 1, "hashed_password": bcrypt_hash}]
     assert users.doc["hashed_password"].startswith("$argon2id$")
@@ -127,7 +128,7 @@ def test_upgrade_replaces_the_old_hash(bcrypt_hash):
 
 
 def test_upgrade_leaves_a_hash_changed_meanwhile(bcrypt_hash):
-    users = FakeUsers({"_id": 1, "hashed_password": "$argon2id$set-by-a-reset"})
+    users: Any = FakeUsers({"_id": 1, "hashed_password": "$argon2id$set-by-a-reset"})
     assert asyncio.run(upgrade_hash(users, 1, bcrypt_hash, PASSWORD)) is False
     assert users.doc["hashed_password"] == "$argon2id$set-by-a-reset"
 
@@ -139,6 +140,6 @@ def test_failed_upgrade_does_not_raise(bcrypt_hash):
         def warning(self, event, **kw):
             logged.append(event)
 
-    users = FakeUsers({"_id": 1, "hashed_password": bcrypt_hash}, fail=True)
+    users: Any = FakeUsers({"_id": 1, "hashed_password": bcrypt_hash}, fail=True)
     assert asyncio.run(upgrade_hash(users, 1, bcrypt_hash, PASSWORD, Log())) is False
     assert logged == ["password_rehash_failed"]

@@ -1,6 +1,6 @@
 import shutil
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 from fastapi.responses import FileResponse
 
@@ -10,7 +10,7 @@ from .base import StorageBackend
 
 
 class LocalStorageBackend(StorageBackend):
-    def save_stream(self, stream: BinaryIO, key: str) -> str:
+    def save_stream(self, stream: IO[bytes], key: str) -> str:
         base = (
             Path(settings.videos_path)
             if key.startswith("videos/")
@@ -29,7 +29,7 @@ class LocalStorageBackend(StorageBackend):
         return Path(stored_ref).exists()
 
     def serve_response(
-        self, stored_ref: str, media_type: str, headers: dict
+        self, stored_ref: str, media_type: str, headers: dict[str, str]
     ) -> FileResponse:
         return FileResponse(stored_ref, media_type=media_type, headers=headers)
 

@@ -1,3 +1,4 @@
+# pyright: strict
 """Access-token checks for every service (TAD RISK-8, RISK-19; ADR-0028, ADR-0029).
 
 auth-svc signs access tokens with an Ed25519 private key (EdDSA) that only it
@@ -24,6 +25,7 @@ never work as a Bearer token (TAD RISK-8).
 import base64
 import hashlib
 from collections.abc import Iterable
+from typing import Any
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -34,6 +36,10 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import Header, HTTPException, status
 
 ALGORITHM = "EdDSA"
+
+# The claims of a token, by name. Only `sub`, `role`, `type` and `exp` are sure
+# to be there (see `decode`).
+Claims = dict[str, Any]
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -112,7 +118,7 @@ class AccessTokenVerifier:
     def key_ids(self) -> list[str]:
         return list(self._keys)
 
-    def decode(self, token: str) -> dict:
+    def decode(self, token: str) -> Claims:
         """Return the claims of a valid, unexpired access token, or raise 401."""
         try:
             header = jwt.get_unverified_header(token)
@@ -138,7 +144,7 @@ class AccessTokenVerifier:
             raise _unauthorized("Invalid token")
         return payload
 
-    def _bearer(self, authorization: str | None) -> dict:
+    def _bearer(self, authorization: str | None) -> Claims:
         if not authorization or not authorization.startswith("Bearer "):
             raise _unauthorized("Missing token")
         return self.decode(authorization.split(" ", 1)[1])
@@ -150,7 +156,7 @@ class AccessTokenVerifier:
         payload = self._bearer(authorization)
         return payload["sub"], payload["role"]
 
-    def current_claims(self, authorization: str = Header(default=None)) -> dict:
+    def current_claims(self, authorization: str = Header(default=None)) -> Claims:
         """FastAPI dependency: every claim of the Bearer token, including the
         session ID `sid` (ADR-0030)."""
         return self._bearer(authorization)

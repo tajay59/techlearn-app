@@ -1,3 +1,4 @@
+# pyright: strict
 """Deleting an asset's files.
 
 A duplicate upload stores no new file: its asset document points at the same
@@ -13,8 +14,10 @@ never lost data).
 import asyncio
 
 import structlog
+from pymongo.database import Database as SyncDatabase
 
 from storage import storage
+from techlearn_common.mongo import Database, Document
 
 logger = structlog.get_logger()
 
@@ -22,16 +25,17 @@ PATH_FIELDS = ("storage_path", "optimized_path", "thumbnail_path", "transcoded_p
 _PROJECTION = {f: 1 for f in PATH_FIELDS}
 
 
-def _paths(asset: dict) -> list[str]:
+def _paths(asset: Document) -> list[str]:
     # Narrower copies (sized_paths) are named after this asset's own ID, so no
     # other asset document holds them and they always go with it.
-    sized = [p for p in (asset.get("sized_paths") or {}).values() if p]
+    sized_paths: Document = asset.get("sized_paths") or {}
+    sized = [p for p in sized_paths.values() if p]
     return list(
         dict.fromkeys([*(p for f in PATH_FIELDS if (p := asset.get(f))), *sized])
     )
 
 
-def _holders_query(asset: dict, paths: list[str]) -> dict:
+def _holders_query(asset: Document, paths: list[str]) -> Document:
     return {
         "_id": {"$ne": asset["_id"]},
         "$or": [{f: {"$in": paths}} for f in PATH_FIELDS],
@@ -58,7 +62,7 @@ def _delete_unheld(asset_id: str, paths: list[str], held: set[str]) -> None:
         )
 
 
-async def delete_asset_files(db, asset: dict) -> None:
+async def delete_asset_files(db: Database, asset: Document) -> None:
     """For the API (asynchronous PyMongo client)."""
     paths = _paths(asset)
     if not paths:
@@ -69,7 +73,7 @@ async def delete_asset_files(db, asset: dict) -> None:
     await asyncio.to_thread(_delete_unheld, asset["_id"], paths, held)
 
 
-def delete_asset_files_sync(db, asset: dict) -> None:
+def delete_asset_files_sync(db: SyncDatabase[Document], asset: Document) -> None:
     """For Celery tasks (synchronous PyMongo client)."""
     paths = _paths(asset)
     if not paths:

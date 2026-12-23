@@ -1,3 +1,4 @@
+# pyright: strict
 """Bearer-token check, from the shared package (libs/techlearn-common, ADR-0028).
 
 Access tokens are checked with auth-svc's public key(s), EdDSA only (ADR-0029);
@@ -7,7 +8,8 @@ never works as a Bearer token (TAD RISK-8). The routers import
 """
 
 from config import settings
-from techlearn_common.auth import AccessTokenVerifier, require_admin  # noqa: F401
+from techlearn_common.auth import AccessTokenVerifier
+from techlearn_common.auth import require_admin as require_admin
 
 verifier = AccessTokenVerifier(settings.token_public_keys)
 decode_access_token = verifier.decode

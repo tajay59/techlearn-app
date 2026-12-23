@@ -9,8 +9,10 @@ from datetime import UTC, datetime
 
 import structlog
 from fastapi import Request, Response
+from redis.asyncio import Redis
 
 from models.auth import SecondStep, TokenResponse
+from techlearn_common.mongo import Database, Document
 from utils import challenges, second_factor
 from utils.jwt import token_response
 from utils.session_cookies import set_session_cookies
@@ -19,14 +21,14 @@ from utils.sessions import client_ip, start_session
 log = structlog.get_logger()
 
 
-def second_step(user: dict) -> str | None:
+def second_step(user: Document) -> str | None:
     """What must follow the password: "code", "setup" or nothing."""
     if second_factor.is_enabled(user):
         return "code"
     return "setup" if second_factor.is_required(user["role"]) else None
 
 
-async def ask_second_step(redis, user: dict, request: Request) -> SecondStep:
+async def ask_second_step(redis: Redis, user: Document, request: Request) -> SecondStep:
     """The answer to a right password when more is needed: no cookie, no token."""
     kind = second_step(user)
     token, secret = await challenges.start(redis, user, kind)
@@ -39,7 +41,9 @@ async def ask_second_step(redis, user: dict, request: Request) -> SecondStep:
     return step_answer(user, kind, token, secret)
 
 
-def step_answer(user: dict, kind: str, token: str, secret: bytes | None) -> SecondStep:
+def step_answer(
+    user: Document, kind: str, token: str, secret: bytes | None
+) -> SecondStep:
     return SecondStep(
         second_step="code" if kind == "code" else "setup",
         challenge=token,
@@ -52,7 +56,12 @@ def step_answer(user: dict, kind: str, token: str, secret: bytes | None) -> Seco
 
 
 async def finish_sign_in(
-    db, user: dict, request: Request, response: Response, *, with_code: bool
+    db: Database,
+    user: Document,
+    request: Request,
+    response: Response,
+    *,
+    with_code: bool,
 ) -> TokenResponse:
     """Start the session and set its cookies."""
     if not with_code and second_step(user):

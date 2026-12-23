@@ -4,6 +4,7 @@ authors, editors and admins, with a ticket, any topic."""
 
 import asyncio
 import json
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -177,7 +178,8 @@ def test_an_empty_published_set_is_still_cached():
 
 
 def test_publishing_changes_clear_the_set():
-    db, cache = Db(), Cache()
+    db = Db()
+    cache: Any = Cache()
     run(is_public(cache, db, "b1", "lab/temp"))
     run(invalidate_published_cache(cache))
     assert mqtt_access.PUBLIC_KEY not in cache.sets
@@ -246,7 +248,7 @@ def test_a_bad_ticket_is_refused_not_read_as_anonymous(socket_env):
         async def close(self, code):
             self.code = code
 
-    browser = Browser()
+    browser: Any = Browser()
     run(ws.mqtt_ws(browser, "b1", "lab/temp", "made-up"))  # a topic anyone may read
     assert browser.code == 4003
 
@@ -288,5 +290,6 @@ def test_mqtt_svc_is_told_once_per_new_topic_and_never_of_wildcards():
 
 
 def test_telling_mqtt_svc_never_fails_the_request():
-    run(mqtt_access.topics_changed(None))
-    run(mqtt_access.record_request(None, "b1", "a"))
+    cache: Any = None  # not connected yet
+    run(mqtt_access.topics_changed(cache))
+    run(mqtt_access.record_request(cache, "b1", "a"))

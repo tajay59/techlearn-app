@@ -1,9 +1,11 @@
+# pyright: strict
 from datetime import UTC, datetime
 
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from config import settings as cfg
 from db.mongodb import get_db
+from techlearn_common.mongo import Document
 
 # (font_a, font_b, score) — canonical alphabetical order applied at insert time.
 # Entries containing unavailable fonts (DejaVu Sans, Geist Pixel, Google Sans Flex,
@@ -116,7 +118,7 @@ _PAIRING_SEED: list[tuple[str, str, int]] = [
 ]
 
 
-def _default_banners() -> list:
+def _default_banners() -> list[Document]:
     return [
         {
             "id": "banner-1",
@@ -191,7 +193,7 @@ def _default_banners() -> list:
     ]
 
 
-def _default_settings() -> dict:
+def _default_settings() -> Document:
     return {
         "theme": {
             "brand_primary": "#133250",
@@ -234,7 +236,7 @@ async def seed_font_pairings() -> None:
     await db.font_pairings.create_index([("font_a", 1), ("font_b", 1)], unique=True)
     if await db.font_pairings.count_documents({}) > 0:
         return
-    docs = []
+    docs: list[Document] = []
     for font_a, font_b, score in _PAIRING_SEED:
         a, b = sorted([font_a, font_b])
         docs.append({"font_a": a, "font_b": b, "score": score})
@@ -277,7 +279,7 @@ async def seed_defaults() -> None:
             )
         else:
             # Migrate any banner whose media_url uses the old /assets/ path
-            migrated = []
+            migrated: list[Document] = []
             changed = False
             for b in existing["banners"]:
                 new_url = _migrate_banner_url(b.get("media_url"))

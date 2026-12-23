@@ -171,7 +171,7 @@ def test_unsigned_token_is_rejected(impl):
     decode, _ = impl
     unsigned = jwt.encode(
         {"sub": "u", "role": "admin", "type": "access", "exp": int(time.time()) + 600},
-        None,
+        "",
         algorithm="none",
         headers={"kid": _kid(KEY)},
     )

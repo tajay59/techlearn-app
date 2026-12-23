@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import asyncio
 import os
+from typing import Any
 
 import bcrypt
 from argon2 import PasswordHasher, profiles
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from pymongo.asynchronous.collection import AsyncCollection
 
 BCRYPT_ROUNDS = 12
 PROFILE = profiles.RFC_9106_LOW_MEMORY  # Argon2id, t=3, m=64 MiB, p=4
@@ -92,7 +94,13 @@ async def verify_password(password: str, stored: str | None) -> tuple[bool, bool
         return await asyncio.to_thread(verify_password_sync, password, stored)
 
 
-async def upgrade_hash(users, user_id, old_hash: str, password: str, log=None) -> bool:
+async def upgrade_hash(
+    users: AsyncCollection[Any],
+    user_id: Any,
+    old_hash: str,
+    password: str,
+    log: Any = None,
+) -> bool:
     """Replace a user's hash with a new one, only if it is still `old_hash`
     (a password reset meanwhile wins). Never raises: a sign-in has already
     succeeded, and the old hash keeps working."""

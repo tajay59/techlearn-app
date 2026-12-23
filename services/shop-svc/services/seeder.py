@@ -1,3 +1,4 @@
+# pyright: strict
 """
 Seed the shop catalog with the canonical 20 products on first boot.
 Idempotent: runs only when the collection is empty.
@@ -8,13 +9,14 @@ from datetime import UTC, datetime
 from pymongo.errors import BulkWriteError
 
 from db.mongodb import get_db
+from techlearn_common.mongo import Document
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
 
 
-SEED_PRODUCTS: list[dict] = [
+SEED_PRODUCTS: list[Document] = [
     # ── Microcontrollers (4) ─────────────────────────────────────────────────
     {
         "sku": "TL-MCU-001",
@@ -249,7 +251,7 @@ async def seed_products() -> None:
         return
 
     now = _now()
-    docs = []
+    docs: list[Document] = []
     for p in SEED_PRODUCTS:
         docs.append(
             {

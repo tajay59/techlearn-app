@@ -10,6 +10,7 @@ service's `db/mongodb.py` configures the package with its settings.
 import asyncio
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -51,6 +52,7 @@ def test_connect_makes_a_client_with_those_options_and_the_named_database():
         conn = MongoConnection(URI, "techlearn")
         await conn.connect()
         try:
+            assert conn.client is not None
             opts = conn.client.options
             assert opts.server_selection_timeout == 5
             assert opts.pool_options.connect_timeout == 5
@@ -77,9 +79,10 @@ def test_disconnect_closes_the_client_and_is_safe_before_connect():
 
     run(MongoConnection(URI, "techlearn").disconnect())  # nothing to close
     conn = MongoConnection(URI, "techlearn")
-    conn.client = Client()
+    client: Any = Client()
+    conn.client = client
     run(conn.disconnect())
-    assert conn.client.closed
+    assert client.closed
 
 
 def test_ping_asks_the_admin_database():
@@ -94,7 +97,8 @@ def test_ping_asks_the_admin_database():
         admin = Admin()
 
     conn = MongoConnection(URI, "techlearn")
-    conn.client = Client()
+    client: Any = Client()
+    conn.client = client
     run(conn.ping())
     assert calls == ["ping"]
 
@@ -108,7 +112,8 @@ def test_ping_raises_when_the_server_does():
         admin = Admin()
 
     conn = MongoConnection(URI, "techlearn")
-    conn.client = Client()
+    client: Any = Client()
+    conn.client = client
     with pytest.raises(RuntimeError):
         run(conn.ping())
 

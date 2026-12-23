@@ -29,14 +29,16 @@ class Gate(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name).resolve()
         self.baseline = self.root / "baseline.json"
-        self._saved = gate.BASELINE
-        gate.BASELINE = self.baseline
+        self.critical = self.root / "critical.toml"
+        self.critical.write_text("[svc]\nfiles = []\n", encoding="utf-8")
+        self._saved = gate.BASELINE, gate.CRITICAL
+        gate.BASELINE, gate.CRITICAL = self.baseline, self.critical
         self.cwd = os.getcwd()
         os.chdir(self.root)
 
     def tearDown(self):
         os.chdir(self.cwd)
-        gate.BASELINE = self._saved
+        gate.BASELINE, gate.CRITICAL = self._saved
         self.dir.cleanup()
 
     def run_gate(self, diagnostics, *flags):
@@ -117,6 +119,46 @@ class Gate(unittest.TestCase):
         data = json.loads(self.baseline.read_text())
         self.assertEqual(data["other"], {"x.py": {"r": 1}})
         self.assertEqual(data["svc"], {"a.py": {"reportX": 1}})
+
+    def critical_module(self, text):
+        self.critical.write_text('[svc]\nfiles = ["a.py"]\n', encoding="utf-8")
+        (self.root / "a.py").write_text(text, encoding="utf-8")
+        return self.run_gate([])
+
+    def test_a_critical_module_in_strict_mode_passes(self):
+        code, _ = self.critical_module('# pyright: strict\n"""Doc."""\n')
+        self.assertEqual(code, 0)
+        code, _ = self.critical_module(
+            "# pyright: strict\n# pyright: reportMissingTypeStubs=false\n"
+        )
+        self.assertEqual(code, 0)
+
+    def test_a_critical_module_without_strict_mode_fails(self):
+        for text in (
+            "",
+            '"""Doc."""\n',
+            '"""Doc.\n# pyright: strict\n"""\n',
+            "# pyright: strict, basic\n",
+            "# pyright: strict\n# pyright: basic\n",
+            "# pyright: strict\n#pyright:standard\n",
+        ):
+            with self.subTest(text):
+                code, out = self.critical_module(text)
+                self.assertEqual(code, 1)
+                self.assertIn("a.py is a critical module", out)
+
+    def test_a_critical_module_that_is_gone_fails(self):
+        self.critical_module("# pyright: strict\n")
+        (self.root / "a.py").unlink()
+        code, out = self.run_gate([])
+        self.assertEqual(code, 1)
+        self.assertIn("doesn't exist", out)
+
+    def test_a_project_without_a_list_of_critical_modules_fails(self):
+        self.critical.write_text("[other]\nfiles = []\n", encoding="utf-8")
+        code, out = self.run_gate([])
+        self.assertEqual(code, 1)
+        self.assertIn("no [svc]", out)
 
 
 if __name__ == "__main__":
