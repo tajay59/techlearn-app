@@ -10,13 +10,12 @@ from pymongo import ReturnDocument
 from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
-from models.user import EditorPrefs, UserCreate, UserInvite, UserResponse, UserUpdate
+from models.user import EditorPrefs, UserInvite, UserResponse, UserUpdate
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.sessions import end_sessions
 from utils.auth import get_current_user
-from utils.passwords import hash_password
 
 log = structlog.get_logger()
 
@@ -45,59 +44,6 @@ async def list_users(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     users, total = await paging.find(db.users, {}, [("_id", -1)])
     return paging.answer([_serialize(u) for u in users], total)
-
-
-@router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def create_user(
-    body: UserCreate,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-):
-    _, role = current_user
-    if role != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-
-    existing = await db.users.find_one(
-        {"$or": [{"email": body.email}, {"username": body.username}]}
-    )
-
-    if existing:
-        raise Problem("already-exists", "Email or username already taken")
-
-    hashed = await hash_password(body.password)
-    doc = {
-        "username": body.username,
-        "email": body.email,
-        "hashed_password": hashed,
-        "full_name": body.full_name,
-        "role": body.role,
-        "is_active": True,
-        "created_at": datetime.now(UTC),
-        "last_login": None,
-    }
-    result = await db.users.insert_one(doc)
-    doc["_id"] = result.inserted_id
-
-    await publish(
-        "user.created",
-        {
-            "user_id": str(result.inserted_id),
-            "username": body.username,
-            "role": body.role,
-            "email": body.email,
-        },
-    )
-    await publish(
-        "email.user_created",
-        {
-            "email": body.email,
-            "username": body.username,
-            "full_name": body.full_name,
-            "role": body.role,
-        },
-    )
-
-    return _serialize(doc)
 
 
 def _new_invite() -> tuple[str, dict]:

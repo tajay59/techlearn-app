@@ -64,7 +64,6 @@ def sent(monkeypatch):
 
 
 ACCOUNT_EMAILS = [
-    ("email.user_created", {"username": "a", "full_name": "A", "role": "student"}),
     (
         "email.user_invited",
         {"full_name": "A", "role": "student", "invite_token": "t", "valid_days": 7},

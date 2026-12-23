@@ -22,7 +22,6 @@ logger = structlog.get_logger()
 
 TOPICS = [
     "email.otp",
-    "email.user_created",
     "email.user_invited",
     "email.account_notice",
     "user.deleted",
@@ -30,14 +29,13 @@ TOPICS = [
 
 _HANDLER_MAP = {
     "email.otp": handlers.handle_otp,
-    "email.user_created": handlers.handle_user_created,
     "email.user_invited": handlers.handle_user_invited,
     "email.account_notice": handlers.handle_account_notice,
 }
 
 # E-mails to someone who has an account. Not email.otp: a sign-up code goes to
 # an address that has none yet.
-_ACCOUNT_TOPICS = {"email.user_created", "email.user_invited", "email.account_notice"}
+_ACCOUNT_TOPICS = {"email.user_invited", "email.account_notice"}
 
 # The fields of events that hold a person's ID.
 _PERSON_FIELDS = ("user_id", "author_id", "uploaded_by")

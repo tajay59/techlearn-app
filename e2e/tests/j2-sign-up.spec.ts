@@ -5,6 +5,7 @@ import {
   createPerson,
   enterCode,
   PASSWORD,
+  seedPerson,
   signIn,
   signInOnPage,
   signOutOnPage,
@@ -151,7 +152,7 @@ test('TC-ACC-05 An address or username already in use', async ({ page, admin }) 
   expect(note.html).toContain('/forgot-password')
   expect((await mailsTo(owner.email)).map(m => m.subject)).not.toContain(VERIFY)
 
-  const details = { ...newDetails(), username: owner.username }
+  const details = { ...newDetails(), username: seedPerson('student').username }
   await page.goto('/register')
   await fillIn(page, details)
   await page.getByLabel('I am 16 or older').check()

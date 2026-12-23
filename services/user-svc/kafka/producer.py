@@ -12,14 +12,12 @@ from techlearn_common.events import EventProducer
 # Topics this service creates with explicit settings, as {topic: {config: value}}.
 # Other topics are created by the broker on first use, with its defaults.
 ENSURE_TOPICS: dict[str, dict[str, str]] = {
-    "user.created": {},
     "user.updated": {},
     "user.deleted": {},
     "user.invited": {},
     "session.ended": {},
     # E-mail events carry addresses and invitation links: one day is enough for
     # notif-svc to catch up after an outage (TAD RISK-11).
-    "email.user_created": {"retention.ms": str(24 * 60 * 60 * 1000)},
     "email.user_invited": {"retention.ms": str(24 * 60 * 60 * 1000)},
 }
 

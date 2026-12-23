@@ -13,15 +13,6 @@ operations:
       Every account, newest first.
     roles: [admin]
 
-  POST /api/v1/users:
-    summary: Create an account
-    description: |
-      Creates an active account with the given password and publishes
-      `user.created` and `email.user_created` (the welcome e-mail). The password has
-      no length check here, unlike sign-up (finding API-12).
-    roles: [admin]
-    errors: [409]
-
   POST /api/v1/users/invite:
     summary: Invite someone
     description: |
