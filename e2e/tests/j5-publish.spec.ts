@@ -238,6 +238,11 @@ test('TC-PUB-16 An author edits only their own tutorials', async ({
   await expect(dashboardRow(page, own.title)).toBeVisible()
   await expect(page.getByTitle('Open in builder')).toHaveCount(1)
 
+  // On a slow connection too: a message sent before what shows it was there got lost.
+  await page.route(/\/assets\/toast-[^/]*\.js/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 1_000))
+    await route.continue()
+  })
   await page.goto(`/builder/${theirs.id}`)
   await expect(page.getByText('Could not open builder')).toBeVisible()
   await expect(page).toHaveURL('/dashboard')
