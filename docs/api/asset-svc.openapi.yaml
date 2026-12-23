@@ -327,8 +327,8 @@ paths:
       - assets
       summary: Fetch a file (signed in)
       description: |
-        The same file as `/media/{asset_id}`, for the uploader, editors and admins.
-        The SPA uses `/media`.
+        The same file as `/media/{asset_id}`, for the uploader, editors and admins,
+        who can also fetch an image as it was uploaded. The SPA uses `/media`.
       operationId: serve_asset_api_v1_assets__asset_id__serve_get
       x-source: services/asset-svc/routers/assets.py:serve_asset
       x-roles:
@@ -353,10 +353,11 @@ paths:
           title: Variant
         description: |
           `optimized` (default): the WebP of an image, the processed MP4 of a
-          video. `original`: an image's upload. `thumbnail`: a video's still.
-          `w640`, `w960`: an image at most that many pixels wide, WebP, made on
-          the first request and stored; if it can't be made, the `optimized`
-          file. Other values mean `optimized`.
+          video. `original`: an image's upload. `thumbnail`: a video's still, or
+          a PDF's first page (404 if there is none). `w640`, `w960`, `w1920`: an
+          image at most that many pixels wide, WebP, made on the first request
+          and stored; if it can't be made, the `optimized` file. Other values
+          mean `optimized`.
       responses:
         '200':
           $ref: '#/components/responses/MediaFile'
@@ -827,13 +828,17 @@ paths:
       - assets
       summary: Move a file to the trash
       description: |
-        Refused with 409, listing the tutorials, while a tutorial uses the file,
-        unless `force=true`.
+        Refused with 409, naming the tutorials and the other places, while a kept
+        version of a tutorial, a series, a track, a shop product or the site's
+        settings uses the file. Editors and admins can override that with
+        `force=true`. At most 60 a minute.
       operationId: delete_asset_api_v1_assets__asset_id__delete
       x-source: services/asset-svc/routers/assets.py:delete_asset
       x-roles:
+      - author
       - editor
       - admin
+      x-access: The uploader, or an editor or admin.
       x-kong-route: asset-routes
       security:
       - bearerAuth: []
@@ -851,7 +856,7 @@ paths:
           type: boolean
           default: false
           title: Force
-        description: Trash it even if tutorials use it.
+        description: Trash it even if it is in use. Editors and admins only; ignored for authors.
       responses:
         '204':
           description: Successful Response
@@ -862,7 +867,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Tutorials use the file. `detail` is an object (finding API-4).
+          description: The file is in use. `detail` is an object (finding API-4).
           content:
             application/json:
               schema:
@@ -873,6 +878,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/assets/{asset_id}/tags:
     post:
       tags:
@@ -1059,7 +1066,9 @@ paths:
           type: string
           default: optimized
           title: Variant
-        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`, `w640`, `w960`.'
+        description: |
+          As for `.../serve`: `optimized`, `thumbnail`, `w640`, `w960`, `w1920`. An
+          image is always one of its WebP copies here, `original` included.
       responses:
         '200':
           $ref: '#/components/responses/MediaFile'
@@ -1214,7 +1223,8 @@ components:
           schema:
             type: string
         ETag:
-          description: The asset ID in quotes; for `w640` and `w960`, followed by `-` and the variant.
+          description: The asset ID in quotes; for `w640`, `w960` and `w1920`, followed by `-` and the
+            variant.
           schema:
             type: string
       content:
@@ -1396,6 +1406,13 @@ components:
                     type: string
                   title:
                     type: string
+            places:
+              type: array
+              description: |
+                Other uses, such as "a shop product". For an author also "another
+                author's tutorial", in place of a title they may not see.
+              items:
+                type: string
     AssetPage:
       type: object
       required:

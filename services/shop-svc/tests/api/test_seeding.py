@@ -17,7 +17,7 @@ pytestmark = pytest.mark.asyncio
 SKUS = sorted(p["sku"] for p in SEED_PRODUCTS)
 INDEXES = {
     "_id_",
-    "sku_1",
+    "sku_active",
     "badge_1",
     "is_active_1",
     "category_1_stock_1_sku_1",
@@ -62,7 +62,7 @@ async def assert_one_copy(db) -> None:
 async def test_the_first_start_leaves_one_copy_of_everything(db):
     await assert_one_copy(db)
     assert len(set(SKUS)) == len(SEED_PRODUCTS) == 20
-    assert (await db.shop_products.index_information())["sku_1"]["unique"] is True
+    assert (await db.shop_products.index_information())["sku_active"]["unique"] is True
     fields = {"tags", "tutorial_paths", "stock_count", "badge", "bundle_savings"}
     for doc in await products(db):  # what the seed leaves out is filled in
         assert fields <= doc.keys()
@@ -86,7 +86,7 @@ async def test_a_worker_overtaken_at_any_step_leaves_one_copy(empty, overtake):
         await assert_one_copy(empty)
         await empty.client.drop_database(empty.name)
         at += 1
-    assert at == 10  # six indexes, drop, text index, count, insert
+    assert at == 11  # six indexes, two drops, text index, count, insert
 
 
 async def with_the_old_text_index(db) -> None:
@@ -104,7 +104,7 @@ async def test_workers_racing_to_replace_the_old_text_index_agree(empty, overtak
             break
         assert await indexes(empty) == INDEXES
         at += 1
-    assert at >= 9
+    assert at >= 10
     for _ in range(5):
         await with_the_old_text_index(empty)
         await asyncio.gather(*(start() for _ in range(8)))
@@ -182,16 +182,34 @@ async def test_a_product_added_meanwhile_is_kept_and_the_rest_seeded(empty, over
     sku = SKUS[0]
 
     async def one_product():
-        await empty.shop_products.insert_one({"sku": sku, "name": "Mine"})
+        await empty.shop_products.insert_one(
+            {"sku": sku, "name": "Mine", "is_active": True}
+        )
 
-    assert await overtake(start, one_product, 9)  # counted none, then this
+    assert await overtake(start, one_product, 10)  # counted none, then this
     assert [d["sku"] for d in await products(empty)] == SKUS
     assert (await empty.shop_products.find_one({"sku": sku}))["name"] == "Mine"
 
 
+async def test_the_older_index_on_part_numbers_is_replaced(empty):
+    """It also counted deleted products."""
+    await empty.shop_products.create_index("sku", unique=True)
+    await empty.shop_products.insert_one(
+        {"sku": "TL-1", "name": "Deleted", "is_active": False}
+    )
+    await start()
+    assert await indexes(empty) == INDEXES
+    new = {"sku": "TL-1", "name": "New", "is_active": True}
+    await empty.shop_products.insert_one(new)
+    with pytest.raises(DuplicateKeyError):
+        await empty.shop_products.insert_one({**new, "_id": "another"})
+
+
 async def test_a_part_number_stored_twice_stops_the_start_and_loses_nothing(empty):
     """Which copy to keep is for a person to say."""
-    twice = [{"sku": "TL-1", "name": name} for name in ("One", "Two")]
+    twice = [
+        {"sku": "TL-1", "name": name, "is_active": True} for name in ("One", "Two")
+    ]
     await empty.shop_products.insert_many(twice)
     with pytest.raises(DuplicateKeyError):
         await start()
@@ -208,10 +226,10 @@ async def test_an_error_other_than_a_duplicate_stops_the_start(empty, overtake):
     taken = next(p for p in SEED_PRODUCTS if p["price"] != 89.0)
 
     async def one_product():
-        await empty.shop_products.insert_one(dict(taken))
+        await empty.shop_products.insert_one({**taken, "is_active": True})
 
     with pytest.raises(BulkWriteError) as failed:
-        await overtake(start, one_product, 9)
+        await overtake(start, one_product, 10)
     codes = {e["code"] for e in failed.value.details["writeErrors"]}
     assert codes == {11000, 121}  # a duplicate, and refused by the validator
 

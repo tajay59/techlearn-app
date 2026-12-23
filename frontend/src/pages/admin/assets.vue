@@ -269,6 +269,7 @@ const retryingId = ref<string | null>(null)
 
 // Step 20 — in-use second-confirm
 const inUseTutorials = ref<Array<{ id: string; title: string }>>([])
+const inUsePlaces = ref<string[]>([]) // other places than tutorials: a shop product, a series
 const inUseTarget = ref<Asset | null>(null)
 
 // Step 21 — trash
@@ -543,6 +544,7 @@ async function confirmDelete(force = false) {
     if (err?.response?.status === 409) {
       const data = err.response.data?.detail
       inUseTutorials.value = data?.tutorials ?? []
+      inUsePlaces.value = data?.places ?? []
       inUseTarget.value = target
       delTarget.value = null
     } else {
@@ -1885,11 +1887,14 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Asset is in use</h2>
             <p class="text-sm text-gray-500 mb-2">
-              <strong class="text-gray-700">{{ inUseTarget.original_name }}</strong> is referenced
-              in {{ inUseTutorials.length }} tutorial{{ inUseTutorials.length !== 1 ? 's' : '' }}:
+              <strong class="text-gray-700">{{ inUseTarget.original_name }}</strong> is used by:
             </p>
             <ul class="text-sm text-gray-600 pl-4 list-disc space-y-0.5">
               <li v-for="t in inUseTutorials" :key="t.id">{{ t.title || 'Untitled' }}</li>
+              <li v-for="place in inUsePlaces" :key="place">{{ place }}</li>
+              <li v-if="!inUseTutorials.length && !inUsePlaces.length">
+                a tutorial that was deleted
+              </li>
             </ul>
           </div>
           <div class="px-6 pb-5 flex justify-end gap-2">

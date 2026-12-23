@@ -10,6 +10,7 @@ import {
   IMAGE_MAX_MB,
   TranscodeTimeoutError,
 } from '@/composables/useAssets'
+import { useAuthStore } from '@/stores/auth'
 
 // ── Props / emits ────────────────────────────────────────────────────────────
 
@@ -94,7 +95,10 @@ const transcodeTimeout = ref(false)
 
 // Step 20 — in-use second-confirm
 const inUseTutorials = ref<Array<{ id: string; title: string }>>([])
+const inUsePlaces = ref<string[]>([]) // other places than tutorials: a shop product, a series
 const inUseTarget = ref<string | null>(null)
+// The server lets only editors and admins delete a file that is in use
+const mayForce = computed(() => useAuthStore().hasRole('admin', 'editor'))
 
 // Feature 1 — drag-and-drop
 const dragCounter = ref(0) // counter avoids flicker on child enter/leave
@@ -412,9 +416,12 @@ async function confirmDelete(id: string) {
     if (err?.response?.status === 409) {
       const data = err.response.data?.detail
       inUseTutorials.value = data?.tutorials ?? []
+      inUsePlaces.value = data?.places ?? []
       inUseTarget.value = id
-      deleteTarget.value = null
+    } else {
+      uploadError.value = "The file wasn't deleted. Please try again."
     }
+    deleteTarget.value = null
   } finally {
     deleting.value = false
   }
@@ -618,12 +625,15 @@ function onKeydown(e: KeyboardEvent) {
           <v-icon size="16" color="#b45309" class="mr-1.5">mdi-link-variant</v-icon>
           <div class="inuse-body">
             <p class="inuse-title">
-              This asset is used in {{ inUseTutorials.length }} tutorial{{
-                inUseTutorials.length !== 1 ? 's' : ''
-              }}:
+              {{
+                mayForce ? 'This file is in use:' : "This file is in use, so it can't be deleted:"
+              }}
             </p>
             <p class="inuse-list">
-              {{ inUseTutorials.map(t => t.title || 'Untitled').join(', ') }}
+              {{
+                [...inUseTutorials.map(t => t.title || 'Untitled'), ...inUsePlaces].join(', ') ||
+                'a tutorial that was deleted'
+              }}
             </p>
           </div>
           <div class="inuse-actions">
@@ -638,7 +648,9 @@ function onKeydown(e: KeyboardEvent) {
             >
               Cancel
             </button>
-            <button class="del-yes" :disabled="deleting" @click="forceDelete">Delete anyway</button>
+            <button v-if="mayForce" class="del-yes" :disabled="deleting" @click="forceDelete">
+              Delete anyway
+            </button>
           </div>
         </div>
       </transition>

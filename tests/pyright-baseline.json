@@ -7,9 +7,7 @@
       "reportAssignmentType": 1
     },
     "services/asset_service.py": {
-      "reportArgumentType": 1,
-      "reportAttributeAccessIssue": 3,
-      "reportMissingImports": 1
+      "reportAttributeAccessIssue": 3
     },
     "workers/ffmpeg_worker.py": {
       "reportOptionalIterable": 1

@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings",
     "techlearn-common[auth,kafka,mongo]",
     "Pillow",
+    "pypdfium2",
     "python-multipart",
     "python-magic",
     "aiofiles",

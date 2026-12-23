@@ -121,4 +121,4 @@ async def serve_media(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    return await _serve(asset_id, variant, request, db)
+    return await _serve(asset_id, variant, request, db, public=True)

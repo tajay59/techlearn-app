@@ -246,3 +246,21 @@ async def test_only_optional_details_can_be_emptied(api, db, admin):
     assert r.status_code == 200
     assert empty.items() <= r.json().items()
     assert len(await listed(api)) == 20
+
+
+async def test_a_deleted_products_number_can_be_used_again(api, db, tokens):
+    admin = tokens.user("admin")
+    old = await product(db)
+    url = f"{PRODUCTS}/{old['_id']}"
+    taken = await api.post(
+        PRODUCTS, json={**NEW, "sku": old["sku"]}, headers=admin.headers
+    )
+    assert taken.status_code == 409  # while the shop still has it
+    assert (await api.delete(url, headers=admin.headers)).status_code == 204
+    for status in (201, 409):  # once
+        r = await api.post(
+            PRODUCTS, json={**NEW, "sku": old["sku"]}, headers=admin.headers
+        )
+        assert r.status_code == status
+    kept = await db.shop_products.find({"sku": old["sku"]}).to_list()
+    assert sorted(d["is_active"] for d in kept) == [False, True]

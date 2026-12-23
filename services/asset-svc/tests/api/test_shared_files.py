@@ -102,8 +102,10 @@ async def test_deleting_one_upload_keeps_the_files_the_other_uses(
 
     await delete_for_good(ids[gone])
     assert stored.all() == files
-    served = await api.get(f"/media/{ids[1 - gone]}?variant=original")
-    assert (served.status_code, served.content) == (200, picture())
+    for path in (f"/media/{ids[1 - gone]}", f"{ASSETS}/{ids[1 - gone]}/serve"):
+        served = await api.get(f"{path}?variant=original", headers=admin.headers)
+        assert served.status_code == 200
+    assert served.content == picture()
 
     await delete_for_good(ids[1 - gone])
     assert stored.all() == set()

@@ -41,7 +41,7 @@ RULES = [
     ("DELETE", "/{id}/tags/old", None, LIVE, OWNER_OR_EDITOR),
     ("POST", "/{id}/events/token", None, LIVE, OWNER_OR_EDITOR),
     ("POST", "/{id}/retry-transcode", None, FAILED_VIDEO, answering(EDITORS, 202)),
-    ("DELETE", "/{id}", None, LIVE, answering(EDITORS, 204)),
+    ("DELETE", "/{id}", None, LIVE, answering(OWNER_OR_EDITOR, 204)),
     ("POST", "/bulk-delete", {"ids": ["{id}"]}, LIVE, EDITORS),
     ("POST", "/{id}/restore", None, TRASHED, ADMIN_ONLY),
     ("DELETE", "/{id}/permanent", None, TRASHED, answering(ADMIN_ONLY, 204)),

@@ -95,8 +95,8 @@ operations:
   GET /api/v1/assets/{asset_id}/serve:
     summary: Fetch a file (signed in)
     description: |
-      The same file as `/media/{asset_id}`, for the uploader, editors and admins.
-      The SPA uses `/media`.
+      The same file as `/media/{asset_id}`, for the uploader, editors and admins,
+      who can also fetch an image as it was uploaded. The SPA uses `/media`.
     roles: [signed-in]
     access: The uploader, or an editor or admin.
     errors: [403, 404, 415]
@@ -104,10 +104,11 @@ operations:
       variant:
         description: |
           `optimized` (default): the WebP of an image, the processed MP4 of a
-          video. `original`: an image's upload. `thumbnail`: a video's still.
-          `w640`, `w960`: an image at most that many pixels wide, WebP, made on
-          the first request and stored; if it can't be made, the `optimized`
-          file. Other values mean `optimized`.
+          video. `original`: an image's upload. `thumbnail`: a video's still, or
+          a PDF's first page (404 if there is none). `w640`, `w960`, `w1920`: an
+          image at most that many pixels wide, WebP, made on the first request
+          and stored; if it can't be made, the `optimized` file. Other values
+          mean `optimized`.
     responses:
       "200": MediaFile
       "304": MediaNotModified
@@ -241,15 +242,18 @@ operations:
   DELETE /api/v1/assets/{asset_id}:
     summary: Move a file to the trash
     description: |
-      Refused with 409, listing the tutorials, while a tutorial uses the file,
-      unless `force=true`.
-    roles: [editor, admin]
-    errors: [404]
+      Refused with 409, naming the tutorials and the other places, while a kept
+      version of a tutorial, a series, a track, a shop product or the site's
+      settings uses the file. Editors and admins can override that with
+      `force=true`. At most 60 a minute.
+    roles: [author, editor, admin]
+    access: The uploader, or an editor or admin.
+    errors: [403, 404, 429]
     parameters:
-      force: {description: Trash it even if tutorials use it.}
+      force: {description: Trash it even if it is in use. Editors and admins only; ignored for authors.}
     responses:
       "409":
-        description: Tutorials use the file. `detail` is an object (finding API-4).
+        description: The file is in use. `detail` is an object (finding API-4).
         schema: {$ref: '#/components/schemas/AssetInUse'}
 
   POST /api/v1/assets/{asset_id}/tags:
@@ -305,7 +309,9 @@ operations:
     errors: [404, 415]
     parameters:
       variant:
-        description: 'As for `.../serve`: `optimized`, `original`, `thumbnail`, `w640`, `w960`.'
+        description: |
+          As for `.../serve`: `optimized`, `thumbnail`, `w640`, `w960`, `w1920`. An
+          image is always one of its WebP copies here, `original` included.
     responses:
       "200": MediaFile
       "304": MediaNotModified
@@ -320,7 +326,7 @@ responses:
         description: '`public, max-age=31536000, immutable`'
         schema: {type: string}
       ETag:
-        description: The asset ID in quotes; for `w640` and `w960`, followed by `-` and the variant.
+        description: The asset ID in quotes; for `w640`, `w960` and `w1920`, followed by `-` and the variant.
         schema: {type: string}
     content:
       image/webp: {schema: {type: string, format: binary}}
@@ -447,3 +453,9 @@ schemas:
               properties:
                 id: {type: string}
                 title: {type: string}
+          places:
+            type: array
+            description: |
+              Other uses, such as "a shop product". For an author also "another
+              author's tutorial", in place of a title they may not see.
+            items: {type: string}

@@ -1,6 +1,7 @@
 """The media library (PRD MED-6): the list, search, tags, details, where a
 file is used, the trash and the storage used."""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -356,6 +357,7 @@ async def test_a_file_in_use_goes_to_the_trash_only_when_forced(
         {
             "message": "Asset is referenced in tutorials",
             "tutorials": [{"id": ids["Ohms law"], "title": "Ohms law"}],
+            "places": [],
         },
     )
     assert (await db.assets.find_one({"_id": doc["_id"]}))["deleted_at"] is None
@@ -489,3 +491,134 @@ async def test_listing_is_limited_to_120_a_minute(api, tokens):
     r = await api.get(ASSETS, headers=editor.headers)
     assert (r.status_code, r.headers["Retry-After"]) == (429, "60")
     assert await names(api, tokens.user("editor")) == []
+
+
+# ---------------------------------------------------------------- authors and the trash
+
+
+async def trash_it(api, asset_id: str, user, **params):
+    return await api.delete(f"{ASSETS}/{asset_id}", params=params, headers=user.headers)
+
+
+async def test_an_author_moves_an_unused_file_to_the_trash(api, db, stored, tokens):
+    author = tokens.user("author")
+    doc = await add_asset(db, stored.assets, author.id)
+    # Picked once, which the browser recorded, but no saved page has it.
+    await db.asset_refs.insert_one(
+        {"asset_id": doc["_id"], "tutorial_id": "t", "block_id": "b"}
+    )
+    assert (await trash_it(api, doc["_id"], author)).status_code == 204
+    trashed = await db.assets.find_one({"_id": doc["_id"]})
+    assert trashed["deleted_by"] == author.id
+
+
+async def test_the_room_of_a_trashed_file_is_free_at_once(
+    api, db, stored, tokens, monkeypatch
+):
+    from config import settings
+
+    author = tokens.user("author")
+    data = pdf(b"x" * 600_000)
+    monkeypatch.setattr(settings, "storage_quota_per_user_gb", 1_000_000 / 1024**3)
+    first = await uploaded(api, author, data, "a.pdf")
+    more = {"files": {"file": ("b.pdf", data + b"y")}, "headers": author.headers}
+    assert (await api.post(ASSETS, **more)).status_code == 507
+    assert (await trash_it(api, first, author)).status_code == 204
+    assert (await api.post(ASSETS, **more)).status_code == 202
+
+
+def page_with(value: str) -> dict:
+    inner = {"type": "image", "props": {"slides": [{"src": value}]}, "children": []}
+    return {"layout": [{"type": "tabs", "props": {}, "children": [inner]}]}
+
+
+@pytest.mark.parametrize("value", ["{id}", "/media/{id}?variant=w640"])
+async def test_an_author_cannot_trash_a_file_that_a_kept_version_uses(
+    api, db, stored, tokens, value
+):
+    author, other = tokens.user("author"), tokens.user("author")
+    doc = await add_asset(db, stored.assets, author.id)
+    ids = []
+    for title, owner, state in (
+        ("Mine", author, "draft"),
+        ("Theirs, published", other, "published"),
+        ("Their secret draft", other, "draft"),
+    ):
+        made = await db.tutorials.insert_one(
+            {"title": title, "author_id": ObjectId(owner.id), "status": state}
+        )
+        ids.append(made.inserted_id)
+        page = page_with(value.replace("{id}", doc["_id"]))
+        await db.versions.insert_many(
+            [
+                {"tutorial_id": ids[-1], "page_tree": page, "version": 1},
+                {"tutorial_id": ids[-1], "page_tree": {"layout": []}, "version": 2},
+            ]
+        )
+    for params in ({}, {"force": "true"}):
+        r = await trash_it(api, doc["_id"], author, **params)
+        assert r.status_code == 409
+        detail = r.json()["detail"]
+        assert {t["title"] for t in detail["tutorials"]} == {
+            "Mine",
+            "Theirs, published",
+        }
+        assert detail["places"] == ["another author's tutorial"]
+        assert "secret" not in r.text
+    assert (await db.assets.find_one({"_id": doc["_id"]}))["deleted_at"] is None
+
+    editor = tokens.user("editor")
+    r = await trash_it(api, doc["_id"], editor)
+    assert (r.status_code, len(r.json()["detail"]["tutorials"])) == (409, 3)
+    assert (await trash_it(api, doc["_id"], editor, force="true")).status_code == 204
+
+
+@pytest.mark.parametrize(
+    ("collection", "record", "place"),
+    [
+        (
+            "tutorials",
+            {"title": "T", "status": "published", "cover_image": "{id}"},
+            None,
+        ),
+        ("series", {"cover_image": "/media/{id}"}, "a series"),
+        ("series_versions", {"content": {"cover": "{id}"}}, "a series"),
+        ("tracks", {"image": "{id}"}, "a track"),
+        ("shop_products", {"is_active": True, "image_ids": ["{id}"]}, "a shop product"),
+        (
+            "platform_settings",
+            {"banners": [{"media_url": "/media/{id}"}]},
+            "the site's settings",
+        ),
+    ],
+)
+async def test_every_place_that_can_use_a_file_counts(
+    api, db, stored, tokens, collection, record, place
+):
+    author = tokens.user("author")
+    doc = await add_asset(db, stored.assets, author.id)
+    record = json.loads(json.dumps(record).replace("{id}", doc["_id"]))
+    await db[collection].insert_one(record)
+    r = await trash_it(api, doc["_id"], author)
+    assert r.status_code == 409
+    detail = r.json()["detail"]
+    assert detail["places"] == ([place] if place else [])
+    assert [t["title"] for t in detail["tutorials"]] == ([] if place else ["T"])
+    # Gone from there: it can go too.
+    await db[collection].delete_one({"_id": record["_id"]})
+    assert (await trash_it(api, doc["_id"], author)).status_code == 204
+
+
+async def test_a_deleted_product_does_not_hold_a_file(api, db, stored, tokens):
+    author = tokens.user("author")
+    doc = await add_asset(db, stored.assets, author.id)
+    await db.shop_products.insert_one({"is_active": False, "image_ids": [doc["_id"]]})
+    assert (await trash_it(api, doc["_id"], author)).status_code == 204
+
+
+async def test_deleting_is_limited_to_60_files_a_minute(api, tokens):
+    author = tokens.user("author")
+    for number in range(60):
+        assert (await trash_it(api, f"no-{number}", author)).status_code == 404
+    r = await trash_it(api, "no-61", author)
+    assert (r.status_code, r.headers["Retry-After"]) == (429, "60")
