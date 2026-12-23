@@ -6,3 +6,4 @@
   - The list of components no longer covers the back arrow, the title and the status in the top bar.
   - The preview leaves out hidden blocks, as the reader's page does.
   - Code, annotated code, Mermaid, serial monitor and quiz blocks show a change to their settings at once. They kept showing the old ones until the page was reloaded.
+  - "Add block" in a tabs block opens the choice of blocks once. From the second tab on, it opened one for every tab visited.
