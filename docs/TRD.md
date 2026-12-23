@@ -74,7 +74,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 |---|---|---|
 | Runtime | Python (`python:3.15-slim` images) | 3.15 |
 | Web framework | FastAPI on uvicorn; pydantic and pydantic-settings | Unpinned (DEP-2); pydantic 2 |
-| Database driver | PyMongo's async client (`AsyncMongoClient`); mqtt-svc still uses Motor (DEP-7) | Unpinned |
+| Database driver | PyMongo's async client (`AsyncMongoClient`) in every service (DEP-7) | Unpinned |
 | Messaging | redis-py (asyncio), aiokafka, aiomqtt, wsproto | Unpinned |
 | Media | Celery (worker and beat) with FFmpeg (H.264, CRF 23, preset medium); Pillow (images resized to fit 1920 × 1920, served as WebP); python-magic (type checks by content, needs libmagic); boto3 for S3 or R2 | Unpinned |
 | Security | PyJWT with cryptography (EdDSA, Ed25519; ADR-0029); argon2-cffi (Argon2id, SEC-2), with bcrypt only to check hashes stored before it; cryptography (Fernet) | Unpinned |
@@ -236,7 +236,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
 | DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service and its own tests, vue-tsc in strict mode, the frontend's unit tests, the Vite build and gitleaks | Met |
 | DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
-| DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Partial: mqtt-svc uses Motor |
+| DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Met |
 | DEP-8 | Production, CI and development run MongoDB 9.0 (the `mongo:9.0` image). The production database is upgraded in place, one major version at a time: 7.0 → 8.0 → 9.0. Before each step a full backup is taken and its restore checked; after each step the app is checked, and the feature compatibility version is raised before the next step. The PyMongo version in use must support MongoDB 9.0. Developers upgrade their local databases the same way, or start from an empty one | Partial: built (`mongo:9.0`, after the 8.0 step; `deploy.sh` refuses a skipped step, or a feature compatibility version not yet raised); production is upgraded by the owner, one step per release |
 
 Risk for DEP-8: nothing is backed up today (AVL-2), so the first step of the upgrade needs a backup made by hand.
@@ -258,7 +258,7 @@ Today the tests of the whole application are the smoke test of each service (the
 
 - **The shared server, until ENV-1.** TechLearn must stay inside its memory slice and use no port but its own. Run plain `docker compose` with no `-f`, and never a plain `docker compose pull`, because some image tags are shared with other projects. Deploys use `scripts/deploy/deploy.sh`, which pulls only TechLearn's images and upstream images pinned by digest (deployment.md, RB-1, RB-3). After DEP-8, TechLearn uses `mongo:9.0` and only the Redis and Kong tags are shared.
 - **One MongoDB node.** There is no automatic failover. This is one reason the availability target is 99.5%.
-- **A shared Python package, in progress.** The token check, the MongoDB connection, the Kafka producer and consumer, logging, the security headers and the health endpoint are in `libs/techlearn-common` (ADR-0028); mqtt-svc still has a MongoDB connection of its own.
+- **A shared Python package.** The token check, the MongoDB connection, the Kafka producer and consumer, logging, the security headers and the health endpoint are in `libs/techlearn-common` (ADR-0028).
 - **Edited on Windows, run on Linux.** Line endings are forced to LF, because scripts and configs are mounted into Linux containers.
 
 ## 14. Questions

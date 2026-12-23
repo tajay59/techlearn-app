@@ -64,17 +64,11 @@
     "config.py": {
       "reportCallIssue": 1
     },
-    "db/mongodb.py": {
-      "reportAssignmentType": 1
-    },
     "db/redis.py": {
       "reportAssignmentType": 1
     },
     "services/broker_address.py": {
       "reportArgumentType": 1
-    },
-    "services/subscriber.py": {
-      "reportOptionalMemberAccess": 1
     },
     "tests/test_broker_address.py": {
       "reportOptionalSubscript": 1

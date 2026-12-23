@@ -16,7 +16,6 @@ Admin management of external MQTT brokers (with a connection test), and a subscr
 - **`FERNET_KEY` is required**: broker passwords are encrypted with it, and the service refuses to start without a valid key.
 - The subscriber runs in one worker at a time, whichever holds the Redis key `mqtt:subscriber:leader`. It connects to `mqtts://` brokers over TLS with certificate checks.
 - It subscribes only to the topics in use, never to `#` (Security SD-2): those of live blocks in tutorials that aren't archived, and those an author opened in the last 6 hours. tutorial-svc raises the Redis key `mqtt:topics:rev` when they may have changed. A broker without any is `idle` and isn't connected to.
-- It still uses Motor instead of PyMongo's async API (roadmap P2-20).
 - It connects out to addresses admins type in, and anonymous readers can read live values. Both are being restricted (Security SC-11, SD-2; roadmap P1-11, P1-12). This service is on the security-critical list: run `/security-review` when it changes.
 
 ## Run and test
@@ -31,11 +30,11 @@ uv sync --frozen                                   # installs exactly what uv.lo
 uv run --frozen python -m pytest ../../tests/service_smoke -q
 ```
 
-Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../docs/TEST_STRATEGY.md#41-unit-and-api-tests-in-the-services)); CI runs them when the folder exists. Dependencies are listed in `pyproject.toml`; after changing them, run `uv lock` here and commit both files.
+Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../docs/TEST_STRATEGY.md#41-unit-and-api-tests-in-the-services)); CI runs them. Those in `tests/api/` need the test MongoDB and Redis ([CONTRIBUTING, section 4.5](../../docs/CONTRIBUTING.md#45-checks)) and are skipped without them. Dependencies are listed in `pyproject.toml`; after changing them, run `uv lock` here and commit both files.
 
 ## Before changing it
 
-- The token check, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)); a change there reaches every service. `db/mongodb.py` is this service's own: it still uses Motor, not PyMongo's async API like the others (ADR-0024).
+- The token check, the MongoDB connection, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)); a change there reaches every service. `utils/auth.py` and `db/mongodb.py` only configure it.
 - A new path prefix needs a route in `kong/kong.yml`, with all its HTTP methods ([section 5.3](../../docs/CONTRIBUTING.md#53-routes-and-the-api)).
 - A change to a route, event or collection updates its document in the same pull request ([section 9](../../docs/CONTRIBUTING.md#9-documentation-in-every-pull-request)).
 - The Python rules are in [CONTRIBUTING, section 5](../../docs/CONTRIBUTING.md#5-python-standards).

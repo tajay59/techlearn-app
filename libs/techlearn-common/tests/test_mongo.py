@@ -122,10 +122,6 @@ def test_the_services_module_configures_the_package():
     from config import settings
     from db import mongodb
 
-    if not hasattr(mongodb, "mongo"):
-        pytest.skip(
-            "this service's db/mongodb.py doesn't use the package (mqtt-svc: Motor)"
-        )
     conn = mongodb.mongo
     assert isinstance(conn, MongoConnection)
     assert (conn._uri, conn._db_name) == (settings.mongo_uri, settings.mongo_db_name)

@@ -8,3 +8,4 @@
 
   Without `jq`, `| grep -v '"level": "info"'` does the same, unformatted. Anything that searched the log for the old text needs the new event names, such as `email_sent` or `mqtt_connected`.
 - Log lines leave out the query strings of requests, one-time codes, tokens, passwords and e-mail addresses.
+- mqtt-svc connects to MongoDB with PyMongo's own async driver, as the other services do, instead of Motor, which MongoDB has deprecated (DEP-7).

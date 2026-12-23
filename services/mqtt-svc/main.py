@@ -50,7 +50,7 @@ add_health(
     app,
     "mqtt-svc",
     {
-        "mongodb": lambda: mongodb._client.admin.command("ping"),
+        "mongodb": lambda: mongodb.ping(),
         "redis": lambda: redis.get_redis().ping(),
     },
 )

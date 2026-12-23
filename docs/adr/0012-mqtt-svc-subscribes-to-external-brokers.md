@@ -35,7 +35,7 @@ Option 2, as built:
 - **The subscriber runs in every uvicorn worker**, because it starts in the app's lifespan. With the default two workers each broker gets two connections, and the duplicate check can't help: its key uses Python's `hash()`, which differs between processes. Readers then see every message twice (TAD RISK-15). Production runs one worker, so it doesn't happen there yet; it will on the own server (TRD ENV-1). Fix: run the subscriber in exactly one process, and use a stable hash.
 - **The duplicate check also drops real readings**: a sensor that reports the same value every second shows one point per 5 seconds. Once the subscriber runs once, decide whether the check is needed at all.
 - **No TLS.** A broker URL starting `mqtts://` is accepted, but the connection is made without TLS, so it fails and the username and password cross the network unencrypted (RISK-10). Fix: connect with TLS for `mqtts://`, and refuse a plain connection to a broker that has a password, except on the internal network.
-- `mqtt-svc` still uses Motor ([ADR-0024](0024-pymongo-async-and-mongodb-9.md)).
+- `mqtt-svc` used Motor until 2026-12-22; it has the services' shared MongoDB connection now ([ADR-0024](0024-pymongo-async-and-mongodb-9.md)).
 
 ## Amendment 2026-12-21: only the topics in use
 

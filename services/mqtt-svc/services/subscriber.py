@@ -150,7 +150,7 @@ async def topics_in_use(db, redis) -> dict[str, set[str]]:
         if t.get("status") == "published":
             ids.add(t.get("published_version_id"))
     # The latest save of each tutorial, from the index on (tutorial_id, version_number).
-    async for row in db.versions.aggregate(
+    async for row in await db.versions.aggregate(
         [
             {"$sort": {"tutorial_id": 1, "version_number": -1}},
             {"$group": {"_id": "$tutorial_id", "latest": {"$first": "$_id"}}},

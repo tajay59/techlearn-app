@@ -7,12 +7,12 @@ requires-python = ">=3.15"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
-    "motor",
+    "pymongo[srv]",
     "redis",
     "aiomqtt",
     "pydantic",
     "pydantic-settings",
-    "techlearn-common[auth]",
+    "techlearn-common[auth,mongo]",
     "cryptography",
     "structlog",
 ]
