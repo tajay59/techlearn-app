@@ -21,7 +21,8 @@ def rate_limiter(max_calls: int, window_seconds: int):
     async def _check(request: Request, current_user: tuple = Depends(get_current_user)):
         user_id, _ = current_user
         redis = _get_redis()
-        key = f"rl:{request.url.path}:{user_id}"
+        # With the method: uploading and listing share a path, not a limit.
+        key = f"rl:{request.method}:{request.url.path}:{user_id}"
         count = await redis.incr(key)
         if count == 1:
             await redis.expire(key, window_seconds)

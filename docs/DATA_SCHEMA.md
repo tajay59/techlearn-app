@@ -47,11 +47,10 @@ It describes the data **as built**, from the code, and marks what is **planned**
 - **MongoDB and the files are backed up every night**, encrypted, and the newest 7 copies are kept, on the same server for now ([scripts/backup/](../scripts/backup/README.md)). Copies off the server (TRD AVL-2) are still to do.
 
 The most serious open findings:
-- **DATA-1:** purging one copy of a duplicated upload deletes the files that the other copy still uses.
 - **DATA-22:** events that fail are kept whole, one-time codes and invitation links included, and nothing expires them.
-- **DATA-3, DATA-4:** the "where is this file used" check doesn't work, and references are stored as two different types, so lookups between them silently find nothing.
+- **DATA-4:** references are stored as two different types, so lookups between them silently find nothing.
 
-`07cb12e` fixed DATA-2 (one rate-limit counter for every visitor) and DATA-14, and part of six others (section 15).
+`07cb12e` fixed DATA-2 (one rate-limit counter for every visitor) and DATA-14, and part of six others (section 15). PR #22 fixed DATA-1: deleting one copy of a duplicated upload keeps the files the other copy uses. Of DATA-3, "where is this file used" finds the tutorials since 2026-12-22; that a use is recorded only when a file is picked, and never removed, waits for C-6.
 
 What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 
@@ -486,7 +485,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 |---|---|---|---|
 | `_id` | ObjectId | ✓ | |
 | `asset_id` | uuid | ✓ | → `assets` |
-| `tutorial_id` | string | ✓ | Compared with `tutorials._id`, which is an ObjectId, so it never matches (DATA-3) |
+| `tutorial_id` | string | ✓ | The tutorial's ID as text; asset-svc turns it into an ObjectId to look the tutorial up (DATA-3) |
 | `block_id` | string | ✓ | |
 | `field` | string | ✓ | Always `""` from the builder |
 
@@ -1002,7 +1001,7 @@ Which instance each service uses:
 | `pwd_otp:{email}`, `pwd_otp_attempts:{email}` | Durable | auth-svc | The 8-digit code in plain text; a counter (limit 10) | 900 s |
 | `pwd_reset_tkn:{token}` | Durable | auth-svc | The e-mail address | 600 s |
 | `assets:quota:used_bytes`, `assets:quota:user:{user_id}` | Durable | asset-svc | Bytes in use: everyone's; one uploader's | 60 s |
-| `rl:{path}:{user_id}` | Durable | asset-svc | Counter per signed-in user: 20 uploads or 120 list requests a minute | 60 s |
+| `rl:{method}:{path}:{user_id}` | Durable | asset-svc | Counter per signed-in user: 20 uploads or 120 list requests a minute | 60 s |
 | `sse_token:{uuid}` | Durable | asset-svc | `{user_id}:{role}:{asset_id}`; usable once | 30 s |
 | `celery` (a list), `celery-task-meta-{task_id}`, `_kombu.*`, `unacked*` | Durable | asset-svc and its worker | The video job queue; task results | Results 24 h |
 | `tutorials:published:{md5}`, `tutorials:categories` | Cache | tutorial-svc | Cached published lists; category counts | 60 s; 300 s |
@@ -1070,10 +1069,8 @@ With the local backend (the default), files are on two volumes mounted in asset-
 ### 8.3 De-duplication
 
 1. Each upload is hashed (SHA-256).
-2. If an asset that isn't in the trash has the same hash, no file is stored. Instead, a new asset document is created that points at the same four files and copies the original's processing state at that moment. The two uploaders can be different people.
-3. Because the shared files' holders are never counted (`storage_files`, DATA-1), deleting either document for good can delete files the other still uses.
-
-The fix (C-6): before deleting a file, look for any other asset document, live or in the trash, that holds the same path.
+2. If an asset that isn't in the trash has the same hash, no file is stored. Instead, a new asset document is created that points at the same four files. The two uploaders can be different people. A video that isn't converted yet, or whose conversion failed, is converted again for the new document, which starts as `pending`: the first one's job updates only its own document.
+3. Before a file is deleted, asset-svc looks for any other asset document, live or in the trash, that holds the same path, and keeps the file if there is one (DATA-1, `utils/storage_refs.py`).
 
 ### 8.4 Trash and purge
 
@@ -1081,7 +1078,7 @@ The fix (C-6): before deleting a file, look for any other asset document, live o
   - It is refused with 409 if `asset_refs` says the file is in use, unless `force=true` is given.
   - A bulk move to the trash, for up to 200 assets, skips that check.
 - **Restore** (admins): clears `deleted_at` and `deleted_by`.
-- **Delete for good** (admins, from the trash only): removes the document, its `asset_refs` and its files. It fails partway through today (DATA-1).
+- **Delete for good** (admins, from the trash only): removes the document, its `asset_refs` and the files no other document holds.
 - **Nightly purge** (Celery beat at 03:00 UTC): does the same for every asset trashed more than 7 days ago.
 - **Every 15 minutes:** videos still `pending` 15 minutes after upload are queued again.
 
@@ -1119,7 +1116,7 @@ erDiagram
   tutorials |o--o| versions : "workflow review and approved pins"
   tutorials ||--o{ progress : "tutorial_id"
   tutorials ||--o{ notifications : "tutorial_id (string)"
-  tutorials ||--o{ asset_refs : "tutorial_id (string, never matches)"
+  tutorials ||--o{ asset_refs : "tutorial_id (string)"
   assets ||--o{ asset_refs : "asset_id"
   versions }o--o{ assets : "IDs and URLs in props"
   versions }o--o{ mqtt_brokers : "brokerId in props"
@@ -1419,7 +1416,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 - Take a backup first, once backups exist.
 
 **Planned migrations, in a workable order:**
-1. Fix DATA-1 before anything else; no data change is needed.
+1. Fix DATA-1 before anything else; no data change is needed. Done (PR #22).
 2. Convert string references to ObjectId (DATA-4, C-1). Production has little data, so this is cheap now.
 3. Lower-case e-mail addresses, after checking for clashes (DATA-13, C-3). Then replace the `users` unique indexes with partial ones (C-4).
 4. `student` → `viewer` (PRD ACC-9).

@@ -217,7 +217,7 @@ paths:
           - type: string
           - type: 'null'
           title: Q
-        description: Full-text search on the file's name, alt text and tags.
+        description: Whole words of the file's name, in any case.
       - name: sort
         in: query
         required: false
@@ -271,11 +271,14 @@ paths:
       description: |
         `multipart/form-data` with one `file`. The type is read from the content,
         not the name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM,
-        PDF. Images are optimised to WebP with a thumbnail before the answer;
+        PDF. Images are optimised to WebP with a thumbnail before the answer, and
+        one that can't be read is refused with 415, as an unsupported type is;
         videos are queued for processing (`status: pending`, then `asset.ready` or
         `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
         upload identical to a stored file isn't stored again
-        (`deduplicated: true`). Publishes `asset.uploaded`.
+        (`deduplicated: true`); a video that isn't converted yet, or whose
+        conversion failed, is queued again for the new ID. Publishes
+        `asset.uploaded`.
       operationId: upload_asset_api_v1_assets_post
       x-source: services/asset-svc/routers/assets.py:upload_asset
       x-roles:
@@ -382,7 +385,9 @@ paths:
       tags:
       - assets
       summary: Process a failed video again
-      description: Only a video whose processing failed (else 400).
+      description: |
+        Only a video whose processing failed (else 400). Its uploader is told how it
+        ends.
       operationId: retry_transcode_api_v1_assets__asset_id__retry_transcode_post
       x-source: services/asset-svc/routers/assets.py:retry_transcode
       x-roles:
@@ -573,8 +578,7 @@ paths:
       description: |
         Called by the builder when a file is picked. Nothing checks the caller's
         role, that the file or tutorial exists, or that the caller may edit the
-        tutorial (finding API-15). The tutorial ID is stored as text, so the lookup
-        in `.../refs` finds nothing (DATA-3).
+        tutorial (finding API-15).
       operationId: upsert_asset_ref_api_v1_assets__asset_id__ref_post
       x-source: services/asset-svc/routers/assets.py:upsert_asset_ref
       x-roles:
@@ -824,7 +828,7 @@ paths:
       summary: Move a file to the trash
       description: |
         Refused with 409, listing the tutorials, while a tutorial uses the file,
-        unless `force=true`. The list is usually empty because of DATA-3.
+        unless `force=true`.
       operationId: delete_asset_api_v1_assets__asset_id__delete
       x-source: services/asset-svc/routers/assets.py:delete_asset
       x-roles:

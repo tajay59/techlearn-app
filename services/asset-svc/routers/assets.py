@@ -4,9 +4,11 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
+from typing import Annotated
 
 import magic
 import structlog
+from bson import ObjectId
 from fastapi import (
     APIRouter,
     Depends,
@@ -17,13 +19,14 @@ from fastapi import (
     UploadFile,
     status,
 )
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis as _get_redis
 from kafka.producer import publish
 from services.asset_service import (
+    UnreadablePicture,
     extract_pdf_thumbnail,
     optimise_image,
     resize_image,
@@ -96,6 +99,12 @@ async def _get_used_bytes(db, redis, user_id: str | None = None) -> int:
 
 async def _forget_usage(redis, user_id: str) -> None:
     await redis.delete(QUOTA_CACHE_KEY, _quota_key(user_id))
+
+
+def _queue_conversion(asset_id: str, original: str, uploaded_by: str | None) -> None:
+    """Have the Celery worker convert a video; the uploader is told how it
+    ends (PRD NTF-6)."""
+    transcode_video.delay(asset_id, original, uploaded_by)
 
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
@@ -237,11 +246,18 @@ async def list_assets(
     elif not use_cursor and cursor:
         try:
             skip = int(cursor)
+            if not 0 <= skip < 2**31:  # MongoDB takes no other $skip
+                raise ValueError(cursor)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Invalid cursor") from exc
 
-    items_pipeline: list[dict] = [{"$sort": {sort_key: sort_dir}}]
-    if not use_cursor and skip:
+    order = {sort_key: sort_dir}
+    if not use_cursor:
+        # Files alike in size or name need an order too, or a page can repeat
+        # one and leave out another.
+        order["_id"] = 1
+    items_pipeline: list[dict] = [{"$match": page_query}, {"$sort": order}]
+    if skip:
         items_pipeline.append({"$skip": skip})
     items_pipeline += [
         {"$limit": limit + 1},
@@ -257,20 +273,10 @@ async def list_assets(
         {"$unset": "_refs"},
     ]
 
-    facet_pipeline: list[dict] = [
-        {"$match": page_query},
-        {
-            "$facet": {
-                "items": items_pipeline,
-                "count": [{"$match": base_query}, {"$count": "n"}],
-            }
-        },
-    ]
-
-    facet_result = await (await db.assets.aggregate(facet_pipeline)).to_list(length=1)
-    bucket = facet_result[0] if facet_result else {"items": [], "count": []}
-    items = bucket.get("items", [])
-    total = (bucket.get("count") or [{}])[0].get("n", 0)
+    # Two queries rather than one $facet: MongoDB refuses a text search inside
+    # a $facet, and the total is of every page, not of those from here on.
+    items = await (await db.assets.aggregate(items_pipeline)).to_list()
+    total = await db.assets.count_documents(base_query)
 
     has_more = len(items) > limit
     if has_more:
@@ -356,6 +362,12 @@ async def upload_asset(
         spool.close()  # don't need the uploaded bytes — file already stored
         new_id = str(uuid.uuid4())
         public_url = _public_url(new_id)
+        transcode_status = existing.get("transcode_status", "n_a")
+        # The first upload's job updates only its own record, and a failed one
+        # is over, so a video that isn't converted yet gets a job of its own.
+        convert = existing["asset_type"] == "video" and transcode_status != "ready"
+        if convert:
+            transcode_status = "pending"
         dedup_doc = {
             "_id": new_id,
             "filename": f"{new_id}{Path(safe_name).suffix}",
@@ -368,9 +380,11 @@ async def upload_asset(
             "thumbnail_path": existing.get("thumbnail_path"),
             "optimized_path": existing.get("optimized_path"),
             "transcoded_path": existing.get("transcoded_path"),
-            "transcode_status": existing.get("transcode_status", "n_a"),
-            "transcode_progress": existing.get("transcode_progress"),
-            "transcode_codec": existing.get("transcode_codec"),
+            "transcode_status": transcode_status,
+            "transcode_progress": None
+            if convert
+            else existing.get("transcode_progress"),
+            "transcode_codec": None if convert else existing.get("transcode_codec"),
             "error_message": None,
             "embed_url": None,
             "public_url": public_url,
@@ -387,6 +401,7 @@ async def upload_asset(
         # Shares the first upload's files; deleting either asset keeps files the
         # other still holds (utils/storage_refs.py, DATA-1).
         await db.assets.insert_one(dedup_doc)
+        await _forget_usage(redis, user_id)  # a copy counts too (DATA-21)
         await _publish_with_retry(
             "asset.uploaded",
             {
@@ -395,10 +410,12 @@ async def upload_asset(
                 "uploaded_by": user_id,
             },
         )
+        if convert:
+            _queue_conversion(new_id, existing["storage_path"], user_id)
         return {
             "asset_id": new_id,
             "public_url": public_url,
-            "status": existing.get("transcode_status", "n_a"),
+            "status": transcode_status,
             "deduplicated": True,
         }
 
@@ -411,15 +428,25 @@ async def upload_asset(
         storage_path = await save_file(spool, asset_id, safe_name, "images/originals")
         spool.close()
         _executor = request.app.state.image_executor
-        (
-            optimized_path,
-            thumbnail_path,
-            optimized_size_bytes,
-            image_width,
-            image_height,
-        ) = await asyncio.get_event_loop().run_in_executor(
-            _executor, optimise_image, storage_path, asset_id
-        )
+        try:
+            (
+                optimized_path,
+                thumbnail_path,
+                optimized_size_bytes,
+                image_width,
+                image_height,
+            ) = await asyncio.get_event_loop().run_in_executor(
+                _executor, optimise_image, storage_path, asset_id
+            )
+        except Exception as exc:
+            # No record will point at the original, so it goes too.
+            await asyncio.to_thread(storage.delete, storage_path)
+            if isinstance(exc, UnreadablePicture):
+                raise HTTPException(
+                    status_code=415,
+                    detail="This picture can't be read; it may be damaged or too large",
+                ) from exc
+            raise
         transcode_status = "n_a"
     elif mime in ALLOWED_VIDEO_TYPES:
         if size_mb > settings.video_max_upload_mb:
@@ -492,7 +519,7 @@ async def upload_asset(
     )
 
     if asset_type == "video":
-        transcode_video.delay(asset_id, storage_path, user_id)
+        _queue_conversion(asset_id, storage_path, user_id)
 
     return {"asset_id": asset_id, "public_url": public_url, "status": transcode_status}
 
@@ -646,7 +673,7 @@ async def retry_transcode(
             }
         },
     )
-    transcode_video.delay(asset_id, asset["storage_path"])
+    _queue_conversion(asset_id, asset["storage_path"], asset.get("uploaded_by"))
     return {"ok": True}
 
 
@@ -762,6 +789,16 @@ async def get_asset_status(
 # ── Step 20: asset reference tracking ────────────────────────────────────────
 
 
+async def _tutorials(db, ids: set[str]) -> dict[str, dict]:
+    """These tutorials by ID, without those that are gone. `asset_refs` keeps
+    a tutorial's ID as text (DATA-3)."""
+    object_ids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    cursor = db.tutorials.find(
+        {"_id": {"$in": object_ids}}, {"title": 1, "slug": 1, "status": 1}
+    )
+    return {str(t["_id"]): t async for t in cursor}
+
+
 class AssetRefBody(BaseModel):
     tutorial_id: str
     block_id: str
@@ -799,16 +836,7 @@ async def list_asset_refs(
         raise HTTPException(status_code=403)
 
     refs = await db.asset_refs.find({"asset_id": asset_id}).to_list(length=200)
-    tutorial_ids = list({r["tutorial_id"] for r in refs})
-    if not tutorial_ids:
-        return {"refs": []}
-
-    tutorials = await db.tutorials.find(
-        {"_id": {"$in": tutorial_ids}},
-        {"title": 1, "slug": 1, "status": 1},
-    ).to_list(length=len(tutorial_ids))
-
-    tut_map = {str(t["_id"]): t for t in tutorials}
+    tut_map = await _tutorials(db, {r["tutorial_id"] for r in refs})
 
     seen: set[str] = set()
     result = []
@@ -934,7 +962,9 @@ async def patch_asset(
 
 
 class TagBody(BaseModel):
-    tag: str = Field(min_length=1, max_length=64)
+    tag: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+    ]
 
 
 @router.post("/{asset_id}/tags", status_code=200)
@@ -950,8 +980,9 @@ async def add_tag(
         raise HTTPException(status_code=404)
     if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
         raise HTTPException(status_code=403)
-    tag = body.tag.strip().lower()
-    await db.assets.update_one({"_id": asset_id}, {"$addToSet": {"tags": tag}})
+    await db.assets.update_one(
+        {"_id": asset_id}, {"$addToSet": {"tags": body.tag.lower()}}
+    )
     return {"ok": True}
 
 
@@ -1010,17 +1041,14 @@ async def delete_asset(
     if not force:
         refs = await db.asset_refs.find({"asset_id": asset_id}).to_list(length=50)
         if refs:
-            tutorial_ids = list({r["tutorial_id"] for r in refs})
-            tutorials = await db.tutorials.find(
-                {"_id": {"$in": tutorial_ids}}, {"title": 1}
-            ).to_list(length=50)
+            tutorials = await _tutorials(db, {r["tutorial_id"] for r in refs})
             raise HTTPException(
                 status_code=409,
                 detail={
                     "message": "Asset is referenced in tutorials",
                     "tutorials": [
-                        {"id": str(t["_id"]), "title": t.get("title", "Untitled")}
-                        for t in tutorials
+                        {"id": tutorial_id, "title": t.get("title", "Untitled")}
+                        for tutorial_id, t in tutorials.items()
                     ],
                 },
             )

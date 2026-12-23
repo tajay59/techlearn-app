@@ -888,8 +888,8 @@ operations:
     description: |
       Sent by the Celery worker (asset-svc image), which opens its own producer for
       each event and falls back to `event_outbox`; asset-svc's producer then sends
-      it. After `POST /api/v1/assets/{asset_id}/retry-transcode`, `uploaded_by` is
-      empty and nobody is notified (API-21).
+      it. After `POST /api/v1/assets/{asset_id}/retry-transcode` it names the
+      uploader too, not whoever asked for the retry.
     tags:
       - name: kafka
     x-source: services/asset-svc/workers/transcode_task.py:transcode_video
@@ -1204,7 +1204,7 @@ operations:
     channel:
       $ref: '#/channels/assetReady'
     title: tutorial-svc notifies the uploader that a video is ready
-    description: Skipped when `uploaded_by` is empty (API-21).
+    description: Skipped when `uploaded_by` is empty.
     tags:
       - name: kafka
     bindings:
@@ -1221,7 +1221,7 @@ operations:
     channel:
       $ref: '#/channels/assetFailed'
     title: tutorial-svc notifies the uploader that a video failed
-    description: Skipped when `uploaded_by` is empty (API-21).
+    description: Skipped when `uploaded_by` is empty.
     tags:
       - name: kafka
     bindings:
@@ -1678,7 +1678,7 @@ components:
             $ref: '#/components/schemas/Uuid'
           uploaded_by:
             type: string
-            description: The uploader's ID, or empty after a retried transcode (API-21).
+            description: The uploader's ID.
           transcoded_path:
             type: string
             description: The storage reference of the transcoded file.
@@ -1707,7 +1707,7 @@ components:
             $ref: '#/components/schemas/Uuid'
           uploaded_by:
             type: string
-            description: The uploader's ID, or empty after a retried transcode (API-21).
+            description: The uploader's ID.
           error:
             type: string
             description: FFmpeg's error text.

@@ -37,15 +37,15 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
 | Verified | 4 | 1 | 5 |
-| Partly automated | 8 | 0 | 8 |
-| Not yet verified | 42 | 5 | 47 |
+| Partly automated | 10 | 0 | 10 |
+| Not yet verified | 40 | 5 | 45 |
 | By hand | 0 | 0 | 0 |
 | Failing | 27 | 2 | 29 |
 | No case | 18 | 42 | 60 |
 | Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 1 | 3 | 4 |
 
-212 test cases; 28 of them have an automated test.
+212 test cases; 30 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **Almost nothing is verified by a test yet.** No Playwright journey exists, and only the first API tests do (P1-20: TC-PUB-02 and TC-PUB-04), so nearly every case is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as P1-20 to P1-22 add the tests and the tests carry the case IDs.
@@ -252,11 +252,11 @@ PRD [section 6.7](PRD.md#67-media).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| MED-1 | Images optimised for the web on upload | Must | Live | TAD 6.1 (asset-svc); TRD PERF-9 | `POST /assets` (resized to fit 1920 × 1920, WebP) | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-01](testing/cases/media.md#tc-med-01-an-uploaded-image-is-optimised-for-the-web), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed) | Not yet verified |
+| MED-1 | Images optimised for the web on upload | Must | Live | TAD 6.1 (asset-svc); TRD PERF-9 | `POST /assets` (resized to fit 1920 × 1920, WebP) | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-01](testing/cases/media.md#tc-med-01-an-uploaded-image-is-optimised-for-the-web), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed) | Partly automated (1 of 3) |
 | MED-2 | Videos converted in the background; told when ready; retry | Must | Live | TAD 10.5; ADR-0014 | `POST /assets`, `GET /assets/{asset_id}/status`, `POST /assets/{asset_id}/retry-transcode`; the Celery worker; `asset.ready`, `asset.failed` | Initial build; P2-8 (FLOW-1) | [TC-MED-03](testing/cases/media.md#tc-med-03-a-video-is-converted-in-the-background), [TC-MED-04](testing/cases/media.md#tc-med-04-a-video-that-fails-and-its-retry), [TC-MED-05](testing/cases/media.md#tc-med-05-a-video-over-the-size-limit), [TC-MED-06](testing/cases/media.md#tc-med-06-videos-play-in-every-supported-browser), [TC-NTF-07](testing/cases/notifications.md#tc-ntf-07-the-uploader-hears-that-a-video-is-ready), [TC-NTF-08](testing/cases/notifications.md#tc-ntf-08-the-uploader-hears-that-a-video-failed) | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
 | MED-3 | Admins set the largest video size | Must | Partial | TRD SEC-4 | `/admin/settings` (`video_max_upload_mb`), not read by asset-svc, which uses its own 500 MB setting | P2-20 | [TC-MED-05](testing/cases/media.md#tc-med-05-a-video-over-the-size-limit), [TC-MED-07](testing/cases/media.md#tc-med-07-an-admin-changes-the-largest-video-size) | Failing: TC-MED-07 (MED-3 partial) |
 | MED-4 | Embed a YouTube or Vimeo video | Must | Live | Security 7.3, TH-61; TAD RISK-38 | `video` (`embedUrl`) | Deploy PR #60 (P1-5: TPF-4, TH-61) | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-08](testing/cases/media.md#tc-med-08-embed-a-youtube-or-vimeo-video) | Not yet verified |
-| MED-5 | PDFs and files to download | Should | Live | Data Schema 8.2 | `pdf_viewer`, `download`; `/media/{asset_id}` | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed), [TC-MED-09](testing/cases/media.md#tc-med-09-show-a-pdf-in-the-page), [TC-MED-10](testing/cases/media.md#tc-med-10-offer-a-file-to-download) | Not yet verified |
+| MED-5 | PDFs and files to download | Should | Live | Data Schema 8.2 | `pdf_viewer`, `download`; `/media/{asset_id}` | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed), [TC-MED-09](testing/cases/media.md#tc-med-09-show-a-pdf-in-the-page), [TC-MED-10](testing/cases/media.md#tc-med-10-offer-a-file-to-download) | Partly automated (1 of 4) |
 | MED-6 | A media library: tags, search, usage, trash | Should | Live | Data Schema 5.9, 8.4 | `/admin/assets`; `GET /assets`, the tag, usage, trash and restore operations, `DELETE /assets/{asset_id}/permanent`, `POST /assets/bulk-delete` | Initial build; PR #22 | [TC-MED-11](testing/cases/media.md#tc-med-11-tag-search-and-sort-files), [TC-MED-12](testing/cases/media.md#tc-med-12-see-where-a-file-is-used), [TC-MED-13](testing/cases/media.md#tc-med-13-move-to-trash-and-restore), [TC-MED-14](testing/cases/media.md#tc-med-14-a-file-in-use-needs-confirmation), [TC-MED-15](testing/cases/media.md#tc-med-15-delete-for-good) | Not yet verified |
 
 ### 5.8 Review and publishing

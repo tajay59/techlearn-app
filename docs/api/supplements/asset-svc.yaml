@@ -62,7 +62,7 @@ operations:
       cursor: {description: '`next_cursor` from the previous page.'}
       type:
         description: 'Only this kind of file: `image`, `video`, `pdf`.'
-      q: {description: "Full-text search on the file's name, alt text and tags."}
+      q: {description: "Whole words of the file's name, in any case."}
       sort:
         description: 'Default `newest`: `newest`, `oldest`, `largest`, `smallest`, `name`.'
       tag: {description: Only files with this tag.}
@@ -77,11 +77,14 @@ operations:
     description: |
       `multipart/form-data` with one `file`. The type is read from the content,
       not the name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM,
-      PDF. Images are optimised to WebP with a thumbnail before the answer;
+      PDF. Images are optimised to WebP with a thumbnail before the answer, and
+      one that can't be read is refused with 415, as an unsupported type is;
       videos are queued for processing (`status: pending`, then `asset.ready` or
       `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
       upload identical to a stored file isn't stored again
-      (`deduplicated: true`). Publishes `asset.uploaded`.
+      (`deduplicated: true`); a video that isn't converted yet, or whose
+      conversion failed, is queued again for the new ID. Publishes
+      `asset.uploaded`.
     roles: [author, editor, admin]
     errors: [413, 415, 507]
     app_rate_limit: 20 a minute per user
@@ -113,7 +116,9 @@ operations:
 
   POST /api/v1/assets/{asset_id}/retry-transcode:
     summary: Process a failed video again
-    description: Only a video whose processing failed (else 400).
+    description: |
+      Only a video whose processing failed (else 400). Its uploader is told how it
+      ends.
     roles: [editor, admin]
     errors: [400, 404]
     responses:
@@ -179,8 +184,7 @@ operations:
     description: |
       Called by the builder when a file is picked. Nothing checks the caller's
       role, that the file or tutorial exists, or that the caller may edit the
-      tutorial (finding API-15). The tutorial ID is stored as text, so the lookup
-      in `.../refs` finds nothing (DATA-3).
+      tutorial (finding API-15).
     roles: [signed-in]
     responses:
       "200":
@@ -238,7 +242,7 @@ operations:
     summary: Move a file to the trash
     description: |
       Refused with 409, listing the tutorials, while a tutorial uses the file,
-      unless `force=true`. The list is usually empty because of DATA-3.
+      unless `force=true`.
     roles: [editor, admin]
     errors: [404]
     parameters:
