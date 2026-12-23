@@ -1205,7 +1205,7 @@ What each role can do with each kind of data, as built at `07cb12e`. "Own" means
 | Restore; delete for good; usage; the trash list | No | No | No | No | Yes |
 | Files at `/media/{id}` | Any file not in the trash, published or not (D-13) | Same | Same | Same | Same |
 | Brokers | No | List, without passwords | List | List | Create, edit, delete, test |
-| Live MQTT values (`/mqtt/latest`, `/ws/mqtt`) | Every topic of every broker | Same | Same | Same | Same |
+| Live MQTT values (`/ws/mqtt`) | Every topic of every broker | Same | Same | Same | Same |
 | MQTT admin views (topics, the message tail, connection state) | No | No | No | No | Read |
 | Platform settings, in full | No | No | No | No | Read, edit |
 | Shop products | Read | Read | Read | Read | Create, edit, delete |

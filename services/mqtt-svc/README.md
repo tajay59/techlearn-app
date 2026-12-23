@@ -5,7 +5,7 @@ Admin management of external MQTT brokers (with a connection test), and a subscr
 | | |
 |---|---|
 | **Port** | 8007, inside the Docker network only |
-| **Routes** | `/api/v1/mqtt/brokers/*` (signed in; changes by admins only), `/api/v1/mqtt/latest` (public) |
+| **Routes** | `/api/v1/mqtt/brokers/*` (signed in; changes by admins only) |
 | **Owns** | [`mqtt_brokers`](../../docs/DATA_SCHEMA.md#514-mqtt_brokers); reads `tutorials` and `versions` for the topics in use |
 | **Redis** | The cache instance only: the latest value per topic, a recent-message tail, bridge state, the subscriber's leader key; publishes `mqtt:{broker_id}:{topic}`, which tutorial-svc's `/ws/mqtt` passes to browsers |
 | **Kafka** | None |

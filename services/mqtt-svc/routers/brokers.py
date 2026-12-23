@@ -15,7 +15,6 @@ from techlearn_common.paging import Paging
 from utils.auth import get_current_user, require_admin
 
 broker_router = APIRouter()  # /api/v1/mqtt/brokers — JWT protected
-public_router = APIRouter()  # /api/v1/mqtt          — public endpoints
 
 
 class BrokerCreate(BaseModel):
@@ -296,26 +295,3 @@ async def payload_tail(
         except Exception:
             pass
     return messages
-
-
-# ── Public endpoints ───────────────────────────────────────────────────────────
-
-
-@public_router.get("/latest")
-async def get_latest(
-    broker_id: str = Query(...),
-    topic: str = Query(...),
-    current_user: tuple = Depends(get_current_user),
-    redis=Depends(get_redis),
-):
-    """Return the last cached MQTT value for a broker+topic. Authors, editors and
-    admins only: readers get values through /ws/mqtt, which limits everyone else
-    to the topics published tutorials use (Security model SD-2)."""
-    _, role = current_user
-    if role not in ("author", "editor", "admin"):
-        raise HTTPException(status_code=403, detail="Authors, editors and admins only")
-    key = f"mqtt:latest:{broker_id}:{topic}"
-    value = await redis.get(key)
-    if value is None:
-        raise HTTPException(status_code=404, detail="No data cached for this topic")
-    return {"broker_id": broker_id, "topic": topic, "value": value}
