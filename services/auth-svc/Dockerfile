@@ -37,4 +37,7 @@ USER app
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health' % os.environ.get('SERVICE_PORT', '8001'), timeout=4)"]
 
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${SERVICE_PORT:-8001} --workers ${UVICORN_WORKERS:-2}"]
+# An idle connection stays open longer than Kong keeps it for reuse (60 s). With
+# uvicorn's 5 s, Kong could send a request on one that was just being closed, and
+# answer 502.
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${SERVICE_PORT:-8001} --timeout-keep-alive 75 --workers ${UVICORN_WORKERS:-2}"]

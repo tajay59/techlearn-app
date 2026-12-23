@@ -3,7 +3,7 @@
 // which the script policy (nginx.conf) blocks. Import this module only with
 // import(), so pages without a PDF don't download pdf.js.
 import VuePdfEmbed, { GlobalWorkerOptions } from 'vue-pdf-embed/dist/index.essential.mjs'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url'
+import workerUrl from './pdfWorker?worker&url'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
