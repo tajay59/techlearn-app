@@ -572,14 +572,13 @@ Public readers (hobbyists, makers, students and hardware customers who arrive fr
 
 ### 11.4 E-mails
 
-TechLearn sends four e-mails through notif-svc: the sign-up code, the password-reset code, the welcome e-mail and the invitation.
+TechLearn sends these e-mails through notif-svc: the sign-up code, the password-reset code, the invitation, and notices about the account.
 
 **As built:**
 
 - Plain HTML with near-black buttons (`#111827`), no logo and no brand colour.
 - A plain-text part is included, which is good.
 - The code e-mails' last line says "TechLearn" even where `MAIL_FROM_NAME` sets another name.
-- The welcome e-mail gives a "Username", although people sign in with their e-mail address.
 - The invitation shows the raw role ("student").
 
 These are DES-14.
@@ -625,7 +624,7 @@ Found while writing this brief, against `07cb12e`. Severity: **High** misleads p
 | DES-11 | Low | Default (DC-10) | Breakpoints disagree: text settings switch at 768 and 1,280 px, the tutorial grid stacks at 960 px, Vuetify and Tailwind use 600, 960 and 1,280 px | Between 768 and 959 px, headings use tablet sizes in a phone layout | One set of breakpoints (section 9) |
 | DES-12 | Low | Open | Blocks hard-code colours and refer to tokens that don't exist: 28 hex codes in the MQTT viewers, the callout's pastel palette, `var(--color-border, …)` (never defined). Older copies of the MQTT viewers (`components/viewer/ViewerMqtt*.vue`) are no longer used | Blocks ignore the theme and dark mode | Use the tokens; delete the unused copies |
 | DES-13 | Low | Decided (DD-4) | The author font picker offers 65 fonts, including novelty scripts (Alex Brush, Great Vibes, UnifrakturCook, Jim Nightshade, Pirata One, MedievalSharp) | Hard-to-read tutorials; every font downloaded on every page | The curated list (section 3.5) |
-| DES-14 | Low | Open | E-mails are unbranded; the code e-mails' footer says "TechLearn" regardless of `MAIL_FROM_NAME`; the welcome e-mail gives a username, though sign-in uses the e-mail address; the invitation shows the raw role ("student") | Inconsistent and slightly confusing e-mails | The template and texts of section 11.4 |
+| DES-14 | Low | Open | E-mails are unbranded; the code e-mails' footer says "TechLearn" regardless of `MAIL_FROM_NAME`; the invitation shows the raw role ("student") | Inconsistent and slightly confusing e-mails | The template and texts of section 11.4 |
 | DES-15 | Low | Fixed 2026-12-20: real OKLCH values | The Theme page labels a colour readout "oklch", but computes it with a rough approximation: L is luminance, and C and H are not OKLCH values | Admins see wrong colour values | Compute OKLCH properly, or show hex and the contrast ratios instead |
 | DES-16 | Low | Open | Interface wording is mixed: "Login" and "Sign in", "Logout", "Register" and "Sign up"; "colour" and "color" in labels | Small inconsistencies | The word list and spelling of section 11 |
 | DES-17 | Medium | Open. Found 2026-12-22 by axe in the browser tests; the pages are listed in `e2e/a11y-known.json` | Controls without a name or with the wrong role: icon buttons (show password, the builder's back arrow, the menu in Admin › Tutorials, the PDF viewer's page buttons), the logo's link on the sign-in pages and the Dashboard, the eight boxes of an e-mailed code, the progress bars of quizzes and procedures, and the lists of the builder's components and the admin sidebar, whose items have another role than their list. The captions in the builder's settings aren't tied to their boxes. On a phone, a table wider than the screen can't be scrolled with the keyboard | A screen reader says "button" or "link" and no more (WCAG 1.3.1, 4.1.2) | An `aria-label` on each; `<label for>` in the settings; a plain list for the components |
@@ -688,4 +687,4 @@ Made by the product owner on 2026-12-16 while this brief was written.
 | Data visualisation: MQTT chart, gauge and value blocks | Section 8 |
 | Responsive breakpoints (Vuetify thresholds in `main.ts`) | Section 9 |
 | Accessibility (WCAG 2.1 AA; `utils/wcagContrast.ts`, `utils/accessibilityChecks.ts`) | Section 10, and checks in 7.1 |
-| Tone of voice for the interface and e-mails (OTP, welcome, invitation) | Section 11 |
+| Tone of voice for the interface and e-mails (OTP, invitation) | Section 11 |

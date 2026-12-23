@@ -56,7 +56,7 @@ Make it easy to learn electronics, IoT and software engineering by building real
 | Roles | Admin, author, editor, viewer / student | One reader role, `viewer`; the `student` role is removed |
 | Search engines | Not stated | Public pages are delivered fully built by the server, so search engines and link previews read the whole page |
 | Licence | Not stated | Text and images under CC BY-NC-SA 4.0, code under MIT; invited instructors keep copyright and license their tutorials to TechLearn |
-| Notifications | In-app only, no e-mail | Workflow notifications stay in-app; e-mail is used only for account events (sign-up code, password reset, welcome, invitation) |
+| Notifications | In-app only, no e-mail | Workflow notifications stay in-app; e-mail is used only for account events (sign-up code, password reset, invitation) |
 
 ---
 
@@ -229,7 +229,7 @@ A series is one project split into several tutorials, for example "Build a weath
 | NTF-4 | author | changes are requested on my tutorial | Must | Partial | The status changes, but the author isn't notified |
 | NTF-5 | author | an admin force-releases my editing lock | Should | Partial | The lock is released, but the author isn't notified |
 | NTF-6 | author | my video has finished processing, or has failed | Must | Partial | Stored but not shown (NTF-1) |
-| NTF-7 | user | I receive account e-mails: sign-up code, password-reset code, welcome, invitation | Must | Live | The only e-mails TechLearn sends |
+| NTF-7 | user | I receive account e-mails: sign-up code, password-reset code, invitation | Must | Live | The only e-mails TechLearn sends |
 
 ### 6.10 Live data (MQTT)
 

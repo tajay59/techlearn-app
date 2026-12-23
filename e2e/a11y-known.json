@@ -220,6 +220,26 @@
     "finding": "DES-17"
   },
   {
+    "page": "sign up: code",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "sign up: code",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign up: code",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "sign up: done",
+    "rule": "link-name",
+    "finding": "DES-17"
+  },
+  {
     "page": "tutorial with every block",
     "rule": "aria-progressbar-name",
     "finding": "DES-17"

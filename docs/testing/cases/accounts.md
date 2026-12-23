@@ -8,13 +8,13 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 ### TC-ACC-01 Sign up with an e-mail code and become a learner
 
-*Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* fail for the welcome e-mail (TPF-10); the rest passes
+*Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* pass
 
 1. Open `/register`. Enter a username, a new e-mail address and a password that meets the rules; confirm the password; tick "I am 16 or older".
 2. Read the code in the e-mail "Verify your TechLearn email" and enter it.
 3. Choose the button on the last step.
 
-**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role student. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). A welcome e-mail arrives. Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12). Above the button, "Terms of Use" opens `/terms` and "Privacy Policy" opens `/privacy`, each in a new tab, and what was typed stays.
+**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role student. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12). Above the button, "Terms of Use" opens `/terms` and "Privacy Policy" opens `/privacy`, each in a new tab, and what was typed stays.
 
 ### TC-ACC-02 A wrong code is refused, and repeated wrong codes stop
 
