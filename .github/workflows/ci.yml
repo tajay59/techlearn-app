@@ -9,11 +9,13 @@
 #                    pyright against its baseline, and its OpenAPI file
 #                    against the code
 #   common-test      the shared package's tests, and docs/api/ENDPOINTS.md
-#   frontend         vue-tsc type-check + ESLint + Prettier + Vitest + vite build
+#   frontend         vue-tsc type-check + ESLint + Prettier + Vitest + vite build,
+#                    and the types and layout of the browser tests (e2e/)
 #   secret-scan      gitleaks over the full git history
 #   dependency-scan  osv-scanner over the lock files the images use
 #   stack-smoke      build every image, boot the production compose stack,
-#                    wait for all healthchecks, run end-to-end checks,
+#                    wait for all healthchecks, run end-to-end checks, run
+#                    the browser tests of e2e/ in Chromium on that stack,
 #                    then scan the images with Trivy
 # ---------------------------------------------------------------------------
 name: CI
@@ -240,7 +242,9 @@ jobs:
         with:
           node-version: ${{ steps.node.outputs.version }}
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Type-check
@@ -270,6 +274,13 @@ jobs:
           [ -n "$image" ] || { echo "::error::no 'FROM nginx:' line in frontend/Dockerfile"; exit 1; }
           docker run --rm --network none \
             -v "$PWD/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" "$image" nginx -t
+      - name: "Browser tests: types and layout"
+        # They run in the stack-smoke job; a slip in them shows here first.
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npm run type-check
+          npm run format:check
 
   secret-scan:
     name: Secret scan
@@ -300,11 +311,16 @@ jobs:
     # Only spend ~10 minutes building images once the quick checks pass.
     needs: [python-lint, pre-commit, python-test, common-test, frontend, secret-scan, dependency-scan]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - name: Build images, boot the production stack, run end-to-end checks
         run: scripts/ci/stack-smoke-test.sh build
+        env:
+          KEEP_STACK: "1"   # the browser tests use it next (TC-3)
+      - uses: ./.github/actions/browser-tests
+        with:
+          browsers: chromium
       - name: Scan the images (Trivy; fails on High or Critical with a fix)
         run: scripts/ci/scan-images.sh
