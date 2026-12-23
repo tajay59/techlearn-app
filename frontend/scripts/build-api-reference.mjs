@@ -39,7 +39,6 @@ export function siteLink(href) {
   const anchor = hash ? `#${hash}` : ''
   if (file === 'README.md') return `${BASE}guide/${anchor}`
   if (file === 'CHANGELOG.md') return `${BASE}changelog/${anchor}`
-  if (file === 'ENDPOINTS.md') return BASE
   if (file === 'events.asyncapi.yaml') return `${BASE}events/`
   const service = file.match(/^([a-z]+-svc)\.openapi\.yaml$/)
   if (service) return `${BASE}${service[1]}/`
@@ -228,7 +227,7 @@ function page({ title, current, version, main, scripts = '', wide = false }) {
       </nav>
       <span class="version">Contract ${escapeHtml(version)}</span>
     </header>
-    <main id="main"${wide ? ' class="wide"' : ''}>
+    <main id="main"${wide ? ' class="wide" tabindex="-1"' : ''}>
 ${main}
     </main>
 ${scripts}  </body>

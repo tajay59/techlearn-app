@@ -273,7 +273,7 @@ A status without a type of its own has the type `about:blank`, as RFC 9457 says.
 | `viewer` | Reads, signed in | Reads published tutorials and keeps progress |
 | `student` | Learner (the sign-up role) | As `viewer` |
 
-Each operation's role check is in its `x-roles`, and the per-route table is [ENDPOINTS.md](ENDPOINTS.md). Rules beyond the role (the author only, the uploader only, the tutorial's status) are in `x-access`. Where the two disagree with the PRD, the Data Schema's access rules (DATA-20) and this folder describe the code.
+Each operation's entry says who may use it, and any rule beyond the role (the author only, the uploader only, the tutorial's status). The per-route table is [ENDPOINTS.md](ENDPOINTS.md). Where these disagree with the PRD, the Data Schema's access rules (DATA-20) and this folder describe the code.
 
 ## 7. Rate limits
 
@@ -299,7 +299,7 @@ Each operation's role check is in its `x-roles`, and the per-route table is [END
 | Asset library | 120 requests a minute per user |
 | Uploads | 20 a minute per user |
 
-The exact limit of every route is in its `x-rate-limit` and in [ENDPOINTS.md](ENDPOINTS.md).
+The exact limit of every route is in its operation's entry and in [ENDPOINTS.md](ENDPOINTS.md).
 
 ## 8. Services
 

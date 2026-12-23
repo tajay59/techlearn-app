@@ -1,6 +1,14 @@
 // Draws the specification named by the page. See scripts/build-api-reference.mjs.
-import { init } from './redoc.standalone.js'
 
+// Redoc takes what follows the # for a page of its own and has none called
+// "main", so the skip link moves the focus itself. This comes before Redoc is
+// loaded: a reader may be quicker.
+document.querySelector('.skip').addEventListener('click', event => {
+  event.preventDefault()
+  document.getElementById('main').focus()
+})
+
+const { init } = await import('./redoc.standalone.js')
 const element = document.getElementById('reference')
 init(
   element.dataset.spec,

@@ -48,6 +48,24 @@ describe('the API reference', () => {
     expect(parse(read('auth-svc.openapi.yaml')).paths).not.toHaveProperty('/api/v1/health')
   })
 
+  it('names no field that it leaves out', () => {
+    for (const file of files().filter(f => /\.(yaml|html)$/.test(f)))
+      expect(fs.readFileSync(file, 'utf8'), file).not.toMatch(
+        /x-(source|kong-route|internal|roles|access|rate-limit)\b/,
+      )
+  })
+
+  it('sends readers to the per-route table, which is on GitHub', () => {
+    expect(read('guide/index.html')).toMatch(/blob\/main\/docs\/api\/ENDPOINTS\.md"/)
+  })
+
+  it('has a skip link that Redoc does not take for a page of its own', () => {
+    // The script moves the focus to <main>, which has to be able to take it.
+    for (const name of ['auth-svc', 'events'])
+      expect(read(`${name}/index.html`)).toContain('<main id="main" class="wide" tabindex="-1">')
+    expect(read('assets/reference.js')).toMatch(/\.skip[\s\S]*preventDefault[\s\S]*import\(/)
+  })
+
   it('says who may use an operation, and its limits', () => {
     const { description } = parse(read('auth-svc.openapi.yaml')).paths['/api/v1/auth/login'].post
     expect(description).toContain('**Who:** anyone, no sign-in needed.')
