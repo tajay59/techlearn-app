@@ -458,9 +458,7 @@ paths:
       summary: Delete a tutorial
       description: |
         Deletes the tutorial in any status, with its versions, readers' progress, the
-        notifications about it and its editing lock; asset references stay (DATA-8;
-        the Data Schema's decision D-5 allows it only for archived tutorials, with
-        everything linked).
+        notifications about it and its editing lock; asset references stay.
       operationId: delete_tutorial_api_v1_tutorials__tutorial_id__delete
       x-source: services/tutorial-svc/routers/tutorials.py:delete_tutorial
       x-roles:
@@ -1323,7 +1321,7 @@ paths:
       tags:
       - locks
       summary: Force-release a lock
-      description: Unrecorded (DATA-11; the audit log of decision D-3 will record it).
+      description: Nothing records who did it.
       operationId: force_release_lock_api_v1_tutorials_admin_locks__tutorial_id__delete
       x-source: services/tutorial-svc/routers/locks.py:force_release_lock
       x-roles:
@@ -1863,8 +1861,7 @@ paths:
       summary: Workflow history (from everyone's notifications)
       description: |
         The newest stored notifications of all users, optionally of one event. Not
-        an audit log: no actor, one record per recipient, and only some events
-        (DATA-11; decision D-3 adds `audit_log`).
+        an audit log: no actor, one record per recipient, and only some events.
       operationId: admin_audit_log_api_v1_notifications_admin_audit_get
       x-source: services/tutorial-svc/routers/notifications.py:admin_audit_log
       x-roles:

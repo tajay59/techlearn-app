@@ -312,7 +312,7 @@ operations:
       their app and recovery codes, ends all their sessions, and e-mails them. An
       admin or editor then sets up a new app at the next sign-in. Not for one's
       own account (400): another admin does it, or, for the last admin, the
-      command on the server (`reset_second_factor.py`, services/auth-svc README).
+      command on the server.
       409: the person has no app.
     roles: [admin]
     errors: [400, 404, 409]

@@ -430,3 +430,38 @@ test('TC-PLT-09 Pages load nothing from other sites by default @phone', async ({
   await block(page, 'chart').scrollIntoViewIfNeeded()
   expect(watchOf(page).outside).toEqual([])
 })
+
+test('TC-PLT-12 The API reference is public and loads nothing from other sites', async ({
+  page,
+}) => {
+  const refused: string[] = []
+  page.on('console', m => {
+    if (m.type() === 'error') refused.push(m.text())
+  })
+  await page.goto('/')
+  await page.locator('footer').getByRole('link', { name: 'API', exact: true }).click()
+  await expect(page).toHaveURL('/developers/api/')
+  await expect(page.getByRole('heading', { level: 1, name: 'TechLearn API' })).toBeVisible()
+  await expect(page.getByText(/^Contract \d+\.\d+\.\d+$/)).toBeVisible()
+  await expectAccessible(page, 'api-reference')
+
+  refused.length = 0 // from here on, only the reference's own pages
+  await page.getByRole('link', { name: 'Auth Service' }).click()
+  // Redoc draws an operation when a reader gets to it.
+  await page.getByRole('link', { name: 'auth', exact: true }).click({ timeout: 20_000 })
+  await page.getByRole('link', { name: 'Sign in post' }).click()
+  await expect(page.getByRole('heading', { level: 3, name: /Sign in$/ })).toBeVisible()
+  await expect(page.getByText('anyone, no sign-in needed').first()).toBeVisible()
+
+  const bar = page.getByRole('navigation', { name: 'API reference' })
+  await bar.getByRole('link', { name: 'Events' }).click()
+  await expect(page.getByText('tutorial.saved').first()).toBeVisible({ timeout: 20_000 })
+  await bar.getByRole('link', { name: 'Guide' }).click()
+  await expect(page.getByRole('heading', { name: '5. Errors' })).toBeVisible()
+  await expectAccessible(page, 'api-guide')
+  await bar.getByRole('link', { name: 'Changelog' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Changelog' })).toBeVisible()
+
+  expect(watchOf(page).outside).toEqual([])
+  expect(refused).toEqual([])
+})

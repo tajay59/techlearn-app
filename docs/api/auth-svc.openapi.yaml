@@ -719,7 +719,7 @@ paths:
         their app and recovery codes, ends all their sessions, and e-mails them. An
         admin or editor then sets up a new app at the next sign-in. Not for one's
         own account (400): another admin does it, or, for the last admin, the
-        command on the server (`reset_second_factor.py`, services/auth-svc README).
+        command on the server.
         409: the person has no app.
       operationId: reset_api_v1_auth_second_factor_reset_post
       x-source: services/auth-svc/routers/second_factor.py:reset

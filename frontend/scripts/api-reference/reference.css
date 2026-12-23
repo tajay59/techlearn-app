@@ -1,0 +1,223 @@
+/* The public API reference. The colours are the site's (src/assets/main.css). */
+:root {
+  --ink: #0e1116;
+  --muted: #5b6573;
+  --border: #e4e7ed;
+  --surface: #f8f9fb;
+  --brand: #133250;
+  --bar: 3.25rem;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: calc(var(--bar) + 1rem);
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font:
+    1rem/1.6 system-ui,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+a {
+  color: var(--brand);
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+.skip:focus {
+  left: 1rem;
+  top: 0.5rem;
+  z-index: 20;
+  padding: 0.5rem 1rem;
+  background: #fff;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: var(--bar);
+  padding: 0 1.25rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.bar a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.bar a:hover,
+.bar a[aria-current] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+.bar .home {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bar nav {
+  display: flex;
+  gap: 1.25rem;
+}
+.version {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+main.wide {
+  max-width: none;
+  padding: 0;
+}
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: 1.375rem;
+}
+h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+.spec-head,
+.note {
+  padding: 0.75rem 1.25rem;
+}
+.spec-head p {
+  margin: 0;
+  color: var(--muted);
+}
+.services,
+.toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.services li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+.services li > a {
+  font-weight: 600;
+}
+.services span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.services p {
+  margin: 0.25rem 0 0;
+}
+.toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+code {
+  font:
+    0.875em ui-monospace,
+    Consolas,
+    monospace;
+}
+main:not(.wide) :not(pre) > code {
+  padding: 0.1em 0.3em;
+  background: var(--surface);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+pre {
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  min-width: 8rem;
+}
+
+/* Redoc's credit loads its logo from another site; assets/redoc-licence.txt has it. */
+#reference a[href^='https://redocly.com/redoc'] {
+  display: none;
+}
+@media (max-width: 599px) {
+  .bar {
+    gap: 0.875rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+  }
+  .bar nav {
+    gap: 0.875rem;
+  }
+  .version {
+    display: none;
+  }
+}
+
+/* TechLearn's pages are light: `class="light"` on the page holds Redoc to that. */
+#reference [data-testid='color-mode-switcher'] {
+  display: none;
+}
+
+/* Redoc's own colours are too pale for text on white (WCAG 1.4.3). */
+#reference .redoc:not(.dark) {
+  --link-color-primary: #133250;
+  --link-color-primary-hover: #0e1116;
+  --link-color-visited: #133250;
+}
+#reference .redoc:not(.dark) .button {
+  color: #133250;
+}
+.redoc:not(.dark) .tag-get,
+.redoc:not(.dark) .tag-unary {
+  --tag-color: #0f7440;
+}
+.redoc:not(.dark) .tag-put,
+.redoc:not(.dark) .tag-client-stream {
+  --tag-color: #9a4b00;
+}
+.redoc:not(.dark) .tag-patch {
+  --tag-color: #7a5b00;
+}
+.redoc:not(.dark) .tag-post,
+.redoc:not(.dark) .tag-server-stream {
+  --tag-color: #1650c8;
+}
+.redoc:not(.dark) .tag-delete {
+  --tag-color: #c00a3b;
+}

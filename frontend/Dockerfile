@@ -1,8 +1,10 @@
 # TechLearn frontend: Vue SPA built with Vite, served by nginx.
 #
-# Build context is ./frontend; the nginx config comes from a second named
-# context so the image carries the exact config it was tested with:
-#   docker build --build-context nginx=./nginx -t techlearn-frontend ./frontend
+# Build context is ./frontend. The nginx config and the API contract come from
+# named contexts, so the image carries the exact config it was tested with and
+# the reference of the contract it was built from (docs/api/REFERENCE.md, 6):
+#   docker build --build-context nginx=./nginx --build-context apidocs=./docs/api \
+#     -t techlearn-frontend ./frontend
 # (docker-compose.prod.yml and the release workflow pass it for you.)
 
 FROM node:26-alpine AS build
@@ -13,7 +15,9 @@ RUN npm ci --no-audit --no-fund
 
 COPY . .
 # Type-check + build: the image cannot be produced from code that fails vue-tsc.
-RUN npm run build
+# API_DOCS_DIR: the contract the pages under /developers/api/ are made from.
+COPY --from=apidocs . /apidocs
+RUN API_DOCS_DIR=/apidocs npm run build
 
 
 FROM nginx:1.31-alpine
