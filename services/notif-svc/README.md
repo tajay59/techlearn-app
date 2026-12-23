@@ -33,7 +33,7 @@ Its own tests go in `tests/` in this folder ([Test Strategy, section 4.1](../../
 
 ## Before changing it
 
-- The MongoDB connection, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `db/mongodb.py` and `main.py`; a change there reaches every service.
+- The MongoDB connection, the Kafka consumer, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `db/mongodb.py`, `kafka/consumer.py` and `main.py`; a change there reaches every service.
 - A new path prefix needs a route in `kong/kong.yml`, with all its HTTP methods ([section 5.3](../../docs/CONTRIBUTING.md#53-routes-and-the-api)).
 - A change to a route, event or collection updates its document in the same pull request ([section 9](../../docs/CONTRIBUTING.md#9-documentation-in-every-pull-request)).
 - The Python rules are in [CONTRIBUTING, section 5](../../docs/CONTRIBUTING.md#5-python-standards).

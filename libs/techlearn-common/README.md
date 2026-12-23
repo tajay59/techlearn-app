@@ -6,6 +6,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 |---|---|---|
 | `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check with auth-svc's public keys (EdDSA only, [ADR-0029](../../docs/adr/0029-ed25519-token-signing.md)) and the `get_current_user` dependency; `require_admin`; reading the Ed25519 keys and computing their IDs |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
+| `techlearn_common.consumer` | `kafka` | `EventConsumer`: runs a service's event handler in the background: commit after handling, three retries, then `event_dead_letters` without secret fields (TAD RISK-14); `start`, `stop` |
 | `techlearn_common.logs` | none | `configure_logging`: every log line, uvicorn's, Celery's and the libraries' included, as one JSON object on stdout, without secrets or personal data (CONTRIBUTING 5.9). The images give its `log_config.json` to uvicorn |
 | `techlearn_common.sessions` | none | `end_sessions`: ends one or all of a person's sign-in sessions and publishes `session.ended` ([ADR-0030](../../docs/adr/0030-session-records-and-short-access-tokens.md)) |
 | `techlearn_common.mongo` | `mongo` | `MongoConnection`: the service's PyMongo async client, with the same timeouts and pool sizes everywhere; `connect`, `disconnect`, `get_db`, `ping` |
@@ -62,6 +63,24 @@ start = events.start
 stop = events.stop
 publish = events.publish
 drain_once = events.drain_once
+```
+
+`kafka/consumer.py`, after the handler:
+
+```python
+from techlearn_common.consumer import EventConsumer
+
+TOPICS = ["tutorial.saved", "tutorial.published"]
+
+
+async def _handle(topic: str, payload: dict) -> None: ...
+
+
+events = EventConsumer(
+    settings.kafka_bootstrap_servers, get_db, "search-svc", TOPICS, _handle
+)
+start = events.start
+stop = events.stop
 ```
 
 `main.py`, with a check for each database this service needs to work:

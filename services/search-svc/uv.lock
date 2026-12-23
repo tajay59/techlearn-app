@@ -422,6 +422,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+kafka = [
+    { name = "aiokafka" },
+]
 mongo = [
     { name = "pymongo" },
 ]
@@ -454,7 +457,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pymongo" },
     { name = "structlog" },
-    { name = "techlearn-common", extra = ["mongo"] },
+    { name = "techlearn-common", extra = ["kafka", "mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -473,7 +476,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pymongo", extras = ["srv"] },
     { name = "structlog" },
-    { name = "techlearn-common", extras = ["mongo"], editable = "../../libs/techlearn-common" },
+    { name = "techlearn-common", extras = ["kafka", "mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

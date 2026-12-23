@@ -1,4 +1,4 @@
-"""Keeps tutorials.search_text current, through kafka/runner.py.
+"""Keeps tutorials.search_text current, through the shared consumer.
 
 Search indexes the published version only (ADR-0009, amending ADR-0016): text
 saved after publication, or never reviewed, is not searchable until it is
@@ -6,27 +6,14 @@ published or pushed live. A tutorial with no published version has no search
 text; search returns published tutorials only anyway.
 """
 
-import asyncio
-
 from bson import ObjectId
 
+from config import settings
 from db.mongodb import get_db
 from kafka.extract import extract_text
-from kafka.runner import start_consumer
+from techlearn_common.consumer import EventConsumer
 
 TOPICS = ["tutorial.saved", "tutorial.published"]
-
-_task: asyncio.Task | None = None
-
-
-async def start():
-    global _task
-    _task = start_consumer(TOPICS, "search-svc", _handle)
-
-
-async def stop():
-    if _task:
-        _task.cancel()
 
 
 async def _handle(topic: str, payload: dict) -> None:
@@ -53,3 +40,10 @@ async def _update_search_text(tutorial_id: str):
         {"_id": tutorial["_id"]},
         {"$set": {"search_text": search_text}},
     )
+
+
+events = EventConsumer(
+    settings.kafka_bootstrap_servers, get_db, "search-svc", TOPICS, _handle
+)
+start = events.start
+stop = events.stop
