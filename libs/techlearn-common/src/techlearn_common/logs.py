@@ -45,7 +45,7 @@ REDACTED = "[redacted]"
 # of a secret query parameter, and e-mail addresses. The first part of an
 # address has at most 64 characters, which also keeps the search quick.
 _IN_TEXT = (
-    (re.compile(r"(?<=://)[^\s/@]{1,512}@"), f"{REDACTED}@"),
+    (re.compile(r"(?<=://)[^\s/]{1,512}@"), f"{REDACTED}@"),
     (
         re.compile(rf"([?&](?:{'|'.join(sorted(SECRET_FIELDS))})=)[^&\s\"']+"),
         rf"\1{REDACTED}",

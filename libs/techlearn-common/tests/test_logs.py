@@ -143,6 +143,10 @@ def test_secret_fields_are_never_written(lines):
             "mongodb://svc:p%40ss@mongodb:27017/x failed",
             "mongodb://[redacted]@mongodb:27017/x failed",
         ),
+        (  # an "@" in the password that should have been %40
+            "mqtt://dev:p@ss:w@broker.example.com:1883 refused",
+            "mqtt://[redacted]@broker.example.com:1883 refused",
+        ),
         (
             "GET /ws?topic=a&ticket=abc123 failed",
             "GET /ws?topic=a&ticket=[redacted] failed",
