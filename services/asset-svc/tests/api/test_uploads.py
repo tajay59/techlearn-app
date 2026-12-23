@@ -31,6 +31,7 @@ from samples import (
 
 from config import settings
 from db.redis import get_redis
+from techlearn_common.testing import own_fields
 from workers.purge_task import recover_stuck_pending
 from workers.transcode_task import transcode_video
 
@@ -462,7 +463,7 @@ async def test_with_kafka_down_the_upload_succeeds_and_its_event_waits(
     author = tokens.user("author")
     asset_id = await uploaded(api, author, pdf())
     queued = await db.event_outbox.find({}).to_list()
-    assert [(e["topic"], e["payload"]) for e in queued] == [
+    assert [(e["topic"], own_fields(e["payload"])) for e in queued] == [
         (
             "asset.uploaded",
             {"asset_id": asset_id, "asset_type": "pdf", "uploaded_by": author.id},

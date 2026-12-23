@@ -5,8 +5,11 @@
 
 - The service starts without waiting for Kafka; the consumer connects when
   Kafka does and reconnects after an error (TAD section 13.2).
-- Offsets are committed after each message is handled, so an event is handled
-  at least once. Handlers must tolerate seeing an event twice.
+- Offsets are committed after each message is handled, so an event is delivered
+  at least once. The IDs of handled events are kept in the `handled_events`
+  collection, and an event that comes again is dropped. A repeat can still get
+  through, if the service stops between handling an event and keeping its ID or
+  if the database fails then: handlers must tolerate it.
 - A failing handler is retried; if it still fails, the event is written to the
   `event_dead_letters` collection rather than skipped silently (TAD RISK-14),
   without its secret fields. Dead letters expire after 30 days (DATA-22).
@@ -50,6 +53,12 @@ def _redact(value: Any) -> Any:
     return value
 
 
+def _event_id(payload: Any) -> str | None:
+    """None for an event from before events had IDs: it is always handled."""
+    event_id = payload.get("event_id") if is_dict(payload) else None
+    return event_id if isinstance(event_id, str) and event_id else None
+
+
 class EventConsumer:
     RETRY_DELAYS = (1, 5, 15)  # seconds before each retry
 
@@ -62,8 +71,8 @@ class EventConsumer:
         handler: Handler,
     ):
         """`handler` gets the topic and the event's payload. `get_db` is called
-        when a dead letter is written, so it may be the service's own, before
-        the database is connected."""
+        when an event arrives, so it may be the service's own, before the
+        database is connected."""
         self.bootstrap_servers = bootstrap_servers
         self.get_db = get_db
         self.group_id = group_id
@@ -78,11 +87,36 @@ class EventConsumer:
         if self._task:
             self._task.cancel()
 
+    async def _already_handled(self, event_id: str) -> bool:
+        try:
+            seen = await self.get_db().handled_events.find_one(
+                {"_id": f"{self.group_id}:{event_id}"}
+            )
+        except Exception as exc:
+            # Better twice than never.
+            log.warning("kafka_handled_lookup_failed", error=repr(exc))
+            return False
+        return seen is not None
+
+    async def _keep_handled(self, event_id: str) -> None:
+        try:
+            await self.get_db().handled_events.update_one(
+                {"_id": f"{self.group_id}:{event_id}"},
+                {"$set": {"handled_at": datetime.now(UTC)}},
+                upsert=True,
+            )
+        except Exception as exc:
+            log.warning("kafka_handled_not_kept", error=repr(exc))
+
     async def _handle(self, msg: ConsumerRecord[bytes, bytes]) -> None:
         try:
             payload = json.loads(msg.value or b"")
         except Exception:
             log.error("kafka_bad_message", topic=msg.topic, offset=msg.offset)
+            return
+        event_id = _event_id(payload)
+        if event_id and await self._already_handled(event_id):
+            log.info("kafka_repeat_dropped", topic=msg.topic, event_id=event_id)
             return
         error: Exception | None = None
         for delay in (0, *self.RETRY_DELAYS):
@@ -90,7 +124,7 @@ class EventConsumer:
                 await asyncio.sleep(delay)
             try:
                 await self.handler(msg.topic, payload)
-                return
+                break
             except Exception as exc:
                 error = exc
                 log.warning(
@@ -99,6 +133,18 @@ class EventConsumer:
                     offset=msg.offset,
                     error=repr(exc),
                 )
+        else:
+            await self._give_up(msg, payload, error)
+            return
+        if event_id:
+            await self._keep_handled(event_id)
+
+    async def _give_up(
+        self,
+        msg: ConsumerRecord[bytes, bytes],
+        payload: Any,
+        error: Exception | None,
+    ) -> None:
         log.error(
             "kafka_handler_gave_up",
             topic=msg.topic,

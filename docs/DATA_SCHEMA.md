@@ -83,7 +83,7 @@ Field tables have four columns:
 
 ### 3.2 Identifiers and references
 
-- `_id` is an `ObjectId` everywhere except four collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`) and `storage_files` (the file's stored path).
+- `_id` is an `ObjectId` everywhere except five collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`), `storage_files` (the file's stored path) and `handled_events` (the consumer group and the event's ID).
 - APIs return `_id` as a string named `id`.
 - **Rule from now on** (default C-1, section 16.2): a reference has the same BSON type as the `_id` it points to. It is named `<thing>_id`, or `<verb>_by` when it points to a user (`uploaded_by`, `approved_by`). Today about half the references to users and tutorials are strings (DATA-4); the field tables mark them.
 
@@ -105,7 +105,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
   - `validationAction: "warn"` for one release (mismatches are only logged), then `"error"` (mismatched writes fail).
   - Validators don't check the page tree's `props` and `style`. `page_tree.py` and the frontend types check those.
 - **The owner service creates its collection's indexes at startup.** `create_index` does nothing when the index already exists, so this is safe in every worker.
-  - Today `user-svc` also creates indexes on nine collections it doesn't own, `event_outbox` and `event_dead_letters` among them, and [scripts/create-indexes.js](../scripts/create-indexes.js) repeats them by hand. Default C-5: each owner creates its own indexes, and the script is deleted.
+  - Today `user-svc` also creates indexes on ten collections it doesn't own, `event_outbox`, `event_dead_letters` and `handled_events` among them, and [scripts/create-indexes.js](../scripts/create-indexes.js) repeats them by hand. Default C-5: each owner creates its own indexes, and the script is deleted.
   - Changing an existing index's options, for example making it partial, needs a one-off migration (section 13.7), not startup code.
 
 ---
@@ -149,6 +149,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | `email_logs` | notif-svc | ObjectId | One per attempt to send an e-mail | Live | 5.16 |
 | `event_outbox` | Every service that publishes events | ObjectId | Events waiting for Kafka | Live; empty while Kafka is healthy | 5.22 |
 | `event_dead_letters` | Every service that consumes events | ObjectId | Events whose handler kept failing | Live | 5.22 |
+| `handled_events` | Every service that consumes events | String | The IDs of events already handled | Live | 5.22 |
 | `analytics_events` | analytics-svc (planned) | ObjectId | Reading events | Indexes only | 5.17 |
 | `audit_log` | tutorial-svc | ObjectId | Who did what, and when | Planned (D-3) | 5.18 |
 | `poll_votes` | tutorial-svc | ObjectId | One vote per learner per poll | Planned (D-7) | 5.19 |
@@ -426,7 +427,7 @@ One document per signed-in learner and tutorial.
   | `transcode_ready`, `transcode_failed` | The uploader |
 
 - The same message is also sent live through Redis pub/sub, on `notifications:{user_id}` or once on `notifications:role:{role}`, with a `type` (`workflow` or `asset`) that isn't stored.
-- Kafka delivers events at least once, so a notification is occasionally stored twice.
+- Kafka delivers events at least once. A repeat is dropped by its `event_id` (5.22), so a notification is stored twice only if the service stops at the wrong moment.
 - **Planned events:** `changes_requested` (PRD NTF-4), `lock_released` (NTF-5), `series_tutorial_published` (SER-13).
 - **Indexes**, created by user-svc: `{user_id: 1, created_at: -1}`, and a TTL index on `created_at` of 365 days (D-4).
 - A person's notifications go with their account (section 13.3), and an event about someone whose account is gone stores nothing for them.
@@ -733,7 +734,7 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
 - Index: `{user_id: 1, series_id: 1}` unique.
 - A badge is kept when tutorials are added to the series later, and when the series is deleted.
 
-### 5.22 `event_outbox` and `event_dead_letters`
+### 5.22 `event_outbox`, `event_dead_letters` and `handled_events`
 
 Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through the shared producer and consumer (`techlearn_common.events` and `.consumer`, configured in `kafka/producer.py` and `kafka/consumer.py`); user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
 
@@ -766,6 +767,16 @@ Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, th
 
 - Index: `{failed_at: -1}`.
 - Kept for ever, and nothing sends them again. Recommended: a TTL index of 30 days, and no code or link kept for `email.*` topics (DATA-22).
+
+`handled_events` holds the ID of each event a service has handled, so that it drops a repeat (decision A-3 of the [API contract](api/README.md)).
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | string | ✓ | `{group_id}:{event_id}`: each consuming service handles an event once |
+| `handled_at` | date | ✓ | |
+
+- Written by the shared consumer after the handler has finished. It holds nothing about a person.
+- Index: a TTL index on `handled_at` of 14 days, created by user-svc. Kafka keeps an event for 7.
 
 ### 5.23 `simulation_sites`
 
@@ -1298,6 +1309,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | `notifications` | 12 months | TTL index on `created_at`, 31,536,000 s |
 | `email_logs` | 90 days; type, recipient and status only | TTL index on `created_at`, 7,776,000 s. `payload` isn't stored since `07cb12e` |
 | `event_outbox` | Until Kafka takes the event; nothing expires an entry | Deleted once sent |
+| `handled_events` | 14 days | TTL index on `handled_at`, 1,209,600 s |
 | `event_dead_letters` | For ever today. Recommended: 30 days (DATA-22) | Planned: TTL index on `failed_at`, 2,592,000 s |
 | `audit_log` | 2 years | TTL index on `at`, 63,072,000 s |
 | `analytics_events` | 2 years | TTL index on `timestamp` (already exists) |

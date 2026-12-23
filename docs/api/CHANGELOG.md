@@ -12,6 +12,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `GET /api/v1/series/{series_id}` and `POST /api/v1/series` answer with `author_gone`: whether the author's account was deleted.
 - `user.deleted` carries the person's `email`, and notif-svc consumes it: it deletes the records of the e-mails sent to that address. An event without `email`, from before this release, changes nothing there.
+- **Event metadata.** Every Kafka event carries `event_id`, `occurred_at` and `schema_version` (1), and has a message key: the entity's ID (none for `settings.*`). Consumers drop events they have already handled. A consumer that ignores unknown fields needs no change. (A-3; API-19)
 
 #### Changed
 
@@ -47,10 +48,6 @@ The release in which the services and the SPA switch together, and after which t
 - **Timestamps** are RFC 3339 in UTC with the offset everywhere, including cached responses. (C-4; API-2)
 - **Lists** all take `page` and `per_page` (default 20, max 100) and answer `{data: [...], meta: {total, page, per_page, pages}}`. The shop's `items`, `page_size` and the asset library's `items` move into that shape; the asset library keeps its cursor in `meta.next_cursor`. Lists that had no paging (users, all tutorials, versions, progress, notifications, trash, MQTT brokers) get it. (A-6; API-8, API-17)
 - **Malformed IDs** answer `404` in every service. (API-6)
-
-#### Added
-
-- **Event metadata.** Every Kafka event gains `event_id`, `occurred_at` and `schema_version` (1), and a message key: the entity's ID. Consumers drop events they have already handled. (A-3; API-19)
 
 #### Removed
 

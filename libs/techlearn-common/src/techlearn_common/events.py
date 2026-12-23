@@ -13,8 +13,10 @@ a change that was saved must not answer 500.
   the `event_outbox` collection instead.
 - A background task in every worker sends what is in the outbox once Kafka is
   back. Each entry is leased before it is sent, so two workers never send the
-  same entry at the same time. An entry can still arrive twice if a worker dies
-  between sending and deleting it; consumers must tolerate that.
+  same entry at the same time. An entry can still arrive twice, if a worker dies
+  between sending and deleting it, or if Kafka stored an event but was too slow
+  to say so. Every event has an `event_id`, by which consumers drop repeats
+  (techlearn_common.event_fields).
 
 The service starts without waiting for Kafka; the producer connects in the
 background and keeps retrying. A service's `kafka/producer.py` makes one
@@ -33,6 +35,8 @@ from aiokafka import AIOKafkaProducer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
 
+from techlearn_common.event_fields import event_key, with_event_fields
+
 if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
     from techlearn_common.mongo import Database, Document
 
@@ -43,7 +47,9 @@ class _Sender(Protocol):
     """What this uses of a connected AIOKafkaProducer, whose own `send_and_wait`
     says nothing about its parameters."""
 
-    async def send_and_wait(self, topic: str, value: Any, /) -> object: ...
+    async def send_and_wait(
+        self, topic: str, value: Any, /, *, key: bytes | None
+    ) -> object: ...
     async def stop(self) -> None: ...
 
 
@@ -148,7 +154,10 @@ class EventProducer:
             return False
         try:
             await asyncio.wait_for(
-                self._producer.send_and_wait(topic, payload), self.SEND_TIMEOUT
+                self._producer.send_and_wait(
+                    topic, payload, key=event_key(topic, payload)
+                ),
+                self.SEND_TIMEOUT,
             )
             return True
         except Exception as exc:
@@ -157,6 +166,7 @@ class EventProducer:
 
     async def publish(self, topic: str, payload: dict[str, Any]) -> None:
         """Send an event; if Kafka can't take it now, queue it in the outbox."""
+        payload = with_event_fields(payload)
         if await self._send(topic, payload):
             return
         now = datetime.now(UTC)

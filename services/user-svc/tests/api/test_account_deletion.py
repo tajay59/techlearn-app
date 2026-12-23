@@ -39,15 +39,20 @@ async def test_a_deletion_tells_the_other_services_whose_data_to_remove(
 
 
 @pytest.mark.parametrize(
-    ("collection", "days"), [("email_logs", 90), ("notifications", 365)]
+    ("collection", "field", "days"),
+    [
+        ("email_logs", "created_at", 90),
+        ("notifications", "created_at", 365),
+        ("handled_events", "handled_at", 14),
+    ],
 )
-async def test_records_about_people_expire(api, db, collection, days):
+async def test_records_expire(api, db, collection, field, days):
     lifetimes = {
         tuple(index["key"]): index["expireAfterSeconds"]
         async for index in await db[collection].list_indexes()
         if "expireAfterSeconds" in index
     }
-    assert lifetimes == {("created_at",): days * 24 * 60 * 60}
+    assert lifetimes == {(field,): days * 24 * 60 * 60}
 
 
 async def test_an_index_that_never_expired_is_replaced(api, db):

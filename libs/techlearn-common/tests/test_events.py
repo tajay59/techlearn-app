@@ -20,7 +20,9 @@ SERVICE = os.environ.get("TL_IMPL") == "service"
 if SERVICE:
     pytest.importorskip("aiokafka")  # a service without the kafka extra skips these
 
+from techlearn_common.event_fields import event_key, with_event_fields  # noqa: E402
 from techlearn_common.events import EventProducer  # noqa: E402
+from techlearn_common.testing import own_fields  # noqa: E402
 
 DAY_MS = str(24 * 60 * 60 * 1000)
 TOPICS = {"thing.created": {}, "email.code": {"retention.ms": DAY_MS}}
@@ -84,16 +86,18 @@ class Kafka:
 
     def __init__(self):
         self.sent = []
+        self.keys = []
         self.fail = False
         self.hang = False
         self.stopped = False
 
-    async def send_and_wait(self, topic, payload):
+    async def send_and_wait(self, topic, payload, *, key):
         if self.hang:
             await asyncio.sleep(60)
         if self.fail:
             raise RuntimeError("broker down")
         self.sent.append((topic, payload))
+        self.keys.append(key)
 
     async def stop(self):
         self.stopped = True
@@ -166,7 +170,8 @@ def retained_topic(h):
 
 def test_a_connected_producer_sends_and_queues_nothing(h):
     h.connected().publish("thing.created", {"id": "1"})
-    assert h.kafka.sent == [("thing.created", {"id": "1"})]
+    ((topic, event),) = h.kafka.sent
+    assert (topic, own_fields(event)) == ("thing.created", {"id": "1"})
     assert h.db.event_outbox.docs == []
 
 
@@ -175,7 +180,7 @@ def test_before_kafka_is_connected_the_event_goes_to_the_outbox(h):
     before = datetime.now(UTC)
     h.publish(topic, {"id": "1"})
     (doc,) = h.db.event_outbox.docs
-    assert doc["topic"] == topic and doc["payload"] == {"id": "1"}
+    assert doc["topic"] == topic and own_fields(doc["payload"]) == {"id": "1"}
     assert doc["attempts"] == 0
     assert before <= doc["created_at"] <= datetime.now(UTC)
     assert doc["next_attempt_at"] == doc["created_at"]
@@ -207,6 +212,54 @@ def test_publish_never_raises_even_when_the_outbox_fails_too(h):
     h.connected().kafka.fail = True
     h.db.event_outbox.fail_insert = True
     h.publish("thing.created", {"id": "1"})  # no exception: the change was saved
+
+
+# the fields every event carries, and the message key (decision A-3)
+
+
+def test_every_event_says_what_it_is_and_when_it_happened(h):
+    h.connected()
+    before = datetime.now(UTC)
+    for _ in range(2):
+        h.publish("thing.created", {"id": "1"})
+    first, second = (event for _, event in h.kafka.sent)
+    assert first["event_id"] != second["event_id"]
+    assert before <= datetime.fromisoformat(first["occurred_at"]) <= datetime.now(UTC)
+    assert first["schema_version"] == 1
+
+
+def test_an_event_sent_again_from_the_outbox_is_the_same_event(h):
+    """Kafka may have stored the first try and answered too late: the consumer
+    knows the second by its ID."""
+    h.connected().kafka.hang = True
+    h.publish("tutorial.saved", {"tutorial_id": "t1"})
+    (queued,) = [d["payload"] for d in h.db.event_outbox.docs]
+    h.kafka.hang = False
+    assert h.drain_once() == 1
+    assert h.kafka.sent == [("tutorial.saved", queued)]
+    assert h.kafka.keys == [b"t1"]
+
+
+def test_an_event_that_has_its_fields_keeps_them():
+    event = with_event_fields({"id": "1"})
+    assert with_event_fields(event) == event
+
+
+@pytest.mark.parametrize(
+    "topic, payload, key",
+    [
+        ("tutorial.submitted", {"author_id": "u1", "tutorial_id": "t1"}, b"t1"),
+        ("asset.ready", {"asset_id": "a1", "uploaded_by": "u1"}, b"a1"),
+        ("user.updated", {"user_id": "u1"}, b"u1"),
+        ("session.ended", {"user_id": "u1", "session_id": "s1"}, b"u1"),
+        ("shop.product_created", {"product_id": "p1"}, b"p1"),
+        ("email.otp", {"email": "ada@example.com"}, b"ada@example.com"),
+        ("settings.banners_updated", {"count": 5}, None),
+        ("tutorial.saved", {}, None),
+    ],
+)
+def test_the_message_key_is_the_entitys_id(topic, payload, key):
+    assert event_key(topic, payload) == key
 
 
 # drain_once

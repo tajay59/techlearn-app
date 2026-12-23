@@ -277,8 +277,8 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 ### 5.7 Kafka events
 
 - **Publish only after the database write has succeeded**, with `kafka.producer.publish(topic, payload)`. It never raises: if Kafka can't take the event, it goes to the `event_outbox` collection and is sent later.
-- Payloads are flat JSON. From contract 1.0.0, every event carries `event_id`, `occurred_at` and `schema_version`, and the message key is the entity's ID (A-3).
-- **Consumers must be idempotent.** Delivery is at least once: the outbox can send an event twice, and a rollback can replay older ones. Drop repeats by `event_id`, and accept the previous `schema_version`.
+- Payloads are flat JSON. `publish` adds `event_id`, `occurred_at` and `schema_version`, and the message key: the entity's ID (A-3). A new kind of topic needs its key field in `techlearn_common.event_fields`.
+- **Consumers must be idempotent.** Delivery is at least once: the outbox can send an event twice, and a rollback can replay older ones. The shared consumer drops repeats by `event_id`, but not after a crash or a dead letter, so a handler must still tolerate one. Accept the previous `schema_version`.
 - A new topic goes into [events.asyncapi.yaml](api/events.asyncapi.yaml) in the same pull request. If it needs its own settings (for example a short retention because it carries a secret), it also goes into `ENSURE_TOPICS` in the producer.
 - Events never carry passwords or tokens. E-mail events carry codes and invitation links only because they must, with short retention (DATA-22).
 

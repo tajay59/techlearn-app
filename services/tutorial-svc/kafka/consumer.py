@@ -2,8 +2,9 @@
 deleted person's progress and notifications. Runs through the shared consumer
 (retries, dead letters, starts without waiting for Kafka).
 
-Handlers can see an event twice (at-least-once delivery), so a notification
-may occasionally be stored twice; nothing else here is affected by repeats.
+The shared consumer drops an event that comes again. If the service stops just
+after handling one, it can still see it twice: a notification is then stored
+twice, and nothing else here is affected.
 
 Deleting a tutorial deletes the notifications about it (DATA_SCHEMA 13.4), so
 an event about a tutorial that is gone stores and sends nothing, and one

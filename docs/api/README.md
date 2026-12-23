@@ -344,7 +344,7 @@ The full contract is [events.asyncapi.yaml](events.asyncapi.yaml). In short:
 
 ### 9.1 Kafka
 
-Events tell other services what happened. The value is a flat JSON object with no key and no envelope. A service sends an event only after its database write succeeded; if Kafka doesn't acknowledge within 5 seconds, the event waits in `event_outbox` and is resent every 15 seconds. Consumers commit after handling, retry a failing message after 1, 5 and 15 seconds, then keep it in `event_dead_letters`. Delivery is **at least once**, and consumers don't detect repeats yet (API-19); decision A-3 adds `event_id`, `occurred_at`, `schema_version` and a key in 1.0.0.
+Events tell other services what happened. The value is a flat JSON object without an envelope; every event carries `event_id`, `occurred_at` and `schema_version`, and the message key is the entity's ID (decision A-3). A service sends an event only after its database write succeeded; if Kafka doesn't acknowledge within 5 seconds, the event waits in `event_outbox` and is resent every 15 seconds. Consumers commit after handling, retry a failing message after 1, 5 and 15 seconds, then keep it in `event_dead_letters`. Delivery is **at least once**; consumers remember the events they have handled for 14 days and drop repeats.
 
 | Topic | Sent by | Read by | Kept |
 |---|---|---|---|
@@ -426,7 +426,7 @@ The release in which the services and the SPA switch together, before the public
 3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2.
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.
-6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19.
+6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.
 7. **Malformed IDs answer `404`** everywhere (API-6).
 
 **Unused surface: the proposal for A-7.** Kept items stay because a planned feature or an integrator needs them; removed items are duplicates or leftovers.
