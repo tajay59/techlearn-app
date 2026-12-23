@@ -236,7 +236,7 @@ import {
   useRouter,
 } from 'vue-router'
 import api from '@/composables/useApi'
-import type { Tutorial } from '@/types/tutorial'
+import type { Track, Tutorial } from '@/types/tutorial'
 import SiteNav from '@/components/SiteNav.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import TutorialCard from '@/components/TutorialCard.vue'
@@ -397,12 +397,15 @@ const filters = computed<Filter[]>(() => {
 })
 
 async function loadTracks() {
-  const [cats, stats] = await Promise.allSettled([
-    api.get<{ category: string; count: number }[]>('/tutorials/categories'),
+  const [list, stats] = await Promise.allSettled([
+    api.get<Track[]>('/tracks'),
     api.get<{ tutorial_count: number }>('/tutorials/public/stats'),
   ])
-  if (cats.status === 'fulfilled')
-    tracks.value = [...cats.value.data].sort((a, b) => a.category.localeCompare(b.category))
+  if (list.status === 'fulfilled')
+    tracks.value = list.value.data
+      .filter(t => t.tutorial_count > 0)
+      .map(t => ({ category: t.name, count: t.tutorial_count }))
+      .sort((a, b) => a.category.localeCompare(b.category))
   if (stats.status === 'fulfilled') libraryTotal.value = stats.value.data.tutorial_count
   tracksReady.value = true
   // A link typed by hand may spell the track in other capitals; the filter is exact

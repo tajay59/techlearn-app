@@ -1015,7 +1015,7 @@ Which instance each service uses:
 | `rl:{method}:{path}:{user_id}` | Durable | asset-svc | Counter per signed-in user: 20 uploads or 120 list requests a minute | 60 s |
 | `sse_token:{uuid}` | Durable | asset-svc | `{user_id}:{role}:{asset_id}`; usable once | 30 s |
 | `celery` (a list), `celery-task-meta-{task_id}`, `_kombu.*`, `unacked*` | Durable | asset-svc and its worker | The video job queue; task results | Results 24 h |
-| `tutorials:published:{md5}`, `tutorials:categories` | Cache | tutorial-svc | Cached published lists; category counts | 60 s; 300 s |
+| `tutorials:published:{md5}` | Cache | tutorial-svc | Cached published lists | 60 s |
 | `cache:theme`, `cache:banners` | Cache | settings-svc | Cached theme; banners | 3600 s; 300 s |
 | `shop:products:{hash}`, `shop:categories`, `shop:warehouse` | Cache | shop-svc | Cached lists and counts | 60 s, 60 s, 30 s |
 | `mqtt:latest:{broker_id}:{topic}` | Cache | mqtt-svc | The latest payload as text | 3600 s |
