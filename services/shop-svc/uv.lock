@@ -541,6 +541,7 @@ version = "0.1.0"
 source = { editable = "../../libs/techlearn-common" }
 dependencies = [
     { name = "fastapi" },
+    { name = "structlog" },
 ]
 
 [package.optional-dependencies]
@@ -560,6 +561,7 @@ requires-dist = [
     { name = "fastapi" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
+    { name = "structlog" },
 ]
 provides-extras = ["auth", "kafka", "mongo"]
 

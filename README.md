@@ -161,10 +161,13 @@ The services themselves (8001 to 8010), the cache Redis, Kafka and Mosquitto hav
 ```sh
 docker compose up -d --build tutorial-svc      # rebuild and restart one service after changing it
 docker compose logs -f tutorial-svc            # follow one service's log
+docker compose logs --no-log-prefix auth-svc | jq -R 'fromjson? | select(.level != "info")'   # only warnings and errors
 docker compose ps                              # what is running
 docker compose down                            # stop everything; data is kept in volumes
 docker compose down -v                         # stop and DELETE all local data (database, uploads)
 ```
+
+The services log one JSON object per line: `timestamp`, `level`, `logger`, `event`, then the event's own fields, with a traceback in `exception` ([CONTRIBUTING, section 5.9](docs/CONTRIBUTING.md#59-logging)). MongoDB, Redis, Kafka, Kong and nginx keep their own formats.
 
 No service reloads on its own when you edit it: rebuild its container. tutorial-svc mounts its source, but still needs a restart (`docker compose restart tutorial-svc`).
 

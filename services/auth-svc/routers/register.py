@@ -148,7 +148,7 @@ async def verify_register(
     await _check_otp_attempts(body.email, redis)
 
     stored_otp = await redis.get(otp_key)
-    log.debug("otp_verify_attempt", email=body.email, otp_key=otp_key)
+    log.debug("otp_verify_attempt", found=stored_otp is not None)
     if not stored_otp or stored_otp != body.otp:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -156,11 +156,7 @@ async def verify_register(
         )
 
     pending_raw = await redis.get(pending_key)
-    log.debug(
-        "otp_pending_lookup",
-        pending_key=pending_key,  # gitleaks:allow (log field name, not a secret)
-        found=pending_raw is not None,
-    )
+    log.debug("otp_pending_lookup", found=pending_raw is not None)
     if not pending_raw:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

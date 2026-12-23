@@ -121,7 +121,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
-| Container logs | Service logs, including recipients' e-mail addresses (`notif-svc` logs each send) | Docker's log files, 5 × 10 MB per container | Rotated | No |
+| Container logs | The services' logs: user IDs, and IP addresses in auth-svc's security events. E-mail addresses are written as `[e-mail]` (`techlearn_common.logs`) | Docker's log files, 5 × 10 MB per container | Rotated | No |
 
 ---
 
@@ -735,7 +735,7 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
 
 ### 5.22 `event_outbox` and `event_dead_letters`
 
-Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through the shared producer (`techlearn_common.events`, configured in `kafka/producer.py`) and its copy of `kafka/runner.py`; user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
+Kafka's fallbacks, added by `07cb12e` (TAD RISK-14). Every service uses them, through the shared producer and consumer (`techlearn_common.events` and `.consumer`, configured in `kafka/producer.py` and `kafka/consumer.py`); user-svc creates their indexes. They hold whole events, so they can hold one-time codes and invitation links (DATA-22).
 
 `event_outbox` holds an event that Kafka didn't accept within 5 seconds.
 

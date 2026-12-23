@@ -322,18 +322,6 @@ wheels = [
 ]
 
 [[package]]
-name = "motor"
-version = "3.7.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pymongo" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/93/ae/96b88362d6a84cb372f7977750ac2a8aed7b2053eed260615df08d5c84f4/motor-3.7.1.tar.gz", hash = "sha256:27b4d46625c87928f331a6ca9d7c51c2f518ba0e270939d395bc1ddc89d64526", size = 280997, upload-time = "2025-05-14T18:56:33.653Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/9a/35e053d4f442addf751ed20e0e922476508ee580786546d699b0567c4c67/motor-3.7.1-py3-none-any.whl", hash = "sha256:8a63b9049e38eeeb56b4fdd57c3312a6d1f25d01db717fe7d82222393c410298", size = 74996, upload-time = "2025-05-14T18:56:31.665Z" },
-]
-
-[[package]]
 name = "opentelemetry-api"
 version = "1.46.1"
 source = { registry = "https://pypi.org/simple" }
@@ -605,16 +593,29 @@ wheels = [
 ]
 
 [[package]]
+name = "structlog"
+version = "26.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/89/b4a0bcfdf4f71a3dea31379f095929613d7e4528a0996bca6aa964cd0dca/structlog-26.1.0.tar.gz", hash = "sha256:f63a716cbd1b1291cf7661de7794b455acfa4c43c5bcf1630e6ad5ddc1adb3b7", size = 1459881, upload-time = "2026-06-06T07:33:39.348Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/18/489c97b834dfff9cf2fc2507cede4bcd4b11e67f84bc462acd1992496f86/structlog-26.1.0-py3-none-any.whl", hash = "sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e", size = 73764, upload-time = "2026-06-06T07:33:38.046Z" },
+]
+
+[[package]]
 name = "techlearn-common"
 version = "0.1.0"
 source = { editable = "../../libs/techlearn-common" }
 dependencies = [
     { name = "fastapi" },
+    { name = "structlog" },
 ]
 
 [package.optional-dependencies]
 auth = [
     { name = "pyjwt", extra = ["crypto"] },
+]
+mongo = [
+    { name = "pymongo" },
 ]
 
 [package.metadata]
@@ -623,6 +624,7 @@ requires-dist = [
     { name = "fastapi" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
+    { name = "structlog" },
 ]
 provides-extras = ["auth", "kafka", "mongo"]
 
@@ -642,11 +644,12 @@ dependencies = [
     { name = "aiomqtt" },
     { name = "cryptography" },
     { name = "fastapi" },
-    { name = "motor" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "pymongo" },
     { name = "redis" },
-    { name = "techlearn-common", extra = ["auth"] },
+    { name = "structlog" },
+    { name = "techlearn-common", extra = ["auth", "mongo"] },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -663,11 +666,12 @@ requires-dist = [
     { name = "aiomqtt" },
     { name = "cryptography" },
     { name = "fastapi" },
-    { name = "motor" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "pymongo", extras = ["srv"] },
     { name = "redis" },
-    { name = "techlearn-common", extras = ["auth"], editable = "../../libs/techlearn-common" },
+    { name = "structlog" },
+    { name = "techlearn-common", extras = ["auth", "mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 

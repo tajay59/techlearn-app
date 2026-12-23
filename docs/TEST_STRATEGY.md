@@ -90,7 +90,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 | Static | ruff (MIT), vue-tsc (MIT), gitleaks (MIT); osv-scanner and Trivy (Apache 2.0, Security SC-9) | Code errors, types, secrets, vulnerable dependencies and images | Config files | Every pull request; Trivy also on release images | Yes (scanners: Critical or High with a fix) |
 | Backend unit | pytest (MIT), pytest-asyncio (Apache 2.0), coverage.py (Apache 2.0) | Pure rules: transitions, validators, extraction, slug and token helpers | `services/<name>/tests/unit/` | Every pull request | Yes |
 | API | pytest, httpx (BSD-3), real MongoDB and Redis, fake Kafka (TD-1) | Each route: status codes, roles, database effects, events published | `services/<name>/tests/api/` | Every pull request | Yes |
-| Shared package tests | pytest | The token check, the MongoDB connection and the Kafka producer of the shared package, and every service's `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` that configure them ([ADR-0028](adr/0028-shared-python-package.md)) | `libs/techlearn-common/tests/`, run in the package and from each service's folder (`TL_IMPL=service`) | Every pull request | Yes |
+| Shared package tests | pytest | Everything in the shared package, and every service's `utils/auth.py`, `db/mongodb.py`, `kafka/producer.py`, `kafka/consumer.py` and `main.py` that configure it ([ADR-0028](adr/0028-shared-python-package.md)) | `libs/techlearn-common/tests/`, run in the package and from each service's folder (`TL_IMPL=service`) | Every pull request | Yes |
 | Frontend unit | Vitest (MIT), @vue/test-utils (MIT), happy-dom (MIT), fake-indexeddb (Apache 2.0) | Stores, utilities, composables | `frontend/src/**/*.spec.ts` | Every pull request | Yes |
 | Contract | pytest and Vitest | The frontend and backend agree: block types, routes in Kong, the committed OpenAPI files (section 4.3) | `tests/contracts/` | Every pull request | Yes |
 | Stack | `stack-smoke-test.sh`, `workflow_check.py` | As today, plus a fault test: published tutorials still load with Kafka, mqtt-svc, notif-svc, search-svc and the Celery worker stopped (TRD AVL-5) | `scripts/ci/` | Every pull request and release | Yes |
@@ -109,7 +109,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 - **MongoDB and Redis (TD-1).** `docker compose -f tests/compose.test.yml up -d --wait` starts both, on spare ports, with the images of `docker-compose.yml`. CI runs the same file in the job of each service that has API tests, instead of declaring GitHub service containers a second time in `ci.yml`, so there is one definition; it fails if the images differ from production's. The fixtures find them through `TEST_MONGO_URI` and `TEST_REDIS_URL`, which have no default, so a test can't drop a database of a running stack. Unset, API tests are skipped; in CI they fail. Each test gets its own database name and drops it afterwards; Redis is flushed between tests. The service's index creation runs in the fixture, so unique and TTL indexes behave as they do live.
 - **Kafka (TD-1).** The shared producer each service configures sends to Kafka and falls back to the `event_outbox` collection. The `kafka_events` fixture replaces its send step with a recorder, never connects, and turns the outbox drain off; with `kafka_events.down = True`, events go to the outbox instead. A test then asserts on the recorded events, for example: publishing emits `tutorial.published` with the version it pinned. Consumers are tested by calling their handler functions with a recorded event.
 - **Tokens.** `tokens.user("editor").headers` holds an access token for that role, signed with the service's test key the way auth-svc signs it. `mint_access_token` in the same module is the only place that knows how a token is made.
-- **The shared and the copied code.** The token check, the MongoDB connection and the Kafka producer are in the shared package `libs/techlearn-common` (ADR-0028); its tests run in the package and, through each service's modules that configure it, from every service's folder. The code still copied into every service (CONTRIBUTING, section 5.8) has its tests will live once in `tests/service_common/`, and CI will run them from every service's folder, as it does the smoke test, so a fix missed in one copy fails.
+- **The shared and the copied code.** The token check, the MongoDB connection, the Kafka producer and consumer, logging, the security headers and the health endpoint are in the shared package `libs/techlearn-common` (ADR-0028); its tests run in the package and, through each service's modules that configure it, from every service's folder. A helper that a second service needs goes there with its tests, instead of being copied (CONTRIBUTING, section 5.8).
 
 ### 4.2 Unit tests in the frontend
 
@@ -165,7 +165,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 
 | Critical files of | Floor | Target |
 |---|---|---|
-| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.auth`) | 90% | Met |
+| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.consumer`, `.auth`, `.logs`) | 90% | Met |
 | `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
@@ -179,6 +179,8 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `search-svc/kafka/extract.py` | What readers can find | Every text-bearing prop; unpublished text never indexed |
 | `asset-svc/utils/storage_refs.py` and the upload checks in `routers/assets.py` | Files kept or deleted; what may be uploaded | Shared files survive one owner's delete (DATA-1); types decided by content, not name; size limits |
 | `techlearn_common.events`, the producer every publishing service configures in `kafka/producer.py` | Events not lost; secrets not kept (DATA-22) | Kafka down → outbox; drain with lease; expiry of secrets in queued events |
+| `techlearn_common.consumer`, which runs the handlers of notif-svc, search-svc and tutorial-svc | Events not lost; secrets not kept (DATA-22) | Commit after handling; retries, then a dead letter without secrets; Kafka down or lost |
+| `techlearn_common.logs`, the log format of every service | No secrets or personal data in a log line | Secret fields, addresses with passwords, e-mail addresses and query strings, in messages, fields and tracebacks; uvicorn's and Celery's own lines |
 | Seeders in shop-svc and settings-svc | Startup in two workers at once | Two seeders racing leave one copy and no error; a later start changes nothing an admin has changed or removed; a start that stopped half-way; indexes made over existing data |
 | `frontend/src/stores/builder.ts` | Authors' unsaved work | Undo, redo, persistence, crash recovery, lock heartbeat |
 | `frontend/src/utils/blockMigrations.ts` | Old tutorials still open | Each schema version to the current one; idempotent |

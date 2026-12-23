@@ -58,4 +58,9 @@ files = []
 # The shared package (libs/techlearn-common), measured in its own CI job.
 [techlearn-common]
 floor = 90
-files = ["src/techlearn_common/events.py", "src/techlearn_common/auth.py"]
+files = [
+    "src/techlearn_common/events.py",
+    "src/techlearn_common/consumer.py",
+    "src/techlearn_common/auth.py",
+    "src/techlearn_common/logs.py",
+]

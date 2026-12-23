@@ -59,7 +59,7 @@ services:
 
   asset-celery-worker:
     <<: *shared
-    command: celery -A celery_app worker --loglevel=info --concurrency=1
+    command: celery --quiet -A celery_app worker --loglevel=info --concurrency=1
     mem_limit: 512m          # FFmpeg transcoding
 
   asset-celery-beat:

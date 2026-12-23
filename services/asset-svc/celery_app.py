@@ -1,10 +1,17 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import setup_logging
 
 from config import settings
-from utils.logging_config import configure_logging
+from techlearn_common.logs import configure_logging
 
-configure_logging()
+
+@setup_logging.connect
+def _log_like_the_services(**_):
+    """Celery sets up no logging of its own when this signal has a receiver, so
+    the lines of the worker and beat come out as JSON too."""
+    configure_logging()
+
 
 celery_app = Celery(
     "asset-svc",

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted 2026-12-21 |
-| **Implementation** | Built 2026-12-21: `libs/techlearn-common` with the token check, the MongoDB connection and the Kafka producer (roadmap P1-4). mqtt-svc's Motor client, the security-headers middleware, and the health endpoint are still copied |
+| **Implementation** | Built. 2026-12-21: `libs/techlearn-common` with the token check, the MongoDB connection and the Kafka producer (roadmap P1-4). 2026-12-22: the security-headers middleware and the health endpoint (`techlearn_common.web`), logging (`techlearn_common.logs`) and the Kafka consumer (`techlearn_common.consumer`), and mqtt-svc's MongoDB connection, which was its own on Motor |
 | **Date** | 2026-12-21 |
 | **Deciders** | The product owner |
 | **Requirements** | TAD RISK-8, RISK-19 |
@@ -34,7 +34,7 @@ Accepted on 2026-12-21: option 2.
 
 - The package lives in `libs/techlearn-common` (source in `src/techlearn_common/`), with its own tests and lock file for its CI job.
 - Each service that uses it lists it as an editable path dependency, so tests in a checkout always run the current code.
-- Every service image gets the folder as the build context `common`: `additional_contexts` in `docker-compose.yml`, `build-contexts` in the release workflow, `--build-context` in `scripts/api/build-all.sh`. The Dockerfile copies it to `/build/libs/techlearn-common`, installs the dependencies from `/build/services/app` (so the relative path resolves) with `--no-editable`, then deletes `/build`. The service itself stays in `/app`.
+- Every service image gets the folder as the build context `common`: `additional_contexts` in `docker-compose.yml`, `build-contexts` in the release workflow, `--build-context` in `scripts/api/build-all.sh`. The Dockerfile copies it to `/build/libs/techlearn-common`, installs the dependencies from `/build/services/app` (so the relative path resolves) with `--no-editable`, then deletes `/build`. The service itself stays in `/app`. The Dockerfile also copies the package's `log_config.json` to `/etc/techlearn/`, for uvicorn (`UVICORN_LOG_CONFIG`).
 - The package takes what differs between services as arguments (the signing key, the database address and name, the topics) instead of reading their settings. Its dependencies are split into extras (`auth`, `kafka`, `mongo`), so a service installs only the libraries of the parts it uses. Each service keeps a short module, such as `utils/auth.py`, `db/mongodb.py` or `kafka/producer.py`, that configures it; the routers import from there as before.
 
 ## Consequences

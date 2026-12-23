@@ -418,9 +418,13 @@ version = "0.1.0"
 source = { editable = "../../libs/techlearn-common" }
 dependencies = [
     { name = "fastapi" },
+    { name = "structlog" },
 ]
 
 [package.optional-dependencies]
+kafka = [
+    { name = "aiokafka" },
+]
 mongo = [
     { name = "pymongo" },
 ]
@@ -431,6 +435,7 @@ requires-dist = [
     { name = "fastapi" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'auth'" },
     { name = "pymongo", marker = "extra == 'mongo'" },
+    { name = "structlog" },
 ]
 provides-extras = ["auth", "kafka", "mongo"]
 
@@ -452,7 +457,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pymongo" },
     { name = "structlog" },
-    { name = "techlearn-common", extra = ["mongo"] },
+    { name = "techlearn-common", extra = ["kafka", "mongo"] },
     { name = "uvicorn" },
 ]
 
@@ -471,7 +476,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pymongo", extras = ["srv"] },
     { name = "structlog" },
-    { name = "techlearn-common", extras = ["mongo"], editable = "../../libs/techlearn-common" },
+    { name = "techlearn-common", extras = ["kafka", "mongo"], editable = "../../libs/techlearn-common" },
     { name = "uvicorn" },
 ]
 

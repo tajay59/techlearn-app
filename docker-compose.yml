@@ -266,7 +266,7 @@ services:
       additional_contexts:
         common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-asset-celery-worker
-    command: celery -A celery_app worker --loglevel=info --concurrency=4
+    command: celery --quiet -A celery_app worker --loglevel=info --concurrency=4
     # The image's HTTP healthcheck is for asset-svc; a worker has no web server.
     healthcheck:
       test: ["CMD-SHELL", "celery -A celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 >/dev/null || exit 1"]
@@ -299,7 +299,7 @@ services:
       additional_contexts:
         common: ./libs/techlearn-common   # the shared package (ADR-0028)
     container_name: techlearn-asset-celery-beat
-    command: celery -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    command: celery --quiet -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
     healthcheck:
       disable: true   # no cheap liveness probe for beat; the image's HTTP check doesn't apply
     environment: *asset-env

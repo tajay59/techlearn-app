@@ -40,7 +40,10 @@ class Cursor:
 class Collection:
     def __init__(self, find, aggregate=None):
         self.find = lambda *a: Cursor(find(*a))
-        self.aggregate = lambda *a: Cursor(aggregate(*a))
+        self._aggregate = aggregate
+
+    async def aggregate(self, *a):
+        return Cursor(self._aggregate(*a))
 
 
 def tree(*topics, broker="b1"):

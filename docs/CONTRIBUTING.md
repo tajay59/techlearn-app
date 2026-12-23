@@ -71,7 +71,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 |---|---|---|
 | `frontend/` | The Vue 3 web app | `src/pages/` (one file per route), `src/components/{builder,viewer,admin,shared}/`, `src/stores/` (Pinia), `src/composables/`, `src/types/`, `src/utils/`, `src/schemas/`, `src/styles/`. `npm` with `package-lock.json` |
 | `services/<name>-svc/` | One FastAPI service each (nine) | `main.py`, `config.py`, `db/`, `kafka/`, `routers/`, `models/`, `utils/`, `pyproject.toml` with `uv.lock`, `Dockerfile`. Each folder is its own Docker build context. Tests go in `tests/` (Test Strategy 4.1) |
-| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check, the MongoDB connection and the Kafka producer. Services use it as a path dependency, asking for the parts they use (`techlearn-common[auth,kafka,mongo]`); each image gets the folder as the build context `common`. Its tests run in CI, and every service runs them through its own modules that configure it |
+| `libs/techlearn-common/` | The Python package the services share ([ADR-0028](adr/0028-shared-python-package.md)) | The token check, the MongoDB connection, the Kafka producer and consumer, logging, the security headers and the health endpoint. Services use it as a path dependency, asking for the parts they use (`techlearn-common[auth,kafka,mongo]`); each image gets the folder as the build context `common`. Its tests run in CI, and every service runs them through its own modules that configure it |
 | `kong/kong.yml` | The API gateway: routes, methods, rate limits | DB-less; every API path prefix needs a route here (section 5.3) |
 | `nginx/` | The front door: the SPA, `/api`, `/media`, the WebSockets | |
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
@@ -275,15 +275,17 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 - A new topic goes into [events.asyncapi.yaml](api/events.asyncapi.yaml) in the same pull request. If it needs its own settings (for example a short retention because it carries a secret), it also goes into `ENSURE_TOPICS` in the producer.
 - Events never carry passwords or tokens. E-mail events carry codes and invitation links only because they must, with short retention (DATA-22).
 
-### 5.8 Code copied into every service
+### 5.8 Code the services share
 
-The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) is replacing the copies one helper at a time. The token check, the MongoDB connection and the Kafka producer are there: a service's `utils/auth.py` only configures the check with the public keys (ADR-0029), `db/mongodb.py` the connection with its address and database name, and `kafka/producer.py` the producer with the service's topics (`ENSURE_TOPICS`). Every service runs the package's tests through those files in CI (`TL_IMPL=service`). A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `kafka`, `mongo`) and into every service's lock (`uv lock` in each folder).
+The shared package `libs/techlearn-common` ([ADR-0028](adr/0028-shared-python-package.md), roadmap P1-4) holds what the services used to copy from each other. The token check, the MongoDB connection, the Kafka producer and consumer, logging, the security headers and the health endpoint are there: a service's `utils/auth.py` only configures the check with the public keys (ADR-0029), `db/mongodb.py` the connection with its address and database name, `kafka/producer.py` the producer with the service's topics (`ENSURE_TOPICS`), `kafka/consumer.py` the consumer with its topics and handler, and `main.py` calls `configure_logging` and adds `SecurityHeadersMiddleware` and, with `add_health`, a check for each database the service needs. Every service runs the package's tests through those files in CI (`TL_IMPL=service`). A change to the package reaches every service, so run every service's tests; a new dependency goes into the extra that needs it (`auth`, `kafka`, `mongo`) and into every service's lock (`uv lock` in each folder).
 
-Still copied: the security-headers middleware and the health endpoint in each `main.py`, and the consumer runner (`kafka/runner.py`) in the services that consume. mqtt-svc keeps its own `db/mongodb.py` until it moves from Motor to PyMongo. **A fix to one copy goes into every copy in the same pull request.**
+Before copying a helper from one service to another, move it into the package. The few lines of `db/redis.py` are still each service's own, and differ on purpose: tutorial-svc has two instances, shop-svc gives up on a slow cache. **A fix to one copy goes into every copy in the same pull request.**
 
 ### 5.9 Logging
 
-- **structlog with JSON output in every service**, configured once at startup. Today auth-svc, user-svc and asset-svc configure it (CON-4); the shared package will hold the configuration (P1-4). **Never `print()`.**
+- **structlog, with one JSON object per line on stdout, in every service.** `configure_logging()` from the shared package (`techlearn_common.logs`) sets it up in `main.py` and, for asset-svc's worker and beat, in `celery_app.py`. The lines of uvicorn, Celery and the libraries come out in the same format. In a module: `log = structlog.get_logger()`. **Never `print()`.**
+- Every line has `timestamp` (UTC), `level`, `logger` and `event`, then its own fields; a traceback is in `exception`. A request is `{"event": "http_request", "method": "GET", "status": 200, "path": "/api/v1/tracks"}`, a WebSocket `{"event": "websocket", ...}`, both without the query string and the client's address.
+- `info` is the lowest level written: `debug` lines appear nowhere.
 - The first argument is an event name in `snake_case` (`kafka_event_queued`); details go in key-value fields (`topic=...`, `tutorial_id=...`), not into the message text.
 - Levels:
   - `debug`: development detail only.
@@ -292,6 +294,7 @@ Still copied: the security-headers middleware and the health endpoint in each `m
   - `error`: an operation failed and someone should look.
   - `exception`: as `error`, with the traceback, for the unexpected.
 - **Never log** passwords, tokens of any kind (access, refresh, invitation, reset, socket), one-time codes, keys or secrets, `Authorization` or `Cookie` headers, the bodies of sign-in, registration or reset requests, or e-mail contents.
+- As a safety net, the shared configuration writes `[redacted]` for fields such as `password`, `token` and `otp` and for the user and password in an address, and `[e-mail]` for an e-mail address in any text. Don't rely on it: names and one-time codes inside a message pass through.
 - Log user IDs, not e-mail addresses or names: they are personal data (Security SD-4). IP addresses appear only in the security events of Security section 9.
 
 ### 5.10 Secure coding
@@ -564,7 +567,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 | CON-1 | Low | Mitigated (CD-2) | `main` is protected since 2026-12-22, but an admin can still override it, and the required checks are listed by name | An override, or a renamed check that no longer matches, lets a merge through or blocks every pull request | The rules of section 4, the `main-red` report (CC-10), and the note in CD-2 on services |
 | CON-2 | Medium | Fixed (P1-24 steps 5 to 7) | No formatter for Python or the frontend (the frontend linter, ESLint, is in) | Style varies from file to file; reviews spend time on layout | P1-24, steps 5 to 7 |
 | CON-3 | Low | Fixed (P1-24 step 5) | `ruff.toml` set `target-version = "py311"`; every image runs Python 3.15 | Once the `UP` rules are on, ruff suggests 3.11-era code and misses newer syntax | Set it to the images' version (P1-24, step 5) |
-| CON-4 | Medium | Open | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) log JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc use the standard library's logging as plain text | Logs can't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | One configuration in the shared package (P1-4), applied to every service |
+| CON-4 | Medium | Fixed 2026-12-22 | Only auth-svc, user-svc and asset-svc (`utils/logging_config.py`, for the API and Celery) logged JSON with structlog. tutorial-svc, settings-svc, search-svc, mqtt-svc, notif-svc and shop-svc used the standard library's logging as plain text | Logs couldn't be searched or parsed in one way; the TAD's description ("most services log JSON") is wrong | Done: one configuration in the shared package (`techlearn_common.logs`, P1-4), in every service (section 5.9) |
 | CON-5 | Low | Fixed (P1-24 step 1) | The repository allows merge commits, squash and rebase, and keeps merged branches (22 remote branches today, 12 of them already merged) | Mixed history on `main`; stale branches | P1-24, step 1 |
 | CON-6 | Low | Fixed (P1-24 steps 2 to 4) | No pull-request template, `.editorconfig` or pre-commit configuration. All three are added | The checklist depends on memory | P1-24, steps 2 to 4 |
 | CON-7 | Low | Open | 93 of the 127 operations declare no response model (API-5) | Their OpenAPI shapes are hand-written in the supplements | Section 5.3: new and changed routes declare it; the rest as they are touched |
@@ -580,7 +583,7 @@ The template, to be saved as `.github/pull_request_template.md`:
 |---|---|---|
 | Roadmap | New item P1-24 "Contribution tooling" (done with this guide) | This guide |
 | [Test Strategy](TEST_STRATEGY.md) 9.1 | The merge gate names the new checks (done with this guide) | This guide |
-| TAD section 13 (observability) | "Most services log JSON with structlog" → auth-svc, user-svc and asset-svc log JSON with structlog; the other six use the standard library's logging as plain text (CON-4). No Redis client sets timeouts (CON-10) | The TAD session, if the owner asks |
+| TAD section 13 (observability) | "Most services log JSON with structlog" → every service logs JSON with structlog, set up by the shared package (CON-4, fixed 2026-12-22). No Redis client sets timeouts (CON-10) | The TAD session, if the owner asks |
 | [CLAUDE.md](../CLAUDE.md) | Point to this guide; list the new commands in "Checks" when P1-24 adds them | P1-24, step 11 |
 | DOCUMENTATION_INDEX.md row 12 | Exists (done with this guide) | This guide |
 

@@ -210,7 +210,7 @@ for svc in [
     check(f"{svc} producer: error logged", "log.error" in prod)
 
 for svc in ["tutorial-svc", "search-svc"]:
-    consumer = read(f"services/{svc}/kafka/runner.py")
+    consumer = read("libs/techlearn-common/src/techlearn_common/consumer.py")
     check(f"{svc} consumer: errors logged", "log.error" in consumer)
     bare_pass = bool(re.search(r"except\s+Exception\s*:\s*\n\s*pass", consumer))
     check(f"{svc} consumer: no bare except pass", not bare_pass)

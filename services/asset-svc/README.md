@@ -16,7 +16,7 @@ Uploads (images, video, PDF), checked by their content; images resized to WebP a
 - **One image, three containers:** the API (`asset-svc`), the Celery worker (`asset-celery-worker`, 4 processes) and Celery beat (`asset-celery-beat`: empties the trash every night and recovers stuck uploads every 15 minutes). After a change, rebuild all three: `docker compose up -d --build asset-svc asset-celery-worker asset-celery-beat`.
 - The image installs FFmpeg and `libmagic1`. To run its tests on your machine, you need `libmagic` too.
 - `STORAGE_BACKEND` chooses local volumes or S3-compatible storage (Cloudflare R2).
-- It logs JSON with structlog (`utils/logging_config.py`), for the API and Celery alike.
+- The worker and beat log in the same JSON format as the API: `celery_app.py` keeps Celery from setting up its own logging, and `--quiet` leaves out its start-up banner.
 - Uploads, storage and transcoding are on the security-critical list: run `/security-review` when they change.
 
 ## Run and test
@@ -35,7 +35,7 @@ The tests in `tests/api/` need MongoDB and Redis, and skip without them: start `
 
 ## Before changing it
 
-- The token check, the MongoDB connection and the Kafka producer come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` (with this service's topics); a change there reaches every service.
+- The token check, the MongoDB connection, the Kafka producer, logging, the security headers and the health endpoint come from the shared package `libs/techlearn-common` ([ADR-0028](../../docs/adr/0028-shared-python-package.md)), configured in `utils/auth.py`, `db/mongodb.py` and `kafka/producer.py` (with this service's topics); a change there reaches every service.
 - A new path prefix needs a route in `kong/kong.yml`, with all its HTTP methods ([section 5.3](../../docs/CONTRIBUTING.md#53-routes-and-the-api)).
 - A change to a route, event or collection updates its document in the same pull request ([section 9](../../docs/CONTRIBUTING.md#9-documentation-in-every-pull-request)).
 - The Python rules are in [CONTRIBUTING, section 5](../../docs/CONTRIBUTING.md#5-python-standards).

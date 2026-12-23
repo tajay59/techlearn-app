@@ -22,17 +22,17 @@ token outlives its session by up to 15 minutes and could still get a ticket.
 
 import asyncio
 import json
-import logging
 from collections import defaultdict
 from datetime import UTC, datetime
 
+import structlog
 from fastapi import WebSocket
 
 from config import settings
 from db.mongodb import get_db
 from db.redis import get_cache
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger()
 
 QUEUE_SIZE = 100
 SESSION_ENDED_CODE = 4401
@@ -84,7 +84,7 @@ async def _read() -> None:
             raise
         except Exception as exc:
             # redis-py reconnects and re-subscribes on the next read.
-            log.warning("ws_hub_read_error: %s", exc)
+            log.warning("ws_hub_read_error", error=str(exc))
             await asyncio.sleep(1)
             continue
         if not message or message.get("type") != "message":
@@ -159,7 +159,7 @@ async def serve(
         try:
             seconds_left = await _session_seconds_left(sock.session_id)
         except Exception as exc:
-            log.warning("ws_hub_session_check_failed: %s", exc)
+            log.warning("ws_hub_session_check_failed", error=str(exc))
             seconds_left = 0
         if not seconds_left:
             await _unregister(channels, sock)

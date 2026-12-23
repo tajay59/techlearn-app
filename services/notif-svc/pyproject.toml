@@ -8,10 +8,11 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "pymongo[srv]",
-    "techlearn-common[mongo]",
+    "techlearn-common[kafka,mongo]",
     "aiokafka",
     "pydantic-settings",
     "fastapi-mail",
+    "structlog",
 ]
 
 [dependency-groups]

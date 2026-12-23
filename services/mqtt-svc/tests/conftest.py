@@ -1,4 +1,5 @@
-"""mqtt-svc's own tests. No MongoDB, Redis, Kafka or broker is needed."""
+"""mqtt-svc's own tests. Only those in tests/api/ need MongoDB and Redis, which
+come from the shared fixtures (techlearn_common.testing); none needs a broker."""
 
 import os
 
@@ -14,3 +15,6 @@ os.environ.update(
     }
 )
 os.environ.pop("MQTT_ALLOW_PRIVATE_BROKERS", None)
+
+# The API test fixtures (api, db, tokens), for tests/api/.
+pytest_plugins = ["techlearn_common.testing"]

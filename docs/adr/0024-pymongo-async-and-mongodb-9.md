@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Partly built: eight services use PyMongo's async API; `mqtt-svc` uses Motor. MongoDB 9.0 is built in two steps, 8.0 then 9.0 (issue #30), with a check in `deploy.sh` that refuses a skipped step or a feature compatibility version not yet raised |
+| **Implementation** | Partly built. Every service uses PyMongo's async API, `mqtt-svc` since 2026-12-22; Motor is gone. MongoDB 9.0 is built in two steps, 8.0 then 9.0 (issue #30), with a check in `deploy.sh` that refuses a skipped step or a feature compatibility version not yet raised |
 | **Date** | 2026-12-15 (TRD DEP-7, DEP-8) |
 | **Deciders** | tajay59 (product owner) |
 | **Requirements** | TRD DEP-7, DEP-8, AVL-2 |

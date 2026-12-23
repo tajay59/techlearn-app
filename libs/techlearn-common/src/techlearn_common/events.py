@@ -21,15 +21,15 @@ drain_once.
 
 import asyncio
 import json
-import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import structlog
 from aiokafka import AIOKafkaProducer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
 
-log = logging.getLogger("kafka.producer")
+log = structlog.get_logger("kafka.producer")
 
 
 def _serialize(value) -> bytes:
@@ -99,7 +99,7 @@ class EventProducer:
                 await producer.start()
             except Exception as exc:
                 log.warning(
-                    "kafka_producer_unavailable error=%r retry_in=%ss", exc, delay
+                    "kafka_producer_unavailable", error=repr(exc), retry_in=delay
                 )
                 try:
                     await producer.stop()
@@ -113,7 +113,7 @@ class EventProducer:
             try:
                 await self._ensure_topics()
             except Exception as exc:
-                log.warning("kafka_ensure_topics_failed error=%r", exc)
+                log.warning("kafka_ensure_topics_failed", error=repr(exc))
             return
 
     async def start(self) -> None:
@@ -137,7 +137,7 @@ class EventProducer:
             )
             return True
         except Exception as exc:
-            log.warning("kafka_send_failed topic=%s error=%r", topic, exc)
+            log.warning("kafka_send_failed", topic=topic, error=repr(exc))
             return False
 
     async def publish(self, topic: str, payload: dict) -> None:
@@ -160,10 +160,10 @@ class EventProducer:
             entry["expires_at"] = now + timedelta(milliseconds=int(retention_ms))
         try:
             await self.get_db().event_outbox.insert_one(entry)
-            log.warning("kafka_event_queued topic=%s", topic)
+            log.warning("kafka_event_queued", topic=topic)
         except Exception as exc:
             # Kafka and MongoDB both failing: nothing left to keep the event in.
-            log.error("kafka_publish_failed topic=%s error=%r", topic, exc)
+            log.error("kafka_publish_failed", topic=topic, error=repr(exc))
 
     async def drain_once(self) -> int:
         """Send queued events, oldest first. Stops at the first failure."""
@@ -194,6 +194,6 @@ class EventProducer:
             try:
                 sent = await self.drain_once()
                 if sent:
-                    log.info("kafka_outbox_drained sent=%s", sent)
+                    log.info("kafka_outbox_drained", sent=sent)
             except Exception as exc:
-                log.warning("kafka_outbox_drain_failed error=%r", exc)
+                log.warning("kafka_outbox_drain_failed", error=repr(exc))

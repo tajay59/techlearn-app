@@ -1,29 +1,10 @@
-from motor.motor_asyncio import AsyncIOMotorClient
+"""This service's MongoDB connection, from the shared package (ADR-0028)."""
 
 from config import settings
+from techlearn_common.mongo import MongoConnection
 
-_client: AsyncIOMotorClient = None
-_db = None
-
-
-async def connect():
-    global _client, _db
-    _client = AsyncIOMotorClient(
-        settings.mongo_uri,
-        serverSelectionTimeoutMS=5000,
-        connectTimeoutMS=5000,
-        socketTimeoutMS=10000,
-        maxPoolSize=50,
-        minPoolSize=5,
-        waitQueueTimeoutMS=5000,
-    )
-    _db = _client[settings.mongo_db_name]
-
-
-async def disconnect():
-    if _client:
-        _client.close()
-
-
-def get_db():
-    return _db
+mongo = MongoConnection(settings.mongo_uri, settings.mongo_db_name)
+connect = mongo.connect
+disconnect = mongo.disconnect
+get_db = mongo.get_db
+ping = mongo.ping

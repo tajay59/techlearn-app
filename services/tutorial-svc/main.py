@@ -1,11 +1,9 @@
-import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Query, WebSocket
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
 from config import settings
@@ -24,12 +22,12 @@ from routers import (
     tutorials,
     versions,
 )
+from techlearn_common.logs import configure_logging
+from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils.default_tracks import DEFAULT_TRACKS
 from websockets import hub
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
+configure_logging()
 
 
 async def _ensure_tracks(db):
@@ -46,23 +44,6 @@ async def _ensure_tracks(db):
             },
             upsert=True,
         )
-
-
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = (
-            "geolocation=(), microphone=(), camera=()"
-        )
-        if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
-        return response
 
 
 @asynccontextmanager
@@ -156,32 +137,12 @@ async def ws_mqtt(
     await mqtt_ws(websocket, broker_id, topic, ticket)
 
 
-@app.get("/api/v1/health")
-async def health():
-    checks: dict[str, str] = {}
-    try:
-        await mongodb.ping()
-        checks["mongodb"] = "ok"
-    except Exception:
-        checks["mongodb"] = "error"
-    try:
-        await redis.get_redis().ping()
-        checks["redis"] = "ok"
-    except Exception:
-        checks["redis"] = "error"
-    try:
-        await redis.get_cache().ping()
-        checks["redis_cache"] = "ok"
-    except Exception:
-        checks["redis_cache"] = "error"
-    all_ok = all(v == "ok" for v in checks.values())
-    from fastapi.responses import JSONResponse
-
-    return JSONResponse(
-        status_code=200 if all_ok else 503,
-        content={
-            "service": "tutorial-svc",
-            "status": "ok" if all_ok else "degraded",
-            "checks": checks,
-        },
-    )
+add_health(
+    app,
+    "tutorial-svc",
+    {
+        "mongodb": lambda: mongodb.ping(),
+        "redis": lambda: redis.get_redis().ping(),
+        "redis_cache": lambda: redis.get_cache().ping(),
+    },
+)

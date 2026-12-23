@@ -1,5 +1,5 @@
 """Turns workflow and video events into in-app notifications, and removes a
-deleted person's progress and notifications. Runs through kafka/runner.py
+deleted person's progress and notifications. Runs through the shared consumer
 (retries, dead letters, starts without waiting for Kafka).
 
 Handlers can see an event twice (at-least-once delivery), so a notification
@@ -11,13 +11,13 @@ stored while the tutorial was being deleted is taken back. The same goes for
 a recipient whose account is gone (13.3): a tutorial keeps its author's ID.
 """
 
-import asyncio
 from datetime import UTC, datetime
 
 from bson import ObjectId
 
+from config import settings
 from db.mongodb import get_db
-from kafka.runner import start_consumer
+from techlearn_common.consumer import EventConsumer
 from websockets.hub import close_sessions, send_to_role, send_to_user
 
 TOPICS = [
@@ -30,18 +30,6 @@ TOPICS = [
     "asset.ready",
     "asset.failed",
 ]
-
-_task: asyncio.Task | None = None
-
-
-async def start():
-    global _task
-    _task = start_consumer(TOPICS, "tutorial-svc", _dispatch)
-
-
-async def stop():
-    if _task:
-        _task.cancel()
 
 
 async def _dispatch(topic: str, payload: dict) -> None:
@@ -275,3 +263,10 @@ _HANDLERS = {
     "asset.ready": _handle_asset_ready,
     "asset.failed": _handle_asset_failed,
 }
+
+
+events = EventConsumer(
+    settings.kafka_bootstrap_servers, get_db, "tutorial-svc", TOPICS, _dispatch
+)
+start = events.start
+stop = events.stop
