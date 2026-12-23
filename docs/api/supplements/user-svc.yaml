@@ -4,7 +4,7 @@ description: |
   Accounts and roles (admin only), invitations, the signed-in user's own record
   and builder preferences. Every route is under `/api/v1/users`.
 
-  A `user_id` that isn't a valid ObjectId answers 500, not 404 (finding API-6).
+  A `user_id` that isn't a valid ObjectId answers 404.
 
 operations:
   GET /api/v1/users:

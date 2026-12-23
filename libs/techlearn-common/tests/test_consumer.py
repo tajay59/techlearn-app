@@ -37,6 +37,23 @@ class DeadLetters:
         self.docs.append(doc)
 
 
+class HandledEvents:
+    def __init__(self):
+        self.docs = {}
+        self.fail = False
+
+    async def find_one(self, filt):
+        if self.fail:
+            raise RuntimeError("database down")
+        return self.docs.get(filt["_id"])
+
+    async def update_one(self, filt, update, upsert):
+        if self.fail:
+            raise RuntimeError("database down")
+        assert upsert
+        self.docs[filt["_id"]] = update["$set"]
+
+
 class Harness:
     """One consumer under test, with a handler, a clock and a database of ours."""
 
@@ -46,9 +63,14 @@ class Harness:
         self.failures = 0  # how many calls of the handler fail, from the first
         self.slept = []
         self.letters = DeadLetters()
+        self.kept = HandledEvents()
         monkeypatch.setattr(ev, "handler", self._handler)
         monkeypatch.setattr(
-            ev, "get_db", lambda: SimpleNamespace(event_dead_letters=self.letters)
+            ev,
+            "get_db",
+            lambda: SimpleNamespace(
+                event_dead_letters=self.letters, handled_events=self.kept
+            ),
         )
         real_sleep = asyncio.sleep
 
@@ -157,6 +179,44 @@ def test_a_dead_letter_that_cant_be_written_stops_nothing(h):
     h.failures = 99
     h.letters.fail = True
     h.handle({"id": "1"})  # no exception: the consumer goes on
+
+
+# repeats (decision A-3)
+
+
+def test_an_event_that_comes_again_is_dropped(h):
+    before = datetime.now(UTC)
+    h.handle({"id": "1", "event_id": "e1"})
+    h.handle({"id": "1", "event_id": "e1"})
+    h.handle({"id": "1", "event_id": "e2"})  # another event with the same content
+    assert [p["event_id"] for _, p in h.handled] == ["e1", "e2"]
+    # Kept per consumer group: other services handle the same event too.
+    assert list(h.kept.docs) == [f"{h.ev.group_id}:e1", f"{h.ev.group_id}:e2"]
+    kept_at = h.kept.docs[f"{h.ev.group_id}:e1"]["handled_at"]
+    assert before <= kept_at <= datetime.now(UTC)
+
+
+@pytest.mark.parametrize("extra", [{}, {"event_id": None}, {"event_id": {"$ne": 1}}])
+def test_an_event_without_a_usable_id_is_always_handled(h, extra):
+    """Sent before events had IDs: Kafka keeps them for a week."""
+    h.handle({"id": "1", **extra})
+    h.handle({"id": "1", **extra})
+    assert len(h.handled) == 2 and h.kept.docs == {}
+
+
+def test_an_event_that_failed_is_handled_when_it_comes_again(h):
+    h.failures = 4
+    h.handle({"event_id": "e1"})
+    assert len(h.letters.docs) == 1 and h.kept.docs == {}
+    h.handle({"event_id": "e1"})
+    assert len(h.handled) == 5 and len(h.kept.docs) == 1
+
+
+def test_events_are_handled_when_their_ids_cant_be_looked_up_or_kept(h):
+    h.kept.fail = True
+    h.handle({"event_id": "e1"})
+    h.handle({"event_id": "e1"})
+    assert len(h.handled) == 2  # better twice than never
 
 
 # connecting, committing, stopping

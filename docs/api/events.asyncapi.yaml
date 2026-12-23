@@ -29,9 +29,16 @@ info:
 
     ## Kafka delivery
 
-    - **Format.** The message value is a flat UTF-8 JSON object. There is no key, no
-      header and no envelope: the payload is the whole message. Consumers must ignore
-      fields they don't know, so fields can be added without breaking them.
+    - **Format.** The message value is a flat UTF-8 JSON object, without headers or an
+      envelope: the payload is the whole message. Consumers must ignore fields they
+      don't know, so fields can be added without breaking them.
+    - **In every event** (decision A-3; `components/schemas/EventMetadata`):
+      `event_id`, a UUID, the same on every resend; `occurred_at`, when the change
+      happened, in UTC (RFC 3339 with an offset); and `schema_version`, an integer,
+      1 for the payloads below. A change that isn't additive raises it.
+    - **Key.** The entity's ID (`tutorial_id`, `asset_id`, `user_id`, `product_id`;
+      the e-mail address for `email.*`), so that a future second partition keeps each
+      entity's events in order. `settings.*` events have none.
     - **Topics.** One broker, one partition and one replica per topic. Topics are
       created when first used (`KAFKA_AUTO_CREATE_TOPICS_ENABLE`), and keep Kafka's
       default retention of 7 days. auth-svc and user-svc create the `email.*`
@@ -52,25 +59,14 @@ info:
       (finding API-24).
     - **Guarantee.** At least once, from the moment the send starts: a timed-out
       send that Kafka did store is sent again from the outbox, and a crash before the
-      commit delivers the message again. Consumers don't detect repeats today, so a
-      repeat stores a second notification or sends a second e-mail (API-19).
+      commit delivers the message again. Consumers keep the `event_id` of each event
+      they handled in `handled_events` for 14 days and drop repeats. A repeat is
+      handled again only if the service stopped, or MongoDB failed, between handling
+      the event and keeping its ID, or if the first attempt ended as a dead letter.
+      Events from before version 1 of these fields have no `event_id` and are always
+      handled.
     - **Order.** In order within a topic, except that an event resent from the
       outbox arrives after events sent later. There is no order across topics.
-
-    ## Changes planned for contract 1.0.0 (decision A-3, 2026-12-16)
-
-    Every Kafka event gains three fields beside its existing ones, and a key:
-
-    - `event_id`: a UUID, the same on every resend. Consumers remember the IDs they
-      have handled and drop repeats.
-    - `occurred_at`: when the change happened, in UTC (RFC 3339 with an offset).
-    - `schema_version`: an integer, 1 for the payloads below. A change that isn't
-      additive raises it.
-    - The message key is the entity's ID (`tutorial_id`, `asset_id`, `user_id`,
-      `product_id`; the e-mail address for `email.*`), so that a future second
-      partition keeps each entity's events in order.
-
-    The shape is in `components/schemas/EventMetadata`. Payloads stay flat.
 
     ## Extensions
 
@@ -1471,10 +1467,8 @@ components:
         - student
     EventMetadata:
       type: object
-      x-status: planned for contract 1.0.0 (decision A-3)
       description: |
-        Fields that every Kafka event gains in contract 1.0.0, beside its existing
-        ones. Not sent today.
+        Fields that every Kafka event carries beside its own (decision A-3).
       required:
         - event_id
         - occurred_at
@@ -1495,8 +1489,7 @@ components:
     NoKey:
       type: 'null'
       description: |
-        Messages have no key today. From contract 1.0.0 the key is the entity's ID
-        (decision A-3).
+        The event is about the whole site, not about one entity.
 
   messages:
 
@@ -1505,55 +1498,65 @@ components:
       name: tutorial.saved
       title: Tutorial saved
       payload:
-        type: object
-        required:
-          - tutorial_id
-          - author_id
-        properties:
-          tutorial_id:
-            $ref: '#/components/schemas/ObjectId'
-          author_id:
-            allOf:
-              - $ref: '#/components/schemas/ObjectId'
-            description: The person who saved (not necessarily the author).
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - tutorial_id
+              - author_id
+            properties:
+              tutorial_id:
+                $ref: '#/components/schemas/ObjectId'
+              author_id:
+                allOf:
+                  - $ref: '#/components/schemas/ObjectId'
+                description: The person who saved (not necessarily the author).
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: saved
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000011
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
             author_id: 675f99e02b3e4d5f6a7b8c01
     TutorialSubmitted:
       name: tutorial.submitted
       title: Tutorial submitted for review
       payload:
-        type: object
-        required:
-          - tutorial_id
-          - author_id
-          - version_id
-        properties:
-          tutorial_id:
-            $ref: '#/components/schemas/ObjectId'
-          author_id:
-            allOf:
-              - $ref: '#/components/schemas/ObjectId'
-            description: Who submitted. The author, or an admin if the author's account is deleted.
-          version_id:
-            allOf:
-              - $ref: '#/components/schemas/ObjectId'
-            description: The saved version now under review.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - tutorial_id
+              - author_id
+              - version_id
+            properties:
+              tutorial_id:
+                $ref: '#/components/schemas/ObjectId'
+              author_id:
+                allOf:
+                  - $ref: '#/components/schemas/ObjectId'
+                description: Who submitted. The author, or an admin if the author's account is deleted.
+              version_id:
+                allOf:
+                  - $ref: '#/components/schemas/ObjectId'
+                description: The saved version now under review.
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: submitted
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000021
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
             author_id: 675f99e02b3e4d5f6a7b8c01
             version_id: 675fa0122b3e4d5f6a7b8d10
@@ -1561,30 +1564,35 @@ components:
       name: tutorial.approved
       title: Tutorial approved
       payload:
-        type: object
-        required:
-          - tutorial_id
-          - approved_by
-          - version_id
-        properties:
-          tutorial_id:
-            $ref: '#/components/schemas/ObjectId'
-          approved_by:
-            allOf:
-              - $ref: '#/components/schemas/ObjectId'
-            description: The editor or admin who approved.
-          version_id:
-            allOf:
-              - $ref: '#/components/schemas/ObjectId'
-            description: The approved version.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - tutorial_id
+              - approved_by
+              - version_id
+            properties:
+              tutorial_id:
+                $ref: '#/components/schemas/ObjectId'
+              approved_by:
+                allOf:
+                  - $ref: '#/components/schemas/ObjectId'
+                description: The editor or admin who approved.
+              version_id:
+                allOf:
+                  - $ref: '#/components/schemas/ObjectId'
+                description: The approved version.
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: approved
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000031
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
             approved_by: 675f99e02b3e4d5f6a7b8c02
             version_id: 675fa0122b3e4d5f6a7b8d10
@@ -1592,44 +1600,54 @@ components:
       name: tutorial.published
       title: Tutorial published
       payload:
-        type: object
-        required:
-          - tutorial_id
-          - slug
-        properties:
-          tutorial_id:
-            $ref: '#/components/schemas/ObjectId'
-          slug:
-            type: string
-            description: The tutorial's URL name.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - tutorial_id
+              - slug
+            properties:
+              tutorial_id:
+                $ref: '#/components/schemas/ObjectId'
+              slug:
+                type: string
+                description: The tutorial's URL name.
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: published
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000041
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
             slug: esp32-temperature-logger
     TutorialUnpublished:
       name: tutorial.unpublished
       title: Tutorial unpublished
       payload:
-        type: object
-        required:
-          - tutorial_id
-        properties:
-          tutorial_id:
-            $ref: '#/components/schemas/ObjectId'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - tutorial_id
+            properties:
+              tutorial_id:
+                $ref: '#/components/schemas/ObjectId'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: unpublished
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000051
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             tutorial_id: 675f9a1c2b3e4d5f6a7b8c9d
 
     # ------------------------------------------------------------ assets
@@ -1637,30 +1655,37 @@ components:
       name: asset.uploaded
       title: File uploaded
       payload:
-        type: object
-        required:
-          - asset_id
-          - asset_type
-          - uploaded_by
-        properties:
-          asset_id:
-            $ref: '#/components/schemas/Uuid'
-          asset_type:
-            type: string
-            enum:
-              - image
-              - video
-              - pdf
-          uploaded_by:
-            $ref: '#/components/schemas/ObjectId'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - asset_id
+              - asset_type
+              - uploaded_by
+            properties:
+              asset_id:
+                $ref: '#/components/schemas/Uuid'
+              asset_type:
+                type: string
+                enum:
+                  - image
+                  - video
+                  - pdf
+              uploaded_by:
+                $ref: '#/components/schemas/ObjectId'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: uuid
+            description: The file's ID, `asset_id`.
           bindingVersion: 0.5.0
       examples:
         - name: uploaded
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000061
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
             asset_type: video
             uploaded_by: 675f99e02b3e4d5f6a7b8c01
@@ -1668,28 +1693,35 @@ components:
       name: asset.ready
       title: Video ready
       payload:
-        type: object
-        required:
-          - asset_id
-          - uploaded_by
-          - transcoded_path
-        properties:
-          asset_id:
-            $ref: '#/components/schemas/Uuid'
-          uploaded_by:
-            type: string
-            description: The uploader's ID.
-          transcoded_path:
-            type: string
-            description: The storage reference of the transcoded file.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - asset_id
+              - uploaded_by
+              - transcoded_path
+            properties:
+              asset_id:
+                $ref: '#/components/schemas/Uuid'
+              uploaded_by:
+                type: string
+                description: The uploader's ID.
+              transcoded_path:
+                type: string
+                description: The storage reference of the transcoded file.
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: uuid
+            description: The file's ID, `asset_id`.
           bindingVersion: 0.5.0
       examples:
         - name: ready
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000071
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
             uploaded_by: 675f99e02b3e4d5f6a7b8c01
             transcoded_path: videos/transcoded/3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34.mp4
@@ -1697,28 +1729,35 @@ components:
       name: asset.failed
       title: Video failed
       payload:
-        type: object
-        required:
-          - asset_id
-          - uploaded_by
-          - error
-        properties:
-          asset_id:
-            $ref: '#/components/schemas/Uuid'
-          uploaded_by:
-            type: string
-            description: The uploader's ID.
-          error:
-            type: string
-            description: FFmpeg's error text.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - asset_id
+              - uploaded_by
+              - error
+            properties:
+              asset_id:
+                $ref: '#/components/schemas/Uuid'
+              uploaded_by:
+                type: string
+                description: The uploader's ID.
+              error:
+                type: string
+                description: FFmpeg's error text.
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: uuid
+            description: The file's ID, `asset_id`.
           bindingVersion: 0.5.0
       examples:
         - name: failed
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000081
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             asset_id: 3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34
             uploaded_by: 675f99e02b3e4d5f6a7b8c01
             error: 'ffmpeg exited with code 1: Invalid data found when processing input'
@@ -1728,30 +1767,35 @@ components:
       name: user.created
       title: Account created
       payload:
-        type: object
-        required:
-          - user_id
-          - username
-          - role
-          - email
-        properties:
-          user_id:
-            $ref: '#/components/schemas/ObjectId'
-          username:
-            type: string
-          role:
-            $ref: '#/components/schemas/Role'
-          email:
-            type: string
-            format: email
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - user_id
+              - username
+              - role
+              - email
+            properties:
+              user_id:
+                $ref: '#/components/schemas/ObjectId'
+              username:
+                type: string
+              role:
+                $ref: '#/components/schemas/Role'
+              email:
+                type: string
+                format: email
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: signUp
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000091
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c03
             username: ada
             role: student
@@ -1760,27 +1804,32 @@ components:
       name: user.invited
       title: Person invited
       payload:
-        type: object
-        required:
-          - user_id
-          - email
-          - role
-        properties:
-          user_id:
-            $ref: '#/components/schemas/ObjectId'
-          email:
-            type: string
-            format: email
-          role:
-            $ref: '#/components/schemas/Role'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - user_id
+              - email
+              - role
+            properties:
+              user_id:
+                $ref: '#/components/schemas/ObjectId'
+              email:
+                type: string
+                format: email
+              role:
+                $ref: '#/components/schemas/Role'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: invited
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000a1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c04
             email: instructor@example.com
             role: author
@@ -1788,31 +1837,36 @@ components:
       name: user.updated
       title: Account changed
       payload:
-        type: object
-        required:
-          - user_id
-          - changes
-        properties:
-          user_id:
-            $ref: '#/components/schemas/ObjectId'
-          changes:
-            type: object
-            description: Only the fields the admin changed.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - user_id
+              - changes
             properties:
-              full_name:
-                type: string
-              role:
-                $ref: '#/components/schemas/Role'
-              is_active:
-                type: boolean
+              user_id:
+                $ref: '#/components/schemas/ObjectId'
+              changes:
+                type: object
+                description: Only the fields the admin changed.
+                properties:
+                  full_name:
+                    type: string
+                  role:
+                    $ref: '#/components/schemas/Role'
+                  is_active:
+                    type: boolean
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: deactivated
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000b1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c03
             changes:
               is_active: false
@@ -1820,38 +1874,43 @@ components:
       name: session.ended
       title: Sign-in session ended
       payload:
-        type: object
-        required:
-          - user_id
-          - session_id
-          - reason
-        properties:
-          user_id:
-            $ref: '#/components/schemas/ObjectId'
-          session_id:
-            type:
-              - string
-              - 'null'
-            description: The session's ID, as in the access token's `sid`. Null when all of the person's sessions ended.
-          reason:
-            type: string
-            enum:
-              - signed_out
-              - signed_out_everywhere
-              - password_reset
-              - replayed
-              - account_inactive
-              - role_changed
-              - deactivated
-              - account_deleted
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - user_id
+              - session_id
+              - reason
+            properties:
+              user_id:
+                $ref: '#/components/schemas/ObjectId'
+              session_id:
+                type:
+                  - string
+                  - 'null'
+                description: The session's ID, as in the access token's `sid`. Null when all of the person's sessions ended.
+              reason:
+                type: string
+                enum:
+                  - signed_out
+                  - signed_out_everywhere
+                  - password_reset
+                  - replayed
+                  - account_inactive
+                  - role_changed
+                  - deactivated
+                  - account_deleted
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: everywhere
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000c1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c03
             session_id: null
             reason: signed_out_everywhere
@@ -1859,24 +1918,29 @@ components:
       name: user.deleted
       title: Account deleted
       payload:
-        type: object
-        required:
-          - user_id
-          - email
-        properties:
-          user_id:
-            $ref: '#/components/schemas/ObjectId'
-          email:
-            type: string
-            format: email
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - user_id
+              - email
+            properties:
+              user_id:
+                $ref: '#/components/schemas/ObjectId'
+              email:
+                type: string
+                format: email
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: deleted
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000d1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             user_id: 675f99e02b3e4d5f6a7b8c03
             email: ann@example.com
 
@@ -1885,107 +1949,137 @@ components:
       name: email.otp
       title: One-time code to e-mail
       payload:
-        type: object
-        required:
-          - email
-          - otp
-        properties:
-          email:
-            type: string
-            format: email
-          otp:
-            type: string
-            pattern: '^[0-9]{8}$'
-            description: The 8-digit code. Secret; never logged.
-          type:
-            type: string
-            enum:
-              - registration
-            description: '`registration` for a sign-up; absent for a password reset.'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - email
+              - otp
+            properties:
+              email:
+                type: string
+                format: email
+              otp:
+                type: string
+                pattern: '^[0-9]{8}$'
+                description: The 8-digit code. Secret; never logged.
+              type:
+                type: string
+                enum:
+                  - registration
+                description: '`registration` for a sign-up; absent for a password reset.'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: email
+            description: The address in `email`.
           bindingVersion: 0.5.0
       examples:
         - name: signUp
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000e1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: learner@example.com
             otp: '04839127'
             type: registration
         - name: passwordReset
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000e2
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: learner@example.com
             otp: '55120398'
     EmailAccountNotice:
       name: email.account_notice
       title: Note to an account's owner
       payload:
-        type: object
-        required:
-          - email
-          - kind
-        properties:
-          email:
-            type: string
-            format: email
-          kind:
-            type: string
-            enum:
-              - account_exists
-              - failed_sign_ins
-              - second_factor_on
-              - second_factor_off
-              - second_factor_reset
-              - recovery_code_used
-              - recovery_codes_new
-              - second_factor_guessing
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - email
+              - kind
+            properties:
+              email:
+                type: string
+                format: email
+              kind:
+                type: string
+                enum:
+                  - account_exists
+                  - failed_sign_ins
+                  - second_factor_on
+                  - second_factor_off
+                  - second_factor_reset
+                  - recovery_code_used
+                  - recovery_codes_new
+                  - second_factor_guessing
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: email
+            description: The address in `email`.
           bindingVersion: 0.5.0
       examples:
         - name: signUpWithRegisteredAddress
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000f1
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: learner@example.com
             kind: account_exists
         - name: failedSignIns
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000f2
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: learner@example.com
             kind: failed_sign_ins
         - name: recoveryCodeUsed
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-0000000000f3
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: admin@example.com
             kind: recovery_code_used
     EmailUserCreated:
       name: email.user_created
       title: Welcome e-mail
       payload:
-        type: object
-        required:
-          - email
-          - username
-          - full_name
-          - role
-        properties:
-          email:
-            type: string
-            format: email
-          username:
-            type: string
-          full_name:
-            type: string
-          role:
-            $ref: '#/components/schemas/Role'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - email
+              - username
+              - full_name
+              - role
+            properties:
+              email:
+                type: string
+                format: email
+              username:
+                type: string
+              full_name:
+                type: string
+              role:
+                $ref: '#/components/schemas/Role'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: email
+            description: The address in `email`.
           bindingVersion: 0.5.0
       examples:
         - name: created
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000101
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: editor@example.com
             username: grace
             full_name: Grace Hopper
@@ -1994,37 +2088,44 @@ components:
       name: email.user_invited
       title: Invitation e-mail
       payload:
-        type: object
-        required:
-          - email
-          - full_name
-          - role
-          - invite_token
-          - valid_days
-        properties:
-          email:
-            type: string
-            format: email
-          full_name:
-            type: string
-          role:
-            $ref: '#/components/schemas/Role'
-          invite_token:
-            type: string
-            description: |
-              The invitation token. Secret: only its hash is stored in `users`, and
-              the topic keeps it for 1 day.
-          valid_days:
-            type: integer
-            description: How many days the invitation stays valid (`INVITE_VALID_DAYS`).
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - email
+              - full_name
+              - role
+              - invite_token
+              - valid_days
+            properties:
+              email:
+                type: string
+                format: email
+              full_name:
+                type: string
+              role:
+                $ref: '#/components/schemas/Role'
+              invite_token:
+                type: string
+                description: |
+                  The invitation token. Secret: only its hash is stored in `users`, and
+                  the topic keeps it for 1 day.
+              valid_days:
+                type: integer
+                description: How many days the invitation stays valid (`INVITE_VALID_DAYS`).
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            type: string
+            format: email
+            description: The address in `email`.
           bindingVersion: 0.5.0
       examples:
         - name: invited
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000111
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             email: instructor@example.com
             full_name: Alan Turing
             role: author
@@ -2036,16 +2137,18 @@ components:
       name: settings.theme_updated
       title: Theme saved
       payload:
-        type: object
-        required:
-          - theme
-        properties:
-          theme:
-            type: object
-            description: |
-              The theme fields the admin sent, without empty ones: the `ThemeUpdate`
-              schema in [settings-svc.openapi.yaml](settings-svc.openapi.yaml). Only
-              these fields changed; the rest of the stored theme is unchanged.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - theme
+            properties:
+              theme:
+                type: object
+                description: |
+                  The theme fields the admin sent, without empty ones: the `ThemeUpdate`
+                  schema in [settings-svc.openapi.yaml](settings-svc.openapi.yaml). Only
+                  these fields changed; the rest of the stored theme is unchanged.
       bindings:
         kafka:
           key:
@@ -2054,20 +2157,25 @@ components:
       examples:
         - name: saved
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000121
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             theme:
               brand_primary: '#1E6FD9'
     SettingsBannersUpdated:
       name: settings.banners_updated
       title: Banner slides saved
       payload:
-        type: object
-        required:
-          - count
-        properties:
-          count:
-            type: integer
-            minimum: 0
-            description: How many slides were saved.
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - count
+            properties:
+              count:
+                type: integer
+                minimum: 0
+                description: How many slides were saved.
       bindings:
         kafka:
           key:
@@ -2076,6 +2184,9 @@ components:
       examples:
         - name: saved
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000131
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             count: 3
 
     # ------------------------------------------------------------ shop
@@ -2083,62 +2194,77 @@ components:
       name: shop.product_created
       title: Product added
       payload:
-        type: object
-        required:
-          - product_id
-          - sku
-        properties:
-          product_id:
-            $ref: '#/components/schemas/ObjectId'
-          sku:
-            type: string
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - product_id
+              - sku
+            properties:
+              product_id:
+                $ref: '#/components/schemas/ObjectId'
+              sku:
+                type: string
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: added
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000141
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             product_id: 675fb1002b3e4d5f6a7b8e01
             sku: ESP32-DEVKIT-V1
     ShopProductUpdated:
       name: shop.product_updated
       title: Product changed
       payload:
-        type: object
-        required:
-          - product_id
-        properties:
-          product_id:
-            $ref: '#/components/schemas/ObjectId'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - product_id
+            properties:
+              product_id:
+                $ref: '#/components/schemas/ObjectId'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: changed
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000151
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             product_id: 675fb1002b3e4d5f6a7b8e01
     ShopProductDeleted:
       name: shop.product_deleted
       title: Product deleted
       payload:
-        type: object
-        required:
-          - product_id
-        properties:
-          product_id:
-            $ref: '#/components/schemas/ObjectId'
+        allOf:
+          - $ref: '#/components/schemas/EventMetadata'
+          - type: object
+            required:
+              - product_id
+            properties:
+              product_id:
+                $ref: '#/components/schemas/ObjectId'
       bindings:
         kafka:
           key:
-            $ref: '#/components/schemas/NoKey'
+            $ref: '#/components/schemas/ObjectId'
           bindingVersion: 0.5.0
       examples:
         - name: deleted
           payload:
+            event_id: 0b9d7c52-6f0e-4b1a-9c38-000000000161
+            occurred_at: '2026-12-16T14:02:11.482000+00:00'
+            schema_version: 1
             product_id: 675fb1002b3e4d5f6a7b8e01
 
     # ------------------------------------------------------------ real time

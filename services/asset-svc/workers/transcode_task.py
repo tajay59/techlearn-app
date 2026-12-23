@@ -10,6 +10,7 @@ from celery import Task
 from celery_app import celery_app
 from config import settings
 from storage import storage
+from techlearn_common.event_fields import event_key, with_event_fields
 from workers.ffmpeg_worker import extract_thumbnail, run_ffmpeg
 
 logger = structlog.get_logger()
@@ -43,15 +44,17 @@ def _publish_progress(r, asset_id: str, payload: dict) -> None:
 
 
 def _publish(topic: str, payload: dict) -> None:
-    async def _inner():
-        import json
+    payload = with_event_fields(payload)
 
+    async def _inner():
         from aiokafka import AIOKafkaProducer
 
         producer = AIOKafkaProducer(bootstrap_servers=settings.kafka_bootstrap_servers)
         await producer.start()
         try:
-            await producer.send_and_wait(topic, json.dumps(payload).encode())
+            await producer.send_and_wait(
+                topic, json.dumps(payload).encode(), key=event_key(topic, payload)
+            )
         finally:
             await producer.stop()
 

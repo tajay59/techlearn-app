@@ -13,6 +13,8 @@ and an API test module marks itself `pytestmark = pytest.mark.asyncio`.
 - `db`: that test database, for setting up data and checking effects.
 - `kafka_events`: the fake Kafka. The service's `EventProducer` records each
   event instead of sending it, never connects, and never drains the outbox.
+  Every event must have the fields that all events carry (`event_id` and so on);
+  they are checked and left out of what is recorded.
   Set `kafka_events.down = True` to make sends fail, so events go to the real
   `event_outbox` collection as they would with Kafka down.
 - `tokens`: access tokens for a role, signed the way auth-svc signs them
@@ -137,6 +139,16 @@ class KafkaRecorder:
         self.events.clear()
 
 
+def own_fields(payload: dict) -> dict:
+    """An event without the fields that every event carries, which must be there
+    and well formed (docs/api/README.md, decision A-3)."""
+    event = copy.deepcopy(payload)
+    uuid.UUID(event.pop("event_id"))
+    assert datetime.fromisoformat(event.pop("occurred_at")).utcoffset() == timedelta(0)
+    assert event.pop("schema_version") >= 1
+    return event
+
+
 def _optional_module(name: str):
     try:
         return importlib.import_module(name)
@@ -158,9 +170,10 @@ def fake_kafka(
     recorder = recorder or KafkaRecorder()
 
     async def send(topic: str, payload: dict) -> bool:
+        event = own_fields(payload)
         if recorder.down:
             return False
-        recorder.events.append((topic, copy.deepcopy(payload)))
+        recorder.events.append((topic, event))
         return True
 
     # publish() and drain_once() call these through self, so the aliases the

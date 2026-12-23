@@ -7,6 +7,7 @@ DAY = 24 * 60 * 60  # seconds
 DEAD_LETTER_TTL = 30 * DAY  # DATA-22
 EMAIL_LOG_TTL = 90 * DAY  # D-4
 NOTIFICATION_TTL = 365 * DAY  # D-4
+HANDLED_EVENT_TTL = 14 * DAY  # Kafka keeps an event 7 days
 
 
 async def _ensure_ttl(collection, keys: list, seconds: int) -> None:
@@ -140,6 +141,8 @@ async def create_indexes() -> None:
     await db.event_outbox.create_index(
         [("expires_at", ASCENDING)], expireAfterSeconds=0
     )
+    # The IDs of handled Kafka events: longer than Kafka keeps the events (A-3).
+    await _ensure_ttl(db.handled_events, [("handled_at", ASCENDING)], HANDLED_EVENT_TTL)
     await _ensure_ttl(
         db.event_dead_letters, [("failed_at", DESCENDING)], DEAD_LETTER_TTL
     )

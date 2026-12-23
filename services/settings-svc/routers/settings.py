@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
+from techlearn_common.times import json_default
 from utils.auth import get_current_user
 
 _DEFAULT_THEME = {
@@ -77,7 +78,9 @@ async def get_theme(db=Depends(get_db), redis=Depends(get_redis)):
         return json.loads(cached)
     doc = await db.platform_settings.find_one({}, {"theme": 1})
     theme = doc["theme"] if doc and "theme" in doc else _DEFAULT_THEME
-    await redis.setex(THEME_CACHE_KEY, THEME_CACHE_TTL, json.dumps(theme, default=str))
+    await redis.setex(
+        THEME_CACHE_KEY, THEME_CACHE_TTL, json.dumps(theme, default=json_default)
+    )
     return theme
 
 
@@ -105,7 +108,7 @@ async def get_banners(db=Depends(get_db), redis=Depends(get_redis)):
         raise HTTPException(status_code=404, detail="Banners not initialised")
     banners = doc["banners"]
     await redis.setex(
-        BANNER_CACHE_KEY, BANNER_CACHE_TTL, json.dumps(banners, default=str)
+        BANNER_CACHE_KEY, BANNER_CACHE_TTL, json.dumps(banners, default=json_default)
     )
     return banners
 

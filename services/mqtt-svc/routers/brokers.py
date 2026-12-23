@@ -10,6 +10,7 @@ from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt, encrypt
+from techlearn_common.mongo import object_id
 from utils.auth import get_current_user, require_admin
 
 broker_router = APIRouter()  # /api/v1/mqtt/brokers — JWT protected
@@ -126,11 +127,11 @@ async def update_broker(
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
     result = await db.mqtt_brokers.update_one(
-        {"_id": ObjectId(broker_id)}, {"$set": updates}
+        {"_id": object_id(broker_id)}, {"$set": updates}
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404)
-    broker = await db.mqtt_brokers.find_one({"_id": ObjectId(broker_id)})
+    broker = await db.mqtt_brokers.find_one({"_id": object_id(broker_id)})
     return _serialise(broker)
 
 
@@ -142,12 +143,12 @@ async def delete_broker(
 ):
     _, role = current_user
     require_admin(role)
-    broker = await db.mqtt_brokers.find_one({"_id": ObjectId(broker_id)})
+    broker = await db.mqtt_brokers.find_one({"_id": object_id(broker_id)})
     if not broker:
         raise HTTPException(status_code=404)
     if broker.get("type") == "internal":
         raise HTTPException(status_code=400, detail="Cannot delete the internal broker")
-    await db.mqtt_brokers.delete_one({"_id": ObjectId(broker_id)})
+    await db.mqtt_brokers.delete_one({"_id": object_id(broker_id)})
 
 
 @broker_router.post("/{broker_id}/test")
@@ -159,7 +160,7 @@ async def test_broker(
     """Attempt a live connection to the broker and return status."""
     _, role = current_user
     require_admin(role)
-    broker = await db.mqtt_brokers.find_one({"_id": ObjectId(broker_id)})
+    broker = await db.mqtt_brokers.find_one({"_id": object_id(broker_id)})
     if not broker:
         raise HTTPException(status_code=404)
 

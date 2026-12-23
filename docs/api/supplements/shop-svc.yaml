@@ -54,9 +54,8 @@ operations:
 
   GET /api/v1/shop/products/{product_id}:
     summary: One active product
-    description: An ID that isn't an ObjectId is a 400 here.
     roles: [anyone]
-    errors: [400, 404]
+    errors: [404]
 
   POST /api/v1/shop/products:
     summary: Add a product
@@ -71,7 +70,7 @@ operations:
       Only the fields sent change. Publishes `shop.product_updated`. Hangs after
       saving (finding API-1).
     roles: [admin]
-    errors: [400, 404, 409]
+    errors: [404, 409]
 
   DELETE /api/v1/shop/products/{product_id}:
     summary: Withdraw a product
@@ -79,7 +78,7 @@ operations:
       Marks it inactive; the record stays. Publishes `shop.product_deleted`. Hangs
       after saving (finding API-1).
     roles: [admin]
-    errors: [400, 404]
+    errors: [404]
 
   GET /api/v1/health:
     summary: Health of shop-svc

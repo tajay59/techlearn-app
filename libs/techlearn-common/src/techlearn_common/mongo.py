@@ -7,6 +7,8 @@ its settings and exposes `connect`, `disconnect`, `get_db` and `ping`.
 
 from typing import Any
 
+from bson import ObjectId
+from fastapi import HTTPException
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -18,7 +20,10 @@ Database = AsyncDatabase[Document]
 # A request waits at most 5 s for a server or a pooled connection, so a
 # database that is down fails health checks and requests quickly instead of
 # holding them for PyMongo's 30 s default.
+# Times come back in UTC and say so, as they were written: without tz_aware
+# they have no offset, and a browser reads such a time as local.
 CLIENT_OPTIONS: dict[str, Any] = {
+    "tz_aware": True,
     "serverSelectionTimeoutMS": 5000,
     "connectTimeoutMS": 5000,
     "socketTimeoutMS": 10000,
@@ -26,6 +31,14 @@ CLIENT_OPTIONS: dict[str, Any] = {
     "minPoolSize": 5,
     "waitQueueTimeoutMS": 5000,
 }
+
+
+def object_id(value: str, detail: str | None = None) -> ObjectId:
+    """An ID from a request. One that isn't well formed names nothing, so it is
+    a 404 like any other unknown ID (docs/api/README.md, section 4.3)."""
+    if not ObjectId.is_valid(value):
+        raise HTTPException(status_code=404, detail=detail)
+    return ObjectId(value)
 
 
 class MongoConnection:

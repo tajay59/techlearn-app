@@ -74,13 +74,8 @@ def _idle_limit() -> timedelta:
     return timedelta(days=settings.refresh_token_expire_days)
 
 
-def _aware(value: datetime) -> datetime:
-    # PyMongo returns naive datetimes in UTC.
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
 def _max_age(expires_at: datetime, now: datetime) -> int:
-    return max(0, int(min(_idle_limit(), _aware(expires_at) - now).total_seconds()))
+    return max(0, int(min(_idle_limit(), expires_at - now).total_seconds()))
 
 
 def _split(token: str | None) -> tuple[str, str, str] | None:
@@ -179,8 +174,8 @@ def _live(doc: Document | None, now: datetime) -> TypeGuard[Document]:
     return bool(
         doc
         and doc["ended_at"] is None
-        and _aware(doc["expires_at"]) > now
-        and _aware(doc["last_used"]) > now - _idle_limit()
+        and doc["expires_at"] > now
+        and doc["last_used"] > now - _idle_limit()
     )
 
 
@@ -237,9 +232,9 @@ async def rotate_session(db: Database, token: str | None, request: Request) -> S
     doc = await db.sessions.find_one({"_id": session_id})
     if not _live(doc, now):
         raise SessionRefused("Session ended")
-    just_replaced = doc["previous_hash"] == _hash(current) and now - _aware(
-        doc["last_used"]
-    ) < timedelta(seconds=GRACE_SECONDS)
+    just_replaced = doc["previous_hash"] == _hash(current) and now - doc[
+        "last_used"
+    ] < timedelta(seconds=GRACE_SECONDS)
     if just_replaced and doc["token_hash"] == _hash(following):
         return SignIn(
             session_id,

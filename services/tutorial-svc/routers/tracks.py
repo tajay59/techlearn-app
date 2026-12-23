@@ -1,7 +1,6 @@
 import json
 from datetime import UTC, datetime
 
-from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 from pymongo.errors import ExecutionTimeout
 
@@ -9,6 +8,7 @@ from db.mongodb import get_db
 from db.redis import get_cache
 from models.tutorial import TrackCreate, TrackResponse, TrackUpdate
 from routers.tutorials import invalidate_published_cache
+from techlearn_common.mongo import object_id
 from utils import home_counts
 from utils.auth import get_current_user
 
@@ -86,7 +86,7 @@ async def update_track(
         raise HTTPException(status_code=403)
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     update["updated_at"] = datetime.now(UTC)
-    oid = ObjectId(track_id)
+    oid = object_id(track_id)
     result = await db.tracks.find_one_and_update(
         {"_id": oid},
         {"$set": update},
@@ -133,7 +133,7 @@ async def delete_track(
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    oid = ObjectId(track_id)
+    oid = object_id(track_id)
     result = await db.tracks.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404)

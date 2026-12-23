@@ -45,9 +45,7 @@ class Bus:
 
 class Sessions:
     def __init__(self):
-        later = (datetime.now(UTC) + timedelta(days=1)).replace(
-            tzinfo=None
-        )  # as PyMongo returns it
+        later = datetime.now(UTC) + timedelta(days=1)
         self.docs = {
             sid: {"_id": sid, "ended_at": None, "expires_at": later}
             for sid in ("s1", "s2")

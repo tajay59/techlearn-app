@@ -26,6 +26,7 @@ from models.auth import (
     TokenResponse,
 )
 from techlearn_common.auth import require_admin
+from techlearn_common.mongo import object_id
 from utils import challenges, second_factor
 from utils.account_notices import notify
 from utils.auth import get_current_claims
@@ -345,7 +346,7 @@ async def reset(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "You can't reset your own. Ask another admin."
         )
-    user = await db.users.find_one({"_id": ObjectId(body.user_id)})
+    user = await db.users.find_one({"_id": object_id(body.user_id, "User not found")})
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     if not await second_factor.remove(db, redis, user["_id"]):

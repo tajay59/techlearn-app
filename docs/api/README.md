@@ -116,11 +116,11 @@ These describe contract 0.8.0, the code as built. Section 11 lists what changes 
 | Files (`assets`) | UUID | `3f2b8c1e-9d4a-4e6b-8f0c-2a7d5e1b9c34` |
 | Published tutorials, for readers | Slug | `/api/v1/tutorials/by-slug/esp32-temperature-logger` |
 
-An ID that isn't well formed should be a `404`. Today it is a `404` in tutorials, a `400` in the shop, a `422` for font pairings and a `500` in user-svc, progress, tracks, MQTT brokers and auth (API-6).
+An ID that isn't well formed is a `404`, like any other ID that names nothing (`object_id` in `techlearn_common.mongo`).
 
 ### 4.4 Timestamps
 
-The convention (C-4): RFC 3339, in UTC, with the offset, for example `2026-12-16T14:02:11Z`. Responses don't follow it yet. Times read back from MongoDB have no offset (`2026-12-16T14:02:11.482000`), and the cached list of published tutorials writes them with a space (`2026-12-16 14:02:11`). A browser reads a time without an offset as local time, so the SPA shows them 5 hours off in Jamaica (API-2). Times that a service creates and sends straight away (notifications, MQTT values) do carry `+00:00`.
+RFC 3339, in UTC, with the offset (C-4): `2026-12-16T14:02:11Z`, or with `+00:00` instead of `Z`. Clients must accept both, and any number of decimals in the seconds. Cached answers follow it too.
 
 ### 4.5 Pagination
 
@@ -151,7 +151,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 
 | Status | Meaning in TechLearn |
 |---|---|
-| `400` | The request is malformed in a way the service checks itself: an invalid file, an unknown filter, a bad ID in the shop |
+| `400` | The request is malformed in a way the service checks itself: an invalid file, an unknown filter |
 | `401` | No access token, or it is invalid or expired. The SPA then refreshes once and retries. Also: a wrong or used WebSocket ticket or stream token, and a two-step sign-in challenge that has ended (`login/code`, `login/setup`): the SPA asks for the password again |
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
@@ -161,7 +161,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | `422` | The request body or parameters don't match the schema (FastAPI's validation). Today also a workflow action in the wrong state (API-29) |
 | `423` | The tutorial is locked by another editor |
 | `429` | Rate limited, by Kong or by the service; or an account locked after failed sign-ins. With `Retry-After` |
-| `500` | A bug. Today also a malformed ID in some services (API-6) |
+| `500` | A bug |
 | `502`, `503`, `504` | From nginx or Kong: the service is down, starting, or didn't answer within 60 seconds |
 | `507` | Storage is full |
 
@@ -344,7 +344,7 @@ The full contract is [events.asyncapi.yaml](events.asyncapi.yaml). In short:
 
 ### 9.1 Kafka
 
-Events tell other services what happened. The value is a flat JSON object with no key and no envelope. A service sends an event only after its database write succeeded; if Kafka doesn't acknowledge within 5 seconds, the event waits in `event_outbox` and is resent every 15 seconds. Consumers commit after handling, retry a failing message after 1, 5 and 15 seconds, then keep it in `event_dead_letters`. Delivery is **at least once**, and consumers don't detect repeats yet (API-19); decision A-3 adds `event_id`, `occurred_at`, `schema_version` and a key in 1.0.0.
+Events tell other services what happened. The value is a flat JSON object without an envelope; every event carries `event_id`, `occurred_at` and `schema_version`, and the message key is the entity's ID (decision A-3). A service sends an event only after its database write succeeded; if Kafka doesn't acknowledge within 5 seconds, the event waits in `event_outbox` and is resent every 15 seconds. Consumers commit after handling, retry a failing message after 1, 5 and 15 seconds, then keep it in `event_dead_letters`. Delivery is **at least once**; consumers remember the events they have handled for 14 days and drop repeats.
 
 | Topic | Sent by | Read by | Kept |
 |---|---|---|---|
@@ -423,11 +423,11 @@ The release in which the services and the SPA switch together, before the public
 
 1. **Problem details** for every error, from the services and from Kong (A-2, section 5.4). Fixes API-3 and API-4.
 2. **`409` for a workflow action in the wrong state**, problem type `invalid-transition` (A-8). Fixes API-29.
-3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2.
+3. **Timestamps in UTC with the offset** everywhere, including cached responses (C-4). Fixes API-2. Built, ahead of 1.0.0.
 4. **One pagination style** (A-6): every list takes `page` and `per_page` (default 20, max 100) and answers `{data: [...], meta: {total, page, per_page, pages}}`. The asset library keeps its cursor inside the same shape (`meta: {total, next_cursor}`). The seven lists that stop silently get paging. Fixes API-8 and API-17.
 5. **Unused routes and topics reviewed** (A-7), as proposed below.
-6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19.
-7. **Malformed IDs answer `404`** everywhere (API-6).
+6. **Event metadata** (A-3): every Kafka event gains `event_id`, `occurred_at` and `schema_version`, and a key; consumers drop repeats. Additive for consumers. Fixes API-19. Built, ahead of 1.0.0.
+7. **Malformed IDs answer `404`** everywhere (API-6). Built, ahead of 1.0.0.
 
 **Unused surface: the proposal for A-7.** Kept items stay because a planned feature or an integrator needs them; removed items are duplicates or leftovers.
 

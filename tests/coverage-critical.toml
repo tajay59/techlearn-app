@@ -68,6 +68,8 @@ files = []
 floor = 90
 files = [
     "src/techlearn_common/events.py",
+    "src/techlearn_common/event_fields.py",
+    "src/techlearn_common/times.py",
     "src/techlearn_common/consumer.py",
     "src/techlearn_common/auth.py",
     "src/techlearn_common/logs.py",

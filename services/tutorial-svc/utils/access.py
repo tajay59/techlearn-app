@@ -11,15 +11,9 @@ from bson import ObjectId
 from fastapi import HTTPException
 
 from techlearn_common.mongo import Database, Document
+from techlearn_common.mongo import object_id as oid
 
 EDITOR_ROLES = {"editor", "admin"}
-
-
-def oid(value: str) -> ObjectId:
-    """Parse an id from the URL; an id that can't exist is a 404, not a 500."""
-    if not ObjectId.is_valid(value):
-        raise HTTPException(status_code=404)
-    return ObjectId(value)
 
 
 def own_id(user_id: str) -> Document:

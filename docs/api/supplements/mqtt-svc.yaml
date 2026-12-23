@@ -7,7 +7,7 @@ description: |
   subscriber's Redis channels in [events.asyncapi.yaml](events.asyncapi.yaml).
 
   Broker passwords are encrypted with `FERNET_KEY` and never returned. A
-  `broker_id` that isn't a valid ObjectId answers 500 (finding API-6).
+  `broker_id` that isn't a valid ObjectId answers 404.
 
 operations:
   GET /api/v1/mqtt/brokers:

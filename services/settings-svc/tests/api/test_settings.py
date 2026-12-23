@@ -216,12 +216,12 @@ async def test_a_pair_of_one_font_or_out_of_range_is_refused(api, db, admin, bod
 
 
 async def test_a_pair_that_isnt_there_cant_be_changed(api, admin):
-    for pair_id, status in ((ObjectId(), 404), ("nonsense", 422)):
+    for pair_id in (ObjectId(), "nonsense"):
         url = f"{PAIRS}/{pair_id}"
         r = await api.patch(url, json={"score": 5}, headers=admin.headers)
-        assert r.status_code == status
+        assert r.status_code == 404
         r = await api.delete(url, headers=admin.headers)
-        assert r.status_code == status
+        assert r.status_code == 404
     url = f"{PAIRS}/{(await a_pair(api))['id']}"
     r = await api.patch(url, json={"score": 101}, headers=admin.headers)
     assert r.status_code == 422

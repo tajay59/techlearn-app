@@ -13,8 +13,7 @@ description: |
   `author`, and any editor or admin. That rule covers the draft page tree, saving,
   versions, restoring and the lock.
 
-  Tutorial, version and notification IDs that aren't valid ObjectIds answer 404.
-  Progress and track IDs that aren't answer 500 (finding API-6).
+  An ID that isn't a valid ObjectId answers 404.
 
 operations:
   # ── Tutorials ────────────────────────────────────────────────────────────
@@ -61,9 +60,7 @@ operations:
   GET /api/v1/tutorials/published:
     summary: Published tutorials, newest first
     description: |
-      Paged. Cached for 60 seconds per combination of filters and page. A cached
-      answer writes times as `2026-12-16 04:01:28` and a fresh one as
-      `2026-12-16T04:01:28` (finding API-2).
+      Paged. Cached for 60 seconds per combination of filters and page.
     roles: [anyone]
     parameters:
       category: {description: Exact category name.}

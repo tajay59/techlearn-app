@@ -12,6 +12,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `GET /api/v1/series/{series_id}` and `POST /api/v1/series` answer with `author_gone`: whether the author's account was deleted.
 - `user.deleted` carries the person's `email`, and notif-svc consumes it: it deletes the records of the e-mails sent to that address. An event without `email`, from before this release, changes nothing there.
+- **Event metadata.** Every Kafka event carries `event_id`, `occurred_at` and `schema_version` (1), and has a message key: the entity's ID (none for `settings.*`). Consumers drop events they have already handled. A consumer that ignores unknown fields needs no change. (A-3; API-19)
 
 #### Changed
 
@@ -28,6 +29,8 @@ Each entry says what changed for a client, and what a client must do about it.
 - `variant=thumbnail` answers with a picture of a PDF's first page, or `404` if there is none; it used to answer with the PDF. `variant=w1920` is new.
 - `POST /api/v1/assets` answers `415` for a JPEG of more than 51 million pixels, or another image of more than 20 million.
 - `POST /api/v1/shop/products` accepts the `sku` of a deleted product.
+- **Timestamps** are RFC 3339 in UTC with the offset (`Z` or `+00:00`) everywhere, including cached responses. A client that added the offset itself must stop. (C-4; API-2)
+- **An ID that isn't well formed** answers `404` in every service: it was `400` in the shop, `422` for font pairings, and `500` for users, progress, tracks and MQTT brokers. (API-6)
 
 #### Fixed
 
@@ -44,13 +47,7 @@ The release in which the services and the SPA switch together, and after which t
 
 - **Errors** are RFC 9457 problem details (`application/problem+json`) from every service and from Kong, with the problem types in README section 5.4. `detail` is always a sentence. Clients act on `type`. (A-2; API-3, API-4)
 - **A workflow action in the wrong state** answers `409` with type `invalid-transition`, not `422`. (A-8; API-29)
-- **Timestamps** are RFC 3339 in UTC with the offset everywhere, including cached responses. (C-4; API-2)
 - **Lists** all take `page` and `per_page` (default 20, max 100) and answer `{data: [...], meta: {total, page, per_page, pages}}`. The shop's `items`, `page_size` and the asset library's `items` move into that shape; the asset library keeps its cursor in `meta.next_cursor`. Lists that had no paging (users, all tutorials, versions, progress, notifications, trash, MQTT brokers) get it. (A-6; API-8, API-17)
-- **Malformed IDs** answer `404` in every service. (API-6)
-
-#### Added
-
-- **Event metadata.** Every Kafka event gains `event_id`, `occurred_at` and `schema_version` (1), and a message key: the entity's ID. Consumers drop events they have already handled. (A-3; API-19)
 
 #### Removed
 

@@ -134,10 +134,7 @@ async def _session_seconds_left(session_id: str | None) -> float:
     )
     if not session:
         return 0
-    expires_at = session["expires_at"]
-    if expires_at.tzinfo is None:  # PyMongo returns naive datetimes in UTC
-        expires_at = expires_at.replace(tzinfo=UTC)
-    return max(0, (expires_at - datetime.now(UTC)).total_seconds())
+    return max(0, (session["expires_at"] - datetime.now(UTC)).total_seconds())
 
 
 async def serve(

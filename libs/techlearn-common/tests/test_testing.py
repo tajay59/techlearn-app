@@ -24,6 +24,7 @@ from techlearn_common.testing import (  # noqa: E402,F401
     kafka_events,
     mint_access_token,
     overtake,
+    own_fields,
 )
 
 
@@ -134,7 +135,7 @@ def test_with_kafka_down_the_event_goes_to_the_outbox(faked):
     finally:
         events.get_db = saved
     assert recorder.events == []
-    assert [(d["topic"], d["payload"]) for d in queued] == [
+    assert [(d["topic"], own_fields(d["payload"])) for d in queued] == [
         ("thing.created", {"id": 2})
     ]
 
