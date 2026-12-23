@@ -41,20 +41,21 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 ## BLD-2 Blocks on a page grid
 
-### TC-BLD-05 Drag a block onto the page
+### TC-BLD-05 Add blocks to the page
 
 *Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
 
-1. In the builder, drag a paragraph from the palette onto an empty part of the page grid, and another below it.
+1. In the builder, click a paragraph in the palette, then a callout.
+2. Open the callout's settings with its Edit block button.
 
-**Expected:** Each block appears where it was dropped, at its default size, and is selected with its settings drawer open.
+**Expected:** Each block appears at the end of the page, at full width, with its default text. Step 2 opens the settings of the callout.
 
 ### TC-BLD-06 Resize and move blocks
 
-*Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
+*Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* fail for the width (TPF-8); the order passes
 
-1. Resize the first paragraph to half the width (6 of 12 columns) and place an image beside it.
-2. Move the second paragraph above the first. Save, then preview.
+1. Drag the second paragraph above the first. Save, then preview.
+2. Resize the first block to half the width (6 of 12 columns).
 
 **Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
 

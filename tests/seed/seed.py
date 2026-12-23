@@ -306,8 +306,12 @@ def seed_tutorials(tokens: dict[str, str], media: dict[str, str], broker: str) -
             if t["title"].startswith("Seed "):
                 have.setdefault(t["title"], t)
 
-    # Enough published ones to fill more than one page of Learn (12 a page).
-    # The named ones come last, so the newest-first lists start with them.
+    # Enough published ones in Seed electronics, where the rest go, to fill more
+    # than one page of a track on Learn (12 a page). The named ones come last, so
+    # the newest-first lists start with them.
+    for n in range(1, 4):
+        title = f"Seed exercise {n}"
+        seed_tutorial(tokens, have, title, short_page(title))
     for n in range(1, 6):
         title = f"Seed lesson {n}"
         seed_tutorial(tokens, have, title, short_page(title), track="Seed networking")

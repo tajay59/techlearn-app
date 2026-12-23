@@ -4,7 +4,7 @@ Cases for PRD section 6.6 (BLK-1): each block type can be added, set up, saved a
 
 Every case below follows the same steps, with the block-specific settings named in the case:
 
-1. As the seed author, in a draft, drag the block from the palette onto the page and fill in the settings named.
+1. As the seed author, in a draft, click the block in the palette, open its settings with Edit block, and fill in the ones named.
 2. Save, and reload the builder.
 3. Submit, approve and publish it (or push it live), then open it as a signed-out reader, on a computer and at 360 px.
 
@@ -99,17 +99,17 @@ Every case below follows the same steps, with the block-specific settings named 
 
 ### TC-BLK-09 Simulation blocks
 
-*Proves* BLK-1, PLT-2 · *Run* auto, J-4 · *As* author, anonymous · *Today* pass
+*Proves* BLK-1, PLT-2 · *Run* auto, J-4 · *As* author, anonymous · *Today* fail to add one in the builder (TPF-12); the rest passes
 
 - Electronics, physics, embedded, signal, weather and control simulations: an `https` address on another site for each (for example a Falstad, Wokwi or PhET page).
 
-**Expected:** As above. Each frame shows the other site's simulation. An `http` address, or one on TechLearn's own site, is saved but never loaded: the reader's frame stays empty. Only sites on the admin's list of simulation sites (Settings, Simulation sites) are accepted: the builder warns as the address is typed, and saving answers 422 for any other site (Security SD-7).
+**Expected:** As above. Each frame shows the other site's simulation. Only sites on the admin's list of simulation sites (Settings, Simulation sites) are accepted: the builder warns as the address is typed, and saving answers 422 for any other site, for an `http` address and for TechLearn's own (Security SD-7).
 
 ## BLK-1 Older tutorials
 
 ### TC-BLK-10 A tutorial saved by an older version still opens
 
-*Proves* BLK-1 · *Run* auto, frontend unit tests and J-4 · *As* author, anonymous · *Today* pass
+*Proves* BLK-1 · *Run* auto, frontend unit tests and J-4 · *As* author, anonymous · *Today* fail for readers (TPF-7); pass in the builder
 
 1. Load a page tree saved at each older `schema_version` (fixtures for `utils/blockMigrations.ts`) into the seed.
 2. Open it in the builder and as a reader; save it from the builder.

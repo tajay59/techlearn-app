@@ -102,7 +102,7 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 1. As an admin, unpublish the tutorial from TC-PUB-08 (Admin › Tutorials or the Dashboard).
 2. As a signed-out reader, reload it; search for it.
 
-**Expected:** The status is draft. Readers no longer find it on Learn or in search, and its address no longer shows it (FLOW-5: today it leads to Learn).
+**Expected:** The status is draft. Readers no longer find it on Learn, and its address shows "That tutorial isn't available." A search made in the last minute may still list it: search keeps its answers that long.
 
 ### TC-PUB-11 Archive from any status
 

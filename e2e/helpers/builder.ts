@@ -1,0 +1,106 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+
+/** The builder's screen, as an author uses it. */
+export class Builder {
+  readonly page: Page
+  readonly bar: Locator
+  readonly palette: Locator
+  /** The settings of one block, on the right. */
+  readonly drawer: Locator
+  /** The blocks on the page, in order. */
+  readonly blocks: Locator
+
+  constructor(page: Page) {
+    this.page = page
+    this.bar = page.locator('.builder-shell > header')
+    this.palette = page.getByRole('navigation').filter({ hasText: 'Components' })
+    this.drawer = page.getByRole('navigation').filter({ hasText: 'Properties' })
+    this.blocks = page.locator('.block-row')
+  }
+
+  /** Open a tutorial and wait until it can be changed. */
+  static async open(page: Page, id: string): Promise<Builder> {
+    await page.goto(`/builder/${id}`)
+    const builder = new Builder(page)
+    await builder.ready()
+    return builder
+  }
+
+  async ready(): Promise<void> {
+    await expect(this.page.getByText('Opening builder…')).toHaveCount(0)
+    await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  }
+
+  /** Add a block from the palette; it goes to the end of the page. */
+  async add(group: string, name: string): Promise<Locator> {
+    const before = await this.blocks.count()
+    const item = this.palette.getByText(name, { exact: true })
+    if (!(await item.isVisible())) await this.palette.getByText(group, { exact: true }).click()
+    await item.click()
+    await expect(this.blocks).toHaveCount(before + 1)
+    return this.blocks.nth(before)
+  }
+
+  /** Open a block's settings. */
+  async edit(block: Locator): Promise<Locator> {
+    await this.closeDrawer()
+    await block.hover()
+    await block.getByTitle('Edit block').click()
+    await expect(this.drawer.getByText('Properties', { exact: true })).toBeVisible()
+    return this.drawer
+  }
+
+  async closeDrawer(): Promise<void> {
+    const close = this.drawer.getByTitle('Close', { exact: true })
+    if (await close.isVisible()) {
+      await close.click()
+      await expect(close).toBeHidden()
+    }
+  }
+
+  /** The box under a caption in the settings. The captions aren't tied to their
+   *  boxes (Design Brief DES-17), so this finds it as the eye does: the next one. */
+  field(caption: string | RegExp, scope: Locator = this.drawer): Locator {
+    return scope
+      .getByText(caption, { exact: true })
+      .first()
+      .locator('xpath=following::*[self::input or self::textarea][1]')
+  }
+
+  /** Fill the box with this placeholder: the last one in sight, which is the
+   *  one of the item just added. */
+  async fill(placeholder: string | RegExp, text: string): Promise<void> {
+    const box = this.drawer.getByPlaceholder(placeholder).filter({ visible: true }).last()
+    await box.fill(text)
+  }
+
+  /** Upload a file in the asset library, opened from the settings, and choose it. */
+  async upload(open: Locator, file: string): Promise<void> {
+    await open.click()
+    const library = this.page.getByRole('dialog').filter({ hasText: 'Asset library' })
+    await library.locator('input[type="file"]').setInputFiles(file)
+    const select = library.getByRole('button', { name: 'Select', exact: true })
+    // A video can be chosen once it is converted.
+    await expect(select).toBeEnabled({ timeout: 90_000 })
+    await select.click()
+    await expect(library).toHaveCount(0)
+  }
+
+  /** Show the page as readers get it, on a computer or a phone, or edit again. */
+  async mode(name: 'edit' | 'preview' | 'mobile'): Promise<void> {
+    await this.closeDrawer()
+    await this.bar.getByRole('button', { name, exact: true }).click()
+  }
+
+  /** Save, and wait for the server to have it. */
+  async save(): Promise<void> {
+    await this.closeDrawer()
+    const answered = this.page.waitForResponse(
+      r => r.url().endsWith('/page-tree') && r.request().method() === 'PUT',
+    )
+    await this.bar.getByRole('button', { name: 'Save', exact: true }).click()
+    const answer = await answered
+    expect(answer.status(), await answer.text()).toBe(200)
+    await expect(this.bar.getByText('Saved', { exact: true })).toBeVisible()
+  }
+}

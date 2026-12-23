@@ -1,0 +1,26 @@
+{
+  "name": "techlearn-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "playwright test --project=chromium --project=phone",
+    "test:all": "playwright test --project=chromium --project=phone --project=firefox --project=webkit",
+    "test:prod": "playwright test --project=prod",
+    "report": "playwright show-report",
+    "type-check": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "mqtt": "^5.18.1",
+    "prettier": "3.10.3",
+    "typescript": "^6.0.3"
+  }
+}

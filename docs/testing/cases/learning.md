@@ -15,9 +15,9 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-02 Home offers to resume the last tutorial
 
-*Proves* LRN-1 · *Run* auto, J-1 · *As* anonymous · *Today* pass
+*Proves* LRN-1 · *Run* auto, J-1 · *As* anonymous · *Today* fail (TPF-6)
 
-1. After TC-LRN-01, open `/` and choose Resume.
+1. After TC-LRN-01, open `/` and choose Continue where you left off.
 
 **Expected:** The tutorial read most recently opens at the last block read.
 
