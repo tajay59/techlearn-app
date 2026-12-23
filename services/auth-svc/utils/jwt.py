@@ -1,3 +1,4 @@
+# pyright: strict
 """The access tokens this service signs (ADR-0029). Refresh tokens are not JWTs:
 they belong to a session record (utils/sessions.py).
 

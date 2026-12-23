@@ -1,3 +1,4 @@
+# pyright: strict
 import structlog
 from bson import ObjectId
 from fastapi import (

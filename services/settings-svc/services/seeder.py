@@ -1,3 +1,4 @@
+# pyright: strict
 from datetime import UTC, datetime
 
 from pymongo.errors import BulkWriteError, DuplicateKeyError

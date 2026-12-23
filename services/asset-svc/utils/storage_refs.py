@@ -1,3 +1,4 @@
+# pyright: strict
 """Deleting an asset's files.
 
 A duplicate upload stores no new file: its asset document points at the same

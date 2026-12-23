@@ -1,3 +1,4 @@
+# pyright: strict
 """
 Seed the shop catalog with the canonical 20 products on first boot.
 Idempotent: runs only when the collection is empty.

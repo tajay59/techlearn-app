@@ -6,6 +6,12 @@ the errors, counted per file and rule, with tests/pyright-baseline.json:
 - more errors of a rule in a file than the baseline allows: fail, listing them;
 - fewer: pass, and say so, so the baseline can be lowered (--update).
 
+The critical modules (Test Strategy section 5) are checked in strict mode,
+everything else in standard mode, pyright's default. A module asks for strict
+mode in its first line, `# pyright: strict`, which VS Code (Pylance) follows
+too, whatever folder is open. A critical module without that line fails here;
+the list is tests/coverage-critical.toml, the one the coverage gate uses.
+
 Run from the project's folder (a service, or libs/techlearn-common), after
 `uv sync`, as CI does:
 
@@ -19,11 +25,39 @@ but the standard library, so it runs before or without the project's venv.
 
 import json
 import os
+import re
 import sys
+import tomllib
 from collections import Counter
 from pathlib import Path
 
-BASELINE = Path(__file__).resolve().parents[2] / "tests" / "pyright-baseline.json"
+TESTS = Path(__file__).resolve().parents[2] / "tests"
+BASELINE = TESTS / "pyright-baseline.json"
+CRITICAL = TESTS / "coverage-critical.toml"
+
+STRICT = "# pyright: strict"
+# A later line of this kind would undo it.
+LOOSER = re.compile(r"^\s*#\s*pyright:.*\b(basic|standard)\b", re.MULTILINE)
+
+
+def not_strict(name: str, root: Path) -> list[str]:
+    """What keeps the project's critical modules from strict mode, one line each."""
+    entry = tomllib.loads(CRITICAL.read_text(encoding="utf-8")).get(name)
+    if entry is None:
+        return [f"no [{name}] in tests/{CRITICAL.name}"]
+    problems = []
+    for rel in entry.get("files", []):
+        if not (root / rel).is_file():
+            problems.append(f"{rel} is in tests/{CRITICAL.name} but doesn't exist")
+            continue
+        text = (root / rel).read_text(encoding="utf-8")
+        if text.partition("\n")[0].rstrip() != STRICT:
+            problems.append(
+                f"{rel} is a critical module: its first line must be `{STRICT}`"
+            )
+        elif LOOSER.search(text):
+            problems.append(f"{rel} is a critical module: it must stay in strict mode")
+    return problems
 
 
 def counts(report: dict, root: Path) -> tuple[Counter, dict]:
@@ -85,7 +119,15 @@ def main(argv: list[str]) -> int:
             f"::error::pyright gave no JSON for {name}; it may have crashed:\n{text[:2000]}"
         )
         return 1
-    found, where = counts(report, Path(os.getcwd()).resolve())
+    root = Path(os.getcwd()).resolve()
+    problems = not_strict(name, root)
+    for problem in problems:
+        print(
+            f"::error::{name}: {problem} (Test Strategy section 5, CONTRIBUTING CD-6)"
+        )
+    if problems:
+        return 1
+    found, where = counts(report, root)
     baseline = load_baseline()
 
     if "--update" in argv:

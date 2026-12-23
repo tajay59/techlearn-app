@@ -1,3 +1,4 @@
+# pyright: strict
 """Who may work on a tutorial (TAD section 9.3).
 
 Editing (taking the lock, reading the draft page tree, saving, restoring a

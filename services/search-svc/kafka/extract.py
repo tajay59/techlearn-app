@@ -1,3 +1,4 @@
+# pyright: strict
 TEXT_BEARING_PROPS = {
     "hero": ["title", "subtitle"],
     "heading": ["text"],

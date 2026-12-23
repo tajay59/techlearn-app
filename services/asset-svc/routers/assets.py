@@ -1,3 +1,4 @@
+# pyright: strict
 import asyncio
 import hashlib
 import uuid

@@ -1,3 +1,4 @@
+# pyright: strict
 """Review and publishing workflow (TAD section 10.3, ADR-0009).
 
     draft -> in_review -> approved -> published

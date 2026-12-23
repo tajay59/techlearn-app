@@ -1,3 +1,4 @@
+# pyright: strict
 """Sign-in sessions: one record per sign-in in the `sessions` collection (ADR-0030).
 
 The refresh cookie holds `<session ID>.<family secret>.<current secret>`. The
