@@ -34,11 +34,6 @@ operations:
     roles: [admin]
     errors: [409]
 
-  GET /api/v1/users/me:
-    summary: The signed-in user
-    roles: [signed-in]
-    errors: [404]
-
   GET /api/v1/users/me/editor-prefs:
     summary: The signed-in user's builder preferences
     description: Defaults (empty maps) when none are saved.

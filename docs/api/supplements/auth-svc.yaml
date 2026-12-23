@@ -92,10 +92,8 @@ operations:
         description: Every session is ended; both cookies are deleted.
 
   GET /api/v1/auth/me:
-    summary: The signed-in user (auth-svc copy)
-    description: |
-      Reads the account from the database. `GET /api/v1/users/me` in user-svc
-      returns nearly the same (finding API-11).
+    summary: The signed-in user
+    description: Reads the account from the database.
     roles: [signed-in]
     errors: [404]
     responses:

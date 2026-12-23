@@ -175,18 +175,6 @@ async def invite_user(
     return _serialize(doc)
 
 
-@router.get("/me", response_model=UserResponse)
-async def get_me(
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
-):
-    user_id, _ = current_user
-    user = await db.users.find_one({"_id": ObjectId(user_id), "is_active": True})
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    return _serialize(user)
-
-
 @router.get("/me/editor-prefs", response_model=EditorPrefs)
 async def get_editor_prefs(
     current_user: tuple = Depends(get_current_user),
