@@ -193,7 +193,7 @@ scripts/ci/stack-smoke-test.sh build           # builds every image, boots the p
 - Run the smoke tests from inside `services/<name>/`, so that `import main` finds that service. asset-svc also needs the system library `libmagic`.
 - A service's own tests are in `services/<name>/tests/`. The API tests among them need a MongoDB and Redis of their own: [CONTRIBUTING, section 4.5](docs/CONTRIBUTING.md#45-checks).
 - `stack-smoke-test.sh` refuses to run where a `.env` exists. Run it from a clean worktree: `git worktree add ../techlearn-smoke`.
-- A pull request's title must follow the commit convention, and a change to more than documentation needs a `CHANGELOG.md` line (or the `no-changelog` label). More checks are planned (formatting, ESLint, pyright, pre-commit hooks): [CONTRIBUTING, section 4.5](docs/CONTRIBUTING.md#45-checks).
+- A pull request's title must follow the commit convention, and a change to more than documentation needs a `CHANGELOG.md` line (or the `no-changelog` label). CI also checks the layout, types and lint rules of the code: [CONTRIBUTING, section 4.5](docs/CONTRIBUTING.md#45-checks).
 
 ## Building and deploying
 

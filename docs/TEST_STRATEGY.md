@@ -187,7 +187,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `frontend/src/utils/wcagContrast.ts` | The contrast checks authors and the Theme page rely on | WCAG's example pairs; edge colours |
 | `frontend/src/composables/useApi.ts` | Every request and token refresh | One refresh then retry on 401; no loop; failure signs out |
 
-A pull request that adds a module of this kind adds it to the list. A module leaves the list only by a reviewed change to this document.
+A pull request that adds a module of this kind adds it to the list, and a Python one to `tests/coverage-critical.toml` with `# pyright: strict` as its first line: pyright checks these modules in strict mode ([Contributing](CONTRIBUTING.md) section 5.1), and CI fails if the line is missing. A module leaves the list only by a reviewed change to this document.
 
 ---
 

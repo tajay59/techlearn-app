@@ -1,0 +1,3 @@
+### Changed
+
+- pyright checks the critical Python modules (Test Strategy section 5) in strict mode, everything else in standard mode as before. Such a module's first line is `# pyright: strict`; CI fails if a file listed in `tests/coverage-critical.toml` lacks it, or has a new error. Their 965 strict errors are fixed with real types, and the baseline of known errors falls from 262 to 81, none of them in a critical module. The shared package is marked as typed and has two new names for types, `Database` and `Document` (`techlearn_common.mongo`), and two checks for data of unknown shape, `is_dict` and `is_list` (`techlearn_common.narrow`). Nothing changes in what the services do. (CONTRIBUTING CD-6 and CC-15, amended; P1-21 step 5, P1-24)

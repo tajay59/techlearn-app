@@ -160,8 +160,8 @@ jobs:
         # Both runs together (Test Strategy TD-2, tests/coverage-critical.toml).
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py "${{ matrix.service }}"
       - name: pyright, against the baseline
-        # Standard mode; errors may not exceed tests/pyright-baseline.json
-        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # Standard mode, strict for the critical modules; errors may not exceed
+        # tests/pyright-baseline.json (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
         # scripts/ci/pyright_gate.py.
         run: |
           npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
@@ -210,8 +210,8 @@ jobs:
       - name: Coverage of the critical files
         run: uv run --frozen python ../../scripts/ci/coverage_gate.py techlearn-common
       - name: pyright, against the baseline
-        # Standard mode; errors may not exceed tests/pyright-baseline.json
-        # (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
+        # Standard mode, strict for the critical modules; errors may not exceed
+        # tests/pyright-baseline.json (CONTRIBUTING CD-6). To lower the baseline after fixing some, see
         # scripts/ci/pyright_gate.py.
         run: |
           npx --yes "pyright@${PYRIGHT_VERSION}" --outputjson --pythonpath .venv/bin/python . > "$RUNNER_TEMP/pyright.json" || true
