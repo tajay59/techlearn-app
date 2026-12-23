@@ -25,6 +25,7 @@ import hmac
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import TypeGuard
 
 import structlog
 from fastapi import Request
@@ -32,6 +33,7 @@ from pymongo import ReturnDocument
 
 from config import settings
 from kafka.producer import publish
+from techlearn_common.mongo import Database, Document
 from techlearn_common.sessions import end_sessions
 
 log = structlog.get_logger()
@@ -130,7 +132,7 @@ def device(user_agent: str) -> str:
 
 
 async def start_session(
-    db, user_id: str, request: Request, second_factor: bool = False
+    db: Database, user_id: str, request: Request, second_factor: bool = False
 ) -> SignIn:
     """Record a sign-in and return its first refresh token."""
     now = datetime.now(UTC)
@@ -173,7 +175,7 @@ async def start_session(
     )
 
 
-def _live(doc: dict | None, now: datetime) -> bool:
+def _live(doc: Document | None, now: datetime) -> TypeGuard[Document]:
     return bool(
         doc
         and doc["ended_at"] is None
@@ -182,11 +184,11 @@ def _live(doc: dict | None, now: datetime) -> bool:
     )
 
 
-def _second_factor(doc: dict) -> bool:
+def _second_factor(doc: Document) -> bool:
     return doc.get("second_factor") is True  # missing in sessions from before ADR-0031
 
 
-async def rotate_session(db, token: str | None, request: Request) -> SignIn:
+async def rotate_session(db: Database, token: str | None, request: Request) -> SignIn:
     """Exchange a refresh token for the next one, or raise SessionRefused."""
     parts = _split(token)
     if not parts:
@@ -257,7 +259,7 @@ async def rotate_session(db, token: str | None, request: Request) -> SignIn:
     raise SessionRefused("Session ended")
 
 
-async def sign_out(db, token: str | None, request: Request) -> None:
+async def sign_out(db: Database, token: str | None, request: Request) -> None:
     """End the session that a refresh token belongs to, also with a token that
     was just replaced: a tab may sign out with it."""
     parts = _split(token)
@@ -277,7 +279,7 @@ async def sign_out(db, token: str | None, request: Request) -> None:
 
 
 async def end_session(
-    db, user_id: str, session_id: str, reason: str, request: Request
+    db: Database, user_id: str, session_id: str, reason: str, request: Request
 ) -> None:
     await end_sessions(db, publish, user_id, reason, session_id)
     log.info(
@@ -290,7 +292,7 @@ async def end_session(
 
 
 async def end_other_sessions(
-    db, user_id: str, keep: str | None, reason: str, request: Request
+    db: Database, user_id: str, keep: str | None, reason: str, request: Request
 ) -> None:
     """End all but one, each by itself, so the kept one's WebSockets stay open."""
     open_sessions = await db.sessions.find(
@@ -301,7 +303,9 @@ async def end_other_sessions(
             await end_session(db, user_id, doc["_id"], reason, request)
 
 
-async def end_all_sessions(db, user_id: str, reason: str, request: Request) -> int:
+async def end_all_sessions(
+    db: Database, user_id: str, reason: str, request: Request
+) -> int:
     ended = await end_sessions(db, publish, user_id, reason)
     log.info(
         "sessions_ended",

@@ -11,6 +11,7 @@ import hashlib
 import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import bcrypt
 import pytest
@@ -94,7 +95,7 @@ def s(monkeypatch):
     structlog.reset_defaults()
 
 
-def add(s, role, app=False, **fields):
+def add(s, role, app=False, **fields) -> tuple[ObjectId, Any, list[str]]:
     """An account, by default without a second factor. Returns (its ID, its app, its recovery codes)."""
     user_id = ObjectId()
     doc = {
@@ -125,7 +126,7 @@ def account(s, user_id):
     return next(d for d in s.db.users.docs if d["_id"] == user_id)
 
 
-async def acall(route, *args, **kwargs):
+async def acall(route, *args, **kwargs) -> tuple[int, Any]:
     """(status, answer or detail)"""
     try:
         answer = await route(*args, **kwargs)
@@ -134,7 +135,7 @@ async def acall(route, *args, **kwargs):
     return (answer.status_code, None) if isinstance(answer, Response) else (200, answer)
 
 
-def call(route, *args, **kwargs):
+def call(route, *args, **kwargs) -> tuple[int, Any]:
     return asyncio.run(acall(route, *args, **kwargs))
 
 

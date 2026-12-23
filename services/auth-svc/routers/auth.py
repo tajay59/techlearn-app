@@ -13,10 +13,12 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.auth import SecondStep, TokenResponse
+from techlearn_common.mongo import Database
 from utils import second_factor
 from utils.auth import get_current_user
 from utils.jwt import token_response
@@ -41,7 +43,7 @@ _LOGIN_RATE_LIMIT = 5  # max attempts per window per IP
 _LOGIN_RATE_WINDOW = 60  # seconds
 
 
-async def _check_login_rate(ip: str, redis) -> None:
+async def _check_login_rate(ip: str, redis: Redis) -> None:
     key = f"{_LOGIN_RATE_PREFIX}{ip}"
     count = await redis.incr(key)
     if count == 1:
@@ -61,8 +63,8 @@ async def login(
     response: Response,
     background_tasks: BackgroundTasks,
     form: OAuth2PasswordRequestForm = Depends(),
-    db=Depends(get_db),
-    redis=Depends(get_redis),
+    db: Database = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     # Defence-in-depth: 5 attempts/min/IP (Kong already blocks at 10/min/IP)
     await _check_login_rate(client_ip(request), redis)
@@ -71,8 +73,8 @@ async def login(
 
     # Check lockout before the hash only when the user exists — a 429 on a known account
     # is acceptable; it does not reveal existence to someone who didn't register.
+    user_id = str(user["_id"]) if user else ""
     if user:
-        user_id = str(user["_id"])
         await check_lockout(user_id, redis, client_ip(request))
 
     # Always check a hash, to equalise response time for unknown vs wrong-password paths.
@@ -128,7 +130,7 @@ async def refresh(
     request: Request,
     response: Response,
     refresh_token: str = Cookie(default=None),
-    db=Depends(get_db),
+    db: Database = Depends(get_db),
 ):
     if not refresh_token:
         return _session_over("No refresh token")
@@ -162,7 +164,7 @@ async def logout(
     request: Request,
     response: Response,
     refresh_token: str = Cookie(default=None),
-    db=Depends(get_db),
+    db: Database = Depends(get_db),
 ):
     await sign_out(db, refresh_token, request)
     clear_session_cookies(response)
@@ -172,8 +174,8 @@ async def logout(
 async def logout_all(
     request: Request,
     response: Response,
-    current_user: tuple = Depends(get_current_user),
-    db=Depends(get_db),
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
 ):
     """Sign out everywhere: ends all of the caller's sessions, this one too."""
     user_id, _ = current_user
@@ -182,7 +184,10 @@ async def logout_all(
 
 
 @router.get("/me")
-async def me(current_user: tuple = Depends(get_current_user), db=Depends(get_db)):
+async def me(
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+):
     user_id, _ = current_user
     user = await db.users.find_one({"_id": ObjectId(user_id), "is_active": True})
     if not user:

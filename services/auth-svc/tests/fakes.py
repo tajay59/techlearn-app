@@ -2,6 +2,7 @@
 
 import asyncio
 from types import SimpleNamespace
+from typing import Any
 
 
 def _get(doc, path):
@@ -174,7 +175,7 @@ class Redis:
         return Pipe()
 
 
-def request(ip="203.0.113.7", user_agent=""):
+def request(ip="203.0.113.7", user_agent="") -> Any:  # as much of a Request as is read
     return SimpleNamespace(
         headers={"X-Real-IP": ip, "user-agent": user_agent},
         client=SimpleNamespace(host="10.0.0.1"),

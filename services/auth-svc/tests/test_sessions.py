@@ -6,6 +6,7 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -72,7 +73,7 @@ def refresh(s, token):
     return asyncio.run(arefresh(s, token))
 
 
-async def arefresh(s, token):
+async def arefresh(s, token) -> tuple[int, Any, Any, SimpleCookie]:
     """(status, new refresh token or None, access token claims or None, cookies)."""
     response = Response()
     result = await auth.refresh(request(), response, refresh_token=token, db=s.db)
