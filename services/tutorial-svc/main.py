@@ -23,6 +23,7 @@ from routers import (
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
+from utils import retention
 from utils.default_tracks import DEFAULT_TRACKS
 from websockets import hub
 
@@ -55,7 +56,9 @@ async def lifespan(app: FastAPI):
     await consumer.start()
     await _ensure_tracks(mongodb.get_db())
     await ensure_indexes(mongodb.get_db())
+    await retention.start()
     yield
+    await retention.stop()
     await consumer.stop()
     await producer.stop()
     await hub.stop()

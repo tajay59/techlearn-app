@@ -30,13 +30,19 @@ from models.series import (
     SeriesVersionOut,
     SeriesWorkflowOut,
 )
-from routers.publishing import VALID_TRANSITIONS, refused_transition, version_details
+from routers.publishing import (
+    VALID_TRANSITIONS,
+    refused_transition,
+    version_details,
+    version_gone,
+)
 from techlearn_common.audit import Action, Version, record
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
 from utils.access import EDITOR_ROLES, author_gone, oid, own_id
 from utils.auth import get_current_user
+from utils.retention import new_pins, pin
 from utils.slug import MAX_SLUG_LENGTH
 
 router = APIRouter()
@@ -500,8 +506,8 @@ async def create_series(
                 "created_at": now,
                 "created_by": doc["author_id"],
                 "label": None,
-                "pinned_by": [],
                 "content": content,
+                **new_pins(None),
             }
         )
     except Exception:
@@ -587,8 +593,8 @@ async def save_series(
                 if ObjectId.is_valid(user_id)
                 else user_id,
                 "label": body.label,
-                "pinned_by": [],
                 "content": content,
+                **new_pins(body.label),
             }
         )
     except DuplicateKeyError as exc:
@@ -744,6 +750,8 @@ async def submit(
     if not latest:
         raise Problem("conflict", "Save the series before submitting it for review")
     rules.check_ready_for_review(latest["content"])
+    if not await pin(db, "series_versions", latest["_id"], "review"):
+        raise version_gone("series")
     result = await _apply(
         db,
         series,
@@ -794,7 +802,9 @@ async def approve(
     series = await _load(db, series_id)
     rules.check_transition("approve", series, user_id, role)
     wf = series.get("workflow") or {}
-    if not wf.get("review_version_id"):
+    if not wf.get("review_version_id") or not await pin(
+        db, "series_versions", wf["review_version_id"], "approved"
+    ):
         raise Problem(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
@@ -827,7 +837,7 @@ async def publish(
     version = await _version(
         db, series["_id"], (series.get("workflow") or {}).get("approved_version_id")
     )
-    if not version:
+    if not version or not await pin(db, "series_versions", version["_id"], "published"):
         raise Problem(
             "invalid-transition",
             "No approved version to publish; request changes and submit again",
@@ -902,6 +912,8 @@ async def push_live(
             "Only the latest saved version can be pushed live; reload and preview it first",
         )
     rules.check_ready_for_review(version["content"])
+    if not await pin(db, "series_versions", version["_id"], "published"):
+        raise version_gone("series")
     result = await db.series.find_one_and_update(
         {"_id": series["_id"], "status": "published"},
         {

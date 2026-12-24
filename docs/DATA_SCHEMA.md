@@ -56,7 +56,7 @@ What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 
 | Area | Today | Decided |
 |---|---|---|
-| Versions | Every save is kept for ever | Versions that were labelled, reviewed, approved or published are kept for ever, plus the 50 newest others per tutorial |
+| Versions | Versions that were labelled, reviewed, approved or published are kept for ever, plus the 50 newest others per tutorial | The same (built; versions from before then wait for the migration) |
 | Deleting an account | Personal data is erased. A minimal record keeps bylines, and tutorials and uploads stay as they are | The same (built; the made-up address and user name go with C-4) |
 | Deleting a tutorial | Archived tutorials only, and everything linked to the tutorial goes with it | The same (built) |
 | Audit | `audit_log`: workflow transitions and admin actions, with who and when | The same (built) |
@@ -83,7 +83,7 @@ Field tables have four columns:
 
 ### 3.2 Identifiers and references
 
-- `_id` is an `ObjectId` everywhere except five collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`), `storage_files` (the file's stored path) and `handled_events` (the consumer group and the event's ID).
+- `_id` is an `ObjectId` everywhere except six collections: `assets` (a `uuid`), `platform_settings` (the string `"platform"`), `simulation_sites` (the string `"allow_list"`), `storage_files` (the file's stored path), `handled_events` (the consumer group and the event's ID) and `scheduled_jobs` (the job's name).
 - APIs return `_id` as a string named `id`.
 - **Rule from now on** (default C-1, section 16.2): a reference has the same BSON type as the `_id` it points to. It is named `<thing>_id`, or `<verb>_by` when it points to a user (`uploaded_by`, `approved_by`). Today about half the references to users and tutorials are strings (DATA-4); the field tables mark them.
 
@@ -152,6 +152,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | `handled_events` | Every service that consumes events | String | The IDs of events already handled | Live | 5.22 |
 | `analytics_events` | analytics-svc (planned) | ObjectId | Reading events | Indexes only | 5.17 |
 | `audit_log` | tutorial-svc | ObjectId | Who did what, and when | Built (D-3) | 5.18 |
+| `scheduled_jobs` | tutorial-svc | string | When a nightly job runs next | Built (D-1) | 5.25 |
 | `poll_votes` | tutorial-svc | ObjectId | One vote per learner per poll | Planned (D-7) | 5.19 |
 | `series`, `series_versions` | tutorial-svc | ObjectId | Series pages and their snapshots | Built in #83, not deployed (D-6) | 5.20 |
 | `series_follows`, `user_badges` | tutorial-svc | ObjectId | Followed series; badges for finished series | Planned | 5.21 |
@@ -342,17 +343,17 @@ One page-tree snapshot per save ([ADR-0008](adr/0008-versions-as-snapshots-publi
 | `type` | enum | ✓ | `manual` for every save from the builder. `autosave` only when a client leaves out `_save_type`, which the builder never does. A save with any other `_save_type` is refused (422), so a client can't write EngSpec's `published`, which the builder's version panel has a style for |
 | `page_tree` | object | ✓ | Section 6 |
 | `diff_summary` | string | ✓ | `""`, except after a restore |
-| `pinned_by` | array of enum | P | `label`, `review`, `approved`, `published`: the reasons the version is kept for ever. A reason is added when it first applies and never removed, so earlier reviewed and published versions stay too. Today the prune spares only the versions the tutorial currently points at (D-1, section 13.2) |
+| `pinned_by` | array of enum | ○ | `label`, `review`, `approved`, `published`: the reasons the version is kept for ever. A reason is added when it first applies and never removed, so earlier reviewed and published versions stay too (D-1, section 13.2). Missing on older versions, like `pins_tracked`. Neither is in the API |
+| `pins_tracked` | bool | ○ | `true` when `pinned_by` tells all: the version was saved since the pins exist, or the migration has worked them out. Only such a version can be deleted |
 | `asset_ids` | array of uuid | P | Every asset the page tree refers to, by ID or by `/media/` URL. tutorial-svc works it out on save (C-6) |
 
 | Index | Options | Created by | Used for |
 |---|---|---|---|
-| `{tutorial_id: 1, version_number: -1}` | Planned: unique (DATA-21) | user-svc | The latest version; history |
-| `{tutorial_id: 1, type: 1}` | | user-svc | Pruning |
+| `{tutorial_id: 1, version_number: -1}` | Planned: unique (DATA-21) | user-svc | The latest version; history; counting for the nightly run |
+| `{tutorial_id: 1, type: 1}` | | user-svc | Nothing any more: the previous release prunes with it |
 | Planned: `{asset_ids: 1}` | | tutorial-svc | Whether a file is in use |
 
-- **Retention today:** after an `autosave`, autosaves beyond the 50 newest are deleted, except the versions the tutorial points at (published, under review, approved). Manual saves are kept for ever. Since every builder save is manual, nothing is ever deleted and versions grow with every save (DATA-6).
-- **Retention decided:** section 13.2.
+- **Retention:** pinned versions for ever, and the 50 newest others (section 13.2).
 - **Size:** a page tree is 20–100 KB (EngSpec §15.3 assumes 100 KB).
 - **Readers:** tutorial-svc (the builder, history, compare, publishing, the reader route) and search-svc (the published version).
 
@@ -590,7 +591,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 
 ### 5.16 `email_logs`
 
-One document per attempt to send an e-mail. Since `07cb12e` it no longer stores the event itself.
+One document per attempt to send an e-mail: the type, the recipient and the outcome, never the event itself (since `07cb12e`).
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
@@ -598,14 +599,14 @@ One document per attempt to send an e-mail. Since `07cb12e` it no longer stores 
 | `topic` | string | ✓ | `email.otp`, `email.account_notice`, `email.user_invited` |
 | `to` | string | ✓ | The recipient |
 | `status` | enum | ✓ | `pending`, `sent`, `error` |
-| `type` | enum | ○ | Added only when the e-mail is sent: `otp_registration`, `otp_password_reset`, `user_invited`; `user_created` in records from before the welcome e-mail was removed |
+| `type` | string | ○ | Written with the record: `otp_registration`, `otp_password_reset`, `user_invited`, or an account notice's `kind`. Older records have it only if the e-mail was sent; `user_created` in records from before the welcome e-mail was removed |
 | `sent_at` | date or null | ✓ | |
 | `error` | string or null | ✓ | |
 | `created_at` | date | ✓ | |
-| `payload` | object | ○ | Only in documents written before `07cb12e`: the whole event, one-time codes included (DATA-9) |
+| `payload` | object | ○ | Only in documents written before `07cb12e`, until `scripts/migrations/0005-email-log-payload.py` has removed it (section 13.7) |
 
 - **Retries:** a failed send is tried four times in all, and each attempt writes a new document. An e-mail that never goes out leaves four `error` documents, and its event then goes to `event_dead_letters` (section 5.22).
-- **Decided (D-4):** keep 90 days; type, recipient and status only. Still to do: writing `type` when the document is created, and removing `payload` from old documents (section 13.7).
+- **Kept** 90 days (D-4).
 - **Indexes**, created by user-svc:
   - a TTL index on `created_at` of 90 days (7,776,000 seconds);
   - `{to: 1}`, to erase an address when an account is deleted (section 13.3).
@@ -712,7 +713,7 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
 | `version_number` | int | ✓ | Unique per series |
 | `created_at`, `created_by` | date; ObjectId | ✓ | |
 | `label` | string or null | ✓ | |
-| `pinned_by` | array of enum | ✓ | As in `versions`; written as `[]` and not kept up to date yet (the workflow pins are in `series.workflow`) |
+| `pinned_by`, `pins_tracked` | array of enum; bool | ✓; ○ | As in `versions`. On a version without `pins_tracked`, `pinned_by` is `[]` whatever happened to it |
 | `content.title`, `content.summary`, `content.what_you_build` | string | ✓ | The summary and what readers build may be empty in a draft; submitting needs a title, a summary and one tutorial |
 | `content.cover_asset_id` | uuid or null | ✓ | Optional |
 | `content.difficulty` | string or null | ✓ | |
@@ -727,7 +728,7 @@ Indexes, made by tutorial-svc at start-up (`db/indexes.py`): `{slug: 1}` unique;
   - Archiving a series (admins; final) gives its tutorials back, and it can't be saved any more. Deleting a series (admins; archived ones only) deletes its versions.
   - Push-live takes only the latest version, whose tutorials are all claimed by the series.
 - **Saving** uses an optimistic check, not an editing lock: the save names the version it started from, and is refused (409) if another save came first. Series pages are small forms (C-10).
-- **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4). Series versions aren't pruned yet; a series' versions are few, and every one is kept until that is built.
+- **Retention and deletion** follow the same rules as tutorials (sections 13.2 and 13.4).
 
 ### 5.21 `series_follows` and `user_badges` (planned)
 
@@ -820,6 +821,17 @@ One document per sign-in ([ADR-0030](adr/0030-session-records-and-short-access-t
 
 - No usable token is stored: only hashes, and a salt that is worth nothing without the current secret.
 - Indexes: `{user_id: 1, ended_at: 1}`; `{expires_at: 1}`, a TTL index that deletes the record when its 30 days are over, ended or not. Created by user-svc (C-5).
+
+### 5.25 `scheduled_jobs`
+
+One document per nightly job, made by tutorial-svc at start-up. It lets one worker of many do each night's run.
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| `_id` | string | ✓ | The job's name. Today only `version-retention` (section 13.2) |
+| `next_run_at` | date | ✓ | The worker that moves this on, in one update, does the run |
+| `last_started_at`, `last_finished_at` | date | ○ | A start without a later finish is a run that failed; the log says why |
+| `last_result` | object | ○ | How many versions it deleted, by collection |
 
 ---
 
@@ -1166,7 +1178,7 @@ What happens to each reference when its target goes:
 |---|---|---|---|
 | `tutorials.author_id` → `users` | string | The tutorials are unchanged; the ID points at the minimal record | Built (D-2) |
 | `tutorials.track_id` → `tracks` (and `category`, a copy of the name) | ObjectId, since 0.4.0 | `track_id` is cleared; `category` stays as text. A rename rewrites `category` | Built (C-2) |
-| `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | The prune spares them (since `07cb12e`) | Pinned versions are never pruned, earlier pins included (D-1) |
+| `tutorials.published_version_id`, `workflow.review_version_id`, `workflow.approved_version_id` → `versions` | ObjectId | Can't happen: the version is pinned before anything points at it, and pinned versions are never pruned | Built (D-1) |
 | `tutorials.workflow.*_by`, `versions.created_by`, `assets.uploaded_by` → `users` | string | Point at the minimal record | Built (D-2) |
 | `versions.tutorial_id` → `tutorials` | ObjectId | Deleted with the tutorial | Deleted with the tutorial (D-5) |
 | `progress.user_id`, `progress.tutorial_id` | ObjectId | Deleted with either | Built (D-2, D-5) |
@@ -1340,19 +1352,23 @@ Decided (D-1).
 | `approved` | Approved |
 | `published` | Became `published_version_id`, through publish or push live |
 
+The workflow sets the pin before it points at the version, and refuses (409) if the version is gone.
+
 **Pruning.**
-- Every night, for each tutorial and each series, keep the 50 newest versions without a pin, and delete the other unpinned versions.
-- The latest version is the working draft, and it is always among the 50 newest.
-- tutorial-svc has no scheduler. Applying the same rule after each save, where `_prune_autosaves` runs today, keeps the same promise without one.
+- Every night at 04:00 UTC, after the backup, for each tutorial and each series: keep the 50 newest versions without a pin, and delete the other unpinned versions, for good.
+- The latest version is the working draft, and it is always kept: it is pinned or among the 50 newest.
+- tutorial-svc does it (`utils/retention.py`), in one worker: whoever moves the date on in `scheduled_jobs` (section 5.25) has the night. A run that fails is not repeated; the next night does its work.
+- A delete names its conditions again, so a version pinned a moment before stays.
+- Only versions with `pins_tracked` can go: those saved since this was built, and older ones once the migration below has worked out their pins.
 
 **Effects.**
 - A file used only by pruned versions stops counting as in use (C-6).
 - Storage per tutorial is at most (pinned versions + 50) × the tree's size.
 
-**Migration.**
-- Existing versions with a label get `label`.
-- Each tutorial's current `published_version_id` gets `published`.
-- Each tutorial's current review and approved pins get `review` and `approved`.
+**Migration** (`scripts/migrations/0004-version-pins.py`).
+- Without it, no version saved before this was built is ever deleted. Without `--apply` it changes nothing and says, per tutorial and series, how many versions the next night would delete.
+- Versions with a label get `label`. What each tutorial and series points at now gets `review`, `approved` and `published`, and so does every version the audit log (section 5.18) has a step for.
+- A version that was reviewed or published before the audit log existed, and replaced since, can't be told from any other save. It goes if it has no label and isn't among the 50 newest.
 - Tutorials that were in review or approved before `07cb12e` have no pins, so approve and publish refuse them until the author submits again ([ADR-0009](adr/0009-publish-the-reviewed-version.md)).
 
 ### 13.3 Deleting an account
@@ -1444,14 +1460,15 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 3. Lower-case e-mail addresses, after checking for clashes (DATA-13, C-3). Then replace the `users` unique indexes with partial ones (C-4).
 4. `student` → `viewer` (PRD ACC-9).
 5. Fill `tutorials.track_id` from `category` by matching track names (C-2): `scripts/migrations/0001-tutorial-track-id.py`, written for 0.4.0.
-6. Fill `versions.pinned_by` and `versions.asset_ids` (D-1, C-6). Then retire `asset_refs` and `storage_files`.
-7. `email_logs`: remove `payload` from documents written before `07cb12e`. The TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22) are created by user-svc at start-up.
-8. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
-9. Page tree 1.9 (C-9), with the DATA-10 fixes.
-10. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
-11. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
-12. Remove the versions, progress, notifications and `asset_refs` of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`. It can be run again at any time, and should be whenever tutorial-svc logs `tutorial_cleanup_failed`.
-13. Make the web copies of photos uploaded before 0.13.0 again, the way the photo was taken: `scripts/migrations/0003-photo-rotation.py`, after deploying 0.13.0. It can be run again at any time.
+6. Fill `pinned_by` in `versions` and `series_versions` (D-1): `scripts/migrations/0004-version-pins.py`, first without `--apply` (section 13.2). It can be run again at any time.
+7. Fill `versions.asset_ids` (C-6). Then retire `asset_refs` and `storage_files`.
+8. `email_logs`: remove `payload` from documents written before `07cb12e`: `scripts/migrations/0005-email-log-payload.py`. The TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22) are created by user-svc at start-up.
+9. Move index creation to the owners; apply the validators in `warn` mode (C-5, D-8).
+10. Page tree 1.9 (C-9), with the DATA-10 fixes.
+11. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
+12. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
+13. Remove the versions, progress, notifications and `asset_refs` of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`. It can be run again at any time, and should be whenever tutorial-svc logs `tutorial_cleanup_failed`.
+14. Make the web copies of photos uploaded before 0.13.0 again, the way the photo was taken: `scripts/migrations/0003-photo-rotation.py`, after deploying 0.13.0. It can be run again at any time.
 
 ### 13.8 Change history
 

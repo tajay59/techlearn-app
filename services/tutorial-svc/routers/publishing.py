@@ -12,6 +12,9 @@ What readers get is exactly what was reviewed (ADR-0009, TAD RISK-5):
   it publishes: the one the editor previewed.
 Saving stays allowed in every status and never moves these pointers.
 
+Each of these versions is pinned first, so that it is kept for ever
+(utils/retention.py).
+
 Only the author submits. When the author's account has been deleted, an admin
 does (utils/access.py, author_gone).
 
@@ -36,6 +39,7 @@ from techlearn_common.problems import Problem
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
 from utils.published_cache import invalidate_published_cache
+from utils.retention import pin
 
 router = APIRouter()
 
@@ -127,6 +131,13 @@ def refused_transition(what: str, action: str, status: str, role: str) -> Proble
         f"{what} must be '{needed}' to perform '{action}'",
         current_status=status,
         allowed_actions=_allowed_actions(status, role),
+    )
+
+
+def version_gone(what: str) -> Problem:
+    """The nightly run deleted the version a moment ago (utils/retention.py)."""
+    return Problem(
+        "edited-meanwhile", f"The {what} changed meanwhile; reload and try again"
     )
 
 
@@ -222,6 +233,8 @@ async def submit(
     )
     if not latest:
         raise Problem("conflict", "Save the tutorial before submitting it for review")
+    if not await pin(db, "versions", latest["_id"], "review"):
+        raise version_gone("tutorial")
     result = await _apply(
         db,
         tutorial,
@@ -282,7 +295,9 @@ async def approve(
     tutorial = await _load(db, tutorial_id)
     _check("approve", tutorial, user_id, role)
     wf: Document = tutorial.get("workflow") or {}
-    if not wf.get("review_version_id"):
+    if not wf.get("review_version_id") or not await pin(
+        db, "versions", wf["review_version_id"], "approved"
+    ):
         raise Problem(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
@@ -323,8 +338,12 @@ async def publish_tutorial(
     _check("publish", tutorial, user_id, role)
     wf: Document = tutorial.get("workflow") or {}
     approved_id = wf.get("approved_version_id")
-    if not approved_id or not await db.versions.find_one(
-        {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
+    if (
+        not approved_id
+        or not await db.versions.find_one(
+            {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
+        )
+        or not await pin(db, "versions", approved_id, "published")
     ):
         raise Problem(
             "invalid-transition",
@@ -402,6 +421,8 @@ async def push_live(
         raise HTTPException(
             status_code=422, detail="That version doesn't belong to this tutorial"
         )
+    if not await pin(db, "versions", version["_id"], "published"):
+        raise version_gone("tutorial")
     result = await db.tutorials.find_one_and_update(
         {"_id": tutorial["_id"], "status": "published"},
         {

@@ -1,8 +1,7 @@
 import json
 from datetime import UTC, datetime
 
-from bson import ObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pymongo.errors import DocumentTooLarge, WriteError
 
 from db.mongodb import get_db
@@ -10,7 +9,7 @@ from db.redis import get_cache, get_redis
 from kafka.producer import publish
 from models.page_tree import PageTreeIn
 from techlearn_common.problems import Problem
-from utils import mqtt_access
+from utils import mqtt_access, retention
 from utils.access import get_editable_tutorial, tutorial_locked
 from utils.auth import get_current_user
 from utils.simulation_sites import check_tree_sites
@@ -18,42 +17,6 @@ from utils.simulation_sites import check_tree_sites
 # MongoDB's code for a document over 16 MB. The driver refuses one by itself
 # (DocumentTooLarge) only when it is some 16 KB over.
 _OBJECT_TOO_LARGE = 10334
-
-_AUTOSAVE_CAP = 50  # maximum autosave versions to retain per tutorial
-
-
-async def _prune_autosaves(tutorial_id: ObjectId, db) -> None:
-    """Delete autosave versions beyond the cap, keeping every manual save and
-    any version the workflow points at (under review, approved, published)."""
-    tutorial = (
-        await db.tutorials.find_one(
-            {"_id": tutorial_id},
-            {"published_version_id": 1, "workflow": 1},
-        )
-        or {}
-    )
-    workflow = tutorial.get("workflow") or {}
-    pinned = [
-        v
-        for v in (
-            tutorial.get("published_version_id"),
-            workflow.get("review_version_id"),
-            workflow.get("approved_version_id"),
-        )
-        if v
-    ]
-    autosaves = (
-        await db.versions.find(
-            {"tutorial_id": tutorial_id, "type": "autosave", "_id": {"$nin": pinned}},
-            {"_id": 1},
-        )
-        .sort("version_number", -1)
-        .to_list(length=None)
-    )
-    if len(autosaves) > _AUTOSAVE_CAP:
-        ids_to_delete = [v["_id"] for v in autosaves[_AUTOSAVE_CAP:]]
-        await db.versions.delete_many({"_id": {"$in": ids_to_delete}})
-
 
 router = APIRouter()
 
@@ -104,7 +67,6 @@ async def get_page_tree(
 async def save_page_tree(
     tutorial_id: str,
     body: PageTreeIn,
-    background_tasks: BackgroundTasks,
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
     redis=Depends(get_redis),
@@ -147,6 +109,7 @@ async def save_page_tree(
                 "type": save_type,
                 "page_tree": page_tree_doc,
                 "diff_summary": "",
+                **retention.new_pins(label),
             }
         )
     except (DocumentTooLarge, WriteError) as e:
@@ -165,9 +128,6 @@ async def save_page_tree(
         # goes too (DATA_SCHEMA 13.4).
         await db.versions.delete_one({"_id": result.inserted_id})
         raise HTTPException(status_code=404)
-
-    if save_type == "autosave":
-        background_tasks.add_task(_prune_autosaves, tutorial["_id"], db)
 
     await mqtt_access.topics_changed(get_cache())  # live topics in the builder (SD-2)
     await publish("tutorial.saved", {"tutorial_id": tutorial_id, "author_id": user_id})

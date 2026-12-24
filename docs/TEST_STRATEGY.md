@@ -179,6 +179,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `tutorial-svc/routers/locks.py` | One editor at a time | Take, heartbeat, expiry, release, force-release; two editors racing |
 | `tutorial-svc/utils/access.py` and `routers/versions.py` | Who can see drafts; restore without losing history | Every role against every status; restore creates a new version |
 | `auth-svc/utils/sessions.py`, `utils/jwt.py` and the sign-in, refresh and lockout code in `routers/auth.py` | Accounts and sessions | Rotation, refreshes at the same moment, replay answered with the replacement for 30 seconds and ending the session after, the 7- and 30-day limits, everything that ends sessions, lockout after 10 failures in 15 minutes, codes and their attempt limits |
+| `tutorial-svc/utils/retention.py` | Versions deleted for good, every night | A named, reviewed, approved or published version is never deleted, also when it is pinned during the run; versions from before the pins are left alone; one worker a night |
 | `user-svc/utils/erasure.py` | Personal data erased, once and for good | What is left of an account and of everything linked to it; each step interrupted, then finished; twice at once |
 | `utils/auth.py` in every service | Every request's identity | Expired, wrong type, wrong key, missing `sub`: one shared test set (section 4.1) |
 | `search-svc/kafka/extract.py` | What readers can find | Every text-bearing prop; unpublished text never indexed |

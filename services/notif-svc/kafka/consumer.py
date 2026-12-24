@@ -91,6 +91,7 @@ async def _process(topic: str, payload: dict) -> None:
     result = await db.email_logs.insert_one(
         {
             "topic": topic,
+            "type": handlers.email_type(topic, payload),
             "to": payload.get("email"),
             "status": "pending",
             "sent_at": None,
@@ -99,7 +100,7 @@ async def _process(topic: str, payload: dict) -> None:
         }
     )
     try:
-        extra = await handler(payload)
+        await handler(payload)
     except Exception as exc:
         await db.email_logs.update_one(
             {"_id": result.inserted_id},
@@ -108,7 +109,7 @@ async def _process(topic: str, payload: dict) -> None:
         raise  # the consumer retries, then keeps it in event_dead_letters
     await db.email_logs.update_one(
         {"_id": result.inserted_id},
-        {"$set": {"status": "sent", "sent_at": datetime.now(UTC), **extra}},
+        {"$set": {"status": "sent", "sent_at": datetime.now(UTC)}},
     )
     logger.info("email_sent", topic=topic)
 
