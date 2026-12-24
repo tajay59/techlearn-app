@@ -75,26 +75,13 @@ onMounted(async () => {
             to="/login"
             class="w-10 h-10 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors"
           >
-            <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                clip-rule="evenodd"
-                fill-rule="evenodd"
-                d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-              />
-            </svg>
+            <AppIcon icon="chevron_left" size="20" />
           </RouterLink>
           <div
             class="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100"
           >
             <div class="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
+              <AppIcon icon="bolt" size="12" class="text-white" />
             </div>
             <span class="text-sm font-medium text-gray-700">TechLearn Network</span>
           </div>
@@ -109,14 +96,7 @@ onMounted(async () => {
             <div
               class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg"
             >
-              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
+              <AppIcon icon="key_outline" size="28" class="text-white" />
             </div>
             <h1 class="text-2xl font-bold text-gray-900 mb-1">Forgot password?</h1>
             <p class="text-gray-500 text-sm">Enter your email and we'll send a reset code.</p>
@@ -128,19 +108,7 @@ onMounted(async () => {
               <div
                 class="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4"
               >
-                <svg
-                  class="w-7 h-7 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M5 13l4 4L19 7"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="check" size="28" class="text-green-600" />
               </div>
               <p class="text-sm font-semibold text-gray-800 mb-1">Check your email</p>
               <p class="text-xs text-gray-500">
@@ -192,20 +160,12 @@ onMounted(async () => {
                   v-if="submitState === 'loading'"
                 />
                 <span>{{ submitState === 'loading' ? 'Sending…' : 'Send reset code' }}</span>
-                <svg
+                <AppIcon
                   v-if="submitState === 'idle'"
-                  class="w-4 h-4 group-hover:translate-x-1 transition-transform"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                  icon="arrow_forward"
+                  size="16"
+                  class="group-hover:translate-x-1 transition-transform"
+                />
               </button>
             </div>
           </form>

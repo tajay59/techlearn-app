@@ -13,28 +13,6 @@ import { apiErrorMessage } from '@/utils/apiError'
 
 const auth = useAuthStore()
 
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-  add: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-  check_circle: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  error: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  progress_activity: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-  search: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
-  chevron_right: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
-  more_horiz: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`,
-  block: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-}
-
 // ── Types ──────────────────────────────────────────────────────────────────
 
 interface User {
@@ -321,10 +299,11 @@ async function submitInvite() {
 
         <!-- Search -->
         <div class="relative">
-          <span
-            class="w-4 h-4 flex items-center text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            v-html="SVG.search"
-          ></span>
+          <AppIcon
+            icon="search-outline"
+            size="16"
+            class="text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          />
           <input
             v-model="search"
             type="text"
@@ -338,7 +317,7 @@ async function submitInvite() {
           class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
           @click.stop="openInvite"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.add"></span>
+          <AppIcon icon="add-outline" size="16" />
           Invite
         </button>
       </header>
@@ -350,10 +329,10 @@ async function submitInvite() {
           class="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium"
           :class="toast.type === 'ok' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <span
-            class="w-4 h-4 flex items-center"
-            v-html="toast.type === 'ok' ? SVG.check_circle : SVG.error"
-          ></span>
+          <AppIcon
+            :icon="toast.type === 'ok' ? 'check-circle-outline' : 'error-outline'"
+            size="16"
+          />
           {{ toast.msg }}
         </div>
       </Transition>
@@ -405,10 +384,11 @@ async function submitInvite() {
         <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <!-- Loading -->
           <div v-if="loading" class="p-10 text-center">
-            <span
-              class="w-8 h-8 flex items-center text-gray-300 animate-spin mb-2"
-              v-html="SVG.progress_activity"
-            ></span>
+            <AppIcon
+              icon="progress-activity-outline"
+              size="32"
+              class="text-gray-300 animate-spin mb-2"
+            />
             <p class="text-sm text-gray-400">Loading users…</p>
           </div>
 
@@ -483,10 +463,7 @@ async function submitInvite() {
                   >
                     <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
                     {{ user.role }}
-                    <span
-                      class="w-3.5 h-3.5 flex items-center text-blue-400"
-                      v-html="SVG.chevron_right"
-                    ></span>
+                    <AppIcon icon="chevron-right-outline" size="14" class="text-blue-400" />
                   </button>
                 </td>
 
@@ -544,7 +521,7 @@ async function submitInvite() {
                       :aria-expanded="menuOpen === user.id"
                       @click.stop="toggleMenu(user.id)"
                     >
-                      <span class="w-4 h-4 flex items-center" v-html="SVG.more_horiz"></span>
+                      <AppIcon icon="more-horiz-outline" size="16" />
                     </button>
                     <Transition name="pop">
                       <div
@@ -627,11 +604,12 @@ async function submitInvite() {
             :class="roleTarget.role === r ? 'bg-blue-500' : 'bg-gray-200'"
           ></span>
           {{ r }}
-          <span
+          <AppIcon
+            icon="progress-activity-outline"
+            size="14"
             v-if="savingRole && roleTarget.role !== r"
-            class="ml-auto w-3.5 h-3.5 flex items-center text-gray-300 animate-spin"
-            v-html="SVG.progress_activity"
-          ></span>
+            class="ml-auto text-gray-300 animate-spin"
+          />
         </button>
       </div>
     </Transition>
@@ -728,7 +706,7 @@ async function submitInvite() {
         >
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center mb-4">
-              <span class="w-5 h-5 flex items-center text-amber-600" v-html="SVG.block"></span>
+              <AppIcon icon="block-outline" size="20" class="text-amber-600" />
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Deactivate user?</h2>
             <p class="text-sm text-gray-500">
@@ -820,7 +798,7 @@ async function submitInvite() {
         >
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center mb-4">
-              <span class="w-5 h-5 flex items-center text-red-500" v-html="SVG.delete"></span>
+              <AppIcon icon="delete-outline" size="20" class="text-red-500" />
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Delete user?</h2>
             <p class="text-sm text-gray-500">

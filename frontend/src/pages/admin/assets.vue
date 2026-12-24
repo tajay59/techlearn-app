@@ -21,37 +21,6 @@ import { problemKind, uploadErrorMessage } from '@/utils/apiError'
 
 const auth = useAuthStore()
 
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-  upload: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
-  upload_file: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="12 12 12 18"/><polyline points="9 15 12 12 15 15"/></svg>`,
-  check_circle: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  error: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-  delete_forever: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><line x1="10" y1="11" x2="14" y2="15"/><line x1="14" y1="11" x2="10" y2="15"/></svg>`,
-  restore: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
-  refresh: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`,
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-  progress_activity: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-  expand_more: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-  link: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
-  search: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
-  close: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  sort_az: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>`,
-  check_box: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="9 12 11 14 15 10"/></svg>`,
-  tag: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
-  add: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-}
-
 // ── Types ──────────────────────────────────────────────────────────────────
 
 interface WorkerStatus {
@@ -820,7 +789,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
           class="relative flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors"
           @click="fileInput?.click()"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.upload"></span>
+          <AppIcon icon="upload-outline" size="16" />
           Upload
           <!-- active-upload badge -->
           <span
@@ -839,12 +808,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
           "
           @click="queueOpen = !queueOpen"
         >
-          <span
+          <AppIcon
+            icon="progress-activity-outline"
+            size="14"
             v-if="uploading"
-            class="w-3.5 h-3.5 flex items-center animate-spin"
-            v-html="SVG.progress_activity"
-          ></span>
-          <span v-else class="w-3.5 h-3.5 flex items-center" v-html="SVG.upload_file"></span>
+            class="animate-spin"
+          />
+          <AppIcon icon="upload-file-outline" size="14" v-else />
           <span class="tabular-nums">{{
             uploadQueue.filter(
               r => r.status !== 'done' && r.status !== 'error' && r.status !== 'cancelled',
@@ -868,10 +838,10 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
           class="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium"
           :class="toast.type === 'ok' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <span
-            class="w-4 h-4 flex items-center"
-            v-html="toast.type === 'ok' ? SVG.check_circle : SVG.error"
-          ></span>
+          <AppIcon
+            :icon="toast.type === 'ok' ? 'check-circle-outline' : 'error-outline'"
+            size="16"
+          />
           {{ toast.msg }}
         </div>
       </Transition>
@@ -906,7 +876,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             "
             @click="setTypeFilter('trash')"
           >
-            <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.delete"></span>
+            <AppIcon icon="delete-outline" size="14" />
             <span class="text-xs font-semibold tracking-wide">Trash</span>
           </button>
         </div>
@@ -915,10 +885,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
         <div v-if="typeFilter !== 'trash'" class="flex items-center gap-2 mt-3 mb-4">
           <!-- Search -->
           <div class="relative flex-1 max-w-sm">
-            <span
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 flex items-center text-gray-400 pointer-events-none"
-              v-html="SVG.search"
-            ></span>
+            <AppIcon
+              icon="search-outline"
+              size="14"
+              class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            />
             <input
               :value="searchQ"
               type="search"
@@ -942,16 +913,17 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                 }
               "
             >
-              <span v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="16" />
             </button>
           </div>
 
           <!-- Sort -->
           <div class="relative">
-            <span
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 flex items-center text-gray-400 pointer-events-none"
-              v-html="SVG.sort_az"
-            ></span>
+            <AppIcon
+              icon="sort"
+              size="14"
+              class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            />
             <select
               v-model="sortBy"
               class="pl-8 pr-8 py-1.5 text-sm border border-gray-200 rounded-lg outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-200 bg-white appearance-none cursor-pointer transition-colors text-gray-700"
@@ -960,10 +932,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                 {{ opt.label }}
               </option>
             </select>
-            <span
-              class="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 flex items-center text-gray-400 pointer-events-none"
-              v-html="SVG.expand_more"
-            ></span>
+            <AppIcon
+              icon="expand-more"
+              size="14"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            />
           </div>
 
           <!-- Purpose -->
@@ -976,10 +949,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                 {{ opt.label }}
               </option>
             </select>
-            <span
-              class="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 flex items-center text-gray-400 pointer-events-none"
-              v-html="SVG.expand_more"
-            ></span>
+            <AppIcon
+              icon="expand-more"
+              size="14"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            />
           </div>
 
           <!-- Result count -->
@@ -1021,22 +995,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             "
             @click="setActiveTag(activeTag === tag ? null : tag)"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path
-                d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
-              />
-              <line x1="7" y1="7" x2="7.01" y2="7" />
-            </svg>
+            <AppIcon icon="sell_outline" size="10" />
             {{ tag }}
           </button>
         </div>
@@ -1061,11 +1020,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
             :class="dragover ? 'bg-blue-100' : 'bg-gray-100'"
           >
-            <span
-              class="w-5 h-5 flex items-center"
+            <AppIcon
+              icon="upload-file-outline"
+              size="20"
               :class="dragover ? 'text-blue-500' : 'text-gray-400'"
-              v-html="SVG.upload_file"
-            ></span>
+            />
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-sm font-medium text-gray-700">Drop files or click to upload</p>
@@ -1088,7 +1047,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               :title="allSelected ? 'Deselect all' : 'Select all'"
               @click="toggleSelectAll"
             >
-              <span v-html="allSelected ? SVG.check_box : SVG.check_box" class="opacity-60"></span>
+              <AppIcon
+                :icon="allSelected ? 'check-box-outline' : 'check-box-outline'"
+                size="16"
+                class="opacity-60"
+              />
             </button>
             <span class="text-sm font-medium tabular-nums">{{ selectedCount }} selected</span>
             <div class="flex-1"></div>
@@ -1099,7 +1062,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 transition-colors"
                 @click="bulkTagOpen = !bulkTagOpen"
               >
-                <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.tag"></span>
+                <AppIcon icon="sell-outline" size="14" />
                 Add tag
               </button>
               <div
@@ -1125,12 +1088,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                     :disabled="!bulkTagInput.trim() || bulkActioning"
                     @click="bulkAddTag"
                   >
-                    <span
+                    <AppIcon
+                      icon="progress-activity-outline"
+                      size="12"
                       v-if="bulkActioning"
-                      class="w-3 h-3 flex items-center animate-spin"
-                      v-html="SVG.progress_activity"
-                    ></span>
-                    <span v-else class="w-3 h-3 flex items-center" v-html="SVG.add"></span>
+                      class="animate-spin"
+                    />
+                    <AppIcon icon="add-outline" size="12" v-else />
                   </button>
                 </div>
               </div>
@@ -1142,12 +1106,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               :disabled="bulkActioning"
               @click="bulkDelete"
             >
-              <span
+              <AppIcon
+                icon="progress-activity-outline"
+                size="14"
                 v-if="bulkActioning"
-                class="w-3.5 h-3.5 flex items-center animate-spin"
-                v-html="SVG.progress_activity"
-              ></span>
-              <span v-else class="w-3.5 h-3.5 flex items-center" v-html="SVG.delete"></span>
+                class="animate-spin"
+              />
+              <AppIcon icon="delete-outline" size="14" v-else />
               Delete
             </button>
 
@@ -1157,7 +1122,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               title="Clear selection"
               @click="clearSelection"
             >
-              <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="14" />
             </button>
           </div>
         </Transition>
@@ -1175,29 +1140,27 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               :disabled="bulkActioning"
               @click="bulkRestore"
             >
-              <span
+              <AppIcon
+                icon="progress-activity-outline"
+                size="14"
                 v-if="bulkActioning"
-                class="w-3.5 h-3.5 flex items-center animate-spin"
-                v-html="SVG.progress_activity"
-              ></span>
-              <span v-else class="w-3.5 h-3.5 flex items-center" v-html="SVG.restore"></span>
+                class="animate-spin"
+              />
+              <AppIcon icon="restore-from-trash-outline" size="14" v-else />
               Restore
             </button>
             <button
               class="p-1.5 text-white/60 hover:text-white transition-colors"
               @click="clearSelection"
             >
-              <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="14" />
             </button>
           </div>
         </Transition>
 
         <!-- ── Loading ─────────────────────────────────────────────────────── -->
         <div v-if="loading" class="flex items-center justify-center py-20">
-          <span
-            class="w-8 h-8 flex items-center text-gray-300 animate-spin"
-            v-html="SVG.progress_activity"
-          ></span>
+          <AppIcon icon="progress-activity-outline" size="32" class="text-gray-300 animate-spin" />
         </div>
 
         <!-- ── Empty ───────────────────────────────────────────────────────── -->
@@ -1205,10 +1168,11 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
           v-else-if="typeFilter !== 'trash' && filtered.length === 0"
           class="bg-white rounded-2xl border border-gray-200 py-16 text-center"
         >
-          <span
-            class="w-10 h-10 flex items-center text-gray-200 mx-auto mb-3"
-            v-html="searchQ || activeTag ? SVG.search : SVG.perm_media"
-          ></span>
+          <AppIcon
+            :icon="searchQ || activeTag ? 'search-outline' : 'perm-media-outline'"
+            size="40"
+            class="text-gray-200 mx-auto mb-3"
+          />
           <template v-if="searchQ">
             <p class="text-sm font-medium text-gray-500">No results for "{{ searchQ }}"</p>
             <p class="text-xs text-gray-400 mt-1">
@@ -1242,7 +1206,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             v-if="trashAssets.length === 0"
             class="bg-white rounded-2xl border border-gray-200 py-16 text-center"
           >
-            <span class="w-10 h-10 flex items-center text-gray-200 mb-3" v-html="SVG.delete"></span>
+            <AppIcon icon="delete-outline" size="40" class="text-gray-200 mb-3" />
             <p class="text-sm text-gray-400">Trash is empty.</p>
           </div>
           <div v-else class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
@@ -1263,7 +1227,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                           : (selectedIds = new Set(trashAssets.map(a => a.id)))
                       "
                     >
-                      <span v-html="SVG.check_box"></span>
+                      <AppIcon icon="check-box-outline" size="16" />
                     </button>
                   </th>
                   <th
@@ -1301,7 +1265,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                       "
                       @click.stop="toggleSelect(asset.id)"
                     >
-                      <span v-html="SVG.check_box"></span>
+                      <AppIcon icon="check-box-outline" size="16" />
                     </button>
                   </td>
                   <td class="px-5 py-3">
@@ -1327,7 +1291,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                         :disabled="restoring === asset.id"
                         @click="onRestore(asset)"
                       >
-                        <span class="w-3 h-3 flex items-center" v-html="SVG.restore"></span>
+                        <AppIcon icon="restore-from-trash-outline" size="12" />
                         {{ restoring === asset.id ? '…' : 'Restore' }}
                       </button>
                       <button
@@ -1335,7 +1299,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                         title="Permanently delete"
                         @click="trashDelTarget = asset"
                       >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.delete_forever"></span>
+                        <AppIcon icon="delete-forever-outline" size="16" />
                       </button>
                     </div>
                   </td>
@@ -1419,20 +1383,12 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               />
 
               <!-- Video play-icon placeholder (no poster or poster failed) -->
-              <svg
+              <AppIcon
                 v-else-if="asset.asset_type === 'video'"
-                xmlns="http://www.w3.org/2000/svg"
-                class="w-10 h-10 text-gray-300"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none" />
-              </svg>
+                icon="play_circle_outline"
+                size="40"
+                class="text-gray-300"
+              />
 
               <!-- PDF thumbnail (server-extracted first-page preview) -->
               <img
@@ -1445,22 +1401,12 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               />
 
               <!-- PDF icon placeholder (no thumbnail or thumbnail failed) -->
-              <svg
+              <AppIcon
                 v-else-if="asset.asset_type === 'pdf'"
-                xmlns="http://www.w3.org/2000/svg"
-                class="w-10 h-10 text-gray-300"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-              </svg>
+                icon="article_outline"
+                size="40"
+                class="text-gray-300"
+              />
 
               <!-- Transcode progress bar + % label (video processing) -->
               <div
@@ -1501,7 +1447,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                       : 'bg-white/90 text-gray-400 hover:text-blue-600'
                   "
                 >
-                  <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.check_box"></span>
+                  <AppIcon icon="check-box-outline" size="14" />
                 </div>
               </div>
 
@@ -1514,21 +1460,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                   title="View details"
                   @click.stop="openDetail(asset)"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="w-4 h-4"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
+                  <AppIcon icon="visibility_outline" size="16" />
                 </button>
                 <button
                   v-if="asset.asset_type === 'video' && asset.transcode_status === 'failed'"
@@ -1537,14 +1469,14 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                   :disabled="retryingId === asset.id"
                   @click.stop="onRetry(asset)"
                 >
-                  <span class="w-4 h-4 flex items-center" v-html="SVG.refresh"></span>
+                  <AppIcon icon="refresh-outline" size="16" />
                 </button>
                 <button
                   class="p-1.5 bg-white rounded-lg text-red-500 hover:bg-red-50 transition-colors"
                   title="Delete"
                   @click.stop="delTarget = asset"
                 >
-                  <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
+                  <AppIcon icon="delete-outline" size="16" />
                 </button>
               </div>
             </div>
@@ -1600,7 +1532,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                   title="Edit alt text"
                   @click.stop="startAltEdit(asset)"
                 >
-                  <span class="w-3 h-3 flex items-center" v-html="SVG.edit"></span>
+                  <AppIcon icon="edit-outline" size="12" />
                   <span class="truncate">{{ asset.alt_text || 'Add alt text' }}</span>
                   <span v-if="altSavedId === asset.id" class="text-green-500 shrink-0">✓</span>
                 </button>
@@ -1620,7 +1552,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                     :title="allSelected ? 'Deselect all' : 'Select all'"
                     @click="toggleSelectAll"
                   >
-                    <span v-html="SVG.check_box"></span>
+                    <AppIcon icon="check-box-outline" size="16" />
                   </button>
                 </th>
                 <th
@@ -1678,7 +1610,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                     "
                     @click.stop="toggleSelect(asset.id)"
                   >
-                    <span v-html="SVG.check_box"></span>
+                    <AppIcon icon="check-box-outline" size="16" />
                   </button>
                 </td>
                 <td class="px-5 py-3">
@@ -1768,21 +1700,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                       title="View details"
                       @click="openDetail(asset)"
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="w-4 h-4"
-                      >
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
+                      <AppIcon icon="visibility_outline" size="16" />
                     </button>
                     <button
                       v-if="asset.asset_type === 'video' && asset.transcode_status === 'failed'"
@@ -1791,13 +1709,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
                       :disabled="retryingId === asset.id"
                       @click="onRetry(asset)"
                     >
-                      <span class="w-4 h-4 flex items-center" v-html="SVG.refresh"></span>
+                      <AppIcon icon="refresh-outline" size="16" />
                     </button>
                     <button
                       class="p-1 text-gray-400 hover:text-red-500 transition-colors"
                       @click="delTarget = asset"
                     >
-                      <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
+                      <AppIcon icon="delete-outline" size="16" />
                     </button>
                   </div>
                 </td>
@@ -1813,12 +1731,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             :disabled="assetsLoading"
             @click="loadMore"
           >
-            <span
+            <AppIcon
+              icon="progress-activity-outline"
+              size="16"
               v-if="assetsLoading"
-              class="w-4 h-4 flex items-center animate-spin"
-              v-html="SVG.progress_activity"
-            ></span>
-            <span v-else class="w-4 h-4 flex items-center" v-html="SVG.expand_more"></span>
+              class="animate-spin"
+            />
+            <AppIcon icon="expand-more" size="16" v-else />
             Load more
           </button>
           <span class="text-xs text-gray-400">{{ assets.length }} of {{ total }}</span>
@@ -1836,7 +1755,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden">
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center mb-4">
-              <span class="w-5 h-5 flex items-center text-red-500" v-html="SVG.delete"></span>
+              <AppIcon icon="delete-outline" size="20" class="text-red-500" />
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Move to trash?</h2>
             <p class="text-sm text-gray-500">
@@ -1879,7 +1798,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden">
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center mb-4">
-              <span class="w-5 h-5 flex items-center text-amber-600" v-html="SVG.link"></span>
+              <AppIcon icon="link-outline" size="20" class="text-amber-600" />
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Asset is in use</h2>
             <p class="text-sm text-gray-500 mb-2">
@@ -1926,16 +1845,13 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
       >
         <!-- Panel header -->
         <div class="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-          <span
+          <AppIcon
+            icon="progress-activity-outline"
+            size="14"
             v-if="uploading"
-            class="w-3.5 h-3.5 flex items-center text-blue-500 animate-spin"
-            v-html="SVG.progress_activity"
-          ></span>
-          <span
-            v-else
-            class="w-3.5 h-3.5 flex items-center text-gray-400"
-            v-html="SVG.upload_file"
-          ></span>
+            class="text-blue-500 animate-spin"
+          />
+          <AppIcon icon="upload-file-outline" size="14" v-else class="text-gray-400" />
           <p class="flex-1 text-xs font-semibold text-gray-700">
             {{ uploading ? 'Uploading…' : 'Upload queue' }}
           </p>
@@ -1955,7 +1871,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
             class="p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
             @click="queueOpen = false"
           >
-            <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.close"></span>
+            <AppIcon icon="close-outline" size="14" />
           </button>
         </div>
 
@@ -1964,26 +1880,30 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
           <div v-for="row in uploadQueue" :key="row.id" class="flex items-center gap-3 px-4 py-2.5">
             <!-- Status icon -->
             <span class="shrink-0 w-4 h-4 flex items-center">
-              <span
+              <AppIcon
+                icon="progress-activity-outline"
+                size="16"
                 v-if="row.status === 'uploading' || row.status === 'transcoding'"
-                class="w-4 h-4 flex items-center text-blue-500 animate-spin"
-                v-html="SVG.progress_activity"
-              ></span>
-              <span
+                class="text-blue-500 animate-spin"
+              />
+              <AppIcon
+                icon="check-circle-outline"
+                size="16"
                 v-else-if="row.status === 'done'"
-                class="w-4 h-4 flex items-center text-green-500"
-                v-html="SVG.check_circle"
-              ></span>
-              <span
+                class="text-green-500"
+              />
+              <AppIcon
+                icon="error-outline"
+                size="16"
                 v-else-if="row.status === 'error'"
-                class="w-4 h-4 flex items-center text-red-400"
-                v-html="SVG.error"
-              ></span>
-              <span
+                class="text-red-400"
+              />
+              <AppIcon
+                icon="close-outline"
+                size="16"
                 v-else-if="row.status === 'cancelled'"
-                class="w-4 h-4 flex items-center text-gray-300"
-                v-html="SVG.close"
-              ></span>
+                class="text-gray-300"
+              />
               <span v-else class="w-3 h-3 rounded-full border-2 border-gray-300 shrink-0"></span>
             </span>
 
@@ -2026,7 +1946,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               title="Cancel"
               @click="cancelCurrentUpload"
             >
-              <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="14" />
             </button>
             <button
               v-else
@@ -2034,7 +1954,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
               title="Remove"
               @click="uploadQueue = uploadQueue.filter(r => r.id !== row.id)"
             >
-              <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="14" />
             </button>
           </div>
         </div>
@@ -2068,10 +1988,7 @@ watch([typeFilter, searchQ, activeTag, purposeFilter], clearSelection)
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden">
           <div class="p-6">
             <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center mb-4">
-              <span
-                class="w-5 h-5 flex items-center text-red-500"
-                v-html="SVG.delete_forever"
-              ></span>
+              <AppIcon icon="delete-forever-outline" size="20" class="text-red-500" />
             </div>
             <h2 class="font-semibold text-gray-900 mb-1">Permanently delete?</h2>
             <p class="text-sm text-gray-500">

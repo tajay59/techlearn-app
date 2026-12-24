@@ -75,7 +75,7 @@ Cases for PRD section 6.12 (ADM-1 to ADM-6). Invitations and sign-up settings ar
 1. As an admin, in Admin › Settings › Font pairings, add a pairing (a heading and a body font) and edit an existing one.
 2. As the seed author, open Fonts in the builder.
 
-**Expected:** The new and edited pairings are offered to the author and apply as in TC-BLD-11.
+**Expected:** The new and edited pairings are offered to the author and apply as in TC-BLD-11. A pairing with a font TechLearn no longer offers is marked in the list and not offered.
 
 ## ADM-3 Site name, description and banners
 

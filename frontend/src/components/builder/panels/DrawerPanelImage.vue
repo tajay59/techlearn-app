@@ -40,27 +40,15 @@ const ALIGNMENT_OPTIONS = [
 // ── Padding / Margin link state ────────────────────────────────────────────
 
 const POS_ICONS: Record<string, string> = {
-  'left top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M16 7H8a1 1 0 0 0-1 1v8a1 1 0 0 0 1.707.707l8-8A1 1 0 0 0 16 7" clip-rule="evenodd"/></svg>',
-  'center top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M17 15a1 1 0 0 0 .707-1.707l-5-5a1 1 0 0 0-1.414 0l-5 5A1 1 0 0 0 7 15z" clip-rule="evenodd"/></svg>',
-  'right top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M17 16V8a1 1 0 0 0-1-1H8a1 1 0 0 0-.707 1.707l8 8A1 1 0 0 0 17 16" clip-rule="evenodd"/></svg>',
-  'left center':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M15 7a1 1 0 0 0-1.707-.707l-5 5a1 1 0 0 0 0 1.414l5 5A1 1 0 0 0 15 17z" clip-rule="evenodd"/></svg>',
-  center:
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22"/></svg>',
-  'right center':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M9 17a1 1 0 0 0 1.707.707l5-5a1 1 0 0 0 0-1.414l-5-5A1 1 0 0 0 9 7z" clip-rule="evenodd"/></svg>',
-  'left bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M7 8v8a1 1 0 0 0 1 1h8a1 1 0 0 0 .707-1.707l-8-8A1 1 0 0 0 7 8" clip-rule="evenodd"/></svg>',
-  'center bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M7 9a1 1 0 0 0-.707 1.707l5 5a1 1 0 0 0 1.414 0l5-5A1 1 0 0 0 17 9z" clip-rule="evenodd"/></svg>',
-  'right bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path transform="translate(24,0) scale(-1,1)" fill="currentColor" fill-rule="evenodd" d="M7 8v8a1 1 0 0 0 1 1h8a1 1 0 0 0 .707-1.707l-8-8A1 1 0 0 0 7 8" clip-rule="evenodd"/></svg>',
-}
-function posIcon(pos: string) {
-  return POS_ICONS[pos] ?? pos
+  'left top': 'north_west',
+  'center top': 'north',
+  'right top': 'north_east',
+  'left center': 'west',
+  center: 'circle',
+  'right center': 'east',
+  'left bottom': 'south_west',
+  'center bottom': 'south',
+  'right bottom': 'south_east',
 }
 </script>
 
@@ -344,8 +332,9 @@ function posIcon(pos: string) {
               "
               :title="pos"
               @click="update('imageObjectPosition', pos)"
-              v-html="posIcon(pos)"
-            />
+            >
+              <AppIcon :icon="POS_ICONS[pos]" size="18" />
+            </button>
           </div>
         </div>
 

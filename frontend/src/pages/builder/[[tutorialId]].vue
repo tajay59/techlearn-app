@@ -7,7 +7,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useFontPairingStore } from '@/stores/fontPairing'
-import { loadAllFonts } from '@/utils/tutorialFonts'
+import { droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
@@ -44,8 +44,12 @@ const { componentDrawer } = storeToRefs(ui)
 
 const themeFonts = computed(() => {
   const theme = tutorialStore.current?.theme
-  const name = (s?: string | null) => s?.split(',')[0].replace(/'/g, '').trim() ?? null
-  return { heading: name(theme?.heading_font), body: name(theme?.body_font) }
+  const name = (s?: string | null) => (s ? fontName(s) : null)
+  return {
+    heading: name(theme?.heading_font),
+    body: name(theme?.body_font),
+    dropped: [theme?.heading_font, theme?.body_font].some(f => droppedFont(f)),
+  }
 })
 
 // ── UI state ────────────────────────────────────────────────────────────────
@@ -488,14 +492,7 @@ async function handlePushLive() {
         class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
         @click="router.push('/dashboard')"
       >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            d="M10 19l-7-7m0 0l7-7m-7 7h18"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-          />
-        </svg>
+        <AppIcon icon="arrow_back" size="16" />
       </button>
 
       <!-- The bar must fit a 1,280 px window (Design Brief DES-19). Below 1,536 px
@@ -547,13 +544,7 @@ async function handlePushLive() {
           title="Undo (Ctrl+Z)"
           @click="handleUndo"
         >
-          <svg class="h-6 w-6" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <path
-              fill="currentColor"
-              d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L3.71 8.71C3.08 8.08 2 8.52 2 9.41V15c0 .55.45 1 1 1h5.59c.89 0 1.34-1.08.71-1.71l-1.91-1.91c1.39-1.16 3.16-1.88 5.12-1.88c3.16 0 5.89 1.84 7.19 4.5c.27.56.91.84 1.5.64c.71-.23 1.07-1.04.75-1.72C20.23 10.42 16.65 8 12.5 8"
-            />
-          </svg>
+          <AppIcon icon="undo" size="24" />
         </button>
         <button
           :disabled="!builder.redoStack.length"
@@ -561,13 +552,7 @@ async function handlePushLive() {
           title="Redo (Ctrl+Y)"
           @click="handleRedo"
         >
-          <svg class="h-6 w-6" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <path
-              fill="currentColor"
-              d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.16 0-7.74 2.42-9.44 5.93c-.32.67.04 1.47.75 1.71c.59.2 1.23-.08 1.5-.64c1.3-2.66 4.03-4.5 7.19-4.5c1.95 0 3.73.72 5.12 1.88l-1.91 1.91c-.63.63-.19 1.71.7 1.71H21c.55 0 1-.45 1-1V9.41c0-.89-1.08-1.34-1.71-.71z"
-            />
-          </svg>
+          <AppIcon icon="redo" size="24" />
         </button>
       </div>
 
@@ -585,26 +570,7 @@ async function handlePushLive() {
         title="Version history"
         @click="showVersions = !showVersions"
       >
-        <svg class="h-6 w-6" viewBox="0 0 24 24">
-          <path d="M0 0h24v24H0z" fill="none" />
-          <g fill="none">
-            <circle cx="12" cy="12" r="9" fill="currentColor" opacity=".16" />
-            <path
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M5.636 18.364A9 9 0 1 0 3 12.004V14"
-            />
-            <path
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="m1 12l2 2l2-2m6-4v5h5"
-            />
-          </g>
-        </svg>
+        <AppIcon icon="history" size="24" />
       </button>
 
       <button
@@ -612,25 +578,7 @@ async function handlePushLive() {
         title="Asset library"
         @click="showAssetLibrary = true"
       >
-        <svg class="h-6 w-6" viewBox="0 0 24 24">
-          <path d="M0 0h24v24H0z" fill="none" />
-          <path
-            fill="currentColor"
-            fill-rule="evenodd"
-            d="M8.672 7.542h6.656c3.374 0 5.062 0 6.01.987s.724 2.511.278 5.56l-.422 2.892c-.35 2.391-.525 3.587-1.422 4.303s-2.22.716-4.867.716h-5.81c-2.646 0-3.97 0-4.867-.716s-1.072-1.912-1.422-4.303l-.422-2.892c-.447-3.049-.67-4.573.278-5.56s2.636-.987 6.01-.987M8 18c0-.414.373-.75.833-.75h6.334c.46 0 .833.336.833.75s-.373.75-.833.75H8.833c-.46 0-.833-.336-.833-.75"
-            clip-rule="evenodd"
-          />
-          <path
-            fill="currentColor"
-            d="M8.51 2h6.98c.233 0 .41 0 .567.015c1.108.109 2.014.775 2.399 1.672H5.544c.385-.897 1.292-1.563 2.4-1.672C8.099 2 8.278 2 8.51 2"
-            opacity=".4"
-          />
-          <path
-            fill="currentColor"
-            d="M6.31 4.723c-1.39 0-2.53.84-2.91 1.953l-.024.07a8 8 0 0 1 1.232-.253c1.08-.138 2.446-.138 4.032-.138h6.892c1.586 0 2.952 0 4.032.138c.42.054.834.133 1.232.253l-.023-.07c-.38-1.114-1.52-1.953-2.911-1.953z"
-            opacity=".7"
-          />
-        </svg>
+        <AppIcon icon="photo_library_outline" size="24" />
       </button>
 
       <div class="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
@@ -647,42 +595,11 @@ async function handlePushLive() {
           @click="updateDrawerState(mode)"
         >
           <div class="flex gap-3 items-center">
-            <svg v-if="mode == 'edit'" class="size-6" viewBox="0 0 24 24">
-              <path d="M0 0h24v24H0z" fill="none" />
-              <path
-                fill="currentColor"
-                d="M5 19h1.425L16.2 9.225L14.775 7.8L5 17.575zm-1 2q-.425 0-.712-.288T3 20v-2.425q0-.4.15-.763t.425-.637L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.437.65T21 6.4q0 .4-.138.763t-.437.662l-12.6 12.6q-.275.275-.638.425t-.762.15zM19 6.4L17.6 5zm-3.525 2.125l-.7-.725L16.2 9.225z"
-              />
-            </svg>
+            <AppIcon v-if="mode == 'edit'" icon="edit_outline" size="24" />
 
-            <svg v-else-if="mode == 'preview'" class="size-6" viewBox="0 0 48 48">
-              <path d="M0 0h48v48H0z" fill="none" />
-              <defs>
-                <mask id="SVG544unEnd">
-                  <g fill="#555" stroke="#fff" stroke-linejoin="round" stroke-width="4">
-                    <path
-                      d="M24 36c11.046 0 20-12 20-12s-8.954-12-20-12S4 24 4 24s8.954 12 20 12Z"
-                    />
-                    <path d="M24 29a5 5 0 1 0 0-10a5 5 0 0 0 0 10Z" />
-                  </g>
-                </mask>
-              </defs>
-              <path fill="currentColor" d="M0 0h48v48H0z" mask="url(#SVG544unEnd)" />
-            </svg>
+            <AppIcon v-else-if="mode == 'preview'" icon="visibility_outline" size="24" />
 
-            <svg v-else-if="mode == 'mobile'" class="size-6" viewBox="0 0 1024 1024">
-              <path d="M0 0h1024v1024H0z" fill="none" />
-              <path
-                fill="currentColor"
-                d="M744 64H280c-35.3 0-64 28.7-64 64v768c0 35.3 28.7 64 64 64h464c35.3 0 64-28.7 64-64V128c0-35.3-28.7-64-64-64m-8 824H288V136h448z"
-              />
-              <path
-                fill="currentColor"
-                fill-opacity=".15"
-                d="M288 888h448V136H288zm224-142c22.1 0 40 17.9 40 40s-17.9 40-40 40s-40-17.9-40-40s17.9-40 40-40"
-              />
-              <path fill="currentColor" d="M472 786a40 40 0 1 0 80 0a40 40 0 1 0-80 0" />
-            </svg>
+            <AppIcon v-else-if="mode == 'mobile'" icon="smartphone_outline" size="24" />
 
             <p class="max-[1536px]:sr-only">{{ mode }}</p>
           </div>
@@ -707,21 +624,20 @@ async function handlePushLive() {
         :class="
           showFontExplorer ? 'bg-indigo-100 text-indigo-600' : 'text-gray-500 hover:bg-gray-100'
         "
-        title="Font Pairing Explorer"
+        :title="
+          themeFonts.dropped
+            ? 'Font Pairing Explorer: a font of this tutorial is no longer offered'
+            : 'Font Pairing Explorer'
+        "
         @click="showFontExplorer = !showFontExplorer"
       >
-        <svg class="h-6 w-6 min-[1536px]:mx-3" viewBox="0 0 24 24">
-          <path d="M0 0h24v24H0z" fill="none" />
-          <path
-            fill="currentColor"
-            d="M4 20h16V4H4zm7.07-14.5h1.86l5.11 13h-2.09l-1.14-3H9.17l-1.12 3H5.96zM12 7.98L9.93 13.5h4.14z"
-            opacity=".3"
-          />
-          <path
-            fill="currentColor"
-            d="M9.17 15.5h5.64l1.14 3h2.09l-5.11-13h-1.86l-5.11 13h2.09zM12 7.98l2.07 5.52H9.93zM20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 18H4V4h16z"
-          />
-        </svg>
+        <AppIcon icon="font_download_outline" size="24" class="min-[1536px]:mx-3" />
+        <AppIcon
+          v-if="themeFonts.dropped"
+          icon="warning_outline"
+          size="16"
+          class="text-st-warning"
+        />
 
         <template v-if="themeFonts.heading || themeFonts.body">
           <span
@@ -743,29 +659,7 @@ async function handlePushLive() {
         @click="handleSave"
       >
         <template #append>
-          <svg class="h-5 w-5" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <g fill="none">
-              <path
-                fill="currentColor"
-                fill-opacity=".25"
-                fill-rule="evenodd"
-                d="M3.879 3.879C3 4.757 3 6.172 3 9v6c0 2.828 0 4.243.879 5.121c.642.642 1.57.815 3.125.862Q7 20.54 7 20v-1c0-1.886 0-2.828.586-3.414S9.114 15 11 15h1c1.886 0 2.828 0 3.414.586S16 17.114 16 19v1q.001.55-.004.998c2.178-.012 3.356-.108 4.125-.877C21 19.243 21 17.828 21 15V7.828c0-.408 0-.613-.076-.796s-.22-.329-.51-.618l-2.828-2.828c-.29-.29-.434-.434-.617-.51C16.784 3 16.58 3 16.171 3H9c-2.828 0-4.243 0-5.121.879"
-                clip-rule="evenodd"
-              />
-              <path
-                stroke="currentColor"
-                stroke-width="1.2"
-                d="M16 21v-2c0-1.886 0-2.828-.586-3.414S13.886 15 12 15h-1c-1.886 0-2.828 0-3.414.586S7 17.114 7 19v2"
-              />
-              <path stroke="currentColor" stroke-linecap="round" stroke-width="1.2" d="M7 8h5" />
-              <path
-                stroke="currentColor"
-                stroke-width="1.2"
-                d="M3 9c0-2.828 0-4.243.879-5.121C4.757 3 6.172 3 9 3h7.172c.408 0 .613 0 .796.076s.329.22.618.51l2.828 2.828c.29.29.434.434.51.618c.076.183.076.388.076.796V15c0 2.828 0 4.243-.879 5.121C19.243 21 17.828 21 15 21H9c-2.828 0-4.243 0-5.121-.879C3 19.243 3 17.828 3 15z"
-              />
-            </g>
-          </svg>
+          <AppIcon icon="save_outline" size="20" />
         </template>
 
         Save</VBtn
@@ -781,21 +675,7 @@ async function handlePushLive() {
         @click="submitForReview"
       >
         <template #append>
-          <svg class="h-4 w-4" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <g
-              fill="none"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="1.5"
-            >
-              <path
-                d="M20 13V5.749a.6.6 0 0 0-.176-.425l-3.148-3.148A.6.6 0 0 0 16.252 2H4.6a.6.6 0 0 0-.6.6v18.8a.6.6 0 0 0 .6.6H14"
-              />
-              <path d="M16 2v3.4a.6.6 0 0 0 .6.6H20m-4 13h6m0 0l-3-3m3 3l-3 3" />
-            </g>
-          </svg>
+          <AppIcon icon="rate_review_outline" size="16" />
         </template>
 
         Submit for Review</VBtn
@@ -809,13 +689,7 @@ async function handlePushLive() {
         @click="handlePushLive"
       >
         <template #append>
-          <svg class="h-4 w-4" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <path
-              fill="currentColor"
-              d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM13 13v4h-2v-4H8l4-4 4 4h-3z"
-            />
-          </svg>
+          <AppIcon icon="cloud_upload_outline" size="16" />
         </template>
         Push to live
       </VBtn>

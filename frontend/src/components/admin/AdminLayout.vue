@@ -11,31 +11,31 @@ const navSections = [
   {
     label: 'OVERVIEW',
     items: [
-      { to: '/admin', label: 'Dashboard', icon: 'mdi-view-dashboard-outline' },
-      { to: '/admin/analytics', label: 'Analytics', icon: 'mdi-chart-bar' },
+      { to: '/admin', label: 'Dashboard', icon: 'dashboard_outline' },
+      { to: '/admin/analytics', label: 'Analytics', icon: 'bar_chart' },
     ],
   },
   {
     label: 'CONTENT',
     items: [
-      { to: '/admin/tutorials', label: 'Tutorials', icon: 'mdi-file-document-outline' },
-      { to: '/admin/assets', label: 'Asset library', icon: 'mdi-image-multiple-outline' },
-      { to: '/admin/products', label: 'Products', icon: 'mdi-package-variant-closed' },
+      { to: '/admin/tutorials', label: 'Tutorials', icon: 'article_outline' },
+      { to: '/admin/assets', label: 'Asset library', icon: 'photo_library_outline' },
+      { to: '/admin/products', label: 'Products', icon: 'inventory_2_outline' },
     ],
   },
   {
     label: 'PEOPLE',
     items: [
-      { to: '/admin/users', label: 'Users', icon: 'mdi-account-group-outline' },
-      { to: '/admin/audit', label: 'Audit log', icon: 'mdi-history' },
+      { to: '/admin/users', label: 'Users', icon: 'group_outline' },
+      { to: '/admin/audit', label: 'Audit log', icon: 'history' },
     ],
   },
   {
     label: 'PLATFORM',
     items: [
-      { to: '/admin/mqtt', label: 'MQTT brokers', icon: 'mdi-access-point', dot: true },
-      { to: '/admin/theme', label: 'Theme', icon: 'mdi-palette-outline' },
-      { to: '/admin/settings', label: 'Settings', icon: 'mdi-cog-outline' },
+      { to: '/admin/mqtt', label: 'MQTT brokers', icon: 'sensors', dot: true },
+      { to: '/admin/theme', label: 'Theme', icon: 'palette_outline' },
+      { to: '/admin/settings', label: 'Settings', icon: 'settings_outline' },
     ],
   },
 ]
@@ -124,11 +124,12 @@ async function handleLogout() {
                 </VAvatar>
               </template>
               <template #append>
-                <VTooltip location="end" text="Logout">
+                <VTooltip location="end" text="Sign out">
                   <template #activator="{ props }">
                     <VBtn
                       v-bind="props"
-                      icon="mdi-logout-variant"
+                      icon="logout"
+                      aria-label="Sign out"
                       variant="text"
                       size="small"
                       color="var(--b-muted)"

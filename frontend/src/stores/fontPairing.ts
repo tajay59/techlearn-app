@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/composables/useApi'
+import { droppedFont, fontName } from '@/utils/tutorialFonts'
 import type { FontPair, PairResult } from '@/types/fontPairing'
 
 type PairingMap = Map<string, PairResult[]>
@@ -12,7 +13,13 @@ export const useFontPairingStore = defineStore('fontPairing', () => {
 
   function _buildGraph(data: FontPair[]): PairingMap {
     const map = new Map<string, PairResult[]>()
-    for (const { font_a, font_b, score } of data) {
+    for (const pair of data) {
+      // Pairs an admin added earlier hold a CSS stack ("Inter, sans-serif")
+      const font_a = fontName(pair.font_a)
+      const font_b = fontName(pair.font_b)
+      const { score } = pair
+      // A pair with a font no longer offered stays stored, but isn't suggested
+      if (droppedFont(font_a) || droppedFont(font_b)) continue
       if (!map.has(font_a)) map.set(font_a, [])
       if (!map.has(font_b)) map.set(font_b, [])
       map.get(font_a)!.push({ font: font_b, score })

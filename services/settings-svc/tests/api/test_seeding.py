@@ -5,6 +5,8 @@ Every uvicorn worker seeds at start-up, so the seeders race: here many at the
 same moment, and one overtaking another at every step (`overtake`)."""
 
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -20,6 +22,12 @@ pytestmark = pytest.mark.asyncio
 PAIRS = sorted((*sorted([a, b]), score) for a, b, score in _PAIRING_SEED)
 OLD_URL = "/assets/images/optimized/3f0c2d9e-aaaa-4bbb-8ccc-123456789abc.webp"
 NEW_URL = "/media/3f0c2d9e-aaaa-4bbb-8ccc-123456789abc"
+
+
+async def test_seeded_pairs_name_only_fonts_authors_can_choose():
+    contract = Path(__file__).parents[4] / "tests/contracts/theme.json"
+    offered = json.loads(contract.read_text("utf-8"))["tutorial_fonts"]
+    assert {font for a, b, _ in _PAIRING_SEED for font in (a, b)} <= set(offered)
 
 
 @pytest_asyncio.fixture

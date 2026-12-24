@@ -58,7 +58,7 @@ function onAssetSelect(id: string) {
                       variant="outlined"
                       size="small"
                       color="primary"
-                      prepend-icon="mdi-folder-open-outline"
+                      prepend-icon="folder_open_outline"
                       @click="assetPickerOpen = true"
                       >Browse</VBtn
                     >
@@ -66,7 +66,7 @@ function onAssetSelect(id: string) {
                       v-if="p.asset_id"
                       variant="text"
                       size="small"
-                      icon="mdi-close"
+                      icon="close"
                       color="error"
                       @click="update('asset_id', '')"
                     />

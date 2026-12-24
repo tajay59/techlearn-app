@@ -6,8 +6,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import api from '@/composables/useApi'
-import { loadAllFonts } from '@/utils/tutorialFonts'
-import { FONT_OPTIONS } from '@/composables/useBlockPanel'
+import { FONT_OPTIONS, droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import SimulationSitesPanel from '@/components/admin/SimulationSitesPanel.vue'
 import { MEDIA_POSITIONS, slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
@@ -352,25 +351,6 @@ function pairScoreBg(score: number) {
   if (score >= 70) return '#ffedd5'
   return '#f3f4f6'
 }
-
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-  check_circle: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  error: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  progress_activity: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-  save: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
-  font_download: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-}
 </script>
 
 <template>
@@ -392,12 +372,13 @@ const SVG: Record<string, string> = {
             "
             @click="saveBanners"
           >
-            <span
+            <AppIcon
+              icon="progress-activity-outline"
+              size="16"
               v-if="bannerSaving || bannerUploading"
-              class="w-4 h-4 flex items-center animate-spin"
-              v-html="SVG.progress_activity"
-            ></span>
-            <span v-else class="w-4 h-4 flex items-center" v-html="SVG.save"></span>
+              class="animate-spin"
+            />
+            <AppIcon icon="save-outline" size="16" v-else />
             {{ bannerUploading ? 'Uploading…' : bannerSaving ? 'Saving…' : 'Save banners' }}
           </button>
           <!-- Site settings save button: only on the Site tab -->
@@ -412,12 +393,13 @@ const SVG: Record<string, string> = {
             "
             @click="save"
           >
-            <span
+            <AppIcon
+              icon="progress-activity-outline"
+              size="16"
               v-if="saving"
-              class="w-4 h-4 flex items-center animate-spin"
-              v-html="SVG.progress_activity"
-            ></span>
-            <span v-else class="w-4 h-4 flex items-center" v-html="SVG.save"></span>
+              class="animate-spin"
+            />
+            <AppIcon icon="save-outline" size="16" v-else />
             {{ saving ? 'Saving…' : 'Save changes' }}
           </button>
         </div>
@@ -430,10 +412,10 @@ const SVG: Record<string, string> = {
           class="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium"
           :class="toast.type === 'ok' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <span
-            class="w-4 h-4 flex items-center"
-            v-html="toast.type === 'ok' ? SVG.check_circle : SVG.error"
-          ></span>
+          <AppIcon
+            :icon="toast.type === 'ok' ? 'check-circle-outline' : 'error-outline'"
+            size="16"
+          />
           {{ toast.msg }}
         </div>
       </Transition>
@@ -476,7 +458,7 @@ const SVG: Record<string, string> = {
           "
           @click="activeTab = 'font-pairings'"
         >
-          <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.font_download"></span>
+          <AppIcon icon="font-download-outline" size="14" />
           Font Pairings
         </button>
         <button
@@ -620,10 +602,11 @@ const SVG: Record<string, string> = {
                   v-if="bannerUploading"
                   class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 z-10"
                 >
-                  <span
-                    class="w-7 h-7 flex items-center text-blue-500 animate-spin"
-                    v-html="SVG.progress_activity"
-                  ></span>
+                  <AppIcon
+                    icon="progress-activity-outline"
+                    size="28"
+                    class="text-blue-500 animate-spin"
+                  />
                   <span class="text-xs font-medium text-gray-500">Uploading…</span>
                 </div>
 
@@ -814,38 +797,13 @@ const SVG: Record<string, string> = {
                   class="w-7 h-7 rounded border border-gray-200 bg-white text-gray-600 inline-flex items-center justify-center hover:bg-gray-50 transition-colors"
                   @click="bannerGo((bannerIndex - 1 + banners.length) % banners.length)"
                 >
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="rotate-180"
-                  >
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                  </svg>
+                  <AppIcon icon="arrow_forward" size="11" class="rotate-180" />
                 </button>
                 <button
                   class="w-7 h-7 rounded border border-gray-200 bg-white text-gray-600 inline-flex items-center justify-center hover:bg-gray-50 transition-colors"
                   @click="bannerGo((bannerIndex + 1) % banners.length)"
                 >
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                  </svg>
+                  <AppIcon icon="arrow_forward" size="11" />
                 </button>
               </div>
 
@@ -975,7 +933,7 @@ const SVG: Record<string, string> = {
                     <option
                       v-for="f in FONT_OPTIONS.filter(f => f.value)"
                       :key="f.value"
-                      :value="f.value"
+                      :value="f.label"
                       :style="{ fontFamily: f.value }"
                     >
                       {{ f.label }}
@@ -993,7 +951,7 @@ const SVG: Record<string, string> = {
                     <option
                       v-for="f in FONT_OPTIONS.filter(f => f.value)"
                       :key="f.value"
-                      :value="f.value"
+                      :value="f.label"
                       :style="{ fontFamily: f.value }"
                     >
                       {{ f.label }}
@@ -1020,11 +978,12 @@ const SVG: Record<string, string> = {
                   "
                   @click="addPairing"
                 >
-                  <span
+                  <AppIcon
+                    icon="progress-activity-outline"
+                    size="14"
                     v-if="addingPairing"
-                    class="w-3.5 h-3.5 flex items-center animate-spin"
-                    v-html="SVG.progress_activity"
-                  ></span>
+                    class="animate-spin"
+                  />
                   <span v-else>Add</span>
                 </button>
               </div>
@@ -1038,10 +997,7 @@ const SVG: Record<string, string> = {
               </div>
 
               <div v-if="!pairingStore.loaded" class="p-8 text-center text-gray-400 text-sm">
-                <span
-                  class="w-[22px] h-[22px] flex items-center animate-spin mb-2"
-                  v-html="SVG.progress_activity"
-                ></span>
+                <AppIcon icon="progress-activity-outline" size="22" class="animate-spin mb-2" />
                 Loading…
               </div>
 
@@ -1070,10 +1026,22 @@ const SVG: Record<string, string> = {
                     class="border-b border-gray-50 hover:bg-gray-50 transition-colors"
                   >
                     <td class="px-6 py-3" :style="{ fontFamily: pair.font_a }">
-                      {{ pair.font_a.split(',')[0].replace(/'/g, '') }}
+                      {{ fontName(pair.font_a) }}
+                      <span
+                        v-if="droppedFont(pair.font_a)"
+                        class="font-sans text-xs text-st-warning"
+                      >
+                        (no longer offered)
+                      </span>
                     </td>
                     <td class="px-6 py-3" :style="{ fontFamily: pair.font_b }">
-                      {{ pair.font_b.split(',')[0].replace(/'/g, '') }}
+                      {{ fontName(pair.font_b) }}
+                      <span
+                        v-if="droppedFont(pair.font_b)"
+                        class="font-sans text-xs text-st-warning"
+                      >
+                        (no longer offered)
+                      </span>
                     </td>
                     <td class="px-6 py-3">
                       <div
@@ -1133,7 +1101,7 @@ const SVG: Record<string, string> = {
                         class="text-gray-400 hover:text-red-500 transition-colors"
                         @click="deleteConfirm = pair.id"
                       >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
+                        <AppIcon icon="delete-outline" size="16" />
                       </button>
                     </td>
                   </tr>

@@ -315,19 +315,7 @@ function heroSrc(p: Product): string | null {
                   class="tl-shop-tutorial-link"
                   :to="`/tutorial/${p.tutorial_paths[0]}`"
                 >
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <line x1="7" y1="17" x2="17" y2="7" />
-                    <polyline points="7 7 17 7 17 17" />
-                  </svg>
+                  <AppIcon icon="north_east" size="11" />
                   <span class="tl-shop-tutorial-path"
                     ><span class="tl-shop-tutorial-prefix">/tutorial/</span>
                     {{ p.tutorial_paths[0] }}</span

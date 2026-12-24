@@ -493,7 +493,7 @@ function onKeydown(e: KeyboardEvent) {
       <!-- ── Header ──────────────────────────────────────────────────────────── -->
       <div class="ap-header">
         <div class="ap-header-left">
-          <v-icon size="18" color="#6b7280" class="mr-2">mdi-image-multiple-outline</v-icon>
+          <AppIcon icon="photo_library_outline" size="18" class="mr-2 text-b-subtle" />
           <span class="ap-title">Asset library</span>
         </div>
         <div class="ap-header-right">
@@ -504,14 +504,14 @@ function onKeydown(e: KeyboardEvent) {
               title="Grid view"
               @click="viewMode = 'grid'"
             >
-              <v-icon size="15">mdi-view-grid-outline</v-icon>
+              <AppIcon icon="grid_view_outline" size="15" />
             </button>
             <button
               :class="['icon-toggle-btn', viewMode === 'list' ? 'icon-toggle-btn--on' : '']"
               title="List view"
               @click="viewMode = 'list'"
             >
-              <v-icon size="15">mdi-format-list-bulleted</v-icon>
+              <AppIcon icon="format_list_bulleted" size="15" />
             </button>
           </div>
 
@@ -531,13 +531,13 @@ function onKeydown(e: KeyboardEvent) {
             :disabled="uploading"
             @click="fileInput?.click()"
           >
-            <v-icon size="14" class="mr-1">mdi-upload-outline</v-icon>
+            <AppIcon icon="upload" size="14" class="mr-1" />
             <span>{{ uploading ? 'Uploading…' : 'Upload' }}</span>
           </button>
 
           <!-- Close -->
           <button class="close-btn" @click="close">
-            <v-icon size="16">mdi-close</v-icon>
+            <AppIcon icon="close" size="16" />
           </button>
         </div>
       </div>
@@ -546,7 +546,7 @@ function onKeydown(e: KeyboardEvent) {
       <div class="ap-toolbar">
         <!-- Search -->
         <div class="search-wrap">
-          <v-icon size="15" color="#9ca3af" class="search-icon">mdi-magnify</v-icon>
+          <AppIcon icon="search" size="15" class="search-icon text-b-subtle" />
           <input
             v-model="search"
             type="text"
@@ -554,7 +554,7 @@ function onKeydown(e: KeyboardEvent) {
             class="search-input"
           />
           <button v-if="search" class="search-clear" @click="search = ''">
-            <v-icon size="13">mdi-close</v-icon>
+            <AppIcon icon="close" size="13" />
           </button>
         </div>
 
@@ -596,7 +596,7 @@ function onKeydown(e: KeyboardEvent) {
       <!-- ── Paste toast ─────────────────────────────────────────────────────── -->
       <transition name="toast-slide">
         <div v-if="pasteToast" class="paste-toast">
-          <v-icon size="13" class="mr-1">mdi-content-paste</v-icon>
+          <AppIcon icon="content_paste" size="13" class="mr-1" />
           Pasted image detected — uploading…
         </div>
       </transition>
@@ -610,20 +610,20 @@ function onKeydown(e: KeyboardEvent) {
 
       <!-- ── Step 19: transcode timeout notice ────────────────────────────── -->
       <div v-if="transcodeTimeout" class="timeout-notice" style="flex-shrink: 0">
-        <v-icon size="15" color="#92400e" class="mr-1">mdi-clock-alert-outline</v-icon>
+        <AppIcon icon="schedule_outline" size="15" class="mr-1 text-st-warning" />
         <span
           >Still processing — this may take a few minutes for large files. We'll notify you when
           it's ready.</span
         >
         <button class="timeout-dismiss" @click="transcodeTimeout = false">
-          <v-icon size="13">mdi-close</v-icon>
+          <AppIcon icon="close" size="13" />
         </button>
       </div>
 
       <!-- ── Step 20: in-use second-confirm ───────────────────────────────── -->
       <transition name="fade">
         <div v-if="inUseTarget" class="inuse-overlay" style="flex-shrink: 0">
-          <v-icon size="16" color="#b45309" class="mr-1.5">mdi-link-variant</v-icon>
+          <AppIcon icon="link" size="16" class="mr-1.5 text-st-warning" />
           <div class="inuse-body">
             <p class="inuse-title">
               {{
@@ -672,7 +672,7 @@ function onKeydown(e: KeyboardEvent) {
           <transition name="fade">
             <div v-if="isDragging" class="drop-overlay">
               <div class="drop-inner">
-                <v-icon size="40" color="#3b82f6">mdi-cloud-upload-outline</v-icon>
+                <AppIcon icon="cloud_upload" size="40" class="text-brand" />
                 <p class="drop-label">Drop files to upload</p>
               </div>
             </div>
@@ -681,7 +681,7 @@ function onKeydown(e: KeyboardEvent) {
           <!-- Upload progress bar (pinned, non-blocking) -->
           <transition name="slide-down">
             <div v-if="uploadPhase !== 'idle'" class="upload-bar">
-              <v-icon size="16" color="#3b82f6">mdi-file-upload-outline</v-icon>
+              <AppIcon icon="upload_file_outline" size="16" class="text-brand" />
               <div class="upload-bar-content">
                 <div class="upload-bar-top">
                   <span class="upload-bar-name">{{ uploadFileName }}</span>
@@ -712,7 +712,7 @@ function onKeydown(e: KeyboardEvent) {
                 title="Cancel upload"
                 @click="cancelUpload()"
               >
-                <v-icon size="14">mdi-close</v-icon>
+                <AppIcon icon="close" size="14" />
               </button>
             </div>
           </transition>
@@ -727,7 +727,7 @@ function onKeydown(e: KeyboardEvent) {
             <!-- Empty -->
             <div v-else-if="!displayList.length" class="state-center state-empty">
               <div class="empty-icon-wrap">
-                <v-icon size="32" color="#d1d5db">mdi-image-off-outline</v-icon>
+                <AppIcon icon="image_not_supported_outline" size="32" class="text-b-faint" />
               </div>
               <p class="empty-title">Nothing here yet</p>
               <p class="empty-sub">{{ emptyMessage }}</p>
@@ -779,10 +779,10 @@ function onKeydown(e: KeyboardEvent) {
                     />
                   </template>
                   <div v-else class="asset-thumb-fallback">
-                    <v-icon size="26" color="#d1d5db">mdi-file-pdf-box</v-icon>
+                    <AppIcon icon="picture_as_pdf_outline" size="26" class="text-b-faint" />
                   </div>
                   <div v-if="asset.asset_type === 'video'" class="video-play-badge">
-                    <v-icon size="14" color="white">mdi-play</v-icon>
+                    <AppIcon icon="play_arrow" size="14" class="text-white" />
                   </div>
                   <!-- Selected overlay (single or multi) -->
                   <div
@@ -790,7 +790,7 @@ function onKeydown(e: KeyboardEvent) {
                     class="thumb-selected-overlay"
                   >
                     <div class="thumb-check">
-                      <v-icon size="18" color="white">mdi-check</v-icon>
+                      <AppIcon icon="check" size="18" class="text-white" />
                     </div>
                   </div>
                 </div>
@@ -809,7 +809,7 @@ function onKeydown(e: KeyboardEvent) {
                   class="asset-inuse"
                   title="Currently in use"
                 >
-                  <v-icon size="14" color="white">mdi-link-variant</v-icon>
+                  <AppIcon icon="link" size="14" class="text-white" />
                 </div>
 
                 <!-- Delete -->
@@ -835,7 +835,7 @@ function onKeydown(e: KeyboardEvent) {
                   title="Delete asset"
                   @click.stop="deleteTarget = asset.id"
                 >
-                  <v-icon size="14" color="white">mdi-trash-can-outline</v-icon>
+                  <AppIcon icon="delete_outline" size="14" class="text-white" />
                 </button>
               </div>
             </div>
@@ -891,16 +891,24 @@ function onKeydown(e: KeyboardEvent) {
                           class="video-card-thumb"
                         />
                       </template>
-                      <v-icon v-else size="18" color="#d1d5db">mdi-file-pdf-box</v-icon>
+                      <AppIcon
+                        v-else
+                        icon="picture_as_pdf_outline"
+                        size="18"
+                        class="text-b-faint"
+                      />
                     </div>
                   </td>
                   <td>
                     <span class="list-name" :title="asset.original_name">{{
                       asset.original_name
                     }}</span>
-                    <v-icon v-if="currentValue === asset.id" size="11" color="#7c3aed" class="ml-1"
-                      >mdi-link-variant</v-icon
-                    >
+                    <AppIcon
+                      v-if="currentValue === asset.id"
+                      icon="link"
+                      size="11"
+                      class="ml-1 text-b-ink2"
+                    />
                   </td>
                   <td class="list-meta">
                     {{ fmtSize(asset.optimized_size_bytes ?? asset.size_bytes) }}
@@ -919,7 +927,7 @@ function onKeydown(e: KeyboardEvent) {
                       <button class="del-no" @click="deleteTarget = null">✕</button>
                     </div>
                     <button v-else class="list-del-btn" @click="deleteTarget = asset.id">
-                      <v-icon size="14">mdi-trash-can-outline</v-icon>
+                      <AppIcon icon="delete_outline" size="14" />
                     </button>
                   </td>
                 </tr>
@@ -967,10 +975,10 @@ function onKeydown(e: KeyboardEvent) {
                 class="detail-video"
               />
               <div v-else class="detail-preview-fallback">
-                <v-icon size="48" color="#d1d5db">mdi-file-pdf-box</v-icon>
+                <AppIcon icon="picture_as_pdf_outline" size="48" class="text-b-faint" />
               </div>
               <button class="detail-close" @click="detailAsset = null" title="Close detail">
-                <v-icon size="14">mdi-close</v-icon>
+                <AppIcon icon="close" size="14" />
               </button>
             </div>
 
@@ -1012,7 +1020,7 @@ function onKeydown(e: KeyboardEvent) {
                     title="Copy full ID"
                     @click="copyToClipboard(detailAsset!.id)"
                   >
-                    <v-icon size="11">mdi-content-copy</v-icon>
+                    <AppIcon icon="content_copy" size="11" />
                   </button>
                 </div>
 
@@ -1039,7 +1047,7 @@ function onKeydown(e: KeyboardEvent) {
                   "
                   class="transcode-error"
                 >
-                  <v-icon size="13" color="#dc2626" class="mr-1">mdi-alert-circle-outline</v-icon>
+                  <AppIcon icon="error_outline" size="13" class="mr-1 text-st-danger" />
                   <span class="transcode-error-msg">{{
                     detailAsset.error_message || 'Transcode failed'
                   }}</span>
@@ -1055,7 +1063,7 @@ function onKeydown(e: KeyboardEvent) {
                 :disabled="retrying"
                 @click="onRetry"
               >
-                <v-icon size="13" class="mr-1">mdi-refresh</v-icon>
+                <AppIcon icon="refresh" size="13" class="mr-1" />
                 {{ retrying ? 'Retrying…' : 'Retry transcode' }}
               </button>
 
@@ -1069,7 +1077,7 @@ function onKeydown(e: KeyboardEvent) {
                   }
                 "
               >
-                <v-icon size="14" class="mr-1">mdi-check-circle-outline</v-icon>
+                <AppIcon icon="check_circle_outline" size="14" class="mr-1" />
                 Use this asset
               </button>
             </div>

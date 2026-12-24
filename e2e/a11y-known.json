@@ -11,11 +11,6 @@
   },
   {
     "page": "admin tutorials",
-    "rule": "button-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin tutorials",
     "rule": "color-contrast",
     "finding": "DES-1"
   },

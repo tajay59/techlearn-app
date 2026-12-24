@@ -249,20 +249,11 @@ const openSections = ref(['c-bg', 'c-layout'])
                       :title="`${preset.angle}°`"
                       @click="setAngle(preset.angle)"
                     >
-                      <svg
-                        viewBox="0 0 16 16"
+                      <AppIcon
+                        icon="arrow_upward"
                         class="grad-arrow"
                         :style="{ transform: `rotate(${preset.angle}deg)` }"
-                      >
-                        <path
-                          d="M8 13V3M8 3L5 6.5M8 3L11 6.5"
-                          stroke="currentColor"
-                          stroke-width="1.6"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          fill="none"
-                        />
-                      </svg>
+                      />
                     </button>
                   </template>
                 </div>

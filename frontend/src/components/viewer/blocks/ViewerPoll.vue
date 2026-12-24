@@ -95,7 +95,7 @@ const shellStyle = computed(() => {
       <div class="rounded-2xl border border-gray-200 overflow-hidden">
         <!-- Header -->
         <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50">
-          <AppIcon icon="poll" class="text-[18px] text-gray-400" />
+          <AppIcon icon="ballot" class="text-[18px] text-gray-400" />
           <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Poll</span>
           <span v-if="multiple" class="ml-auto text-[11px] text-gray-600">Multiple choice</span>
         </div>
@@ -104,7 +104,7 @@ const shellStyle = computed(() => {
         <div class="px-5 py-4 space-y-4">
           <!-- Empty state -->
           <div v-if="!question && !opts.length" class="text-center py-6 text-gray-600">
-            <AppIcon icon="poll" class="text-3xl block mb-1 text-gray-300" />
+            <AppIcon icon="ballot" class="text-3xl block mb-1 text-gray-300" />
             <span class="text-xs">No poll configured</span>
           </div>
 

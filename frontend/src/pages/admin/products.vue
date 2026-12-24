@@ -46,19 +46,6 @@ const confirm = useConfirm()
 
 // ── Sidebar definition (matches every other admin page) ────────────────────────
 
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-}
-
 // ── Filter / search / pagination state ────────────────────────────────────────
 
 // Initialise from URL query params so links and refreshes preserve state
@@ -341,7 +328,6 @@ function confirmDelete(p: Product) {
   confirm.require({
     header: 'Delete product?',
     message: `This will permanently remove "${p.name}" (${p.sku}). This cannot be undone.`,
-    icon: 'pi pi-exclamation-triangle',
     acceptLabel: 'Delete permanently',
     rejectLabel: 'Cancel',
     acceptClass: '!bg-red-600 !border-red-600 hover:!bg-red-700',
@@ -387,7 +373,9 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
         </div>
         <div class="ml-auto flex items-center gap-2">
           <IconField iconPosition="left" class="w-56">
-            <InputIcon class="pi pi-search text-gray-400 text-[13px]" />
+            <InputIcon class="text-gray-400 flex items-center">
+              <AppIcon icon="search" size="15" />
+            </InputIcon>
             <InputText
               v-model="search"
               placeholder="Search SKU, name, tag…"
@@ -398,11 +386,12 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
           </IconField>
           <Button
             label="New product"
-            icon="pi pi-plus"
             size="small"
             class="!bg-blue-600 !border-blue-600 hover:!bg-blue-700"
             @click="openCreate"
-          />
+          >
+            <template #icon><AppIcon icon="add" size="16" /></template>
+          </Button>
         </div>
       </header>
 
@@ -488,19 +477,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
             class="flex flex-col items-center justify-center py-16 text-center"
           >
             <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-3">
-              <svg
-                class="w-5 h-5 text-red-400"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
+              <AppIcon icon="error_outline" size="20" class="text-red-400" />
             </div>
             <p class="text-sm font-medium text-gray-700 mb-1">Failed to load products</p>
             <p class="text-xs text-gray-400 mb-4">{{ shop.error }}</p>
@@ -526,10 +503,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
             v-else-if="filtered.length === 0 && !shop.loading"
             class="flex flex-col items-center justify-center py-20 text-center"
           >
-            <span
-              class="w-12 h-12 flex items-center text-gray-200 mb-4"
-              v-html="SVG.inventory_2"
-            ></span>
+            <AppIcon icon="inventory-2-outline" size="48" class="text-gray-200 mb-4" />
             <p class="text-sm text-gray-400">No products match your filters.</p>
           </div>
 
@@ -596,20 +570,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                         class="w-full h-full object-cover"
                         loading="lazy"
                       />
-                      <svg
-                        v-else
-                        class="w-5 h-5 text-gray-300"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <rect x="3" y="3" width="18" height="18" rx="2" />
-                        <path d="m3 15 6-6 4 4 4-4 4 4" />
-                        <circle cx="8.5" cy="8.5" r="1.5" />
-                      </svg>
+                      <AppIcon v-else icon="image_outline" size="20" class="text-gray-300" />
                     </div>
                   </td>
                   <td class="px-5 py-3 font-mono text-[11px] text-gray-600 whitespace-nowrap">
@@ -655,23 +616,25 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                       class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                       <Button
-                        icon="pi pi-pencil"
                         severity="secondary"
                         text
                         rounded
                         size="small"
                         aria-label="Edit"
                         @click="openEdit(p)"
-                      />
+                      >
+                        <template #icon><AppIcon icon="edit_outline" size="16" /></template>
+                      </Button>
                       <Button
-                        icon="pi pi-trash"
                         severity="danger"
                         text
                         rounded
                         size="small"
                         aria-label="Delete"
                         @click="confirmDelete(p)"
-                      />
+                      >
+                        <template #icon><AppIcon icon="delete_outline" size="16" /></template>
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -695,17 +658,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                   :disabled="shop.page <= 1"
                   @click="goToPage(shop.page - 1)"
                 >
-                  <svg
-                    class="w-3 h-3"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
+                  <AppIcon icon="chevron_left" size="12" />
                   Prev
                 </button>
 
@@ -743,17 +696,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                   @click="goToPage(shop.page + 1)"
                 >
                   Next
-                  <svg
-                    class="w-3 h-3"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
+                  <AppIcon icon="chevron_right" size="12" />
                 </button>
               </div>
             </div>
@@ -837,19 +780,7 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
               class="flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 transition-colors"
               @click="showImagePicker = true"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="w-3 h-3"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
+              <AppIcon icon="add" size="12" />
               Add from library
             </button>
           </div>
@@ -1027,7 +958,9 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
       @select-multiple="onImagesSelected"
     />
 
-    <ConfirmDialog />
+    <ConfirmDialog>
+      <template #icon><AppIcon icon="warning_outline" size="24" class="text-st-danger" /></template>
+    </ConfirmDialog>
     <Toast position="top-right" />
   </AdminLayout>
 </template>

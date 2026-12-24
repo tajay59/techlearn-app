@@ -89,20 +89,7 @@
                 class="px-4 py-2.5 rounded-brand bg-b-card text-b-ink text-[13px] font-semibold border border-b-border2 no-underline inline-flex items-center gap-2 hover:bg-b-surface transition-colors"
               >
                 {{ slide.cta }}
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
+                <AppIcon icon="arrow_forward" size="13" />
               </RouterLink>
             </div>
           </div>
@@ -119,56 +106,21 @@
               aria-label="Previous slide"
               @click="bannerPrev"
             >
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="rotate-180"
-                aria-hidden="true"
-              >
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
+              <AppIcon icon="arrow_forward" size="11" class="rotate-180" />
             </button>
             <button
               class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
               :aria-label="bannerPaused ? 'Play slides' : 'Pause slides'"
               @click="bannerPaused = !bannerPaused"
             >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path :d="bannerPaused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'" />
-              </svg>
+              <AppIcon :icon="bannerPaused ? 'play_arrow' : 'pause'" size="12" />
             </button>
             <button
               class="w-11 h-11 md:w-7 md:h-7 rounded border border-b-border bg-b-card text-b-ink2 inline-flex items-center justify-center hover:bg-b-surface2 transition-colors"
               aria-label="Next slide"
               @click="bannerNext"
             >
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
+              <AppIcon icon="arrow_forward" size="11" />
             </button>
           </div>
 
@@ -239,20 +191,7 @@
               class="px-[18px] py-2.5 rounded-brand text-brand-on text-[13.5px] font-semibold no-underline inline-flex items-center gap-2 bg-brand hover:brightness-125 transition-[filter]"
             >
               Browse {{ total > 1 ? `${total} tutorials` : 'tutorials' }}
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
+              <AppIcon icon="arrow_forward" size="13" />
             </RouterLink>
             <RouterLink
               to="/shop"
@@ -265,20 +204,7 @@
               to="/builder/new"
               class="px-[18px] py-2.5 rounded-brand bg-b-card text-b-ink text-[13.5px] font-semibold border border-b-border no-underline inline-flex items-center gap-2 hover:bg-b-surface transition-colors"
             >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-              </svg>
+              <AppIcon icon="edit_outline" size="13" />
               Write a tutorial
             </RouterLink>
           </div>
@@ -307,20 +233,7 @@
                 >
               </div>
             </div>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="5" y1="12" x2="19" y2="12" />
-              <polyline points="12 5 19 12 12 19" />
-            </svg>
+            <AppIcon icon="arrow_forward" size="14" />
           </RouterLink>
         </div>
 

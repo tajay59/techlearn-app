@@ -19,7 +19,7 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
-// Vuetify, PrimeVue and the icon font load only for the pages that use them
+// Vuetify and PrimeVue load only for the pages that use them
 router.beforeEach(to => loadExtrasFor(app, to))
 // Start on the first page's now, not after the router's sign-in check
 loadExtrasFor(app, router.resolve(location.pathname + location.search + location.hash)).catch(

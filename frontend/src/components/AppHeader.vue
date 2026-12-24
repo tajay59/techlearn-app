@@ -90,7 +90,7 @@ async function handleLogout() {
                 </div>
                 <div class="notif-list">
                   <div v-if="!notifs.notifications.length" class="notif-empty">
-                    <AppIcon icon="notifications_none" />
+                    <AppIcon icon="notifications_outline" />
                     <p>No notifications yet</p>
                   </div>
                   <div

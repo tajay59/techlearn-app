@@ -537,7 +537,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `score` | int | ✓ | 0–100 |
 
 - **Index:** `{font_a: 1, font_b: 1}`, unique.
-- **Seeding:** about 100 pairs are seeded when the collection is empty. Seeding is safe when two workers start at once. So a pair an admin deletes stays deleted, but deleting all of them brings the defaults back at the next start.
+- **Seeding:** 16 pairs, only of fonts authors can choose, are seeded when the collection is empty. Seeding is safe when two workers start at once. So a pair an admin deletes stays deleted, but deleting all of them brings the defaults back at the next start.
 - **Access:** anyone can read; admins write.
 
 ### 5.14 `mqtt_brokers`

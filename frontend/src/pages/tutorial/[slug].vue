@@ -303,20 +303,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
           to="/learn"
           class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
-          <svg
-            class="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-            />
-          </svg>
+          <AppIcon icon="arrow_back" size="16" />
           All tutorials
         </RouterLink>
 
@@ -516,20 +503,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
           to="/learn"
           class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"
         >
-          <svg
-            class="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-            />
-          </svg>
+          <AppIcon icon="arrow_back" size="16" />
           Back to all tutorials
         </RouterLink>
       </footer>

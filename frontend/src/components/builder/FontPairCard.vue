@@ -5,15 +5,7 @@
       <span class="fpc-score" :class="scoreTier">{{ score }}</span>
       <span class="fpc-score-label">pairing score</span>
       <button class="fpc-flip" title="Swap heading / body" @click.stop="emit('flip')">
-        <svg viewBox="0 0 16 16" fill="none" width="13" height="13">
-          <path
-            d="M3 5h10M10 2l3 3-3 3M13 11H3M6 8l-3 3 3 3"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <AppIcon icon="swap_horiz" size="13" />
         Swap
       </button>
     </div>

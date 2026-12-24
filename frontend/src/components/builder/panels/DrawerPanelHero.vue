@@ -302,28 +302,11 @@
                         <div class="space-y-2">
                           <div>
                             <div class="text-[11px] text-gray-500 mb-1">Font family</div>
-                            <VAutocomplete
+                            <FontField
                               :model-value="elStyleVal('ctaStyle', 'fontFamily')"
-                              :items="FONT_OPTIONS"
-                              item-title="label"
-                              item-value="value"
-                              density="compact"
-                              variant="solo-inverted"
-                              flat
-                              hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               placeholder="Inherit"
-                              @update:model-value="
-                                v => updateElStyle('ctaStyle', 'fontFamily', v ?? '')
-                              "
-                            >
-                              <template #item="{ item, props: iProps }">
-                                <VListItem
-                                  v-bind="iProps"
-                                  :style="item.value ? { fontFamily: item.value } : {}"
-                                />
-                              </template>
-                            </VAutocomplete>
+                              @update:model-value="v => updateElStyle('ctaStyle', 'fontFamily', v)"
+                            />
                           </div>
                           <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -794,28 +777,11 @@
                         <div class="space-y-2">
                           <div>
                             <div class="text-[11px] text-gray-500 mb-1">Font family</div>
-                            <VAutocomplete
+                            <FontField
                               :model-value="elStyleVal('cta2Style', 'fontFamily')"
-                              :items="FONT_OPTIONS"
-                              item-title="label"
-                              item-value="value"
-                              density="compact"
-                              variant="solo-inverted"
-                              flat
-                              hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               placeholder="Inherit"
-                              @update:model-value="
-                                v => updateElStyle('cta2Style', 'fontFamily', v ?? '')
-                              "
-                            >
-                              <template #item="{ item, props: iProps }">
-                                <VListItem
-                                  v-bind="iProps"
-                                  :style="item.value ? { fontFamily: item.value } : {}"
-                                />
-                              </template>
-                            </VAutocomplete>
+                              @update:model-value="v => updateElStyle('cta2Style', 'fontFamily', v)"
+                            />
                           </div>
                           <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -1305,20 +1271,11 @@
                             :title="`${preset.angle}°`"
                             @click="setAngle(preset.angle)"
                           >
-                            <svg
-                              viewBox="0 0 16 16"
+                            <AppIcon
+                              icon="arrow_upward"
                               class="grad-arrow"
                               :style="{ transform: `rotate(${preset.angle}deg)` }"
-                            >
-                              <path
-                                d="M8 13V3M8 3L5 6.5M8 3L11 6.5"
-                                stroke="currentColor"
-                                stroke-width="1.6"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                fill="none"
-                              />
-                            </svg>
+                            />
                           </button>
                         </template>
                       </div>
@@ -1692,7 +1649,7 @@
                           :class="{ 'bg-anim-card--on': p.bgImageAnimation === anim.value }"
                           @click="update('bgImageAnimation', anim.value)"
                         >
-                          <span class="bg-anim-icon" v-html="anim.icon" />
+                          <AppIcon :icon="anim.icon" size="20" class="bg-anim-icon" />
                           <span class="bg-anim-name">{{ anim.label }}</span>
                           <span class="bg-anim-desc">{{ anim.desc }}</span>
                         </button>
@@ -2219,8 +2176,9 @@
                           "
                           :title="pos"
                           @click="update('sideImageObjectPosition', pos)"
-                          v-html="posIcon(pos)"
-                        />
+                        >
+                          <AppIcon :icon="POS_ICONS[pos]" size="18" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -2377,7 +2335,8 @@ import { ref, computed } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { HeroBlock, ElementStyle, BlockStyle } from '@/types/tutorial'
 import type { HeroProps } from '@/types/blocks/hero'
-import { FONT_OPTIONS, WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import { WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import FontField from './FontField.vue'
 
 const BORDER_STYLE_OPTIONS = [
   { label: 'Solid', value: 'solid' },
@@ -2404,25 +2363,25 @@ const BG_ANIMATIONS = [
     value: 'ken-burns-in',
     label: 'Ken Burns In',
     desc: 'Slow zoom in',
-    icon: '<svg viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" fill="currentColor" opacity=".3"/><path d="M7 7l2 2M13 7l-2 2M7 13l2-2M13 13l-2-2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    icon: 'zoom_in',
   },
   {
     value: 'ken-burns-out',
     label: 'Ken Burns Out',
     desc: 'Slow zoom out',
-    icon: '<svg viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 10m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0" fill="currentColor" opacity=".3"/><path d="M8.5 8.5l-2-2M11.5 8.5l2-2M8.5 11.5l-2 2M11.5 11.5l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    icon: 'zoom_out',
   },
   {
     value: 'drift',
     label: 'Drift',
     desc: 'Pan left ↔ right',
-    icon: '<svg viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M6 10h8M6 10l2-2M6 10l2 2M14 10l-2-2M14 10l-2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    icon: 'swap_horiz',
   },
   {
     value: 'pulse',
     label: 'Pulse',
     desc: 'Gentle brightness',
-    icon: '<svg viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="10" r="3" fill="currentColor" opacity=".25"/><circle cx="10" cy="10" r="5.5" stroke="currentColor" stroke-width="1.2" opacity=".4" stroke-dasharray="2 2"/></svg>',
+    icon: 'brightness_medium_outline',
   },
 ] as const
 
@@ -2655,27 +2614,15 @@ const openCtaSections = ref<string | undefined>(undefined)
 const openContainerSections = ref<string | undefined>('c-bg')
 
 const POS_ICONS: Record<string, string> = {
-  'left top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M16 7H8a1 1 0 0 0-1 1v8a1 1 0 0 0 1.707.707l8-8A1 1 0 0 0 16 7" clip-rule="evenodd"/></svg>',
-  'center top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M17 15a1 1 0 0 0 .707-1.707l-5-5a1 1 0 0 0-1.414 0l-5 5A1 1 0 0 0 7 15z" clip-rule="evenodd"/></svg>',
-  'right top':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M17 16V8a1 1 0 0 0-1-1H8a1 1 0 0 0-.707 1.707l8 8A1 1 0 0 0 17 16" clip-rule="evenodd"/></svg>',
-  'left center':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M15 7a1 1 0 0 0-1.707-.707l-5 5a1 1 0 0 0 0 1.414l5 5A1 1 0 0 0 15 17z" clip-rule="evenodd"/></svg>',
-  center:
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22"/></svg>',
-  'right center':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M9 17a1 1 0 0 0 1.707.707l5-5a1 1 0 0 0 0-1.414l-5-5A1 1 0 0 0 9 7z" clip-rule="evenodd"/></svg>',
-  'left bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M7 8v8a1 1 0 0 0 1 1h8a1 1 0 0 0 .707-1.707l-8-8A1 1 0 0 0 7 8" clip-rule="evenodd"/></svg>',
-  'center bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" fill-rule="evenodd" d="M7 9a1 1 0 0 0-.707 1.707l5 5a1 1 0 0 0 1.414 0l5-5A1 1 0 0 0 17 9z" clip-rule="evenodd"/></svg>',
-  'right bottom':
-    '<svg class="h-5 w-5" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path transform="translate(24,0) scale(-1,1)" fill="currentColor" fill-rule="evenodd" d="M7 8v8a1 1 0 0 0 1 1h8a1 1 0 0 0 .707-1.707l-8-8A1 1 0 0 0 7 8" clip-rule="evenodd"/></svg>',
-}
-function posIcon(pos: string) {
-  return POS_ICONS[pos] ?? pos
+  'left top': 'north_west',
+  'center top': 'north',
+  'right top': 'north_east',
+  'left center': 'west',
+  center: 'circle',
+  'right center': 'east',
+  'left bottom': 'south_west',
+  'center bottom': 'south',
+  'right bottom': 'south_east',
 }
 </script>
 

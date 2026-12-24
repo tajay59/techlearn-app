@@ -3,25 +3,6 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { type Asset, fmtSize, fmtAge, mediaUrl } from '@/composables/useAssets'
 import api from '@/composables/useApi'
 
-const SVG: Record<string, string> = {
-  close: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  chevron_left: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
-  chevron_right: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
-  copy: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
-  check: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-  open_in_new: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
-  video_file: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polygon points="10 11 10 17 15 14"/></svg>`,
-  pdf_file: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  tag: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
-  add: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-  chevron_down: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-  spinner: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  crosshair: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>`,
-}
-
 const props = defineProps<{
   asset: Asset
   hasPrev: boolean
@@ -321,7 +302,7 @@ onUnmounted(() => {
           title="Previous (←)"
           @click="emit('prev')"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.chevron_left"></span>
+          <AppIcon icon="chevron-left-outline" size="16" />
         </button>
         <button
           class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-30"
@@ -329,7 +310,7 @@ onUnmounted(() => {
           title="Next (→)"
           @click="emit('next')"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.chevron_right"></span>
+          <AppIcon icon="chevron-right-outline" size="16" />
         </button>
 
         <span class="text-xs text-gray-300 font-medium mx-1">|</span>
@@ -366,7 +347,7 @@ onUnmounted(() => {
                 }
               "
             >
-              <span class="w-3.5 h-3.5 flex items-center" v-html="SVG.edit"></span>
+              <AppIcon icon="edit-outline" size="14" />
             </button>
           </template>
         </div>
@@ -379,7 +360,7 @@ onUnmounted(() => {
           class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
           title="Open original"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.open_in_new"></span>
+          <AppIcon icon="open-in-new-outline" size="16" />
         </a>
         <button
           class="p-1.5 rounded-lg transition-colors"
@@ -391,21 +372,21 @@ onUnmounted(() => {
           title="Copy URL"
           @click="copyUrl"
         >
-          <span class="w-4 h-4 flex items-center" v-html="copyDone ? SVG.check : SVG.copy"></span>
+          <AppIcon :icon="copyDone ? 'check-outline' : 'content-copy-outline'" size="16" />
         </button>
         <button
           class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
           title="Delete"
           @click="emit('delete', asset)"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
+          <AppIcon icon="delete-outline" size="16" />
         </button>
         <button
           class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors ml-1"
           title="Close (Esc)"
           @click="emit('close')"
         >
-          <span class="w-4 h-4 flex items-center" v-html="SVG.close"></span>
+          <AppIcon icon="close-outline" size="16" />
         </button>
       </div>
 
@@ -441,7 +422,7 @@ onUnmounted(() => {
             v-else-if="asset.asset_type === 'video'"
             class="flex flex-col items-center gap-3 text-gray-500"
           >
-            <span class="w-12 h-12 flex items-center opacity-30" v-html="SVG.video_file"></span>
+            <AppIcon icon="video-file-outline" size="48" class="opacity-30" />
             <p class="text-sm">
               {{
                 asset.transcode_status === 'processing'
@@ -463,14 +444,14 @@ onUnmounted(() => {
               <div
                 class="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-gray-500 h-full"
               >
-                <span class="w-14 h-14 flex items-center opacity-20" v-html="SVG.pdf_file"></span>
+                <AppIcon icon="picture-as-pdf-outline" size="56" class="opacity-20" />
                 <p class="text-sm text-center">Your browser can't preview PDFs inline.</p>
                 <a
                   :href="mediaUrl(asset.id)"
                   download
                   class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-gray-900 text-white hover:bg-gray-700 transition-colors"
                 >
-                  <span class="w-4 h-4 flex items-center" v-html="SVG.open_in_new"></span>
+                  <AppIcon icon="open-in-new-outline" size="16" />
                   Download PDF
                 </a>
               </div>
@@ -530,11 +511,12 @@ onUnmounted(() => {
                       @click="toggleRefs"
                     >
                       {{ asset.ref_count }} tutorial{{ asset.ref_count !== 1 ? 's' : '' }}
-                      <span
-                        class="w-3 h-3 flex items-center transition-transform duration-200"
+                      <AppIcon
+                        icon="keyboard-arrow-down-outline"
+                        size="12"
+                        class="transition-transform duration-200"
                         :class="refsOpen ? 'rotate-180' : ''"
-                        v-html="SVG.chevron_down"
-                      ></span>
+                      />
                     </button>
                     <span v-else class="text-xs text-gray-400">Not used</span>
                   </dd>
@@ -545,10 +527,7 @@ onUnmounted(() => {
                     v-if="refsLoading"
                     class="flex items-center gap-1.5 px-1 py-2 text-xs text-gray-400"
                   >
-                    <span
-                      class="w-3 h-3 flex items-center animate-spin"
-                      v-html="SVG.spinner"
-                    ></span>
+                    <AppIcon icon="progress-activity-outline" size="12" class="animate-spin" />
                     Loading…
                   </div>
                   <div v-else class="space-y-1">
@@ -560,10 +539,11 @@ onUnmounted(() => {
                       rel="noopener"
                       class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 hover:bg-blue-50 hover:text-blue-700 text-gray-700 transition-colors group"
                     >
-                      <span
-                        class="w-3 h-3 flex items-center text-gray-400 group-hover:text-blue-500 shrink-0"
-                        v-html="SVG.article"
-                      ></span>
+                      <AppIcon
+                        icon="article-outline"
+                        size="12"
+                        class="text-gray-400 group-hover:text-blue-500"
+                      />
                       <span class="flex-1 min-w-0">
                         <span class="text-xs font-medium truncate block">{{ ref.title }}</span>
                         <span class="text-[10px] text-gray-400 truncate block"
@@ -579,10 +559,11 @@ onUnmounted(() => {
                         "
                         >{{ ref.status }}</span
                       >
-                      <span
-                        class="w-3 h-3 flex items-center text-gray-300 group-hover:text-blue-400 shrink-0"
-                        v-html="SVG.open_in_new"
-                      ></span>
+                      <AppIcon
+                        icon="open-in-new-outline"
+                        size="12"
+                        class="text-gray-300 group-hover:text-blue-400"
+                      />
                     </a>
                   </div>
                 </div>
@@ -631,10 +612,7 @@ onUnmounted(() => {
                   :class="copyDone ? 'text-green-500' : 'text-gray-400 hover:text-blue-500'"
                   @click="copyUrl"
                 >
-                  <span
-                    class="w-3.5 h-3.5 flex items-center"
-                    v-html="copyDone ? SVG.check : SVG.copy"
-                  ></span>
+                  <AppIcon :icon="copyDone ? 'check-outline' : 'content-copy-outline'" size="14" />
                 </button>
               </div>
             </section>
@@ -675,10 +653,11 @@ onUnmounted(() => {
                     >Add alt text…</span
                   >
                   <span class="flex-1" v-else>{{ asset.alt_text }}</span>
-                  <span
-                    class="w-3.5 h-3.5 flex items-center text-gray-300 group-hover:text-blue-400 shrink-0 mt-0.5"
-                    v-html="SVG.edit"
-                  ></span>
+                  <AppIcon
+                    icon="edit-outline"
+                    size="14"
+                    class="text-gray-300 group-hover:text-blue-400 mt-0.5"
+                  />
                 </button>
               </template>
             </section>
@@ -756,7 +735,7 @@ onUnmounted(() => {
                     :title="`Remove tag '${tag}'`"
                     @click="emit('remove-tag', asset.id, tag)"
                   >
-                    <span v-html="SVG.close"></span>
+                    <AppIcon icon="close-outline" size="16" />
                   </button>
                 </span>
 
@@ -785,7 +764,7 @@ onUnmounted(() => {
                     }
                   "
                 >
-                  <span class="w-3 h-3 flex items-center" v-html="SVG.add"></span>
+                  <AppIcon icon="add-outline" size="12" />
                   Add tag
                 </button>
               </div>

@@ -47,6 +47,14 @@
       </div>
     </div>
 
+    <p
+      v-if="!preview && droppedFonts.length"
+      class="absolute bottom-1 right-1 z-10 flex items-center gap-1 rounded-chip px-2 py-1 bg-st-warning-tint text-st-warning font-sans text-xs font-medium"
+    >
+      <AppIcon icon="warning_outline" size="16" class="flex-none" />
+      No longer offered: {{ droppedFonts.join(', ') }}
+    </p>
+
     <!-- Block content -->
     <div
       class="block-content"
@@ -183,6 +191,7 @@ import BuilderAnnotatedCode from './blocks/BuilderAnnotatedCode.vue'
 import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 
 import { computed } from 'vue'
+import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
 
 const props = defineProps<{
@@ -190,6 +199,8 @@ const props = defineProps<{
   selected: boolean
   preview: boolean
 }>()
+
+const droppedFonts = computed(() => droppedFontsIn([props.block.style, props.block.props]))
 
 const HERO_STRIP_KEYS = new Set([
   'backgroundColor',
@@ -236,7 +247,7 @@ const TYPE_ICON: Record<string, string> = {
   math_equation: 'functions',
   html_embed: 'html',
   quiz: 'quiz',
-  poll: 'poll',
+  poll: 'ballot',
   tabs: 'tab',
   accordion: 'expand_circle_down',
   timeline: 'timeline',
@@ -250,8 +261,8 @@ const TYPE_ICON: Record<string, string> = {
   serial_monitor: 'terminal',
   animation: 'animation',
   mqtt_chart: 'show_chart',
-  mqtt_value: 'speed',
-  mqtt_gauge: 'gauge',
+  mqtt_value: 'numbers',
+  mqtt_gauge: 'speed',
   sensor_feed: 'sensors',
   sim_electronics: 'electric_bolt',
   sim_physics: 'science',

@@ -81,15 +81,25 @@
       <!-- Applied indicator -->
       <div v-if="applied" class="fpe-applied-banner">
         <AppIcon icon="check_circle" size="14" />
-        Applied — <strong>{{ applied.heading.split(',')[0].replace(/'/g, '') }}</strong> (heading) +
-        <strong>{{ applied.body.split(',')[0].replace(/'/g, '') }}</strong> (body)
+        Applied — <strong>{{ fontName(applied.heading) || 'none' }}</strong> (heading) +
+        <strong>{{ fontName(applied.body) || 'none' }}</strong> (body)
+      </div>
+      <div
+        v-if="appliedDropped"
+        class="flex items-start gap-1.5 px-5 py-2 bg-st-warning-tint text-st-warning text-xs"
+      >
+        <AppIcon icon="warning_outline" size="16" class="flex-none" />
+        <span>
+          {{ appliedDropped }} no longer offered, so readers see a standard font instead. Apply
+          another pair to replace {{ applied && appliedDropped.includes(' and ') ? 'them' : 'it' }}.
+        </span>
       </div>
 
       <!-- Results (scrollable) -->
       <v-card-text class="fpe-body">
         <template v-if="!selectedFont">
           <div class="fpe-empty">
-            <AppIcon icon="typography" class="fpe-empty-icon" />
+            <AppIcon icon="match_case" class="fpe-empty-icon" />
             <p class="fpe-empty-text">Select a font to see its pairings</p>
           </div>
         </template>
@@ -97,8 +107,14 @@
         <template v-else-if="results.length === 0">
           <div class="fpe-empty">
             <AppIcon icon="search_off" class="fpe-empty-icon" />
-            <p class="fpe-empty-text">No pairings found above score {{ minScore }}</p>
-            <button class="fpe-clear-btn" @click="minScore = 0">Clear filter</button>
+            <template v-if="pairingStore.lookup(selectedFontName).length">
+              <p class="fpe-empty-text">No pairings found above score {{ minScore }}</p>
+              <button class="fpe-clear-btn" @click="minScore = 0">Clear filter</button>
+            </template>
+            <p v-else class="fpe-empty-text">
+              No pairings for {{ selectedFontName }} yet. An admin can add them under Settings, Font
+              Pairings.
+            </p>
           </div>
         </template>
 
@@ -131,7 +147,7 @@ import { useTutorialStore } from '@/stores/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage } from '@/utils/apiError'
-import { FONT_OPTIONS } from '@/composables/useBlockPanel'
+import { FONT_OPTIONS, droppedFont, fontName } from '@/utils/tutorialFonts'
 import FontPairCard from './FontPairCard.vue'
 
 defineProps<{ modelValue: boolean }>()
@@ -159,6 +175,12 @@ const applied = computed(() => {
   const theme = tutorialStore.current?.theme
   if (!theme?.heading_font && !theme?.body_font) return null
   return { heading: theme.heading_font ?? '', body: theme.body_font ?? '' }
+})
+
+const appliedDropped = computed(() => {
+  const names = [applied.value?.heading, applied.value?.body].flatMap(f => droppedFont(f) ?? [])
+  const unique = [...new Set(names)]
+  return unique.length ? `${unique.join(' and ')} ${unique.length > 1 ? 'are' : 'is'}` : ''
 })
 
 // FONT_OPTIONS values are CSS stacks ("Inter, sans-serif") but the pairing map

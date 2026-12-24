@@ -174,26 +174,13 @@ onMounted(async () => {
             to="/forgot-password"
             class="w-10 h-10 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors"
           >
-            <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                clip-rule="evenodd"
-                fill-rule="evenodd"
-                d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-              />
-            </svg>
+            <AppIcon icon="chevron_left" size="20" />
           </RouterLink>
           <div
             class="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100"
           >
             <div class="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
+              <AppIcon icon="bolt" size="12" class="text-white" />
             </div>
             <span class="text-sm font-medium text-gray-700">TechLearn Network</span>
           </div>
@@ -209,19 +196,7 @@ onMounted(async () => {
               <div
                 class="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-5"
               >
-                <svg
-                  class="w-8 h-8 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M5 13l4 4L19 7"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2.5"
-                  />
-                </svg>
+                <AppIcon icon="check" size="32" class="text-green-600" />
               </div>
               <h1 class="text-2xl font-bold text-gray-900 mb-2">Password updated!</h1>
               <p class="text-gray-500 text-sm mb-8">
@@ -232,14 +207,7 @@ onMounted(async () => {
                 class="submit-btn w-full py-4 rounded-xl font-semibold text-white flex items-center justify-center gap-2 no-underline transition-all"
               >
                 Go to sign in
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="arrow_forward" size="16" />
               </RouterLink>
             </div>
           </template>
@@ -250,19 +218,7 @@ onMounted(async () => {
               <div
                 class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg"
               >
-                <svg
-                  class="w-7 h-7 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="mail_outline" size="28" class="text-white" />
               </div>
               <h1 class="text-2xl font-bold text-gray-900 mb-1">Enter reset code</h1>
               <p class="text-gray-500 text-sm">
@@ -338,19 +294,7 @@ onMounted(async () => {
               <div
                 class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg"
               >
-                <svg
-                  class="w-7 h-7 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="lock_outline" size="28" class="text-white" />
               </div>
               <h1 class="text-2xl font-bold text-gray-900 mb-1">Set new password</h1>
               <p class="text-gray-500 text-sm">Choose a strong password for your account.</p>
@@ -424,20 +368,12 @@ onMounted(async () => {
                     v-if="pwLoading"
                   />
                   <span>{{ pwLoading ? 'Saving…' : 'Update password' }}</span>
-                  <svg
+                  <AppIcon
                     v-if="!pwLoading"
-                    class="w-4 h-4 group-hover:translate-x-1 transition-transform"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      d="M14 5l7 7m0 0l-7 7m7-7H3"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                    />
-                  </svg>
+                    icon="arrow_forward"
+                    size="16"
+                    class="group-hover:translate-x-1 transition-transform"
+                  />
                 </button>
               </div>
             </div>

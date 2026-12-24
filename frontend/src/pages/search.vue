@@ -242,14 +242,7 @@ const DIFF_CLASSES: Record<string, string> = {
           aria-label="Home"
           class="shrink-0 text-gray-500 hover:text-gray-800 transition-colors"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-            />
-          </svg>
+          <AppIcon icon="arrow_back" size="20" />
         </RouterLink>
         <form class="flex-1 flex items-center gap-2" @submit.prevent="submitSearch">
           <div class="relative flex-1">
@@ -497,14 +490,7 @@ const DIFF_CLASSES: Record<string, string> = {
               class="text-xs font-medium text-blue-600 flex items-center gap-1 group-hover:gap-2 transition-all"
             >
               Read
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
+              <AppIcon icon="arrow_forward" size="14" />
             </span>
           </div>
         </RouterLink>

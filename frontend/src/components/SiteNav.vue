@@ -120,19 +120,7 @@ async function handleLogout() {
         :aria-expanded="showSearch"
         @click="toggleSearch"
       >
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <AppIcon icon="search" size="12" />
         search the platform…
         <kbd class="px-1 py-px rounded border border-b-border bg-b-card text-[11px] leading-none"
           >⌘K</kbd
@@ -159,19 +147,7 @@ async function handleLogout() {
             aria-label="Sign out"
             @click="handleLogout"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
-            </svg>
+            <AppIcon icon="logout" size="18" />
           </button>
         </template>
         <template v-else>
@@ -196,20 +172,7 @@ async function handleLogout() {
         :aria-expanded="showSearch"
         @click="toggleSearch"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-4-4" />
-        </svg>
+        <AppIcon icon="search" size="22" />
       </button>
       <button
         ref="menuButton"
@@ -220,19 +183,7 @@ async function handleLogout() {
         aria-controls="site-menu"
         @click="toggleMenu"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path :d="showMenu ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'" />
-        </svg>
+        <AppIcon :icon="showMenu ? 'close' : 'menu'" size="22" />
       </button>
     </div>
 
@@ -290,20 +241,7 @@ async function handleLogout() {
     <!-- Inline search bar -->
     <div v-if="showSearch" class="bg-b-card border-t border-b-surface2 px-4 sm:px-5 md:px-7 py-2.5">
       <div class="max-w-content mx-auto flex items-center gap-2.5">
-        <svg
-          width="14"
-          height="14"
-          class="text-b-subtle shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <AppIcon icon="search" size="14" class="text-b-subtle shrink-0" />
         <input
           ref="searchInput"
           v-model="searchQuery"

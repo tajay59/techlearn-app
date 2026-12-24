@@ -92,7 +92,7 @@ const OP_STYLE: Record<string, string> = {
 
 const OP_ICON: Record<string, string> = {
   add: 'add_circle',
-  remove: 'remove_circle',
+  remove: 'do_not_disturb_on',
   modify: 'edit',
 }
 
@@ -373,7 +373,7 @@ async function runCompare() {
             @click.stop="restore(v)"
           >
             <AppIcon
-              :icon="restoring === v.id ? 'progress_activity' : 'restore'"
+              :icon="restoring === v.id ? 'progress_activity' : 'settings_backup_restore'"
               class="text-[13px]"
               :class="restoring === v.id ? 'animate-spin' : ''"
             />
@@ -576,7 +576,11 @@ async function runCompare() {
             @click="restore(previewing.version)"
           >
             <AppIcon
-              :icon="restoring === previewing.version.id ? 'progress_activity' : 'restore'"
+              :icon="
+                restoring === previewing.version.id
+                  ? 'progress_activity'
+                  : 'settings_backup_restore'
+              "
               class="text-[16px]"
               :class="restoring === previewing.version.id ? 'animate-spin' : ''"
             />

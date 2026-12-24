@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { AnyBlock, BlockStyle } from '@/types/tutorial'
-import { FONT_OPTIONS, WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import { WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import FontField from './FontField.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -135,24 +136,11 @@ const showSection = ref(true)
         <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Typography</div>
         <div>
           <div class="text-[11px] text-gray-500 mb-1">Font family</div>
-          <VAutocomplete
-            :model-value="styleVal('fontFamily') || null"
-            :items="FONT_OPTIONS"
-            item-title="label"
-            item-value="value"
-            density="compact"
-            variant="solo-inverted"
-            flat
-            hide-details
-            class="border rounded-xl border-neutral-300 overflow-hidden"
+          <FontField
+            :model-value="styleVal('fontFamily')"
             placeholder="Default"
-            clearable
-            @update:model-value="updateStyle('fontFamily', $event ?? '')"
-          >
-            <template #item="{ props: iProps, item }">
-              <VListItem v-bind="iProps" :style="item.value ? { fontFamily: item.value } : {}" />
-            </template>
-          </VAutocomplete>
+            @update:model-value="updateStyle('fontFamily', $event)"
+          />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>

@@ -60,7 +60,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Build | Vite, run on Node | Vite 8, Node 26 (`node:26-alpine`) |
 | State and routing | Pinia; Vue Router with file-based routes (unplugin-vue-router) | Pinia 2, Vue Router 4, unplugin-vue-router 0.19 |
 | UI | Vuetify (md3) and Tailwind CSS; PrimeVue (Aura theme) until it is removed (DEP-4) | Vuetify 4, Tailwind 4, PrimeVue 4 |
-| Icons | Iconify (Material Symbols, served from the app's own files by `vite-material-symbols.mts` from #51, never from the Iconify API) and Material Design Icons; PrimeIcons until DEP-4 | MDI 7, PrimeIcons 7 |
+| Icons | Material Symbols only, through Iconify's component; `vite-material-symbols.mts` serves them from the app's own files, never from the Iconify API | Iconify Vue 5 |
 | Builder canvas | The browser's own drag and drop for the block list; vuedraggable for the rows of the table, comparison table and serial monitor panels | vuedraggable 4 |
 | Content | Shiki and highlight.js (code), KaTeX (maths), Mermaid (diagrams), pdf.js through vue-pdf-embed (PDFs), GSAP (text effects) | Shiki 4, highlight.js 11, KaTeX 0.19, Mermaid 11, pdf.js 5, GSAP 3 |
 | Forms | VeeValidate with Zod schemas | VeeValidate 4, Zod 4 |
@@ -233,7 +233,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | DEP-1 | Every image and CI use Python 3.15 and Node 26. CI reads the versions from the Dockerfiles, so they can't drift apart | Met (PR #14, 2026-12-15) |
 | DEP-2 | Each Python service has a lock file with the exact version of every package, including the packages they depend on. Images install from it, and Dependabot proposes updates as pull requests (the pip ecosystem is added to its configuration) | Planned |
 | DEP-3 | Frontend packages are locked in `package-lock.json` and installed with `npm ci`. `legacy-peer-deps` stays until `@vee-validate/zod` accepts Zod 4 | Met |
-| DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Iconify or Material Design Icons. Until then, PrimeVue stays on 4.x and PrimeIcons on 7.x, the last MIT-licensed versions, and Dependabot ignores later majors | Planned: 8 files and `main.ts` still use PrimeVue |
+| DEP-4 | PrimeVue, its themes package and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify, and icons to Material Symbols. Until then, PrimeVue stays on 4.x, the last MIT-licensed version, and Dependabot ignores later majors | PrimeIcons removed (P2-2). PrimeVue planned: 8 files and `main.ts` still use PrimeVue |
 | DEP-5 | Pull requests must pass ruff (rules E9, F and ASYNC), the smoke test of each service and its own tests, vue-tsc in strict mode, the frontend's unit tests, the Vite build and gitleaks | Met |
 | DEP-6 | Kafka runs without ZooKeeper (KRaft mode) before its next major upgrade: Apache Kafka 4.0 removed ZooKeeper support. This also frees ZooKeeper's memory | Met: KRaft, one node, in every environment (`docker-compose.yml`); ZooKeeper and its 256 MB on the shared server are gone |
 | DEP-7 | Every service talks to MongoDB through PyMongo's async API (`AsyncMongoClient`) with explicit timeouts. Motor is removed from mqtt-svc; MongoDB has deprecated it in favour of PyMongo's async API | Met |

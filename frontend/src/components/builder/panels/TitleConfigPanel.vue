@@ -20,7 +20,8 @@ import { VARIABLE_FONT_AXES } from '@/types/blocks/textConfig'
 import type { HeroProps } from '@/types/blocks/hero'
 import { useBuilderStore } from '@/stores/builder'
 import { useEditorPrefsStore } from '@/stores/editorPrefs'
-import { FONT_OPTIONS, WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import { WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import FontField from './FontField.vue'
 import ResponsiveInput from './title-config/ResponsiveInput.vue'
 import TextShadowInput from './title-config/TextShadowInput.vue'
 import AnimationPicker from './title-config/AnimationPicker.vue'
@@ -45,7 +46,6 @@ const emit = defineEmits<{
 const builder = useBuilderStore()
 const prefs = useEditorPrefsStore()
 const mode = ref<'basic' | 'advanced'>('basic')
-const search = ref('')
 const openSections = ref<string[]>(['typography'])
 const showAdvTypo = ref(false)
 
@@ -114,45 +114,6 @@ const variableAxes = computed(() => {
 })
 
 // ── Search dim logic ──────────────────────────────────────────────────────────
-
-const SECTION_KEYWORDS: Record<string, string[]> = {
-  content: ['text', 'semantic', 'tag', 'transform', 'max-width', 'h1', 'h2', 'uppercase'],
-  typography: [
-    'font',
-    'size',
-    'weight',
-    'color',
-    'alignment',
-    'line',
-    'letter',
-    'shadow',
-    'stroke',
-    'italic',
-  ],
-  layout: ['margin', 'padding', 'width', 'height', 'position', 'overflow', 'z-index', 'min', 'max'],
-  appearance: ['background', 'border', 'radius', 'opacity', 'blend'],
-  interaction: [
-    'animation',
-    'entrance',
-    'hover',
-    'fade',
-    'slide',
-    'zoom',
-    'blur',
-    'easing',
-    'delay',
-    'duration',
-  ],
-  responsive: ['hide', 'desktop', 'tablet', 'mobile', 'breakpoint', 'visibility'],
-  accessibility: ['contrast', 'aria', 'wcag', 'role', 'screen reader'],
-}
-
-function sectionVisible(key: string): boolean {
-  if (!search.value) return true
-  const term = search.value.toLowerCase()
-  const kw = SECTION_KEYWORDS[key] ?? []
-  return key.includes(term) || kw.some(k => k.includes(term))
-}
 
 // ── H1 duplicate warning ──────────────────────────────────────────────────────
 
@@ -360,26 +321,6 @@ const VISIBILITY_ITEMS = [
         </div>
       </VSheet>
 
-      <!-- ── Search ────────────────────────────────────────────────────────── -->
-      <!-- <div class="px-4 pt-3 pb-2">
-        <VTextField
-          v-model="search"
-          density="compact"
-          variant="solo-inverted"
-          placeholder="Search settings…"
-          hide-details
-          prepend-inner-icon="mdi-magnify"
-          class=" "
-          rounded="lg"
-          flat 
-          border
-        >
-        <template #prepend-inner="{isActive,isFocused}" >          
-          <svg class="h-5 w-6 z-10" viewBox="0 0 24 24"> <path d="M0 0h24v24H0z" fill="none" /> <g fill="none" > <path  fill="currentColor" d="M19 11a8 8 0 1 1-16 0a8 8 0 0 1 16 0" opacity=".16" /> <path :class="[isFocused.value ? 'stroke-neutral-300' : 'stroke-neutral-600']" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21l-4.343-4.343m0 0A8 8 0 1 0 5.343 5.343a8 8 0 0 0 11.314 11.314" /> </g> </svg>
-        </template>
-      </VTextField>
-      </div> -->
-
       <!-- ── Mode toggle ───────────────────────────────────────────────────── -->
       <VSheet color="var(--b-surface)" class="flex items-center justify-between px-4 py-2 border-y">
         <span class="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Mode</span>
@@ -392,11 +333,7 @@ const VISIBILITY_ITEMS = [
       <!-- ── Accordion sections ────────────────────────────────────────────── -->
       <VExpansionPanels v-model="openSections" multiple variant="accordion" flat>
         <!-- 1. Content ─────────────────────────────────────────────────────── -->
-        <VExpansionPanel
-          v-if="!hideContent"
-          value="content"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('content') }"
-        >
+        <VExpansionPanel v-if="!hideContent" value="content">
           <VExpansionPanelTitle>Content</VExpansionPanelTitle>
           <VExpansionPanelText>
             <div class="space-y-4 pb-2">
@@ -491,36 +428,17 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 2. Typography ──────────────────────────────────────────────────── -->
-        <VExpansionPanel
-          value="typography"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('typography') }"
-        >
+        <VExpansionPanel value="typography">
           <VExpansionPanelTitle>Typography</VExpansionPanelTitle>
           <VExpansionPanelText>
             <div class="space-y-4 pb-2">
               <!-- Font family -->
-              <VAutocomplete
-                :model-value="typo.fontFamily ?? null"
-                :items="FONT_OPTIONS"
-                item-title="label"
-                item-value="value"
+              <FontField
+                :model-value="typo.fontFamily"
                 label="Font family"
                 placeholder="Default"
-                density="compact"
-                variant="solo-inverted"
-                hide-details
-                flat
-                clearable
-                class="border rounded-xl border-neutral-300 overflow-hidden"
                 @update:model-value="patchTypo({ fontFamily: $event || undefined })"
-              >
-                <template #item="{ props: itemProps, item }">
-                  <VListItem
-                    v-bind="itemProps"
-                    :style="item.value ? { fontFamily: item.value } : {}"
-                  />
-                </template>
-              </VAutocomplete>
+              />
 
               <!-- Font weight -->
               <div class="flex gap-2 items-start">
@@ -787,10 +705,7 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 3. Layout ──────────────────────────────────────────────────────── -->
-        <VExpansionPanel
-          value="layout"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('layout') }"
-        >
+        <VExpansionPanel value="layout">
           <VExpansionPanelTitle>Layout</VExpansionPanelTitle>
           <VExpansionPanelText>
             <div class="space-y-4 pb-2">
@@ -1045,11 +960,7 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 4. Appearance (advanced only) ─────────────────────────────────── -->
-        <VExpansionPanel
-          v-if="mode === 'advanced'"
-          value="appearance"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('appearance') }"
-        >
+        <VExpansionPanel v-if="mode === 'advanced'" value="appearance">
           <VExpansionPanelTitle>
             Appearance
             <VChip size="x-small" class="ml-2" variant="tonal">Advanced</VChip>
@@ -1238,11 +1149,7 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 5. Interaction (advanced only) ────────────────────────────────── -->
-        <VExpansionPanel
-          v-if="mode === 'advanced'"
-          value="interaction"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('interaction') }"
-        >
+        <VExpansionPanel v-if="mode === 'advanced'" value="interaction">
           <VExpansionPanelTitle>
             Interaction
             <VChip size="x-small" class="ml-2" color="primary" variant="tonal">Advanced</VChip>
@@ -1277,10 +1184,7 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 6. Responsive ──────────────────────────────────────────────────── -->
-        <VExpansionPanel
-          value="responsive"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('responsive') }"
-        >
+        <VExpansionPanel value="responsive">
           <VExpansionPanelTitle>Responsive</VExpansionPanelTitle>
           <VExpansionPanelText>
             <div class="space-y-2 pb-2">
@@ -1309,10 +1213,7 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanel>
 
         <!-- 7. Accessibility ───────────────────────────────────────────────── -->
-        <VExpansionPanel
-          value="accessibility"
-          :class="{ 'opacity-30 pointer-events-none': !sectionVisible('accessibility') }"
-        >
+        <VExpansionPanel value="accessibility">
           <VExpansionPanelTitle>Accessibility</VExpansionPanelTitle>
           <VExpansionPanelText>
             <div class="space-y-4 pb-2">

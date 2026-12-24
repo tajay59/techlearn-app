@@ -8,30 +8,6 @@ import api from '@/composables/useApi'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import { apiErrorMessage } from '@/utils/apiError'
 
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-  lock: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
-  add: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-  check_circle: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  error: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  device_hub: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M8.5 17.5 12 11M15.5 17.5 12 11"/></svg>`,
-  topic: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-  close: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  wifi_tethering: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M5 5a10 10 0 0 0 0 14"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`,
-  progress_activity: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-}
-
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface InternalStats {
@@ -323,7 +299,7 @@ function topicColor(topic: string): string {
           <h1 class="text-sm font-bold text-gray-900 leading-tight">MQTT brokers &amp; bridges</h1>
         </div>
         <div class="flex items-center gap-1.5 ml-4">
-          <span class="w-3.5 h-3.5 flex items-center text-gray-400" v-html="SVG.lock"></span>
+          <AppIcon icon="lock-outline" size="14" class="text-gray-400" />
           <span class="text-[11px] text-gray-400">AES-256-GCM at rest · key rotated 12d ago</span>
         </div>
         <div class="ml-auto flex items-center gap-2">
@@ -331,7 +307,7 @@ function topicColor(topic: string): string {
             class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
             @click="openCreate"
           >
-            <span class="w-4 h-4 flex items-center" v-html="SVG.add"></span>
+            <AppIcon icon="add-outline" size="16" />
             Add bridge
           </button>
         </div>
@@ -348,10 +324,10 @@ function topicColor(topic: string): string {
               : 'bg-red-50 text-red-800 border-red-200'
           "
         >
-          <span
-            class="w-4 h-4 flex items-center"
-            v-html="toast.type === 'ok' ? SVG.check_circle : SVG.error"
-          ></span>
+          <AppIcon
+            :icon="toast.type === 'ok' ? 'check-circle-outline' : 'error-outline'"
+            size="16"
+          />
           {{ toast.msg }}
         </div>
       </Transition>
@@ -372,7 +348,7 @@ function topicColor(topic: string): string {
                 <div
                   class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"
                 >
-                  <span class="w-5 h-5 flex items-center text-blue-600" v-html="SVG.sensors"></span>
+                  <AppIcon icon="sensors-outline" size="20" class="text-blue-600" />
                 </div>
                 <div>
                   <p class="text-sm font-bold text-gray-900">Internal Mosquitto</p>
@@ -478,7 +454,7 @@ function topicColor(topic: string): string {
           <!-- ── External bridges table ─────────────────────────────────────────── -->
           <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-              <span class="w-4 h-4 flex items-center text-gray-400" v-html="SVG.device_hub"></span>
+              <AppIcon icon="device-hub-outline" size="16" class="text-gray-400" />
               <h2 class="text-sm font-semibold text-gray-900">External bridges</h2>
               <span class="ml-1 text-[11px] text-gray-400">{{ bridges.length }}</span>
             </div>
@@ -487,10 +463,7 @@ function topicColor(topic: string): string {
               v-if="bridges.length === 0"
               class="flex flex-col items-center justify-center py-14 text-center"
             >
-              <span
-                class="w-10 h-10 flex items-center text-gray-200 mb-3"
-                v-html="SVG.device_hub"
-              ></span>
+              <AppIcon icon="device-hub-outline" size="40" class="text-gray-200 mb-3" />
               <p class="text-sm text-gray-400">No external bridges configured</p>
               <button class="mt-3 text-xs text-blue-600 hover:underline" @click="openCreate">
                 Add your first bridge
@@ -579,14 +552,14 @@ function topicColor(topic: string): string {
                         title="Edit"
                         @click="openEdit(b)"
                       >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.edit"></span>
+                        <AppIcon icon="edit-outline" size="16" />
                       </button>
                       <button
                         class="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                         title="Delete"
                         @click="deleteConfirm = b.id"
                       >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
+                        <AppIcon icon="delete-outline" size="16" />
                       </button>
                     </div>
                   </td>
@@ -600,7 +573,7 @@ function topicColor(topic: string): string {
             <!-- Topic browser -->
             <div class="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
               <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2">
-                <span class="w-4 h-4 flex items-center text-gray-400" v-html="SVG.topic"></span>
+                <AppIcon icon="topic-outline" size="16" class="text-gray-400" />
                 <h3 class="text-xs font-semibold text-gray-900">Topic browser</h3>
                 <span class="ml-1 text-[11px] text-gray-400">{{ topics.length }}</span>
                 <button
@@ -616,10 +589,7 @@ function topicColor(topic: string): string {
                   v-if="topics.length === 0"
                   class="flex flex-col items-center justify-center py-10 text-center"
                 >
-                  <span
-                    class="w-8 h-8 flex items-center text-gray-200 mb-2"
-                    v-html="SVG.topic"
-                  ></span>
+                  <AppIcon icon="topic-outline" size="32" class="text-gray-200 mb-2" />
                   <p class="text-xs text-gray-400">
                     No topics seen yet. Only topics that tutorials use are shown.
                   </p>
@@ -696,7 +666,7 @@ function topicColor(topic: string): string {
               class="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100"
               @click="showModal = false"
             >
-              <span class="w-[18px] h-[18px] flex items-center" v-html="SVG.close"></span>
+              <AppIcon icon="close-outline" size="18" />
             </button>
           </div>
           <form class="p-6 space-y-4" @submit.prevent="saveBroker">
@@ -778,10 +748,10 @@ function topicColor(topic: string): string {
                   : 'bg-red-50 text-red-700 border-red-200'
               "
             >
-              <span
-                class="w-3.5 h-3.5 flex items-center"
-                v-html="testResult.status === 'ok' ? SVG.check_circle : SVG.error"
-              ></span>
+              <AppIcon
+                :icon="testResult.status === 'ok' ? 'check-circle-outline' : 'error-outline'"
+                size="14"
+              />
               {{ testResult.message }}
             </div>
 
@@ -793,11 +763,11 @@ function topicColor(topic: string): string {
                 class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
                 @click="testBroker"
               >
-                <span
-                  class="w-3.5 h-3.5 flex items-center"
+                <AppIcon
+                  :icon="testing ? 'progress-activity-outline' : 'wifi-tethering-outline'"
+                  size="14"
                   :class="testing ? 'animate-spin' : ''"
-                  v-html="testing ? SVG.progress_activity : SVG.wifi_tethering"
-                ></span>
+                />
                 {{ testing ? 'Testing…' : 'Test connection' }}
               </button>
               <div class="flex-1" />
@@ -813,11 +783,12 @@ function topicColor(topic: string): string {
                 :disabled="saving"
                 class="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
               >
-                <span
+                <AppIcon
+                  icon="progress-activity-outline"
+                  size="14"
                   v-if="saving"
-                  class="w-3.5 h-3.5 flex items-center animate-spin"
-                  v-html="SVG.progress_activity"
-                ></span>
+                  class="animate-spin"
+                />
                 {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Add bridge' }}
               </button>
             </div>

@@ -136,26 +136,13 @@ onMounted(async () => {
             to="/"
             class="w-10 h-10 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors"
           >
-            <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                clip-rule="evenodd"
-                fill-rule="evenodd"
-                d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-              />
-            </svg>
+            <AppIcon icon="chevron_left" size="20" />
           </RouterLink>
           <div
             class="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100"
           >
             <div class="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
+              <AppIcon icon="bolt" size="12" class="text-white" />
             </div>
             <span class="text-sm font-medium text-gray-700">TechLearn Network</span>
           </div>
@@ -174,19 +161,7 @@ onMounted(async () => {
               <div
                 class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg"
               >
-                <svg
-                  class="w-7 h-7 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="science_outline" size="28" class="text-white" />
               </div>
               <h1 class="text-2xl font-bold text-gray-900 mb-1">Welcome back</h1>
               <p class="text-gray-500 text-sm">Sign in to continue your journey.</p>
@@ -301,20 +276,12 @@ onMounted(async () => {
                         ? 'Welcome back!'
                         : 'Sign In'
                   }}</span>
-                  <svg
+                  <AppIcon
                     v-if="submitState === 'idle'"
-                    class="w-4 h-4 group-hover:translate-x-1 transition-transform"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      d="M14 5l7 7m0 0l-7 7m7-7H3"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                    />
-                  </svg>
+                    icon="arrow_forward"
+                    size="16"
+                    class="group-hover:translate-x-1 transition-transform"
+                  />
                 </button>
               </div>
             </form>
@@ -369,14 +336,7 @@ onMounted(async () => {
               <span
                 class="text-xs text-gray-400 font-semibold uppercase tracking-wider flex items-center gap-1 mb-3"
               >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                  />
-                </svg>
+                <AppIcon icon="bolt" size="16" />
                 Features
               </span>
               <div class="flex flex-wrap gap-3">
