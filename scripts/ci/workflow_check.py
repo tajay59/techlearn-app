@@ -15,6 +15,7 @@ What it proves:
 - the reviewed version is what gets published, not a later save, and search
   indexes only the published version (ADR-0009, RISK-5, RISK-6)
 - push-live publishes exactly the version named
+- each step is in the audit log with who did it, for admins only (PRD PUB-7)
 - a series page reaches readers only once approved and published, lists an
   unpublished part as "coming soon", and is found by search (PRD SER-1 to SER-10)
 - deleting one of two identical uploads for good keeps the files the other
@@ -203,13 +204,15 @@ ok("Kong routes /tracks, /health, /tutorials/published and /settings/theme (200)
 for method, path in (
     ("PATCH", "/assets/00000000-0000-0000-0000-000000000000"),
     ("POST", "/notifications/ws-ticket"),
+    ("GET", "/audit-log"),
 ):
-    status, text, _ = call(method, path, body={})
+    status, text, _ = call(method, path, body=None if method == "GET" else {})
     if KONG_NO_ROUTE in text or status == 405:
         fail(f"{method} {path} is not routed by Kong ({status}: {text[:120]})")
     expect(status, 401, f"{method} {path} without a token", text)
 ok(
-    "Kong routes PATCH /assets/{id} and POST /notifications/ws-ticket (401 without a token)"
+    "Kong routes PATCH /assets/{id}, POST /notifications/ws-ticket and GET /audit-log"
+    " (401 without a token)"
 )
 
 # --- sign in ----------------------------------------------------------------
@@ -470,6 +473,20 @@ if unreviewed not in text:
     fail("push-live did not publish the version named")
 wait_for("search to index the pushed version", lambda: slug in search_hits(unreviewed))
 ok("push-live publishes exactly the version named, and search follows")
+
+status, text, _ = call("GET", f"/audit-log?target_id={tid}", token=tokens["editor"])
+expect(status, 403, "editor reading the audit log", text)
+status, text, _ = call("GET", f"/audit-log?target_id={tid}", token=tokens["admin"])
+expect(status, 200, "admin reading the audit log", text)
+steps = [(e["action"], e["actor"]["role"]) for e in as_json(text)["data"]]
+if steps != [
+    ("tutorial.push_live", "editor"),
+    ("tutorial.publish", "admin"),
+    ("tutorial.approve", "editor"),
+    ("tutorial.submit", "author"),
+]:
+    fail(f"the audit log doesn't show who did each step: {steps}")
+ok("the audit log shows who did each step, to admins only (PUB-7)")
 
 status, text, _ = call(
     "DELETE", f"/tutorials/{tid}/lock/release", token=tokens["author"]

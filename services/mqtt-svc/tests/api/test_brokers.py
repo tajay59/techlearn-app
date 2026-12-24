@@ -113,3 +113,28 @@ async def test_an_id_that_isnt_well_formed_names_no_broker(api, admin):
         await api.post(f"{bad}/test", headers=admin),
     ]
     assert [r.status_code for r in answers] == [404, 404, 404]
+
+
+async def test_changes_to_brokers_are_recorded_without_their_passwords(api, db, tokens):
+    """The audit log (Data Schema 5.18)."""
+    admin = tokens.user("admin")
+    secret = {"username": "lab", "password": "pa55"}
+    r = await api.post(BROKERS, json=LAB | secret, headers=admin.headers)
+    url = f"{BROKERS}/{r.json()['id']}"
+    for change in (LAB, LAB | {"name": "Lab 2", "password": "new-pa55"}):
+        r = await api.put(url, json=change, headers=admin.headers)
+        assert r.status_code == 200, r.text
+    assert (await api.delete(url, headers=admin.headers)).status_code == 204
+    # Refused, or nothing there: nothing to record.
+    await api.delete(url, headers=admin.headers)
+    await api.post(BROKERS, json=LAB, headers=tokens.user("editor").headers)
+
+    entries = await db.audit_log.find().sort("_id").to_list()
+    assert [(e["action"], e["details"]) for e in entries] == [
+        ("broker.create", {"name": "Lab"}),
+        ("broker.update", {"name": "Lab 2", "changed_fields": ["name", "password"]}),
+        ("broker.delete", {"name": "Lab 2"}),
+    ]
+    assert {e["actor_id"] for e in entries} == {ObjectId(admin.id)}
+    assert {e["target_id"] for e in entries} == {url.rpartition("/")[2]}
+    assert "pa55" not in str(entries)

@@ -337,7 +337,7 @@ Events tell other services what happened. The value is a flat JSON object withou
 | `user.created` | auth-svc | Nobody | 7 days |
 | `user.invited` | user-svc | Nobody | 7 days |
 | `user.updated` | user-svc | Nobody | 7 days |
-| `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications), notif-svc (deletes the records of e-mails to their address) | 7 days |
+| `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications, and releases their editing locks), notif-svc (deletes the records of e-mails to their address, and those still queued) | 7 days |
 | `session.ended` | auth-svc, user-svc | tutorial-svc (closes the session's WebSockets) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
 | `email.account_notice` | auth-svc | notif-svc | 1 day |
@@ -418,12 +418,13 @@ The release in which the services and the SPA switch together, before the public
 | `POST .../events/token` and `GET /api/v1/assets/{asset_id}/events` | Kept | The SPA should use the stream instead of polling, once API-20 is fixed |
 | `GET /api/v1/mqtt/latest` | Removed | `/ws/mqtt` sends the latest value first |
 | `GET /api/v1/shop/products/{product_id}` | Kept | Product pages and parts lists (Data Schema D-9) need it |
-| `user.created`, `user.invited`, `user.updated` | Kept, without e-mail addresses (API-22) | The audit log (Data Schema D-3) records these changes |
-| `settings.theme_updated`, `settings.banners_updated` | Kept | The audit log records settings and theme changes |
+| `user.created`, `user.invited`, `user.updated` | Kept, without e-mail addresses (API-22) | Kept for the audit log, which the services now write themselves; to be reviewed again |
+| `settings.theme_updated`, `settings.banners_updated` | Kept | The same |
+| `GET /api/v1/notifications/admin/audit` | Deprecated | `GET /api/v1/audit-log` says who acted, and covers every step |
 | `asset.uploaded` | Removed | Nothing needs it |
 | `shop.product_created`, `shop.product_updated`, `shop.product_deleted` | Removed | Nothing needs them |
 
-If the audit log is fed from these events, the kept events gain an `actor_id` field (additive). If it is written directly by the services instead, the kept topics are reviewed again.
+The audit log is written directly by the services (Data Schema C-7), not from these events, so the kept topics are to be reviewed again.
 
 ## 12. Findings
 
@@ -462,7 +463,7 @@ Conventional choices made without asking; any of them can be changed.
 | C-6 | Problem types are URIs under `https://tutorials.yanacreations.com/problems/` |
 | C-7 | Rate limits in the files are read from `kong/kong.yml` by the build, never typed by hand |
 | C-8 | A parameter gets an enum only where the server enforces one; otherwise its description lists the useful values |
-| C-9 | The files describe what is built. Planned features (series, the audit log, poll votes, the store, device credentials) are specified in the pull requests that build them |
+| C-9 | The files describe what is built. Planned features (poll votes, the store, device credentials) are specified in the pull requests that build them |
 | C-10 | Unused routes and topics stay documented, marked, until they are removed |
 | C-11 | The WebSockets and the progress stream are described in the event file, not in OpenAPI, which can't describe them |
 | C-12 | A security fix may restrict access without the 6-month deprecation |

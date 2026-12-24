@@ -69,7 +69,9 @@ async def finish_sign_in(
     user_id = str(user["_id"])
     session = await start_session(db, user_id, request, second_factor=with_code)
     await db.users.update_one(
-        {"_id": user["_id"]}, {"$set": {"last_login": datetime.now(UTC)}}
+        # Not if the account was closed or deleted a moment ago
+        {"_id": user["_id"], "is_active": True},
+        {"$set": {"last_login": datetime.now(UTC)}},
     )
     set_session_cookies(response, session.refresh_token, session.max_age)
     return token_response(user_id, user["role"], session.session_id)

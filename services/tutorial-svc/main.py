@@ -5,9 +5,10 @@ from fastapi import FastAPI, Query, WebSocket
 
 from config import settings
 from db import mongodb, redis
-from db.indexes import ensure_series_indexes
+from db.indexes import ensure_indexes
 from kafka import consumer, producer
 from routers import (
+    audit_log,
     locks,
     notifications,
     pages,
@@ -22,6 +23,7 @@ from routers import (
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
+from utils import retention
 from utils.default_tracks import DEFAULT_TRACKS
 from websockets import hub
 
@@ -53,8 +55,10 @@ async def lifespan(app: FastAPI):
     await producer.start()
     await consumer.start()
     await _ensure_tracks(mongodb.get_db())
-    await ensure_series_indexes(mongodb.get_db())
+    await ensure_indexes(mongodb.get_db())
+    await retention.start()
     yield
+    await retention.stop()
     await consumer.stop()
     await producer.stop()
     await hub.stop()
@@ -96,6 +100,7 @@ app.include_router(
 )
 app.include_router(tracks.router, prefix="/api/v1/tracks", tags=["tracks"])
 app.include_router(series.router, prefix="/api/v1/series", tags=["series"])
+app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["audit-log"])
 
 
 @app.websocket("/ws/notifications")

@@ -42,3 +42,12 @@ async def end_sessions(
         SESSION_ENDED, {"user_id": user_id, "session_id": session_id, "reason": reason}
     )
     return result.modified_count
+
+
+async def delete_sessions(
+    db: Database, publish: Publish, user_id: str, reason: str
+) -> None:
+    """End all of a person's sessions and forget them: they say when the person
+    signed in, and on which devices (DATA_SCHEMA 13.3)."""
+    await end_sessions(db, publish, user_id, reason)
+    await db.sessions.delete_many({"user_id": user_id})

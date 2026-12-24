@@ -9,11 +9,18 @@ Each entry says what changed for a client, and what a client must do about it.
 ### Added
 
 - `brand_primary_dark` in the theme (`PUT /api/v1/settings`, `GET /api/v1/settings`, `GET /api/v1/settings/theme`): the brand colour of dark mode, only when an admin chose one. A client that doesn't know it needs no change. Sending `brand_primary` without it removes the stored one.
+- `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
 
 ### Changed
 
 - `PUT /api/v1/settings` answers `422` for a theme that can't be read or isn't offered: a `brand_primary` that isn't `#rrggbb` or has less than 4.5:1 contrast with white and with the page, a `border_radius` other than `0px`, `3px`, `6px`, `10px`, `16px` or `24px`, or a `font_family` that isn't one of the five offered. What is stored already is still served.
 - The theme's `brand_secondary`, `brand_accent`, `background`, `surface`, `text_primary`, `text_secondary`, `hero_bg` and `code_theme` are still accepted, stored and served, but the site no longer uses them.
+- `DELETE /api/v1/tutorials/{id}` and `DELETE /api/v1/series/{id}` delete only what is archived. Any other status answers `409` with type `invalid-transition`: archive it first (`POST …/archive`). (D-5)
+- `DELETE /api/v1/users/{id}` keeps the person's name for the bylines of what they wrote. To a client the account is gone, as before: it isn't listed, and reading it answers `404`. (D-2)
+
+### Deprecated
+
+- `GET /api/v1/notifications/admin/audit`. Use `GET /api/v1/audit-log`: it says who acted, and has every step.
 
 ### 1.0.0 (planned)
 

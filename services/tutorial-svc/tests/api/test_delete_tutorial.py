@@ -21,7 +21,9 @@ MIGRATION = (
     / "migrations"
     / "0002-tutorial-orphans.py"
 )
-BELONGING = ("versions", "progress", "notifications")
+BELONGING = ("versions", "progress", "notifications", "asset_refs")
+
+ALL, NONE = dict.fromkeys(BELONGING, 1), dict.fromkeys(BELONGING, 0)
 
 
 def page(text: str) -> dict:
@@ -90,6 +92,16 @@ async def add_progress_and_notifications(db, tutorial_id: str) -> None:
             "created_at": now,
         }
     )
+    await db.asset_refs.insert_one(
+        {"asset_id": "a1", "tutorial_id": tutorial_id, "component_id": "b1"}
+    )
+
+
+async def archive(db, tutorial_id: str) -> None:
+    """Only an archived tutorial can be deleted (D-5)."""
+    await db.tutorials.update_one(
+        {"_id": ObjectId(tutorial_id)}, {"$set": {"status": "archived"}}
+    )
 
 
 async def counts(db, tutorial_id: str) -> dict[str, int]:
@@ -113,8 +125,9 @@ async def test_deleting_a_tutorial_removes_its_versions_progress_notifications_a
         await api.post(f"{TUTORIALS}/{gone}/lock/acquire", headers=author.headers)
     ).status_code == 200
     before = await counts(db, kept)
-    assert before == {"versions": 1, "progress": 1, "notifications": 1}
+    assert before == ALL
 
+    await archive(db, gone)
     refused = await api.delete(f"{TUTORIALS}/{gone}", headers=author.headers)
     assert refused.status_code == 403
     assert await counts(db, gone) == before
@@ -123,7 +136,7 @@ async def test_deleting_a_tutorial_removes_its_versions_progress_notifications_a
     assert r.status_code == 204, r.text
 
     assert await db.tutorials.count_documents({"_id": ObjectId(gone)}) == 0
-    assert await counts(db, gone) == {"versions": 0, "progress": 0, "notifications": 0}
+    assert await counts(db, gone) == NONE
     assert await counts(db, kept) == before
     assert await db.notifications.count_documents({"tutorial_id": None}) == 1
     lock = await api.get(f"{TUTORIALS}/{gone}/lock", headers=admin.headers)
@@ -194,21 +207,115 @@ async def test_a_restore_under_way_when_the_tutorial_goes_takes_its_version_back
     )
 
 
-async def test_a_failed_cleanup_still_deletes_the_tutorial(
+@pytest.mark.parametrize("status", ["draft", "in_review", "approved", "published"])
+async def test_only_an_archived_tutorial_can_be_deleted(api, db, tokens, status):
+    author, admin = tokens.user("author"), tokens.user("admin")
+    tutorial_id = await create(api, author)
+    await save(api, tutorial_id, author)
+    await add_progress_and_notifications(db, tutorial_id)
+    one = {"_id": ObjectId(tutorial_id)}
+    await db.tutorials.update_one(one, {"$set": {"status": status}})
+
+    r = await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
+    assert (r.status_code, r.json()["type"].rsplit("/", 1)[-1]) == (
+        409,
+        "invalid-transition",
+    )
+    assert r.json()["detail"] == "Tutorial must be 'archived' to perform 'delete'"
+    assert (r.json()["current_status"], "archive" in r.json()["allowed_actions"]) == (
+        status,
+        True,
+    )
+    assert await counts(db, tutorial_id) == ALL
+    assert await db.tutorials.count_documents(one) == 1
+    assert await db.audit_log.count_documents({"action": "tutorial.delete"}) == 0
+
+
+@pytest.mark.parametrize("collection", [*BELONGING, "tutorials"])
+async def test_a_delete_that_stops_part_way_is_finished_by_the_next(
+    api, db, tokens, monkeypatch, collection
+):
+    """Whichever step fails, the tutorial is still there to be deleted again."""
+    from pymongo.asynchronous.collection import AsyncCollection
+    from pymongo.errors import AutoReconnect
+
+    author, admin = tokens.user("author"), tokens.user("admin")
+    tutorial_id = await create(api, author)
+    await save(api, tutorial_id, author)
+    await add_progress_and_notifications(db, tutorial_id)
+    await archive(db, tutorial_id)
+    url, one = f"{TUTORIALS}/{tutorial_id}", {"_id": ObjectId(tutorial_id)}
+
+    with monkeypatch.context() as broken:
+        for name in ("delete_many", "delete_one"):
+            real = getattr(AsyncCollection, name)
+
+            async def fails(self, *args, _real=real, **kwargs):
+                if self.name == collection:
+                    raise AutoReconnect("gone")
+                return await _real(self, *args, **kwargs)
+
+            broken.setattr(AsyncCollection, name, fails)
+        with pytest.raises(AutoReconnect):
+            await api.delete(url, headers=admin.headers)
+    assert await db.tutorials.count_documents(one) == 1
+    assert await db.audit_log.count_documents({"action": "tutorial.delete"}) == 0
+
+    assert (await api.delete(url, headers=admin.headers)).status_code == 204
+    assert await db.tutorials.count_documents(one) == 0
+    assert await counts(db, tutorial_id) == NONE
+    assert (await api.delete(url, headers=admin.headers)).status_code == 404
+    assert await db.audit_log.count_documents({"action": "tutorial.delete"}) == 1
+
+
+async def test_a_second_pass_that_fails_doesnt_fail_the_delete(
     api, db, tokens, monkeypatch
 ):
     import routers.tutorials as tutorials
 
-    async def fails(*_a):
-        raise ConnectionError("durable Redis down")
+    real, calls = tutorials._delete_what_belongs_to, []
+
+    async def fails_the_second_time(*args):
+        calls.append(args)
+        if len(calls) == 2:
+            raise ConnectionError("durable Redis down")
+        await real(*args)
 
     author, admin = tokens.user("author"), tokens.user("admin")
     tutorial_id = await create(api, author)
-    monkeypatch.setattr(tutorials, "_delete_what_belongs_to", fails)
-
+    await archive(db, tutorial_id)
+    monkeypatch.setattr(tutorials, "_delete_what_belongs_to", fails_the_second_time)
     r = await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
-    assert r.status_code == 204
+    assert (r.status_code, len(calls)) == (204, 2)
     assert await db.tutorials.count_documents({"_id": ObjectId(tutorial_id)}) == 0
+
+
+async def test_a_series_is_deleted_only_when_archived_and_with_its_versions(
+    api, db, tokens
+):
+    author, admin = tokens.user("author"), tokens.user("admin")
+    part = await create(api, author)
+    content = {
+        "title": "Basics",
+        "summary": "Where to begin",
+        "items": [{"tutorial_id": part}],
+    }
+    made = await api.post(
+        "/api/v1/series", json={"content": content}, headers=author.headers
+    )
+    url = f"/api/v1/series/{made.json()['id']}"
+    r = await api.delete(url, headers=admin.headers)
+    assert (r.status_code, r.json()["current_status"]) == (409, "draft")
+    assert await db.series_versions.count_documents({}) == 1
+
+    assert (await api.post(f"{url}/archive", headers=admin.headers)).status_code == 200
+    assert (await api.delete(url, headers=author.headers)).status_code == 403
+    assert (await api.delete(url, headers=admin.headers)).status_code == 204
+    assert (await api.delete(url, headers=admin.headers)).status_code == 404
+    assert await db.series.count_documents({}) == 0
+    assert await db.series_versions.count_documents({}) == 0
+    left = await db.tutorials.find_one({"_id": ObjectId(part)})
+    assert (left["status"], left["series_id"]) == ("draft", None)
 
 
 PROGRESS_WRITES = (
@@ -242,6 +349,7 @@ async def test_a_reader_with_a_deleted_tutorial_open_brings_no_progress_back(
         await db.progress.count_documents(theirs) == 1
     )  # kept while the tutorial is there
 
+    await archive(db, tutorial_id)
     assert (
         await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
     ).status_code == 204
@@ -305,6 +413,7 @@ async def test_a_late_event_about_a_deleted_tutorial_stores_and_sends_nothing(
         await db.notifications.count_documents(about) >= 1
     )  # while the tutorial is there
 
+    await archive(db, tutorial_id)
     assert (
         await api.delete(f"{TUTORIALS}/{tutorial_id}", headers=admin.headers)
     ).status_code == 204
@@ -364,12 +473,12 @@ async def test_the_migration_removes_only_what_deleted_tutorials_left(
     assert migration.main([]) == 0
     out = capsys.readouterr().out
     assert "would remove" in out and "Nothing changed" in out
-    assert await counts(db, left) == {"versions": 1, "progress": 1, "notifications": 1}
+    assert await counts(db, left) == ALL
 
     assert migration.main(["--apply"]) == 0
     assert "Done." in capsys.readouterr().out
-    assert await counts(db, left) == {"versions": 0, "progress": 0, "notifications": 0}
-    assert await counts(db, kept) == {"versions": 1, "progress": 1, "notifications": 1}
+    assert await counts(db, left) == NONE
+    assert await counts(db, kept) == ALL
     assert await db.notifications.count_documents({}) == 3
     assert await db.schema_migrations.find_one({"_id": "0002-tutorial-orphans"})
 
@@ -405,4 +514,4 @@ async def test_the_migration_keeps_a_tutorial_made_while_it_runs(api, db, tokens
         found = migration.remove_orphans(FirstListEmpty(), apply=True)
 
     assert found["versions"] == (0, 0)
-    assert await counts(db, newer) == {"versions": 1, "progress": 0, "notifications": 0}
+    assert await counts(db, newer) == NONE | {"versions": 1}

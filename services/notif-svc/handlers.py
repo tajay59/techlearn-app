@@ -1,6 +1,6 @@
 """
 One handler per email.* topic. Each receives the parsed Kafka payload dict,
-builds the email, sends it, and returns the log document to persist.
+builds the email and sends it.
 """
 
 from html import escape
@@ -12,7 +12,17 @@ _BRAND = escape(settings.mail_from_name)
 _SITE = settings.public_base_url.rstrip("/")
 
 
-async def handle_otp(payload: dict) -> dict:
+def email_type(topic: str, payload: dict) -> str:
+    """What kind of e-mail an event asks for, for its record in email_logs."""
+    if topic == "email.otp":
+        registration = payload.get("type") == "registration"
+        return "otp_registration" if registration else "otp_password_reset"
+    if topic == "email.account_notice":
+        return str(payload.get("kind"))
+    return topic.removeprefix("email.")
+
+
+async def handle_otp(payload: dict) -> None:
     to = payload["email"]
     otp = payload["otp"]
     is_registration = payload.get("type") == "registration"
@@ -53,13 +63,9 @@ async def handle_otp(payload: dict) -> dict:
     """
 
     await send_email(subject, to, html, plain)
-    return {
-        "type": "otp_registration" if is_registration else "otp_password_reset",
-        "to": to,
-    }
 
 
-async def handle_user_invited(payload: dict) -> dict:
+async def handle_user_invited(payload: dict) -> None:
     to = payload["email"]
     role = escape(payload.get("role", "student"))
     full_name = escape(payload.get("full_name") or to.split("@")[0])
@@ -90,7 +96,6 @@ async def handle_user_invited(payload: dict) -> dict:
     </body></html>
     """
     await send_email(f"You've been invited to {_BRAND}", to, html, plain)
-    return {"type": "user_invited", "to": to}
 
 
 def _button(href: str, label: str) -> str:
@@ -133,7 +138,7 @@ _SECOND_FACTOR_NOTES = {
 }
 
 
-async def handle_account_notice(payload: dict) -> dict:
+async def handle_account_notice(payload: dict) -> None:
     """A note to an account's owner that they didn't ask for (topic
     email.account_notice; auth-svc utils/account_notices.py):
 
@@ -193,4 +198,3 @@ async def handle_account_notice(payload: dict) -> dict:
     </body></html>
     """
     await send_email(subject, to, html, plain)
-    return {"type": kind, "to": to}

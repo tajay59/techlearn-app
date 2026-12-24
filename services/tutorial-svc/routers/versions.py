@@ -15,7 +15,7 @@ from techlearn_common.mongo import Database, Document
 from techlearn_common.narrow import is_dict
 from techlearn_common.paging import Paging
 from techlearn_common.problems import Problem
-from utils import mqtt_access
+from utils import mqtt_access, retention
 from utils.access import can_edit, get_editable_tutorial, oid
 from utils.auth import get_current_user
 from utils.simulation_sites import check_tree_sites
@@ -23,6 +23,9 @@ from utils.simulation_sites import check_tree_sites
 LOCK_PREFIX = "lock:tutorial:"
 
 router = APIRouter()
+
+# Kept for the nightly run (utils/retention.py); no client needs them.
+_INTERNAL = {"pinned_by": 0, "pins_tracked": 0}
 
 
 async def _assert_version_access(
@@ -49,7 +52,7 @@ async def list_versions(
         db.versions,
         {"tutorial_id": ObjectId(tutorial_id)},
         [("version_number", -1)],
-        {"page_tree": 0},
+        {"page_tree": 0, **_INTERNAL},
     )
     for v in versions:
         v["id"] = str(v.pop("_id"))
@@ -172,7 +175,7 @@ async def get_version(
     user_id, role = current_user
     await _assert_version_access(tutorial_id, user_id, role, db)
     version = await db.versions.find_one(
-        {"_id": oid(version_id), "tutorial_id": oid(tutorial_id)}
+        {"_id": oid(version_id), "tutorial_id": oid(tutorial_id)}, _INTERNAL
     )
     if not version:
         raise HTTPException(status_code=404)
@@ -222,16 +225,18 @@ async def restore_version(
     )
     next_num = (last["version_number"] + 1) if last else 1
 
+    label = f"Restored from v{source['version_number']}"
     result = await db.versions.insert_one(
         {
             "tutorial_id": ObjectId(tutorial_id),
             "version_number": next_num,
             "created_at": datetime.now(UTC),
             "created_by": user_id,
-            "label": f"Restored from v{source['version_number']}",
+            "label": label,
             "type": "manual",
             "page_tree": source["page_tree"],
             "diff_summary": f"Restored from version {source['version_number']}",
+            **retention.new_pins(label),
         }
     )
     touched = await db.tutorials.update_one(

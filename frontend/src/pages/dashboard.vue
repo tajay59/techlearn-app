@@ -365,9 +365,9 @@ function formatDate(iso?: string | null) {
               <AppIcon icon="open_in_new" class="text-[18px]" />
             </RouterLink>
 
-            <!-- Delete (admin only) -->
+            <!-- Delete (admin only, and only what is archived) -->
             <button
-              v-if="auth.hasRole('admin')"
+              v-if="auth.hasRole('admin') && t.status === 'archived'"
               class="w-8 h-8 rounded-lg flex items-center justify-center text-red-400 hover:bg-red-50 transition-colors"
               title="Delete tutorial"
               @click="confirmDeleteId = t.id"
@@ -456,8 +456,8 @@ function formatDate(iso?: string | null) {
         <AppIcon icon="delete_forever" class="text-4xl text-red-400 block mb-4" />
         <h2 class="text-lg font-bold text-gray-900 mb-2">Delete tutorial?</h2>
         <p class="text-sm text-gray-500 mb-6">
-          This action cannot be undone. Its versions and readers' progress are permanently deleted
-          too.
+          The tutorial goes for good, with all its versions, readers’ progress and the notifications
+          about it.
         </p>
         <div class="flex gap-3">
           <button

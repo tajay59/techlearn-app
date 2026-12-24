@@ -349,6 +349,13 @@ services:
         methods: ["GET", "POST", "PUT", "DELETE"]
         strip_path: false
 
+      # The audit log: admins read it (tutorial-svc checks the role); no route
+      # changes or deletes an entry.
+      - name: audit-log-routes
+        paths: ["~/api/v1/audit-log$"]
+        methods: ["GET"]
+        strip_path: false
+
       # Health of the core path (nginx -> Kong -> tutorial-svc -> MongoDB, Redis),
       # for the external uptime check (TRD OPS-1). Other services' health
       # endpoints stay internal.

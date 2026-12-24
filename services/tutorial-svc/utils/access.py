@@ -46,11 +46,14 @@ def can_edit(tutorial: Document, user_id: str, role: str) -> bool:
 async def author_gone(db: Database, item: Document) -> bool:
     """Whether the account of a tutorial's or series' author was deleted. The
     work stays, and an admin then submits it in the author's place, or it could
-    never leave draft again (DATA_SCHEMA 13.3)."""
+    never leave draft again (DATA_SCHEMA 13.3). A record with the person's name
+    is kept, and says when they went."""
     author_id = str(item.get("author_id"))
     if not ObjectId.is_valid(author_id):
         return True
-    return not await db.users.find_one({"_id": ObjectId(author_id)}, {"_id": 1})
+    return not await db.users.find_one(
+        {"_id": ObjectId(author_id), "deleted_at": None}, {"_id": 1}
+    )
 
 
 async def get_editable_tutorial(

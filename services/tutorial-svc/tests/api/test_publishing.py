@@ -5,6 +5,8 @@ A test that carries out all of a catalogued case names it
 (docs/testing/cases/publishing.md).
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from bson import ObjectId
 
@@ -169,7 +171,9 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
     await db.users.update_one({"_id": author_id}, {"$set": {"is_active": False}})
     assert (await act(api, tutorial_id, "submit", admin)).status_code == 403
 
-    await db.users.delete_one({"_id": author_id})
+    await db.users.update_one(
+        {"_id": author_id}, {"$set": {"deleted_at": datetime.now(UTC)}}
+    )
     for other in (editor, tokens.user("author"), tokens.user("student")):
         assert (await act(api, tutorial_id, "submit", other)).status_code == 403
     assert await status_of(db, tutorial_id) == "draft"
@@ -407,7 +411,7 @@ async def test_a_refusal_says_what_the_caller_may_do_instead(api, db, tokens):
         "draft": ["submit", "archive"],
         "in_review": ["request-changes", "approve", "archive"],
         "approved": ["publish", "archive"],
-        "archived": [],
+        "archived": ["delete"],
     }
     for status, actions in allowed.items():
         reached = "draft" if status == "archived" else status

@@ -11,10 +11,12 @@ from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserInvite, UserResponse, UserUpdate
+from techlearn_common.audit import record
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.sessions import end_sessions
+from utils import erasure
 from utils.auth import get_current_user
 
 log = structlog.get_logger()
@@ -42,7 +44,7 @@ async def list_users(
     log.debug("list_users_called", role=role)
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-    users, total = await paging.find(db.users, {}, [("_id", -1)])
+    users, total = await paging.find(db.users, erasure.LISTED, [("_id", -1)])
     return paging.answer([_serialize(u) for u in users], total)
 
 
@@ -72,11 +74,17 @@ async def invite_user(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     token, invite_fields = _new_invite()
     existing = await db.users.find_one({"email": body.email})
-    if existing and existing.get("invite_status") != "pending":
+    if existing and (
+        existing.get("invite_status") != "pending" or existing.get("deleted_at")
+    ):
         raise Problem("already-exists", "Email already registered", field="email")
     if existing:
         doc = await db.users.find_one_and_update(
-            {"_id": existing["_id"], "invite_status": "pending"},
+            {
+                "_id": existing["_id"],
+                "invite_status": "pending",
+                "deleted_at": None,
+            },
             {"$set": {**invite_fields, "full_name": body.full_name, "role": body.role}},
             return_document=ReturnDocument.AFTER,
         )
@@ -107,6 +115,7 @@ async def invite_user(
                 "role": body.role,
             },
         )
+    await record(db, current_user, "user.invite", doc["_id"], role=body.role)
     await publish(
         "email.user_invited",
         {
@@ -126,7 +135,9 @@ async def get_editor_prefs(
     db=Depends(get_db),
 ):
     user_id, _ = current_user
-    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"editor_prefs": 1})
+    user = await db.users.find_one(
+        {"_id": ObjectId(user_id), "deleted_at": None}, {"editor_prefs": 1}
+    )
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return user.get("editor_prefs") or EditorPrefs()
@@ -141,7 +152,7 @@ async def put_editor_prefs(
     user_id, _ = current_user
     prefs = body.model_dump()
     result = await db.users.find_one_and_update(
-        {"_id": ObjectId(user_id)},
+        {"_id": ObjectId(user_id), "deleted_at": None},
         {"$set": {"editor_prefs": prefs}},
         return_document=ReturnDocument.AFTER,
         projection={"editor_prefs": 1},
@@ -160,7 +171,7 @@ async def get_user(
     caller_id, role = current_user
     if role != "admin" and caller_id != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-    user = await db.users.find_one({"_id": object_id(user_id)})
+    user = await db.users.find_one({"_id": object_id(user_id), "deleted_at": None})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return _serialize(user)
@@ -179,13 +190,29 @@ async def update_user(
     update = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     # The account as it was, to see what this change changed.
     before = await db.users.find_one_and_update(
-        {"_id": object_id(user_id)},
+        {"_id": object_id(user_id), "deleted_at": None},
         {"$set": update},
         return_document=ReturnDocument.BEFORE,
     )
     if not before:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     result = {**before, **update}
+    if result["role"] != before["role"]:
+        await record(
+            db,
+            current_user,
+            "user.role_change",
+            user_id,
+            role_from=before["role"],
+            role_to=result["role"],
+        )
+    if result.get("is_active") != before.get("is_active"):
+        await record(
+            db,
+            current_user,
+            "user.activate" if result.get("is_active") else "user.deactivate",
+            user_id,
+        )
     # A token carries the role it was issued with, so a new role or a
     # deactivation signs the person out everywhere (ADR-0030).
     if before.get("is_active") and not result["is_active"]:
@@ -202,18 +229,12 @@ async def delete_user(
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
 ):
+    """Erases what is personal, and keeps a name for the bylines of what the
+    person wrote, which stays (DATA_SCHEMA 13.3)."""
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-    deleted = await db.users.find_one_and_delete(
-        {"_id": object_id(user_id)}, projection={"email": 1}
-    )
-    if deleted is None:
+    account = await erasure.begin(db, object_id(user_id), current_user)
+    if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    # Each service removes what it holds about the person (DATA_SCHEMA 13.3).
-    # notif-svc knows people by their address, which is gone from here by now.
-    # Published first: publish doesn't raise and ending the sessions can, and a
-    # second try would answer 404 without telling anyone. Sessions that don't
-    # end here can't be refreshed without the account.
-    await publish("user.deleted", {"user_id": user_id, "email": deleted.get("email")})
-    await end_sessions(db, publish, user_id, "account_deleted")
+    await erasure.finish(db, publish, account)

@@ -8,6 +8,7 @@ from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
 from models.theme import DEFAULT_THEME, ThemeUpdate
+from techlearn_common.audit import PLATFORM, changed_fields, record
 from techlearn_common.times import json_default
 from utils.auth import get_current_user
 
@@ -99,7 +100,11 @@ async def update_banners(
     if len(body) != 5:
         raise HTTPException(status_code=422, detail="Exactly 5 banner slides required")
     slides = [s.model_dump() for s in body]
-    await db.platform_settings.update_one({}, {"$set": {"banners": slides}})
+    before = await db.platform_settings.find_one_and_update(
+        {}, {"$set": {"banners": slides}}, projection={"banners": 1}
+    )
+    if before and before.get("banners") != slides:
+        await record(db, current_user, "banners.update", PLATFORM)
     await redis.delete(BANNER_CACHE_KEY)
     await publish("settings.banners_updated", {"count": len(slides)})
     return {"updated": True}
@@ -120,24 +125,29 @@ async def update_settings(
     if not update_data:
         raise HTTPException(status_code=422, detail="No fields to update")
 
-    change: dict = {}
-    if "theme" in update_data:
-        # Merge theme fields rather than overwriting the whole theme sub-document
-        theme = update_data.pop("theme")
-        update_payload = {f"theme.{k}": v for k, v in theme.items()}
-        update_payload.update(update_data)
-        if "brand_primary" in theme and "brand_primary_dark" not in theme:
-            # The dark colour an admin chose belonged to the old light one. Without
-            # it the web app derives a dark colour from the new one.
-            change["$unset"] = {"theme.brand_primary_dark": ""}
-    else:
-        update_payload = update_data
+    # Merge theme fields rather than overwriting the whole theme sub-document
+    theme = update_data.pop("theme", {})
+    change: dict = {
+        "$set": {f"theme.{k}": v for k, v in theme.items()}
+        | update_data
+        | {"updated_at": datetime.now(UTC), "updated_by": user_id}
+    }
+    if "brand_primary" in theme and "brand_primary_dark" not in theme:
+        # The dark colour an admin chose belonged to the old light one. Without
+        # it the web app derives a dark colour from the new one.
+        change["$unset"] = {"theme.brand_primary_dark": ""}
+        theme = {**theme, "brand_primary_dark": None}  # for the audit log
 
-    update_payload["updated_at"] = datetime.now(UTC)
-    update_payload["updated_by"] = user_id
-
-    change["$set"] = update_payload
-    await db.platform_settings.update_one({}, change)
+    before = await db.platform_settings.find_one_and_update({}, change)
+    if before is None:
+        theme, update_data = {}, {}  # there is nothing to change yet
+        before = {}
+    if changed := changed_fields(before.get("theme") or {}, theme):
+        await record(db, current_user, "theme.update", PLATFORM, changed_fields=changed)
+    if changed := changed_fields(before, update_data):
+        await record(
+            db, current_user, "settings.update", PLATFORM, changed_fields=changed
+        )
     await redis.delete(THEME_CACHE_KEY)
     if "theme" in body.model_dump(exclude_none=True):
         await publish(

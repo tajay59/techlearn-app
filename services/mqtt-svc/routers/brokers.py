@@ -10,6 +10,7 @@ from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt, encrypt
+from techlearn_common.audit import changed_fields, record
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Paging
 from utils.auth import get_current_user, require_admin
@@ -110,6 +111,9 @@ async def create_broker(
     }
     result = await db.mqtt_brokers.insert_one(doc)
     doc["_id"] = result.inserted_id
+    await record(
+        db, current_user, "broker.create", result.inserted_id, name=doc["name"]
+    )
     return _serialise(doc)
 
 
@@ -125,16 +129,29 @@ async def update_broker(
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     if "url" in updates:
         await _require_public_address(updates["url"])
-    if "password" in updates:
+    new_password = "password" in updates
+    if new_password:
         updates["password_encrypted"] = encrypt(updates.pop("password"))
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-    result = await db.mqtt_brokers.update_one(
+    before = await db.mqtt_brokers.find_one_and_update(
         {"_id": object_id(broker_id)}, {"$set": updates}
     )
-    if result.matched_count == 0:
+    if before is None:
         raise HTTPException(status_code=404)
-    broker = await db.mqtt_brokers.find_one({"_id": object_id(broker_id)})
+    broker = {**before, **updates}
+    # A new password is recorded as such, never with its value.
+    updates.pop("password_encrypted", None)
+    changed = changed_fields(before, updates) + ["password"] * new_password
+    if changed:
+        await record(
+            db,
+            current_user,
+            "broker.update",
+            broker["_id"],
+            name=broker["name"],
+            changed_fields=changed,
+        )
     return _serialise(broker)
 
 
@@ -151,7 +168,11 @@ async def delete_broker(
         raise HTTPException(status_code=404)
     if broker.get("type") == "internal":
         raise HTTPException(status_code=400, detail="Cannot delete the internal broker")
-    await db.mqtt_brokers.delete_one({"_id": object_id(broker_id)})
+    result = await db.mqtt_brokers.delete_one({"_id": broker["_id"]})
+    if result.deleted_count:
+        await record(
+            db, current_user, "broker.delete", broker["_id"], name=broker["name"]
+        )
 
 
 @broker_router.post("/{broker_id}/test")

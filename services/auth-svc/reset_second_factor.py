@@ -17,6 +17,7 @@ import structlog
 
 from db import mongodb, redis
 from kafka import producer
+from techlearn_common.audit import record
 from techlearn_common.sessions import end_sessions
 from utils import second_factor
 from utils.account_notices import notify
@@ -44,6 +45,7 @@ async def run(email: str, assume_yes: bool) -> str | None:
     await second_factor.remove(db, redis.get_redis(), user["_id"])
     # exec's output isn't in the container's log; `by` says it was done here.
     log.warning("second_factor_reset", user_id=user_id, by="command line")
+    await record(db, None, "user.second_factor_reset", user_id)
     await end_sessions(db, producer.publish, user_id, "second_factor_reset")
     await notify(email, "second_factor_reset")
     print(

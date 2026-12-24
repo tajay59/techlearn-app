@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_redis
+from techlearn_common.audit import record
 from techlearn_common.mongo import Database
 from utils.access import get_editable_tutorial, oid, tutorial_locked
 from utils.auth import get_current_user
@@ -20,6 +21,11 @@ LOCK_PREFIX = "lock:tutorial:"
 LOCK_TTL = (
     600  # 10 minutes — heartbeat fires every 5 min, giving 2 full cycles before expiry
 )
+
+
+def _lock_keys(redis: Redis) -> AsyncIterator[str]:
+    # redis-py gives scan_iter's result no type; it is text (db/redis.py decodes).
+    return redis.scan_iter(f"{LOCK_PREFIX}*")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
 
 
 @router.get("/{tutorial_id}/lock")
@@ -107,16 +113,35 @@ async def release_lock(
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
 
 
+async def release_locks_of(redis: Redis, user_id: str) -> None:
+    """For a deleted account: a lock holds the person's name, and would keep
+    others out until it expires."""
+    async for key in _lock_keys(redis):
+        raw = await redis.get(key)
+        if raw and json.loads(raw).get("locked_by_id") == user_id:
+            await redis.delete(key)
+
+
 @router.delete("/admin/locks/{tutorial_id}", status_code=204)
 async def force_release_lock(
     tutorial_id: str,
     current_user: tuple[str, str] = Depends(get_current_user),
     redis: Redis = Depends(get_redis),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+    if not await redis.delete(f"{LOCK_PREFIX}{tutorial_id}"):
+        return  # it had ended already: nothing was done
+    tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)}, {"title": 1})
+    await record(
+        db,
+        current_user,
+        "lock.force_release",
+        tutorial_id,
+        name=(tutorial or {}).get("title") or "",
+    )
 
 
 @router.get("/admin/locks")
@@ -128,10 +153,7 @@ async def list_locks(
     if role != "admin":
         raise HTTPException(status_code=403)
     locks: list[dict[str, Any]] = []
-    # redis-py gives scan_iter's result no type; it is text (db/redis.py decodes).
-    keys: AsyncIterator[str]
-    keys = redis.scan_iter(f"{LOCK_PREFIX}*")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    async for key in keys:
+    async for key in _lock_keys(redis):
         raw = await redis.get(key)
         if raw:
             lock = json.loads(raw)

@@ -37,10 +37,9 @@ def sent(monkeypatch):
 def test_account_notice(sent, kind, words):
     import handlers
 
-    log = asyncio.run(
+    asyncio.run(
         handlers.handle_account_notice({"email": "owner@example.com", "kind": kind})
     )
-    assert log == {"type": kind, "to": "owner@example.com"}
     [(subject, to, html, plain)] = sent
     assert to == "owner@example.com" and words in subject
     for body in (html, plain):

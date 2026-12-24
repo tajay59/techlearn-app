@@ -313,7 +313,7 @@ flowchart TD
 
 - **Who does what** (PRD PUB-1 to PUB-5): the author submits (an admin, once the author's account is deleted); an editor or admin approves or requests changes; only an admin publishes, unpublishes or archives; an editor or admin pushes fixes to a published tutorial live.
 - **Where the actions are.** Approve and Request changes: the review page, the Dashboard and Admin › Tutorials. Publish: the review page, the Dashboard and Admin › Tutorials. Unpublish, Archive and Delete: the Dashboard (Delete only) and Admin › Tutorials, for admins.
-- **Delete** is offered for a tutorial in any status (DATA-8). It removes the tutorial with its versions, readers' progress, the notifications about it and its editing lock (Data Schema 13.4); asset references stay. Data Schema D-5 allows deleting archived tutorials only, with everything linked to them.
+- **Delete** is offered for an archived tutorial only: archive it first. It removes the tutorial for good with everything linked to it, all its versions included, and can't be undone (Data Schema 13.4, D-5). A series is the same.
 - **A wrong state** (for example approving a tutorial someone else already sent back) shows the server's message in a toast.
 
 **Decided:**
@@ -385,7 +385,7 @@ flowchart TD
 |---|---|---|
 | Invite someone | Admin › Users › Invite | Name, e-mail, role → invitation e-mail with a 7-day link (5.2) |
 | Change a role | Admin › Users | Pick the role → confirm. Signs the person out everywhere; the new role applies when they sign in again, and the old one stops within 15 minutes |
-| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting removes the person's account, progress, notifications and e-mail records; their tutorials stay (Data Schema 13.3) |
+| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting erases the person's data, progress, notifications and e-mail records; their tutorials and files stay, with their name (Data Schema 13.3) |
 | Release a lock | Admin › Overview, or Admin › Tutorials › Locks | Force-release. If the author's builder is still open, it takes the lock back at its next renewal, within 5 minutes, unless someone else took it first (FLOW-20). The author isn't notified (PRD NTF-5) |
 | Publish, unpublish, archive, delete | Admin › Tutorials, Dashboard, Review | 5.5 |
 | Tracks | Admin › Tutorials › Tracks | Add, edit, delete, order |
@@ -394,7 +394,7 @@ flowchart TD
 | Site settings | Admin › Settings | Site name and description, sign-up on or off, home-page banners |
 | Theme | Admin › Theme | Colours and fonts for the whole site |
 | Usage | Admin › Analytics | Readers, completions and time per tutorial (signed-in learners only) |
-| History | Admin › Audit log | Workflow notifications, read as a history (DATA-11) |
+| History | Admin › Audit log | Who did what, and when, from the audit log (Data Schema 5.18) |
 
 ### 5.10 Series (#83)
 
@@ -481,7 +481,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.11 Dashboard `/dashboard`
 - **Who:** authors, editors, admins. **From:** site header; after accepting an invitation; the builder's exits.
 - **Shows:** the tutorials the person may work on, with status.
-- **Actions:** New tutorial (dialog) → Builder; Edit → Builder; Submit (drafts; shown to editors and admins too, FLOW-11); Review → Review page; Approve, Request changes (editors, admins); Publish, Unpublish (admins); View → the tutorial; Delete (admins, any status: DATA-8).
+- **Actions:** New tutorial (dialog) → Builder; Edit → Builder; Submit (drafts; shown to editors and admins too, FLOW-11); Review → Review page; Approve, Request changes (editors, admins); Publish, Unpublish (admins); View → the tutorial; Delete (admins, archived ones only).
 - **Series** (#83): a Series section above the tutorials, with New series and, per series, Edit (or Review, for editors and admins when it is in review) and View when published → the series editor or page.
 - **States:** loading; "No tutorials yet"; action results and errors as toasts.
 

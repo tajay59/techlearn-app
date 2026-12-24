@@ -38,9 +38,9 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 12 | 1 | 13 |
 | Partly automated | 18 | 1 | 19 |
-| Not yet verified | 23 | 4 | 27 |
+| Not yet verified | 24 | 4 | 28 |
 | By hand | 0 | 0 | 0 |
-| Failing | 28 | 2 | 30 |
+| Failing | 27 | 2 | 29 |
 | No case | 18 | 42 | 60 |
 | Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
@@ -271,7 +271,7 @@ PRD [section 6.8](PRD.md#68-review-and-publishing).
 | PUB-4 | Readers see only reviewed content | Must | Partial | ADR-0009; TAD RISK-6, TQ-4 | The published-version pointer; `PUT /tutorials/{tutorial_id}` changes the title and description at once | P2-15 | [TC-PUB-08](testing/cases/publishing.md#tc-pub-08-an-admin-publishes-an-approved-tutorial), [TC-PUB-10](testing/cases/publishing.md#tc-pub-10-unpublish), [TC-PUB-12](testing/cases/publishing.md#tc-pub-12-saving-during-review-doesnt-change-what-readers-get), [TC-PUB-13](testing/cases/publishing.md#tc-pub-13-settings-outside-the-page-tree-on-a-published-tutorial), [TC-READ-03](testing/cases/reading.md#tc-read-03-an-unpublished-tutorial-is-never-shown) | Partly automated (4 of 5) |
 | PUB-5 | Push fixes live without a new review | Must | Live | ADR-0009 | `POST …/push-live` | Initial build | [TC-PUB-14](testing/cases/publishing.md#tc-pub-14-an-editor-pushes-a-fix-live), [TC-PUB-15](testing/cases/publishing.md#tc-pub-15-authors-cant-push-live) | Verified |
 | PUB-6 | Authors edit only their own tutorials | Must | Live | TAD 9.3; Security 6 | Access checks in tutorial-svc | Initial build; P2-8 (FLOW-11) | [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits), [TC-PUB-16](testing/cases/publishing.md#tc-pub-16-an-author-edits-only-their-own-tutorials), [TC-PUB-17](testing/cases/publishing.md#tc-pub-17-editors-and-admins-edit-any-tutorial) | Verified |
-| PUB-7 | A record of who did what | Should | Partial | Data Schema 5.18, D-3 | `/admin/audit`; `GET /notifications/admin/audit` | P2-10 | [TC-PUB-18](testing/cases/publishing.md#tc-pub-18-see-who-did-what) | Failing: TC-PUB-18 (DATA-11) |
+| PUB-7 | A record of who did what | Should | Partial | Data Schema 5.18, D-3 | `/admin/audit`; `GET /audit-log` | P2-10 | [TC-PUB-18](testing/cases/publishing.md#tc-pub-18-see-who-did-what) | Not yet verified |
 
 ### 5.9 Notifications
 
@@ -319,7 +319,7 @@ PRD [section 6.12](PRD.md#612-administration).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| ADM-1 | People: roles, deactivation, deletion | Must | Live | TAD 6.1 (user-svc); Data Schema 13.3, D-2 | `/admin/users`; `GET /users`, `PUT /users/{user_id}`, `DELETE /users/{user_id}`; `user.deleted` | P2-11 (DATA-7) | [TC-ADM-01](testing/cases/admin.md#tc-adm-01-list-and-find-people), [TC-ADM-02](testing/cases/admin.md#tc-adm-02-change-a-role), [TC-ADM-03](testing/cases/admin.md#tc-adm-03-deactivate-someone), [TC-ADM-04](testing/cases/admin.md#tc-adm-04-delete-someone), [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people) | Not yet verified |
+| ADM-1 | People: roles, deactivation, deletion | Must | Live | TAD 6.1 (user-svc); Data Schema 13.3, D-2 | `/admin/users`; `GET /users`, `PUT /users/{user_id}`, `DELETE /users/{user_id}`; `user.deleted` | — | [TC-ADM-01](testing/cases/admin.md#tc-adm-01-list-and-find-people), [TC-ADM-02](testing/cases/admin.md#tc-adm-02-change-a-role), [TC-ADM-03](testing/cases/admin.md#tc-adm-03-deactivate-someone), [TC-ADM-04](testing/cases/admin.md#tc-adm-04-delete-someone), [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people) | Not yet verified |
 | ADM-2 | The site's colours, fonts and pairings | Must | Live | Design Brief 3.3, 3.5 | `/admin/theme`; `GET /settings/theme`, `PUT /settings`, the font-pairing operations; `stores/theme.ts` | P2-1 (DES-2) | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-06](testing/cases/admin.md#tc-adm-06-change-the-brand-colour), [TC-ADM-07](testing/cases/admin.md#tc-adm-07-change-the-corner-radius-and-the-site-font), [TC-ADM-08](testing/cases/admin.md#tc-adm-08-manage-font-pairings), [TC-BLD-10](testing/cases/builder.md#tc-bld-10-the-site-theme-is-the-default) | Not yet verified |
 | ADM-3 | Site name, description and banners | Must | Partial | Data Schema 5.12 | `/admin/settings`; `PUT /settings`, `PUT /settings/banners` | TPF-5 not yet placed | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-09](testing/cases/admin.md#tc-adm-09-change-the-site-name-and-description), [TC-ADM-10](testing/cases/admin.md#tc-adm-10-change-the-home-page-banners) | Failing: TC-ADM-09 (TPF-5) |
 | ADM-4 | Tracks | Should | Live | Data Schema 5.6 | `/admin/tutorials`; `POST /tracks`, `PUT /tracks/{track_id}`, `DELETE /tracks/{track_id}` | Initial build | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-11](testing/cases/admin.md#tc-adm-11-create-edit-order-and-delete-tracks) | Not yet verified |

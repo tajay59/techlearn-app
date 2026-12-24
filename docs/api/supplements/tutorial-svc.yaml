@@ -2,9 +2,10 @@
 title: TechLearn Tutorial Service API
 description: |
   Tutorials and their metadata, page trees and versions, the editing lock, the
-  review and publishing workflow, tracks, learners' progress and in-app
-  notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
-  `/api/v1/notifications`, `/api/v1/tracks` and `/api/v1/series`. It also serves both WebSockets,
+  review and publishing workflow, tracks, learners' progress, in-app
+  notifications and the audit log. Prefixes `/api/v1/tutorials`,
+  `/api/v1/progress`, `/api/v1/notifications`, `/api/v1/tracks`,
+  `/api/v1/series` and `/api/v1/audit-log`. It also serves both WebSockets,
   `/ws/notifications` and `/ws/mqtt`, described in
   [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
   by Kong.
@@ -101,10 +102,11 @@ operations:
   DELETE /api/v1/tutorials/{tutorial_id}:
     summary: Delete a tutorial
     description: |
-      Deletes the tutorial in any status, with its versions, readers' progress, the
-      notifications about it and its editing lock; asset references stay.
+      Only an archived tutorial (else 409, `invalid-transition`). Deletes it for
+      good, with its versions, readers' progress, the notifications about it, its
+      asset references and its editing lock. If it stops part way, send it again.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PATCH /api/v1/tutorials/{tutorial_id}/theme:
     summary: Set a tutorial's fonts
@@ -489,6 +491,8 @@ operations:
     description: |
       The newest stored notifications of all users, optionally of one event. Not
       an audit log: no actor, one record per recipient, and only some events.
+      Deprecated: use `GET /api/v1/audit-log`.
+    deprecated: true
     roles: [admin]
     parameters:
       event:
@@ -503,6 +507,25 @@ operations:
               type: array
               items: {$ref: '#/components/schemas/Notification'}
             meta: {$ref: '#/components/schemas/PageMeta'}
+
+  # ── Audit log ────────────────────────────────────────────────────────────
+  GET /api/v1/audit-log:
+    summary: Who did what, and when
+    description: |
+      Every workflow step of a tutorial or series, and what admins changed:
+      accounts, settings, tracks, products and brokers, locks released by force
+      and files deleted for good. Newest first; entries are kept for 2 years and
+      can't be changed. The filters are combined.
+
+      `actor.id` is `null` for the system's own work, such as the nightly purge.
+      A person's name is the present one, and `null` when nothing is left of the
+      account. `details` holds only the fields that fit the action.
+    roles: [admin]
+    parameters:
+      action: {description: 'Only these actions; may be given several times.'}
+      target_type: {description: 'Only actions on these kinds of things; may be given several times.'}
+      target_id: {description: 'Only actions on this one thing.'}
+      actor_id: {description: 'Only what this person did.'}
 
   POST /api/v1/notifications/ws-ticket:
     summary: Get a ticket for a WebSocket
@@ -623,9 +646,11 @@ operations:
 
   DELETE /api/v1/series/{series_id}:
     summary: Delete a series
-    description: Its versions go too; its tutorials stay, out of any series.
+    description: |
+      Only an archived series (else 409, `invalid-transition`). Its versions go
+      too; its tutorials stay, out of any series.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PUT /api/v1/series/{series_id}/content:
     summary: Save a new version

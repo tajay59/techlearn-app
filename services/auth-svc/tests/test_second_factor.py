@@ -90,7 +90,9 @@ def s(monkeypatch):
         redis=Redis(clock),
         sent=sent,
         logged=logged,
-        db=SimpleNamespace(users=Collection(), sessions=Collection()),
+        db=SimpleNamespace(
+            users=Collection(), sessions=Collection(), audit_log=Collection()
+        ),
     )
     structlog.reset_defaults()
 
@@ -861,6 +863,12 @@ def test_an_admin_resets_someone_elses(s):
     assert password_step(s, lost)[1].second_step == "setup"  # not a way in without one
     event = next(e for e in s.logged if e["event"] == "second_factor_reset")
     assert (event["user_id"], event["by"]) == (str(lost), str(boss))
+    [entry] = s.db.audit_log.docs
+    assert (entry["action"], entry["target_id"], entry["actor_id"]) == (
+        "user.second_factor_reset",
+        str(lost),
+        boss,
+    )
     assert (
         settings_call(s, routes.reset, claims, ResetRequest(user_id=str(lost)))[0]
         == 409
@@ -923,6 +931,8 @@ def test_the_command_for_the_last_admin(s, monkeypatch):
         refresh(s, token) == 401 and password_step(s, user_id)[1].second_step == "setup"
     )
     assert notes(s)[-1] == "second_factor_reset"
+    [entry] = s.db.audit_log.docs
+    assert (entry["target_id"], entry["actor_id"]) == (str(user_id), None)
     assert "no second factor" in asyncio.run(command.run(email, True))
 
 
