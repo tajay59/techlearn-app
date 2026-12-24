@@ -1030,7 +1030,7 @@ const openSections = ref(['c-bg', 'c-layout'])
 /* Gradient preview */
 .grad-preview {
   height: 48px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
 }
 
@@ -1067,7 +1067,7 @@ const openSections = ref(['c-bg', 'c-layout'])
   align-items: center;
   justify-content: center;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   background: #f9fafb;
   cursor: pointer;
   color: #9ca3af;
@@ -1102,7 +1102,7 @@ const openSections = ref(['c-bg', 'c-layout'])
 
 .grad-bar {
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   position: relative;
   margin-bottom: 12px;
 }
@@ -1134,7 +1134,7 @@ const openSections = ref(['c-bg', 'c-layout'])
   position: relative;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   overflow: hidden;
   cursor: pointer;
@@ -1181,7 +1181,7 @@ const openSections = ref(['c-bg', 'c-layout'])
   position: relative;
   width: 100%;
   height: 80px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   border: 1px solid #e5e7eb;
 }
@@ -1211,7 +1211,7 @@ const openSections = ref(['c-bg', 'c-layout'])
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   border: none;
   cursor: pointer;
   color: white;
@@ -1237,7 +1237,7 @@ const openSections = ref(['c-bg', 'c-layout'])
   gap: 8px;
   padding: 12px;
   border: 1.5px dashed #d1d5db;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: #f9fafb;
   color: #6b7280;
   font-size: 12px;

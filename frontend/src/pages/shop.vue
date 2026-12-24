@@ -355,9 +355,9 @@ function heroSrc(p: Product): string | null {
 <style scoped>
 .tl-shop-page {
   min-height: 100vh;
-  background: #f8f9fb;
-  font-family: 'Geist', system-ui, sans-serif;
-  color: #0e1116;
+  background: var(--b-surface);
+  font-family: var(--font-sans);
+  color: var(--b-ink);
 }
 
 /* ── Nav ────────────────────────────────────────────────────────────────────── */
@@ -387,9 +387,9 @@ function heroSrc(p: Product): string | null {
 .tl-shop-logo-icon {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   background: var(--brand-primary);
-  color: #fff;
+  color: var(--brand-on);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -447,7 +447,7 @@ function heroSrc(p: Product): string | null {
   gap: 8px;
   padding: 7px 14px;
   border: 1px solid #e4e7ed;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   background: #fff;
   width: 260px;
   color: var(--b-subtle);
@@ -500,7 +500,7 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-warehouse {
   background: #eef0f4;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   padding: 20px 24px;
 }
 .tl-shop-warehouse-title {
@@ -582,7 +582,7 @@ function heroSrc(p: Product): string | null {
   width: 100%;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   cursor: pointer;
   font-family: inherit;
   font-size: 13px;
@@ -689,7 +689,7 @@ function heroSrc(p: Product): string | null {
 .tl-shop-product {
   background: #fff;
   border: 1px solid #e4e7ed;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -712,7 +712,7 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-skel {
   height: 12px;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   background: #eceef2;
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
@@ -756,8 +756,8 @@ function heroSrc(p: Product): string | null {
   padding: 3px 9px;
   background: #fff;
   border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  font-family: 'Geist Mono', 'JetBrains Mono', monospace;
+  border-radius: var(--chip-radius);
+  font-family: var(--font-mono);
   font-size: 10px;
   color: #2b323d;
   letter-spacing: 0.04em;
@@ -768,7 +768,7 @@ function heroSrc(p: Product): string | null {
   top: 10px;
   right: 10px;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -780,7 +780,7 @@ function heroSrc(p: Product): string | null {
 }
 .tl-shop-cover-badge--blue {
   background: var(--brand-primary);
-  color: #fff;
+  color: var(--brand-on);
 }
 .tl-shop-cover--has-img {
   background: #111;
@@ -808,7 +808,7 @@ function heroSrc(p: Product): string | null {
   z-index: 1;
 }
 .tl-shop-cover-center {
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 17px;
   color: var(--b-muted);
   letter-spacing: 0.04em;
@@ -826,7 +826,7 @@ function heroSrc(p: Product): string | null {
   letter-spacing: 0.06em;
   background: rgba(255, 255, 255, 0.9);
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
 }
 .tl-shop-stock-dot {
   width: 5px;
@@ -880,8 +880,8 @@ function heroSrc(p: Product): string | null {
   padding: 2px 8px;
   background: #eef0f4;
   color: #5b6573;
-  border-radius: 5px;
-  font-family: 'Geist Mono', 'JetBrains Mono', monospace;
+  border-radius: var(--brand-radius);
+  font-family: var(--font-mono);
 }
 .tl-shop-tutorial-link {
   display: inline-flex;
@@ -932,7 +932,7 @@ function heroSrc(p: Product): string | null {
   padding: 7px 16px;
   background: transparent;
   border: 1px solid #e4e7ed;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   color: var(--brand-primary);
   font-size: 12px;
   font-family: inherit;

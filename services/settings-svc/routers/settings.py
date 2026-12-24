@@ -7,22 +7,9 @@ from pydantic import BaseModel, Field
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
+from models.theme import DEFAULT_THEME, ThemeUpdate
 from techlearn_common.times import json_default
 from utils.auth import get_current_user
-
-_DEFAULT_THEME = {
-    "brand_primary": "#133250",
-    "brand_secondary": "#34a853",
-    "brand_accent": "#fbbc04",
-    "background": "#ffffff",
-    "surface": "#f8f9fa",
-    "text_primary": "#202124",
-    "text_secondary": "#5f6368",
-    "font_family": "Inter",
-    "border_radius": "8px",
-    "hero_bg": "#1a1a2e",
-    "code_theme": "tomorrow",
-}
 
 router = APIRouter()
 
@@ -30,20 +17,6 @@ THEME_CACHE_KEY = "cache:theme"
 THEME_CACHE_TTL = 3600
 BANNER_CACHE_KEY = "cache:banners"
 BANNER_CACHE_TTL = 300
-
-
-class ThemeUpdate(BaseModel):
-    brand_primary: str | None = None
-    brand_secondary: str | None = None
-    brand_accent: str | None = None
-    background: str | None = None
-    surface: str | None = None
-    text_primary: str | None = None
-    text_secondary: str | None = None
-    font_family: str | None = None
-    border_radius: str | None = None
-    hero_bg: str | None = None
-    code_theme: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -77,7 +50,7 @@ async def get_theme(db=Depends(get_db), redis=Depends(get_redis)):
     if cached:
         return json.loads(cached)
     doc = await db.platform_settings.find_one({}, {"theme": 1})
-    theme = doc["theme"] if doc and "theme" in doc else _DEFAULT_THEME
+    theme = doc["theme"] if doc and "theme" in doc else DEFAULT_THEME
     await redis.setex(
         THEME_CACHE_KEY, THEME_CACHE_TTL, json.dumps(theme, default=json_default)
     )
@@ -147,17 +120,24 @@ async def update_settings(
     if not update_data:
         raise HTTPException(status_code=422, detail="No fields to update")
 
+    change: dict = {}
     if "theme" in update_data:
         # Merge theme fields rather than overwriting the whole theme sub-document
-        update_payload = {f"theme.{k}": v for k, v in update_data.pop("theme").items()}
+        theme = update_data.pop("theme")
+        update_payload = {f"theme.{k}": v for k, v in theme.items()}
         update_payload.update(update_data)
+        if "brand_primary" in theme and "brand_primary_dark" not in theme:
+            # The dark colour an admin chose belonged to the old light one. Without
+            # it the web app derives a dark colour from the new one.
+            change["$unset"] = {"theme.brand_primary_dark": ""}
     else:
         update_payload = update_data
 
     update_payload["updated_at"] = datetime.now(UTC)
     update_payload["updated_by"] = user_id
 
-    await db.platform_settings.update_one({}, {"$set": update_payload})
+    change["$set"] = update_payload
+    await db.platform_settings.update_one({}, change)
     await redis.delete(THEME_CACHE_KEY)
     if "theme" in body.model_dump(exclude_none=True):
         await publish(

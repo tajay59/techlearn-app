@@ -1896,7 +1896,9 @@ components:
                 description: |
                   The theme fields the admin sent, without empty ones: the `ThemeUpdate`
                   schema in [settings-svc.openapi.yaml](settings-svc.openapi.yaml). Only
-                  these fields changed; the rest of the stored theme is unchanged.
+                  these fields changed; the rest of the stored theme is unchanged,
+                  except that `brand_primary` without `brand_primary_dark` removes a
+                  stored dark colour.
       bindings:
         kafka:
           key:

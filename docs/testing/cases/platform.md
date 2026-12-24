@@ -51,7 +51,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 1. Every page the end-to-end suite visits is checked with axe-core for WCAG 2.1 AA.
 
-**Expected:** No serious or critical violation that isn't on the committed list of known problems (Test Strategy TD-3); the list only shrinks. Today the brand green and the faint grey fail contrast (DES-1) and focus is hidden in places (DES-7); they start on the known list.
+**Expected:** No serious or critical violation that isn't on the committed list of known problems (Test Strategy TD-3); the list only shrinks. Today pale greys on the older screens fail contrast (DES-1) and focus is hidden in places (DES-7); they start on the known list.
 
 ### TC-PLT-06 Everything can be done with the keyboard
 

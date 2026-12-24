@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useMqttStore } from '@/stores/mqtt'
-import { useThemeStore } from '@/stores/theme'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
-import { chartColor, useChart } from '@/composables/useChart'
+import { useChart } from '@/composables/useChart'
+import { chartColor } from '@/utils/chartTheme'
 import { formatPlain, formatReading, readNumber } from '@/utils/liveData'
 
 const props = defineProps<{
@@ -42,9 +42,19 @@ const zone = computed(() => {
   const zones = own.length
     ? own
     : [
-        { from: base, to: base + range * 0.6, color: '#1f8a5b', name: 'normal' },
-        { from: base + range * 0.6, to: base + range * 0.8, color: '#8a6d00', name: 'high' },
-        { from: base + range * 0.8, to: resolvedMax.value, color: '#c5221f', name: 'very high' },
+        { from: base, to: base + range * 0.6, color: 'var(--st-success)', name: 'normal' },
+        {
+          from: base + range * 0.6,
+          to: base + range * 0.8,
+          color: 'var(--st-warning)',
+          name: 'high',
+        },
+        {
+          from: base + range * 0.8,
+          to: resolvedMax.value,
+          color: 'var(--st-danger)',
+          name: 'very high',
+        },
       ]
   // The last match, so a value on a boundary is in the higher zone.
   const found = [...zones].reverse().find(z => n >= z.from && n <= z.to)
@@ -60,15 +70,8 @@ const zone = computed(() => {
 
 // ── Gauge (Design Brief 8.3): a 240° arc filled up to the value, no needle ────
 
-const MONO = "'JetBrains Mono', ui-monospace, monospace"
-const theme = useThemeStore()
-
 const { failed } = useChart(gaugeEl, () => {
-  void theme.theme // redraw when the site's colours arrive
-  const track = chartColor('var(--b-border)', '#e4e7ed')
-  const muted = chartColor('var(--b-muted)', '#5b6573')
-  const ink = chartColor('var(--b-ink)', '#0e1116')
-  const fill = chartColor(zone.value?.color ?? 'var(--brand-primary)', '#1f8a5b')
+  const fill = chartColor(zone.value?.color, 'var(--brand-primary)')
   const min = resolvedMin.value
   const max = resolvedMax.value
 
@@ -97,10 +100,10 @@ const { failed } = useChart(gaugeEl, () => {
           roundCap: false,
           itemStyle: { color: fill },
         },
-        axisLine: { lineStyle: { width: 14, color: [[1, track]] } },
+        axisLine: { lineStyle: { width: 14 } },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: muted, fontFamily: MONO, fontSize: 11, distance: 20 },
+        axisLabel: { distance: 20 },
         title: { show: false },
         detail: {
           valueAnimation: false,
@@ -109,7 +112,6 @@ const { failed } = useChart(gaugeEl, () => {
             value.value === null
               ? '—'
               : formatReading(value.value, props.decimalPlaces, props.unit),
-          color: ink,
           fontSize: 20,
           fontWeight: 700,
         },

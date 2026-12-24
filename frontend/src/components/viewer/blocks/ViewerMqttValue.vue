@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useMqttStore } from '@/stores/mqtt'
-import { useThemeStore } from '@/stores/theme'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
-import { chartColor, useChart } from '@/composables/useChart'
+import { useChart } from '@/composables/useChart'
+import { chartColor } from '@/utils/chartTheme'
 import { formatReading, readNumber } from '@/utils/liveData'
 
 const props = defineProps<{
@@ -64,11 +64,8 @@ function fmt(n: number): string {
 
 // ── Sparkline (Design Brief 8.4) ──────────────────────────────────────────────
 
-const theme = useThemeStore()
-
 useChart(sparklineEl, () => {
-  void theme.theme // redraw when the site's colours arrive
-  const color = chartColor(accentColor.value, '#1f8a5b')
+  const color = chartColor(accentColor.value, 'var(--brand-primary)')
   return {
     animation: false,
     grid: { left: 0, right: 0, top: 3, bottom: 3 },

@@ -258,7 +258,7 @@ def main():
 
     r = requests.put(
         f"{api}/api/v1/settings",
-        json={"theme": {"brand_primary": "#ff0000"}},
+        json={"theme": {"brand_primary": "#8250f5"}},
         headers=ahdrs,
         timeout=10,
     )
@@ -289,7 +289,7 @@ def main():
 
     r = requests.put(
         f"{api}/api/v1/settings",
-        json={"theme": {"brand_primary": "#00ff00"}},
+        json={"theme": {"brand_primary": "#133250"}},
         headers=hdrs,
         timeout=10,
     )

@@ -89,7 +89,7 @@ const multi = computed(() => props.topics.length > 1)
 .msb-topic {
   font-size: 0.7rem;
   color: var(--text-secondary, #6b7280);
-  font-family: monospace;
+  font-family: var(--font-mono);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -127,7 +127,7 @@ const multi = computed(() => props.topics.length > 1)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .msb-reconnect {
@@ -137,7 +137,7 @@ const multi = computed(() => props.topics.length > 1)
   color: #ef4444;
   background: #fee2e2;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   padding: 2px 8px;
   cursor: pointer;
   transition: background 0.15s;

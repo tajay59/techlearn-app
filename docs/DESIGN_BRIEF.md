@@ -69,19 +69,23 @@ flowchart LR
   S -->|"GET /settings/theme<br/>(public, at boot)"| T["stores/theme.ts"]
   T -->|"source tokens on &lt;html&gt;"| C["CSS tokens<br/>assets/main.css<br/>light and dark"]
   C --> TW["Tailwind utilities<br/>bg-b-*, rounded-brand"]
-  C --> V["Vuetify themes<br/>light, dark"]:::planned
-  C --> E["ECharts themes"]:::planned
+  C --> V["Vuetify themes<br/>light, dark"]
+  C --> E["ECharts theme"]
   S -->|"read when sending"| M["notif-svc e-mails"]:::planned
   classDef planned stroke-dasharray:5 5
 ```
 
-**As built.** `stores/theme.ts` loads the theme at boot and writes it as inline custom properties on `<html>`. Only `--brand-primary` reaches the Mainline components: the store writes the radius to `--border-radius` and the font to `--font-family`, but the components read `--brand-radius` (through `rounded-brand`, 30 places) and `--brand-font` (DES-2). Vuetify receives only the brand and status colours (DES-3), and e-mails don't use it (DES-14).
+**As built.** `stores/theme.ts` loads the theme at boot, and the Theme page shows an unsaved one, through the same function.
 
-**Decided (DD-3, DD-5, DD-9).**
-
-- The store writes only **source tokens**: `--brand-light`, `--brand-dark`, `--brand-radius` and `--brand-font`.
+- The store writes only **source tokens** as inline custom properties on `<html>`: `--brand-light`, `--brand-dark`, `--brand-radius` and `--brand-font`. `utils/brandTheme.ts` reads them from what is stored.
 - CSS resolves them per mode into `--brand-primary`, `--brand-on` (text on the brand colour) and `--focus-ring`. Inline values on `<html>` beat any stylesheet rule, so writing `--brand-primary` directly would stop dark mode from changing it.
-- The same tokens feed the two Vuetify themes and the two ECharts themes. notif-svc reads the light brand colour from the settings document when it sends an e-mail.
+- Tailwind's own radius classes (`rounded-lg` and the like) and the components' own CSS give the brand radius too; only `rounded-full` stays round.
+- The same tokens feed the two Vuetify themes (`plugins/vuetifyTheme.ts`) and ECharts' theme (`utils/chartTheme.ts`, one function that reads the tokens of the mode the chart is in).
+- The dark values are in `assets/main.css` under `[data-theme='dark']`. Nothing sets that attribute on a page yet: only the Theme page's dark preview uses it, on itself.
+
+**Still to do.** notif-svc reads the light brand colour from the settings document when it sends an e-mail (DES-14).
+
+**What older releases stored.** `"Inter"` and `"8px"` were stored for every site before 0.15, without anyone choosing them and without effect, so they are read as the defaults (Geist, 6 px). A brand colour that fails the check is kept until an admin changes it; the Theme page then offers the nearest shade. The other colours of the old theme (`background`, `surface`, `text_primary`, `hero_bg` and so on) are still stored but have no effect: the palette is fixed (DD-3).
 
 ### 3.2 Colour
 
@@ -94,8 +98,8 @@ The neutral palette is fixed: admins can't change it (DD-3). Text tokens are che
 | `--b-card` | Cards, bands, panels, inputs | `#ffffff` | `#161a21` |
 | `--b-border` | Borders and dividers | `#e4e7ed` | `#2a303a` |
 | `--b-border-2` | Stronger borders, hover and input borders | `#bcc7d9` *(DD-11)* | `#3a414d` |
-| `--b-sky` *(new, DD-11)* | Highlights and selected fills, with navy or ink text on top. **Not for text** | `#80b5d7` | To be decided |
-| `--b-mauve` *(new, DD-11)* | The background of one featured panel per screen | `#e6dfe4` | To be decided |
+| `--b-sky` *(new, DD-11)* | Highlights and selected fills, with navy or ink text on top (in dark mode ink or ink-2, not muted). **Not for text** | `#80b5d7` | `#1f4259` |
+| `--b-mauve` *(new, DD-11)* | The background of one featured panel per screen | `#e6dfe4` | `#2c2630` |
 | `--b-ink` | Headings, body text | `#0e1116` | `#e8ebf0` |
 | `--b-ink-2` | Secondary body text, nav links | `#2b323d` | `#c9ced6` |
 | `--b-muted` | Descriptions, kickers, metadata | `#5b6573` | `#a0a8b4` |
@@ -108,24 +112,26 @@ The neutral palette is fixed: admins can't change it (DD-3). Text tokens are che
 | `--b-ink-2` | 12.26 / 12.91 / 11.03 | 11.87 / 11.03 / 10.35 |
 | `--b-muted` | 5.61 / 5.91 / 5.05 | 7.82 / 7.27 / 6.82 |
 | `--b-subtle` | 4.54 / 4.78 / **4.09 ✗** | 6.12 / 5.69 / 5.33 |
-| `--b-faint` (today's text use, DES-1) | **2.47 ✗ / 2.60 ✗** / — | — |
+| `--b-faint` (why it isn't used for text) | **2.47 ✗ / 2.60 ✗** / — | — |
 
-**Brand colour.** One brand colour per mode. Since 2026-12-20 the default is **navy `#133250`** (DD-11): white on it is 13.13:1, and as text it is 12.46:1 on `--b-surface`, 13.13:1 on `--b-card` and 11.21:1 on `--b-surface-2`. Its dark value has not been derived yet. The green figures below describe the earlier default, which stays as a preset:
+On the dark sky, ink is 8.87:1, ink-2 6.70:1 and muted **4.42 ✗**; on the dark mauve, ink is 12.31:1, ink-2 9.31:1, muted 6.14:1 and subtle 4.80:1.
 
-- **Light:** the default becomes `#1b8254` (today `#1f8a5b`, DD-2). White text on it is 4.81:1; as text it is 4.56:1 on `--b-surface` and 4.81:1 on `--b-card`. On `--b-surface-2` it is 4.21:1, so brand-coloured text doesn't go on chips or header strips: use `--b-ink` there.
-- **Dark:** derived automatically (DD-9). The Theme page keeps the brand colour's hue and raises its lightness until it reaches 5:1 against all three dark surfaces and 5:1 with `--b-ink` (dark) text on it. The 5:1 target leaves a margin over AA. For the default, that gives `#22a268`: 5.75:1 on the page, 5.35:1 on cards, 5.01:1 on chips, and dark text on it at 5.80:1. An admin can pick another dark value, and it must pass the same checks.
+**Brand colour.** One brand colour per mode. Since 2026-12-20 the default is **navy `#133250`** (DD-11): white on it is 13.13:1, and as text it is 12.46:1 on `--b-surface`, 13.13:1 on `--b-card` and 11.21:1 on `--b-surface-2`. Its dark value is `#4e93d5`: 5.77:1 on the page, 5.36:1 on cards, 5.03:1 on chips, and dark text on it at 5.82:1.
+
+- **Light:** white text on it, and the colour as text on `--b-surface`, reach 4.5:1. The other presets pass by a small margin and reach only 4.1:1 on `--b-surface-2`, so brand-coloured text doesn't go on chips or header strips: use `--b-ink` there.
+- **Dark:** derived automatically (DD-9). The Theme page keeps the brand colour's hue and raises its lightness until it reaches 5:1 against all three dark surfaces and 5:1 with `--b-ink` (dark) text on it. The 5:1 target leaves a margin over AA. An admin can pick another dark value, and it must pass the same checks.
 - `--brand-on` is white in light mode and `--b-ink` (`#0e1116`) in dark mode.
 
-**Theme page presets** (DD-2), each passing with white text and on the page background, with its derived dark value:
+**Theme page presets** (DD-2), each passing with white text and on the page background, with its derived dark value. A shade keeps the hue and saturation (HSL) and changes the lightness by 0.1% at a time:
 
-| Preset | Light | White on it / on page | Dark (derived) |
-|---|---|---|---|
-| Navy (default, DD-11) | `#133250` | 13.13 / 12.46 | To be derived |
-| Green | `#1b8254` | 4.81 / 4.56 | `#22a268` |
-| Blue | `#1469f4` | 4.82 / 4.58 | `#4c8df7` |
-| Terracotta | `#b15a26` | 4.82 / 4.57 | `#d5763c` |
-| Purple | `#8250f5` | 4.76 / 4.52 | `#9e77f7` |
-| Near-black | `#111111` | 18.88 / 17.93 | `#8f8f8f` |
+| Preset | Light | White on it / on page | Dark (derived) | On page / card / chip / dark text on it |
+|---|---|---|---|---|
+| Navy (default, DD-11) | `#133250` | 13.13 / 12.46 | `#4e93d5` | 5.77 / 5.36 / 5.03 / 5.82 |
+| Green | `#1b8254` | 4.81 / 4.56 | `#22a268` | 5.75 / 5.35 / 5.01 / 5.80 |
+| Blue | `#1469f4` | 4.82 / 4.58 | `#4c8df7` | 5.77 / 5.37 / 5.03 / 5.82 |
+| Terracotta | `#b15a26` | 4.82 / 4.57 | `#d5753b` | 5.75 / 5.35 / 5.01 / 5.80 |
+| Purple | `#8250f5` | 4.76 / 4.52 | `#9e77f7` | 5.75 / 5.35 / 5.01 / 5.80 |
+| Near-black | `#111111` | 18.88 / 17.93 | `#8f8f8f` | 5.80 / 5.39 / 5.06 / 5.85 |
 
 **Status colours** (DC-16). They mean the same thing everywhere: callouts, live-data status, quiz results, form errors, thresholds. Each has a strong colour (text, icons, dots, borders) and a tint (backgrounds). Every strong colour passes 4.5:1 on cards and on its own tint, and `--b-ink` passes on every tint.
 
@@ -140,12 +146,14 @@ The handoff's rule stays: **the "live" dot is the success green, not the brand c
 
 ### 3.3 What admins may change (DD-2, DD-3, DD-9)
 
+Built. settings-svc checks the same rules on the server (`models/theme.py`); `tests/contracts/theme.json` holds both sides to one list.
+
 | Setting | Theme page control | Rule |
 |---|---|---|
-| Brand colour, light | Five presets and a custom colour | Refused if white text on it or it on `--b-surface` is under 4.5:1; the page offers the nearest passing shade, keeping the hue |
-| Brand colour, dark | Derived; can be changed | Refused unless it passes 4.5:1 on the three dark surfaces and with dark text on it |
+| Brand colour, light | Six presets and a custom colour | Refused if white text on it or it on `--b-surface` is under 4.5:1; the page offers the nearest passing shade, keeping the hue |
+| Brand colour, dark | Derived; can be changed. Stored only if an admin chose one | Refused unless it passes 4.5:1 on the three dark surfaces and with dark text on it |
 | Corner radius | 0, 3, 6, 10, 16 or 24 px (default 6) | Applies to cards, buttons, inputs, panels and blocks. Chips, tags and badges use the smaller of the radius and 4 px |
-| Site font | A short list of sans-serif fonts that suit Mainline: **Geist** (default), Inter, IBM Plex Sans, Source Sans 3 and Public Sans | Display stays Inter Tight and mono stays JetBrains Mono. Serif and mono fonts are no longer offered for the site (today Source Serif 4 and JetBrains Mono are) |
+| Site font | A short list of sans-serif fonts that suit Mainline: **Geist** (default), Inter, IBM Plex Sans, Source Sans 3 and Public Sans | Display stays Inter Tight and mono stays JetBrains Mono. Serif and mono fonts are not offered for the site |
 
 The fake "broadcast 248" counter on the Theme page is removed (DES-4), and its colour readout shows real values (DES-15).
 
@@ -290,9 +298,7 @@ New components use only Vuetify and Tailwind. An existing screen moves to the to
 
 ### 5.3 Vuetify set-up
 
-**As built:** the light theme's `primary`, `success`, `warning`, `error` and `info` come from `--brand-primary` and the status tokens (`plugins/vuetifyTheme.ts`), and follow the admin's brand colour when it loads. The rest is still the `md3` blueprint's: its surfaces, pill-shaped buttons and rounded (`lg`) cards, and there is no dark theme yet. Vuetify builds its theme colour classes (`theme.utilities` in `plugins/extras.ts`), so a theme name such as `color="primary"` or `type="warning"` takes the theme's colour. It doesn't build its palette (`$color-pack: false`), so a palette name such as `grey-lighten-2` styles nothing; components use a token instead (`color="var(--b-surface)"`). Colours that authors type go through `composables/useThemeColour.ts`, which handles both kinds of name. In the tutorial canvas, tonal buttons, chips and alerts tint with 8% of their colour instead of Vuetify's 12%, so the status colours on them pass 4.5:1 on cards and on the page.
-
-**Decided** (DC-12):
+**As built** (DC-12; `plugins/vuetifyTheme.ts` and `plugins/extras.ts`): the two themes and the defaults below. The dark theme is registered, but no page uses it yet. Vuetify builds its theme colour classes (`theme.utilities`), so a theme name such as `color="primary"` or `type="warning"` takes the theme's colour. It doesn't build its palette (`$color-pack: false`), so a palette name such as `grey-lighten-2` styles nothing; components use a token instead (`color="var(--b-surface)"`). Colours that authors type go through `composables/useThemeColour.ts`, which handles both kinds of name. In the tutorial canvas, tonal buttons, chips and alerts tint with 8% of their colour instead of Vuetify's 12%, so the status colours on them pass 4.5:1 on cards and on the page.
 
 - Two Vuetify themes, `light` and `dark`, built at boot from the tokens: `primary` = `--brand-primary`, `on-primary` = `--brand-on`, `surface` = `--b-card`, `background` = `--b-surface`, `on-surface` = `--b-ink`, `error` = `--st-danger`, `success`, `warning` and `info` = the status colours.
 - They are rebuilt when the admin changes the theme.
@@ -301,12 +307,14 @@ New components use only Vuetify and Tailwind. An existing screen moves to the to
 | Component | Defaults |
 |---|---|
 | `VBtn` | `variant: 'flat'`, `rounded: 'brand'`, no elevation, no uppercase |
-| `VCard`, `VSheet` | `rounded: 'brand'`, `elevation: 0`, `border: true` |
-| `VTextField`, `VSelect`, `VTextarea`, `VAutocomplete` | `variant: 'outlined'`, `density: 'comfortable'`, `rounded: 'brand'` |
-| `VChip` | `variant: 'tonal'`, `size: 'small'`, `rounded: 'sm'` |
-| `VDialog`, `VMenu` | Rounded with the radius, `elevation-3`, a border in dark mode |
+| `VCard` | `rounded: 'brand'`, `elevation: 0`, `border: true`. Not `VSheet`: the builder uses it as a plain wrapper, which would draw boxes in boxes |
+| `VAlert`, `VBtnGroup`, `VExpansionPanels` | `rounded: 'brand'` |
+| `VTextField`, `VSelect`, `VTextarea`, `VAutocomplete`, `VCombobox`, `VNumberInput`, `VFileInput` | `variant: 'outlined'`, `density: 'comfortable'`, `rounded: 'brand'` |
+| `VChip` | `variant: 'tonal'`, `size: 'small'`, `rounded: 'chip'` |
+| `VCheckbox` | `color: 'primary'` |
+| `VDialog`, `VMenu` | Their card or list: `rounded: 'brand'`, `elevation: 3`, no border. A border in dark mode comes with dark mode |
 
-`rounded: 'brand'` gives Vuetify components the `rounded-brand` class, which Tailwind defines from `--brand-radius`.
+`rounded: 'brand'` gives Vuetify components the `rounded-brand` class, which Tailwind defines from `--brand-radius`; `'chip'` gives `rounded-chip`, the smaller of the radius and 4 px. A default is only that: a component that names its own variant or density keeps it.
 
 ### 5.4 Replacing PrimeVue
 
@@ -611,9 +619,9 @@ Found while writing this brief, against `07cb12e`. Severity: **High** misleads p
 
 | ID | Severity | Status | Finding | Effect | Suggested fix |
 |---|---|---|---|---|---|
-| DES-1 | Medium | Partly built (DD-2): `--b-subtle` and readable track colours on the home and Learn pages, and readable text in the shop and Search, since 2026-12-20 | Contrast below AA: white on the default brand green is 4.33:1, the green as text on the page 4.11:1. Three of the other four presets fail (blue 3.68, terracotta 4.14, purple 4.23). `--b-faint` (2.6:1) is used for text in 114 places. The Theme page accepts any colour | Buttons, links and small labels are hard to read for people with low vision; PLT-3 can't be met | New defaults and presets (section 3.2), `--b-subtle` for quiet text, the Theme page refuses failing colours |
-| DES-2 | Medium | Decided (DD-3) | The Theme page's radius and font don't take effect: `stores/theme.ts` and the page write `--border-radius` and `--font-family`, but Mainline reads `--brand-radius` and `--brand-font`. The font list offers Source Serif 4 and JetBrains Mono as the site font | Admins change settings that do nothing | Write the source tokens (section 3.1); sans-serif fonts only |
-| DES-3 | Medium | Partly fixed | Fixed 2026-12-21: the light theme's brand and status colours come from the tokens, and the viewer's blocks show them. Fixed 2026-12-22: Vuetify's theme colour classes are on, so `color="primary"` and the other theme names in the builder, admin and account pages show the theme's colour, and the few palette names there became tokens. Open: there is no dark theme, and Vuetify buttons are pill-shaped, whatever the brand radius is | Two accent colours and two shapes across the app | Register light and dark Vuetify themes from the tokens and TechLearn's own defaults (section 5.3) |
+| DES-1 | Medium | Mostly built (DD-2): `--b-subtle`, the defaults, the presets and the Theme page's check are in place, and no text uses `--b-faint` any more. Left: the pale stock greys of the older screens (`e2e/a11y-known.json`), which go when those screens move to tokens (DES-9) | Contrast below AA: white on the default brand green is 4.33:1, the green as text on the page 4.11:1. Three of the other four presets fail (blue 3.68, terracotta 4.14, purple 4.23). `--b-faint` (2.6:1) is used for text in 114 places. The Theme page accepts any colour | Buttons, links and small labels are hard to read for people with low vision; PLT-3 can't be met | New defaults and presets (section 3.2), `--b-subtle` for quiet text, the Theme page refuses failing colours |
+| DES-2 | Medium | Built (DD-3) | The Theme page's radius and font don't take effect: `stores/theme.ts` and the page write `--border-radius` and `--font-family`, but Mainline reads `--brand-radius` and `--brand-font`. The font list offers Source Serif 4 and JetBrains Mono as the site font | Admins change settings that do nothing | Write the source tokens (section 3.1); sans-serif fonts only |
+| DES-3 | Medium | Built (DC-12). Dark mode itself is section 4 | Fixed 2026-12-21: the light theme's brand and status colours come from the tokens, and the viewer's blocks show them. Fixed 2026-12-22: Vuetify's theme colour classes are on, so `color="primary"` and the other theme names in the builder, admin and account pages show the theme's colour, and the few palette names there became tokens. Open: there is no dark theme, and Vuetify buttons are pill-shaped, whatever the brand radius is | Two accent colours and two shapes across the app | Register light and dark Vuetify themes from the tokens and TechLearn's own defaults (section 5.3) |
 | DES-4 | Medium | Built (DD-1): home page, header, footer, admin sidebar, shop and Theme page since 2026-12-20 | Public pages speak as an internal tool and show made-up figures: "internal · engineering library · since 2023", "at internal cost"; "UPTIME 99.98% · broker · 46d 12h"; footer "STATUS · operational", "uptime 99.98%", "© 2025 techlearn · self-hosted · single-org · build a3f7c12 · last sync 4m"; "v3.2.0" in the nav, footer and admin sidebar. The Theme page shows "broadcast 248", increased by a random number at each save | Public readers are misled, and the figures never change | Public copy; real figures or none |
 | DES-5 | Medium | Partly built (DD-4): interface fonts self-hosted and tutorial fonts loaded only where used since 2026-12-20. Fixed in #51 (2026-12-21), not merged: tutorial fonts served by TechLearn from the @fontsource packages (Latin and Latin Extended; `npm run tutorial-fonts`), Material Symbols from the app's own files (the interface's icons bundled, any other name loaded in a small chunk), so nothing comes from Google or Iconify. One icon set is still to do | Every page loads 62 font families from Google Fonts (`index.html`, `assets/main.css`), and icons are fetched one by one from Iconify's public API, because the bundled Material Symbols set is installed but never registered. Icons come from four systems | Readers' IP addresses go to Google and Iconify; slow first load; icons missing if those services are blocked | Self-host fonts, bundle icons, one icon set (sections 3.4, 3.7). The scripts from CDNs are TAD RISK-31 |
 | DES-6 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | The MQTT chart and gauge use Highcharts, and the value's sparkline ApexCharts, both loaded from CDNs, ApexCharts with no version. Highcharts needs a paid licence for commercial use, and TechLearn has a shop. The TAD and TRD say Highcharts isn't used. If the CDN is blocked, the block says "Highcharts not loaded" | A licence breach, and charts that depend on another company's servers | Apache ECharts, bundled (section 8). The TAD's owner should correct its stack row ("own charts") |

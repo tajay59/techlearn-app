@@ -17,6 +17,18 @@ const textStyle = computed(() => {
   return { color: textOn(colour(p.value.color), 'var(--b-surface)') }
 })
 
+/** The corners an author chose; without a choice, the theme's (plugins/vuetifyTheme.ts). */
+const CORNERS: Record<string, string> = {
+  '0': '0px',
+  xs: '2px',
+  sm: '4px',
+  md: '6px',
+  lg: '8px',
+  xl: '12px',
+  pill: '9999px',
+}
+const corners = computed(() => CORNERS[String(p.value.rounded)] ?? undefined)
+
 const wrapperClass = computed(() => {
   if (p.value.block) return 'w-full'
   const a = p.value.alignment ?? 'left'
@@ -33,7 +45,7 @@ const wrapperClass = computed(() => {
       :color="colour(p.color)"
       :style="textStyle"
       :size="p.size || 'default'"
-      :rounded="p.rounded || undefined"
+      :rounded="corners"
       :elevation="p.elevation ?? undefined"
       :block="p.block || false"
       :href="p.action_type === 'url' ? safeLink(p.url) : undefined"

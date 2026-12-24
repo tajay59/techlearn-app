@@ -69,7 +69,7 @@ const needsNetwork = computed(() => {
                   rows="8"
                   placeholder="<div>Your HTML here</div>"
                   class="border rounded-xl border-neutral-300 overflow-hidden"
-                  style="font-family: monospace; font-size: 11px"
+                  style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('html', v)"
                 />
@@ -91,7 +91,7 @@ const needsNetwork = computed(() => {
                   rows="5"
                   placeholder=".my-class { color: red; }"
                   class="border rounded-xl border-neutral-300 overflow-hidden"
-                  style="font-family: monospace; font-size: 11px"
+                  style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('css', v)"
                 />
@@ -116,7 +116,7 @@ const needsNetwork = computed(() => {
                   rows="5"
                   placeholder="// Runs on mount"
                   class="border rounded-xl border-neutral-300 overflow-hidden"
-                  style="font-family: monospace; font-size: 11px"
+                  style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('js', v)"
                 />

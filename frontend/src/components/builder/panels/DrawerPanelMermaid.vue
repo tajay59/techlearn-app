@@ -90,7 +90,7 @@ const THEME_OPTIONS = [
                   rows="10"
                   placeholder="flowchart TD&#10;  A[Start] --> B[End]"
                   class="border rounded-xl border-neutral-300 overflow-hidden font-mono text-xs"
-                  style="font-family: monospace"
+                  style="font-family: var(--font-mono)"
                   spellcheck="false"
                   @update:model-value="v => update('diagram_source', v)"
                 />

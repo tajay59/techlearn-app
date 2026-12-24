@@ -5,6 +5,7 @@ from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from config import settings as cfg
 from db.mongodb import get_db
+from models.theme import DEFAULT_THEME
 from techlearn_common.mongo import Document
 
 # (font_a, font_b, score) — canonical alphabetical order applied at insert time.
@@ -195,19 +196,7 @@ def _default_banners() -> list[Document]:
 
 def _default_settings() -> Document:
     return {
-        "theme": {
-            "brand_primary": "#133250",
-            "brand_secondary": "#34a853",
-            "brand_accent": "#fbbc04",
-            "background": "#ffffff",
-            "surface": "#f8f9fa",
-            "text_primary": "#202124",
-            "text_secondary": "#5f6368",
-            "font_family": "Inter",
-            "border_radius": "8px",
-            "hero_bg": "#1a1a2e",
-            "code_theme": "tomorrow",
-        },
+        "theme": dict(DEFAULT_THEME),
         "video_max_upload_mb": cfg.video_max_upload_mb,
         "open_registration": cfg.open_registration,
         "site_name": cfg.site_name,

@@ -249,7 +249,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | SHOP-5 | Written when it is built | — | — |
 | SHOP-6 | Written when it is built | — | — |
 | [ADM-1](cases/admin.md#adm-1-people-and-roles) | TC-ADM-01, TC-ADM-02, TC-ADM-03, TC-ADM-04, TC-ADM-05 | J-15 | TC-ADM-04 |
-| [ADM-2](cases/admin.md#adm-2-theme-and-fonts) | TC-BLD-10, TC-ADM-05, TC-ADM-06, TC-ADM-07, TC-ADM-08 | J-10, J-15 | TC-ADM-07 |
+| [ADM-2](cases/admin.md#adm-2-theme-and-fonts) | TC-BLD-10, TC-ADM-05, TC-ADM-06, TC-ADM-07, TC-ADM-08 | J-10, J-15 | — |
 | [ADM-3](cases/admin.md#adm-3-site-name-description-and-banners) | TC-ADM-05, TC-ADM-09, TC-ADM-10 | J-15 | TC-ADM-09 |
 | [ADM-4](cases/admin.md#adm-4-tracks) | TC-ADM-05, TC-ADM-11 | J-15 | — |
 | [ADM-5](cases/admin.md#adm-5-editing-locks) | TC-NTF-06, TC-ADM-05, TC-ADM-12 | J-7 | TC-NTF-06, TC-ADM-12 |
@@ -340,7 +340,6 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | API-25 | [API spec](../api/README.md#12-findings) | TC-NTF-10 |
 | DATA-11 | [Data Schema](../DATA_SCHEMA.md#15-findings) | TC-PUB-18 |
 | DES-1 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05 |
-| DES-2 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-ADM-07 |
 | DES-7 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05, TC-PLT-06 |
 | ADM-6 partial | [PRD](../PRD.md#6-requirements) | TC-ADM-14 |
 | BLD-11 partial | [PRD](../PRD.md#6-requirements) | TC-BLD-27 |

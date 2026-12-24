@@ -2,9 +2,13 @@
 @import 'tailwindcss/preflight' layer(tailwind-reset);
 @import 'tailwindcss/utilities' layer(tailwind-utilities);
 
-/* Wire dark:/light: to Vuetify's theme classes */
-@custom-variant light (&:where(.v-theme--light, .v-theme--light *));
-@custom-variant dark (&:where(.v-theme--dark, .v-theme--dark *));
+/* dark:/light: follow the mode, as the tokens do (assets/main.css) */
+@custom-variant light (&:where(:not([data-theme='dark'], [data-theme='dark'] *)));
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Classes that Vuetify components get from their defaults (plugins/vuetifyTheme.ts):
+   built although no template names them. */
+@source inline('rounded-brand rounded-chip elevation-0 elevation-3');
 
 @theme {
   /* Reset Tailwind breakpoints and align to Vuetify defaults */
@@ -15,7 +19,11 @@
   --breakpoint-lg: 1280px;
   --breakpoint-xl: 1920px;
   --breakpoint-xxl: 2560px;
+}
 
+/* inline: a utility names the token itself, so inside an element of the other
+   mode (the Theme page's dark preview) it takes that mode's value. */
+@theme inline {
   /* Design-system palette — mirrors CSS vars defined in main.css.
      Generates bg-b-*, text-b-*, border-b-* utilities automatically. */
   --color-b-surface: var(--b-surface);
@@ -30,6 +38,8 @@
   --color-b-border2: var(--b-border-2);
   --color-b-sky: var(--b-sky);
   --color-b-mauve: var(--b-mauve);
+  --color-brand: var(--brand-primary);
+  --color-brand-on: var(--brand-on);
   --color-st-info: var(--st-info);
   --color-st-success: var(--st-success);
   --color-st-warning: var(--st-warning);
@@ -39,8 +49,20 @@
   --color-st-warning-tint: var(--st-warning-tint);
   --color-st-danger-tint: var(--st-danger-tint);
 
-  /* Border radius — generates rounded-brand */
+  /* Border radius — generates rounded-brand and rounded-chip */
   --radius-brand: var(--brand-radius);
+  --radius-chip: var(--chip-radius);
+  /* Tailwind's own steps, on screens that aren't restyled yet: the small ones are
+     chips and checkboxes, the others containers. So no corner ignores the theme. */
+  --radius: var(--chip-radius);
+  --radius-xs: var(--chip-radius);
+  --radius-sm: var(--chip-radius);
+  --radius-md: var(--brand-radius);
+  --radius-lg: var(--brand-radius);
+  --radius-xl: var(--brand-radius);
+  --radius-2xl: var(--brand-radius);
+  --radius-3xl: var(--brand-radius);
+  --radius-4xl: var(--brand-radius);
 }
 
 /* Content container width */

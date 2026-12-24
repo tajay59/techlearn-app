@@ -45,7 +45,7 @@
                 :class="[
                   f.count === null ? 'pr-3.5 md:pr-3' : 'pr-2 md:pr-1.5',
                   f.category === category
-                    ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
+                    ? 'bg-brand text-brand-on border-brand'
                     : 'bg-b-card text-b-muted border-b-border hover:border-b-border2 hover:text-b-ink',
                 ]"
               >
@@ -54,7 +54,9 @@
                   v-if="f.count !== null"
                   class="shrink-0 font-mono text-[11px] leading-none px-1.5 py-1 rounded-full"
                   :class="
-                    f.category === category ? 'bg-white/20 text-white' : 'bg-b-surface2 text-b-ink2'
+                    f.category === category
+                      ? 'bg-brand-on/20 text-brand-on'
+                      : 'bg-b-surface2 text-b-ink2'
                   "
                 >
                   {{ f.count ?? '—'
@@ -632,7 +634,7 @@ onUnmounted(() => {
   padding: 10px 16px;
   border-radius: var(--brand-radius);
   background: var(--brand-primary);
-  color: white;
+  color: var(--brand-on);
   font-size: 14px;
   font-weight: 600;
 }
@@ -660,7 +662,7 @@ onUnmounted(() => {
   min-width: 44px;
   min-height: 44px;
   border: 1px solid var(--b-border);
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: var(--b-card);
   color: var(--b-ink-2);
   font-size: 13px;
@@ -675,7 +677,7 @@ onUnmounted(() => {
 .page-link--current {
   background: var(--brand-primary);
   border-color: var(--brand-primary);
-  color: white;
+  color: var(--brand-on);
 }
 .page-link--off,
 .page-link--off:hover {

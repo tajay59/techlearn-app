@@ -63,7 +63,7 @@ function insertSnippet(latex: string) {
                   rows="5"
                   placeholder="e.g. \frac{-b \pm \sqrt{b^2-4ac}}{2a}"
                   class="border rounded-xl border-neutral-300 overflow-hidden"
-                  style="font-family: monospace; font-size: 12px"
+                  style="font-family: var(--font-mono); font-size: 12px"
                   spellcheck="false"
                   @update:model-value="v => update('latex_source', v)"
                 />

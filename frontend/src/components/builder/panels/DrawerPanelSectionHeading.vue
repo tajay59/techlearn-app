@@ -102,7 +102,7 @@ const openSections = ref<string[]>(['number', 'title'])
 .grad-preview {
   width: 100%;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   flex-shrink: 0;
 }
@@ -118,7 +118,7 @@ const openSections = ref<string[]>(['number', 'title'])
   grid-template-columns: repeat(3, 26px);
   gap: 2px;
   background: #f1f5f9;
-  border-radius: 9px;
+  border-radius: var(--brand-radius);
   padding: 2px;
   flex-shrink: 0;
 }
@@ -126,7 +126,7 @@ const openSections = ref<string[]>(['number', 'title'])
   width: 26px;
   height: 26px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   background: transparent;
   cursor: pointer;
   color: #94a3b8;
@@ -181,7 +181,7 @@ const openSections = ref<string[]>(['number', 'title'])
 .grad-bar {
   width: 100%;
   height: 16px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   position: relative;
   margin-bottom: 8px;
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -211,14 +211,14 @@ const openSections = ref<string[]>(['number', 'title'])
   gap: 6px;
   background: #f8fafc;
   border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   padding: 5px 7px;
 }
 .grad-swatch {
   position: relative;
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   border: 2px solid #e2e8f0;
   flex-shrink: 0;
   overflow: hidden;
@@ -266,7 +266,7 @@ const openSections = ref<string[]>(['number', 'title'])
   flex-direction: column;
   gap: 10px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   background: #f8fafc;
   border: 1px solid #f1f5f9;
 }
@@ -281,7 +281,7 @@ const openSections = ref<string[]>(['number', 'title'])
   align-items: flex-start;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   cursor: pointer;
   border: 1.5px solid #e2e8f0;
   background: #fff;
@@ -326,7 +326,7 @@ const openSections = ref<string[]>(['number', 'title'])
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   background: #111827;
 }
@@ -363,7 +363,7 @@ const openSections = ref<string[]>(['number', 'title'])
   justify-content: center;
   gap: 6px;
   padding: 10px;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   border: 1.5px dashed #d1d5db;
   background: #f9fafb;
   font-size: 12px;
@@ -389,7 +389,7 @@ const openSections = ref<string[]>(['number', 'title'])
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   cursor: pointer;
   border: none;
 }

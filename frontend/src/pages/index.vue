@@ -236,7 +236,7 @@
           <div class="mt-7 flex items-center gap-3 flex-wrap">
             <RouterLink
               to="/learn"
-              class="px-[18px] py-2.5 rounded-brand text-white text-[13.5px] font-semibold no-underline inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:brightness-125 transition-[filter]"
+              class="px-[18px] py-2.5 rounded-brand text-brand-on text-[13.5px] font-semibold no-underline inline-flex items-center gap-2 bg-brand hover:brightness-125 transition-[filter]"
             >
               Browse {{ total > 1 ? `${total} tutorials` : 'tutorials' }}
               <svg
@@ -298,7 +298,7 @@
               <div class="grid items-center gap-2" style="grid-template-columns: 1fr auto">
                 <div class="h-[3px] bg-b-surface2 rounded-full overflow-hidden">
                   <div
-                    class="h-full rounded-full bg-[var(--brand-primary)]"
+                    class="h-full rounded-full bg-brand"
                     :style="{ width: resume.read_percentage + '%' }"
                   />
                 </div>
@@ -379,7 +379,7 @@
         <RouterLink
           v-if="canWrite"
           to="/builder/new"
-          class="px-4 py-2 rounded-brand text-[13px] font-semibold text-white no-underline bg-[var(--brand-primary)]"
+          class="px-4 py-2 rounded-brand text-[13px] font-semibold text-brand-on no-underline bg-brand"
         >
           Write a tutorial
         </RouterLink>

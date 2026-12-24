@@ -507,10 +507,11 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
-| `theme.brand_primary`, `.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg` | string | ✓ | Colours; not checked |
-| `theme.font_family` | string | ✓ | Default `Inter` |
-| `theme.border_radius` | string | ✓ | A CSS length; default `8px` |
-| `theme.code_theme` | string | ✓ | Default `tomorrow` |
+| `theme.brand_primary` | string | ✓ | The light brand colour, `#rrggbb`, default `#133250`. White text on it and the colour on the page reach 4.5:1 (Design Brief 3.3); a colour stored before 0.15 may not |
+| `theme.brand_primary_dark` | string | | The brand colour of dark mode, only if an admin chose one. Missing: the web app derives it. Saving a light colour without a dark one removes it |
+| `theme.font_family` | string | ✓ | One of five CSS font-family values, default `Geist, system-ui, sans-serif`. Older documents have `Inter`, which nobody chose; it is read as the default |
+| `theme.border_radius` | string | ✓ | `0px`, `3px`, `6px` (default), `10px`, `16px` or `24px`. Older documents have `8px`, read as `6px` |
+| `theme.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg`, `.code_theme` | string | ✓ | No longer used. Kept because releases up to 0.14 read them |
 | `video_max_upload_mb` | int | ✓ | Greater than 0. Saved but not used: asset-svc checks its own `VIDEO_MAX_UPLOAD_MB` setting instead (PRD MED-3) |
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |

@@ -5,7 +5,9 @@
 // when its tutorial uses the family. After changing this list, add or remove the
 // @fontsource package and run `npm run tutorial-fonts`.
 
-// Family -> the weights to ask for; '' means the single weight the font has
+// Family -> the weights to ask for; '' means the single weight the font has.
+// The fonts an admin may choose for the site (SITE_FONTS in utils/brandTheme.ts)
+// have the interface's four weights.
 const FAMILIES: Record<string, string> = {
   Aleo: 'wght@400;700',
   'Alex Brush': '',
@@ -28,7 +30,7 @@ const FAMILIES: Record<string, string> = {
   Fraunces: 'wght@400;700',
   'Great Vibes': '',
   Hind: 'wght@400;600',
-  'IBM Plex Sans': 'wght@400;500;700',
+  'IBM Plex Sans': 'wght@400;500;600;700',
   Inter: 'wght@400;500;600;700',
   'Jim Nightshade': '',
   Jost: 'wght@400;500;700',
@@ -51,7 +53,7 @@ const FAMILIES: Record<string, string> = {
   'Playfair Display': 'wght@400;700',
   'Plus Jakarta Sans': 'wght@400;600;700',
   Poppins: 'wght@400;600;700',
-  'Public Sans': 'wght@400;600;700',
+  'Public Sans': 'wght@400;500;600;700',
   Questrial: '',
   Raleway: 'wght@400;600;700',
   Roboto: 'wght@400;500;700',
@@ -60,7 +62,7 @@ const FAMILIES: Record<string, string> = {
   Rubik: 'wght@400;500;700',
   Saira: 'wght@400;600;700',
   'Source Code Pro': 'wght@400;500;700',
-  'Source Sans 3': 'wght@400;600;700',
+  'Source Sans 3': 'wght@400;500;600;700',
   'Source Serif 4': 'wght@400;700',
   'Space Grotesk': 'wght@400;500;700',
   'Ubuntu Mono': 'wght@400;700',

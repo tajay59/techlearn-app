@@ -38,11 +38,11 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 12 | 1 | 13 |
 | Partly automated | 18 | 1 | 19 |
-| Not yet verified | 22 | 4 | 26 |
+| Not yet verified | 23 | 4 | 27 |
 | By hand | 0 | 0 | 0 |
-| Failing | 29 | 2 | 31 |
+| Failing | 28 | 2 | 30 |
 | No case | 18 | 42 | 60 |
-| Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
+| Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
 
 213 test cases; 103 of them have an automated test.
@@ -320,7 +320,7 @@ PRD [section 6.12](PRD.md#612-administration).
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | ADM-1 | People: roles, deactivation, deletion | Must | Live | TAD 6.1 (user-svc); Data Schema 13.3, D-2 | `/admin/users`; `GET /users`, `PUT /users/{user_id}`, `DELETE /users/{user_id}`; `user.deleted` | P2-11 (DATA-7) | [TC-ADM-01](testing/cases/admin.md#tc-adm-01-list-and-find-people), [TC-ADM-02](testing/cases/admin.md#tc-adm-02-change-a-role), [TC-ADM-03](testing/cases/admin.md#tc-adm-03-deactivate-someone), [TC-ADM-04](testing/cases/admin.md#tc-adm-04-delete-someone), [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people) | Not yet verified |
-| ADM-2 | The site's colours, fonts and pairings | Must | Live | Design Brief 3.3, 3.5 | `/admin/theme`; `GET /settings/theme`, `PUT /settings`, the font-pairing operations; `stores/theme.ts` | P2-1 (DES-2) | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-06](testing/cases/admin.md#tc-adm-06-change-the-brand-colour), [TC-ADM-07](testing/cases/admin.md#tc-adm-07-change-the-corner-radius-and-the-site-font), [TC-ADM-08](testing/cases/admin.md#tc-adm-08-manage-font-pairings), [TC-BLD-10](testing/cases/builder.md#tc-bld-10-the-site-theme-is-the-default) | Failing: TC-ADM-07 (DES-2) |
+| ADM-2 | The site's colours, fonts and pairings | Must | Live | Design Brief 3.3, 3.5 | `/admin/theme`; `GET /settings/theme`, `PUT /settings`, the font-pairing operations; `stores/theme.ts` | P2-1 (DES-2) | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-06](testing/cases/admin.md#tc-adm-06-change-the-brand-colour), [TC-ADM-07](testing/cases/admin.md#tc-adm-07-change-the-corner-radius-and-the-site-font), [TC-ADM-08](testing/cases/admin.md#tc-adm-08-manage-font-pairings), [TC-BLD-10](testing/cases/builder.md#tc-bld-10-the-site-theme-is-the-default) | Not yet verified |
 | ADM-3 | Site name, description and banners | Must | Partial | Data Schema 5.12 | `/admin/settings`; `PUT /settings`, `PUT /settings/banners` | TPF-5 not yet placed | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-09](testing/cases/admin.md#tc-adm-09-change-the-site-name-and-description), [TC-ADM-10](testing/cases/admin.md#tc-adm-10-change-the-home-page-banners) | Failing: TC-ADM-09 (TPF-5) |
 | ADM-4 | Tracks | Should | Live | Data Schema 5.6 | `/admin/tutorials`; `POST /tracks`, `PUT /tracks/{track_id}`, `DELETE /tracks/{track_id}` | Initial build | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-11](testing/cases/admin.md#tc-adm-11-create-edit-order-and-delete-tracks) | Not yet verified |
 | ADM-5 | Every editing lock, and force-release | Must | Live | ADR-0007 | `/admin/tutorials`; `GET /tutorials/admin/locks`, `DELETE /tutorials/admin/locks/{tutorial_id}` | Initial build; P2-8 (FLOW-20) | [TC-ADM-05](testing/cases/admin.md#tc-adm-05-only-admins-manage-people), [TC-ADM-12](testing/cases/admin.md#tc-adm-12-see-and-force-release-editing-locks), [TC-NTF-06](testing/cases/notifications.md#tc-ntf-06-the-author-hears-that-an-admin-released-their-lock) | Failing: TC-ADM-12 (FLOW-20); TC-NTF-06 (NTF-5 partial, FLOW-20) |
@@ -475,7 +475,6 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 | MED-2 | PRD: Live | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
 | LIVE-1 | PRD: Live | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | PRD: Live | Failing: TC-LIVE-05 (FLOW-6) |
-| ADM-2 | PRD: Live | Failing: TC-ADM-07 (DES-2) |
 | ADM-5 | PRD: Live | Failing: TC-ADM-12 (FLOW-20); TC-NTF-06 (NTF-5 partial, FLOW-20) |
 <!-- /rtm:mismatches -->
 

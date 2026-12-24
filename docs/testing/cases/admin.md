@@ -51,21 +51,22 @@ Cases for PRD section 6.12 (ADM-1 to ADM-6). Invitations and sign-up settings ar
 
 ### TC-ADM-06 Change the brand colour
 
-*Proves* ADM-2 · *Run* auto, J-15 · *As* admin, anonymous · *Today* pass, with DES-3
+*Proves* ADM-2 · *Run* auto, J-15 · *As* admin, anonymous · *Today* pass
 
 1. As an admin, in Admin › Theme, choose another brand colour (a preset, then a custom one) and save.
-2. As a signed-out reader, reload the home page, Learn and a tutorial.
+2. Type a colour that is too light, such as `#3b82f6`, then use the shade offered.
+3. As a signed-out reader, reload the home page, Learn and a tutorial.
 
-**Expected:** The new colour is used for links, buttons and accents across the site. Vuetify components still show their default purple today (Design Brief DES-3). *Changes with* Design Brief DD-2: a colour that fails WCAG AA against white or the page is refused, with the nearest passing shade offered.
+**Expected:** The new colour is used for links, buttons and accents across the site, Vuetify's components and charts included. A colour under 4.5:1 against white or the page can't be saved (`422` from the API too), and the page offers the nearest shade that passes. The unit and API tests of the rules are `frontend/src/utils/brandTheme.spec.ts` and `services/settings-svc/tests/api/test_settings.py`.
 
 ### TC-ADM-07 Change the corner radius and the site font
 
-*Proves* ADM-2 · *Run* auto, J-15 · *As* admin, anonymous · *Today* fail (DES-2)
+*Proves* ADM-2 · *Run* auto, J-15 · *As* admin, anonymous · *Today* pass
 
 1. In Admin › Theme, set a larger corner radius and another site font; save.
 2. As a reader, reload the home page and a tutorial.
 
-**Expected:** Cards, buttons and inputs use the new radius, and text uses the new font. Today neither takes effect, because the page writes variables the site doesn't read (Design Brief DES-2).
+**Expected:** Cards, buttons and inputs use the new radius, and text uses the new font. Chips and tags are never rounder than 4 px. Headings stay in Inter Tight, and a tutorial with fonts of its own keeps them.
 
 ### TC-ADM-08 Manage font pairings
 

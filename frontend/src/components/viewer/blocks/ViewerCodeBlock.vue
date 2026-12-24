@@ -265,7 +265,7 @@ const showCopyButton = computed(() => props.copyButton !== false)
 }
 .shiki-wrapper::-webkit-scrollbar-thumb {
   background: rgba(128, 128, 128, 0.35);
-  border-radius: 3px;
+  border-radius: var(--chip-radius);
 }
 .shiki-wrapper::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.55);
@@ -282,7 +282,7 @@ const showCopyButton = computed(() => props.copyButton !== false)
   min-width: 44px;
   padding: 4px 8px;
   margin-right: -8px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   justify-content: center;
 }
 .copy-btn:focus-visible {

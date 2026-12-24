@@ -208,7 +208,7 @@
                 class="block w-fit px-6 py-2.5 rounded-xl font-medium text-sm text-center"
                 :style="{
                   backgroundColor: 'var(--brand-primary)',
-                  color: 'white',
+                  color: 'var(--brand-on)',
                   ...elStyle(ctaStyle),
                 }"
                 @mousemove="onCtaMove($event, cta1El)"

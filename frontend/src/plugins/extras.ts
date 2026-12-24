@@ -5,8 +5,8 @@
 
 import { shallowRef, watch, type App, type Component } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
-import { useThemeStore } from '@/stores/theme'
-import { tokenColours } from './vuetifyTheme'
+import { tokenChanges } from '@/utils/cssColour'
+import { componentDefaults, themeColours } from './vuetifyTheme'
 
 /** Pages that need none of Vuetify, the icon font and PrimeVue. */
 const LIST_PAGES = new Set(['/', '/learn', '/search', '/shop', '/[...path]'])
@@ -45,9 +45,12 @@ function loadVuetify(app: App) {
         import('vuetify/blueprints'),
         import('./vuetifyStyles'),
       ])
+      const colours = themeColours()
       const v = createVuetify({
         blueprint: md3,
+        defaults: componentDefaults,
         theme: {
+          // Not 'system': the pages aren't ready for the dark theme yet
           defaultTheme: 'light',
           // The theme's colour classes (bg-primary, text-error, border-success …),
           // so color="primary" and type="warning" style something. They sit in
@@ -55,7 +58,10 @@ function loadVuetify(app: App) {
           // class has these names. Palette names (grey-lighten-2 …) stay unstyled:
           // $color-pack is off in styles/settings.scss; use a token instead.
           utilities: true,
-          themes: { light: { colors: tokenColours() } },
+          themes: {
+            light: { dark: false, colors: colours.light },
+            dark: { dark: true, colors: colours.dark },
+          },
         },
         display: {
           mobileBreakpoint: 'md',
@@ -63,14 +69,11 @@ function loadVuetify(app: App) {
         },
       })
       app.use(v)
-      // The site's theme may arrive after Vuetify: follow its brand colour.
-      const themeStore = useThemeStore()
-      watch(
-        () => themeStore.theme,
-        () => {
-          Object.assign(v.theme.themes.value.light.colors, tokenColours())
-        },
-      )
+      // The site's theme may arrive after Vuetify, or an admin change it
+      watch(tokenChanges, () => {
+        for (const [mode, now] of Object.entries(themeColours()))
+          Object.assign(v.theme.themes.value[mode].colors, now)
+      })
     })(),
     () => {
       vuetify = null
@@ -96,7 +99,10 @@ function loadPrimeVue(app: App) {
         import('primeicons/primeicons.css'),
       ])
       app.use(PrimeVue, {
-        theme: { preset: Aura, options: { darkModeSelector: '.dark', cssLayer: false } },
+        theme: {
+          preset: Aura,
+          options: { darkModeSelector: '[data-theme="dark"]', cssLayer: false },
+        },
       })
       app.use(ToastService)
       app.use(ConfirmationService)

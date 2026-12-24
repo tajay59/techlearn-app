@@ -2683,7 +2683,7 @@ function posIcon(pos: string) {
 .sid-input {
   width: 100%;
   padding: 0.375rem 0.625rem;
-  border-radius: 0.5rem;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   font-size: 0.75rem;
   outline: none;
@@ -2709,7 +2709,7 @@ function posIcon(pos: string) {
   font-size: 0.625rem;
   font-weight: 600;
   padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--chip-radius);
   background: #f3f4f6;
   color: #374151;
   border: 1px solid #e5e7eb;
@@ -2742,7 +2742,7 @@ function posIcon(pos: string) {
 .linked-btn {
   font-size: 0.625rem;
   padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
+  border-radius: var(--chip-radius);
   transition: colors 0.15s;
   cursor: pointer;
   border: none;
@@ -2760,7 +2760,7 @@ function posIcon(pos: string) {
 .bg-pill-group {
   display: flex;
   background: #f3f4f6;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   padding: 2px;
   gap: 1px;
 }
@@ -2768,7 +2768,7 @@ function posIcon(pos: string) {
   flex: 1;
   padding: 5px 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   font-size: 11px;
   font-weight: 500;
   color: #6b7280;
@@ -2791,7 +2791,7 @@ function posIcon(pos: string) {
 .grad-preview {
   width: 100%;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   flex-shrink: 0;
 }
@@ -2809,7 +2809,7 @@ function posIcon(pos: string) {
   grid-template-columns: repeat(3, 26px);
   gap: 2px;
   background: #f1f5f9;
-  border-radius: 9px;
+  border-radius: var(--brand-radius);
   padding: 2px;
   flex-shrink: 0;
 }
@@ -2817,7 +2817,7 @@ function posIcon(pos: string) {
   width: 26px;
   height: 26px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   background: transparent;
   cursor: pointer;
   color: #94a3b8;
@@ -2879,7 +2879,7 @@ function posIcon(pos: string) {
 .grad-bar {
   width: 100%;
   height: 16px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   position: relative;
   margin-bottom: 8px;
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -2909,7 +2909,7 @@ function posIcon(pos: string) {
   gap: 6px;
   background: #f8fafc;
   border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   padding: 5px 7px;
 }
 
@@ -2918,7 +2918,7 @@ function posIcon(pos: string) {
   position: relative;
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   border: 2px solid #e2e8f0;
   flex-shrink: 0;
   overflow: hidden;
@@ -2946,11 +2946,11 @@ function posIcon(pos: string) {
   width: 74px;
   flex-shrink: 0;
   padding: 3px 6px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e2e8f0;
   background: #fff;
   font-size: 11px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   outline: none;
   transition: border-color 0.15s;
 }
@@ -3025,7 +3025,7 @@ function posIcon(pos: string) {
   font-size: 10px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   border: 1px solid #bfdbfe;
   background: #eff6ff;
   color: #2563eb;
@@ -3042,7 +3042,7 @@ function posIcon(pos: string) {
   flex-direction: column;
   gap: 10px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   background: #f8fafc;
   border: 1px solid #f1f5f9;
 }
@@ -3057,7 +3057,7 @@ function posIcon(pos: string) {
   align-items: flex-start;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   cursor: pointer;
   border: 1.5px solid #e2e8f0;
   background: #fff;
@@ -3126,7 +3126,7 @@ function posIcon(pos: string) {
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   background: #111827;
 }
@@ -3162,7 +3162,7 @@ function posIcon(pos: string) {
   justify-content: center;
   gap: 6px;
   padding: 10px;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   border: 1.5px dashed #d1d5db;
   background: #f9fafb;
   font-size: 12px;
@@ -3182,7 +3182,7 @@ function posIcon(pos: string) {
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   background: #111827;
   margin-bottom: 0.5rem;
@@ -3215,7 +3215,7 @@ function posIcon(pos: string) {
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   cursor: pointer;
   border: none;
 }
@@ -3261,7 +3261,7 @@ function posIcon(pos: string) {
   padding: 0.35rem 0.5rem;
 }
 :deep(.panel-select .p-select) {
-  border-radius: 0.5rem;
+  border-radius: var(--brand-radius);
 }
 :deep(.panel-select) {
   font-size: 0.75rem;

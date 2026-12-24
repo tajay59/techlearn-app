@@ -70,7 +70,7 @@ const isNone = computed(() => activeType.value === 'none')
 .sid-input {
   width: 100%;
   padding: 0.3rem 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   font-size: 0.75rem;
   outline: none;

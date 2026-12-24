@@ -83,7 +83,7 @@ const scoreTier = computed(() => {
   flex-direction: column;
   gap: 0;
   border: 1.5px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: var(--brand-radius);
   background: #fff;
   overflow: hidden;
   transition:
@@ -145,7 +145,7 @@ const scoreTier = computed(() => {
   color: #6b7280;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   padding: 3px 8px;
   cursor: pointer;
   transition:
@@ -184,7 +184,7 @@ const scoreTier = computed(() => {
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -226,7 +226,7 @@ const scoreTier = computed(() => {
   margin: 10px 14px 12px;
   padding: 7px 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: #6366f1;
   color: #fff;
   font-size: 12px;

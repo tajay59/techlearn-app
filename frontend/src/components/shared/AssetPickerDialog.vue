@@ -1129,7 +1129,7 @@ function onKeydown(e: KeyboardEvent) {
   max-height: 82vh;
   display: flex;
   flex-direction: column;
-  border-radius: 14px !important;
+  border-radius: var(--brand-radius) !important;
   overflow: hidden;
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.18),
@@ -1166,7 +1166,7 @@ function onKeydown(e: KeyboardEvent) {
 .icon-toggle {
   display: flex;
   border: 1px solid #e5e7eb;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   background: #f9fafb;
 }
@@ -1194,7 +1194,7 @@ function onKeydown(e: KeyboardEvent) {
   display: inline-flex;
   align-items: center;
   padding: 5px 12px;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   background: #fff;
   font-size: 12px;
@@ -1218,7 +1218,7 @@ function onKeydown(e: KeyboardEvent) {
 .close-btn {
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   background: #f9fafb;
   display: flex;
@@ -1251,7 +1251,7 @@ function onKeydown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: #fff;
   padding: 0 10px;
   gap: 6px;
@@ -1292,7 +1292,7 @@ function onKeydown(e: KeyboardEvent) {
 .pill-group {
   display: flex;
   background: #f3f4f6;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   padding: 2px;
   gap: 1px;
 }
@@ -1302,7 +1302,7 @@ function onKeydown(e: KeyboardEvent) {
 .pill-btn {
   padding: 4px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   font-size: 11px;
   font-weight: 500;
   color: #6b7280;
@@ -1326,7 +1326,7 @@ function onKeydown(e: KeyboardEvent) {
 .pill-count {
   font-size: 10px;
   background: #e5e7eb;
-  border-radius: 9px;
+  border-radius: var(--brand-radius);
   padding: 0 5px;
   color: #6b7280;
   min-width: 16px;
@@ -1393,7 +1393,7 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   gap: 10px;
   border: 2px dashed #93c5fd;
-  border-radius: 12px;
+  border-radius: var(--brand-radius);
   padding: 40px 60px;
   background: rgba(255, 255, 255, 0.6);
 }
@@ -1495,7 +1495,7 @@ function onKeydown(e: KeyboardEvent) {
 .empty-icon-wrap {
   width: 56px;
   height: 56px;
-  border-radius: 14px;
+  border-radius: var(--brand-radius);
   background: #f3f4f6;
   display: flex;
   align-items: center;
@@ -1523,7 +1523,7 @@ function onKeydown(e: KeyboardEvent) {
 
 .asset-card {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   border: 2px solid #e5e7eb;
   overflow: hidden;
   cursor: pointer;
@@ -1688,7 +1688,7 @@ function onKeydown(e: KeyboardEvent) {
   inset: 0;
   background: rgba(15, 15, 15, 0.72);
   backdrop-filter: blur(3px);
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1718,7 +1718,7 @@ function onKeydown(e: KeyboardEvent) {
 .del-yes {
   font-size: 11px;
   padding: 4px 12px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   background: #ef4444;
   color: white;
   border: none;
@@ -1737,7 +1737,7 @@ function onKeydown(e: KeyboardEvent) {
 .del-no {
   font-size: 11px;
   padding: 4px 12px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   background: #fff;
   color: #374151;
   border: 1px solid #d1d5db;
@@ -1793,11 +1793,8 @@ function onKeydown(e: KeyboardEvent) {
 .asset-row--selected {
   background: #eff6ff;
 }
-.asset-row--selected td:first-child {
-  border-left: 3px solid #3b82f6;
-}
-.asset-row--current td:first-child {
-  border-left: 3px solid #7c3aed;
+.asset-row--current {
+  background: #f5f3ff;
 }
 .asset-row td {
   padding: 8px 10px;
@@ -1807,7 +1804,7 @@ function onKeydown(e: KeyboardEvent) {
 .list-thumb {
   width: 40px;
   height: 40px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   overflow: hidden;
   background: #f3f4f6;
   display: flex;
@@ -1842,7 +1839,7 @@ function onKeydown(e: KeyboardEvent) {
   cursor: pointer;
   color: #d1d5db;
   padding: 3px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   transition: color 0.1s;
   line-height: 1;
 }
@@ -1857,7 +1854,7 @@ function onKeydown(e: KeyboardEvent) {
   font-weight: 800;
   letter-spacing: 0.06em;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--brand-radius);
   text-transform: uppercase;
 }
 .type-badge--image {
@@ -1905,7 +1902,7 @@ function onKeydown(e: KeyboardEvent) {
   flex-shrink: 0;
   padding: 12px;
   margin: 12px 12px 0;
-  border-radius: 10px;
+  border-radius: var(--brand-radius);
 }
 .detail-preview img {
   max-width: 100%;
@@ -1913,12 +1910,12 @@ function onKeydown(e: KeyboardEvent) {
   width: auto;
   height: auto;
   object-fit: contain;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
 }
 .detail-video {
   width: 100%;
   max-height: 280px;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   object-fit: contain;
   background: #000;
 }
@@ -1937,7 +1934,7 @@ function onKeydown(e: KeyboardEvent) {
   right: 8px;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.15);
   display: flex;
@@ -1989,7 +1986,7 @@ function onKeydown(e: KeyboardEvent) {
   font-weight: 500;
 }
 .detail-id {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: #374151;
   font-weight: 500;
@@ -2014,7 +2011,7 @@ function onKeydown(e: KeyboardEvent) {
   justify-content: center;
   width: 100%;
   padding: 8px 0;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: #3b82f6;
   color: white;
   border: none;
@@ -2038,7 +2035,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .load-more-btn {
   padding: 6px 18px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   background: #fff;
   font-size: 12px;
@@ -2078,7 +2075,7 @@ function onKeydown(e: KeyboardEvent) {
 .alt-input {
   width: 100%;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   font-size: 11px;
   color: #374151;
   padding: 5px 8px;
@@ -2113,7 +2110,7 @@ function onKeydown(e: KeyboardEvent) {
   gap: 4px;
   background: #fef2f2;
   border: 1px solid #fca5a5;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   padding: 6px 8px;
   font-size: 10px;
   color: #dc2626;
@@ -2129,7 +2126,7 @@ function onKeydown(e: KeyboardEvent) {
   justify-content: center;
   width: 100%;
   padding: 7px 0;
-  border-radius: 7px;
+  border-radius: var(--brand-radius);
   background: #fff;
   color: #374151;
   border: 1px solid #e5e7eb;
@@ -2233,7 +2230,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .footer-cancel {
   padding: 7px 16px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   background: #fff;
   font-size: 13px;
@@ -2248,7 +2245,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .footer-select {
   padding: 7px 18px;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   border: none;
   background: #3b82f6;
   font-size: 13px;

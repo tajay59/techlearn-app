@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useMqttStore } from '@/stores/mqtt'
-import { useThemeStore } from '@/stores/theme'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
-import { chartColor, useChart } from '@/composables/useChart'
+import { useChart } from '@/composables/useChart'
+import { chartColor, seriesColor as nthColor } from '@/utils/chartTheme'
 import { formatPlain, readNumber } from '@/utils/liveData'
 
 interface TopicDef {
@@ -63,15 +63,9 @@ const hasData = computed(() =>
 // ── Chart (Design Brief 8.2) ──────────────────────────────────────────────────
 
 const MAX_POINTS = 2000
-const MONO = "'JetBrains Mono', ui-monospace, monospace"
-// Series after the first; the first takes the author's or the brand's colour.
-const PALETTE = ['#0072b2', '#c25400', '#b4407f', '#7a5cc2', '#8a6d00']
-
-const theme = useThemeStore()
 
 function topicColor(t: TopicDef, i: number): string {
-  if (i === 0) return chartColor(t.color ?? props.seriesColor ?? 'var(--brand-primary)', '#1f8a5b')
-  return chartColor(t.color, PALETTE[(i - 1) % PALETTE.length])
+  return chartColor(t.color ?? (i === 0 ? props.seriesColor : undefined), nthColor(i))
 }
 
 const clock = (ms: number) =>
@@ -106,11 +100,6 @@ const summary = computed(() =>
 )
 
 const { failed } = useChart(chartContainer, () => {
-  void theme.theme // redraw when the site's colours arrive
-  const muted = chartColor('var(--b-muted)', '#5b6573')
-  const border = chartColor('var(--b-border)', '#e4e7ed')
-  const card = chartColor('var(--b-card)', '#ffffff')
-  const ink = chartColor('var(--b-ink)', '#0e1116')
   const several = resolvedTopics.value.length > 1
 
   return {
@@ -122,40 +111,23 @@ const { failed } = useChart(chartContainer, () => {
       },
     },
     grid: { left: 8, right: 16, top: several ? 56 : 32, bottom: 8, containLabel: true },
-    legend: { show: several, top: 0, textStyle: { color: muted, fontSize: 11 } },
+    legend: { show: several, top: 0 },
     xAxis: {
       type: 'time',
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { show: false },
-      axisLabel: {
-        color: muted,
-        fontFamily: MONO,
-        fontSize: 11,
-        hideOverlap: true,
-        formatter: clock,
-      },
+      axisLabel: { hideOverlap: true, formatter: clock },
     },
     yAxis: {
       type: 'value',
       scale: props.chartType !== 'bar',
       name: props.yLabel ?? '',
       nameLocation: 'end',
-      nameTextStyle: { color: muted, fontSize: 11, align: 'left' },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: border } },
-      axisLabel: { color: muted, fontFamily: MONO, fontSize: 11 },
+      nameTextStyle: { align: 'left' },
     },
     tooltip: {
       trigger: 'axis',
       // Drawn as text, not HTML: topics and labels are written by authors.
       renderMode: 'richText',
       confine: true,
-      backgroundColor: card,
-      borderColor: border,
-      borderWidth: 1,
-      textStyle: { color: ink, fontSize: 12 },
       formatter: (points: any) => {
         const list = Array.isArray(points) ? points : [points]
         if (!list.length) return ''
@@ -180,7 +152,7 @@ const { failed } = useChart(chartContainer, () => {
                 silent: true,
                 symbol: 'none',
                 data: (props.thresholds ?? []).map(th => {
-                  const line = chartColor(th.color, muted)
+                  const line = chartColor(th.color, 'var(--b-muted)')
                   return {
                     yAxis: th.value,
                     lineStyle: { color: line, type: 'dashed', width: 1.5 },

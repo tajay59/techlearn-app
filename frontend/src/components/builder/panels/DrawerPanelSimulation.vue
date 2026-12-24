@@ -157,7 +157,7 @@ const SIM_TYPES = [
 .sid-input {
   width: 100%;
   padding: 0.375rem 0.625rem;
-  border-radius: 0.5rem;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   font-size: 0.75rem;
   outline: none;

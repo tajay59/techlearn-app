@@ -112,7 +112,7 @@ The guard in `router/index.ts` runs before every navigation. It calls `auth.init
 | `mqtt` | Live-data subscriptions: one WebSocket per broker and topic, shared by every block that shows it, reconnecting unless closed on purpose |
 | `notifications` | In-app notifications and their socket |
 | `shop` | The product catalogue: filters, paging, cancelling outdated requests |
-| `theme` | The admin-set theme from settings-svc, applied as CSS custom properties at start-up |
+| `theme` | The admin-set theme from settings-svc, applied as four CSS custom properties at start-up |
 | `fontPairing` | The font pairings authors can choose from; admins edit them |
 
 | Composable | Does |
@@ -162,7 +162,10 @@ The current schema version is `1.8`. When a change alters an existing block's pr
 
 ## Theme and styling
 
-- Admins set the brand colour and the other theme values on the Theme page. They are stored in settings-svc, and `stores/theme.ts` turns them into CSS custom properties at start-up.
+- Admins set the brand colour, the corner radius and the site font on the Theme page. They are stored in settings-svc, and `stores/theme.ts` writes them as `--brand-light`, `--brand-dark`, `--brand-radius` and `--brand-font` at start-up. `assets/main.css` makes every other token from these; Vuetify's themes (`plugins/vuetifyTheme.ts`) and ECharts' (`utils/chartTheme.ts`) read the tokens.
+- What a theme may be (contrast, radii, fonts) is in `utils/brandTheme.ts`, and settings-svc checks the same: change `tests/contracts/theme.json` with either.
+- Corners: `rounded-brand` for cards, buttons, fields and panels, `rounded-chip` for chips and tags, `rounded-full` for dots and pills. In component CSS, `var(--brand-radius)` and `var(--chip-radius)`. Text on the brand colour is `text-brand-on`, not white.
+- Dark values are ready under `[data-theme='dark']` in `main.css`, but nothing switches a page to them yet.
 - Screens follow the Mainline design system in the [Design Brief](../docs/DESIGN_BRIEF.md): colours, radius, fonts and spacing come from its tokens, never from hex values or Tailwind's stock colour classes.
 - Interface text is in British English, with the Design Brief's wording ("Sign in", not "Login").
 

@@ -219,7 +219,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 0;
   border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   overflow: hidden;
 }
 
@@ -266,7 +266,7 @@ onUnmounted(() => {
 
 .sf-row-topic {
   font-size: 0.7rem;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-secondary, #6b7280);
   flex: 1;
   overflow: hidden;
@@ -278,7 +278,7 @@ onUnmounted(() => {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-primary, #111827);
-  font-family: monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
 }
 .sf-row-value--empty {
@@ -305,7 +305,7 @@ onUnmounted(() => {
 .sf-card {
   background: white;
   border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   padding: 0.625rem 0.75rem;
   display: flex;
   flex-direction: column;
@@ -320,7 +320,7 @@ onUnmounted(() => {
 
 .sf-card-topic {
   font-size: 0.65rem;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-secondary, #6b7280);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -332,7 +332,7 @@ onUnmounted(() => {
   font-size: 1.35rem;
   font-weight: 700;
   color: var(--text-primary, #111827);
-  font-family: monospace;
+  font-family: var(--font-mono);
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -354,7 +354,7 @@ onUnmounted(() => {
   max-height: 280px;
   overflow-y: auto;
   border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   background: #0f172a;
   padding: 0.5rem;
   display: flex;
@@ -367,13 +367,13 @@ onUnmounted(() => {
   color: #64748b;
   text-align: center;
   padding: 0.5rem 0;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .sf-log-row {
   display: flex;
   gap: 10px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   line-height: 1.5;
   overflow: hidden;

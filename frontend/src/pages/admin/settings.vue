@@ -4,40 +4,20 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useThemeStore } from '@/stores/theme'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import api from '@/composables/useApi'
 import { loadAllFonts } from '@/utils/tutorialFonts'
-import type { ThemeConfig } from '@/types/theme'
 import { FONT_OPTIONS } from '@/composables/useBlockPanel'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import SimulationSitesPanel from '@/components/admin/SimulationSitesPanel.vue'
 import { MEDIA_POSITIONS, slideButton, slideSku, slideTutorialSlug } from '@/utils/bannerTargets'
 import { apiErrorMessage } from '@/utils/apiError'
 
-const themeStore = useThemeStore()
-
 // ── Tab ────────────────────────────────────────────────────────────────────────
 
-const activeTab = ref<'theme' | 'banners' | 'font-pairings' | 'simulation-sites'>('theme')
+const activeTab = ref<'site' | 'banners' | 'font-pairings' | 'simulation-sites'>('site')
 
-// ── Theme ──────────────────────────────────────────────────────────────────────
-
-const theme = ref<ThemeConfig>({
-  brand_primary: '#133250',
-  brand_secondary: '#34a853',
-  brand_accent: '#fbbc04',
-  background: '#ffffff',
-  surface: '#f8f9fa',
-  text_primary: '#202124',
-  text_secondary: '#5f6368',
-  font_family: 'Inter',
-  font_key: 'inter-tight',
-  border_radius: '8px',
-  border_radius_px: 8,
-  hero_bg: '#1a1a2e',
-  code_theme: 'tomorrow',
-})
+// ── Site settings ──────────────────────────────────────────────────────────────
 
 const siteSettings = ref({
   site_name: '',
@@ -263,7 +243,6 @@ onMounted(async () => {
       api.get('/settings'),
       api.get<BannerSlide[]>('/settings/banners'),
     ])
-    if (settingsRes.data?.theme) Object.assign(theme.value, settingsRes.data.theme)
     const { site_name, site_description, open_registration, video_max_upload_mb } = settingsRes.data
     if (site_name !== undefined) siteSettings.value.site_name = site_name
     if (site_description !== undefined) siteSettings.value.site_description = site_description
@@ -284,8 +263,7 @@ onMounted(async () => {
 async function save() {
   saving.value = true
   try {
-    await api.put('/settings', { theme: theme.value, ...siteSettings.value })
-    themeStore.inject(theme.value)
+    await api.put('/settings', siteSettings.value)
     showToast('Settings saved', 'ok')
   } catch {
     showToast('Failed to save', 'err')
@@ -307,17 +285,6 @@ async function saveBanners() {
     bannerSaving.value = false
   }
 }
-
-const colorFields: Array<{ key: keyof ThemeConfig; label: string }> = [
-  { key: 'brand_primary', label: 'Brand Primary' },
-  { key: 'brand_secondary', label: 'Brand Secondary' },
-  { key: 'brand_accent', label: 'Accent' },
-  { key: 'background', label: 'Background' },
-  { key: 'surface', label: 'Surface' },
-  { key: 'text_primary', label: 'Text Primary' },
-  { key: 'text_secondary', label: 'Text Secondary' },
-  { key: 'hero_bg', label: 'Hero Background' },
-]
 
 // ── Font Pairings ──────────────────────────────────────────────────────────────
 
@@ -433,9 +400,9 @@ const SVG: Record<string, string> = {
             <span v-else class="w-4 h-4 flex items-center" v-html="SVG.save"></span>
             {{ bannerUploading ? 'Uploading…' : bannerSaving ? 'Saving…' : 'Save banners' }}
           </button>
-          <!-- Theme/settings save button — only shows when on theme tab -->
+          <!-- Site settings save button: only on the Site tab -->
           <button
-            v-if="activeTab === 'theme'"
+            v-if="activeTab === 'site'"
             :disabled="saving || loading"
             class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
             :class="
@@ -476,13 +443,13 @@ const SVG: Record<string, string> = {
         <button
           class="px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px"
           :class="
-            activeTab === 'theme'
+            activeTab === 'site'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-gray-500 hover:text-gray-800'
           "
-          @click="activeTab = 'theme'"
+          @click="activeTab = 'site'"
         >
-          Theme & Site
+          Site
         </button>
         <button
           class="px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px flex items-center gap-1.5"
@@ -531,132 +498,9 @@ const SVG: Record<string, string> = {
           <div v-for="n in 4" :key="n" class="h-10 bg-gray-200 rounded-xl animate-pulse" />
         </div>
 
-        <!-- ── THEME TAB ─────────────────────────────────────────────────── -->
-        <template v-else-if="activeTab === 'theme'">
+        <!-- ── SITE TAB ─────────────────────────────────────────────────── -->
+        <template v-else-if="activeTab === 'site'">
           <div class="max-w-4xl space-y-8">
-            <!-- Theme Colors -->
-            <section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-              <div class="px-6 py-4 border-b border-gray-100">
-                <h2 class="text-sm font-semibold text-gray-900">Theme Colors</h2>
-                <p class="text-xs text-gray-500 mt-0.5">
-                  These map to CSS custom properties used throughout the platform.
-                </p>
-              </div>
-              <div class="p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                <div v-for="field in colorFields" :key="field.key" class="flex flex-col gap-1.5">
-                  <label class="text-xs font-medium text-gray-600">{{ field.label }}</label>
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="color"
-                      :value="(theme as any)[field.key]"
-                      class="w-8 h-8 rounded-lg border border-gray-200 cursor-pointer p-0.5 shrink-0"
-                      @input="(theme as any)[field.key] = ($event.target as HTMLInputElement).value"
-                    />
-                    <input
-                      type="text"
-                      v-model="(theme as any)[field.key]"
-                      class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-200 text-xs font-mono focus:outline-none focus:border-blue-400"
-                      placeholder="#000000"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Typography & Shape -->
-            <section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-              <div class="px-6 py-4 border-b border-gray-100">
-                <h2 class="text-sm font-semibold text-gray-900">Typography & Shape</h2>
-              </div>
-              <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div class="flex flex-col gap-1.5">
-                  <label class="text-xs font-medium text-gray-600">Font Family</label>
-                  <input
-                    type="text"
-                    v-model="theme.font_family"
-                    class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-blue-400"
-                    placeholder="Inter"
-                  />
-                </div>
-                <div class="flex flex-col gap-1.5">
-                  <label class="text-xs font-medium text-gray-600">Border Radius</label>
-                  <input
-                    type="text"
-                    v-model="theme.border_radius"
-                    class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-blue-400"
-                    placeholder="8px"
-                  />
-                </div>
-                <div class="flex flex-col gap-1.5">
-                  <label class="text-xs font-medium text-gray-600">Code Theme</label>
-                  <select
-                    v-model="theme.code_theme"
-                    class="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-blue-400 bg-white"
-                  >
-                    <option value="tomorrow">Tomorrow</option>
-                    <option value="dracula">Dracula</option>
-                    <option value="github">GitHub</option>
-                    <option value="monokai">Monokai</option>
-                    <option value="nord">Nord</option>
-                  </select>
-                </div>
-              </div>
-            </section>
-
-            <!-- Live Preview -->
-            <section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-              <div class="px-6 py-4 border-b border-gray-100">
-                <h2 class="text-sm font-semibold text-gray-900">Live Preview</h2>
-              </div>
-              <div class="p-6">
-                <div
-                  class="rounded-xl p-6 flex flex-col gap-4 max-w-sm"
-                  :style="{
-                    background: theme.background,
-                    border: `1px solid ${theme.surface}`,
-                    fontFamily: theme.font_family,
-                  }"
-                >
-                  <div
-                    class="rounded-lg px-6 py-8 text-center text-white text-sm font-semibold"
-                    :style="{ background: theme.hero_bg }"
-                  >
-                    Hero Section
-                  </div>
-                  <p class="text-sm" :style="{ color: theme.text_primary }">
-                    Sample body text.
-                    <span :style="{ color: theme.text_secondary }">Secondary.</span>
-                  </p>
-                  <div class="flex gap-2">
-                    <button
-                      class="px-4 py-2 text-xs font-medium text-white"
-                      :style="{
-                        background: theme.brand_primary,
-                        borderRadius: theme.border_radius,
-                      }"
-                    >
-                      Primary
-                    </button>
-                    <button
-                      class="px-4 py-2 text-xs font-medium text-white"
-                      :style="{
-                        background: theme.brand_secondary,
-                        borderRadius: theme.border_radius,
-                      }"
-                    >
-                      Secondary
-                    </button>
-                    <button
-                      class="px-4 py-2 text-xs font-medium text-white"
-                      :style="{ background: theme.brand_accent, borderRadius: theme.border_radius }"
-                    >
-                      Accent
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
             <!-- Site Settings -->
             <section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
               <div class="px-6 py-4 border-b border-gray-100">
@@ -706,6 +550,13 @@ const SVG: Record<string, string> = {
                 </div>
               </div>
             </section>
+
+            <p class="text-sm text-b-muted">
+              The brand colour, corners and site font are on the
+              <RouterLink to="/admin/theme" class="text-brand font-medium underline"
+                >Theme page</RouterLink
+              >.
+            </p>
           </div>
         </template>
 

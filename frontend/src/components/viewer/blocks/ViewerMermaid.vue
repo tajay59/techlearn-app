@@ -91,7 +91,7 @@ const outerStyle = computed(() => {
 const shellStyle = computed(() => {
   const s: Record<string, string> = {
     padding: '1rem',
-    borderRadius: '0.75rem',
+    borderRadius: 'var(--brand-radius)',
     border: '1px solid #e5e7eb',
     background: '#f9fafb',
   }

@@ -155,9 +155,9 @@ const innerStyle = computed(() => {
 .prose-content :deep(code) {
   background: #f3f4f6;
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   font-size: 0.875em;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 .prose-content :deep(ul),
 .prose-content :deep(ol) {

@@ -1,10 +1,22 @@
 """The settings, theme, banner and font pairing routes: who may change what, and
 that readers see a change at once although the theme and banners are cached."""
 
+import json
+from pathlib import Path
+
 import pytest
 from bson import ObjectId
 
 from db.redis import get_redis
+from models.theme import (
+    DEFAULT_THEME,
+    FONTS,
+    INK,
+    RADII,
+    SURFACE_LIGHT,
+    SURFACES_DARK,
+    WHITE,
+)
 from services.seeder import _default_banners, _default_settings
 
 pytestmark = pytest.mark.asyncio
@@ -12,6 +24,10 @@ pytestmark = pytest.mark.asyncio
 SETTINGS = "/api/v1/settings"
 PAIRS = "/api/v1/font-pairings"
 NOT_ADMINS = ("editor", "author", "viewer", "student")
+# What the theme accepts, shared with the web app's own tests.
+RULES = json.loads(
+    (Path(__file__).parents[4] / "tests/contracts/theme.json").read_text("utf-8")
+)
 SLIDES = [{**b, "title": f"Slide {n}"} for n, b in enumerate(_default_banners())]
 
 
@@ -96,6 +112,89 @@ async def test_a_settings_change_is_kept_with_who_made_it(api, admin, kafka_even
     assert after.pop("updated_at") > before.pop("updated_at")
     assert after == {**before, **change, "updated_by": admin.id}
     assert kafka_events.events == []  # the theme hasn't changed
+
+
+async def test_the_theme_rules_are_the_web_apps_own():
+    assert RULES["fonts"] == {f.split(",")[0].strip('"'): f for f in FONTS}
+    assert tuple(RULES["radii"]) == RADII
+    assert (RULES["text_on_light"], RULES["surface_light"]) == (WHITE, SURFACE_LIGHT)
+    assert (tuple(RULES["surfaces_dark"]), RULES["text_on_dark"]) == (
+        SURFACES_DARK,
+        INK,
+    )
+
+
+@pytest.mark.parametrize("preset", RULES["presets"], ids=lambda p: p["name"])
+async def test_every_preset_is_accepted_with_its_dark_colour(api, db, admin, preset):
+    theme = {"brand_primary": preset["light"], "brand_primary_dark": preset["dark"]}
+    r = await api.put(SETTINGS, json={"theme": theme}, headers=admin.headers)
+    assert r.status_code == 200
+    saved = (await api.get(f"{SETTINGS}/theme")).json()
+    assert saved == {**DEFAULT_THEME, **theme}
+
+
+@pytest.mark.parametrize(
+    "theme",
+    [
+        *({"brand_primary": c} for c in RULES["light_refused"]),
+        *({"brand_primary_dark": c} for c in RULES["dark_refused"]),
+        {"brand_primary": "#fff"},
+        {"brand_primary": "navy"},
+        {"brand_primary": "#133250\n"},
+        {"brand_primary_dark": "4e93d5"},
+        {"border_radius": "8px"},
+        {"border_radius": "6"},
+        {"font_family": "Inter"},
+        {"font_family": '"Source Serif 4", Georgia, serif'},
+        # One bad field, and the good one beside it isn't saved either.
+        {"brand_primary": "#1b8254", "border_radius": "50%"},
+    ],
+    ids=str,
+)
+async def test_a_theme_that_breaks_a_rule_is_refused(
+    api, db, admin, kafka_events, theme
+):
+    before = await db.platform_settings.find_one()
+    r = await api.put(SETTINGS, json={"theme": theme}, headers=admin.headers)
+    assert r.status_code == 422
+    assert r.json()["detail"].endswith(".")
+    assert await db.platform_settings.find_one() == before
+    assert kafka_events.events == []
+
+
+async def test_a_new_light_colour_drops_the_dark_one_chosen_for_the_old(api, db, admin):
+    async def put(theme: dict) -> dict:
+        r = await api.put(SETTINGS, json={"theme": theme}, headers=admin.headers)
+        assert r.status_code == 200
+        return (await api.get(f"{SETTINGS}/theme")).json()
+
+    chosen = await put({"brand_primary": "#1b8254", "brand_primary_dark": "#9e77f7"})
+    assert chosen["brand_primary_dark"] == "#9e77f7"
+    # Another setting leaves it alone.
+    assert (await put({"border_radius": "10px"}))["brand_primary_dark"] == "#9e77f7"
+    assert "brand_primary_dark" not in await put({"brand_primary": "#1469f4"})
+
+
+async def test_a_theme_saved_before_the_rules_is_served_and_can_be_changed(
+    api, db, admin
+):
+    old = {
+        **DEFAULT_THEME,
+        "brand_primary": "#1f8a5b",
+        "font_family": "Inter",
+        "border_radius": "8px",
+    }
+    await db.platform_settings.update_one({}, {"$set": {"theme": old}})
+    await get_redis().delete("cache:theme")
+    assert (await api.get(f"{SETTINGS}/theme")).json() == old
+    r = await api.put(
+        SETTINGS, json={"theme": {"border_radius": "3px"}}, headers=admin.headers
+    )
+    assert r.status_code == 200
+    assert (await api.get(f"{SETTINGS}/theme")).json() == {
+        **old,
+        "border_radius": "3px",
+    }
 
 
 @pytest.mark.parametrize(

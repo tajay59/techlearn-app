@@ -861,7 +861,7 @@ function topicColor(topic: string): string {
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: var(--brand-radius);
   font-size: 0.8125rem;
   color: #111827;
   background: white;

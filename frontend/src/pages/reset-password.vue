@@ -518,7 +518,7 @@ onMounted(async () => {
   font-size: 1.25rem;
   font-weight: 700;
   border: 1.5px solid;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   outline: none;
   transition:
     border-color 0.15s,
@@ -535,7 +535,7 @@ onMounted(async () => {
 :deep(.stitch-input.p-inputtext) {
   width: 100%;
   padding: 14px 16px;
-  border-radius: 0.75rem;
+  border-radius: var(--brand-radius);
   border: 1.5px solid #d1d5db;
   background: transparent;
   font-size: 14px;

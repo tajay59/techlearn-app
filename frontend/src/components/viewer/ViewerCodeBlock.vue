@@ -265,7 +265,7 @@ const showCopyButton = computed(() => props.copyButton !== false)
 }
 .shiki-wrapper::-webkit-scrollbar-thumb {
   background: rgba(128, 128, 128, 0.35);
-  border-radius: 3px;
+  border-radius: var(--chip-radius);
 }
 .shiki-wrapper::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.55);

@@ -601,7 +601,7 @@ onBeforeRouteLeave(() =>
 }
 .btn-primary {
   background: var(--brand-primary);
-  color: var(--b-card);
+  color: var(--brand-on);
   border-radius: var(--brand-radius);
   font-weight: 600;
 }

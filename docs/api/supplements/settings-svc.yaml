@@ -9,7 +9,8 @@ operations:
   GET /api/v1/settings/theme:
     summary: The global theme
     description: |
-      Colours, font and radius the SPA turns into CSS custom properties at start.
+      The brand colour, font and radius the SPA turns into CSS custom properties
+      at start. The other colours are kept for older releases and have no effect.
       The built-in default when none is saved. Cached for an hour, cleared when
       settings are saved.
     roles: [anyone]
@@ -29,7 +30,10 @@ operations:
     summary: Change platform settings
     description: |
       Only the fields sent change; theme fields are merged one by one. An empty
-      body is a 422. Publishes `settings.theme_updated` when the theme changes.
+      body is a 422. So is a brand colour without enough contrast, or a radius or
+      font that isn't offered (`theme` in the schema). A `brand_primary` without a
+      `brand_primary_dark` removes the stored dark colour, which is then derived
+      from the light one again. Publishes `settings.theme_updated` when the theme changes.
       `video_max_upload_mb` is stored and shown, but uploads are limited by
       asset-svc's own `VIDEO_MAX_UPLOAD_MB` (finding API-9).
     roles: [admin]

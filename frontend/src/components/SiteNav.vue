@@ -182,8 +182,7 @@ async function handleLogout() {
           >
           <RouterLink
             to="/register"
-            class="px-3 py-1.5 rounded-brand border border-transparent text-[12.5px] font-semibold text-white no-underline whitespace-nowrap"
-            :style="{ background: 'var(--brand-primary)' }"
+            class="px-3 py-1.5 rounded-brand border border-transparent text-[12.5px] font-semibold bg-brand text-brand-on no-underline whitespace-nowrap"
             >Sign up</RouterLink
           >
         </template>
@@ -282,8 +281,7 @@ async function handleLogout() {
         >
         <RouterLink
           to="/register"
-          class="site-menu-action border-transparent text-white"
-          :style="{ background: 'var(--brand-primary)' }"
+          class="site-menu-action border-transparent bg-brand text-brand-on"
           >Sign up</RouterLink
         >
       </div>
@@ -313,7 +311,7 @@ async function handleLogout() {
           enterkeyhint="search"
           aria-label="Search tutorials, tracks and tags"
           placeholder="search tutorials, tracks, tags…"
-          class="site-nav-search flex-1 min-w-0 min-h-11 md:min-h-0 bg-transparent border-none font-mono text-[16px] md:text-[13px] text-b-ink placeholder-b-faint"
+          class="site-nav-search flex-1 min-w-0 min-h-11 md:min-h-0 bg-transparent border-none font-mono text-[16px] md:text-[13px] text-b-ink placeholder-b-muted"
           @keyup.enter="submitSearch"
           @keyup.escape="showSearch = false"
         />
@@ -332,7 +330,7 @@ async function handleLogout() {
 <style scoped>
 .site-nav-link {
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   font-size: 13px;
   color: var(--color-muted, #6b7280);
   text-decoration: none;

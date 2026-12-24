@@ -1,11 +1,37 @@
 @import './fonts.css';
 
-/* ── Design tokens ─────────────────────────────────────────────────────────── */
+/* ── Design tokens (design brief 3) ────────────────────────────────────────── */
+
+/* The site theme. stores/theme.ts writes these four on <html> from what an admin
+   chose, and nothing else: an inline value beats every rule below, so writing
+   --brand-primary itself would keep dark mode from changing it. */
 :root {
-  /* Brand — overrideable by admin theme page at runtime */
-  --brand-primary: #133250;
+  --brand-light: #133250;
+  --brand-dark: #4e93d5; /* --brand-light, made light enough for dark mode (DD-9) */
   --brand-radius: 6px;
   --brand-font: 'Geist', system-ui, sans-serif;
+}
+
+/* What does not depend on the mode */
+:root {
+  /* Chips, tags and badges: the brand radius, but never rounder than 4px */
+  --chip-radius: min(var(--brand-radius), 4px);
+
+  --font-display: 'Inter Tight', var(--brand-font);
+  --font-sans: var(--brand-font);
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Vuetify's own type */
+  --v-font-body: var(--font-sans);
+  --v-font-heading: var(--font-display);
+
+  /* Longest line for reading text: about 75 characters. Set in em, not ch:
+     ch is the width of "0", which Geist draws wide, so 75ch ran to ~95. */
+  --reading-measure: 36em;
+}
+
+:root {
+  --brand-primary: var(--brand-light);
+  --brand-on: #ffffff; /* text on the brand colour */
 
   /* Mainline palette */
   --b-surface: #f8f9fb;
@@ -33,15 +59,56 @@
   --st-danger: #c0262d;
   --st-danger-tint: #fdeeee;
 
-  --font-display: 'Inter Tight', var(--brand-font);
-  --font-sans: var(--brand-font);
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* A chart's series after the first, which has the brand colour (8.2) */
+  --chart-2: #0072b2;
+  --chart-3: #c25400;
+  --chart-4: #b4407f;
+  --chart-5: #7a5cc2;
+  --chart-6: #8a6d00;
+}
 
-  /* Longest line for reading text: about 75 characters. Set in em, not ch:
-     ch is the width of "0", which Geist draws wide, so 75ch ran to ~95. */
-  --reading-measure: 36em;
+/* Dark mode's values (design brief 3.2). Nothing sets data-theme yet, so no page
+   is dark: the pages have to be ready first. plugins/vuetifyTheme.ts reads these
+   for Vuetify's dark theme. */
+[data-theme='dark'] {
+  --brand-primary: var(--brand-dark);
+  --brand-on: #0e1116;
 
-  /* Legacy aliases kept for other pages that still use them */
+  --b-surface: #0f1217;
+  --b-surface-2: #1b2028;
+  --b-card: #161a21;
+  --b-ink: #e8ebf0;
+  --b-ink-2: #c9ced6;
+  --b-muted: #a0a8b4;
+  --b-subtle: #8b94a1;
+  --b-faint: #5a6370;
+  --b-border: #2a303a;
+  --b-border-2: #3a414d;
+  --b-sky: #1f4259;
+  --b-mauve: #2c2630;
+
+  --st-info: #7aaeff;
+  --st-info-tint: #15233b;
+  --st-success: #55c48f;
+  --st-success-tint: #12291f;
+  --st-warning: #f0b44c;
+  --st-warning-tint: #2d2413;
+  --st-danger: #ff8585;
+  --st-danger-tint: #33191b;
+
+  --chart-2: #56b4e9;
+  --chart-3: #ff9a4d;
+  --chart-4: #e58fc0;
+  --chart-5: #a993ff;
+  --chart-6: #e6c84a;
+}
+
+/* Made from the tokens above, in whichever mode they are in */
+:root,
+[data-theme='dark'] {
+  --focus-ring: var(--brand-primary);
+
+  /* Older names, kept until no page uses them (DC-2) */
   --brand-secondary: #34a853;
   --brand-accent: #fbbc04;
   --background: var(--b-surface);
@@ -72,7 +139,8 @@ body {
    them above it on cards and the page (design brief 3.2). Vuetify sets the
    value again on each themed component, hence the second selector. */
 .tutorial-canvas,
-.tutorial-canvas .v-theme--light {
+.tutorial-canvas .v-theme--light,
+.tutorial-canvas .v-theme--dark {
   --v-activated-opacity: 0.08;
 }
 /* No lone word on a paragraph's last line; headings wrap into even lines. */

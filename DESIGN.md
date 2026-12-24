@@ -73,8 +73,6 @@ typography:
 rounded:
   sm: "4px"
   brand: "6px"
-  lg: "8px"
-  xl: "12px"
   full: "9999px"
 spacing:
   xs: "8px"
@@ -140,7 +138,7 @@ components:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.brand}"
     padding: "14px 16px"
     height: "51px"
 ---
@@ -241,9 +239,7 @@ The system is flat. Depth comes from the white and off-white bands and from 1px 
 
 ## Shapes
 
-Corners are small and consistent on public pages: 6px for buttons, cards, banners and panels, set by one brand radius. Tags use 4px. Filter pills and status dots are fully round. The header's search box and small page buttons use 8px, and sign-in fields and buttons 12px.
-
-The builder and admin pages mostly use 8px and 12px corners, which belong to an older style. New public screens use 6px.
+Corners are small and the same everywhere: one brand radius (6px unless an admin picks another of 0, 3, 10, 16 or 24px) for buttons, cards, fields, banners and panels, on public, account, admin and builder pages alike. Tags and chips use the smaller of that radius and 4px. Filter pills and status dots are fully round.
 
 Every container has a 1px border. Product and banner spaces without a picture show a fine diagonal hatch, like the shaded part of a technical drawing.
 
@@ -270,9 +266,9 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 - **Internal Padding:** 12px on tutorial and hardware cards and 18px on track cards
 
 ### Inputs / Fields
-- **Style:** 1px grey border, 12px corners, 14px text, 51px tall on sign-in pages
+- **Style:** 1px grey border, brand-radius corners, 14px text, 51px tall on sign-in pages
 - **Focus:** the border changes colour and a soft 3px ring appears
-- **Search:** the header's search is a small mono button, 8px corners, that opens a full-width field below the header
+- **Search:** the header's search is a small mono button, brand-radius corners, that opens a full-width field below the header
 
 ### Navigation
 - **Header:** a 48px white bar that stays at the top, closed by a hairline
@@ -296,7 +292,7 @@ A band on the grey page colour at the top of the home page, opened by a plain "F
 - **Do** put navy or ink text on sky, mauve, blue-grey and tab grey.
 - **Do** set part numbers, topics, units and dates in JetBrains Mono.
 - **Do** close each band with a 1px hairline.
-- **Do** use 6px corners on new public screens.
+- **Do** take corners from the brand radius, never a number of your own.
 - **Do** check every text pair against WCAG AA, 4.5:1 for normal text.
 
 ### Don't:

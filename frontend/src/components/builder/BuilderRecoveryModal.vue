@@ -74,7 +74,7 @@ async function discard() {
 }
 .recovery-modal {
   background: white;
-  border-radius: 1rem;
+  border-radius: var(--brand-radius);
   padding: 2rem;
   max-width: 440px;
   width: 90%;
@@ -126,7 +126,7 @@ async function discard() {
 .recovery-btn {
   width: 100%;
   padding: 0.625rem 1rem;
-  border-radius: 0.625rem;
+  border-radius: var(--brand-radius);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
