@@ -10,6 +10,11 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
 
+### Changed
+
+- `DELETE /api/v1/tutorials/{id}` and `DELETE /api/v1/series/{id}` delete only what is archived. Any other status answers `409` with type `invalid-transition`: archive it first (`POST …/archive`). (D-5)
+- `DELETE /api/v1/users/{id}` keeps the person's name for the bylines of what they wrote. To a client the account is gone, as before: it isn't listed, and reading it answers `404`. (D-2)
+
 ### Deprecated
 
 - `GET /api/v1/notifications/admin/audit`. Use `GET /api/v1/audit-log`: it says who acted, and has every step.

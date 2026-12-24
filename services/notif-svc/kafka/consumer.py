@@ -55,6 +55,11 @@ async def _forget(payload: dict) -> None:
     if email := payload.get("email"):
         person.append({"payload.email": email})
         await db.email_logs.delete_many({"to": email})
+        # E-mails to the address that Kafka hasn't taken yet. Other queued events
+        # name the person by ID only, and still have something to tell.
+        await db.event_outbox.delete_many(
+            {"topic": {"$ne": "user.deleted"}, "payload.email": email}
+        )
     if person:
         await db.event_dead_letters.delete_many(
             {"topic": {"$ne": "user.deleted"}, "$or": person}
@@ -67,7 +72,7 @@ async def _account_gone(topic: str, payload: dict) -> bool:
     if topic not in _ACCOUNT_TOPICS:
         return False
     return not await get_db().users.find_one(
-        {"email": payload.get("email")}, {"_id": 1}
+        {"email": payload.get("email"), "deleted_at": None}, {"_id": 1}
     )
 
 

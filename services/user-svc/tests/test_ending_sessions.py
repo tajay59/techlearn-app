@@ -1,5 +1,5 @@
-"""A role change, a deactivation and a deletion sign the person out everywhere
-(ADR-0030); other changes don't."""
+"""A role change and a deactivation sign the person out everywhere (ADR-0030);
+other changes don't. For a deletion see api/test_account_deletion.py."""
 
 import asyncio
 from types import SimpleNamespace
@@ -25,11 +25,6 @@ class Users:
         before = dict(self.doc)
         self.doc.update(update["$set"])
         return before
-
-    async def find_one_and_delete(self, filter, projection):
-        if filter["_id"] != self.doc["_id"]:
-            return None
-        return {k: self.doc[k] for k in ("_id", *projection)}
 
 
 class AuditLog:
@@ -126,25 +121,3 @@ def test_other_changes_end_nothing(s, fields):
     assert s.db.sessions.reasons() == [None, None, None]
     assert s.db.audit_log.actions == []
     assert [topic for topic, _ in s.events] == ["user.updated"]
-
-
-def test_deleting_an_account_ends_its_sessions(s):
-    asyncio.run(
-        users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db)
-    )
-    assert s.db.sessions.reasons() == ["account_deleted", "account_deleted", None]
-    assert [topic for topic, _ in s.events] == ["user.deleted", "session.ended"]
-
-
-def test_the_others_hear_of_a_deletion_even_if_ending_the_sessions_fails(s):
-    async def broken(filter, update):
-        raise ConnectionError("no database")
-
-    s.db.sessions.update_many = broken
-    with pytest.raises(ConnectionError):
-        asyncio.run(
-            users.delete_user(str(PERSON), current_user=("admin-1", "admin"), db=s.db)
-        )
-    assert s.events == [
-        ("user.deleted", {"user_id": str(PERSON), "email": "p@example.com"})
-    ]

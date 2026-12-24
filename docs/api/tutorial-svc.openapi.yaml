@@ -458,8 +458,9 @@ paths:
       - tutorials
       summary: Delete a tutorial
       description: |
-        Deletes the tutorial in any status, with its versions, readers' progress, the
-        notifications about it and its editing lock; asset references stay.
+        Only an archived tutorial (else 409, `invalid-transition`). Deletes it for
+        good, with its versions, readers' progress, the notifications about it, its
+        asset references and its editing lock. If it stops part way, send it again.
       operationId: delete_tutorial_api_v1_tutorials__tutorial_id__delete
       x-source: services/tutorial-svc/routers/tutorials.py:delete_tutorial
       x-roles:
@@ -483,6 +484,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/theme:
@@ -2407,7 +2410,9 @@ paths:
       tags:
       - series
       summary: Delete a series
-      description: Its versions go too; its tutorials stay, out of any series.
+      description: |
+        Only an archived series (else 409, `invalid-transition`). Its versions go
+        too; its tutorials stay, out of any series.
       operationId: delete_series_api_v1_series__series_id__delete
       x-source: services/tutorial-svc/routers/series.py:delete_series
       x-roles:
@@ -2433,6 +2438,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '429':

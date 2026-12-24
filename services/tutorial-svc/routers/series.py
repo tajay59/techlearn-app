@@ -959,24 +959,31 @@ async def archive(
 async def delete_series(
     series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
 ):
-    """Admins only. Its tutorials stay, out of any series; they aren't changed otherwise."""
+    """Admins only, and only an archived series. Its tutorials stay, out of any
+    series; they aren't changed otherwise."""
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    series = await db.series.find_one_and_delete(
-        {"_id": oid(series_id)}, projection={"status": 1}
+    series = await _load(db, series_id)
+    if series["status"] != "archived":
+        raise refused_transition("Series", "delete", series["status"], role)
+    title = await _title(db, series)
+    # What belongs to it first: if this stops part way, deleting it again
+    # finishes the work.
+    await db.tutorials.update_many(
+        {"series_id": series["_id"]}, {"$set": {"series_id": None}}
     )
-    if series is None:
-        raise HTTPException(status_code=404)
+    await db.series_versions.delete_many({"series_id": series["_id"]})
+    result = await db.series.delete_one({"_id": series["_id"]})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404)  # by another request, a moment ago
     await record(
         db,
         current_user,
         "series.delete",
         series["_id"],
-        name=await _title(db, series),
-        from_status=series.get("status") or "",
+        name=title,
+        from_status="archived",
     )
-    await db.tutorials.update_many(
-        {"series_id": series["_id"]}, {"$set": {"series_id": None}}
-    )
+    # A save that was under way when it went
     await db.series_versions.delete_many({"series_id": series["_id"]})

@@ -21,7 +21,7 @@ files = ["utils/jwt.py", "routers/auth.py", "utils/sessions.py", "utils/auth.py"
 
 [user-svc]
 floor = 90
-files = ["utils/auth.py"]
+files = ["utils/auth.py", "utils/erasure.py"]
 
 [tutorial-svc]
 floor = 90

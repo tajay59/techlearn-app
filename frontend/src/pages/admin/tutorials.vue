@@ -294,7 +294,9 @@ function availableActions(t: Tutorial): { label: string; action: string; danger?
     actions.push({ label: 'Unpublish', action: 'unpublish' })
   if (s !== 'archived' && role === 'admin')
     actions.push({ label: 'Archive', action: 'archive', danger: true })
-  if (role === 'admin') actions.push({ label: 'Delete', action: 'delete', danger: true })
+  // Deleting is for good, so it takes two steps: only what is archived can go.
+  if (s === 'archived' && role === 'admin')
+    actions.push({ label: 'Delete', action: 'delete', danger: true })
 
   return actions
 }
@@ -901,8 +903,8 @@ async function confirmDelete() {
         <div class="relative z-10 bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
           <h3 class="font-semibold text-gray-900 mb-2 text-sm">Delete tutorial?</h3>
           <p class="text-xs text-gray-500 mb-6">
-            This permanently removes the tutorial, all its pages, blocks, and version history.
-            Readers will lose all progress. This cannot be undone.
+            The tutorial goes for good, with all its versions, readers’ progress and the
+            notifications about it. The audit log keeps its title and who deleted it.
           </p>
           <div class="flex justify-end gap-3">
             <button

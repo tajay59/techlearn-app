@@ -7,12 +7,12 @@ from pymongo.errors import ExecutionTimeout
 from db.mongodb import get_db
 from db.redis import get_cache
 from models.tutorial import TrackCreate, TrackResponse, TrackUpdate
-from routers.tutorials import invalidate_published_cache
 from techlearn_common.audit import changed_fields, record
 from techlearn_common.mongo import object_id
 from techlearn_common.problems import Problem
 from utils import home_counts
 from utils.auth import get_current_user
+from utils.published_cache import invalidate_published_cache
 
 router = APIRouter()
 

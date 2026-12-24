@@ -102,10 +102,11 @@ operations:
   DELETE /api/v1/tutorials/{tutorial_id}:
     summary: Delete a tutorial
     description: |
-      Deletes the tutorial in any status, with its versions, readers' progress, the
-      notifications about it and its editing lock; asset references stay.
+      Only an archived tutorial (else 409, `invalid-transition`). Deletes it for
+      good, with its versions, readers' progress, the notifications about it, its
+      asset references and its editing lock. If it stops part way, send it again.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PATCH /api/v1/tutorials/{tutorial_id}/theme:
     summary: Set a tutorial's fonts
@@ -645,9 +646,11 @@ operations:
 
   DELETE /api/v1/series/{series_id}:
     summary: Delete a series
-    description: Its versions go too; its tutorials stay, out of any series.
+    description: |
+      Only an archived series (else 409, `invalid-transition`). Its versions go
+      too; its tutorials stay, out of any series.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PUT /api/v1/series/{series_id}/content:
     summary: Save a new version

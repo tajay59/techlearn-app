@@ -7,7 +7,6 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
-from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
@@ -15,6 +14,7 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from routers.publishing import refused_transition
 from techlearn_common.audit import record
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
@@ -28,6 +28,7 @@ from utils.details import (
     field_error,
     resolve_track,
 )
+from utils.published_cache import invalidate_published_cache
 from utils.slug import generate_slug
 
 PUBLISHED_LIST_CACHE_TTL = 60  # seconds
@@ -47,28 +48,6 @@ def _published_cache_key(
     fingerprint = json.dumps([category, tags, page, per_page], sort_keys=True)
     digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
     return f"tutorials:published:{digest}"
-
-
-async def invalidate_published_cache(cache: Redis) -> None:
-    """Wipe all published-list and category caches, and the home page's track
-    counts and stats. Called by publish/unpublish transitions.
-
-    (It used to loop on SCAN until the cursor equalled b"0", but redis-py returns
-    an int, so publishing never finished.)"""
-    try:
-        keys = [
-            key
-            async for key in cache.scan_iter(match="tutorials:published:*", count=100)
-        ]
-        keys += [
-            home_counts.TRACKS_CACHE_KEY,
-            home_counts.PUBLIC_STATS_CACHE_KEY,
-        ]
-        keys.append(mqtt_access.PUBLIC_KEY)  # the live topics readers may see (SD-2)
-        await cache.delete(*keys)
-    except Exception:
-        pass
-    await mqtt_access.topics_changed(cache)  # and the ones mqtt-svc subscribes to
 
 
 async def _cache_get(cache, key: str):
@@ -485,21 +464,14 @@ async def update_tutorial(
 
 async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
     """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
-    readers' progress, the notifications about it and its editing lock.
-
-    The tutorial goes first, so a failure here leaves only documents that
-    nothing reaches; scripts/migrations/0002-tutorial-orphans.py, which can be
-    run at any time, removes them. A lock left behind expires by itself
-    (LOCK_TTL in routers/locks.py). A save that was under way writes its
-    version, finds the tutorial gone and takes the version back
-    (routers/pages.py, routers/versions.py); progress and notifications
-    written meanwhile are taken back the same way (routers/progress.py,
-    kafka/consumer.py). Older documents may hold the ID as a string, so both
-    forms are matched."""
+    readers' progress, the notifications about it, the list of files picked for
+    it (`asset_refs`, asset-svc's, until that is retired) and its editing lock.
+    Older documents may hold the ID as a string, so both forms are matched."""
     either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
     await db.versions.delete_many(either)
     await db.progress.delete_many(either)
     await db.notifications.delete_many(either)
+    await db.asset_refs.delete_many(either)
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
 
 
@@ -511,34 +483,45 @@ async def delete_tutorial(
     cache=Depends(get_cache),
     redis=Depends(get_redis),
 ):
+    """Admins only, and only an archived tutorial: for good, with everything
+    that belongs to it.
+
+    What belongs to it goes first. If that stops part way, the tutorial is still
+    there, archived, and deleting it again finishes the work; archiving is final,
+    so nothing can need its versions by then. What was written meanwhile goes in
+    a second pass, or is taken back by whoever wrote it, who finds the tutorial
+    gone (routers/pages.py, versions.py and progress.py, kafka/consumer.py)."""
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    deleted = await db.tutorials.find_one_and_delete(
-        {"_id": oid(tutorial_id)}, projection={"status": 1, "title": 1}
+    tutorial = await db.tutorials.find_one(
+        {"_id": oid(tutorial_id)}, {"status": 1, "title": 1}
     )
-    if deleted is None:
+    if tutorial is None:
         raise HTTPException(status_code=404)
+    if tutorial["status"] != "archived":
+        raise refused_transition("Tutorial", "delete", tutorial["status"], role)
+    await _delete_what_belongs_to(db, redis, tutorial["_id"])
+    result = await db.tutorials.delete_one({"_id": tutorial["_id"]})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404)  # by another request, a moment ago
     await record(
         db,
         current_user,
         "tutorial.delete",
-        deleted["_id"],
-        name=deleted.get("title") or "",
-        from_status=deleted.get("status") or "",
+        tutorial["_id"],
+        name=tutorial.get("title") or "",
+        from_status="archived",
     )
-    if deleted.get("status") == "published":
-        await invalidate_published_cache(cache)
-    else:
-        await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
+    await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
     try:
-        await _delete_what_belongs_to(db, redis, deleted["_id"])
+        await _delete_what_belongs_to(db, redis, tutorial["_id"])
     except Exception:
-        # The tutorial is gone either way, so the request succeeds. Nothing
-        # reaches what is left, and running the 0002 migration removes it.
+        # The tutorial is gone, so the request succeeds. Nothing reaches what
+        # is left, if anything, and running the 0002 migration removes it.
         log.exception(
             "tutorial_cleanup_failed",
-            tutorial_id=str(deleted["_id"]),
+            tutorial_id=str(tutorial["_id"]),
             fix="scripts/migrations/0002-tutorial-orphans.py",
         )
 

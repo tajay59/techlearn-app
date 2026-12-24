@@ -23,6 +23,11 @@ LOCK_TTL = (
 )
 
 
+def _lock_keys(redis: Redis) -> AsyncIterator[str]:
+    # redis-py gives scan_iter's result no type; it is text (db/redis.py decodes).
+    return redis.scan_iter(f"{LOCK_PREFIX}*")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+
+
 @router.get("/{tutorial_id}/lock")
 async def check_lock(
     tutorial_id: str,
@@ -108,6 +113,15 @@ async def release_lock(
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
 
 
+async def release_locks_of(redis: Redis, user_id: str) -> None:
+    """For a deleted account: a lock holds the person's name, and would keep
+    others out until it expires."""
+    async for key in _lock_keys(redis):
+        raw = await redis.get(key)
+        if raw and json.loads(raw).get("locked_by_id") == user_id:
+            await redis.delete(key)
+
+
 @router.delete("/admin/locks/{tutorial_id}", status_code=204)
 async def force_release_lock(
     tutorial_id: str,
@@ -139,10 +153,7 @@ async def list_locks(
     if role != "admin":
         raise HTTPException(status_code=403)
     locks: list[dict[str, Any]] = []
-    # redis-py gives scan_iter's result no type; it is text (db/redis.py decodes).
-    keys: AsyncIterator[str]
-    keys = redis.scan_iter(f"{LOCK_PREFIX}*")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    async for key in keys:
+    async for key in _lock_keys(redis):
         raw = await redis.get(key)
         if raw:
             lock = json.loads(raw)

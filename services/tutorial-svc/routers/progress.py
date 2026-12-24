@@ -57,7 +57,9 @@ async def _take_back_if_gone(db, result, user_id: str, tutorial_id: str) -> None
     save a lookup; scripts/migrations/0002-tutorial-orphans.py removes it."""
     if result.upserted_id is None:
         return
-    if not await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 1}):
+    if not await db.users.find_one(
+        {"_id": ObjectId(user_id), "deleted_at": None}, {"_id": 1}
+    ):
         code = 401
     elif not await db.tutorials.find_one({"_id": object_id(tutorial_id)}, {"_id": 1}):
         code = 404

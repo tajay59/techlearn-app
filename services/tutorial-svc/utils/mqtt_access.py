@@ -7,8 +7,8 @@ POST /api/v1/notifications/ws-ticket.
 
 The published pairs are a Redis set in the cache, built from the published
 versions when it is missing and deleted with the other published-list caches
-when a tutorial is published, unpublished or deleted
-(routers.tutorials.invalidate_published_cache), so it is rebuilt at the next
+when a tutorial is published, unpublished or archived
+(utils.published_cache), so it is rebuilt at the next
 connection. It also expires after CACHE_TTL seconds.
 
 Which blocks read which pairs is in techlearn_common.live_topics, shared with

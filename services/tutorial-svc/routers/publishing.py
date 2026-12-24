@@ -30,12 +30,12 @@ from redis.asyncio import Redis
 from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
-from routers.tutorials import invalidate_published_cache
 from techlearn_common.audit import Action, Version, record
 from techlearn_common.mongo import Database, Document
 from techlearn_common.problems import Problem
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
+from utils.published_cache import invalidate_published_cache
 
 router = APIRouter()
 
@@ -58,6 +58,10 @@ ROLE_PERMISSIONS = {
 }
 
 PUSH_LIVE_ROLES = ("editor", "admin")
+
+# What isn't a transition, and the status it needs. Only what is archived can
+# be deleted (decision D-5): deleting takes the versions with it.
+_NEEDED = {"push-live": "published", "delete": "archived"}
 
 _RECORDED_AS: dict[str, Action] = {
     "submit": "tutorial.submit",
@@ -103,7 +107,7 @@ async def _load(db: Database, tutorial_id: str) -> Document:
 
 def _allowed_actions(status: str, role: str) -> list[str]:
     if status == "archived":
-        return []
+        return ["delete"] if role == "admin" else []
     allowed = [
         action
         for action, (from_status, _) in VALID_TRANSITIONS.items()
@@ -117,7 +121,7 @@ def _allowed_actions(status: str, role: str) -> list[str]:
 def refused_transition(what: str, action: str, status: str, role: str) -> Problem:
     """The answer to an action in the wrong state, for tutorials and series:
     what the state is, and what the caller may do in it (decision A-8)."""
-    needed = "published" if action == "push-live" else VALID_TRANSITIONS[action][0]
+    needed = _NEEDED.get(action) or VALID_TRANSITIONS[action][0]
     return Problem(
         "invalid-transition",
         f"{what} must be '{needed}' to perform '{action}'",
