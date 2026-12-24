@@ -36,6 +36,7 @@ from services.asset_service import (
 )
 from services.usage import find_uses
 from storage import storage
+from techlearn_common.audit import record
 from techlearn_common.mongo import Database, Document
 from techlearn_common.paging import DEFAULT_PER_PAGE, MAX_PER_PAGE, Paging
 from techlearn_common.problems import Problem
@@ -918,7 +919,9 @@ async def purge_asset(
             status_code=400, detail="Asset must be trashed before permanent deletion"
         )
     # Document first, then the files no other asset holds (DATA-1).
-    await db.assets.delete_one({"_id": asset_id})
+    result = await db.assets.delete_one({"_id": asset_id})
+    if result.deleted_count:  # and not by a second request a moment ago
+        await record(db, current_user, "asset.purge", asset_id)
     await db.asset_refs.delete_many({"asset_id": asset_id})
     await delete_asset_files(db, asset)
 

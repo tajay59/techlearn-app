@@ -32,6 +32,14 @@ class Users:
         return {k: self.doc[k] for k in ("_id", *projection)}
 
 
+class AuditLog:
+    def __init__(self):
+        self.actions = []
+
+    async def insert_one(self, entry):
+        self.actions.append(entry["action"])
+
+
 class Sessions:
     def __init__(self, *user_ids):
         self.docs = [
@@ -68,7 +76,9 @@ def s(monkeypatch):
     return SimpleNamespace(
         events=events,
         db=SimpleNamespace(
-            users=Users(person), sessions=Sessions(str(PERSON), str(PERSON), str(OTHER))
+            users=Users(person),
+            sessions=Sessions(str(PERSON), str(PERSON), str(OTHER)),
+            audit_log=AuditLog(),
         ),
     )
 
@@ -114,6 +124,7 @@ def test_a_new_role_or_a_deactivation_ends_all_of_the_persons_sessions(
 def test_other_changes_end_nothing(s, fields):
     update(s, **fields)
     assert s.db.sessions.reasons() == [None, None, None]
+    assert s.db.audit_log.actions == []
     assert [topic for topic, _ in s.events] == ["user.updated"]
 
 

@@ -38,9 +38,9 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 12 | 1 | 13 |
 | Partly automated | 18 | 1 | 19 |
-| Not yet verified | 22 | 4 | 26 |
+| Not yet verified | 23 | 4 | 27 |
 | By hand | 0 | 0 | 0 |
-| Failing | 29 | 2 | 31 |
+| Failing | 28 | 2 | 30 |
 | No case | 18 | 42 | 60 |
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
@@ -271,7 +271,7 @@ PRD [section 6.8](PRD.md#68-review-and-publishing).
 | PUB-4 | Readers see only reviewed content | Must | Partial | ADR-0009; TAD RISK-6, TQ-4 | The published-version pointer; `PUT /tutorials/{tutorial_id}` changes the title and description at once | P2-15 | [TC-PUB-08](testing/cases/publishing.md#tc-pub-08-an-admin-publishes-an-approved-tutorial), [TC-PUB-10](testing/cases/publishing.md#tc-pub-10-unpublish), [TC-PUB-12](testing/cases/publishing.md#tc-pub-12-saving-during-review-doesnt-change-what-readers-get), [TC-PUB-13](testing/cases/publishing.md#tc-pub-13-settings-outside-the-page-tree-on-a-published-tutorial), [TC-READ-03](testing/cases/reading.md#tc-read-03-an-unpublished-tutorial-is-never-shown) | Partly automated (4 of 5) |
 | PUB-5 | Push fixes live without a new review | Must | Live | ADR-0009 | `POST …/push-live` | Initial build | [TC-PUB-14](testing/cases/publishing.md#tc-pub-14-an-editor-pushes-a-fix-live), [TC-PUB-15](testing/cases/publishing.md#tc-pub-15-authors-cant-push-live) | Verified |
 | PUB-6 | Authors edit only their own tutorials | Must | Live | TAD 9.3; Security 6 | Access checks in tutorial-svc | Initial build; P2-8 (FLOW-11) | [TC-PUB-04](testing/cases/publishing.md#tc-pub-04-only-the-author-submits), [TC-PUB-16](testing/cases/publishing.md#tc-pub-16-an-author-edits-only-their-own-tutorials), [TC-PUB-17](testing/cases/publishing.md#tc-pub-17-editors-and-admins-edit-any-tutorial) | Verified |
-| PUB-7 | A record of who did what | Should | Partial | Data Schema 5.18, D-3 | `/admin/audit`; `GET /notifications/admin/audit` | P2-10 | [TC-PUB-18](testing/cases/publishing.md#tc-pub-18-see-who-did-what) | Failing: TC-PUB-18 (DATA-11) |
+| PUB-7 | A record of who did what | Should | Partial | Data Schema 5.18, D-3 | `/admin/audit`; `GET /audit-log` | P2-10 | [TC-PUB-18](testing/cases/publishing.md#tc-pub-18-see-who-did-what) | Not yet verified |
 
 ### 5.9 Notifications
 

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from bson import ObjectId
 from samples import (
     ASSETS,
     add_asset,
@@ -303,3 +304,39 @@ async def test_a_second_upload_of_a_converted_video_is_ready_at_once(
     doc = await db.assets.find_one({"_id": second})
     assert {k: doc[k] for k in ready} == ready
     assert jobs == []
+
+
+# ---------------------------------------------------------------- the audit log
+
+
+async def test_each_file_deleted_for_good_is_recorded(api, db, stored, tokens):
+    """By hand with who did it, and by the nightly purge as the system's work
+    (Data Schema 5.18). Neither says what the file was called."""
+    admin = tokens.user("admin")
+    by_hand, by_night = await two_uploads(api, tokens, picture())
+    for asset_id in (by_hand, by_night):
+        await to_trash(api, asset_id, admin)
+    assert (await purge(api, by_hand, admin)).status_code == 204
+    assert (await purge(api, by_hand, admin)).status_code == 404
+    await nightly_purge(db, by_night)
+    await nightly_purge(db, by_night)
+
+    entries = await db.audit_log.find().sort("_id").to_list()
+    for entry in entries:
+        del entry["_id"], entry["at"]
+    assert entries == [
+        {
+            "actor_id": ObjectId(admin.id),
+            "actor_role": "admin",
+            "action": "asset.purge",
+            "target_type": "asset",
+            "target_id": by_hand,
+        },
+        {
+            "actor_id": None,
+            "actor_role": "system",
+            "action": "asset.purge",
+            "target_type": "asset",
+            "target_id": by_night,
+        },
+    ]

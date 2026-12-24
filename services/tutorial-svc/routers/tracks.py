@@ -8,6 +8,7 @@ from db.mongodb import get_db
 from db.redis import get_cache
 from models.tutorial import TrackCreate, TrackResponse, TrackUpdate
 from routers.tutorials import invalidate_published_cache
+from techlearn_common.audit import changed_fields, record
 from techlearn_common.mongo import object_id
 from techlearn_common.problems import Problem
 from utils import home_counts
@@ -71,6 +72,7 @@ async def create_track(
     }
     result = await db.tracks.insert_one(doc)
     doc["_id"] = result.inserted_id
+    await record(db, current_user, "track.create", result.inserted_id, name=doc["name"])
     doc["tutorial_count"] = 0
     await home_counts.cache_delete(cache, home_counts.TRACKS_CACHE_KEY)
     return _serialize(doc)
@@ -98,7 +100,17 @@ async def update_track(
     if not result:
         raise HTTPException(status_code=404)
     old_name = result["name"]
+    changed = changed_fields(result, update)
     result.update(update)
+    if changed:
+        await record(
+            db,
+            current_user,
+            "track.update",
+            oid,
+            name=result["name"],
+            changed_fields=changed,
+        )
     if result["name"] != old_name:
         # The track's tutorials carry its name as their category, which lists,
         # the Learn page and search filter on: they follow the rename. Those
@@ -137,9 +149,10 @@ async def delete_track(
     if role != "admin":
         raise HTTPException(status_code=403)
     oid = object_id(track_id)
-    result = await db.tracks.delete_one({"_id": oid})
-    if result.deleted_count == 0:
+    deleted = await db.tracks.find_one_and_delete({"_id": oid})
+    if deleted is None:
         raise HTTPException(status_code=404)
+    await record(db, current_user, "track.delete", oid, name=deleted.get("name") or "")
     # Its tutorials lose the link (decision C-2); their category stays as text.
     await db.tutorials.update_many({"track_id": oid}, {"$set": {"track_id": None}})
     await db.series.update_many(

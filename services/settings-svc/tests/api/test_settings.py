@@ -225,3 +225,59 @@ async def test_a_pair_that_isnt_there_cant_be_changed(api, admin):
     url = f"{PAIRS}/{(await a_pair(api))['id']}"
     r = await api.patch(url, json={"score": 101}, headers=admin.headers)
     assert r.status_code == 422
+
+
+# ---------------------------------------------------------------- the audit log
+
+
+async def recorded(db, admin) -> list[tuple]:
+    """The entries (Data Schema 5.18), oldest first, all of them the admin's."""
+    entries = await db.audit_log.find().sort("_id").to_list()
+    assert {(e["actor_id"], e["actor_role"]) for e in entries} <= {
+        (ObjectId(admin.id), "admin")
+    }
+    return [(e["action"], e["target_id"], e.get("details")) for e in entries]
+
+
+async def test_a_change_is_recorded_by_the_names_of_what_changed(api, db, admin):
+    theme = (await api.get(f"{SETTINGS}/theme")).json()
+    change = {
+        "site_name": "Ohm",
+        "theme": {**theme, "brand_primary": "#0b5fff"},  # the page sends every colour
+    }
+    for _ in range(2):  # the second time nothing changes
+        r = await api.put(SETTINGS, json=change, headers=admin.headers)
+        assert r.status_code == 200
+        r = await api.put(f"{SETTINGS}/banners", json=SLIDES, headers=admin.headers)
+        assert r.status_code == 200
+    assert await recorded(db, admin) == [
+        ("theme.update", "platform", {"changed_fields": ["brand_primary"]}),
+        ("settings.update", "platform", {"changed_fields": ["site_name"]}),
+        ("banners.update", "platform", None),
+    ]
+
+
+async def test_changes_to_font_pairs_are_recorded(api, db, admin):
+    body = {"font_a": "Zilla Slab", "font_b": "Abel", "score": 100}
+    pair = (await api.post(PAIRS, json=body, headers=admin.headers)).json()
+    url = f"{PAIRS}/{pair['id']}"
+    for score in (100, 40):  # the first changes nothing
+        r = await api.patch(url, json={"score": score}, headers=admin.headers)
+        assert r.json()["score"] == score
+    await api.delete(url, headers=admin.headers)
+    name = {"name": "Abel + Zilla Slab"}
+    assert await recorded(db, admin) == [
+        ("font_pairing.create", pair["id"], name),
+        ("font_pairing.update", pair["id"], {**name, "changed_fields": ["score"]}),
+        ("font_pairing.delete", pair["id"], name),
+    ]
+
+
+async def test_what_was_refused_isnt_recorded(api, db, admin, tokens):
+    editor = tokens.user("editor").headers
+    await api.put(SETTINGS, json={"site_name": "x"}, headers=editor)
+    await api.put(SETTINGS, json={"site_name": ""}, headers=admin.headers)
+    await api.delete(f"{PAIRS}/{ObjectId()}", headers=admin.headers)
+    await db.platform_settings.delete_many({})
+    await api.put(SETTINGS, json={"site_name": "x"}, headers=admin.headers)
+    assert await db.audit_log.count_documents({}) == 0

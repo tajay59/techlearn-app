@@ -6,6 +6,14 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
+
+### Deprecated
+
+- `GET /api/v1/notifications/admin/audit`. Use `GET /api/v1/audit-log`: it says who acted, and has every step.
+
 ### 1.0.0 (planned)
 
 The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).

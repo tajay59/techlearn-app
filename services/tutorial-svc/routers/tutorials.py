@@ -15,6 +15,7 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from techlearn_common.audit import record
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
@@ -514,10 +515,18 @@ async def delete_tutorial(
     if role != "admin":
         raise HTTPException(status_code=403)
     deleted = await db.tutorials.find_one_and_delete(
-        {"_id": oid(tutorial_id)}, projection={"status": 1}
+        {"_id": oid(tutorial_id)}, projection={"status": 1, "title": 1}
     )
     if deleted is None:
         raise HTTPException(status_code=404)
+    await record(
+        db,
+        current_user,
+        "tutorial.delete",
+        deleted["_id"],
+        name=deleted.get("title") or "",
+        from_status=deleted.get("status") or "",
+    )
     if deleted.get("status") == "published":
         await invalidate_published_cache(cache)
     else:

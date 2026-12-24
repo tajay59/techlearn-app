@@ -217,7 +217,7 @@ A series is one project split into several tutorials, for example "Build a weath
 | PUB-4 | reader | never see a tutorial, or a change, that hasn't been through review or been pushed live by an editor or admin | Must | Partial | Since 2026-12-16, readers and search get only the version an editor approved or pushed live, even if the author saved again during review ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). The gap: a published tutorial's title, description, tags and theme still change as soon as they are edited (TAD RISK-6, question TQ-4). With PR #60, merged and not yet deployed, only editors and admins can make such a change after submission, so nothing an author does reaches readers without review |
 | PUB-5 | editor or admin | push fixes to a published tutorial live without sending it through review again | Must | Live | Decision of 2026-12-15 |
 | PUB-6 | author | edit only my own tutorials, while editors and admins can edit any | Must | Live | |
-| PUB-7 | admin | see a record of who did what in the workflow | Should | Partial | Each tutorial keeps who last did each step, but not earlier rounds. The admin audit page lists notifications instead, which don't say who acted and leave out requesting changes, archiving and pushing live. An audit log is decided ([Data Schema](DATA_SCHEMA.md) DATA-11, D-3) |
+| PUB-7 | admin | see a record of who did what in the workflow | Should | Partial | Built in P2-10, Live once deployed: every step of every tutorial and series is kept for 2 years with who did it, and admins read it on the audit page, with what admins changed elsewhere ([Data Schema](DATA_SCHEMA.md) 5.18, D-3) |
 
 ### 6.9 Notifications
 

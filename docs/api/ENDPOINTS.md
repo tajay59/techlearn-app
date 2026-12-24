@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-152 operations in 9 services.
+153 operations in 9 services.
 
 ## auth-svc
 
@@ -54,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 69 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 70 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -126,6 +126,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/series/{series_id}/unpublish` | Take the series page away from readers | admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/push-live` | Publish a newer version without a new review | editor, admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/archive` | Archive a series | admin | 60 a minute per client IP |
+| GET | `/api/v1/audit-log` | Who did what, and when | admin | — |
 | GET | `/api/v1/health` | Health of tutorial-svc (the public health check) | anyone | — |
 
 ## asset-svc

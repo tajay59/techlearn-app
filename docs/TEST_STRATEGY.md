@@ -169,7 +169,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 
 | Critical files of | Floor | Target |
 |---|---|---|
-| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.consumer`, `.auth`, `.logs`) | 90% | Met |
+| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`) | 90% | Met |
 | `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
@@ -182,6 +182,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `utils/auth.py` in every service | Every request's identity | Expired, wrong type, wrong key, missing `sub`: one shared test set (section 4.1) |
 | `search-svc/kafka/extract.py` | What readers can find | Every text-bearing prop; unpublished text never indexed |
 | `asset-svc/utils/storage_refs.py`, `services/usage.py` and the upload checks in `routers/assets.py` | Files kept or deleted; what may be uploaded | Shared files survive one owner's delete (DATA-1); a file is in use wherever its ID is saved; types decided by content, not name; size limits |
+| `techlearn_common.audit`, which every service with admin actions records them with | No action without a trace; no values or personal data in an entry | MongoDB down or slow → tried again, then the whole entry in the log; stored once; the task cancelled; only changed fields, by name |
 | `techlearn_common.events`, the producer every publishing service configures in `kafka/producer.py` | Events not lost; secrets not kept (DATA-22) | Kafka down → outbox; drain with lease; expiry of secrets in queued events |
 | `techlearn_common.consumer`, which runs the handlers of notif-svc, search-svc and tutorial-svc | Events not lost; secrets not kept (DATA-22) | Commit after handling; retries, then a dead letter without secrets; Kafka down or lost |
 | `techlearn_common.logs`, the log format of every service | No secrets or personal data in a log line | Secret fields, addresses with passwords, e-mail addresses and query strings, in messages, fields and tracebacks; uvicorn's and Celery's own lines |

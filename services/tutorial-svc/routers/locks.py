@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_redis
+from techlearn_common.audit import record
 from techlearn_common.mongo import Database
 from utils.access import get_editable_tutorial, oid, tutorial_locked
 from utils.auth import get_current_user
@@ -112,11 +113,21 @@ async def force_release_lock(
     tutorial_id: str,
     current_user: tuple[str, str] = Depends(get_current_user),
     redis: Redis = Depends(get_redis),
+    db: Database = Depends(get_db),
 ):
     _, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
+    if not await redis.delete(f"{LOCK_PREFIX}{tutorial_id}"):
+        return  # it had ended already: nothing was done
+    tutorial = await db.tutorials.find_one({"_id": oid(tutorial_id)}, {"title": 1})
+    await record(
+        db,
+        current_user,
+        "lock.force_release",
+        tutorial_id,
+        name=(tutorial or {}).get("title") or "",
+    )
 
 
 @router.get("/admin/locks")

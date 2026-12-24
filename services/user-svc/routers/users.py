@@ -11,6 +11,7 @@ from config import settings
 from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserInvite, UserResponse, UserUpdate
+from techlearn_common.audit import record
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
@@ -107,6 +108,7 @@ async def invite_user(
                 "role": body.role,
             },
         )
+    await record(db, current_user, "user.invite", doc["_id"], role=body.role)
     await publish(
         "email.user_invited",
         {
@@ -186,6 +188,22 @@ async def update_user(
     if not before:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     result = {**before, **update}
+    if result["role"] != before["role"]:
+        await record(
+            db,
+            current_user,
+            "user.role_change",
+            user_id,
+            role_from=before["role"],
+            role_to=result["role"],
+        )
+    if result.get("is_active") != before.get("is_active"):
+        await record(
+            db,
+            current_user,
+            "user.activate" if result.get("is_active") else "user.deactivate",
+            user_id,
+        )
     # A token carries the role it was issued with, so a new role or a
     # deactivation signs the person out everywhere (ADR-0030).
     if before.get("is_active") and not result["is_active"]:
@@ -210,6 +228,7 @@ async def delete_user(
     )
     if deleted is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    await record(db, current_user, "user.delete", user_id)
     # Each service removes what it holds about the person (DATA_SCHEMA 13.3).
     # notif-svc knows people by their address, which is gone from here by now.
     # Published first: publish doesn't raise and ending the sessions can, and a

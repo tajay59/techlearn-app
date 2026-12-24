@@ -228,7 +228,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [PUB-4](cases/publishing.md#pub-4-only-reviewed-content-reaches-readers) | TC-READ-03, TC-PUB-08, TC-PUB-10, TC-PUB-12, TC-PUB-13 | J-5, J-10 | TC-PUB-13 |
 | [PUB-5](cases/publishing.md#pub-5-push-fixes-live) | TC-PUB-14, TC-PUB-15 | J-6 | — |
 | [PUB-6](cases/publishing.md#pub-6-who-may-edit) | TC-PUB-04, TC-PUB-16, TC-PUB-17 | J-5 | — |
-| [PUB-7](cases/publishing.md#pub-7-workflow-record) | TC-PUB-18 | J-15 | TC-PUB-18 |
+| [PUB-7](cases/publishing.md#pub-7-workflow-record) | TC-PUB-18 | J-15 | — |
 | [NTF-1](cases/notifications.md#ntf-1-submitted-for-review) | TC-NTF-01, TC-NTF-09, TC-NTF-10 | J-5 | TC-NTF-01, TC-NTF-09, TC-NTF-10 |
 | [NTF-2](cases/notifications.md#ntf-2-approved) | TC-NTF-02, TC-NTF-09, TC-NTF-10 | J-5 | TC-NTF-02, TC-NTF-09, TC-NTF-10 |
 | [NTF-3](cases/notifications.md#ntf-3-published-or-unpublished) | TC-NTF-03, TC-NTF-04, TC-NTF-09, TC-NTF-10 | J-5 | TC-NTF-03, TC-NTF-04, TC-NTF-09, TC-NTF-10 |
@@ -338,7 +338,6 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | FLOW-20 | [APD](../APD.md#9-findings) | TC-NTF-06, TC-ADM-12 |
 | API-18 | [API spec](../api/README.md#12-findings) | TC-LIVE-04 |
 | API-25 | [API spec](../api/README.md#12-findings) | TC-NTF-10 |
-| DATA-11 | [Data Schema](../DATA_SCHEMA.md#15-findings) | TC-PUB-18 |
 | DES-1 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05 |
 | DES-2 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-ADM-07 |
 | DES-7 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05, TC-PLT-06 |

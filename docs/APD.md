@@ -394,7 +394,7 @@ flowchart TD
 | Site settings | Admin › Settings | Site name and description, sign-up on or off, home-page banners |
 | Theme | Admin › Theme | Colours and fonts for the whole site |
 | Usage | Admin › Analytics | Readers, completions and time per tutorial (signed-in learners only) |
-| History | Admin › Audit log | Workflow notifications, read as a history (DATA-11) |
+| History | Admin › Audit log | Who did what, and when, from the audit log (Data Schema 5.18) |
 
 ### 5.10 Series (#83)
 

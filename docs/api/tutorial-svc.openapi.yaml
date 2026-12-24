@@ -7,9 +7,10 @@ info:
   version: 0.10.0
   description: |
     Tutorials and their metadata, page trees and versions, the editing lock, the
-    review and publishing workflow, tracks, learners' progress and in-app
-    notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
-    `/api/v1/notifications`, `/api/v1/tracks` and `/api/v1/series`. It also serves both WebSockets,
+    review and publishing workflow, tracks, learners' progress, in-app
+    notifications and the audit log. Prefixes `/api/v1/tutorials`,
+    `/api/v1/progress`, `/api/v1/notifications`, `/api/v1/tracks`,
+    `/api/v1/series` and `/api/v1/audit-log`. It also serves both WebSockets,
     `/ws/notifications` and `/ws/mqtt`, described in
     [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
     by Kong.
@@ -1862,6 +1863,7 @@ paths:
       description: |
         The newest stored notifications of all users, optionally of one event. Not
         an audit log: no actor, one record per recipient, and only some events.
+        Deprecated: use `GET /api/v1/audit-log`.
       operationId: admin_audit_log_api_v1_notifications_admin_audit_get
       x-source: services/tutorial-svc/routers/notifications.py:admin_audit_log
       x-roles:
@@ -1919,6 +1921,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+      deprecated: true
   /api/v1/notifications/ws-ticket:
     post:
       tags:
@@ -2901,6 +2904,152 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/audit-log:
+    get:
+      tags:
+      - audit-log
+      summary: Who did what, and when
+      description: |
+        Every workflow step of a tutorial or series, and what admins changed:
+        accounts, settings, tracks, products and brokers, locks released by force
+        and files deleted for good. Newest first; entries are kept for 2 years and
+        can't be changed. The filters are combined.
+
+        `actor.id` is `null` for the system's own work, such as the nightly purge.
+        A person's name is the present one, and `null` when nothing is left of the
+        account. `details` holds only the fields that fit the action.
+      operationId: list_audit_log_api_v1_audit_log_get
+      x-source: services/tutorial-svc/routers/audit_log.py:list_audit_log
+      x-roles:
+      - admin
+      x-kong-route: audit-log-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              enum:
+              - tutorial.submit
+              - tutorial.request_changes
+              - tutorial.approve
+              - tutorial.publish
+              - tutorial.push_live
+              - tutorial.unpublish
+              - tutorial.archive
+              - tutorial.delete
+              - series.submit
+              - series.request_changes
+              - series.approve
+              - series.publish
+              - series.push_live
+              - series.unpublish
+              - series.archive
+              - series.delete
+              - user.invite
+              - user.role_change
+              - user.activate
+              - user.deactivate
+              - user.second_factor_reset
+              - user.delete
+              - settings.update
+              - theme.update
+              - banners.update
+              - track.create
+              - track.update
+              - track.delete
+              - font_pairing.create
+              - font_pairing.update
+              - font_pairing.delete
+              - product.create
+              - product.update
+              - product.delete
+              - broker.create
+              - broker.update
+              - broker.delete
+              - lock.force_release
+              - asset.purge
+              type: string
+          - type: 'null'
+          title: Action
+        description: Only these actions; may be given several times.
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              enum:
+              - tutorial
+              - series
+              - user
+              - settings
+              - track
+              - font_pairing
+              - product
+              - broker
+              - lock
+              - asset
+              type: string
+          - type: 'null'
+          title: Target Type
+        description: Only actions on these kinds of things; may be given several times.
+      - name: target_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Target Id
+        description: Only actions on this one thing.
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Actor Id
+        description: Only what this person did.
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AuditEntry_'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/health:
     get:
       summary: Health of tutorial-svc (the public health check)
@@ -3179,6 +3328,177 @@ components:
                 format: date
               learners:
                 type: integer
+    AuditActor:
+      properties:
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        role:
+          type: string
+          title: Role
+      type: object
+      required:
+      - id
+      - name
+      - role
+      title: AuditActor
+      description: |-
+        Who did it. `id` and `name` are null for the system's own work, such as
+        the nightly purge, and `name` when nothing is left of the account.
+    AuditDetails:
+      properties:
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Status
+        version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version Id
+        version_number:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Version Number
+        role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role
+        role_from:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role From
+        role_to:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role To
+        changed_fields:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Changed Fields
+      type: object
+      title: AuditDetails
+      description: Only the fields that fit the action are there.
+    AuditEntry:
+      properties:
+        id:
+          type: string
+          title: Id
+        at:
+          type: string
+          format: date-time
+          title: At
+        action:
+          type: string
+          enum:
+          - tutorial.submit
+          - tutorial.request_changes
+          - tutorial.approve
+          - tutorial.publish
+          - tutorial.push_live
+          - tutorial.unpublish
+          - tutorial.archive
+          - tutorial.delete
+          - series.submit
+          - series.request_changes
+          - series.approve
+          - series.publish
+          - series.push_live
+          - series.unpublish
+          - series.archive
+          - series.delete
+          - user.invite
+          - user.role_change
+          - user.activate
+          - user.deactivate
+          - user.second_factor_reset
+          - user.delete
+          - settings.update
+          - theme.update
+          - banners.update
+          - track.create
+          - track.update
+          - track.delete
+          - font_pairing.create
+          - font_pairing.update
+          - font_pairing.delete
+          - product.create
+          - product.update
+          - product.delete
+          - broker.create
+          - broker.update
+          - broker.delete
+          - lock.force_release
+          - asset.purge
+          title: Action
+        actor:
+          $ref: '#/components/schemas/AuditActor'
+        target:
+          $ref: '#/components/schemas/AuditTarget'
+        details:
+          $ref: '#/components/schemas/AuditDetails'
+      type: object
+      required:
+      - id
+      - at
+      - action
+      - actor
+      - target
+      - details
+      title: AuditEntry
+    AuditTarget:
+      properties:
+        type:
+          type: string
+          enum:
+          - tutorial
+          - series
+          - user
+          - settings
+          - track
+          - font_pairing
+          - product
+          - broker
+          - lock
+          - asset
+          title: Type
+        id:
+          type: string
+          title: Id
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+      type: object
+      required:
+      - type
+      - id
+      - name
+      title: AuditTarget
+      description: |-
+        What it was done to. `name` is what it was called at the time; for a
+        person, what they are called now.
     BlockGrid:
       properties:
         x:
@@ -3491,6 +3811,20 @@ components:
           title: Label
       type: object
       title: PageTreeIn
+    Page_AuditEntry_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - data
+      - meta
+      title: Page[AuditEntry]
     Page_SeriesCard_:
       properties:
         data:

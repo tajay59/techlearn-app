@@ -176,8 +176,8 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 
 ### TC-PUB-18 See who did what
 
-*Proves* PUB-7 · *Run* auto, J-15 · *As* admin · *Today* fail (DATA-11)
+*Proves* PUB-7 · *Run* auto, J-15 · *As* admin · *Today* pass
 
 1. After TC-PUB-01 to TC-PUB-14, as an admin, open Admin › Audit log.
 
-**Expected:** Every step is listed with who did it, when, the tutorial, and the change of status (from → to) with the version, newest first. Today the page reads the notifications collection, which records no actor and only submissions, approvals, publishing and unpublishing; request changes, archive and push live are missing (Data Schema DATA-11; decided by D-3: an `audit_log` collection).
+**Expected:** Every step is listed with who did it, when, the tutorial, and the change of status (from → to) with the version, newest first. "Show: Tutorials" leaves only these. An editor can't open the page.

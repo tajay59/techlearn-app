@@ -25,6 +25,7 @@ from models.auth import (
     SetupResponse,
     TokenResponse,
 )
+from techlearn_common.audit import record
 from techlearn_common.auth import require_admin
 from techlearn_common.mongo import object_id
 from techlearn_common.problems import Problem
@@ -359,6 +360,9 @@ async def reset(
         user_id=body.user_id,
         by=claims["sub"],
         address=client_ip(request),
+    )
+    await record(
+        db, (claims["sub"], admin["role"]), "user.second_factor_reset", body.user_id
     )
     await end_all_sessions(db, body.user_id, "second_factor_reset", request)
     await notify(user["email"], "second_factor_reset")

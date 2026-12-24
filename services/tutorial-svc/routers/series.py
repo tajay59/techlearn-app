@@ -30,7 +30,8 @@ from models.series import (
     SeriesVersionOut,
     SeriesWorkflowOut,
 )
-from routers.publishing import VALID_TRANSITIONS, refused_transition
+from routers.publishing import VALID_TRANSITIONS, refused_transition, version_details
+from techlearn_common.audit import Action, Version, record
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
@@ -662,14 +663,33 @@ async def preview(
 # ── Workflow (SER-8, SER-10) ─────────────────────────────────────────────────
 
 
+_RECORDED_AS: dict[str, Action] = {
+    "submit": "series.submit",
+    "request-changes": "series.request_changes",
+    "approve": "series.approve",
+    "publish": "series.publish",
+    "unpublish": "series.unpublish",
+    "archive": "series.archive",
+}
+
+
+async def _title(db, series: dict) -> str:
+    """For the audit log: a series' title is in its versions."""
+    latest = await _latest(db, series["_id"])
+    return (latest["content"].get("title") if latest else None) or ""
+
+
 async def _apply(
     db,
     series: dict,
     action: str,
+    current_user: tuple[str, str],
+    version: Version,
     set_fields: dict | None = None,
     unset_fields: list[str] | None = None,
 ) -> dict:
-    """Move to the action's status, only if nobody moved the series first."""
+    """Move to the action's status, only if nobody moved the series first, and
+    record who did it, to which version (Data Schema 5.18)."""
     _, to_status = VALID_TRANSITIONS[action]
     update: dict = {
         "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
@@ -685,6 +705,16 @@ async def _apply(
         raise Problem(
             "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        _RECORDED_AS[action],
+        series["_id"],
+        name=await _title(db, series),
+        from_status=series["status"],
+        to_status=to_status,
+        **version,
+    )
     return result
 
 
@@ -718,6 +748,8 @@ async def submit(
         db,
         series,
         "submit",
+        current_user,
+        version_details(latest["_id"], latest["version_number"]),
         {
             "workflow.submitted_at": _now(),
             "workflow.submitted_by": user_id,
@@ -736,10 +768,13 @@ async def request_changes(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("request-changes", series, user_id, role)
+    wf = series.get("workflow") or {}
     result = await _apply(
         db,
         series,
         "request-changes",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
         {
             "workflow.changes_requested_at": _now(),
             "workflow.changes_requested_by": user_id,
@@ -768,6 +803,8 @@ async def approve(
         db,
         series,
         "approve",
+        current_user,
+        version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
             "workflow.approved_by": user_id,
             "workflow.approved_at": _now(),
@@ -799,6 +836,8 @@ async def publish(
         db,
         series,
         "publish",
+        current_user,
+        version_details(version["_id"], version["version_number"]),
         {
             "published_version_id": version["_id"],
             "published_at": _now(),
@@ -817,7 +856,18 @@ async def unpublish(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("unpublish", series, user_id, role)
-    result = await _apply(db, series, "unpublish", None, _PINS)
+    published = await _version(db, series["_id"], series.get("published_version_id"))
+    result = await _apply(
+        db,
+        series,
+        "unpublish",
+        current_user,
+        version_details(published["_id"], published["version_number"])
+        if published
+        else {},
+        None,
+        _PINS,
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
@@ -869,6 +919,16 @@ async def push_live(
         raise Problem(
             "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        "series.push_live",
+        series["_id"],
+        name=version["content"].get("title") or "",
+        from_status="published",
+        to_status="published",
+        **version_details(version["_id"], version["version_number"]),
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
@@ -884,6 +944,8 @@ async def archive(
         db,
         series,
         "archive",
+        current_user,
+        {},
         {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
     )
     # Archiving is final, so the tutorials are free to join another series.
@@ -902,10 +964,18 @@ async def delete_series(
     if role != "admin":
         raise HTTPException(status_code=403)
     series = await db.series.find_one_and_delete(
-        {"_id": oid(series_id)}, projection={"_id": 1}
+        {"_id": oid(series_id)}, projection={"status": 1}
     )
     if series is None:
         raise HTTPException(status_code=404)
+    await record(
+        db,
+        current_user,
+        "series.delete",
+        series["_id"],
+        name=await _title(db, series),
+        from_status=series.get("status") or "",
+    )
     await db.tutorials.update_many(
         {"series_id": series["_id"]}, {"$set": {"series_id": None}}
     )
