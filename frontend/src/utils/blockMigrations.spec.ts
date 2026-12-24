@@ -231,4 +231,12 @@ describe('migratePageTree', () => {
       subtitleConfig: {},
     })
   })
+
+  // TPF-13: blocks inside tabs or an accordion are skipped. Only the page’s own
+  // blocks are upgraded.
+  it.fails('upgrades the blocks inside a container too', () => {
+    const page = tree('1.6', 'tabs', { tabs: [] })
+    page.layout[0].children = tree('1.6', 'timeline', { layout: 'left' }).layout
+    expect(migratePageTree(page).layout[0].children?.[0].props).toEqual({ side: 'start' })
+  })
 })

@@ -115,7 +115,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 ### 4.2 Unit tests in the frontend
 
 - Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test`, `npm run test:watch` and `npm run test:coverage`. Built 2026-12-21: `vitest.config.mts`, and tests of the four targets below. A test marked `it.fails` describes a known bug and fails once the bug is fixed, as a reminder to make it an ordinary test.
-- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, saving, the editing lock and its heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
+- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, saving, the editing lock and its heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples) with `utils/accessibilityChecks.ts` (which background a hero's text is measured against), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
 - Components are tested through Playwright, not one by one, unless a component holds logic worth testing alone.
 
 ### 4.3 Contract tests
@@ -170,7 +170,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | Critical files of | Floor | Target |
 |---|---|---|
 | auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.events`, `.consumer`, `.auth`, `.logs`) | 90% | Met |
-| `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
+| `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `utils/accessibilityChecks.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
 |---|---|---|
@@ -188,7 +188,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | Seeders in shop-svc and settings-svc | Startup in two workers at once | Two seeders racing leave one copy and no error; a later start changes nothing an admin has changed or removed; a start that stopped half-way; indexes made over existing data |
 | `frontend/src/stores/builder.ts` | Authors' unsaved work | Undo, redo, persistence, crash recovery, lock heartbeat |
 | `frontend/src/utils/blockMigrations.ts` | Old tutorials still open | Each schema version to the current one; idempotent |
-| `frontend/src/utils/wcagContrast.ts` | The contrast checks authors and the Theme page rely on | WCAG's example pairs; edge colours |
+| `frontend/src/utils/wcagContrast.ts`, `accessibilityChecks.ts` | The contrast checks authors and the Theme page rely on | WCAG's example pairs; edge colours; the background each kind of hero gives its text |
 | `frontend/src/composables/useApi.ts` | Every request and token refresh | One refresh then retry on 401; no loop; failure signs out |
 
 A pull request that adds a module of this kind adds it to the list, and a Python one to `tests/coverage-critical.toml` with `# pyright: strict` as its first line: pyright checks these modules in strict mode ([Contributing](CONTRIBUTING.md) section 5.1), and CI fails if the line is missing. A module leaves the list only by a reviewed change to this document.
@@ -354,7 +354,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 | 4 | **Done 2026-12-21 (P1-20).** The block-type contract test and the OpenAPI drift check | Cheap, and catches a 422 on save before authors do |
 | 5 | **Done 2026-12-22 (P1-22).** Playwright, Mailpit, the test broker, the seed script; wave 1 journeys (J-1 to J-7) in Chromium, with axe and the known-problems list | The journeys that lose work or publish the wrong thing |
 | 6 | **Done 2026-12-22 (P1-22).** Firefox and WebKit on `main`; the `@prod` tests; the manual checklist in the release template | The release and deploy gates (TD-5, TD-7) |
-| 7 | Frontend unit tests: builder store, migrations, contrast, `useApi` | Authors' unsaved work |
+| 7 | **Done 2026-12-24 (P1-21, P2-21).** Frontend unit tests: builder store, migrations, contrast, `useApi` | Authors' unsaved work |
 | 8 | The fault test (AVL-5) | Readers keep reading when a part is down |
 | 9 | Wave 2 journeys, then wave 3 | The rest of TST-1 |
 | 10 | k6 scenarios, before the move to the own server | CAP-1 sizes the own server (Infrastructure section 9.1) |
