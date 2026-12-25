@@ -39,7 +39,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 | Role | Who | In the app |
 |---|---|---|
 | Anonymous | Anyone without an account, most readers | Reads published tutorials, searches, browses the shop. Progress is kept on the device |
-| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus polls, saved quiz scores and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
+| Learner (`viewer`) | Someone who signed up, or was invited as a reader | As anonymous, plus polls, saved quiz scores and saved progress |
 | Author | Writes tutorials, often an invited instructor | Creates and edits their own tutorials, submits them for review |
 | Editor | Reviews content | Edits any tutorial, approves or sends back, pushes fixes live, manages files and tracks |
 | Admin | Runs the platform | Everything: publishing, people, settings, theme, brokers, shop, analytics |
@@ -174,7 +174,7 @@ flowchart TD
   code -->|"8th digit typed or code pasted"| verify{"POST /auth/register/verify"}
   verify -->|"wrong or expired"| wrong["Toast; boxes cleared"] --> code
   code -->|"Resend (after 60 s)"| pre
-  verify -->|"201: signed in as student"| done["Step 3: Account created"]
+  verify -->|"201: signed in as viewer"| done["Step 3: Account created"]
   done -->|"Go to dashboard"| home["/ Home (FLOW-19)"]
   done -.-> copy["Copy this device's reading progress into the account (D-12)"]
   class home broken
@@ -210,7 +210,7 @@ flowchart TD
   inv -->|"link invalid or expired"| invbad["Ask an administrator for a new one; Log in link"]
   inv -->|"name and password; POST /auth/invite/accept"| invok{"Role?"}
   invok -->|"editor or admin: set up two-step sign-in first"| setup
-  invok -->|"student or viewer"| learn["/learn"]
+  invok -->|"viewer"| learn["/learn"]
   invok -->|"author, editor or admin"| dash["/dashboard"]
   class invalid broken
   classDef broken stroke:#c62828,stroke-width:3px
@@ -451,7 +451,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
 - **Series bar** (#83): when the tutorial is a part of a published series, a bar at the top ("Part n of m", the series link, a note when an earlier part isn't finished) and previous and next links at the end (5.10).
-- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (meant for signed-in readers, PRD LRN-5); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
+- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (signed out, "Log in to participate"; one final vote, and the results as the author set them, PRD LRN-6); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
 - **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
 #### 6.6 Log in `/login`
@@ -617,7 +617,7 @@ Made by the product owner on 2026-12-16 while this document was written.
 | C-1 | Journeys are drawn as built; decided changes are listed under each journey and marked with dashed borders in the diagrams |
 | C-2 | Diagrams are Mermaid flowcharts in the Markdown, so they live and change with the text |
 | C-3 | A button appears only for roles the server allows to take the action (FLOW-11) |
-| C-4 | A learner (`student` or `viewer`) is one role in every flow, ahead of PRD ACC-9 |
+| C-4 | A learner is one role, `viewer`, in every flow (PRD ACC-9) |
 | C-5 | While offline, a banner says so, and the builder says changes are kept on this device |
 | C-6 | When the session ends, the app says so and offers Log in, returning to the same page |
 

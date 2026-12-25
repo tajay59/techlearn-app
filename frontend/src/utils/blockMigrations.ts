@@ -364,7 +364,13 @@ function elementStyleToTextConfig(s: ElementStyle): TextComponentConfig {
 const VERSION_ORDER = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8']
 const CURRENT_VERSION = VERSION_ORDER[VERSION_ORDER.length - 1]
 
+const isLater = (version: unknown) =>
+  /^\d+\.\d+$/.test(String(version)) &&
+  String(version).localeCompare(CURRENT_VERSION, 'en', { numeric: true }) > 0
+
 export function migratePageTree(tree: PageTree): PageTree {
+  // Saved by a later release, before a rollback: the steps below would undo it.
+  if (isLater(tree.schema_version)) return tree
   let current = tree
   let idx = VERSION_ORDER.indexOf(current.schema_version)
   if (idx === -1) idx = 0 // unknown version — run all migrations

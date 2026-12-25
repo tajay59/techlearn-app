@@ -131,6 +131,11 @@ describe('migratePageTree', () => {
     ).toEqual(once.layout[0].props)
   })
 
+  it('leaves a tree that a later release saved as it is', () => {
+    const later = tree('1.10', 'accordion', { items: [{ id: 'i', blockIds: ['b'] }] })
+    expect(migratePageTree(structuredClone(later))).toEqual(later)
+  })
+
   it('upgrades a tree saved at any version, or an unknown one, to the current version', () => {
     for (const version of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '0.1']) {
       const out = migratePageTree(tree(version, 'paragraph', { text: 'Unchanged' }))

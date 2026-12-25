@@ -1,223 +1,215 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import type { AnyBlock } from '@/types/tutorial'
+import type { PollProps } from '@/types/blocks'
+import api from '@/composables/useApi'
+import { useAuthStore } from '@/stores/auth'
+import { pollUrl } from '@/utils/blockId'
+import { pollOptions } from '@/utils/poll'
 
-const props = defineProps<{
-  question?: string
-  options?: string[]
-  multiple?: boolean
-  showResultsAfter?: boolean
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+const props = defineProps<{ block: AnyBlock; tutorialId: string; bgOverride?: string }>()
 
-// ── Vote state ─────────────────────────────────────────────────────────────────
+interface Poll {
+  my_vote: string[] | null
+  results: { voters: number; options: { option_id: string; votes: number }[] } | null
+}
 
-const selected = ref<Set<number>>(new Set())
-const submitted = ref(false)
+const auth = useAuthStore()
+const router = useRouter()
 
-function toggle(i: number) {
-  if (submitted.value) return
-  if (props.multiple) {
-    if (selected.value.has(i)) selected.value.delete(i)
-    else selected.value.add(i)
-  } else {
-    selected.value = new Set([i])
+const p = computed(() => props.block.props as PollProps)
+const options = computed(() => pollOptions(p.value))
+
+// `closed`: the poll isn't in a published tutorial, as in the builder.
+const state = ref<'loading' | 'open' | 'closed' | 'failed'>('loading')
+const poll = ref<Poll>({ my_vote: null, results: null })
+const selected = ref<Set<string>>(new Set())
+const sending = ref(false)
+const refused = ref(false)
+
+const url = computed(() =>
+  props.tutorialId ? pollUrl(props.tutorialId, props.block.id) : undefined,
+)
+const voted = computed(() => poll.value.my_vote !== null)
+/** The reader's own vote is for an option that the author has since removed. */
+const voteGone = computed(() => poll.value.my_vote?.length === 0)
+const canVote = computed(
+  () => auth.isAuthenticated && !voted.value && ['loading', 'open'].includes(state.value),
+)
+
+const votes = computed(
+  () => new Map(poll.value.results?.options.map(o => [o.option_id, o.votes]) ?? []),
+)
+const voters = computed(() => poll.value.results?.voters ?? 0)
+
+/** Of the people who voted, so several choices can add up to more than 100. */
+function percent(id: string): number {
+  return voters.value ? Math.round(((votes.value.get(id) ?? 0) / voters.value) * 100) : 0
+}
+
+const turnout = computed(() => {
+  if (!voters.value) return 'Nobody has voted yet.'
+  return voters.value === 1 ? '1 person has voted.' : `${voters.value} people have voted.`
+})
+
+const isMine = (id: string) =>
+  voted.value ? !!poll.value.my_vote?.includes(id) : selected.value.has(id)
+
+function toggle(id: string) {
+  if (!p.value.multiple) selected.value = new Set([id])
+  else if (!selected.value.delete(id)) selected.value.add(id)
+}
+
+const statusOf = (error: unknown) =>
+  (error as { response?: { status?: number } } | undefined)?.response?.status
+
+async function load() {
+  if (!url.value) {
+    state.value = 'closed'
+    return
+  }
+  state.value = 'loading'
+  try {
+    poll.value = (await api.get<Poll>(url.value)).data
+    state.value = 'open'
+  } catch (error) {
+    state.value = statusOf(error) === 404 ? 'closed' : 'failed'
   }
 }
 
-function submit() {
-  if (!selected.value.size) return
-  submitted.value = true
-}
-
-function reset() {
-  selected.value = new Set()
-  submitted.value = false
-}
-
-const hasSelection = computed(() => selected.value.size > 0)
-const opts = computed(() => props.options ?? [])
-
-// Results: selected options count as 1 vote each; unselected as 0
-// Shown as a percentage of total votes cast (= number of selected options)
-function pct(i: number): number {
-  if (!submitted.value || !props.showResultsAfter) return 0
-  const total = selected.value.size
-  return selected.value.has(i) ? Math.round(100 / total) : 0
-}
-
-// ── Wrapper styles ─────────────────────────────────────────────────────────────
-
-const outerStyle = computed(() => {
-  const s: Record<string, string> = {}
-  if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
-  if (props.wrapperMarginRight) s.marginRight = props.wrapperMarginRight
-  if (props.wrapperMarginBottom) s.marginBottom = props.wrapperMarginBottom
-  if (props.wrapperMarginLeft) s.marginLeft = props.wrapperMarginLeft
-  if (props.wrapperMargin && !Object.keys(s).length) s.margin = props.wrapperMargin
-  return s
-})
-
-const shellStyle = computed(() => {
-  const s: Record<string, string> = {}
-  if (props.bgOverride) s.backgroundColor = props.bgOverride
-  if (props.borderWidth) {
-    s.borderWidth = props.borderWidth
-    s.borderStyle = props.borderStyle || 'solid'
-    if (props.borderColor) s.borderColor = props.borderColor
+async function vote() {
+  if (!url.value || !selected.value.size || sending.value) return
+  sending.value = true
+  refused.value = false
+  try {
+    const answer = await api.post<Poll>(`${url.value}/votes`, { option_ids: [...selected.value] })
+    poll.value = answer.data
+  } catch (error) {
+    // Voted already, in another tab or on another device: show that vote.
+    if (statusOf(error) === 409) await load()
+    else refused.value = true
+  } finally {
+    sending.value = false
   }
-  if (props.borderRadius) s.borderRadius = props.borderRadius
-  if (props.wrapperPaddingTop) s.paddingTop = props.wrapperPaddingTop
-  if (props.wrapperPaddingRight) s.paddingRight = props.wrapperPaddingRight
-  if (props.wrapperPaddingBottom) s.paddingBottom = props.wrapperPaddingBottom
-  if (props.wrapperPaddingLeft) s.paddingLeft = props.wrapperPaddingLeft
-  if (props.wrapperPadding && !s.paddingTop) s.padding = props.wrapperPadding
-  return s
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <div :style="outerStyle">
-    <div :style="shellStyle">
-      <div class="rounded-2xl border border-gray-200 overflow-hidden">
-        <!-- Header -->
-        <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50">
-          <AppIcon icon="ballot" class="text-[18px] text-gray-400" />
-          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Poll</span>
-          <span v-if="multiple" class="ml-auto text-[11px] text-gray-600">Multiple choice</span>
-        </div>
+  <div
+    class="overflow-hidden rounded-lg border border-b-border bg-b-card"
+    :style="bgOverride ? { backgroundColor: bgOverride } : undefined"
+  >
+    <p v-if="!p.question && !options.length" class="px-5 py-8 text-center text-sm text-b-muted">
+      No poll configured
+    </p>
 
-        <!-- Body -->
-        <div class="px-5 py-4 space-y-4">
-          <!-- Empty state -->
-          <div v-if="!question && !opts.length" class="text-center py-6 text-gray-600">
-            <AppIcon icon="ballot" class="text-3xl block mb-1 text-gray-300" />
-            <span class="text-xs">No poll configured</span>
-          </div>
-
-          <template v-else>
-            <!-- Question -->
-            <p v-if="question" class="font-medium text-gray-900 text-sm leading-snug">
-              {{ question }}
-            </p>
-
-            <!-- Options -->
-            <div class="space-y-2">
-              <button
-                v-for="(opt, i) in opts"
-                :key="i"
-                class="w-full text-left rounded-xl border transition-all overflow-hidden"
-                :class="[
-                  submitted ? 'cursor-default' : 'cursor-pointer',
-                  selected.has(i) && !submitted ? 'border-blue-400 bg-blue-50' : '',
-                  submitted && selected.has(i) ? 'border-blue-400' : '',
-                  !selected.has(i) || submitted ? 'border-gray-200' : '',
-                ]"
-                :disabled="submitted"
-                @click="toggle(i)"
-              >
-                <!-- Results bar (shown after submit + showResultsAfter) -->
-                <div
-                  v-if="submitted && showResultsAfter"
-                  class="relative px-4 py-2.5 flex items-center gap-3"
-                >
-                  <div
-                    class="absolute inset-0 transition-all duration-500 rounded-xl"
-                    :class="selected.has(i) ? 'bg-blue-100' : 'bg-gray-50'"
-                    :style="{ width: `${pct(i)}%` }"
-                  />
-                  <span
-                    class="relative w-4 h-4 rounded shrink-0 flex items-center justify-center text-[10px] border-2"
-                    :class="
-                      selected.has(i)
-                        ? 'border-blue-500 bg-blue-500 text-white'
-                        : 'border-gray-300 bg-white'
-                    "
-                  >
-                    <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
-                  </span>
-                  <span class="relative text-sm text-gray-700 flex-1">{{ opt }}</span>
-                  <span
-                    class="relative text-xs font-medium"
-                    :class="selected.has(i) ? 'text-blue-600' : 'text-gray-600'"
-                  >
-                    {{ pct(i) }}%
-                  </span>
-                </div>
-
-                <!-- Voting UI (before submit) -->
-                <div v-else class="px-4 py-2.5 flex items-center gap-3">
-                  <span
-                    class="w-4 h-4 shrink-0 flex items-center justify-center text-[10px] border-2 transition-colors"
-                    :class="[
-                      multiple ? 'rounded' : 'rounded-full',
-                      selected.has(i)
-                        ? 'border-blue-500 bg-blue-500 text-white'
-                        : 'border-gray-300',
-                    ]"
-                  >
-                    <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
-                  </span>
-                  <span class="text-sm text-gray-700">{{ opt }}</span>
-                </div>
-              </button>
-
-              <p v-if="!opts.length" class="text-sm text-gray-600 italic px-1">
-                No options configured.
-              </p>
-            </div>
-
-            <!-- Footer -->
-            <div class="pt-1">
-              <!-- Voted + no results -->
-              <p
-                v-if="submitted && !showResultsAfter"
-                class="text-sm text-gray-500 text-center py-1"
-              >
-                Thanks for voting!
-              </p>
-
-              <!-- Vote button -->
-              <div v-if="!submitted" class="flex items-center gap-3">
-                <button
-                  class="flex-1 py-2 rounded-xl text-sm font-medium transition-colors"
-                  :class="
-                    hasSelection
-                      ? 'bg-gray-900 text-white hover:bg-gray-700'
-                      : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                  "
-                  :disabled="!hasSelection"
-                  @click="submit"
-                >
-                  Vote
-                </button>
-              </div>
-
-              <!-- Vote again -->
-              <button
-                v-if="submitted"
-                class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
-                @click="reset"
-              >
-                Vote again
-              </button>
-            </div>
-          </template>
-        </div>
+    <div v-else class="space-y-4 px-5 py-5" role="group" :aria-labelledby="`${block.id}-question`">
+      <div>
+        <p :id="`${block.id}-question`" class="font-medium leading-snug text-b-ink">
+          {{ p.question || 'Poll' }}
+        </p>
+        <p v-if="p.multiple && canVote" class="mt-1 text-sm text-b-muted">
+          Choose one or more, then vote.
+        </p>
       </div>
+
+      <ul class="space-y-2">
+        <li v-for="option in options" :key="option.id">
+          <component
+            :is="canVote ? 'button' : 'div'"
+            :type="canVote ? 'button' : undefined"
+            :aria-pressed="canVote ? selected.has(option.id) : undefined"
+            class="poll-option relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-md border px-4 py-2 text-left text-sm text-b-ink"
+            :class="[
+              isMine(option.id) ? 'border-[var(--brand-primary)]' : 'border-b-border',
+              canVote ? 'cursor-pointer hover:border-[var(--brand-primary)]' : '',
+            ]"
+            @click="canVote && toggle(option.id)"
+          >
+            <span
+              v-if="poll.results"
+              class="poll-bar absolute inset-y-0 left-0"
+              :class="isMine(option.id) ? 'bg-b-sky/45' : 'bg-b-surface2'"
+              :style="{ width: `${percent(option.id)}%` }"
+            />
+            <span
+              v-if="canVote || state === 'closed' || isMine(option.id)"
+              class="relative flex h-5 w-5 shrink-0 items-center justify-center border"
+              :class="[
+                p.multiple ? 'rounded' : 'rounded-full',
+                isMine(option.id)
+                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
+                  : 'border-b-subtle',
+              ]"
+            >
+              <AppIcon v-if="isMine(option.id)" icon="check" class="text-[14px]" />
+            </span>
+            <span class="relative min-w-0 flex-1 break-words">
+              {{ option.text }}
+              <span v-if="voted && isMine(option.id)" class="sr-only">(your vote)</span>
+            </span>
+            <span v-if="poll.results" class="relative shrink-0 font-mono text-xs text-b-ink2">
+              {{ percent(option.id) }}%
+              <span class="text-b-muted">({{ votes.get(option.id) ?? 0 }})</span>
+            </span>
+          </component>
+        </li>
+      </ul>
+      <p v-if="!options.length" class="text-sm text-b-muted">No options configured.</p>
+
+      <div aria-live="polite" class="space-y-1 text-sm text-b-muted">
+        <p v-if="voteGone">You have voted. The option you chose is no longer in this poll.</p>
+        <p v-else-if="voted">Thanks for voting.</p>
+        <p v-if="poll.results">
+          {{ turnout }}
+        </p>
+        <p v-if="refused" class="text-st-danger">Your vote wasn't saved. Try again.</p>
+      </div>
+
+      <p v-if="state === 'failed'" class="text-sm text-b-muted">
+        The poll couldn't be loaded.
+        <button type="button" class="text-b-ink underline underline-offset-2" @click="load">
+          Try again
+        </button>
+      </p>
+      <p v-else-if="state === 'closed'" class="text-sm text-b-muted">
+        Readers can vote once the tutorial is published.
+      </p>
+      <VBtn
+        v-else-if="canVote"
+        color="primary"
+        block
+        :loading="sending"
+        :disabled="state !== 'open' || !selected.size"
+        @click="vote"
+      >
+        Vote
+      </VBtn>
+      <p v-else-if="!auth.isAuthenticated" class="text-sm text-b-muted">
+        <RouterLink
+          :to="{ path: '/login', query: { redirect: router.currentRoute.value.fullPath } }"
+          class="text-b-ink underline underline-offset-2"
+          >Log in to participate</RouterLink
+        >
+      </p>
     </div>
   </div>
 </template>
+
+<style scoped>
+.poll-bar {
+  transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.poll-option:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .poll-bar {
+    transition: none;
+  }
+}
+</style>

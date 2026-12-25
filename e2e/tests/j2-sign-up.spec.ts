@@ -99,9 +99,9 @@ test('TC-ACC-01 Sign up with an e-mail code and become a learner @phone', async 
   if (isMobile) await page.getByRole('button', { name: 'Menu' }).click()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
 
-  const { token } = await signIn({ ...details, fullName: '', role: 'student' })
+  const { token } = await signIn({ ...details, fullName: '', role: 'viewer' })
   const api = await Api.as(token)
-  expect(await api.get('/auth/me')).toMatchObject({ email: details.email, role: 'student' })
+  expect(await api.get('/auth/me')).toMatchObject({ email: details.email, role: 'viewer' })
   await api.close()
 })
 
@@ -125,7 +125,7 @@ test('TC-ACC-02 A wrong code is refused, and repeated wrong codes stop', async (
   await enterCode(page, right)
   await expect(page.getByText('Too many attempts. Request a new code.')).toBeVisible()
   await expect(
-    signIn({ email, password: PASSWORD, username: '', fullName: '', role: 'student' }),
+    signIn({ email, password: PASSWORD, username: '', fullName: '', role: 'viewer' }),
   ).rejects.toThrow(/401/)
 })
 

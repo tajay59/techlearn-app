@@ -18,6 +18,7 @@ import structlog
 from db import mongodb, redis
 from kafka import producer
 from techlearn_common.audit import record
+from techlearn_common.emails import find_by_email
 from techlearn_common.sessions import end_sessions
 from utils import second_factor
 from utils.account_notices import notify
@@ -28,7 +29,7 @@ log = structlog.get_logger()
 async def run(email: str, assume_yes: bool) -> str | None:
     """None when it worked, otherwise what went wrong."""
     db = mongodb.get_db()
-    user = await db.users.find_one({"email": email})
+    user = await find_by_email(db.users, email)
     if not user:
         return f"No account has the e-mail address {email}."
     if not second_factor.is_enabled(user):

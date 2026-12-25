@@ -7,7 +7,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from db.indexes import AUDIT_LOG_TTL, ensure_indexes
+from db.indexes import AUDIT_LOG_TTL, INDEXES
+from techlearn_common.indexes import ensure_indexes
 
 pytestmark = pytest.mark.asyncio
 
@@ -347,7 +348,7 @@ async def test_the_audit_log_pages_like_every_list(api, db, tokens):
 
 async def test_entries_are_kept_for_two_years(db):
     for _ in range(2):  # every worker does this at start-up
-        await ensure_indexes(db)
+        await ensure_indexes(db, INDEXES)
     indexes = await db.audit_log.index_information()
     assert indexes["at_1"]["expireAfterSeconds"] == AUDIT_LOG_TTL == 63_072_000
     assert {"target_type_1_target_id_1_at_-1", "action_1_at_-1"} <= set(indexes)

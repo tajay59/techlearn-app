@@ -77,7 +77,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
 | `mosquitto/` | The development MQTT broker | |
 | `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.shared-host.yml` | The development stack, the production images, the shared server's limits | Selected by `COMPOSE_FILE` on the server (Infrastructure Plan section 6) |
-| `scripts/` | `seed-admin.py`, `create-indexes.js`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
+| `scripts/` | `seed-admin.py`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
 | `tests/` | Tests shared by every service (`service_smoke/`), files that two sides must agree on (`contracts/`), the API tests' MongoDB and Redis (`compose.test.yml`), the coverage floors (`coverage-critical.toml`) | Later `service_common/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
@@ -269,7 +269,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - One database, `techlearn`. Each collection has one owning service ([Data Schema](DATA_SCHEMA.md)). Writing to another service's collection needs a Data Schema entry and an ADR-0003 reason.
 - **Schema changes are additive**, so that the previous release still runs after a rollback (CLAUDE.md, "Deployment"). A rename or removal takes two releases: first stop using the field, then remove it. A new collection, field, index or retention rule goes into the Data Schema in the same pull request (CD-8).
-- Indexes are created at startup by idempotent code; today most are in `user-svc/db/indexes.py`. Validators come with roadmap P2-14 (Data Schema D-8).
+- Each service lists the indexes of its own collections in `db/indexes.py`, and creates them at startup with `techlearn_common.indexes`. A changed index gets a new name; a migration removes the old one.
+- A reference to a user or tutorial is stored with `reference()` and looked up with `either_form()` (`techlearn_common.mongo`), except those Data Schema 3.2 lists as still text. An e-mail address from a request has the type `EmailAddress`, and an account is found with `find_by_email()` (`techlearn_common.emails`).
+- A new or changed field also goes into its collection's schema, `techlearn_common/schemas.py` (Data Schema 3.5). Every API test ends by checking that what the service stored fits. A new collection also goes into its owner's list in `mongo/init/10-service-users.js`.
 - **Startup code runs in every uvicorn worker.** Seeding and index creation must be safe when two workers race: `insert_many(ordered=False)`, ignoring only duplicate-key errors (code 11000), and a fixed `_id` for singletons, as the shop-svc and settings-svc seeders do.
 - Every query that returns a list has a limit and, where it can, a projection. No unbounded `find()`.
 - Personal data follows the Data Schema's retention and erasure rules (D-2, D-4). Don't copy personal data into a new collection without a Data Schema entry.

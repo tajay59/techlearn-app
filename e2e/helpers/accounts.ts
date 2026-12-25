@@ -32,7 +32,8 @@ const SEED_SECRET = Buffer.from('12345678901234567890') // gitleaks:allow (throw
 
 /** A user of the seed (tests/seed/seed.py). Tests share them, so don't change them. */
 export function seedPerson(name: Role | 'second-student'): Person {
-  const role = name === 'second-student' ? 'student' : name
+  // The two students are readers: `viewer` is the one role for them (ACC-9).
+  const role = name === 'second-student' || name === 'student' ? 'viewer' : name
   return {
     email: `smoke-${name}@example.com`,
     username: `smoke_${name.replace('-', '_')}`,

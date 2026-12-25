@@ -96,7 +96,8 @@ async def _count_distinct(collection, match: dict, field: str) -> int:
     cursor = await collection.aggregate(
         [
             {"$match": {**match, field: {"$ne": None}}},
-            {"$group": {"_id": f"${field}"}},
+            # As text: an ID may be stored either way (Data Schema 3.2).
+            {"$group": {"_id": {"$toString": f"${field}"}}},
             {"$count": "n"},
         ],
         maxTimeMS=HEAVY_QUERY_MS,

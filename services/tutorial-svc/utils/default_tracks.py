@@ -7,8 +7,8 @@ scripts/data/home_tracks_2026_12.py submits for review. The home page shows a
 track only once it has a published tutorial, so none of them promises
 tutorials nobody has written.
 
-The service adds any of them that is missing each time it starts (main.py), and
-never changes one that exists: an admin's edits stay. Renaming a track here
+The service adds them to a new site, one that has no tracks at all (main.py).
+After that they are the admins': one that is changed or deleted stays so. Renaming a track here
 does not rename it on a running site; scripts/data/home_tracks_2026_12.py does
 that once, and retires RETIRED_TRACKS.
 """

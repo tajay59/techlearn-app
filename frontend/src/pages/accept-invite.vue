@@ -63,9 +63,7 @@ onMounted(async () => {
 })
 
 async function enter() {
-  await router.replace(
-    role.value === 'student' || role.value === 'viewer' ? '/learn' : '/dashboard',
-  )
+  await router.replace(role.value === 'viewer' ? '/learn' : '/dashboard')
 }
 
 /** The invitation is used by now, so the way on is the sign-in page. */

@@ -162,6 +162,14 @@ class AccessTokenVerifier:
         return self._bearer(authorization)
 
 
+def account_role(stored: str) -> str:
+    """The role of an account, from what is stored. Everyone who signed up used
+    to get `student`, which is `viewer` by another name (PRD ACC-9). Older
+    accounts keep it until scripts/migrations/0010-reader-role.py has run, and
+    the previous release still gives it."""
+    return "viewer" if stored == "student" else stored
+
+
 def require_admin(role: str) -> None:
     """Raise 403 unless the caller is an admin."""
     if role != "admin":

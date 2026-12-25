@@ -340,6 +340,9 @@ async def test_a_reader_with_a_deleted_tutorial_open_brings_no_progress_back(
         await with_account(db, tokens.user("student")),
     )
     tutorial_id = await create(api, author)
+    await db.tutorials.update_one(
+        {"_id": ObjectId(tutorial_id)}, {"$set": {"status": "published"}}
+    )
     url = f"/api/v1/progress/{tutorial_id}{path}"
     theirs = {"tutorial_id": ObjectId(tutorial_id)}
 

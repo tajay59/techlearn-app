@@ -5,12 +5,15 @@ from fastapi import FastAPI, HTTPException, Request
 
 from config import settings
 from db import mongodb, redis
+from db.indexes import INDEXES
 from db.mongodb import get_db
 from kafka import producer
 from routers import assets
 from routers.assets import _serve
+from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
+from techlearn_common.schemas import apply_schemas
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -26,54 +29,8 @@ async def lifespan(app: FastAPI):
     await mongodb.connect()
     await redis.connect()
     await producer.start()
-    db = mongodb.get_db()
-
-    # Full-text search on name (kept from original)
-    await db.assets.create_index([("original_name", "text")])
-
-    # Compound: dedup lookup — covers content_hash + deleted_at together
-    await db.assets.create_index(
-        [("content_hash", 1), ("deleted_at", 1)],
-        name="assets_content_hash_deleted",
-    )
-
-    # Compound: default list query (deleted_at filter + type filter + sort by upload time)
-    await db.assets.create_index(
-        [("deleted_at", 1), ("asset_type", 1), ("uploaded_at", -1)],
-        name="assets_list_type_time",
-    )
-
-    # Compound: purpose filter
-    await db.assets.create_index(
-        [("deleted_at", 1), ("purpose", 1), ("uploaded_at", -1)],
-        name="assets_list_purpose_time",
-    )
-
-    # Compound: tag filter
-    await db.assets.create_index(
-        [("deleted_at", 1), ("tags", 1), ("uploaded_at", -1)],
-        name="assets_list_tag_time",
-    )
-
-    # Compound: per-user listing (learner role sees only own assets)
-    await db.assets.create_index(
-        [("uploaded_by", 1), ("deleted_at", 1), ("uploaded_at", -1)],
-        name="assets_user_deleted_time",
-    )
-
-    # Trash query: deleted_at set, sorted descending
-    await db.assets.create_index(
-        [("deleted_at", -1)],
-        name="assets_trash_time",
-    )
-
-    # asset_refs indexes (unchanged)
-    await db.asset_refs.create_index([("asset_id", 1)])
-    await db.asset_refs.create_index(
-        [("asset_id", 1), ("tutorial_id", 1), ("block_id", 1)],
-        unique=True,
-    )
-
+    await apply_schemas(mongodb.get_db(), "asset-svc")
+    await ensure_indexes(mongodb.get_db(), INDEXES)
     yield
     app.state.image_executor.shutdown(wait=True)
     await producer.stop()

@@ -18,6 +18,7 @@ def _holds(value, condition):
         return value == condition
     checks = {
         "$ne": lambda want: value != want,
+        "$in": lambda want: value in want,
         "$lt": lambda want: value is not None and value < want,
         "$elemMatch": lambda want: any(_matches(item, want) for item in value or []),
     }
@@ -26,6 +27,23 @@ def _holds(value, condition):
 
 def _matches(doc, filter):
     return all(_holds(_get(doc, path), condition) for path, condition in filter.items())
+
+
+def find_by_address(docs, filter):
+    """What `find` gives techlearn_common.emails: `email` whatever its capitals,
+    and the rest of the filter as it is."""
+    rest = {k: v for k, v in filter.items() if k != "email"}
+
+    async def to_list(length=None):
+        await asyncio.sleep(0)
+        return [
+            dict(d)
+            for d in docs
+            if d.get("email", "").lower() == filter["email"].lower()
+            and _matches(d, rest)
+        ]
+
+    return SimpleNamespace(to_list=to_list)
 
 
 class Collection:
@@ -59,8 +77,11 @@ class Collection:
         found = self._find(filter)
         return dict(found[0]) if found else None
 
-    def find(self, filter, projection=None):
-        async def to_list(length):
+    def find(self, filter, projection=None, collation=None):
+        if collation:
+            return find_by_address(self.docs, filter)
+
+        async def to_list(length=None):
             await asyncio.sleep(0)
             return [dict(d) for d in self._find(filter)]
 

@@ -69,6 +69,8 @@ async def get_settings(
     doc = await db.platform_settings.find_one({}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Settings not initialised")
+    if doc.get("updated_by") is not None:
+        doc["updated_by"] = str(doc["updated_by"])
     return doc
 
 

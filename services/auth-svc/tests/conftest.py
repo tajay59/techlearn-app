@@ -14,3 +14,6 @@ for key, value in {
 }.items():
     os.environ[key] = value
 os.environ.pop("PASSWORD_HASH", None)
+
+# The API test fixtures (api, db, kafka_events, tokens), for tests/api/.
+pytest_plugins = ["techlearn_common.testing"]

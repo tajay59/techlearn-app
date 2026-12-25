@@ -38,14 +38,14 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Requirements | 99 | 50 | 149 |
 | Verified | 12 | 1 | 13 |
 | Partly automated | 18 | 1 | 19 |
-| Not yet verified | 24 | 4 | 28 |
+| Not yet verified | 27 | 4 | 31 |
 | By hand | 0 | 0 | 0 |
-| Failing | 27 | 2 | 29 |
-| No case | 18 | 42 | 60 |
+| Failing | 25 | 2 | 27 |
+| No case | 17 | 42 | 59 |
 | Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
 
-213 test cases; 103 of them have an automated test.
+214 test cases; 103 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **The first journeys are verified by tests.** Since 2026-12-22 the browser tests cover J-1 to J-7 (P1-22), besides the API tests of the critical modules (P1-20, P1-21). A case of a later journey is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as the tests of waves 2 and 3 (P2-21, P3-7) carry the case IDs.
@@ -173,9 +173,9 @@ PRD [section 6.2](PRD.md#62-learning-and-progress).
 | LRN-2 | Progress saved to the account, on any device | Must | Live | TAD 8.1; Data Schema 5.7 | `GET /progress/resume`, `GET /progress/{tutorial_id}`, `PUT /progress/{tutorial_id}` | Initial build | [TC-LRN-04](testing/cases/learning.md#tc-lrn-04-progress-follows-a-learner-to-another-device), [TC-LRN-05](testing/cases/learning.md#tc-lrn-05-reading-done-before-signing-in), [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete) | Not yet verified |
 | LRN-3 | My started and finished tutorials | Should | Live | Data Schema 5.7; APD F-2 | `/profile`; `GET /progress` | Initial build; P2-8 (FLOW-4: a link to the profile) | [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete), [TC-LRN-07](testing/cases/learning.md#tc-lrn-07-profile-lists-started-and-finished-tutorials), [TC-LRN-08](testing/cases/learning.md#tc-lrn-08-a-learner-who-hasnt-started-anything), [TC-LRN-09](testing/cases/learning.md#tc-lrn-09-a-started-tutorial-that-is-no-longer-published) | Not yet verified |
 | LRN-4 | Quizzes and their results | Must | Live | Data Schema 5.7 | `quiz`; `POST /progress/{tutorial_id}/quiz` | Initial build | [TC-LRN-10](testing/cases/learning.md#tc-lrn-10-answer-a-quiz-and-see-the-result), [TC-LRN-11](testing/cases/learning.md#tc-lrn-11-try-a-quiz-again), [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz) | Not yet verified |
-| LRN-5 | Signed-out readers on quizzes and polls | Must | Partial | APD 5.3 | `quiz` (open; score saved when signed in), `poll` (not gated) | P2-16 (TPF-3) | [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz), [TC-LRN-13](testing/cases/learning.md#tc-lrn-13-a-signed-out-reader-sees-log-in-to-participate-on-a-poll) | Failing: TC-LRN-13 (TPF-3) |
-| LRN-6 | Vote in polls and see the results | Should | Partial | Data Schema 5.19, D-7 | `poll` (votes kept only on the open page) | P2-16 | [TC-LRN-14](testing/cases/learning.md#tc-lrn-14-vote-in-a-poll-and-see-how-everyone-voted) | Failing: TC-LRN-14 (LRN-6 partial, TPF-3) |
-| LRN-7 | Flashcard and procedure progress saved | Should | Partial | Data Schema 5.7 | `procedure`; `GET`/`POST /progress/{tutorial_id}/flashcards/{block_id}/progress`, `…/procedure/{block_id}/progress` | Deploy PR #60 (P1-1); P2-16 | [TC-LRN-15](testing/cases/learning.md#tc-lrn-15-procedure-steps-stay-ticked), [TC-LRN-16](testing/cases/learning.md#tc-lrn-16-flashcard-progress-is-kept) | Not yet verified |
+| LRN-5 | Signed-out readers on quizzes and polls | Must | Partial | APD 5.3 | `quiz` (open; score saved when signed in), `poll` (voting when signed in) | P2-16 (TPF-3) | [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz), [TC-LRN-13](testing/cases/learning.md#tc-lrn-13-a-signed-out-reader-sees-log-in-to-participate-on-a-poll) | Not yet verified |
+| LRN-6 | Vote in polls and see the results | Should | Planned | Data Schema 5.19, D-7 | `poll`; `GET /tutorials/{tutorial_id}/polls/{block_id}`, `POST …/votes` | P2-16 | [TC-LRN-14](testing/cases/learning.md#tc-lrn-14-vote-in-a-poll-and-see-how-everyone-voted) | Not yet verified |
+| LRN-7 | Flashcard and procedure progress saved | Should | Partial | Data Schema 5.7 | `procedure`, `flashcard_deck`; `GET`/`POST`/`PUT /progress/{tutorial_id}/flashcards/{block_id}/progress`, `…/procedure/{block_id}/progress` | Deploy PR #60 (P1-1); P2-16 | [TC-LRN-15](testing/cases/learning.md#tc-lrn-15-procedure-steps-stay-ticked), [TC-LRN-16](testing/cases/learning.md#tc-lrn-16-flashcard-progress-is-kept) | Not yet verified |
 
 ### 5.3 Accounts and access
 
@@ -191,7 +191,7 @@ PRD [section 6.3](PRD.md#63-accounts-and-access).
 | ACC-6 | Edit my profile | Should | Partial | APD 5.2 | `/profile` (read-only) | P2-8 (FLOW-17) | [TC-ACC-19](testing/cases/accounts.md#tc-acc-19-change-my-name-e-mail-address-and-password) | Failing: TC-ACC-19 (FLOW-17) |
 | ACC-7 | Delete my own account and its data | Should | Planned | Data Schema 13.3, D-2; Security 10 | — | P4-2 | — | No case |
 | ACC-8 | Invite people with a role | Must | Live | TAD 6.1 (user-svc); ADR-0017; APD 5.2 | `/admin/users`, `/accept-invite`; `POST /users/invite`, `POST /auth/invite/check`, `POST /auth/invite/accept`; `email.user_invited` | Initial build | [TC-ACC-20](testing/cases/accounts.md#tc-acc-20-invite-an-outside-instructor-as-an-author), [TC-ACC-21](testing/cases/accounts.md#tc-acc-21-invite-a-learner), [TC-ACC-22](testing/cases/accounts.md#tc-acc-22-a-used-expired-or-damaged-invitation-link), [TC-NTF-11](testing/cases/notifications.md#tc-ntf-11-each-account-e-mail-arrives-with-what-it-needs) | Not yet verified |
-| ACC-9 | One reader role, `viewer` | Should | Planned | Data Schema 12.3 | — | P2-16 | — | No case |
+| ACC-9 | One reader role, `viewer` | Should | Planned | Data Schema 5.3 | `/register`, `/admin/users`; `scripts/migrations/0010-reader-role.py` | P2-16 | [TC-ACC-35](testing/cases/accounts.md#tc-acc-35-every-reader-is-a-viewer) | Not yet verified |
 | ACC-10 | Authenticator-app codes for admins | Must | Live | TRD SEC-9; Security SD-10 | — | P1-8 | [TC-ACC-24](testing/cases/accounts.md#tc-acc-24-an-admin-or-editor-without-an-app-sets-it-up-at-sign-in), [TC-ACC-25](testing/cases/accounts.md#tc-acc-25-sign-in-with-a-code), [TC-ACC-29](testing/cases/accounts.md#tc-acc-29-recovery-codes), [TC-ACC-32](testing/cases/accounts.md#tc-acc-32-turning-it-on-changing-the-app-turning-it-off), [TC-ACC-33](testing/cases/accounts.md#tc-acc-33-lost-phone-reset-by-an-admin-or-on-the-server) | Verified |
 
 ### 5.4 Authoring

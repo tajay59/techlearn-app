@@ -63,3 +63,8 @@ log "Loading the seed"
 log "Browser tests at $https"
 cd e2e
 BASE_URL="$https" npx playwright test "${browsers[@]}" "$@"
+cd ..
+
+# The seed's documents, and all that the tests made (DATA_SCHEMA D-8).
+log "Checking the stored documents against their schemas"
+docker compose exec -T tutorial-svc python - < scripts/data/check_documents.py

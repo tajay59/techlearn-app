@@ -37,10 +37,11 @@ from routers.publishing import (
     version_gone,
 )
 from techlearn_common.audit import Action, Version, record
+from techlearn_common.mongo import either_form, reference
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
-from utils.access import EDITOR_ROLES, author_gone, oid, own_id
+from utils.access import EDITOR_ROLES, author_gone, oid
 from utils.auth import get_current_user
 from utils.retention import new_pins, pin
 from utils.slug import MAX_SLUG_LENGTH
@@ -388,7 +389,7 @@ async def addable_tutorials(
         raise HTTPException(status_code=403)
     query: dict = {"status": {"$ne": "archived"}}
     if role not in EDITOR_ROLES:
-        query["author_id"] = own_id(user_id)
+        query["author_id"] = either_form(user_id)
     if q.strip():
         query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
     docs = await (
@@ -427,9 +428,7 @@ async def list_series(
         raise HTTPException(status_code=403)
     query: dict = {}
     if role not in EDITOR_ROLES:
-        query["author_id"] = (
-            ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id
-        )
+        query["author_id"] = reference(user_id)
     if status_filter:
         query["status"] = status_filter
     docs, total = await paging.find(db.series, query, [("updated_at", -1), ("_id", -1)])
@@ -476,7 +475,7 @@ async def create_series(
     doc = {
         "_id": series_id,
         "slug": body.slug or await _new_slug(db, body.content.title),
-        "author_id": ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id,
+        "author_id": reference(user_id),
         "status": "draft",
         "published_version_id": None,
         "published_at": None,
@@ -589,9 +588,7 @@ async def save_series(
                 "series_id": series["_id"],
                 "version_number": latest_number + 1,
                 "created_at": _now(),
-                "created_by": ObjectId(user_id)
-                if ObjectId.is_valid(user_id)
-                else user_id,
+                "created_by": reference(user_id),
                 "label": body.label,
                 "content": content,
                 **new_pins(body.label),
@@ -760,7 +757,7 @@ async def submit(
         version_details(latest["_id"], latest["version_number"]),
         {
             "workflow.submitted_at": _now(),
-            "workflow.submitted_by": user_id,
+            "workflow.submitted_by": reference(user_id),
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
@@ -785,7 +782,7 @@ async def request_changes(
         version_details(wf.get("review_version_id"), wf.get("review_version_number")),
         {
             "workflow.changes_requested_at": _now(),
-            "workflow.changes_requested_by": user_id,
+            "workflow.changes_requested_by": reference(user_id),
         },
         _PINS,
     )
@@ -816,7 +813,7 @@ async def approve(
         current_user,
         version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
-            "workflow.approved_by": user_id,
+            "workflow.approved_by": reference(user_id),
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
@@ -851,7 +848,7 @@ async def publish(
         {
             "published_version_id": version["_id"],
             "published_at": _now(),
-            "workflow.published_by": user_id,
+            "workflow.published_by": reference(user_id),
             "listing": await _listing_for(db, version),
         },
     )
@@ -921,7 +918,7 @@ async def push_live(
                 "published_version_id": version["_id"],
                 "updated_at": _now(),
                 "listing": await _listing_for(db, version),
-                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_by": reference(user_id),
                 "workflow.pushed_live_at": _now(),
             }
         },
@@ -958,7 +955,7 @@ async def archive(
         "archive",
         current_user,
         {},
-        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+        {"workflow.archived_by": reference(user_id), "workflow.archived_at": _now()},
     )
     # Archiving is final, so the tutorials are free to join another series.
     await db.tutorials.update_many(

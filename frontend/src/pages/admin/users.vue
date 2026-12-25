@@ -20,7 +20,7 @@ interface User {
   username: string
   email: string
   full_name: string
-  role: 'admin' | 'editor' | 'author' | 'student' | 'viewer'
+  role: 'admin' | 'editor' | 'author' | 'viewer'
   is_active: boolean
   invite_status: 'active' | 'pending' | 'disabled'
   created_at: string
@@ -46,7 +46,7 @@ const savingRole = ref(false)
 const showInvite = ref(false)
 const inviteEmail = ref('')
 const inviteName = ref('')
-const inviteRole = ref<User['role']>('student')
+const inviteRole = ref<User['role']>('viewer')
 const inviting = ref(false)
 
 // Delete confirm
@@ -62,7 +62,7 @@ const resetTarget = ref<User | null>(null)
 const resetting = ref(false)
 const resetCancel = ref<HTMLButtonElement | null>(null)
 
-const ROLES: User['role'][] = ['admin', 'editor', 'author', 'student']
+const ROLES: User['role'][] = ['admin', 'editor', 'author', 'viewer']
 
 // ── Counts ─────────────────────────────────────────────────────────────────
 
@@ -70,7 +70,7 @@ const counts = computed(() => ({
   admin: users.value.filter(u => u.role === 'admin' && u.invite_status !== 'pending').length,
   editor: users.value.filter(u => u.role === 'editor' && u.invite_status !== 'pending').length,
   author: users.value.filter(u => u.role === 'author' && u.invite_status !== 'pending').length,
-  student: users.value.filter(u => u.role === 'student' && u.invite_status !== 'pending').length,
+  viewer: users.value.filter(u => u.role === 'viewer' && u.invite_status !== 'pending').length,
   pending: users.value.filter(u => u.invite_status === 'pending').length,
 }))
 
@@ -258,7 +258,7 @@ async function confirmDelete() {
 function openInvite() {
   inviteEmail.value = ''
   inviteName.value = ''
-  inviteRole.value = 'student'
+  inviteRole.value = 'viewer'
   showInvite.value = true
 }
 
@@ -345,7 +345,7 @@ async function submitInvite() {
               { label: 'Admin', value: counts.admin, key: 'admin' },
               { label: 'Editor', value: counts.editor, key: 'editor' },
               { label: 'Author', value: counts.author, key: 'author' },
-              { label: 'Student', value: counts.student, key: 'student' },
+              { label: 'Viewer', value: counts.viewer, key: 'viewer' },
               { label: 'Invited · Pending', value: counts.pending, key: '_pending' },
             ]"
             :key="card.key"
@@ -366,7 +366,7 @@ async function submitInvite() {
         <!-- ── Filter pills ────────────────────────────────────────────────── -->
         <div class="flex items-center gap-2 mb-5">
           <button
-            v-for="f in ['all', 'admin', 'editor', 'author', 'student'] as const"
+            v-for="f in ['all', 'admin', 'editor', 'author', 'viewer'] as const"
             :key="f"
             class="px-3 py-1 rounded-full text-xs font-medium border transition-colors"
             :class="

@@ -43,7 +43,10 @@ class Sessions:
         ]
 
     async def update_many(self, filter, update):
-        found = [d for d in self.docs if all(d[k] == v for k, v in filter.items())]
+        def holds(value, want):
+            return value in want["$in"] if isinstance(want, dict) else value == want
+
+        found = [d for d in self.docs if all(holds(d[k], v) for k, v in filter.items())]
         for doc in found:
             doc.update(update["$set"])
         return SimpleNamespace(modified_count=len(found))
@@ -92,9 +95,9 @@ def update(s, **fields):
 @pytest.mark.parametrize(
     "fields, reason",
     [
-        (dict(role="student"), "role_changed"),
+        (dict(role="viewer"), "role_changed"),
         (dict(is_active=False), "deactivated"),
-        (dict(is_active=False, role="student"), "deactivated"),
+        (dict(is_active=False, role="viewer"), "deactivated"),
     ],
 )
 def test_a_new_role_or_a_deactivation_ends_all_of_the_persons_sessions(

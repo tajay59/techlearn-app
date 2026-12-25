@@ -28,7 +28,6 @@ interface BridgeState {
   id: string
   name: string
   url: string
-  bridge_enabled: boolean
   active: boolean
   state: 'connected' | 'reconnecting' | 'disconnected' | 'invalid_url' | 'refused_address' | 'idle'
   tls_version: string | null
@@ -72,7 +71,6 @@ const form = ref({
   password: '',
   qos_default: 1,
   reconnect_delay_ms: 3000,
-  bridge_enabled: false,
   active: true,
 })
 
@@ -165,7 +163,6 @@ function openCreate() {
     password: '',
     qos_default: 1,
     reconnect_delay_ms: 3000,
-    bridge_enabled: false,
     active: true,
   }
   showModal.value = true
@@ -181,7 +178,6 @@ function openEdit(b: BridgeState) {
     password: '',
     qos_default: 1,
     reconnect_delay_ms: 3000,
-    bridge_enabled: b.bridge_enabled,
     active: b.active,
   }
   showModal.value = true
@@ -196,7 +192,6 @@ async function saveBroker() {
       username: form.value.username || null,
       qos_default: form.value.qos_default,
       reconnect_delay_ms: form.value.reconnect_delay_ms,
-      bridge_enabled: form.value.bridge_enabled,
       active: form.value.active,
       type: 'external',
     }
@@ -731,10 +726,6 @@ function topicColor(topic: string): string {
               <label class="flex items-center gap-2 cursor-pointer">
                 <input v-model="form.active" type="checkbox" class="rounded" />
                 <span class="text-xs font-medium text-gray-700">Active</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="form.bridge_enabled" type="checkbox" class="rounded" />
-                <span class="text-xs font-medium text-gray-700">Mosquitto bridge</span>
               </label>
             </div>
 

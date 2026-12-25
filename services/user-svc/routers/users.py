@@ -12,6 +12,8 @@ from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserInvite, UserResponse, UserUpdate
 from techlearn_common.audit import record
+from techlearn_common.auth import account_role
+from techlearn_common.emails import find_by_email
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
@@ -73,7 +75,7 @@ async def invite_user(
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     token, invite_fields = _new_invite()
-    existing = await db.users.find_one({"email": body.email})
+    existing = await find_by_email(db.users, body.email)
     if existing and (
         existing.get("invite_status") != "pending" or existing.get("deleted_at")
     ):
@@ -197,14 +199,15 @@ async def update_user(
     if not before:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     result = {**before, **update}
-    if result["role"] != before["role"]:
+    role_before, role_after = account_role(before["role"]), account_role(result["role"])
+    if role_after != role_before:
         await record(
             db,
             current_user,
             "user.role_change",
             user_id,
-            role_from=before["role"],
-            role_to=result["role"],
+            role_from=role_before,
+            role_to=role_after,
         )
     if result.get("is_active") != before.get("is_active"):
         await record(
@@ -217,7 +220,7 @@ async def update_user(
     # deactivation signs the person out everywhere (ADR-0030).
     if before.get("is_active") and not result["is_active"]:
         await end_sessions(db, publish, user_id, "deactivated")
-    elif result["role"] != before["role"]:
+    elif role_after != role_before:
         await end_sessions(db, publish, user_id, "role_changed")
     await publish("user.updated", {"user_id": user_id, "changes": update})
     return _serialize(result)

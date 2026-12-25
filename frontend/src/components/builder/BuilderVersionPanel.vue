@@ -20,7 +20,6 @@ interface Version {
   version_number: number
   type: 'autosave' | 'manual' | 'published'
   label: string | null
-  diff_summary: string | null
   created_at: string
   created_by: string
 }
@@ -333,16 +332,8 @@ async function runCompare() {
           <span class="ml-auto text-[10px] text-gray-400">{{ fmtDate(v.created_at) }}</span>
         </div>
 
-        <!-- Label / diff summary -->
         <p v-if="v.label" class="text-xs text-gray-600 mb-1 truncate" :title="v.label">
           {{ v.label }}
-        </p>
-        <p
-          v-else-if="v.diff_summary"
-          class="text-xs text-gray-400 mb-1 truncate"
-          :title="v.diff_summary"
-        >
-          {{ v.diff_summary }}
         </p>
 
         <!-- Actions (hidden in compare mode) -->

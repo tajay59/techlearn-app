@@ -252,7 +252,7 @@ A status without a type of its own has the type `about:blank`, as RFC 9457 says.
 - **Two-step sign-in** ([ADR-0031](../adr/0031-second-factor-for-admins-and-editors.md)): for admins, editors and whoever has turned it on, sign-in returns `{"second_step": "code" | "setup", "challenge": "...", ...}` instead, with no cookie. `POST /api/v1/auth/login/code` (or `login/setup`, after setting up an app) with the challenge and a code signs in. The challenge works once and lasts 5 minutes (15 for a setup).
 - **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active. The old refresh token gets the same new one for 30 seconds; sent later, it ends the session ([ADR-0030](../adr/0030-session-records-and-short-access-tokens.md)). A refused refresh deletes the cookies. The SPA refreshes shortly before the access token expires, once more on a `401`, and silently on the first page load.
 - **Sign out:** `POST /api/v1/auth/logout` ends the session and clears the cookies. `POST /api/v1/auth/logout-all` ends all of the person's sessions.
-- **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `student` account and signs in.
+- **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `viewer` account and signs in.
 - Each service checks the access token itself, with auth-svc's public key (`utils/auth.py`); Kong doesn't.
 - A password reset, a role change, a deactivation and a deletion end all of the person's sessions, which also closes their WebSockets. An access token already issued works until it expires, at most 15 minutes.
 
@@ -270,8 +270,7 @@ A status without a type of its own has the type `about:blank`, as RFC 9457 says.
 | `admin` | Runs the platform | Everything, including users, settings, brokers, publishing |
 | `editor` | Reviews content | Reviews and approves tutorials, manages files and tracks |
 | `author` | Writes tutorials | Creates and edits their own tutorials and submits them |
-| `viewer` | Reads, signed in | Reads published tutorials and keeps progress |
-| `student` | Learner (the sign-up role) | As `viewer` |
+| `viewer` | Reads, signed in (the sign-up role) | Reads published tutorials, keeps progress and votes in polls |
 
 Each operation's role check is in its `x-roles`, and the per-route table is [ENDPOINTS.md](ENDPOINTS.md). Rules beyond the role (the author only, the uploader only, the tutorial's status) are in `x-access`. Where the two disagree with the PRD, the Data Schema's access rules (DATA-20) and this folder describe the code.
 

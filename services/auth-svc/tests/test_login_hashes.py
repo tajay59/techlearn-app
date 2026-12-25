@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import bcrypt
 import pytest
-from fakes import Collection
+from fakes import Collection, find_by_address
 from fastapi import BackgroundTasks, HTTPException, Response
 
 from routers.auth import login as login_route
@@ -24,6 +24,9 @@ class Users:
 
     async def find_one(self, filter):
         return next((d for d in self.docs if self._match(d, filter)), None)
+
+    def find(self, filter, projection=None, collation=None):
+        return find_by_address(self.docs, filter)
 
     async def update_one(self, filter, update):
         doc = await self.find_one(filter)

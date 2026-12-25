@@ -38,7 +38,7 @@ paths:
       summary: List brokers
       description: |
         Every broker, oldest first, without passwords. Any signed-in user may call
-        it, students included, and sees each broker's address and username
+        it, viewers included, and sees each broker's address and username
         (finding API-7). The SPA calls it only from the admin page.
       operationId: list_brokers_api_v1_mqtt_brokers_get
       x-source: services/mqtt-svc/routers/brokers.py:list_brokers
@@ -548,8 +548,6 @@ components:
           type: string
         url:
           type: string
-        bridge_enabled:
-          type: boolean
         active:
           type: boolean
         state:
@@ -605,9 +603,6 @@ components:
           - 2
         reconnect_delay_ms:
           type: integer
-        bridge_enabled:
-          type: boolean
-          description: Stored; nothing reads it.
         active:
           type: boolean
           description: Only active brokers are subscribed to.
@@ -648,10 +643,6 @@ components:
           type: integer
           title: Reconnect Delay Ms
           default: 3000
-        bridge_enabled:
-          type: boolean
-          title: Bridge Enabled
-          default: false
         active:
           type: boolean
           title: Active
@@ -706,11 +697,6 @@ components:
           - type: integer
           - type: 'null'
           title: Reconnect Delay Ms
-        bridge_enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Bridge Enabled
         active:
           anyOf:
           - type: boolean

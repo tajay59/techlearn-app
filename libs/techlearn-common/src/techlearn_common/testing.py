@@ -36,7 +36,9 @@ import copy
 import importlib
 import os
 import secrets
+import sys
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -267,9 +269,74 @@ async def _drop_database(name: str) -> None:
         await client.close()
 
 
+TEST_WRITES = (
+    "insert_one",
+    "insert_many",
+    "update_one",
+    "update_many",
+    "replace_one",
+    "find_one_and_update",
+)
+
+
+@pytest.fixture
+def made_by_tests(monkeypatch) -> dict[str, list]:
+    """By collection, the documents that a test itself wrote or changed. They
+    often have only the fields that the test is about."""
+    ids: dict[str, list] = defaultdict(list)
+    if _optional_module("pymongo") is None:
+        return ids
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    def noting(name, original):
+        async def write(self, first, *args, **kwargs):
+            mine = ids[self.name]
+            if not name.startswith("insert"):
+                mine += await self.distinct("_id", first)
+            result = await original(self, first, *args, **kwargs)
+            for one in ("inserted_id", "upserted_id"):
+                mine.append(getattr(result, one, None))
+            mine += getattr(result, "inserted_ids", [])
+            return result
+
+        def call(self, *args, **kwargs):
+            caller = sys._getframe(1)
+            while caller.f_back and caller.f_code.co_filename == __file__:
+                caller = caller.f_back  # `overtake` below calls it for a test
+            path = caller.f_code.co_filename.replace(os.sep, "/")
+            doing = write if "/tests/" in path else original
+            return doing(self, *args, **kwargs)
+
+        return call
+
+    for name in TEST_WRITES:
+        original = getattr(AsyncCollection, name)
+        monkeypatch.setattr(AsyncCollection, name, noting(name, original))
+    return ids
+
+
+async def _check_documents(database: str, made_by_tests: dict[str, list]) -> None:
+    """Fail the test if the service left a document that doesn't fit its
+    collection's schema (techlearn_common.schemas, DATA_SCHEMA D-8)."""
+    from pymongo import AsyncMongoClient
+
+    from techlearn_common.schemas import COLLECTIONS, misfits
+
+    async with AsyncMongoClient(os.environ[MONGO_ENV]) as client:
+        db = client[database]
+        wrong = {
+            name: found
+            for name in COLLECTIONS
+            if (found := await misfits(db, name, but_not=made_by_tests[name]))
+        }
+    if wrong:
+        pytest.fail(f"documents that don't fit their schema: {wrong}", pytrace=False)
+
+
 @pytest_asyncio.fixture
-async def api(test_database, kafka_events):
-    """The service's app, started, behind an httpx client."""
+async def api(test_database, kafka_events, made_by_tests):
+    """The service's app, started, behind an httpx client. What the service
+    stored during the test must fit the collections' schemas."""
     import httpx
 
     main = importlib.import_module("main")  # the service in the current folder
@@ -282,6 +349,7 @@ async def api(test_database, kafka_events):
                 transport=transport, base_url="http://test"
             ) as client:
                 yield client
+        await _check_documents(test_database, made_by_tests)
     finally:
         await _drop_database(test_database)
         await _flush_redis()

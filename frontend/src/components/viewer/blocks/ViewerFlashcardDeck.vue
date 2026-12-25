@@ -88,27 +88,30 @@ onMounted(() => loadProgress())
 
 // ── Self-assessment ────────────────────────────────────────────────────────────
 
-async function markKnown(card: FlashCard) {
+function markKnown(card: FlashCard) {
   known.value.add(card.id)
   learning.value.delete(card.id)
-  await saveProgress(card.id, true)
+  saveProgress({ card_id: card.id, known: true })
   if (currentIdx.value >= deck.value.length - 1) currentIdx.value = 0
   else go(1)
 }
 
-async function markLearning(card: FlashCard) {
+function markLearning(card: FlashCard) {
   learning.value.add(card.id)
   known.value.delete(card.id)
-  await saveProgress(card.id, false)
+  saveProgress({ card_id: card.id, known: false })
   go(1)
 }
 
-function reset() {
+/** From the first card, with none known. "Review again" does the same and shows
+ *  only the cards not known yet. */
+function reset(review = false) {
   known.value = new Set()
   learning.value = new Set()
-  reviewOnly.value = false
+  reviewOnly.value = review
   currentIdx.value = 0
   isFlipped.value = false
+  saveProgress({ known: [], learning: [] })
 }
 
 // ── Backend progress ───────────────────────────────────────────────────────────
@@ -119,21 +122,29 @@ async function loadProgress() {
   if (!url) return
   try {
     const res = await api.get<{ known: string[]; learning: string[] }>(url)
-    known.value = new Set(res.data.known ?? [])
-    learning.value = new Set(res.data.learning ?? [])
+    // The author may have removed cards since.
+    const cards = new Set(allCards.value.map(c => c.id))
+    known.value = new Set((res.data.known ?? []).filter(id => cards.has(id)))
+    learning.value = new Set((res.data.learning ?? []).filter(id => cards.has(id)))
   } catch {
     /* not yet saved — silently ignore */
   }
 }
 
-async function saveProgress(cardId: string, isKnown: boolean) {
+const unsaved = ref(false)
+
+/** One card, or the whole deck. */
+async function saveProgress(
+  change: { card_id: string; known: boolean } | { known: string[]; learning: string[] },
+) {
   if (!auth.isAuthenticated || !props.tutorialId) return
   const url = blockProgressUrl(props.tutorialId, 'flashcards', props.block.id) // Security model TH-65
   if (!url) return
   try {
-    await api.post(url, { card_id: cardId, known: isKnown })
+    await ('card_id' in change ? api.post(url, change) : api.put(url, change))
+    unsaved.value = false
   } catch {
-    /* non-fatal */
+    unsaved.value = true
   }
 }
 </script>
@@ -194,6 +205,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           <span>{{ Math.round((known.size / allCards.length) * 100) }}%</span>
         </div>
         <VProgressLinear
+          aria-label="Cards known"
           :model-value="(known.size / allCards.length) * 100"
           :color="colour('success')"
           bg-color="var(--b-surface-2)"
@@ -214,19 +226,8 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           You've marked all {{ allCards.length }} cards as known.
         </p>
         <div class="flex gap-3 justify-center">
-          <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
-          <VBtn
-            variant="outlined"
-            :color="colour('warning')"
-            @click="
-              () => {
-                reviewOnly = true
-                known = new Set()
-                currentIdx = 0
-                isFlipped = false
-              }
-            "
-          >
+          <VBtn variant="tonal" :color="colour('success')" @click="reset()">Start over</VBtn>
+          <VBtn variant="outlined" :color="colour('warning')" @click="reset(true)">
             Review again
           </VBtn>
         </div>
@@ -331,7 +332,13 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
         <!-- Navigation -->
         <div class="flex items-center justify-between gap-3">
-          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(-1)">
+          <VBtn
+            variant="outlined"
+            size="small"
+            aria-label="Previous card"
+            :disabled="deck.length <= 1"
+            @click="go(-1)"
+          >
             <AppIcon icon="arrow_back" class="text-[16px]" />
           </VBtn>
 
@@ -342,7 +349,13 @@ async function saveProgress(cardId: string, isKnown: boolean) {
             {{ isFlipped ? 'Hide answer' : 'Reveal answer' }}
           </button>
 
-          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(1)">
+          <VBtn
+            variant="outlined"
+            size="small"
+            aria-label="Next card"
+            :disabled="deck.length <= 1"
+            @click="go(1)"
+          >
             <AppIcon icon="arrow_forward" class="text-[16px]" />
           </VBtn>
         </div>
@@ -361,6 +374,10 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           </VChip>
         </div>
       </template>
+      <!-- The card is marked here, but not on the reader's account -->
+      <p v-if="unsaved" role="status" class="mt-3 text-center text-sm text-b-muted">
+        Your last change wasn't saved. It is only on this page.
+      </p>
     </template>
   </div>
 </template>

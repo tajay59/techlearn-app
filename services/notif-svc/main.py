@@ -4,7 +4,9 @@ from fastapi import FastAPI
 
 from config import settings
 from db import mongodb
+from db.indexes import INDEXES
 from kafka import consumer
+from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
@@ -15,6 +17,7 @@ configure_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await mongodb.connect()
+    await ensure_indexes(mongodb.get_db(), INDEXES)
     await consumer.start()
     yield
     await consumer.stop()

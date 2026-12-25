@@ -53,7 +53,7 @@ Make it easy to learn electronics, IoT and software engineering by building real
 | Publishing | A published tutorial must be unpublished before it can change | Full review for first publication; editors and admins can push later fixes live without another review |
 | Styling | Global theme only; no per-block colour or font overrides (AC-10) | Per-block styling is a feature; the theme sets the defaults |
 | Polls | Login required to take part | Kept; in addition, votes are counted, and the author chooses for each poll who sees the results |
-| Roles | Admin, author, editor, viewer / student | One reader role, `viewer`; the `student` role is removed |
+| Roles | Admin, author, editor, viewer / student | One reader role, `viewer`; `student` is gone |
 | Search engines | Not stated | Public pages are delivered fully built by the server, so search engines and link previews read the whole page |
 | Licence | Not stated | Text and images under CC BY-NC-SA 4.0, code under MIT; invited instructors keep copyright and license their tutorials to TechLearn |
 | Notifications | In-app only, no e-mail | Workflow notifications stay in-app; e-mail is used only for account events (sign-up code, password reset, invitation) |
@@ -92,7 +92,7 @@ Speed and availability targets (page load, search time, live-data delay, uptime)
 | **Editor** | A trusted reviewer | Review submissions, send them back with feedback or approve them, and fix published tutorials quickly |
 | **Admin** | Runs the platform | Publish, manage people and roles, set the look of the site, connect MQTT brokers, run the shop catalogue, and see how tutorials are used |
 
-Account roles today are `student` (everyone who signs up), `viewer`, `author`, `editor` and `admin`; `student` and `viewer` give the same access. The product owner decided on 2026-12-15 to keep one reader role, `viewer`, and to remove `student` (ACC-9).
+Account roles are `viewer` (everyone who signs up), `author`, `editor` and `admin`. A second reader role, `student`, gave the same access; the product owner decided on 2026-12-15 to keep `viewer` alone (ACC-9).
 
 ---
 
@@ -129,9 +129,9 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | LRN-2 | signed-in learner | have my progress saved to my account and resume where I left off on any device | Must | Live | |
 | LRN-3 | signed-in learner | see the tutorials I have started and finished, and resume one from my profile | Should | Live | |
 | LRN-4 | reader | answer quizzes and see my result, and have the score saved when I'm signed in | Must | Live | Until 2026-12-21 only signed-in learners could answer |
-| LRN-5 | reader without an account | answer a quiz and be told that signing in saves the score; see "Log in to participate" on a poll, not an error | Must | Partial | Quizzes do. Polls don't ask anyone to sign in: anyone can vote (LRN-6) |
-| LRN-6 | signed-in learner | vote in a poll and, where the author allows it, see how everyone voted | Should | Partial | A vote isn't saved anywhere, not even in the reader's browser: it is gone when the page reloads, the results show only the reader's own choice, and "Vote again" lets anyone vote as often as they like. Decision of 2026-12-15: in each poll's settings, the author chooses whether results are shown to everyone, to voters only, or to nobody |
-| LRN-7 | signed-in learner | have my flashcard and step-by-step procedure progress saved | Should | Partial | Saving works, but tutorials that use the flashcard deck block can't be saved at the moment (BLK-1) |
+| LRN-5 | reader without an account | answer a quiz and be told that signing in saves the score; see "Log in to participate" on a poll, not an error | Must | Partial | Quizzes do. Polls do on `main`, Live once deployed |
+| LRN-6 | signed-in learner | vote in a poll and, where the author allows it, see how everyone voted | Should | Planned | Built on `main`, Live once deployed: one vote per person, which is final. Decision of 2026-12-15: in each poll's settings, the author chooses whether results are shown to everyone, to voters only, or to nobody |
+| LRN-7 | signed-in learner | have my flashcard and step-by-step procedure progress saved | Should | Partial | Saving works. On `main`, Live once deployed: starting a deck over is saved too, and the page says when a change couldn't be saved |
 
 ### 6.3 Accounts and access
 
@@ -145,7 +145,7 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | ACC-6 | user | edit my profile | Should | Partial | The profile page shows reading progress but can't change anything; only an admin can change a user's details |
 | ACC-7 | user | delete my account and its data myself | Should | Planned | Only an admin can delete an account today |
 | ACC-8 | admin | invite people by e-mail with a role, including outside instructors as authors | Must | Live | Since 2026-12-16 the invitation e-mail has a link, valid for 7 days, where the invited person sets a password. Before, the account had no password and an admin had to step in (TAD RISK-24) |
-| ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Sign-up gives `student` today; `student` is removed and existing student accounts become viewers |
+| ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Built on `main`, Live once deployed: accounts that hold `student` count as viewers, and `scripts/migrations/0010-reader-role.py` changes them |
 | ACC-10 | admin or editor | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Live | Decision of 2026-12-15; editors too, and anyone may turn it on. How it works: [TRD](TRD.md) SEC-9, [ADR-0031](adr/0031-second-factor-for-admins-and-editors.md) |
 
 ### 6.4 Authoring

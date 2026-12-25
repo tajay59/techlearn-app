@@ -422,7 +422,7 @@ The default look is what a block shows before the author changes anything. The [
 | `math_equation` | KaTeX in `--b-ink`, centred when shown as a block |
 | `html_embed`, `sim_*` | A bordered frame with a slim header strip (title, "open full screen"). Their content isn't themed (section 4) |
 | `quiz` | A bordered card. Options are rows with a radio or checkbox. The selected option has a brand border and tint. After checking, correct and wrong answers are marked with an icon and the words "Correct" or "Not quite", in success or danger colours, never colour alone. The score is in `data` style |
-| `poll` | Options as rows; results as brand-coloured bars with the percentage and count as text |
+| `poll` | Options as rows; results as bars, the reader's own option in the brand tint, with the percentage and count as text |
 | `flashcard_deck` ✗ | A card that flips (a fade under reduced motion); progress in mono (`3 / 12`) |
 | `image_hotspot` ✗ | Numbered pins in the brand colour with a white ring, keyboard-focusable; tooltip card on focus or click |
 | `procedure` | Numbered steps on a vertical line; a done step shows a success tick and its number crossed out |
@@ -575,7 +575,7 @@ Public readers (hobbyists, makers, students and hardware customers who arrive fr
 | block | One element of a tutorial page | component, widget (in the interface) |
 | broker, topic | MQTT, as engineers say it | channel, feed |
 | submit for review, request changes, approve, publish | The workflow (PRD section 6) | send, reject |
-| learner | Someone reading or taking quizzes | student or viewer, which are role names |
+| learner | Someone reading or taking quizzes | viewer, which is a role name |
 
 ### 11.4 E-mails
 

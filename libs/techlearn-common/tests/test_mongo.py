@@ -21,7 +21,9 @@ if os.environ.get("TL_IMPL") == "service":
 from techlearn_common.mongo import (  # noqa: E402
     CLIENT_OPTIONS,
     MongoConnection,
+    either_form,
     object_id,
+    reference,
 )
 
 URI = "mongodb://127.0.0.1:1/techlearn-tests"
@@ -153,3 +155,14 @@ def test_an_id_that_isnt_well_formed_is_not_found(bad):
 def test_a_well_formed_id_is_read():
     text = "675f9a1c2b3e4d5f6a7b8c9d"
     assert str(object_id(text)) == text
+
+
+def test_a_reference_is_stored_as_its_targets_id():
+    text = "675f9a1c2b3e4d5f6a7b8c9d"
+    assert reference(text) == object_id(text)
+    assert either_form(text) == {"$in": [text, object_id(text)]}
+
+
+def test_a_reference_to_nothing_stays_as_it_is():
+    assert reference("smoke-user") == "smoke-user"
+    assert either_form("smoke-user") == {"$in": ["smoke-user"]}

@@ -31,6 +31,8 @@ files = [
     "routers/locks.py",
     "utils/access.py",
     "routers/versions.py",
+    "routers/polls.py",
+    "utils/polls.py",
     "utils/retention.py",
     "utils/auth.py",
 ]
@@ -69,8 +71,11 @@ files = []
 floor = 90
 files = [
     "src/techlearn_common/audit.py",
+    "src/techlearn_common/emails.py",
     "src/techlearn_common/events.py",
     "src/techlearn_common/event_fields.py",
+    "src/techlearn_common/indexes.py",
+    "src/techlearn_common/schemas.py",
     "src/techlearn_common/paging.py",
     "src/techlearn_common/problems.py",
     "src/techlearn_common/times.py",

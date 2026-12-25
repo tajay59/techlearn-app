@@ -2,6 +2,15 @@
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
+import type { PollProps } from '@/types/blocks'
+import {
+  newOptionId,
+  pollOptions,
+  resultsVisibility,
+  storedOptions,
+  type PollOption,
+  type ResultsVisibility,
+} from '@/utils/poll'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
@@ -15,17 +24,19 @@ const tab = ref('component')
 
 // ── Options state ──────────────────────────────────────────────────────────────
 
-const localOptions = ref<string[]>(JSON.parse(JSON.stringify(p.value.options ?? [])))
+// Every option keeps its ID, so that votes stay with it when it is moved or
+// reworded.
+const localOptions = ref<PollOption[]>(pollOptions(props.block.props as PollProps))
 const newOption = ref('')
 
 function pushOptions() {
-  update('options', [...localOptions.value])
+  for (const [key, value] of Object.entries(storedOptions(localOptions.value))) update(key, value)
 }
 
 function addOption() {
   const text = newOption.value.trim()
   if (!text) return
-  localOptions.value.push(text)
+  localOptions.value.push({ id: newOptionId(), text })
   newOption.value = ''
   pushOptions()
 }
@@ -35,27 +46,29 @@ function removeOption(i: number) {
   pushOptions()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localOptions.value[i - 1], localOptions.value[i]] = [
-    localOptions.value[i],
-    localOptions.value[i - 1],
-  ]
-  pushOptions()
-}
-
-function moveDown(i: number) {
-  if (i >= localOptions.value.length - 1) return
-  ;[localOptions.value[i], localOptions.value[i + 1]] = [
-    localOptions.value[i + 1],
-    localOptions.value[i],
-  ]
+function move(i: number, by: -1 | 1) {
+  const options = localOptions.value
+  if (!options[i + by]) return
+  ;[options[i], options[i + by]] = [options[i + by], options[i]]
   pushOptions()
 }
 
 function updateOption(i: number, text: string) {
-  localOptions.value[i] = text
+  localOptions.value[i].text = text
   pushOptions()
+}
+
+// ── Results ────────────────────────────────────────────────────────────────────
+
+const VISIBILITY = [
+  { value: 'everyone', title: 'Everyone' },
+  { value: 'voters', title: 'People who have voted' },
+  { value: 'nobody', title: 'Nobody' },
+]
+
+function setVisibility(value: ResultsVisibility) {
+  update('results_visibility', value)
+  update('show_results_after', value !== 'nobody') // for the previous release
 }
 </script>
 
@@ -96,18 +109,15 @@ function updateOption(i: number, text: string) {
                 <VDivider />
 
                 <div class="space-y-1">
-                  <div class="flex items-center justify-between py-1">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Show results after voting</span>
-                      <p class="text-[10px] text-gray-400">Display vote percentages on submit</p>
-                    </div>
-                    <VSwitch
-                      :model-value="(p.show_results_after ?? true) !== false"
+                  <div class="py-1">
+                    <VSelect
+                      :model-value="resultsVisibility(block.props as PollProps)"
+                      :items="VISIBILITY"
+                      label="Who sees the results"
                       density="compact"
+                      variant="outlined"
                       hide-details
-                      color="primary"
-                      @update:model-value="v => update('show_results_after', v)"
-                      inset
+                      @update:model-value="setVisibility"
                     />
                   </div>
 
@@ -146,9 +156,13 @@ function updateOption(i: number, text: string) {
                 </p>
 
                 <!-- Option rows -->
-                <div v-for="(opt, i) in localOptions" :key="i" class="flex items-center gap-1.5">
+                <div
+                  v-for="(opt, i) in localOptions"
+                  :key="opt.id"
+                  class="flex items-center gap-1.5"
+                >
                   <VTextField
-                    :model-value="opt"
+                    :model-value="opt.text"
                     density="compact"
                     variant="solo-inverted"
                     flat
@@ -160,19 +174,22 @@ function updateOption(i: number, text: string) {
                   <button
                     class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30 transition-colors"
                     :disabled="i === 0"
-                    @click="moveUp(i)"
+                    aria-label="Move up"
+                    @click="move(i, -1)"
                   >
                     <AppIcon icon="arrow_upward" class="text-[13px]" />
                   </button>
                   <button
                     class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30 transition-colors"
                     :disabled="i === localOptions.length - 1"
-                    @click="moveDown(i)"
+                    aria-label="Move down"
+                    @click="move(i, 1)"
                   >
                     <AppIcon icon="arrow_downward" class="text-[13px]" />
                   </button>
                   <button
                     class="w-6 h-6 flex items-center justify-center rounded text-red-300 hover:text-red-600 hover:bg-red-50 transition-colors"
+                    aria-label="Remove option"
                     @click="removeOption(i)"
                   >
                     <AppIcon icon="close" class="text-[13px]" />

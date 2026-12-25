@@ -626,9 +626,8 @@ components:
           - author
           - editor
           - viewer
-          - student
           title: Role
-          default: student
+          default: viewer
       type: object
       required:
       - email
@@ -655,7 +654,6 @@ components:
           - author
           - editor
           - viewer
-          - student
           title: Role
         is_active:
           type: boolean
@@ -707,7 +705,6 @@ components:
             - author
             - editor
             - viewer
-            - student
           - type: 'null'
           title: Role
         is_active:

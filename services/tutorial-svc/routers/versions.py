@@ -57,6 +57,7 @@ async def list_versions(
     for v in versions:
         v["id"] = str(v.pop("_id"))
         v["tutorial_id"] = str(v["tutorial_id"])
+        v["created_by"] = str(v.get("created_by"))
     return paging.answer(versions, total)
 
 
@@ -181,6 +182,7 @@ async def get_version(
         raise HTTPException(status_code=404)
     version["id"] = str(version.pop("_id"))
     version["tutorial_id"] = str(version["tutorial_id"])
+    version["created_by"] = str(version.get("created_by"))
     return version
 
 
@@ -235,7 +237,6 @@ async def restore_version(
             "label": label,
             "type": "manual",
             "page_tree": source["page_tree"],
-            "diff_summary": f"Restored from version {source['version_number']}",
             **retention.new_pins(label),
         }
     )

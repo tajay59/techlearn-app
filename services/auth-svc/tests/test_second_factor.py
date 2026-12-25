@@ -30,6 +30,7 @@ import routers.second_factor as routes
 import utils.account_notices as notices
 import utils.sessions as sessions
 from models.auth import CodeRequest, PasswordAndCode, ResetRequest, SetupRequest
+from techlearn_common.auth import account_role
 from utils import challenges, passwords, second_factor
 from utils.auth import decode_access_token
 
@@ -271,7 +272,7 @@ def test_whoever_has_one_gets_no_session_from_the_password(s, role):
     assert not jar and s.db.sessions.docs == []
     status, answer, jar = code_step(s, answer.challenge, app.code())
     assert status == 200 and jar["refresh_token"].value
-    assert decode_access_token(answer.access_token)["role"] == role
+    assert decode_access_token(answer.access_token)["role"] == account_role(role)
     assert s.db.sessions.docs[0]["second_factor"] is True
 
 

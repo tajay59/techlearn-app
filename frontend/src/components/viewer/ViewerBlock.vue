@@ -269,10 +269,8 @@ function simSrc(src: unknown): string {
 
       <ViewerPoll
         v-else-if="block.type === 'poll'"
-        :question="p.question"
-        :options="p.options"
-        :multiple="p.multiple"
-        :show-results-after="p.show_results_after"
+        :block="block"
+        :tutorial-id="tutorialId"
         :bg-override="bgOverride"
       />
 

@@ -212,7 +212,11 @@ export interface QuizProps {
 export interface PollProps {
   question?: string
   options?: string[]
+  /** The same options with the IDs that votes are counted by (utils/poll.ts). */
+  choices?: { id: string; text: string }[]
   multiple?: boolean
+  results_visibility?: 'everyone' | 'voters' | 'nobody'
+  /** What results_visibility replaces; still written for the previous release. */
   show_results_after?: boolean
 }
 

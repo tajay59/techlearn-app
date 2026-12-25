@@ -20,6 +20,7 @@ from pymongo import ReturnDocument
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.auth import SecondStep, TokenResponse
+from techlearn_common.auth import account_role
 from utils.passwords import hash_password
 from utils.sign_in import ask_second_step, finish_sign_in, second_step
 
@@ -57,7 +58,7 @@ async def check_invite(body: InviteCheck, db=Depends(get_db)):
     return {
         "email": user["email"],
         "full_name": user.get("full_name") or "",
-        "role": user["role"],
+        "role": account_role(user["role"]),
     }
 
 

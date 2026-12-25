@@ -48,8 +48,9 @@ def recover_stuck_pending():
     for asset in stuck:
         from workers.transcode_task import transcode_video
 
+        uploader = asset.get("uploaded_by")
         transcode_video.delay(
-            asset["_id"], asset["storage_path"], asset.get("uploaded_by")
+            asset["_id"], asset["storage_path"], str(uploader) if uploader else None
         )
     if stuck:
         logger.info("recover_stuck_pending: re-queued %d stuck transcodes", len(stuck))

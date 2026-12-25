@@ -201,6 +201,17 @@ log "Workflow checks"
 "${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
 "$PYTHON" scripts/ci/workflow_check.py "$BASE_URL"
 
+# What the services stored so far fits the collections' schemas (DATA_SCHEMA
+# D-8). MongoDB's log also tells of documents that are gone by now; it holds
+# them whole, so it isn't printed.
+"${COMPOSE[@]}" exec -T tutorial-svc python - < scripts/data/check_documents.py \
+  || fail "documents that don't fit their schema (listed above)"
+warnings="$("${COMPOSE[@]}" logs --no-color mongodb | grep -c 'Document would fail validation' || true)"
+[[ "$warnings" == 0 ]] || fail "MongoDB warned about $warnings writes that don't fit a schema"
+unset_schemas="$("${COMPOSE[@]}" logs --no-color | grep -cE 'schemas_not_allowed|schemas_failed' || true)"
+[[ "$unset_schemas" == 0 ]] || fail "a service could not set the schemas of its collections"
+pass "stored documents fit their collections' schemas"
+
 # Only nginx may publish ports to the host in production.
 exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"
 [[ -z "$exposed" ]] || fail "services publishing host ports in production: $exposed"

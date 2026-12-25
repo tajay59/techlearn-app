@@ -16,11 +16,12 @@ from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
 from routers.publishing import refused_transition
 from techlearn_common.audit import record
+from techlearn_common.mongo import either_form, reference
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils import home_counts, mqtt_access
-from utils.access import get_editable_tutorial, oid, own_id
+from utils.access import get_editable_tutorial, oid
 from utils.auth import get_current_user
 from utils.details import (
     check_may_change_details,
@@ -114,7 +115,7 @@ async def list_tutorials(
         raise HTTPException(status_code=403)
     query: dict = {"status": status_filter} if status_filter else {}
     if role == "author":
-        query["author_id"] = own_id(user_id)  # for their Dashboard (PRD PUB-6)
+        query["author_id"] = either_form(user_id)  # for their Dashboard (PRD PUB-6)
     tutorials, total = await paging.find(db.tutorials, query, [("_id", -1)])
     return paging.answer([_serialize(t) for t in tutorials], total)
 
@@ -138,9 +139,8 @@ async def create_tutorial(
         "category": category,
         "track_id": track_id,
         "tags": body.tags,
-        "author_id": user_id,
+        "author_id": reference(user_id),
         "status": "draft",
-        "current_version_id": None,
         "published_version_id": None,
         "search_text": "",
         "created_at": datetime.now(UTC),
@@ -194,34 +194,14 @@ async def list_published(
     if tags:
         match["tags"] = {"$in": tags.split(",")}
 
-    # $facet buffers its input (up to 100 MB), so the large fields are dropped
-    # before it: with whole tutorials, a few cache misses at once pushed
-    # MongoDB past its memory limit (roadmap P1-25).
-    pipeline = [
-        {"$match": match},
-        {"$project": _LIST_PROJECTION},
-        {
-            "$facet": {
-                "items": [
-                    # _id settles ties: tutorials published in the same instant (a
-                    # bulk import) otherwise change order between pages, and the
-                    # pages repeat some and never show others.
-                    {"$sort": {"published_at": -1, "_id": -1}},
-                    {"$skip": paging.skip},
-                    {"$limit": paging.per_page},
-                ],
-                "meta": [{"$count": "total"}],
-            }
-        },
-    ]
-
-    cursor = await db.tutorials.aggregate(pipeline)
-    result = await cursor.to_list(length=1)
-    facet = result[0] if result else {"items": [], "meta": []}
-
-    total = facet["meta"][0]["total"] if facet["meta"] else 0
-    serialized = [_serialize(t) for t in facet["items"]]
-    serialized = await _enrich_with_authors(serialized, db)
+    # Read in the order of the index {status, published_at}, so a page reads its
+    # own tutorials only, without the large fields (roadmap P1-25). _id settles
+    # ties: tutorials published in the same instant (a bulk import) otherwise
+    # change order between pages, and the pages repeat some and never show others.
+    tutorials, total = await paging.find(
+        db.tutorials, match, [("published_at", -1), ("_id", -1)], _LIST_PROJECTION
+    )
+    serialized = await _enrich_with_authors([_serialize(t) for t in tutorials], db)
     payload = paging.answer(serialized, total)
 
     try:
@@ -464,12 +444,13 @@ async def update_tutorial(
 
 async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
     """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
-    readers' progress, the notifications about it, the list of files picked for
+    readers' progress and poll votes, the notifications about it, the list of files picked for
     it (`asset_refs`, asset-svc's, until that is retired) and its editing lock.
     Older documents may hold the ID as a string, so both forms are matched."""
-    either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
+    either = {"tutorial_id": either_form(str(tutorial_id))}
     await db.versions.delete_many(either)
     await db.progress.delete_many(either)
+    await db.poll_votes.delete_many(either)
     await db.notifications.delete_many(either)
     await db.asset_refs.delete_many(either)
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")

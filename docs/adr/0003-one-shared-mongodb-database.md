@@ -30,7 +30,7 @@ As built, between options 2 and 3: one MongoDB database, `techlearn`, on a singl
 | `search-svc` | `versions` | `tutorials.search_text` |
 | `asset-svc` | `tutorials` | |
 
-`user-svc` creates the indexes for `users`, `tutorials`, `versions`, `assets`, `progress`, `analytics_events` and `mqtt_brokers` at startup (`db/indexes.py`); `asset-svc`, `shop-svc` and `tutorial-svc` create some of their own.
+At the time, `user-svc` created most services' indexes. Since roadmap P2-13 each service creates those of its own collections at startup (`db/indexes.py`).
 
 From now on, the owner service alone changes a collection's shape. The Data Schema (documentation index #4) lists each collection's owner and every service that reads or writes it, and a new cross-service access is added there in the same pull request.
 

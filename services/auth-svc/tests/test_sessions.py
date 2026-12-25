@@ -358,8 +358,8 @@ def test_a_deactivated_account_cannot_refresh_and_its_sessions_end(s):
 
 def test_the_role_comes_from_the_account(s):
     signed_in = start(s)
-    s.db.users.docs[0]["role"] = "student"
-    assert refresh(s, signed_in.refresh_token)[2]["role"] == "student"
+    s.db.users.docs[0]["role"] = "viewer"
+    assert refresh(s, signed_in.refresh_token)[2]["role"] == "viewer"
 
 
 # --- the other ways to sign in --------------------------------------------------------------

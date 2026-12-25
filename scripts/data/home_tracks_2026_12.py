@@ -743,9 +743,8 @@ def main() -> int:
                 "track_id": (
                     db.tracks.find_one({"name": t["category"]}, {"_id": 1}) or {}
                 ).get("_id"),
-                "author_id": str(author["_id"]),
+                "author_id": author["_id"],
                 "status": "in_review",  # as the API stores it
-                "current_version_id": ver_id,
                 "published_version_id": None,
                 "search_text": f"{t['title']} {t['subtitle']} {t['description']} {' '.join(t['tags'])}",
                 "metadata": {
@@ -754,7 +753,7 @@ def main() -> int:
                 },
                 "workflow": {
                     "submitted_at": now,
-                    "submitted_by": str(author["_id"]),
+                    "submitted_by": author["_id"],
                     "review_version_id": ver_id,
                     "review_version_number": 1,
                 },
