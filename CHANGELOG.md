@@ -12,7 +12,7 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [0.15.0] - 2026-12-26
 
-Images `0.15.0` · [app#132], [app#134], [app#135] · API and events: contract 0.11.0
+Images `0.15.0` · [app#132], [app#133], [app#134], [app#135] · API and events: contract 0.11.0
 
 **Release notes.** My Learning lists the tutorials you have started and finished again. Saving in the builder no longer fails now and then with "The site is busy". Developers can read about the API at the foot of every page, under "API".
 
@@ -28,6 +28,7 @@ Images `0.15.0` · [app#132], [app#134], [app#135] · API and events: contract 0
 
 ### Fixed
 
+- API reference: "Skip to content" goes to the content on the services' and events pages, `/developers/` leads to the reference, and the texts name only what the pages show. (P1-23)
 - A save or another change no longer fails now and then with "The site is busy" when it comes about 5 seconds after the one before: the services keep their idle connections open longer than the gateway uses them.
 - The message for an e-mail address that isn't valid says what is wrong in one sentence, such as "An email address must have an @-sign."
 - Leaving a page while its PDF is still loading no longer logs an error.
@@ -923,5 +924,6 @@ Defaults chosen while writing, which can be changed:
 [app#127]: https://github.com/tajay59/techlearn-app/pull/127
 [app#130]: https://github.com/tajay59/techlearn-app/pull/130
 [app#132]: https://github.com/tajay59/techlearn-app/pull/132
+[app#133]: https://github.com/tajay59/techlearn-app/pull/133
 [app#134]: https://github.com/tajay59/techlearn-app/pull/134
 [app#135]: https://github.com/tajay59/techlearn-app/pull/135
