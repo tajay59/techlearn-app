@@ -122,7 +122,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 ### Data
 
 - One MongoDB database (`techlearn`) shared by all services, each signed in as its own user with `readWrite` on it. Connections use PyMongo's `AsyncMongoClient` with explicit timeouts.
-- **Startup code runs in every uvicorn worker** (`UVICORN_WORKERS`, default 2), so seeding and index creation must be safe when two workers race. Follow the seeders in shop-svc and settings-svc: `insert_many(ordered=False)` and ignore only duplicate-key errors (11000); give singletons a fixed `_id`. Each service lists the indexes of its own collections in `db/indexes.py`.
+- **Startup code runs in every uvicorn worker** (`UVICORN_WORKERS`, default 2), so seeding and index creation must be safe when two workers race. Follow the seeders in shop-svc and settings-svc: `insert_many(ordered=False)` and ignore only duplicate-key errors (11000); give singletons a fixed `_id`. Each service lists the indexes of its own collections in `db/indexes.py`. The shape of every collection is in `techlearn_common/schemas.py`: change it together with what a service stores, or the API tests fail.
 - A reference to a user or tutorial is an ObjectId: store it with `reference()`, look it up with `either_form()` (`techlearn_common.mongo`). Some are still text, because the previous release reads only that (Data Schema 3.2). E-mail addresses are stored in small letters, and accounts are found with `find_by_email()` (`techlearn_common.emails`).
 
 ### Frontend (`frontend/`)

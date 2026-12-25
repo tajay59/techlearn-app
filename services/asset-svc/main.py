@@ -13,6 +13,7 @@ from routers.assets import _serve
 from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
+from techlearn_common.schemas import apply_schemas
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
     await mongodb.connect()
     await redis.connect()
     await producer.start()
+    await apply_schemas(mongodb.get_db(), "asset-svc")
     await ensure_indexes(mongodb.get_db(), INDEXES)
     yield
     app.state.image_executor.shutdown(wait=True)

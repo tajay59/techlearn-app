@@ -73,6 +73,7 @@ files = [
     "src/techlearn_common/events.py",
     "src/techlearn_common/event_fields.py",
     "src/techlearn_common/indexes.py",
+    "src/techlearn_common/schemas.py",
     "src/techlearn_common/paging.py",
     "src/techlearn_common/problems.py",
     "src/techlearn_common/times.py",

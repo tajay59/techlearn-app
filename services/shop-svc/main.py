@@ -8,6 +8,7 @@ from routers import products as products_router
 from services.seeder import ensure_indexes, seed_products
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
+from techlearn_common.schemas import apply_schemas
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 
 configure_logging()
@@ -17,6 +18,7 @@ configure_logging()
 async def lifespan(app: FastAPI):
     await mongodb.connect()
     await redis.connect()
+    await apply_schemas(mongodb.get_db(), "shop-svc")
     await ensure_indexes()
     await seed_products()
     yield

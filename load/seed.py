@@ -225,11 +225,7 @@ def main():
     for i, author in enumerate(authors):
         tid, vid = ObjectId(), ObjectId()
         tree = page_tree(f"Draft {i}")
-        t = {
-            k: v
-            for k, v in template_t.items()
-            if k not in ("_id", "workflow", "published_version_id")
-        }
+        t = {k: v for k, v in template_t.items() if k not in ("_id", "workflow")}
         t.update(
             {
                 "_id": tid,
@@ -237,6 +233,7 @@ def main():
                 "title": f"Draft {i}",
                 "status": "draft",
                 "author_id": author["_id"],
+                "published_version_id": None,
                 "published_at": None,
                 "created_at": now,
                 "updated_at": now,

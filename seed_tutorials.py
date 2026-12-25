@@ -3273,6 +3273,7 @@ def submit_for_review(db, now, username, apply):
             {
                 "status": "in_review",
                 "published_version_id": None,
+                "published_at": None,
                 "track_id": tracks.get(t["category"].strip().lower()),
                 "workflow": {
                     "submitted_at": now,
@@ -3282,7 +3283,6 @@ def submit_for_review(db, now, username, apply):
                 },
             }
         )
-        t.pop("published_at", None)
         db.versions.insert_one(ver)
         db.tutorials.insert_one(t)
     print(

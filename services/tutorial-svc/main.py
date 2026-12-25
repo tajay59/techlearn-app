@@ -24,6 +24,7 @@ from routers import (
 from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
+from techlearn_common.schemas import apply_schemas
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils import retention
 from utils.default_tracks import DEFAULT_TRACKS
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI):
     # Neither waits for Kafka: both connect in the background (TAD section 13.2).
     await producer.start()
     await consumer.start()
+    await apply_schemas(mongodb.get_db(), "tutorial-svc")
     await ensure_indexes(mongodb.get_db(), INDEXES)
     await _seed_tracks(mongodb.get_db())
     await retention.start()

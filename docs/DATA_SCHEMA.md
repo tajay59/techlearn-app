@@ -60,7 +60,7 @@ What the decisions of 2026-12-15 and 2026-12-16 change (section 16):
 | Deleting a tutorial | Archived tutorials only, and everything linked to the tutorial goes with it | The same (built) |
 | Audit | `audit_log`: workflow transitions and admin actions, with who and when | The same (built) |
 | Retention | Notifications 12 months, e-mail logs 90 days (no codes), sessions and failed events 30 days, analytics events and the audit log 2 years, the trash 7 days | The same |
-| Schema checks | Only each service's Pydantic models | MongoDB `$jsonSchema` validators: they warn for one release, then they reject |
+| Schema checks | Each service's Pydantic models, and MongoDB `$jsonSchema` validators that warn (P2-14) | The validators reject what doesn't fit, one release later |
 | Series | Built in #83, not deployed yet | `series` and `series_versions` in tutorial-svc, reviewed like tutorials |
 | Polls | Votes aren't stored | `poll_votes`: one vote per learner per poll, and the first vote is final |
 | Parts lists | Products list tutorial slugs | A `parts_list` block in the page tree |
@@ -101,10 +101,14 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 
 - **Each collection has one owner** ([ADR-0003](adr/0003-one-shared-mongodb-database.md)). Only the owner service changes a collection's shape. Section 5.2 lists every access by another service.
 - **Changes are additive** (TRD AVL-4), so the previous release still runs after a deploy. Add fields and collections freely. To rename a field: add the new one, fill it from the old one, stop reading the old one, and remove it in a later release.
-- **Schema checks** (decision D-8). Each owner service applies a MongoDB `$jsonSchema` validator to its collections, written from the field tables in this document:
+- **Schema checks** (decision D-8). Each owner service gives its collections a MongoDB `$jsonSchema` validator at start-up (`apply_schemas`). The schemas are in one place, `techlearn_common/schemas.py`, written from the field tables in this document:
   - `validationLevel: "moderate"`, so documents that already break the rules can still be updated.
   - `validationAction: "warn"` for one release (mismatches are only logged), then `"error"` (mismatched writes fail).
+  - A schema says which fields a document must have and which type each known field has. Fields it doesn't know are allowed, because the previous release may still write one that this release dropped.
   - Validators don't check the page tree's `props` and `style`. `page_tree.py` and the frontend types check those.
+  - A warning in MongoDB's log holds the whole document. While MongoDB only warns, there is therefore no validator on `users`, `sessions`, `mqtt_brokers`, `email_logs`, `event_outbox` and `event_dead_letters`. With `"error"`, MongoDB logs nothing, so they get theirs in the later release.
+  - `scripts/data/check_documents.py` checks every collection, those six too. It only reads, and lists each document that doesn't fit by its `_id` and the names of its fields. Run it, and mend what it lists, before the release that rejects.
+  - Setting a validator needs `collMod`, which `readWrite` doesn't include. `mongo/init/10-service-users.js` gives each service's user that right, on its own collections only. Without it the service works, and logs `schemas_not_allowed`.
 - **The owner service creates its collection's indexes at startup.** `create_index` does nothing when the index already exists, so this is safe in every worker.
   - Each service lists its own in `db/indexes.py` (C-5); `techlearn_common.indexes` creates them. The collections of events belong to every service, and so do their indexes (`EVENT_INDEXES`).
   - Without a unique index the service doesn't start, because it is a rule for the data. Any other only saves time: a failure is logged.
@@ -116,7 +120,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 
 | Store | Holds | Location | Durability | Backed up |
 |---|---|---|---|---|
-| MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
+| MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` and `collMod` on the collections it owns, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
 | Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
@@ -261,7 +265,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `author_id` | ObjectId | ✓ | → `users`. Text on older tutorials, until migration 0006 has run |
 | `status` | enum | ✓ | `draft`, `in_review`, `approved`, `published`, `archived` (section 12.1) |
 | `published_version_id` | ObjectId or null | ✓ | → `versions`: what readers and search see. Publish sets it to the approved version, and push-live to the version the editor names ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Unpublish and archive don't clear it |
-| `published_at` | date or null | ✓ | Set by publish. Push-live doesn't change it, and unpublish doesn't clear it |
+| `published_at` | date or null | ○ | Missing on some samples that were never published. Set by publish. Push-live doesn't change it, and unpublish doesn't clear it |
 | `search_text` | string | ✓ | Text that search-svc extracts from the published version (section 6.3); `""` while there is none. Left out of the public by-slug response |
 | `created_at`, `updated_at` | date | ✓ | `updated_at` changes on metadata edits, saves and status changes, but not on restore |
 | `metadata.difficulty` | string | ○ | `beginner`, `intermediate` or `advanced` by convention; not checked |
@@ -571,7 +575,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `badge` | enum or null | ✓ | `staff_pick`, `best_seller`, `new`, `bundle_savings`, `workshop_favourite` |
 | `bundle_savings` | int or null | ✓ | The amount saved, in the price's units. Planned: in minor units, like `price_minor` |
 | `tutorial_paths` | array of string | ✓ | Slugs of the tutorials that use the product, up to 20, typed in by an admin. Replaced by `tutorials.published_parts` (D-9) |
-| `image_ids` | array of uuid | ✓ | Up to 20; → `assets` |
+| `image_ids` | array of uuid | ○ | Up to 20; → `assets`. Missing on the seeded samples |
 | `is_active` | bool | ✓ | Deleting a product sets this to false; inactive products are hidden |
 | `created_at`, `updated_at` | date | ✓ | |
 
@@ -1435,7 +1439,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 - **`font_pairings` and `shop_products`:** `insert_many(ordered=False)` into an empty collection; only duplicate-key errors (11000) are ignored. A collection that holds anything is left alone, also when an earlier seeding stopped part-way: a missing entry can't be told from one an admin deleted.
 - **`tracks`:** as `font_pairings`, into an empty collection only, so a default track that an admin deleted stays away.
 - **Indexes:** `create_index` is idempotent. A unique index can't be made while two documents hold the same value: the service then doesn't start, and logs which value it is, until someone removes one of them.
-- **Validators** (D-8): applied with `collMod`, which is also idempotent.
+- **Validators** (D-8): `create` or `collMod`, only when a collection's schema isn't the one of this release. A failure is logged and doesn't stop the service.
 
 ### 13.7 Migrations
 
@@ -1455,7 +1459,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 6. Fill `pinned_by` in `versions` and `series_versions` (D-1): `scripts/migrations/0004-version-pins.py`, first without `--apply` (section 13.2). It can be run again at any time.
 7. Fill `versions.asset_ids` (C-6). Then retire `asset_refs` and `storage_files`.
 8. `email_logs`: remove `payload` from documents written before `07cb12e`: `scripts/migrations/0005-email-log-payload.py`. The TTL indexes for `email_logs`, `notifications` and `event_dead_letters` (D-4, DATA-22) are created at start-up.
-9. Remove the indexes that others replace, the plain unique ones on `users` among them (C-4, C-5): `scripts/migrations/0008-surplus-indexes.py`, after every service has started in the new release. Remove the fields nothing uses (DATA-16): `scripts/migrations/0009-leftover-fields.py`. Both again after a rollback. Then apply the validators in `warn` mode (D-8).
+9. Remove the indexes that others replace, the plain unique ones on `users` among them (C-4, C-5): `scripts/migrations/0008-surplus-indexes.py`, after every service has started in the new release. Remove the fields nothing uses (DATA-16): `scripts/migrations/0009-leftover-fields.py`. Both again after a rollback. The validators (D-8) need no migration, only `mongo/init/10-service-users.js` once more on an existing database (section 3.5).
 10. Page tree 1.9 (C-9), with the DATA-10 fixes.
 11. Shop prices: set `price_minor` to `price` × 100, rounded, and set `platform_settings.store_currency`. Keep `price` until no running release reads it (D-11).
 12. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
@@ -1558,7 +1562,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | C-2 | `tutorials.track_id` links a tutorial to its track; `category` stays as a copy of the name. Deleting a track clears it on its tutorials. Built in 0.4.0 | Renaming a track stops breaking links (DATA-5) | 5.4 |
 | C-3 | E-mail addresses are lower-cased on write, and lookups ignore case. Built (P2-13) | DATA-13 | 5.3 |
 | C-4 | The unique indexes on `users.email` and `users.username` are partial. Built (P2-13) | Many deleted accounts' records can exist without either field (D-2) | 5.3 |
-| C-5 | Each owner service creates its own indexes (built, P2-13) and validators; `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |
+| C-5 | Each owner service creates its own indexes (built, P2-13) and validators (built, P2-14); `scripts/create-indexes.js` is deleted | One place per collection ([ADR-0003](adr/0003-one-shared-mongodb-database.md)) | 3.5 |
 | C-6 | A file's uses are worked out from `versions.asset_ids`, `shop_products.image_ids` and banner `media_url`s. `asset_refs` and `storage_files` are retired. A file is deleted only when no asset document holds it | DATA-1, DATA-3; uses stay correct without bookkeeping in the browser | 5.5, 8.3, 13.5 |
 | C-7 | `audit_log` is written directly by the service that acts (inserts only) and owned by tutorial-svc. It also covers tracks, font pairings and shop products | An audit entry must exist exactly when the action happened; events can arrive twice or end up as dead letters | 5.18 |
 | C-8 | Admins' and editors' authenticator secrets are encrypted with their own key, held only by auth-svc. Recovery codes are stored as Argon2id hashes | A leaked `FERNET_KEY` shouldn't also expose second factors. Since `07cb12e` each container gets only its own variables, so only auth-svc would hold the key | 5.3 |

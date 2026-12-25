@@ -169,7 +169,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 
 | Critical files of | Floor | Target |
 |---|---|---|
-| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`, `.emails`, `.indexes`) | 90% | Met |
+| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`, `.emails`, `.indexes`, `.schemas`) | 90% | Met |
 | `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
@@ -188,6 +188,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | `techlearn_common.events`, the producer every publishing service configures in `kafka/producer.py` | Events not lost; secrets not kept (DATA-22) | Kafka down → outbox; drain with lease; expiry of secrets in queued events |
 | `techlearn_common.consumer`, which runs the handlers of notif-svc, search-svc and tutorial-svc | Events not lost; secrets not kept (DATA-22) | Commit after handling; retries, then a dead letter without secrets; Kafka down or lost |
 | `techlearn_common.logs`, the log format of every service | No secrets or personal data in a log line | Secret fields, addresses with passwords, e-mail addresses and query strings, in messages, fields and tracebacks; uvicorn's and Celery's own lines |
+| Stored documents (`techlearn_common.schemas`) | A service stores a document that doesn't fit its collection's schema | Checked at the end of every API test, for each document the service made. After the stack smoke test and the browser tests, `scripts/data/check_documents.py` checks the whole database, seeds included |
 | Seeders in shop-svc and settings-svc | Startup in two workers at once | Two seeders racing leave one copy and no error; a later start changes nothing an admin has changed or removed; a start that stopped half-way; indexes made over existing data |
 | `frontend/src/stores/builder.ts` | Authors' unsaved work | Undo, redo, persistence, crash recovery, lock heartbeat |
 | `frontend/src/utils/blockMigrations.ts` | Old tutorials still open | Each schema version to the current one; idempotent |

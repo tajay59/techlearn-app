@@ -58,7 +58,6 @@ for name, role, is_active in USERS:
         "is_active": is_active,
         "updated_at": now,
         "last_login": None,
-        "preferences": {},
     }
     update = {"$set": user, "$setOnInsert": {"created_at": now}}
     if second_factor.is_required(role) and name != "new-editor":
