@@ -463,15 +463,15 @@ async function forceDelete() {
 
 // Feature 11 — keyboard navigation: the arrows go from file to file, Enter chooses.
 /** The number of files in a line, as the grid lays them out now. */
-function columns(cards: NodeListOf<HTMLElement>): number {
+function columns(cards: HTMLElement[]): number {
   const top = cards[0]?.getBoundingClientRect().top
-  return [...cards].findIndex(c => c.getBoundingClientRect().top !== top) || 1
+  return cards.findIndex(c => c.getBoundingClientRect().top !== top) || 1
 }
 
 function onKeydown(e: KeyboardEvent) {
   const card = (e.target as HTMLElement).closest<HTMLElement>('[data-card]')
-  const cards = galleryEl.value?.querySelectorAll<HTMLElement>('[data-card]')
-  if (!card || !cards) return
+  const cards = [...(galleryEl.value?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
+  if (!card) return
   if (e.key === 'Enter' && !props.browseOnly && !props.multiple) {
     e.preventDefault()
     onDblClick(displayList.value[focusIndex.value])

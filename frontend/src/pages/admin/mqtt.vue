@@ -300,7 +300,7 @@ const bridgeColumns = [
   <AdminLayout title="MQTT brokers &amp; bridges">
     <template #meta>
       <p class="mt-1 flex items-center gap-1.5 text-[13px] text-b-muted">
-        <AppIcon icon="lock-outline" size="15" /> AES-256-GCM at rest
+        <AppIcon icon="lock-outline" size="15" /> Broker passwords are stored encrypted
       </p>
     </template>
     <template #actions>

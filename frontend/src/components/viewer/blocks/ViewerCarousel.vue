@@ -99,6 +99,7 @@ const shellStyle = computed(() => {
         :show-arrows="showArrows !== false"
         :hide-delimiters="showDelimiters === false"
         hide-delimiter-background
+        :class="{ 'with-dots': showDelimiters !== false }"
         :cycle="!!cycle"
         :interval="interval ?? 3000"
         :progress="progressBar ? progressColor || 'var(--brand-primary)' : false"
@@ -164,8 +165,7 @@ const shellStyle = computed(() => {
           <!-- Caption -->
           <div
             v-if="slide.caption"
-            class="absolute inset-x-0 bottom-0 bg-black/70 px-4 pt-2 text-center text-[13px] text-white"
-            :class="showDelimiters === false ? 'pb-2' : 'pb-12'"
+            class="absolute inset-x-0 bottom-0 bg-black/70 px-4 py-2 text-center text-[13px] text-white"
           >
             {{ slide.caption }}
           </div>
@@ -174,3 +174,24 @@ const shellStyle = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The dots have a row of their own under the picture, so that they never lie
+   over a caption. The height the author chose is that of both together. */
+.with-dots :deep(.v-window__container) {
+  height: calc(100% - 40px);
+}
+.with-dots :deep(.v-window-item) {
+  height: 100%;
+}
+.with-dots :deep(.v-carousel__controls) {
+  height: 40px;
+  color: var(--b-subtle);
+}
+.with-dots :deep(.v-carousel__controls__item .v-icon) {
+  opacity: 1;
+}
+.with-dots :deep(.v-carousel__controls__item.v-btn--active .v-icon) {
+  color: var(--brand-primary);
+}
+</style>
