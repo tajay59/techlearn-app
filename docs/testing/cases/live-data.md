@@ -11,17 +11,18 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 *Proves* LIVE-1 · *Run* auto, J-14 · *As* admin · *Today* pass
 
 1. As an admin, open Admin › MQTT and choose Add bridge.
-2. Enter a name, the test broker's `mqtt://` address, its username and password, and a default QoS. Choose Test connection, then Add bridge.
+2. Enter a name, the test broker's `mqtt://` address, its username and password, and a default QoS. Choose Add bridge.
+3. Open the bridge again with Edit and choose Test connection.
 
-**Expected:** Test connection reports success. "Bridge added"; the bridge is listed as active, and its connection state shows connected within a few seconds.
+**Expected:** "Bridge added"; the bridge is listed as active, and its connection state shows connected within a few seconds. Test connection reports success.
 
 ### TC-LIVE-02 A wrong password or address
 
 *Proves* LIVE-1 · *Run* auto, J-14 · *As* admin · *Today* pass
 
-1. Test a bridge with a wrong password, then with an address where no broker listens.
+1. Edit a bridge and test it with a wrong password, then with an address where no broker listens.
 
-**Expected:** Each test reports a failure with a readable reason, within about 5 seconds. Nothing is added until Add bridge is chosen.
+**Expected:** Each test reports a failure with a readable reason, within about 5 seconds. Nothing is changed until Save changes is chosen.
 
 ### TC-LIVE-03 Broker passwords are never shown again
 
@@ -46,21 +47,21 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 ### TC-LIVE-05 Place a chart, value, gauge and sensor feed
 
-*Proves* LIVE-2, BLK-1 · *Run* auto, J-14 · *As* author · *Today* fail (FLOW-6)
+*Proves* LIVE-2, BLK-1 · *Run* auto, J-14 · *As* author · *Today* fail (FLOW-6, TPF-18)
 
 1. As the seed author, add an MQTT value block. In its settings, choose the test broker by name, enter the test topic and, for JSON messages, the key.
 2. Repeat with a chart, a gauge and a sensor feed. Save and preview.
 3. Publish a value to the test topic.
 
-**Expected:** The broker is picked from a list of active brokers by name; nothing needs to be typed but the topic and key. In the preview each block shows the value as it arrives. Today the panel asks for the broker's ID, which no page shows (FLOW-6; decided by APD F-8).
+**Expected:** The broker is picked from a list of active brokers by name; nothing needs to be typed but the topic and key. In the preview each block shows the value as it arrives. Today the panel asks for the broker's ID, which no page shows (FLOW-6; decided by APD F-8), and only the reader's page shows values, not the preview (TPF-18).
 
 ### TC-LIVE-06 A block with a wrong topic
 
-*Proves* LIVE-2 · *Run* auto, J-14 · *As* author, anonymous · *Today* pass
+*Proves* LIVE-2 · *Run* auto, J-14 · *As* author, anonymous · *Today* fail (TPF-18)
 
 1. Set a value block's topic to one that nothing publishes to; save and preview.
 
-**Expected:** The block shows "Waiting for data…" and no error; the rest of the page works.
+**Expected:** The block shows "Waiting for data…" and no error; the rest of the page works. Today that is so on the reader's page; the preview shows a dash (TPF-18).
 
 ## LIVE-3 Latest value, then live updates
 
@@ -76,11 +77,11 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 ### TC-LIVE-08 Live data after the connection drops
 
-*Proves* LIVE-3 · *Run* auto, J-14 (network cut) · *As* anonymous · *Today* pass
+*Proves* LIVE-3 · *Run* auto, J-14 (network cut) · *As* anonymous · *Today* fail (TPF-16)
 
 1. With the tutorial open, cut the network for 20 seconds; publish a value meanwhile; restore the network.
 
-**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
+**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value. Today the values do come back, but the lost connection is shown only by the colour of a dot (TPF-16).
 
 ## LIVE-4 No account needed
 

@@ -13,7 +13,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 1. In the builder's Assets panel, upload a large JPEG photo (several MB), taken with a phone held upright, and the seed PNG.
 2. Place the photo in an image block, save and preview; open the reader page and look at the image request.
 
-**Expected:** Both upload and show a thumbnail. The library shows each one's dimensions and marks them optimised. Readers receive a WebP version, smaller than the original, upright, at the original's proportions and no larger than 1920 × 1920.
+**Expected:** Both upload and show a thumbnail. The panel marks them "Optimized"; Admin › Asset library shows each one's dimensions. Readers receive a WebP version, smaller than the original, upright, at the original's proportions and no larger than 1920 × 1920.
 
 ### TC-MED-02 A file of a type that isn't allowed
 
@@ -37,7 +37,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-04 A video that fails, and its retry
 
-*Proves* MED-2, NTF-6 · *Run* auto, J-11 · *As* author, admin · *Today* pass, with FLOW-1
+*Proves* MED-2, NTF-6 · *Run* auto, J-11; the stopped worker: auto, API tests · *As* author, admin · *Today* pass, with FLOW-1
 
 1. Upload a damaged video (a few random bytes renamed `.mp4`).
 2. When it shows as failed, choose Retry in Admin › Asset library.
@@ -96,7 +96,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-10 Offer a file to download
 
-*Proves* MED-5 · *Run* auto, J-11 · *As* author, anonymous · *Today* pass
+*Proves* MED-5 · *Run* auto, J-11 · *As* author, anonymous · *Today* fail (TPF-21)
 
 1. Place the seed PDF in a download block with a label. As a reader, choose it.
 
@@ -109,17 +109,17 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 *Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* pass
 
 1. In Admin › Asset library, add the tag `wiring` to two files.
-2. Filter by the tag; search for part of a file name; sort by Newest first, Oldest first and Largest first.
+2. Filter by the tag; search for a word of a file name; sort by Newest first, Oldest first and Largest first.
 
 **Expected:** The filter shows exactly the two files; the search shows matching files; each sort orders the list as named.
 
 ### TC-MED-12 See where a file is used
 
-*Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* pass
+*Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* fail (TPF-15)
 
 1. Open the details of an image used in two tutorials and of one used nowhere.
 
-**Expected:** The first lists both tutorials, each linking to it; the second says it isn't used.
+**Expected:** The first lists both tutorials, each linking to it; the second says it isn't used. Today the links lead to a page that doesn't exist (TPF-15).
 
 ### TC-MED-13 Move to trash and restore
 

@@ -72,13 +72,14 @@ The product owner decided these while this strategy was written.
 | Stack smoke test | `scripts/ci/stack-smoke-test.sh` | Every image builds (or pulls) and becomes healthy in the production layers. Then HTTP checks: the SPA and its fallback, routing through Kong, `/media`, security headers, per-client rate limits, Mosquitto refusing anonymous clients, non-root services with their own MongoDB users, and only nginx publishing a port | Every pull request (`build`); every release on the pushed images (`pull`) | Yes |
 | Workflow checks | `scripts/ci/workflow_check.py`, with users from `seed_smoke_users.py`, inside the stack smoke test | Kong routes every prefix the SPA uses; a refresh token is refused as a Bearer token; a student can't lock, read a draft, save or upload; the reviewed version is what gets published, and search indexes only that; push-live publishes the named version; deleting one of two identical uploads keeps the other's files | Inside the stack smoke test | Yes |
 | API tests, coverage and contracts (since 2026-12-21) | `services/<name>/tests/api/` of tutorial-svc, user-svc, settings-svc and shop-svc, `frontend/src/**/*.spec.ts`, `tests/contracts/`, `tests/coverage-critical.toml` | The review workflow: every action for every role in every status, and its events; who sees drafts and versions, compare and restore; the editing lock; invitations, the block migrations, the contrast checks, the token refresh, undo and crash recovery; the palette's blocks are accepted on save; the OpenAPI files match the code; the critical files' coverage doesn't fall | Every pull request | Yes |
-| Browser tests (since 2026-12-22) | `e2e/` (Playwright), run by `scripts/ci/browser-tests.sh` on the stack that the smoke test leaves running, with `docker-compose.test.yml` and `tests/seed/seed.py` | Journeys J-1 to J-7 as a person goes through them, with axe on the pages they visit | Every pull request in Chromium (computer and phone); every release in Firefox and WebKit too, on the pushed images | Yes; on `main` they stop promotion |
+| Browser tests (since 2026-12-22) | `e2e/` (Playwright), run by `scripts/ci/browser-tests.sh` on the stack that the smoke test leaves running, with `docker-compose.test.yml` and `tests/seed/seed.py` | Journeys J-1 to J-14 as a person goes through them (J-8 to J-14 since 2026-12-24), with axe on the pages they visit | Every pull request in Chromium (computer and phone), except the slow tests tagged `@main`; every release all of them, in Firefox and WebKit too, on the pushed images | Yes; on `main` they stop promotion |
+| Fault test (since 2026-12-25) | `e2e/tests/faults.spec.ts`, run by `scripts/ci/browser-tests.sh` after the browser tests, one part at a time | A published tutorial can be read, with its quiz, while a part of the stack is stopped; the part works again afterwards, and what people did meanwhile is made up for (TRD AVL-5) | Every merge to `main`, not pull requests (CI minutes, section 10) | It stops promotion |
 | Load test | k6 in `load/` (since 2026-12-17; the autocannon script is deleted) | PERF-3 to PERF-7, CAP-1, CAP-2 on a local stack | By hand; first run 2026-12-17 (Performance and Security Test Reports) | No |
 | Verification scripts | `scripts/_verify_all.py`, `verify_pydantic_bodies.py`, `verify_r2.py`, `verify_ws_fanout.py` | Mixed: see section 12 | By hand | No |
 
 **Unit tests** exist since 2026-12-18 (PR #60) in `services/<name>/tests/` of tutorial-svc, search-svc and shop-svc: page-tree validation, a tutorial's details, the home page's counts, search's limits and text, the shop's caches, and the block contract (section 4.3). CI runs them.
 
-**What isn't tested at all:** most other rules inside each service (the critical ones are roadmap P1-21), the journeys of waves 2 and 3 in a browser, speed under load, and what happens when a part of the stack is down (TRD AVL-5). Several bugs found while writing the App Flow Document would have been caught by a browser test. For example, a tutorial created from Home wasn't loaded into the builder, so Save saved nothing (APD FLOW-3, fixed in PR #60).
+**What isn't tested at all:** most other rules inside each service (the critical ones are roadmap P1-21), the journeys of wave 3 in a browser, and speed under load. Several bugs found while writing the App Flow Document would have been caught by a browser test. For example, a tutorial created from Home wasn't loaded into the builder, so Save saved nothing (APD FLOW-3, fixed in PR #60).
 
 ---
 
@@ -94,7 +95,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 | Shared package tests | pytest | Everything in the shared package, and every service's `utils/auth.py`, `db/mongodb.py`, `kafka/producer.py`, `kafka/consumer.py` and `main.py` that configure it ([ADR-0028](adr/0028-shared-python-package.md)) | `libs/techlearn-common/tests/`, run in the package and from each service's folder (`TL_IMPL=service`) | Every pull request | Yes |
 | Frontend unit | Vitest (MIT), @vue/test-utils (MIT), happy-dom (MIT), fake-indexeddb (Apache 2.0) | Stores, utilities, composables | `frontend/src/**/*.spec.ts` | Every pull request | Yes |
 | Contract | pytest and Vitest | The frontend and backend agree: block types, routes in Kong, the committed OpenAPI files (section 4.3) | `tests/contracts/` | Every pull request | Yes |
-| Stack | `stack-smoke-test.sh`, `workflow_check.py` | As today, plus a fault test: published tutorials still load with Kafka, mqtt-svc, notif-svc, search-svc and the Celery worker stopped (TRD AVL-5) | `scripts/ci/` | Every pull request and release | Yes |
+| Stack | `stack-smoke-test.sh`, `workflow_check.py`; Playwright for the fault test | As today, plus the fault test: published tutorials still load with Kafka, mqtt-svc, notif-svc, search-svc and the Celery worker stopped (TRD AVL-5) | `scripts/ci/`, `e2e/tests/faults.spec.ts` | Every pull request and release; the fault test on `main` only | Yes |
 | End-to-end | Playwright (Apache 2.0), Mailpit (MIT) for e-mail, MQTT.js (MIT) for the test broker; Node's own crypto for authenticator codes | Every live PRD journey (section 6) | `e2e/` | Chromium on pull requests; Firefox and WebKit on `main` (TD-7) | Yes; on `main` it stops promotion |
 | Accessibility | @axe-core/playwright (MPL-2.0); NVDA (GPL-2) by hand | WCAG 2.1 AA (PRD PLT-3) on every page the suite visits | `e2e/` | With the end-to-end suite; manual pass before major releases | Serious and critical violations not on the known list (TD-3) |
 | Page speed | Lighthouse CI (Apache 2.0), mobile profile | PERF-1 and PERF-2 in the lab | `e2e/lighthouse/` | On each release, against the release stack | Reported; blocks only when a score drops by more than 10 points |
@@ -115,7 +116,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 ### 4.2 Unit tests in the frontend
 
 - Vitest, with happy-dom as the browser environment and `@vue/test-utils` for the few components that need it. Scripts: `npm run test`, `npm run test:watch` and `npm run test:coverage`. Built 2026-12-21: `vitest.config.mts`, and tests of the four targets below. A test marked `it.fails` describes a known bug and fails once the bug is fixed, as a reminder to make it an ordinary test.
-- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, saving, the editing lock and its heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
+- First targets: `stores/builder.ts` (undo and redo, local persistence, crash recovery with fake-indexeddb, saving, the editing lock and its heartbeat), `utils/blockMigrations.ts` (every schema version upgrades to the current one), `utils/wcagContrast.ts` (known colour pairs against WCAG's own examples) with `utils/accessibilityChecks.ts` (which background a hero's text is measured against), and `composables/useApi.ts` (one refresh and one retry on a 401, never a loop).
 - Components are tested through Playwright, not one by one, unless a component holds logic worth testing alone.
 
 ### 4.3 Contract tests
@@ -131,7 +132,7 @@ Every tool here is free. "Blocks" means a failure stops the merge.
 
 - **Where they run.** Inside the stack test's job, after the stack is healthy and the workflow checks have passed, so the stack boots once (TC-3). `scripts/ci/browser-tests.sh` adds the test layer, loads the seed and starts Playwright. [e2e/README.md](../e2e/README.md) says how to run them on a PC and how to write one.
 - **HTTPS.** The session cookie is sent over HTTPS only, and WebKit doesn't keep it from a plain `http://localhost`. So the test layer puts HTTPS in front of the stack, as production has it, with a certificate of its own.
-- **Engines (TD-7).** Pull requests: Chromium, at 1280 × 800 and on a phone-sized screen (Pixel 7 profile) for reader journeys. Merge to `main`: the same suite in Firefox and WebKit too, on the release images, before they are promoted to `:main`.
+- **Engines (TD-7).** Pull requests: Chromium, at 1280 × 800 and on a phone-sized screen (Pixel 7 profile) for reader journeys. A few slow tests, tagged `@main`, wait for the merge. Merge to `main`: all of them, in Firefox and WebKit too, on the release images, before they are promoted to `:main`.
 - **Data (TRD TST-4).** Each run starts from an empty database loaded with the seed data in section 7.2, and no test depends on another having run first. Tests that change something create their own tutorial and people for it.
 - **Limits.** The limits per address stay on. Each visitor in a test comes from an address of its own, sent as the edge in production sends it.
 - **E-mail.** In the test stack, notif-svc sends to Mailpit over STARTTLS with a password, as it must in production; tests read the sign-up and reset codes through Mailpit's API.
@@ -170,7 +171,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | Critical files of | Floor | Target |
 |---|---|---|
 | auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`, `.emails`, `.indexes`, `.schemas`) | 90% | Met |
-| `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
+| `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `utils/accessibilityChecks.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |
 |---|---|---|
@@ -192,7 +193,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 | Seeders in shop-svc and settings-svc | Startup in two workers at once | Two seeders racing leave one copy and no error; a later start changes nothing an admin has changed or removed; a start that stopped half-way; indexes made over existing data |
 | `frontend/src/stores/builder.ts` | Authors' unsaved work | Undo, redo, persistence, crash recovery, lock heartbeat |
 | `frontend/src/utils/blockMigrations.ts` | Old tutorials still open | Each schema version to the current one; idempotent |
-| `frontend/src/utils/wcagContrast.ts` | The contrast checks authors and the Theme page rely on | WCAG's example pairs; edge colours |
+| `frontend/src/utils/wcagContrast.ts`, `accessibilityChecks.ts` | The contrast checks authors and the Theme page rely on | WCAG's example pairs; edge colours; the background each kind of hero gives its text |
 | `frontend/src/composables/useApi.ts` | Every request and token refresh | One refresh then retry on 401; no loop; failure signs out |
 
 A pull request that adds a module of this kind adds it to the list, and a Python one to `tests/coverage-critical.toml` with `# pyright: strict` as its first line: pyright checks these modules in strict mode ([Contributing](CONTRIBUTING.md) section 5.1), and CI fails if the line is missing. A module leaves the list only by a reviewed change to this document.
@@ -292,7 +293,7 @@ A test that passes only on a retry is reported in the run's summary and gets a `
 
 - ruff (lint and format), pyright, ESLint and Prettier, vue-tsc, the Vite build, gitleaks, and the dependency scan pass ([Contributing](CONTRIBUTING.md) section 4.5).
 - Unit, API, shared auth and contract tests pass, and the critical modules keep 90% branch coverage (TD-2).
-- The stack test, the workflow checks, the fault test and the Chromium end-to-end suite pass, including axe on every visited page (TD-3, TD-7).
+- The stack test, the workflow checks and the Chromium end-to-end suite pass, including axe on every visited page (TD-3, TD-7); on `main` the fault test too.
 - The pull request includes tests for what it changes, or a reviewer's written waiver (TD-6).
 - Documentation-only pull requests skip the service, frontend, stack and end-to-end jobs (Infrastructure ID-3); ruff and gitleaks still run.
 
@@ -344,6 +345,12 @@ Estimates, to check against real runs once the suites exist:
 
 Measured on a PC, one test at a time (2026-12-23): Chromium with the phone 13 minutes, Firefox 16, WebKit 30. CI runs two at a time; its first runs show what that takes there, and correct the table.
 
+The journeys of wave 2 (2026-12-24, on a PC, two tests at a time) add about 7 minutes to a pull request's run: 64 tests with 14 minutes of work. The six tagged `@main` would add another minute.
+
+The fault test (2026-12-25, one part at a time) adds 7 minutes for its fourteen parts, on `main` only, and up to 40 on a busy PC.
+
+The whole suite on the same PC, less busy (2026-12-25): Chromium with the phone 19 minutes and Firefox 18, two tests at a time; WebKit 52, one at a time.
+
 A month like the one in Infrastructure section 14 (15 code pull requests, 15 merges, about 12 Dependabot pull requests, 10 documentation pull requests) comes to about 2,100 minutes for TechLearn. The free 2,000 minutes and the $10 budget (about 1,650 more) are shared with the account's other private repositories, one of which used about 2,700 minutes in December. CI can therefore still stop near the end of a busy month. The first month's real figures decide whether the budget or the suite changes (section 14).
 
 ---
@@ -358,9 +365,9 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 | 4 | **Done 2026-12-21 (P1-20).** The block-type contract test and the OpenAPI drift check | Cheap, and catches a 422 on save before authors do |
 | 5 | **Done 2026-12-22 (P1-22).** Playwright, Mailpit, the test broker, the seed script; wave 1 journeys (J-1 to J-7) in Chromium, with axe and the known-problems list | The journeys that lose work or publish the wrong thing |
 | 6 | **Done 2026-12-22 (P1-22).** Firefox and WebKit on `main`; the `@prod` tests; the manual checklist in the release template | The release and deploy gates (TD-5, TD-7) |
-| 7 | Frontend unit tests: builder store, migrations, contrast, `useApi` | Authors' unsaved work |
-| 8 | The fault test (AVL-5) | Readers keep reading when a part is down |
-| 9 | Wave 2 journeys, then wave 3 | The rest of TST-1 |
+| 7 | **Done 2026-12-24 (P1-21, P2-21).** Frontend unit tests: builder store, migrations, contrast, `useApi` | Authors' unsaved work |
+| 8 | **Done 2026-12-25 (P2-21).** The fault test (AVL-5) | Readers keep reading when a part is down |
+| 9 | **Wave 2 (J-8 to J-14) done 2026-12-24 (P2-21).** Then wave 3 | The rest of TST-1 |
 | 10 | k6 scenarios, before the move to the own server | CAP-1 sizes the own server (Infrastructure section 9.1) |
 
 ---
@@ -369,7 +376,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 
 | Script | What it does | Plan |
 |---|---|---|
-| `scripts/ci/stack-smoke-test.sh`, `workflow_check.py`, `seed_smoke_users.py` | The stack test and workflow checks | Keep. **Done 2026-12-22:** the seed is `tests/seed/seed.py`, which makes its users with `seed_smoke_users.py`, and Playwright runs after the workflow checks. The fault test is still to come |
+| `scripts/ci/stack-smoke-test.sh`, `workflow_check.py`, `seed_smoke_users.py` | The stack test and workflow checks | Keep. **Done 2026-12-22:** the seed is `tests/seed/seed.py`, which makes its users with `seed_smoke_users.py`, and Playwright runs after the workflow checks. The fault test (`e2e/tests/faults.spec.ts`) runs after the browser tests |
 | `scripts/baseline_load_test.js` (autocannon) | HTTP-only load test against a "staging" address that doesn't exist | **Done 2026-12-17:** replaced by k6 in `load/` (TD-4) and deleted, with `scripts/package.json` |
 | `scripts/verify_ws_fanout.py` | Checks that a Redis message reaches WebSocket clients, on two workers, and nowhere else. Uses the ticket since PR #16; run it inside the stack's network (Verification Reports section 4) | Fold into the k6 WebSocket scenario and journey J-14, then delete |
 | `scripts/verify_r2.py` | Checks the R2 storage backend and CDN URLs | Keep until media moves to R2 (TRD CAP-3); then an API test with a test bucket replaces it |
@@ -383,7 +390,7 @@ A month like the one in Infrastructure section 14 (15 code pull requests, 15 mer
 
 | ID | Severity | Finding |
 |---|---|---|
-| QA-1 | High | No unit, API or browser tests exist. **2026-12-21:** the tools and the first unit and API tests exist; the critical modules (P1-21) are still open. **2026-12-22:** the browser tests cover journeys J-1 to J-7 (P1-22); waves 2 and 3 are still open. Only imports, routes and a few end-to-end API paths are checked, so most rules in the services and everything in the browser can break unnoticed |
+| QA-1 | High | No unit, API or browser tests exist. **2026-12-21:** the tools and the first unit and API tests exist; the critical modules (P1-21) are still open. **2026-12-22:** the browser tests cover journeys J-1 to J-7 (P1-22). **2026-12-24:** and J-8 to J-14 (P2-21); wave 3 is still open. Only imports, routes and a few end-to-end API paths are checked, so most rules in the services and everything in the browser can break unnoticed |
 | QA-2 | Low | `scripts/_verify_all.py` reports "verified" by finding strings in source files. A passing run doesn't mean the behaviour works |
 | QA-3 | Medium | No speed or capacity target in the TRD has been measured. The load test script points at a staging server that doesn't exist and can't open WebSockets. **2026-12-17:** the k6 scenarios exist in `load/` and ran once on a local copy of the shared server (Performance and Security Test Reports); the own server is still to be measured (P1-18) |
 | QA-4 | Medium | The frontend has no test runner, and the services' only dev dependency is pytest, so nobody can add a test without first setting up tooling. **Fixed 2026-12-21 (P1-20)** |

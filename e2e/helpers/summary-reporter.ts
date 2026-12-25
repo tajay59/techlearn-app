@@ -25,6 +25,7 @@ export default class SummaryReporter implements Reporter {
     // A run of a few tests doesn't show that a fault is gone from a page.
     this.filtered = process.argv
       .slice(2)
+      .filter(a => a !== '--grep-invert=@main') // what a pull request leaves out
       .some(a => /^(-g|--grep|--last-failed|--shard)/.test(a) || /\.spec|:\d+$/.test(a))
     // Nor does a run without the phone, where some faults are.
     const projects = suite.suites.map(s => s.project()?.name)

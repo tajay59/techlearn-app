@@ -102,10 +102,10 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 *Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* pass
 
-1. After TC-LRN-10, choose Retry, answer every question correctly and submit.
+1. After TC-LRN-10, choose "Try again", answer every question correctly and submit.
 2. In the builder, as the author, turn off retries for the quiz, save and push it live (or republish). As the student, reload and open the quiz.
 
-**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no Retry after a submission.
+**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no "Try again" after a submission.
 
 ## LRN-5 Signed-out readers on quizzes and polls
 
