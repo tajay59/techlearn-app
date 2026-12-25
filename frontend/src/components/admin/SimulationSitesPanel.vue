@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// The sites simulation blocks may frame (Security model SD-7). A tutorial that
-// frames any other site won't save. Each entry also allows its subdomains.
+// The sites simulation blocks may frame. A tutorial that frames any other site won't save. Each entry also allows its subdomains.
 import { computed, ref, watch } from 'vue'
 import { useSimulationSites } from '@/composables/useSimulationSites'
+import { useToast } from '@/composables/useToast'
 import { apiErrorMessage } from '@/utils/apiError'
 
-const emit = defineEmits<{ toast: [msg: string, type: 'ok' | 'err'] }>()
+const toast = useToast()
 const { sites, isDefault, save } = useSimulationSites()
 
 const draft = ref<string[]>([])
@@ -53,9 +53,9 @@ async function saveSites() {
   saving.value = true
   try {
     await save(draft.value)
-    emit('toast', 'Simulation sites saved', 'ok')
+    toast.add({ severity: 'success', summary: 'Simulation sites saved', life: 3000 })
   } catch (err) {
-    emit('toast', apiErrorMessage(err) ?? 'Failed to save', 'err')
+    toast.add({ severity: 'error', summary: apiErrorMessage(err) ?? 'Failed to save', life: 3000 })
   } finally {
     saving.value = false
   }
@@ -63,57 +63,46 @@ async function saveSites() {
 </script>
 
 <template>
-  <section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-4">
+  <section aria-labelledby="sim-sites" class="max-w-3xl">
+    <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 class="text-sm font-semibold text-gray-900">Simulation Sites</h2>
-        <p class="text-xs text-gray-500 mt-0.5">
+        <h2 id="sim-sites" class="display text-[17px] font-semibold">Simulation Sites</h2>
+        <p class="mt-1 max-w-[62ch] text-[13.5px] leading-5 text-b-muted">
           Simulation blocks show pages only from these sites, and their subdomains. A tutorial that
           uses any other site won't save.
         </p>
       </div>
-      <button
-        :disabled="!dirty || saving"
-        class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        :class="
-          !dirty || saving
-            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-            : 'bg-gray-900 text-white hover:bg-gray-700'
-        "
-        @click="saveSites"
-      >
+      <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveSites">
         {{ saving ? 'Saving…' : 'Save sites' }}
       </button>
     </div>
-    <div class="p-6 space-y-4">
-      <p v-if="isDefault" class="text-xs text-gray-600">
+    <div class="space-y-4">
+      <p v-if="isDefault" class="text-[13.5px] text-b-ink2">
         These are the suggested sites. They apply until you save the list.
       </p>
-      <p v-if="!sites" class="text-xs text-gray-500">Loading…</p>
+      <p v-if="!sites" class="text-[13.5px] text-b-muted">Loading…</p>
       <ul
         v-else-if="draft.length"
-        class="flex flex-wrap gap-2"
+        class="panel divide-y divide-b-border"
         aria-label="Allowed simulation sites"
       >
-        <li
-          v-for="site in draft"
-          :key="site"
-          class="flex items-center gap-1 pl-3 pr-1 py-1 rounded-full border border-gray-200 text-sm text-gray-800"
-        >
-          {{ site }}
+        <li v-for="site in draft" :key="site" class="flex items-center gap-2 py-1.5 pl-4 pr-2">
+          <span class="flex-1 font-mono text-[13px] break-all">{{ site }}</span>
           <button
             type="button"
-            class="w-6 h-6 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+            class="btn-icon hover:!text-st-danger"
             :aria-label="`Remove ${site}`"
             @click="remove(site)"
           >
-            ×
+            <AppIcon icon="close" size="17" />
           </button>
         </li>
       </ul>
-      <p v-else class="text-xs text-gray-600">No sites: no simulation can be saved.</p>
-      <form class="flex flex-col gap-1.5 max-w-md" @submit.prevent="add">
-        <label for="new-sim-site" class="text-xs font-medium text-gray-600">Add a site</label>
+      <p v-else class="panel px-4 py-8 text-center text-[13.5px] text-b-muted">
+        No sites: no simulation can be saved.
+      </p>
+      <form class="max-w-md" @submit.prevent="add">
+        <label for="new-sim-site" class="field-label">Add a site</label>
         <div class="flex gap-2">
           <input
             id="new-sim-site"
@@ -123,16 +112,13 @@ async function saveSites() {
             autocomplete="off"
             :aria-invalid="addError ? 'true' : undefined"
             aria-describedby="new-sim-site-error"
-            class="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-blue-400"
+            class="field font-mono"
           />
-          <button
-            type="submit"
-            class="px-4 py-2 rounded-lg text-sm font-medium border border-gray-300 hover:bg-gray-50"
-          >
-            Add
-          </button>
+          <button type="submit" class="btn !min-h-10">Add</button>
         </div>
-        <p id="new-sim-site-error" class="text-xs text-red-600" role="alert">{{ addError }}</p>
+        <p id="new-sim-site-error" class="mt-1.5 text-[12.5px] text-st-danger" role="alert">
+          {{ addError }}
+        </p>
       </form>
     </div>
   </section>

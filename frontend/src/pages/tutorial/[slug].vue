@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import { objectId } from '@/utils/seriesUrl'
 import { loadFontsIn } from '@/utils/tutorialFonts'
+import { safeCssValue } from '@/utils/safeCssValue'
 import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
@@ -258,12 +259,6 @@ const COL_SPAN: Record<number, string> = {
 }
 function colSpan(w: number) {
   return COL_SPAN[Math.max(1, Math.min(12, w))] ?? 'col-span-12'
-}
-
-// Safe CSS custom property values — strip anything that could break out of the value context
-function safeCssValue(v: string | null | undefined): string | undefined {
-  if (!v) return undefined
-  return v.replace(/[;{}()]/g, '').trim() || undefined
 }
 </script>
 

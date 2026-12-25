@@ -2,6 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { type Asset, fmtSize, fmtAge, mediaUrl } from '@/composables/useAssets'
 import api from '@/composables/useApi'
+import StatusChip from '@/components/shared/StatusChip.vue'
+import StatusDot from '@/components/shared/StatusDot.vue'
 
 const props = defineProps<{
   asset: Asset
@@ -63,6 +65,7 @@ function onTagKeydown(e: KeyboardEvent) {
   }
   if (e.key === 'Escape') {
     e.preventDefault()
+    e.stopPropagation() // or the panel closes too
     addingTag.value = false
     tagInput.value = ''
   }
@@ -145,13 +148,17 @@ async function commitAlt() {
 
 function onKey(e: KeyboardEvent) {
   if (editingField.value || addingTag.value) return
-  if (e.key === 'Escape') emit('close')
   if (e.key === 'ArrowLeft' && props.hasPrev) emit('prev')
   if (e.key === 'ArrowRight' && props.hasNext) emit('next')
 }
 
+// The page removes this panel at once, so it gives the focus back itself.
+const before = document.activeElement
 onMounted(() => window.addEventListener('keydown', onKey))
-onUnmounted(() => window.removeEventListener('keydown', onKey))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey)
+  if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+})
 
 // ── Status helpers ─────────────────────────────────────────────────────────
 
@@ -167,14 +174,11 @@ function statusLabel(asset: Asset): string {
   return map[asset.transcode_status] ?? asset.transcode_status
 }
 
-function statusCls(asset: Asset): string {
-  const map: Record<string, string> = {
-    pending: 'text-amber-600',
-    processing: 'text-blue-600',
-    ready: 'text-green-600',
-    failed: 'text-red-500',
-  }
-  return map[asset.transcode_status] ?? 'text-gray-400'
+const STATUS_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'info'> = {
+  pending: 'warn',
+  processing: 'info',
+  ready: 'ok',
+  failed: 'bad',
 }
 
 // ── Used-in refs ───────────────────────────────────────────────────────────
@@ -287,59 +291,67 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Backdrop -->
-  <div class="fixed inset-0 z-50 bg-black/70 flex" @click.self="emit('close')">
-    <!-- Panel -->
-    <div
-      class="m-auto w-full max-w-5xl h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-    >
-      <!-- ── Header bar ────────────────────────────────────────────────────── -->
-      <div class="h-12 border-b border-gray-100 flex items-center px-4 gap-2 shrink-0">
-        <!-- Prev / Next -->
+  <VDialog
+    :model-value="true"
+    max-width="1080"
+    height="90dvh"
+    aria-labelledby="asset-name"
+    @update:model-value="emit('close')"
+  >
+    <VCard class="!flex h-full flex-col !text-b-ink">
+      <div class="flex min-h-14 shrink-0 items-center gap-1 border-b border-b-border px-3">
         <button
-          class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-30"
+          type="button"
+          class="btn-icon"
           :disabled="!hasPrev"
           title="Previous (←)"
+          aria-label="Previous"
           @click="emit('prev')"
         >
-          <AppIcon icon="chevron-left-outline" size="16" />
+          <AppIcon icon="chevron-left-outline" size="20" />
         </button>
         <button
-          class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-30"
+          type="button"
+          class="btn-icon"
           :disabled="!hasNext"
           title="Next (→)"
+          aria-label="Next"
           @click="emit('next')"
         >
-          <AppIcon icon="chevron-right-outline" size="16" />
+          <AppIcon icon="chevron-right-outline" size="20" />
         </button>
 
-        <span class="text-xs text-gray-300 font-medium mx-1">|</span>
-
-        <!-- Filename (editable) -->
-        <div class="flex-1 min-w-0 flex items-center gap-1.5">
-          <template v-if="editingField === 'name'">
-            <input
-              v-model="nameDraft"
-              class="flex-1 text-sm font-medium text-gray-800 border border-blue-300 rounded px-2 py-0.5 outline-none"
-              maxlength="255"
-              @blur="commitName"
-              @keydown.enter.prevent="commitName"
-              @keydown.escape.prevent="
-                () => {
-                  editingField = null
-                  nameDraft = asset.original_name
-                }
-              "
-              autofocus
-            />
-          </template>
+        <!-- The name, changed where it stands -->
+        <div class="mx-2 flex min-w-0 flex-1 items-center gap-1">
+          <input
+            v-if="editingField === 'name'"
+            v-model="nameDraft"
+            class="field field-sm"
+            aria-label="Name"
+            maxlength="255"
+            autofocus
+            @blur="commitName"
+            @keydown.enter.prevent="commitName"
+            @keydown.escape.prevent.stop="
+              () => {
+                editingField = null
+                nameDraft = asset.original_name
+              }
+            "
+          />
           <template v-else>
-            <p class="text-sm font-medium text-gray-800 truncate" :title="asset.original_name">
+            <h2
+              id="asset-name"
+              class="truncate text-[15px] font-semibold"
+              :title="asset.original_name"
+            >
               {{ asset.original_name }}
-            </p>
+            </h2>
             <button
-              class="p-0.5 text-gray-300 hover:text-blue-500 transition-colors shrink-0"
+              type="button"
+              class="btn-icon"
               title="Rename"
+              aria-label="Rename"
               @click="
                 () => {
                   editingField = 'name'
@@ -347,65 +359,53 @@ onUnmounted(() => {
                 }
               "
             >
-              <AppIcon icon="edit-outline" size="14" />
+              <AppIcon icon="edit-outline" size="16" />
             </button>
           </template>
         </div>
 
-        <!-- Actions -->
         <a
           :href="mediaUrl(asset.id)"
           target="_blank"
           rel="noopener"
-          class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          class="btn-icon"
           title="Open original"
+          aria-label="Open original"
         >
-          <AppIcon icon="open-in-new-outline" size="16" />
+          <AppIcon icon="open-in-new-outline" size="18" />
         </a>
         <button
-          class="p-1.5 rounded-lg transition-colors"
-          :class="
-            copyDone
-              ? 'text-green-600 bg-green-50'
-              : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
-          "
-          title="Copy URL"
-          @click="copyUrl"
-        >
-          <AppIcon :icon="copyDone ? 'check-outline' : 'content-copy-outline'" size="16" />
-        </button>
-        <button
-          class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+          type="button"
+          class="btn-icon hover:!text-st-danger"
           title="Delete"
+          aria-label="Delete"
           @click="emit('delete', asset)"
         >
-          <AppIcon icon="delete-outline" size="16" />
+          <AppIcon icon="delete-outline" size="18" />
         </button>
         <button
-          class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors ml-1"
+          type="button"
+          class="btn-icon"
           title="Close (Esc)"
+          aria-label="Close"
           @click="emit('close')"
         >
-          <AppIcon icon="close-outline" size="16" />
+          <AppIcon icon="close-outline" size="20" />
         </button>
       </div>
 
-      <!-- ── Body: media left + metadata right ────────────────────────────── -->
-      <div class="flex-1 flex min-h-0">
-        <!-- Left: media preview -->
+      <div class="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
+        <!-- The file -->
         <div
-          class="flex-1 min-w-0 flex items-center justify-center relative overflow-hidden"
-          :class="asset.asset_type === 'pdf' ? 'bg-white' : 'bg-gray-950 p-4'"
+          class="relative grid min-w-0 flex-1 place-items-center overflow-hidden bg-b-surface2 max-md:h-[44dvh] max-md:flex-none"
+          :class="asset.asset_type !== 'pdf' && 'p-4'"
         >
-          <!-- Image -->
           <img
             v-if="asset.asset_type === 'image'"
             :src="mediaUrl(asset.id)"
             :alt="asset.alt_text || asset.original_name"
-            class="max-w-full max-h-full object-contain rounded-lg shadow-lg"
+            class="absolute inset-4 m-auto max-h-[calc(100%-32px)] max-w-[calc(100%-32px)] object-contain"
           />
-
-          <!-- Video -->
           <video
             v-else-if="
               asset.asset_type === 'video' &&
@@ -414,16 +414,14 @@ onUnmounted(() => {
             :src="mediaSrc"
             :poster="thumbSrc ?? undefined"
             controls
-            class="max-w-full max-h-full rounded-lg shadow-lg"
-          ></video>
-
-          <!-- Video not ready -->
+            class="max-h-full max-w-full rounded-chip"
+          />
           <div
             v-else-if="asset.asset_type === 'video'"
-            class="flex flex-col items-center gap-3 text-gray-500"
+            class="flex flex-col items-center gap-3 text-b-ink2"
           >
-            <AppIcon icon="video-file-outline" size="48" class="opacity-30" />
-            <p class="text-sm">
+            <AppIcon icon="video-file-outline" size="40" />
+            <p class="text-[14px]" role="status">
               {{
                 asset.transcode_status === 'processing'
                   ? `Transcoding… ${asset.transcode_progress ?? 0}%`
@@ -433,366 +431,294 @@ onUnmounted(() => {
               }}
             </p>
           </div>
-
-          <!-- PDF inline viewer -->
-          <div
+          <object
             v-else-if="asset.asset_type === 'pdf'"
-            class="absolute inset-0 flex flex-col bg-white"
+            :data="mediaUrl(asset.id)"
+            type="application/pdf"
+            class="absolute inset-0 size-full"
           >
-            <object :data="mediaUrl(asset.id)" type="application/pdf" class="flex-1 w-full">
-              <!-- Fallback for browsers that can't embed PDFs (mobile, etc.) -->
-              <div
-                class="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-gray-500 h-full"
-              >
-                <AppIcon icon="picture-as-pdf-outline" size="56" class="opacity-20" />
-                <p class="text-sm text-center">Your browser can't preview PDFs inline.</p>
-                <a
-                  :href="mediaUrl(asset.id)"
-                  download
-                  class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-gray-900 text-white hover:bg-gray-700 transition-colors"
-                >
-                  <AppIcon icon="open-in-new-outline" size="16" />
-                  Download PDF
-                </a>
-              </div>
-            </object>
-          </div>
+            <!-- For a browser that can't show a PDF in a page, as on many phones -->
+            <div class="flex h-full flex-col items-center justify-center gap-4 p-8">
+              <p class="text-center text-[14px] text-b-ink2">
+                Your browser can't preview PDFs inline.
+              </p>
+              <a :href="mediaUrl(asset.id)" download class="btn">Download PDF</a>
+            </div>
+          </object>
         </div>
 
-        <!-- Right: metadata panel -->
-        <div class="w-72 shrink-0 border-l border-gray-100 overflow-y-auto bg-white">
-          <div class="p-5 space-y-5">
-            <!-- File info -->
-            <section>
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                File info
-              </p>
-              <dl class="space-y-1.5">
-                <div class="flex justify-between items-baseline gap-2">
-                  <dt class="text-xs text-gray-400 shrink-0">Type</dt>
-                  <dd class="text-xs font-medium text-gray-700 text-right">
-                    {{ asset.mime_type }}
-                  </dd>
-                </div>
-                <div class="flex justify-between items-baseline gap-2">
-                  <dt class="text-xs text-gray-400 shrink-0">Size</dt>
-                  <dd class="text-xs font-medium text-gray-700 text-right">
-                    {{ fmtSize(asset.size_bytes) }}
-                    <template v-if="asset.optimized_size_bytes">
-                      → {{ fmtSize(asset.optimized_size_bytes) }}
-                    </template>
-                  </dd>
-                </div>
-                <div class="flex justify-between items-baseline gap-2">
-                  <dt class="text-xs text-gray-400 shrink-0">Uploaded</dt>
-                  <dd class="text-xs font-medium text-gray-700 text-right">
-                    {{ fmtAge(asset.uploaded_at) }}
-                  </dd>
-                </div>
-                <div
-                  v-if="asset.image_width && asset.image_height"
-                  class="flex justify-between items-baseline gap-2"
-                >
-                  <dt class="text-xs text-gray-400 shrink-0">Dimensions</dt>
-                  <dd class="text-xs font-medium text-gray-700 text-right tabular-nums">
-                    {{ asset.image_width }}×{{ asset.image_height }}
-                  </dd>
-                </div>
-                <div
-                  v-if="asset.ref_count !== undefined"
-                  class="flex justify-between items-start gap-2"
-                >
-                  <dt class="text-xs text-gray-400 shrink-0 mt-0.5">Used in</dt>
-                  <dd class="text-right min-w-0">
-                    <!-- Clickable toggle when there are refs -->
-                    <button
-                      v-if="asset.ref_count"
-                      class="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors"
-                      @click="toggleRefs"
-                    >
-                      {{ asset.ref_count }} tutorial{{ asset.ref_count !== 1 ? 's' : '' }}
-                      <AppIcon
-                        icon="keyboard-arrow-down-outline"
-                        size="12"
-                        class="transition-transform duration-200"
-                        :class="refsOpen ? 'rotate-180' : ''"
-                      />
-                    </button>
-                    <span v-else class="text-xs text-gray-400">Not used</span>
-                  </dd>
-                </div>
-                <!-- Expanded refs list -->
-                <div v-if="refsOpen" class="mt-1 -mx-1">
-                  <div
-                    v-if="refsLoading"
-                    class="flex items-center gap-1.5 px-1 py-2 text-xs text-gray-400"
-                  >
-                    <AppIcon icon="progress-activity-outline" size="12" class="animate-spin" />
-                    Loading…
-                  </div>
-                  <div v-else class="space-y-1">
-                    <a
-                      v-for="ref in refs"
-                      :key="ref.tutorial_id"
-                      :href="`/admin/tutorials/${ref.tutorial_id}`"
-                      target="_blank"
-                      rel="noopener"
-                      class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 hover:bg-blue-50 hover:text-blue-700 text-gray-700 transition-colors group"
-                    >
-                      <AppIcon
-                        icon="article-outline"
-                        size="12"
-                        class="text-gray-400 group-hover:text-blue-500"
-                      />
-                      <span class="flex-1 min-w-0">
-                        <span class="text-xs font-medium truncate block">{{ ref.title }}</span>
-                        <span class="text-[10px] text-gray-400 truncate block"
-                          >/{{ ref.slug }}</span
-                        >
-                      </span>
-                      <span
-                        class="text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
-                        :class="
-                          ref.status === 'published'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-500'
-                        "
-                        >{{ ref.status }}</span
-                      >
-                      <AppIcon
-                        icon="open-in-new-outline"
-                        size="12"
-                        class="text-gray-300 group-hover:text-blue-400"
-                      />
-                    </a>
-                  </div>
-                </div>
-                <!-- Purpose -->
-                <div class="flex justify-between items-center gap-2">
-                  <dt class="text-xs text-gray-400 shrink-0">Purpose</dt>
-                  <dd>
-                    <select
-                      :value="asset.purpose ?? 'general'"
-                      class="text-xs border border-gray-200 rounded px-1.5 py-0.5 bg-white outline-none focus:border-blue-400 cursor-pointer text-gray-700"
-                      @change="
-                        emit('patch', asset.id, {
-                          purpose: ($event.target as HTMLSelectElement).value,
-                        })
-                      "
-                    >
-                      <option value="general">General</option>
-                      <option value="product">Product</option>
-                      <option value="tutorial">Tutorial</option>
-                    </select>
-                  </dd>
-                </div>
-                <div
-                  v-if="asset.asset_type === 'video'"
-                  class="flex justify-between items-baseline gap-2"
-                >
-                  <dt class="text-xs text-gray-400 shrink-0">Transcode</dt>
-                  <dd class="text-xs font-medium text-right" :class="statusCls(asset)">
-                    {{ statusLabel(asset) }}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            <!-- Public URL -->
-            <section>
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                Public URL
-              </p>
-              <div
-                class="flex items-center gap-1.5 bg-gray-50 rounded-lg px-2 py-1.5 border border-gray-100"
-              >
-                <code class="text-[10px] text-gray-600 flex-1 truncate">/media/{{ asset.id }}</code>
-                <button
-                  class="shrink-0 transition-colors"
-                  :class="copyDone ? 'text-green-500' : 'text-gray-400 hover:text-blue-500'"
-                  @click="copyUrl"
-                >
-                  <AppIcon :icon="copyDone ? 'check-outline' : 'content-copy-outline'" size="14" />
-                </button>
+        <!-- What is known of it -->
+        <div
+          class="w-full shrink-0 space-y-6 border-b-border p-5 text-[13.5px] max-md:border-t md:w-80 md:overflow-y-auto md:border-l"
+        >
+          <section>
+            <h3 class="part">File info</h3>
+            <dl class="facts">
+              <div>
+                <dt>Type</dt>
+                <dd class="font-mono text-[12px] break-all">{{ asset.mime_type }}</dd>
               </div>
-            </section>
-
-            <!-- Alt text (images only) -->
-            <section v-if="asset.asset_type === 'image'">
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                Alt text
-              </p>
-              <template v-if="editingField === 'alt'">
-                <textarea
-                  v-model="altDraft"
-                  rows="3"
-                  class="w-full text-xs border border-blue-300 rounded-lg px-2.5 py-2 outline-none resize-none bg-white"
-                  placeholder="Describe the image for screen readers…"
-                  maxlength="500"
-                  @blur="commitAlt"
-                  @keydown.escape.prevent="
-                    () => {
-                      editingField = null
-                      altDraft = asset.alt_text ?? ''
-                    }
-                  "
-                ></textarea>
-                <p class="text-[10px] text-gray-400 mt-1">Enter or click away to save</p>
-              </template>
-              <template v-else>
-                <button
-                  class="w-full text-left text-xs text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-lg px-2.5 py-2 border border-gray-100 transition-colors flex items-start gap-1.5 group"
-                  @click="
-                    () => {
-                      editingField = 'alt'
-                      altDraft = asset.alt_text ?? ''
-                    }
-                  "
-                >
-                  <span class="flex-1 text-gray-500 italic" v-if="!asset.alt_text"
-                    >Add alt text…</span
-                  >
-                  <span class="flex-1" v-else>{{ asset.alt_text }}</span>
-                  <AppIcon
-                    icon="edit-outline"
-                    size="14"
-                    class="text-gray-300 group-hover:text-blue-400 mt-0.5"
+              <div>
+                <dt>Size</dt>
+                <dd class="font-mono text-[12px]">
+                  {{ fmtSize(asset.size_bytes) }}
+                  <template v-if="asset.optimized_size_bytes">
+                    → {{ fmtSize(asset.optimized_size_bytes) }}
+                  </template>
+                </dd>
+              </div>
+              <div>
+                <dt>Uploaded</dt>
+                <dd class="font-mono text-[12px]">{{ fmtAge(asset.uploaded_at) }}</dd>
+              </div>
+              <div v-if="asset.image_width && asset.image_height">
+                <dt>Dimensions</dt>
+                <dd class="font-mono text-[12px]">
+                  {{ asset.image_width }}×{{ asset.image_height }}
+                </dd>
+              </div>
+              <div v-if="asset.asset_type === 'video'">
+                <dt>Transcode</dt>
+                <dd>
+                  <StatusDot
+                    :tone="STATUS_TONE[asset.transcode_status] ?? 'off'"
+                    :text="statusLabel(asset)"
                   />
-                </button>
-              </template>
-            </section>
-
-            <!-- Focal point (images only) -->
-            <section v-if="asset.asset_type === 'image'">
-              <div class="flex items-center justify-between mb-2">
-                <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
-                  Focal point
-                </p>
-                <span class="text-[10px] text-gray-400 tabular-nums">
-                  {{ Math.round(focalDraftX * 100) }}% {{ Math.round(focalDraftY * 100) }}%
-                </span>
+                </dd>
               </div>
-              <!-- Drag target: image with crosshair dot -->
-              <div
-                ref="focalContainerRef"
-                class="relative w-full rounded-lg overflow-hidden border border-gray-200 select-none"
-                style="aspect-ratio: 16/9; cursor: crosshair"
-                @mousedown="onFocalPointerDown"
-                @touchstart.prevent="onFocalPointerDown"
-              >
-                <img
-                  :src="mediaUrl(asset.id, 'thumbnail')"
-                  :alt="asset.original_name"
-                  class="w-full h-full object-cover pointer-events-none"
-                  draggable="false"
-                />
-                <!-- Rule-of-thirds grid overlay -->
-                <svg
-                  class="absolute inset-0 w-full h-full pointer-events-none opacity-20"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <line x1="33.3%" y1="0" x2="33.3%" y2="100%" stroke="white" stroke-width="1" />
-                  <line x1="66.6%" y1="0" x2="66.6%" y2="100%" stroke="white" stroke-width="1" />
-                  <line x1="0" y1="33.3%" x2="100%" y2="33.3%" stroke="white" stroke-width="1" />
-                  <line x1="0" y1="66.6%" x2="100%" y2="66.6%" stroke="white" stroke-width="1" />
-                </svg>
-                <!-- Crosshair dot -->
-                <div
-                  class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                  :style="{ left: `${focalDraftX * 100}%`, top: `${focalDraftY * 100}%` }"
-                >
-                  <div
-                    class="w-full h-full rounded-full border-2 border-white shadow-md"
-                    :class="isDraggingFocal ? 'bg-blue-500/80 scale-125' : 'bg-blue-600/70'"
-                    style="
-                      transition:
-                        transform 0.1s,
-                        background-color 0.1s;
-                    "
-                  ></div>
-                </div>
-              </div>
-              <p class="text-[10px] text-gray-400 mt-1.5">
-                Click or drag to set the crop anchor used by hero and card blocks.
-              </p>
-            </section>
-
-            <!-- Tags -->
-            <section>
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                Tags
-              </p>
-              <div class="flex flex-wrap gap-1.5">
-                <!-- Existing tag chips -->
-                <span
-                  v-for="tag in asset.tags ?? []"
-                  :key="tag"
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200 group"
-                >
-                  {{ tag }}
+              <div v-if="asset.ref_count !== undefined">
+                <dt>Used in</dt>
+                <dd>
                   <button
-                    class="w-3 h-3 flex items-center text-blue-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
-                    :title="`Remove tag '${tag}'`"
-                    @click="emit('remove-tag', asset.id, tag)"
+                    v-if="asset.ref_count"
+                    type="button"
+                    class="inline-flex items-center gap-1 font-medium text-brand"
+                    :aria-expanded="refsOpen"
+                    @click="toggleRefs"
                   >
-                    <AppIcon icon="close-outline" size="16" />
+                    {{ asset.ref_count }} tutorial{{ asset.ref_count !== 1 ? 's' : '' }}
+                    <AppIcon icon="expand-more" size="16" :class="refsOpen && 'rotate-180'" />
                   </button>
-                </span>
-
-                <!-- Add tag input -->
-                <template v-if="addingTag">
-                  <input
-                    ref="tagInputRef"
-                    v-model="tagInput"
-                    class="px-2 py-0.5 rounded-full text-[10px] border border-blue-300 outline-none bg-white w-24"
-                    placeholder="tag name…"
-                    maxlength="64"
-                    autofocus
-                    @blur="commitTag"
-                    @keydown="onTagKeydown"
-                  />
-                </template>
-
-                <!-- Add button -->
-                <button
-                  v-if="!addingTag"
-                  class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium border border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors"
-                  @click="
-                    () => {
-                      addingTag = true
-                      $nextTick(() => tagInputRef?.focus())
-                    }
-                  "
-                >
-                  <AppIcon icon="add-outline" size="12" />
-                  Add tag
-                </button>
+                  <span v-else class="text-b-muted">Not used</span>
+                </dd>
               </div>
-              <p class="text-[10px] text-gray-400 mt-1.5">
-                Enter or comma to confirm · lowercase, hyphenated
-              </p>
-            </section>
+            </dl>
+            <p v-if="refsOpen && refsLoading" class="mt-2 text-b-muted" role="status">Loading…</p>
+            <ul v-else-if="refsOpen" class="panel mt-2 divide-y divide-b-border">
+              <li v-for="ref in refs" :key="ref.tutorial_id">
+                <a
+                  :href="`/builder/${ref.tutorial_id}`"
+                  target="_blank"
+                  rel="noopener"
+                  class="flex items-center gap-2 px-3 py-2 hover:bg-b-surface"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">{{ ref.title }}</span>
+                    <span class="block truncate font-mono text-[12px] text-b-muted"
+                      >/{{ ref.slug }}</span
+                    >
+                  </span>
+                  <StatusChip :status="ref.status" />
+                </a>
+              </li>
+            </ul>
+            <div class="mt-3">
+              <label class="field-label" for="asset-purpose">Purpose</label>
+              <select
+                id="asset-purpose"
+                :value="asset.purpose ?? 'general'"
+                class="field field-sm"
+                @change="
+                  emit('patch', asset.id, { purpose: ($event.target as HTMLSelectElement).value })
+                "
+              >
+                <option value="general">General</option>
+                <option value="product">Product</option>
+                <option value="tutorial">Tutorial</option>
+              </select>
+            </div>
+          </section>
 
-            <!-- Filename -->
-            <section>
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                Filename (stored)
-              </p>
-              <p class="text-[10px] text-gray-400 font-mono break-all">{{ asset.filename }}</p>
-            </section>
+          <section>
+            <h3 class="part">Public URL</h3>
+            <div class="flex items-center gap-1 rounded-brand border border-b-border pl-3">
+              <code class="min-w-0 flex-1 truncate font-mono text-[12px]"
+                >/media/{{ asset.id }}</code
+              >
+              <button
+                type="button"
+                class="btn-icon"
+                title="Copy URL"
+                :aria-label="copyDone ? 'Copied' : 'Copy URL'"
+                @click="copyUrl"
+              >
+                <AppIcon
+                  :icon="copyDone ? 'check-outline' : 'content-copy-outline'"
+                  size="16"
+                  :class="copyDone && 'text-st-success'"
+                />
+              </button>
+            </div>
+          </section>
 
-            <!-- Asset ID -->
-            <section>
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-                Asset ID
-              </p>
-              <p class="text-[10px] text-gray-400 font-mono break-all">{{ asset.id }}</p>
-            </section>
-          </div>
+          <section v-if="asset.asset_type === 'image'">
+            <h3 class="part">Alt text</h3>
+            <template v-if="editingField === 'alt'">
+              <textarea
+                v-model="altDraft"
+                rows="3"
+                class="field resize-none"
+                aria-label="Alt text"
+                placeholder="Describe the image for screen readers…"
+                maxlength="500"
+                autofocus
+                @blur="commitAlt"
+                @keydown.escape.prevent.stop="
+                  () => {
+                    editingField = null
+                    altDraft = asset.alt_text ?? ''
+                  }
+                "
+              />
+              <p class="mt-1 text-[12.5px] text-b-muted">Click away to save</p>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="flex w-full items-start gap-2 rounded-brand border border-b-border px-3 py-2 text-left hover:border-b-border2 hover:bg-b-surface"
+              @click="
+                () => {
+                  editingField = 'alt'
+                  altDraft = asset.alt_text ?? ''
+                }
+              "
+            >
+              <span class="flex-1" :class="!asset.alt_text && 'text-b-muted'">{{
+                asset.alt_text || 'Add alt text…'
+              }}</span>
+              <AppIcon icon="edit-outline" size="16" class="mt-0.5 text-b-muted" />
+            </button>
+          </section>
+
+          <section v-if="asset.asset_type === 'image'">
+            <div class="flex items-baseline justify-between">
+              <h3 class="part">Focal point</h3>
+              <span class="count">
+                {{ Math.round(focalDraftX * 100) }}% {{ Math.round(focalDraftY * 100) }}%
+              </span>
+            </div>
+            <div
+              ref="focalContainerRef"
+              class="relative aspect-video w-full cursor-crosshair select-none overflow-hidden rounded-brand border border-b-border"
+              @mousedown="onFocalPointerDown"
+              @touchstart.prevent="onFocalPointerDown"
+            >
+              <img
+                :src="mediaUrl(asset.id, 'thumbnail')"
+                :alt="asset.original_name"
+                class="pointer-events-none size-full object-cover"
+                draggable="false"
+              />
+              <!-- White inside dark, so it shows on any picture -->
+              <span
+                class="focal pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                :class="isDraggingFocal && 'scale-125'"
+                :style="{ left: `${focalDraftX * 100}%`, top: `${focalDraftY * 100}%` }"
+              />
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-[1.45] text-b-muted">
+              Click or drag to set the crop anchor used by hero and card blocks.
+            </p>
+          </section>
+
+          <section>
+            <h3 class="part">Tags</h3>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span
+                v-for="tag in asset.tags ?? []"
+                :key="tag"
+                class="inline-flex items-center rounded-chip border border-b-border2 pl-2 font-mono text-[12px]"
+              >
+                {{ tag }}
+                <button
+                  type="button"
+                  class="grid size-6 place-items-center text-b-muted hover:text-st-danger"
+                  :title="`Remove tag '${tag}'`"
+                  :aria-label="`Remove tag '${tag}'`"
+                  @click="emit('remove-tag', asset.id, tag)"
+                >
+                  <AppIcon icon="close-outline" size="14" />
+                </button>
+              </span>
+              <input
+                v-if="addingTag"
+                ref="tagInputRef"
+                v-model="tagInput"
+                class="field field-sm !w-32 font-mono"
+                aria-label="New tag"
+                placeholder="tag name…"
+                maxlength="64"
+                @blur="commitTag"
+                @keydown="onTagKeydown"
+              />
+              <button
+                v-else
+                type="button"
+                class="btn btn-sm"
+                @click="
+                  () => {
+                    addingTag = true
+                    $nextTick(() => tagInputRef?.focus())
+                  }
+                "
+              >
+                <AppIcon icon="add-outline" size="15" /> Add tag
+              </button>
+            </div>
+            <p class="mt-1.5 text-[12.5px] text-b-muted">
+              Enter or comma to confirm · lowercase, hyphenated
+            </p>
+          </section>
+
+          <section>
+            <h3 class="part">Filename (stored)</h3>
+            <p class="font-mono text-[12px] text-b-muted break-all">{{ asset.filename }}</p>
+          </section>
+          <section>
+            <h3 class="part">Asset ID</h3>
+            <p class="font-mono text-[12px] text-b-muted break-all">{{ asset.id }}</p>
+          </section>
         </div>
       </div>
-    </div>
-  </div>
+    </VCard>
+  </VDialog>
 </template>
 
-<style scoped></style>
+<style scoped>
+.part {
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+.facts dt {
+  flex-shrink: 0;
+  color: var(--b-muted);
+}
+.facts dd {
+  text-align: right;
+}
+.focal {
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1.5px rgb(0 0 0 / 0.65),
+    inset 0 0 0 1.5px rgb(0 0 0 / 0.65);
+  transition: transform 100ms ease-out;
+}
+</style>

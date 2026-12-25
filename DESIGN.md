@@ -153,7 +153,7 @@ TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, wi
 
 Colour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.
 
-**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. The admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
+**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. Every screen but the builder uses the tokens; the builder still carries some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
 
 **Key Characteristics:**
 - Full-width bands closed by thin lines, not floating sections

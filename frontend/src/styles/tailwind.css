@@ -246,3 +246,110 @@
   border-radius: var(--chip-radius);
   background-color: var(--b-surface-2);
 }
+
+/* ── Data (design brief 3.4, 6) ───────────────────────────────────────────── */
+/* The name of a column, a group of controls or a cell. Not a heading. */
+@utility kicker {
+  color: var(--b-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+/* A white box with an edge, for a table or a group of settings */
+@utility panel {
+  border: 1px solid var(--b-border);
+  border-radius: var(--brand-radius);
+  background-color: var(--b-card);
+}
+/* A table of data. Put it in a box that scrolls sideways (role=region, a name,
+   tabindex=0), as a phone doesn't fit every column. */
+@utility data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: left;
+  & th {
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--b-border);
+    background-color: var(--b-surface);
+    color: var(--b-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  & td {
+    padding: 10px 16px;
+    vertical-align: middle;
+  }
+  & tbody tr + tr td {
+    border-top: 1px solid var(--b-border);
+  }
+  & tbody tr:hover td {
+    background-color: var(--b-surface);
+  }
+}
+/* A filter or tab in a row of them. Say which one is on with aria-pressed or
+   aria-selected: the look follows it. */
+@utility pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--brand-radius);
+  color: var(--b-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+  &:hover {
+    background-color: var(--b-surface-2);
+    color: var(--b-ink);
+  }
+  &:is([aria-pressed='true'], [aria-selected='true']) {
+    border-color: var(--b-border-2);
+    background-color: var(--b-card);
+    color: var(--b-ink);
+    font-weight: 600;
+  }
+}
+/* A tab: a line under the one that is open */
+@utility tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--b-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  &:hover {
+    color: var(--b-ink);
+  }
+  &:is([aria-pressed='true'], [aria-selected='true']) {
+    border-color: var(--brand-primary);
+    color: var(--b-ink);
+    font-weight: 600;
+  }
+}
+/* How many, beside a word */
+@utility count {
+  color: var(--b-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

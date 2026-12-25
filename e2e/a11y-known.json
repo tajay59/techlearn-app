@@ -1,20 +1,5 @@
 [
   {
-    "page": "admin tutorials",
-    "rule": "aria-required-children",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin tutorials",
-    "rule": "aria-tooltip-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin tutorials",
-    "rule": "color-contrast",
-    "finding": "DES-1"
-  },
-  {
     "page": "builder",
     "rule": "aria-required-children",
     "finding": "DES-17"

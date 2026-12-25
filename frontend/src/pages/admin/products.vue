@@ -20,8 +20,10 @@ import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import api from '@/composables/useApi'
 import type { Asset } from '@/composables/useAssets'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import DataTable from '@/components/admin/DataTable.vue'
+import StatRow from '@/components/admin/StatRow.vue'
+import StatusDot from '@/components/shared/StatusDot.vue'
 
-// PrimeVue components — used for ALL form inputs
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useToast } from '@/composables/useToast'
@@ -32,8 +34,6 @@ const router = useRouter()
 const shop = useShopStore()
 const toast = useToast()
 const confirm = useConfirm()
-
-// ── Sidebar definition (matches every other admin page) ────────────────────────
 
 // ── Filter / search / pagination state ────────────────────────────────────────
 
@@ -342,346 +342,199 @@ function fmtPrice(n: number): string {
   return `$${n.toFixed(2)}`
 }
 
-function stockColour(s: string): 'success' | 'warning' | 'error' | 'info' {
-  if (s === 'in_stock') return 'success'
-  if (s === 'low') return 'warning'
-  if (s === 'backorder') return 'error'
-  return 'info'
+function stockState(p: Product) {
+  if (p.stock === 'low') return { tone: 'warn' as const, text: `LOW · ${p.stock_count ?? 0}` }
+  const tone = p.stock === 'in_stock' ? 'ok' : p.stock === 'backorder' ? 'bad' : 'info'
+  return { tone, text: humanize(p.stock) } as const
 }
 
-function badgeColour(b: string | null | undefined): 'secondary' | 'info' {
-  return b === 'new' || b === 'bundle_savings' ? 'info' : 'secondary'
-}
+const numbers = computed(() => [
+  { label: 'Total SKUs', value: totals.value.total },
+  { label: 'In stock', value: totals.value.in_stock },
+  { label: 'Low', value: totals.value.low },
+  { label: 'Backorder', value: totals.value.backorder },
+])
+
+const columns = [
+  { key: 'image', label: 'Picture', quiet: true, class: '!pr-0', wide: true },
+  { key: 'name', label: 'Product', class: 'w-full max-w-0' },
+  { key: 'sku', label: 'SKU' },
+  { key: 'category', label: 'Category', wide: true },
+  { key: 'stock', label: 'Stock' },
+  { key: 'badge', label: 'Badge', wide: true },
+  { key: 'price', label: 'Price', class: 'sm:text-right' },
+  { key: 'actions', label: 'Actions', quiet: true },
+]
+
+/** The first page, the last, and those beside this one; null is a gap. */
+const pageNumbers = computed(() => {
+  const near = Array.from({ length: shop.pages }, (_, i) => i + 1).filter(
+    n => n === 1 || n === shop.pages || Math.abs(n - shop.page) <= 1,
+  )
+  return near.flatMap((n, i) => (i && n - near[i - 1] > 1 ? [null, n] : [n]))
+})
 </script>
 
 <template>
-  <AdminLayout>
-    <!-- ── Main ──────────────────────────────────────────────────────────────── -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <!-- Header -->
-      <header class="h-14 bg-white border-b border-gray-200 flex items-center px-8 gap-3">
-        <div>
-          <p class="text-[10px] font-semibold text-gray-400 tracking-wider">CONTENT / PRODUCTS</p>
-          <h1 class="text-sm font-bold text-gray-900 leading-tight">Shop catalog</h1>
-        </div>
-        <div class="ml-auto flex items-center gap-2">
-          <VTextField
+  <AdminLayout title="Shop catalog">
+    <template #actions>
+      <VBtn color="primary" @click="openCreate">
+        <template #prepend><AppIcon icon="add" size="17" /></template>
+        New product
+      </VBtn>
+    </template>
+
+    <StatRow :items="numbers" class="mb-6" />
+
+    <div class="mb-3 flex flex-wrap items-center gap-3">
+      <div class="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1" role="group" aria-label="Stock">
+        <button
+          v-for="opt in STATUS_OPTIONS"
+          :key="opt.key"
+          type="button"
+          class="pick"
+          :aria-pressed="stockFilter === opt.key"
+          @click="stockFilter = opt.key"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+      <div class="grid w-full grid-cols-2 gap-3 sm:ml-auto sm:flex sm:w-auto">
+        <select v-model="categoryFilter" aria-label="Category" class="field sm:!w-44">
+          <option value="all">All categories</option>
+          <option v-for="c in CATEGORY_OPTIONS" :key="c.value" :value="c.value">
+            {{ c.label }}
+          </option>
+        </select>
+        <select v-model="sortBy" aria-label="Sort by" class="field sm:!w-36">
+          <option value="featured">Featured</option>
+          <option value="name">Name A–Z</option>
+          <option value="price_asc">Price ↑</option>
+          <option value="price_desc">Price ↓</option>
+        </select>
+        <div class="relative col-span-2 sm:w-60">
+          <AppIcon
+            icon="search"
+            size="17"
+            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-b-muted"
+          />
+          <input
             v-model="search"
-            density="compact"
-            hide-details
+            type="text"
             aria-label="Search products"
             placeholder="Search SKU, name, tag…"
-            class="w-56"
-            @update:model-value="onSearchInput"
-          >
-            <template #prepend-inner><AppIcon icon="search" size="16" /></template>
-          </VTextField>
-          <VBtn color="primary" @click="openCreate">
-            <template #prepend><AppIcon icon="add" size="16" /></template>
-            New product
-          </VBtn>
+            class="field !pl-9"
+            @input="onSearchInput"
+          />
         </div>
-      </header>
-
-      <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <!-- KPI row -->
-        <div class="px-8 pt-6">
-          <div class="grid grid-cols-4 gap-4">
-            <div class="bg-white border border-gray-200 rounded-xl p-4">
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                Total SKUs
-              </p>
-              <p class="text-2xl font-bold text-gray-900">{{ totals.total }}</p>
-            </div>
-            <div class="bg-white border border-gray-200 rounded-xl p-4">
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                In stock
-              </p>
-              <p class="text-2xl font-bold text-emerald-600">{{ totals.in_stock }}</p>
-            </div>
-            <div class="bg-white border border-gray-200 rounded-xl p-4">
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                Low
-              </p>
-              <p class="text-2xl font-bold text-amber-600">{{ totals.low }}</p>
-            </div>
-            <div class="bg-white border border-gray-200 rounded-xl p-4">
-              <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                Backorder
-              </p>
-              <p class="text-2xl font-bold text-red-600">{{ totals.backorder }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Filter tabs -->
-        <div
-          class="px-8 pt-5 pb-0 flex items-center gap-1 border-b border-gray-200 bg-transparent mt-4"
-        >
-          <button
-            v-for="opt in STATUS_OPTIONS"
-            :key="opt.key"
-            class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px"
-            :class="
-              stockFilter === opt.key
-                ? 'border-gray-900 text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            "
-            @click="stockFilter = opt.key"
-          >
-            {{ opt.label }}
-          </button>
-
-          <div class="ml-auto flex items-center gap-2 pb-2">
-            <VSelect
-              v-model="categoryFilter"
-              :items="[{ value: 'all', label: 'All categories' }, ...CATEGORY_OPTIONS]"
-              item-title="label"
-              density="compact"
-              hide-details
-              aria-label="Category"
-              class="w-44"
-            />
-            <VSelect
-              v-model="sortBy"
-              :items="[
-                { value: 'featured', label: 'Featured' },
-                { value: 'name', label: 'Name A–Z' },
-                { value: 'price_asc', label: 'Price ↑' },
-                { value: 'price_desc', label: 'Price ↓' },
-              ]"
-              item-title="label"
-              density="compact"
-              hide-details
-              aria-label="Sort by"
-              class="w-36"
-            />
-          </div>
-        </div>
-
-        <!-- Table -->
-        <div class="flex-1 overflow-y-auto px-8 py-5">
-          <!-- Error state -->
-          <div
-            v-if="shop.error"
-            class="flex flex-col items-center justify-center py-16 text-center"
-          >
-            <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-3">
-              <AppIcon icon="error_outline" size="20" class="text-red-400" />
-            </div>
-            <p class="text-sm font-medium text-gray-700 mb-1">Failed to load products</p>
-            <p class="text-xs text-gray-400 mb-4">{{ shop.error }}</p>
-            <button
-              class="text-xs font-medium text-blue-600 hover:text-blue-800 underline"
-              @click="retryLoad"
-            >
-              Retry
-            </button>
-          </div>
-
-          <!-- Initial loading skeleton (only on first load with no data yet) -->
-          <div v-else-if="shop.loading && !shop.loaded" class="space-y-2">
-            <div
-              v-for="n in 6"
-              :key="n"
-              class="h-14 bg-white rounded-xl border border-gray-200 animate-pulse"
-            />
-          </div>
-
-          <!-- Empty -->
-          <div
-            v-else-if="filtered.length === 0 && !shop.loading"
-            class="flex flex-col items-center justify-center py-20 text-center"
-          >
-            <AppIcon icon="inventory-2-outline" size="48" class="text-gray-200 mb-4" />
-            <p class="text-sm text-gray-400">No products match your filters.</p>
-          </div>
-
-          <!-- Product table — dimmed while a new page loads (stale-while-revalidate) -->
-          <div
-            v-else
-            class="bg-white rounded-xl border border-gray-200 overflow-hidden transition-opacity duration-150"
-            :class="shop.loading ? 'opacity-50 pointer-events-none' : 'opacity-100'"
-          >
-            <table class="w-full text-left">
-              <thead>
-                <tr class="border-b border-gray-100 bg-gray-50">
-                  <th class="w-14 px-3 py-3"></th>
-                  <th
-                    class="px-5 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    SKU
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Product
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Category
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Stock
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Badge
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider text-right"
-                  >
-                    Price
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  ></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="p in filtered"
-                  :key="p.id"
-                  class="border-b border-gray-50 hover:bg-gray-50 transition-colors group"
-                >
-                  <!-- Image thumbnail -->
-                  <td class="px-3 py-2">
-                    <div
-                      class="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 shrink-0 flex items-center justify-center bg-gray-50"
-                    >
-                      <img
-                        v-if="p.image_ids?.length"
-                        :src="`/media/${p.image_ids[0]}?variant=thumbnail`"
-                        :alt="p.name"
-                        class="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                      <AppIcon v-else icon="image_outline" size="20" class="text-gray-300" />
-                    </div>
-                  </td>
-                  <td class="px-5 py-3 font-mono text-[11px] text-gray-600 whitespace-nowrap">
-                    {{ p.sku }}
-                  </td>
-                  <td class="px-4 py-3 max-w-xs">
-                    <p class="text-xs font-semibold text-gray-900 truncate">{{ p.name }}</p>
-                    <p
-                      v-if="p.tags.length > 0"
-                      class="text-[10px] text-gray-400 truncate mt-0.5 font-mono"
-                    >
-                      {{ p.tags.join(' · ') }}
-                    </p>
-                  </td>
-                  <td class="px-4 py-3">
-                    <span
-                      class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700"
-                    >
-                      {{ CATEGORY_META.find(c => c.key === p.category)?.label ?? p.category }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3">
-                    <VChip :color="stockColour(p.stock)">
-                      {{ p.stock === 'low' ? `LOW · ${p.stock_count ?? 0}` : humanize(p.stock) }}
-                    </VChip>
-                  </td>
-                  <td class="px-4 py-3">
-                    <VChip v-if="p.badge" :color="badgeColour(p.badge)">
-                      {{ humanize(p.badge) }}
-                    </VChip>
-                    <span v-else class="text-[11px] text-gray-300">—</span>
-                  </td>
-                  <td class="px-4 py-3 text-right font-mono text-xs text-gray-900 font-semibold">
-                    {{ fmtPrice(p.price) }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <div
-                      class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
-                    >
-                      <VBtn icon variant="text" size="small" aria-label="Edit" @click="openEdit(p)">
-                        <AppIcon icon="edit_outline" size="16" />
-                      </VBtn>
-                      <VBtn
-                        icon
-                        variant="text"
-                        size="small"
-                        color="error"
-                        aria-label="Delete"
-                        @click="confirmDelete(p)"
-                      >
-                        <AppIcon icon="delete_outline" size="16" />
-                      </VBtn>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <!-- Pagination bar -->
-            <div
-              v-if="shop.pages > 1 || shop.total > 0"
-              class="flex items-center justify-between px-5 py-3 border-t border-gray-100 bg-gray-50"
-            >
-              <span class="text-[11px] text-gray-400">{{ pageRangeLabel }}</span>
-              <div class="flex items-center gap-1">
-                <button
-                  class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors"
-                  :class="
-                    shop.page <= 1
-                      ? 'text-gray-300 cursor-not-allowed'
-                      : 'text-gray-600 hover:bg-gray-200'
-                  "
-                  :disabled="shop.page <= 1"
-                  @click="goToPage(shop.page - 1)"
-                >
-                  <AppIcon icon="chevron_left" size="12" />
-                  Prev
-                </button>
-
-                <!-- Page number pills -->
-                <template v-for="p in shop.pages" :key="p">
-                  <!-- Always show first, last, and pages within 1 of current; show ellipsis for gaps -->
-                  <template v-if="p === 1 || p === shop.pages || Math.abs(p - shop.page) <= 1">
-                    <button
-                      class="min-w-[28px] h-7 rounded-lg text-[11px] font-medium transition-colors"
-                      :class="
-                        p === shop.page
-                          ? 'bg-gray-900 text-white'
-                          : 'text-gray-600 hover:bg-gray-200'
-                      "
-                      @click="goToPage(p)"
-                    >
-                      {{ p }}
-                    </button>
-                  </template>
-                  <span
-                    v-else-if="p === shop.page - 2 || p === shop.page + 2"
-                    class="text-[11px] text-gray-300 px-0.5"
-                    >…</span
-                  >
-                </template>
-
-                <button
-                  class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors"
-                  :class="
-                    shop.page >= shop.pages
-                      ? 'text-gray-300 cursor-not-allowed'
-                      : 'text-gray-600 hover:bg-gray-200'
-                  "
-                  :disabled="shop.page >= shop.pages"
-                  @click="goToPage(shop.page + 1)"
-                >
-                  Next
-                  <AppIcon icon="chevron_right" size="12" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
+      </div>
     </div>
+
+    <div v-if="shop.error" role="alert" class="panel px-6 py-14 text-center">
+      <p class="text-[15px] font-medium">Failed to load products</p>
+      <p class="mb-4 mt-1 text-[13.5px] text-b-muted">{{ shop.error }}</p>
+      <button type="button" class="btn" @click="retryLoad">Retry</button>
+    </div>
+    <DataTable
+      v-else
+      label="Products"
+      :columns="columns"
+      :rows="filtered"
+      row-key="id"
+      :loading="shop.loading"
+    >
+      <template #empty>No products match your filters.</template>
+      <template #cell-image="{ row }">
+        <span
+          class="grid size-10 place-items-center overflow-hidden rounded-chip border border-b-border bg-b-surface text-b-muted"
+        >
+          <img
+            v-if="row.image_ids?.length"
+            :src="`/media/${row.image_ids[0]}?variant=thumbnail`"
+            alt=""
+            class="size-full object-cover"
+            loading="lazy"
+          />
+          <AppIcon v-else icon="image_outline" size="18" />
+        </span>
+      </template>
+      <template #cell-name="{ row }">
+        <p class="truncate font-medium max-sm:whitespace-normal">{{ row.name }}</p>
+        <p v-if="row.tags.length" class="mt-0.5 truncate font-mono text-[12px] text-b-muted">
+          {{ row.tags.join(' · ') }}
+        </p>
+      </template>
+      <template #cell-sku="{ row }">
+        <span class="whitespace-nowrap font-mono text-[12px] text-b-ink2">{{ row.sku }}</span>
+      </template>
+      <template #cell-category="{ row }">
+        <span class="whitespace-nowrap text-b-ink2">{{
+          CATEGORY_META.find(c => c.key === row.category)?.label ?? row.category
+        }}</span>
+      </template>
+      <template #cell-stock="{ row }"><StatusDot v-bind="stockState(row)" /></template>
+      <template #cell-badge="{ row }">
+        <span class="whitespace-nowrap text-b-ink2">{{
+          row.badge ? humanize(row.badge) : '—'
+        }}</span>
+      </template>
+      <template #cell-price="{ row }">
+        <span class="font-mono text-[13px] font-medium">{{ fmtPrice(row.price) }}</span>
+      </template>
+      <template #cell-actions="{ row }">
+        <div class="flex justify-end gap-1 max-sm:-ml-2 max-sm:justify-start">
+          <button type="button" class="btn-icon" aria-label="Edit" @click="openEdit(row)">
+            <AppIcon icon="edit_outline" size="17" />
+          </button>
+          <button
+            type="button"
+            class="btn-icon hover:!text-st-danger"
+            aria-label="Delete"
+            @click="confirmDelete(row)"
+          >
+            <AppIcon icon="delete_outline" size="17" />
+          </button>
+        </div>
+      </template>
+    </DataTable>
+
+    <nav
+      v-if="!shop.error && shop.total > 0"
+      aria-label="Pages"
+      class="mt-3 flex flex-wrap items-center justify-between gap-3"
+    >
+      <span class="font-mono text-[12px] text-b-muted">{{ pageRangeLabel }}</span>
+      <div v-if="shop.pages > 1" class="flex items-center gap-1">
+        <button
+          type="button"
+          class="btn btn-sm"
+          :disabled="shop.page <= 1"
+          @click="goToPage(shop.page - 1)"
+        >
+          <AppIcon icon="chevron_left" size="16" /> Prev
+        </button>
+        <template v-for="(n, i) in pageNumbers" :key="i">
+          <button
+            v-if="n"
+            type="button"
+            class="pick min-w-8 justify-center font-mono"
+            :aria-pressed="n === shop.page"
+            @click="goToPage(n)"
+          >
+            {{ n }}
+          </button>
+          <span v-else class="px-1 text-b-muted">…</span>
+        </template>
+        <button
+          type="button"
+          class="btn btn-sm"
+          :disabled="shop.page >= shop.pages"
+          @click="goToPage(shop.page + 1)"
+        >
+          Next <AppIcon icon="chevron_right" size="16" />
+        </button>
+      </div>
+    </nav>
 
     <!-- ── Create / Edit dialog ──────────────────────────────────────────────── -->
     <!-- A click beside it doesn't throw the form away; Escape closes it -->
@@ -767,12 +620,7 @@ function badgeColour(b: string | null | undefined): 'secondary' | 'info' {
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <p class="field-label !mb-0">Images</p>
-                <button
-                  type="button"
-                  class="flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 transition-colors"
-                  @click="showImagePicker = true"
-                >
-                  <AppIcon icon="add" size="12" />
+                <button type="button" class="link text-[13px]" @click="showImagePicker = true">
                   Add from library
                 </button>
               </div>
@@ -789,26 +637,27 @@ function badgeColour(b: string | null | undefined): 'secondary' | 'info' {
                   <img
                     :src="thumbnailSrc(asset)"
                     :alt="asset.alt_text || asset.original_name"
-                    class="w-16 h-16 object-cover rounded-lg border border-gray-200"
+                    class="size-16 rounded-brand border border-b-border object-cover"
                   />
                   <span
                     v-if="idx === 0"
-                    class="absolute top-0.5 left-0.5 text-[8px] font-bold px-1 py-0.5 rounded bg-blue-600 text-white leading-none pointer-events-none"
+                    class="pointer-events-none absolute bottom-0.5 left-0.5 rounded-chip bg-b-card px-1.5 py-0.5 text-[11px] font-medium leading-none text-b-ink"
                     >Hero</span
                   >
                   <button
                     type="button"
-                    class="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full hidden group-hover:flex items-center justify-center text-[10px] font-bold leading-none"
+                    class="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-b-border2 bg-b-card text-b-ink2 hover:text-st-danger"
+                    :aria-label="`Remove ${asset.original_name}`"
                     @click="removeImage(idx)"
                   >
-                    ×
+                    <AppIcon icon="close" size="14" />
                   </button>
                 </div>
               </div>
-              <p v-else class="text-[11px] text-gray-400 italic">
+              <p v-else class="text-[13px] text-b-muted">
                 No images — click "Add from library" to pick images.
               </p>
-              <p v-if="errors.image_ids" class="text-[11px] text-red-600 mt-1">
+              <p v-if="errors.image_ids" class="mt-1 text-[12.5px] text-st-danger">
                 {{ errors.image_ids }}
               </p>
             </div>
@@ -945,12 +794,5 @@ function badgeColour(b: string | null | undefined): 'secondary' | 'info' {
 .mono-input :deep(input),
 .mono-input :deep(.v-chip) {
   font-family: var(--font-mono);
-}
-.field-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--b-ink-2);
 }
 </style>

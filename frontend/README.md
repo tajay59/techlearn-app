@@ -66,7 +66,7 @@ The CSS cascade layers that let Vuetify and Tailwind work together are declared 
 | `pages/` | One file per route (next section) |
 | `components/builder/` | The builder: canvas blocks, palette, drawer panels, version panel, recovery dialog |
 | `components/viewer/` | How readers see each block |
-| `components/admin/` | The admin area's layout and the asset detail panel |
+| `components/admin/` | The admin area: its layout, table, dialog and row of figures, the panels of its larger pages, and `assets/` for the asset library |
 | `components/shared/` | Pieces used in several places: the colour picker, the asset picker, the live-data status bar, an error boundary |
 | `components/` (top level) | `SiteNav.vue`, `AppHeader.vue`, `AppIcon.vue` |
 | `stores/` | Pinia stores |

@@ -7,14 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const TO_DO = [
-  'src/components/admin/',
-  'src/components/builder/',
-  'src/components/shared/',
-  'src/pages/admin/',
-  'src/pages/builder/',
-  'src/pages/review/',
-]
+const TO_DO = ['src/components/builder/', 'src/components/shared/', 'src/pages/builder/']
 
 // Text over a picture or a video is white in both modes, so text-white may stay.
 const STOCK = new RegExp(

@@ -206,6 +206,12 @@ samp,
   font-feature-settings: 'ss01', 'cv11';
 }
 
+/* Vuetify fades placeholders below 4.5:1. */
+.v-field :is(input, textarea)::placeholder {
+  color: var(--b-subtle);
+  opacity: 1;
+}
+
 /* ── Keyboard focus (design brief 10, DES-7) ───────────────────────────────── */
 /* Outside the layers, so no `outline-none` left on a control takes it away. A
    Vuetify field draws its own frame around the box that has the focus. */
