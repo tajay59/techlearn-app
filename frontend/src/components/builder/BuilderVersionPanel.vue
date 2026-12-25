@@ -1,9 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import api from '@/composables/useApi'
 import { allPages } from '@/utils/paging'
 import { useBuilderStore } from '@/stores/builder'
 import { apiErrorMessage } from '@/utils/apiError'
+import { useFocusReturn } from '@/composables/useFocusReturn'
+import StatusChip from '@/components/shared/StatusChip.vue'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import type { AnyBlock, PageTree } from '@/types/tutorial'
 
@@ -53,6 +55,7 @@ interface DiffResult {
 // ── State ──────────────────────────────────────────────────────────────────────
 const versions = ref<Version[]>([])
 const loading = ref(true)
+const failed = ref(false) // an answer that never came isn't an empty history
 const restoring = ref<string | null>(null)
 const previewing = ref<{ version: Version; tree: PageTree } | null>(null)
 const previewLoading = ref(false)
@@ -64,6 +67,21 @@ const compareA = ref<string | null>(null) // older version id
 const compareB = ref<string | null>(null) // newer version id
 const diffResult = ref<DiffResult | null>(null)
 const diffLoading = ref(false)
+
+const diffOpen = computed({
+  get: () => diffResult.value !== null,
+  set: open => {
+    if (!open) diffResult.value = null
+  },
+})
+const previewOpen = computed({
+  get: () => previewing.value !== null || previewLoading.value,
+  set: open => {
+    if (!open) previewing.value = null
+  },
+})
+useFocusReturn(diffOpen)
+useFocusReturn(previewOpen)
 
 const canCompare = computed(
   () => compareA.value && compareB.value && compareA.value !== compareB.value,
@@ -77,23 +95,17 @@ function showToast(msg: string, type: 'ok' | 'err', shownMs = 3000) {
   }, shownMs)
 }
 
-const TYPE_STYLE: Record<string, string> = {
-  autosave: 'bg-gray-100 text-gray-500',
-  manual: 'bg-blue-100 text-blue-700',
-  published: 'bg-green-100 text-green-700',
-}
-
 const OP_STYLE: Record<string, string> = {
-  add: 'bg-green-50 border-green-200 text-green-700',
-  remove: 'bg-red-50 border-red-200 text-red-700',
-  modify: 'bg-amber-50 border-amber-200 text-amber-700',
+  add: 'bg-st-success-tint text-st-success',
+  remove: 'bg-st-danger-tint text-st-danger',
+  modify: 'bg-st-warning-tint text-st-warning',
 }
 
-const OP_ICON: Record<string, string> = {
-  add: 'add_circle',
-  remove: 'do_not_disturb_on',
-  modify: 'edit',
-}
+const STATS = [
+  { key: 'added', label: 'Added', sign: '+', look: 'text-st-success' },
+  { key: 'removed', label: 'Removed', sign: '-', look: 'text-st-danger' },
+  { key: 'modified', label: 'Modified', sign: '~', look: 'text-st-warning' },
+] as const
 
 function fmtDate(iso: string) {
   const d = new Date(iso)
@@ -113,10 +125,11 @@ onMounted(fetchVersions)
 
 async function fetchVersions() {
   loading.value = true
+  failed.value = false
   try {
     versions.value = await allPages<Version>(`/tutorials/${props.tutorialId}/versions`, {}, 500)
   } catch {
-    showToast('Could not load versions', 'err')
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -155,13 +168,15 @@ async function restore(v: Version) {
 }
 
 // ── Compare ────────────────────────────────────────────────────────────────────
+function clearCompare() {
+  compareA.value = null
+  compareB.value = null
+  diffResult.value = null
+}
+
 function toggleCompareMode() {
   compareMode.value = !compareMode.value
-  if (!compareMode.value) {
-    compareA.value = null
-    compareB.value = null
-    diffResult.value = null
-  }
+  if (!compareMode.value) clearCompare()
 }
 
 function toggleCompareSelect(id: string) {
@@ -213,414 +228,271 @@ async function runCompare() {
 </script>
 
 <template>
-  <!-- ── Panel ──────────────────────────────────────────────────────────────── -->
-  <aside class="w-72 shrink-0 bg-white border-l border-gray-200 flex flex-col overflow-hidden">
-    <!-- Header -->
-    <div class="h-12 flex items-center px-4 border-b border-gray-100 shrink-0 gap-1.5">
-      <AppIcon icon="history" class="text-[18px] text-gray-500" />
-      <span class="text-sm font-semibold text-gray-900">Version History</span>
-
-      <!-- Compare toggle -->
+  <aside class="flex w-72 shrink-0 flex-col overflow-hidden border-l border-b-border bg-b-card">
+    <div class="flex h-12 shrink-0 items-center gap-1 border-b border-b-border pl-4 pr-2">
+      <h2 class="mr-auto text-[14px] font-semibold text-b-ink">Version History</h2>
       <button
-        class="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors"
-        :class="
-          compareMode
-            ? 'bg-violet-100 text-violet-700'
-            : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
-        "
-        @click="toggleCompareMode"
+        type="button"
+        class="btn btn-sm btn-quiet aria-pressed:bg-b-surface2"
         title="Compare two versions"
+        :aria-pressed="compareMode"
+        @click="toggleCompareMode"
       >
-        <AppIcon icon="difference" class="text-[14px]" />
         Compare
       </button>
-
       <button
-        class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+        type="button"
+        class="btn-icon"
+        title="Close version history"
+        aria-label="Close version history"
         @click="emit('close')"
       >
-        <AppIcon icon="close" class="text-[18px]" />
+        <AppIcon icon="close" size="18" />
       </button>
     </div>
 
-    <!-- Compare instruction banner -->
-    <Transition name="fade">
-      <div
-        v-if="compareMode && !diffResult"
-        class="mx-3 mt-3 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200 text-xs text-violet-700 space-y-1"
-      >
-        <p class="font-medium">Select two versions to compare</p>
-        <p class="text-violet-500">
-          {{
-            compareA && compareB
-              ? 'Ready — click Compare'
-              : compareA
-                ? '1 selected — pick another'
-                : 'Click any version to mark A'
-          }}
-        </p>
-      </div>
-    </Transition>
-
-    <!-- Toast -->
-    <Transition name="fade">
-      <div
-        v-if="toast"
-        class="mx-3 mt-3 flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium"
-        :class="toast.type === 'ok' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
-      >
-        <AppIcon :icon="toast.type === 'ok' ? 'check_circle' : 'error'" class="text-[14px]" />
-        {{ toast.msg }}
-      </div>
-    </Transition>
-
-    <!-- Loading skeleton -->
-    <div v-if="loading" class="flex-1 p-3 space-y-2">
-      <div
-        v-for="n in 5"
-        :key="n"
-        class="rounded-xl border border-gray-100 p-3 space-y-2 animate-pulse"
-      >
-        <div class="h-3 bg-gray-200 rounded w-3/4" />
-        <div class="h-2 bg-gray-100 rounded w-1/2" />
-        <div class="flex gap-2 pt-1">
-          <div class="h-6 bg-gray-100 rounded-lg w-16" />
-          <div class="h-6 bg-gray-100 rounded-lg w-16" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Empty state -->
     <div
-      v-else-if="versions.length === 0"
-      class="flex-1 flex flex-col items-center justify-center p-6 text-center"
+      v-if="compareMode && !diffResult"
+      class="border-b border-b-border bg-b-surface px-4 py-3 text-[12.5px] leading-5"
+      role="status"
     >
-      <AppIcon icon="history" class="text-4xl text-gray-200 block mb-3" />
-      <p class="text-sm text-gray-400">No versions yet</p>
-      <p class="text-xs text-gray-300 mt-1">Save a manual snapshot to start tracking history.</p>
+      <p class="font-medium text-b-ink">Select two versions to compare</p>
+      <p class="text-b-muted">
+        {{
+          compareA && compareB
+            ? 'Ready — click Compare'
+            : compareA
+              ? '1 selected — pick another'
+              : 'Click any version to mark A'
+        }}
+      </p>
     </div>
 
-    <!-- Version list -->
-    <div v-else class="flex-1 overflow-y-auto p-3 space-y-2">
-      <div
-        v-for="v in versions"
-        :key="v.id"
-        class="rounded-xl border p-3 transition-colors relative"
-        :class="[
-          v.type === 'published' ? 'border-green-200 bg-green-50/50' : 'border-gray-100 bg-white',
-          compareMode && (compareA === v.id || compareB === v.id) ? 'ring-2 ring-violet-400' : '',
-          compareMode ? 'cursor-pointer hover:border-violet-300' : 'hover:border-gray-200',
-        ]"
-        @click="compareMode ? toggleCompareSelect(v.id) : undefined"
-      >
-        <!-- Compare label badge (A/B) -->
-        <span
-          v-if="compareMode && compareLabel(v.id)"
-          class="absolute top-2 right-2 w-5 h-5 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center"
-          >{{ compareLabel(v.id) }}</span
-        >
+    <p
+      v-if="toast"
+      class="flex items-start gap-2 border-b border-b-border px-4 py-2.5 text-[12.5px] font-medium leading-5"
+      :class="
+        toast.type === 'ok'
+          ? 'bg-st-success-tint text-st-success'
+          : 'bg-st-danger-tint text-st-danger'
+      "
+      :role="toast.type === 'ok' ? 'status' : 'alert'"
+    >
+      <AppIcon
+        :icon="toast.type === 'ok' ? 'check_circle' : 'error'"
+        size="16"
+        class="mt-0.5 shrink-0"
+      />
+      {{ toast.msg }}
+    </p>
 
-        <!-- Version header row -->
-        <div class="flex items-center gap-2 mb-1">
-          <span class="text-xs font-semibold text-gray-900">v{{ v.version_number }}</span>
-          <span
-            class="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
-            :class="TYPE_STYLE[v.type] ?? 'bg-gray-100 text-gray-500'"
-            >{{ v.type }}</span
-          >
-          <AppIcon icon="public" class="text-[14px] text-green-500" v-if="v.type === 'published'" />
-          <span class="ml-auto text-[10px] text-gray-400">{{ fmtDate(v.created_at) }}</span>
-        </div>
-
-        <p v-if="v.label" class="text-xs text-gray-600 mb-1 truncate" :title="v.label">
-          {{ v.label }}
-        </p>
-
-        <!-- Actions (hidden in compare mode) -->
-        <div v-if="!compareMode" class="flex items-center gap-1.5 mt-2">
-          <button
-            :disabled="previewLoading"
-            class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors"
-            :class="
-              previewLoading
-                ? 'border-gray-100 text-gray-300 cursor-not-allowed'
-                : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-            "
-            @click.stop="openPreview(v)"
-          >
-            <AppIcon icon="visibility" class="text-[13px]" />
-            Preview
-          </button>
-          <button
-            :disabled="restoring !== null"
-            class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
-            :class="
-              restoring === v.id
-                ? 'bg-blue-100 text-blue-400 cursor-not-allowed'
-                : restoring !== null
-                  ? 'bg-gray-100 text-gray-300 cursor-not-allowed'
-                  : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-            "
-            @click.stop="restore(v)"
-          >
-            <AppIcon
-              :icon="restoring === v.id ? 'progress_activity' : 'settings_backup_restore'"
-              class="text-[13px]"
-              :class="restoring === v.id ? 'animate-spin' : ''"
-            />
-            {{ restoring === v.id ? 'Restoring…' : 'Restore' }}
-          </button>
-        </div>
+    <div v-if="loading" class="flex-1 divide-y divide-b-border" aria-hidden="true">
+      <div v-for="n in 5" :key="n" class="space-y-2.5 px-4 py-3.5">
+        <div class="skeleton h-3.5 w-3/4" />
+        <div class="skeleton h-3 w-1/2" />
       </div>
     </div>
 
-    <!-- Footer -->
-    <div class="px-3 py-2 border-t border-gray-100 shrink-0">
-      <!-- Compare action bar -->
-      <div v-if="compareMode" class="flex gap-2">
+    <p v-else-if="failed" role="alert" class="flex-1 px-4 py-6 text-[13.5px] text-st-danger">
+      Could not load versions
+    </p>
+
+    <div v-else-if="versions.length === 0" class="flex-1 px-4 py-6 text-[13.5px] leading-6">
+      <p class="font-medium text-b-ink">No versions yet</p>
+      <p class="text-b-muted">Save a manual snapshot to start tracking history.</p>
+    </div>
+
+    <ol v-else class="flex-1 divide-y divide-b-border overflow-y-auto">
+      <li v-for="v in versions" :key="v.id">
+        <!-- While comparing, the whole row is the button that picks a version -->
+        <component
+          :is="compareMode ? 'button' : 'div'"
+          v-bind="compareMode ? { type: 'button', 'aria-pressed': !!compareLabel(v.id) } : {}"
+          class="block w-full px-4 py-3 text-left"
+          :class="[
+            compareMode && 'cursor-pointer hover:bg-b-surface',
+            compareMode && compareLabel(v.id) && 'bg-brand/8 hover:bg-brand/8',
+          ]"
+          @click="compareMode ? toggleCompareSelect(v.id) : undefined"
+        >
+          <span class="flex items-center gap-2">
+            <span
+              v-if="compareMode && compareLabel(v.id)"
+              class="grid size-5 shrink-0 place-items-center rounded-chip bg-brand font-mono text-[12px] font-medium text-brand-on"
+              >{{ compareLabel(v.id) }}</span
+            >
+            <span class="font-mono text-[13px] font-medium text-b-ink"
+              >v{{ v.version_number }}</span
+            >
+            <StatusChip :status="v.type" />
+            <span class="ml-auto text-[12px] text-b-muted">{{ fmtDate(v.created_at) }}</span>
+          </span>
+          <span
+            v-if="v.label"
+            class="mt-1 block truncate text-[12.5px] text-b-ink2"
+            :title="v.label"
+            >{{ v.label }}</span
+          >
+          <span v-if="!compareMode" class="mt-2.5 flex gap-2">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :disabled="previewLoading"
+              @click.stop="openPreview(v)"
+            >
+              Preview
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :disabled="restoring !== null"
+              :aria-busy="restoring === v.id"
+              @click.stop="restore(v)"
+            >
+              {{ restoring === v.id ? 'Restoring…' : 'Restore' }}
+            </button>
+          </span>
+        </component>
+      </li>
+    </ol>
+
+    <div class="flex shrink-0 gap-2 border-t border-b-border p-3">
+      <template v-if="compareMode">
         <button
+          type="button"
+          class="btn btn-sm btn-primary flex-1"
           :disabled="!canCompare || diffLoading"
-          class="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors"
-          :class="
-            canCompare && !diffLoading
-              ? 'bg-violet-600 text-white hover:bg-violet-700'
-              : 'bg-gray-100 text-gray-300 cursor-not-allowed'
-          "
+          :aria-busy="diffLoading"
           @click="runCompare"
         >
-          <AppIcon
-            :icon="diffLoading ? 'progress_activity' : 'difference'"
-            class="text-[14px]"
-            :class="diffLoading ? 'animate-spin' : ''"
-          />
           {{ diffLoading ? 'Comparing…' : 'Compare' }}
         </button>
-        <button
-          v-if="diffResult"
-          class="px-3 py-1.5 rounded-lg text-xs text-gray-500 hover:bg-gray-100 transition-colors border border-gray-200"
-          @click="
-            () => {
-              diffResult = null
-              compareA = null
-              compareB = null
-            }
-          "
-        >
+        <button v-if="diffResult" type="button" class="btn btn-sm" @click="clearCompare">
           Clear
         </button>
-      </div>
-
-      <!-- Normal refresh -->
+      </template>
       <button
         v-else
+        type="button"
+        class="btn btn-sm btn-quiet flex-1"
         :disabled="loading"
-        class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
         @click="fetchVersions"
       >
-        <AppIcon icon="refresh" class="text-[14px]" />
-        Refresh
+        <AppIcon icon="refresh" size="16" />Refresh
       </button>
     </div>
   </aside>
 
-  <!-- ── Diff result modal ────────────────────────────────────────────────────── -->
-  <Transition name="modal">
-    <div v-if="diffResult" class="fixed inset-0 z-40 flex">
-      <div class="absolute inset-0 bg-black/50" @click="diffResult = null" />
-      <div class="relative z-10 ml-auto w-full max-w-lg bg-white flex flex-col shadow-2xl">
-        <!-- Header -->
-        <div class="h-14 flex items-center px-6 border-b border-gray-200 shrink-0 gap-3">
-          <AppIcon icon="difference" class="text-[20px] text-violet-600" />
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-semibold text-gray-900">
-              v{{ diffResult.from_version.version_number }} → v{{
-                diffResult.to_version.version_number
-              }}
-            </p>
-            <p class="text-xs text-gray-400 truncate">
-              {{ fmtDate(diffResult.from_version.created_at) }} →
-              {{ fmtDate(diffResult.to_version.created_at) }}
-            </p>
-          </div>
-          <button
-            class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 transition-colors"
-            @click="diffResult = null"
-          >
-            <AppIcon icon="close" class="text-[18px]" />
-          </button>
+  <!-- ── What changed between two versions ─────────────────────────────────── -->
+  <VDialog v-model="diffOpen" max-width="600" scrollable aria-labelledby="version-diff-title">
+    <VCard v-if="diffResult" class="!text-b-ink">
+      <div class="flex items-start gap-3 border-b border-b-border py-4 pl-6 pr-3">
+        <div class="min-w-0 flex-1">
+          <h2 id="version-diff-title" class="font-mono text-[16px] font-medium leading-6">
+            v{{ diffResult.from_version.version_number }} → v{{
+              diffResult.to_version.version_number
+            }}
+          </h2>
+          <p class="text-[13px] text-b-muted">
+            {{ fmtDate(diffResult.from_version.created_at) }} →
+            {{ fmtDate(diffResult.to_version.created_at) }}
+          </p>
         </div>
-
-        <!-- Stats bar -->
-        <div class="flex border-b border-gray-100 shrink-0">
-          <div class="flex-1 flex flex-col items-center py-3 border-r border-gray-100">
-            <span class="text-lg font-bold text-green-600">+{{ diffResult.stats.added }}</span>
-            <span class="text-xs text-gray-400">Added</span>
-          </div>
-          <div class="flex-1 flex flex-col items-center py-3 border-r border-gray-100">
-            <span class="text-lg font-bold text-red-500">-{{ diffResult.stats.removed }}</span>
-            <span class="text-xs text-gray-400">Removed</span>
-          </div>
-          <div class="flex-1 flex flex-col items-center py-3">
-            <span class="text-lg font-bold text-amber-500">~{{ diffResult.stats.modified }}</span>
-            <span class="text-xs text-gray-400">Modified</span>
-          </div>
+        <button type="button" class="btn-icon" aria-label="Close" @click="diffOpen = false">
+          <AppIcon icon="close" size="20" />
+        </button>
+      </div>
+      <dl class="flex gap-8 border-b border-b-border px-6 py-3 text-[13px]">
+        <div v-for="s in STATS" :key="s.key" class="flex items-baseline gap-1.5">
+          <dt class="order-2 text-b-muted">{{ s.label }}</dt>
+          <dd class="font-mono text-[16px] font-medium" :class="s.look">
+            {{ s.sign }}{{ diffResult.stats[s.key] }}
+          </dd>
         </div>
-
-        <!-- Changes list -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-2">
-          <div
-            v-if="diffResult.changes.length === 0"
-            class="flex flex-col items-center justify-center py-16 text-center"
-          >
-            <AppIcon icon="check_circle" class="text-4xl text-gray-200 block mb-3" />
-            <p class="text-sm text-gray-400">No differences found</p>
-            <p class="text-xs text-gray-300 mt-1">These two versions have identical content.</p>
-          </div>
-          <div
+      </dl>
+      <div class="min-h-0 overflow-y-auto px-6 py-2">
+        <div v-if="diffResult.changes.length === 0" class="py-8 text-[14px] leading-6">
+          <p class="font-medium">No differences found</p>
+          <p class="text-b-muted">These two versions have identical content.</p>
+        </div>
+        <ul class="divide-y divide-b-border">
+          <li
             v-for="change in diffResult.changes"
             :key="change.block_id"
-            class="flex items-start gap-3 px-3 py-2.5 rounded-lg border text-xs"
-            :class="OP_STYLE[change.op]"
+            class="flex items-start gap-3 py-3 text-[13px] leading-5"
           >
-            <AppIcon :icon="OP_ICON[change.op]" class="text-[16px] mt-0.5 shrink-0" />
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="font-semibold capitalize">{{ change.op }}</span>
-                <span class="font-mono text-[10px] opacity-60">{{ change.type }}</span>
-              </div>
-              <p class="opacity-70 mt-0.5 truncate" :title="change.summary">{{ change.summary }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </Transition>
-
-  <!-- ── Preview modal ───────────────────────────────────────────────────────── -->
-  <Transition name="modal">
-    <div v-if="previewing || previewLoading" class="fixed inset-0 z-40 flex">
-      <div class="absolute inset-0 bg-black/50" @click="previewing = null" />
-      <div class="relative z-10 ml-auto w-full max-w-2xl bg-white flex flex-col shadow-2xl">
-        <!-- Modal header -->
-        <div class="h-14 flex items-center px-6 border-b border-gray-200 shrink-0">
-          <div v-if="previewing" class="flex items-center gap-2">
-            <span class="font-semibold text-gray-900 text-sm"
-              >Snapshot — v{{ previewing.version.version_number }}</span
-            >
             <span
-              class="text-xs px-2 py-0.5 rounded-full font-medium"
-              :class="TYPE_STYLE[previewing.version.type]"
-              >{{ previewing.version.type }}</span
+              class="inline-flex h-[22px] w-16 shrink-0 items-center justify-center rounded-chip font-mono text-[12px] font-medium"
+              :class="OP_STYLE[change.op]"
+              >{{ change.op }}</span
             >
-            <span class="text-xs text-gray-400">{{ fmtDate(previewing.version.created_at) }}</span>
-          </div>
-          <div v-else class="flex items-center gap-2 text-gray-400">
-            <AppIcon icon="progress_activity" class="text-[16px] animate-spin" />
-            <span class="text-sm">Loading snapshot…</span>
-          </div>
-          <button
-            class="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 transition-colors"
-            @click="previewing = null"
-          >
-            <AppIcon icon="close" class="text-[18px]" />
-          </button>
-        </div>
-
-        <!-- Read-only content -->
-        <div class="flex-1 overflow-y-auto px-8 py-8 space-y-6 bg-gray-50">
-          <template v-if="previewing">
-            <div
-              v-for="block in (previewing.tree.layout ?? [])
-                .filter((b: AnyBlock) => b.visible)
-                .sort((a: AnyBlock, b: AnyBlock) => a.display_order - b.display_order)"
-              :key="block.id"
-            >
-              <ViewerBlock :block="block" tutorial-id="preview" />
-            </div>
-            <div
-              v-if="!previewing.tree.layout?.length"
-              class="text-center py-16 text-gray-400 text-sm"
-            >
-              This snapshot has no blocks.
-            </div>
-          </template>
-        </div>
-
-        <!-- Modal footer -->
-        <div
-          v-if="previewing"
-          class="px-6 py-4 border-t border-gray-200 flex items-center justify-between shrink-0 bg-white"
-        >
-          <p class="text-xs text-gray-400">
-            {{ (previewing.tree.layout ?? []).length }} block{{
-              (previewing.tree.layout ?? []).length === 1 ? '' : 's'
-            }}
-          </p>
-          <button
-            :disabled="restoring === previewing.version.id"
-            class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors"
-            :class="
-              restoring === previewing.version.id
-                ? 'bg-blue-300 cursor-not-allowed'
-                : 'bg-blue-600 hover:bg-blue-700'
-            "
-            @click="restore(previewing.version)"
-          >
-            <AppIcon
-              :icon="
-                restoring === previewing.version.id
-                  ? 'progress_activity'
-                  : 'settings_backup_restore'
-              "
-              class="text-[16px]"
-              :class="restoring === previewing.version.id ? 'animate-spin' : ''"
-            />
-            {{ restoring === previewing.version.id ? 'Restoring…' : 'Restore this version' }}
-          </button>
-        </div>
+            <span class="min-w-0">
+              <span class="font-mono text-[12.5px] text-b-ink2">{{ change.type }}</span>
+              <span class="block break-words text-b-ink">{{ change.summary }}</span>
+            </span>
+          </li>
+        </ul>
       </div>
-    </div>
-  </Transition>
-</template>
+    </VCard>
+  </VDialog>
 
-<style scoped>
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.animate-spin {
-  animation: spin 0.8s linear infinite;
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-.animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s;
-}
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-</style>
+  <!-- ── One version as readers would see it ───────────────────────────────── -->
+  <VDialog v-model="previewOpen" max-width="860" scrollable aria-labelledby="version-preview-title">
+    <VCard class="!text-b-ink">
+      <div class="flex min-h-14 items-center gap-2.5 border-b border-b-border pl-6 pr-3">
+        <template v-if="previewing">
+          <h2 id="version-preview-title" class="display text-[17px] font-semibold">
+            Snapshot — v{{ previewing.version.version_number }}
+          </h2>
+          <StatusChip :status="previewing.version.type" />
+          <span class="text-[13px] text-b-muted">{{ fmtDate(previewing.version.created_at) }}</span>
+        </template>
+        <h2 v-else id="version-preview-title" class="text-[14px] text-b-muted" role="status">
+          Loading snapshot…
+        </h2>
+        <button
+          type="button"
+          class="btn-icon ml-auto"
+          aria-label="Close"
+          @click="previewing = null"
+        >
+          <AppIcon icon="close" size="20" />
+        </button>
+      </div>
+      <div class="min-h-40 space-y-6 overflow-y-auto bg-b-surface px-4 py-6 sm:px-8" tabindex="0">
+        <template v-if="previewing">
+          <div
+            v-for="block in (previewing.tree.layout ?? [])
+              .filter((b: AnyBlock) => b.visible)
+              .sort((a: AnyBlock, b: AnyBlock) => a.display_order - b.display_order)"
+            :key="block.id"
+          >
+            <ViewerBlock :block="block" tutorial-id="preview" />
+          </div>
+          <p v-if="!previewing.tree.layout?.length" class="py-8 text-[14px] text-b-muted">
+            This snapshot has no blocks.
+          </p>
+        </template>
+      </div>
+      <div
+        v-if="previewing"
+        class="flex items-center justify-between gap-4 border-t border-b-border px-6 py-4"
+      >
+        <p class="text-[13px] text-b-muted">
+          {{ (previewing.tree.layout ?? []).length }} block{{
+            (previewing.tree.layout ?? []).length === 1 ? '' : 's'
+          }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="restoring === previewing.version.id"
+          :aria-busy="restoring === previewing.version.id"
+          @click="restore(previewing.version)"
+        >
+          {{ restoring === previewing.version.id ? 'Restoring…' : 'Restore this version' }}
+        </button>
+      </div>
+    </VCard>
+  </VDialog>
+</template>

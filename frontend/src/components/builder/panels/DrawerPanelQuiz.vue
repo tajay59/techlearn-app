@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -120,12 +122,17 @@ function setCorrect(qi: number, oi: number, val: boolean) {
   }
   pushUpdate()
 }
+
+const QUESTION_TYPES = [
+  { value: 'single', label: 'Single' },
+  { value: 'multiple', label: 'Multi' },
+] as const
 </script>
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -140,28 +147,25 @@ function setCorrect(qi: number, oi: number, val: boolean) {
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Quiz title <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    Quiz title <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextField
+                    aria-label="Quiz title"
                     :model-value="(p.title as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Knowledge check"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('title', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Pass score — {{ p.pass_score ?? 70 }}%
-                  </div>
+                  <div class="insp-label">Pass score — {{ p.pass_score ?? 70 }}%</div>
                   <VSlider
+                    :aria-label="`Pass score — ${p.pass_score ?? 70}%`"
                     :model-value="(p.pass_score as number) ?? 70"
                     min="0"
                     max="100"
@@ -175,44 +179,24 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                 <VDivider />
 
                 <div class="space-y-1">
-                  <div class="flex items-center justify-between py-1">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Show correct answers</span>
-                      <p class="text-[10px] text-gray-400">Highlight right/wrong after submit</p>
-                    </div>
-                    <VSwitch
-                      :model-value="(p.show_answers ?? true) !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('show_answers', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Show correct answers"
+                    hint="Highlight right/wrong after submit"
+                    :on="(p.show_answers ?? true) !== false"
+                    @change="v => update('show_answers', v)"
+                  />
 
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Allow retries</span>
-                    <VSwitch
-                      :model-value="(p.retry ?? true) !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('retry', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Allow retries"
+                    :on="(p.retry ?? true) !== false"
+                    @change="v => update('retry', v)"
+                  />
 
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Randomise question order</span>
-                    <VSwitch
-                      :model-value="!!p.randomise"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('randomise', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Randomise question order"
+                    :on="!!p.randomise"
+                    @change="v => update('randomise', v)"
+                  />
                 </div>
               </div>
             </VExpansionPanelText>
@@ -222,15 +206,15 @@ function setCorrect(qi: number, oi: number, val: boolean) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
               Questions
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+              <span class="ml-2 text-[12px] text-b-muted font-normal">{{
                 localQuestions.length
               }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- No questions placeholder -->
-                <div v-if="localQuestions.length === 0" class="text-center py-6 text-gray-400">
-                  <AppIcon icon="quiz" class="text-3xl block mb-1 text-gray-300" />
+                <div v-if="localQuestions.length === 0" class="text-center py-6 text-b-muted">
+                  <AppIcon icon="quiz" class="text-3xl block mb-1 text-b-muted" />
                   <p class="text-xs">No questions yet</p>
                 </div>
 
@@ -238,64 +222,53 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                 <div
                   v-for="(q, qi) in localQuestions"
                   :key="q.id"
-                  class="border border-gray-200 rounded-xl overflow-hidden"
+                  class="border border-b-border rounded-brand overflow-hidden"
                 >
                   <!-- Question header -->
                   <div
-                    class="flex items-center gap-1.5 px-2.5 py-2 bg-gray-50 border-b border-gray-200"
+                    class="flex items-center gap-1.5 px-2.5 py-2 bg-b-surface border-b border-b-border"
                   >
-                    <span class="text-[11px] font-semibold text-gray-500 shrink-0"
+                    <span class="text-[12px] font-semibold text-b-muted shrink-0"
                       >Q{{ qi + 1 }}</span
                     >
 
-                    <!-- Type toggle -->
-                    <div
-                      class="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] shrink-0"
-                    >
-                      <button
-                        class="px-2 py-0.5 transition-colors"
-                        :class="
-                          q.type === 'single'
-                            ? 'bg-blue-500 text-white'
-                            : 'bg-white text-gray-500 hover:bg-gray-50'
-                        "
-                        @click="updateQuestionType(qi, 'single')"
-                      >
-                        Single
-                      </button>
-                      <button
-                        class="px-2 py-0.5 transition-colors border-l border-gray-200"
-                        :class="
-                          q.type === 'multiple'
-                            ? 'bg-blue-500 text-white'
-                            : 'bg-white text-gray-500 hover:bg-gray-50'
-                        "
-                        @click="updateQuestionType(qi, 'multiple')"
-                      >
-                        Multi
-                      </button>
-                    </div>
+                    <ChoiceBar
+                      class="w-36"
+                      label="Question type"
+                      :model-value="q.type"
+                      :options="QUESTION_TYPES"
+                      @update:model-value="v => updateQuestionType(qi, v!)"
+                    />
 
                     <div class="ml-auto flex items-center gap-0.5">
                       <button
-                        class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-200 disabled:opacity-30 transition-colors"
+                        type="button"
+                        class="insp-icon"
+                        title="Move up"
+                        aria-label="Move up"
                         :disabled="qi === 0"
                         @click="moveUp(qi)"
                       >
-                        <AppIcon icon="arrow_upward" class="text-[14px]" />
+                        <AppIcon icon="arrow_upward" size="16" />
                       </button>
                       <button
-                        class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-200 disabled:opacity-30 transition-colors"
+                        type="button"
+                        class="insp-icon"
+                        title="Move down"
+                        aria-label="Move down"
                         :disabled="qi === localQuestions.length - 1"
                         @click="moveDown(qi)"
                       >
-                        <AppIcon icon="arrow_downward" class="text-[14px]" />
+                        <AppIcon icon="arrow_downward" size="16" />
                       </button>
                       <button
-                        class="w-6 h-6 flex items-center justify-center rounded text-red-300 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        type="button"
+                        class="insp-icon insp-remove"
+                        title="Remove question"
+                        aria-label="Remove question"
                         @click="removeQuestion(qi)"
                       >
-                        <AppIcon icon="delete" class="text-[14px]" />
+                        <AppIcon icon="delete" size="16" />
                       </button>
                     </div>
                   </div>
@@ -306,11 +279,8 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                     <VTextField
                       :model-value="q.question_text"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
                       placeholder="Question text…"
-                      class="border rounded-lg border-neutral-300 overflow-hidden"
                       @update:model-value="v => updateQuestionText(qi, v)"
                     />
 
@@ -323,63 +293,59 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                       >
                         <!-- Correct toggle -->
                         <button
-                          class="w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors"
-                          :class="
-                            opt.correct
-                              ? 'border-green-500 bg-green-500 text-white'
-                              : 'border-gray-300 hover:border-green-400'
-                          "
+                          type="button"
+                          class="insp-icon"
+                          :class="opt.correct && 'bg-st-success-tint !text-st-success'"
                           :title="opt.correct ? 'Mark as incorrect' : 'Mark as correct'"
+                          :aria-label="opt.correct ? 'Mark as incorrect' : 'Mark as correct'"
                           @click="setCorrect(qi, oi, !opt.correct)"
                         >
-                          <AppIcon icon="check" class="text-[11px]" v-if="opt.correct" />
+                          <AppIcon
+                            :icon="opt.correct ? 'check_circle' : 'radio_button_unchecked'"
+                            size="18"
+                          />
                         </button>
 
                         <!-- Option text -->
                         <VTextField
                           :model-value="opt.text"
                           density="compact"
-                          variant="solo-inverted"
-                          flat
                           hide-details
                           :placeholder="`Option ${oi + 1}…`"
-                          class="flex-1 border rounded-lg border-neutral-300 overflow-hidden"
+                          class="flex-1"
                           @update:model-value="v => updateOptionText(qi, oi, v)"
                         />
 
                         <!-- Remove option -->
                         <button
-                          class="w-5 h-5 shrink-0 flex items-center justify-center rounded text-gray-300 hover:text-red-500 transition-colors"
+                          type="button"
+                          class="insp-icon insp-remove"
+                          title="Remove option"
+                          aria-label="Remove option"
                           :disabled="q.options.length <= 1"
                           @click="removeOption(qi, oi)"
                         >
-                          <AppIcon icon="close" class="text-[14px]" />
+                          <AppIcon icon="close" size="16" />
                         </button>
                       </div>
 
                       <!-- Add option -->
-                      <button
-                        class="w-full flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-gray-500 hover:text-blue-600 hover:bg-blue-50 border border-dashed border-gray-200 hover:border-blue-300 transition-colors"
-                        @click="addOption(qi)"
-                      >
-                        <AppIcon icon="add" class="text-[14px]" />
-                        Add option
+                      <button type="button" class="add-row" @click="addOption(qi)">
+                        <AppIcon icon="add" size="16" />Add option
                       </button>
                     </div>
 
                     <!-- Explanation -->
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-1">
-                        Explanation <span class="text-gray-300">(shown after submit)</span>
+                      <div class="insp-label">
+                        Explanation <span class="text-b-muted">(shown after submit)</span>
                       </div>
                       <VTextField
+                        aria-label="Explanation"
                         :model-value="q.explanation ?? ''"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
                         placeholder="Optional explanation…"
-                        class="border rounded-lg border-neutral-300 overflow-hidden"
                         @update:model-value="v => updateExplanation(qi, v)"
                       />
                     </div>
@@ -387,12 +353,8 @@ function setCorrect(qi: number, oi: number, val: boolean) {
                 </div>
 
                 <!-- Add question button -->
-                <button
-                  class="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-sm text-gray-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition-colors"
-                  @click="addQuestion"
-                >
-                  <AppIcon icon="add_circle" class="text-[18px]" />
-                  Add Question
+                <button type="button" class="add-row" @click="addQuestion">
+                  <AppIcon icon="add" size="16" />Add Question
                 </button>
               </div>
             </VExpansionPanelText>

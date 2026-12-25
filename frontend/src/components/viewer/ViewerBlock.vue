@@ -288,7 +288,7 @@ function simSrc(src: unknown): string {
       <!-- ── Simulation iframes ─────────────────────────────────────────────── -->
       <div
         v-else-if="SIM_TYPES.includes(block.type)"
-        class="w-full rounded-xl overflow-hidden border border-gray-200"
+        class="w-full rounded-brand overflow-hidden border border-b-border"
         :style="{ height: `${simHeight(p.height)}px` }"
       >
         <iframe
@@ -397,10 +397,9 @@ function simSrc(src: unknown): string {
       <!-- ── Unknown / fallback ───────────────────────────────────────────────── -->
       <div
         v-else
-        class="p-6 rounded-xl border border-dashed border-gray-200 text-center text-gray-600"
+        class="p-6 rounded-brand border border-dashed border-b-border text-center text-b-muted"
       >
-        <AppIcon icon="widgets" class="text-2xl block mb-1 text-gray-300" />
-        <p class="text-sm">{{ block.type }}</p>
+        <p class="font-mono text-[12px]">{{ block.type }}</p>
       </div>
     </div>
   </ErrorBoundary>

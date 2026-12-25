@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { AnyBlock } from '@/types/tutorial'
@@ -15,7 +15,9 @@ const p = computed(() => props.block.props as Record<string, any>)
 const codeEditMode = ref<'edit' | 'preview'>('edit')
 const { getHighlighter } = useShiki()
 const codeHtml = ref('')
-const codeBg = ref('')
+// The colours of the chosen code theme, for the box the code is typed in
+const codeBg = ref('var(--b-card)')
+const codeInk = ref('var(--b-ink)')
 
 function parseHighlightLines(v: unknown): number[] {
   if (!v) return []
@@ -37,9 +39,8 @@ async function renderCode() {
   const lang = ((p.value.language as string) || 'text').toLowerCase()
   const lines = parseHighlightLines(p.value.highlight_lines ?? p.value.highlightLines)
   codeHtml.value = highlight(h, (p.value.code as string) || '', lang, theme, lines)
-  const match = codeHtml.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
-  const themeIsDark = SHIKI_THEMES.find(t => t.value === theme)?.dark !== false
-  codeBg.value = match ? match[1] : themeIsDark ? '#1e1e1e' : '#ffffff'
+  const colours = codeHtml.value.match(/background-color:([^;"]+);\s*color:([^;"]+)/)
+  if (colours) [, codeBg.value, codeInk.value] = colours
 }
 
 onMounted(renderCode)
@@ -64,23 +65,13 @@ function onCodeInput(e: Event) {
     <!-- Edit/Preview tab bar (builder edit mode only) -->
     <div
       v-if="!preview"
-      class="flex items-center justify-between px-3 py-1.5 shrink-0 rounded-t-none"
-      :style="{
-        backgroundColor:
-          codeBg ||
-          (SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false
-            ? '#1e1e1e'
-            : '#ffffff'),
-        borderBottom:
-          SHIKI_THEMES.find(t => t.value === (p.theme || DEFAULT_THEME))?.dark !== false
-            ? '1px solid #374151'
-            : '1px solid #e5e7eb',
-      }"
+      class="flex shrink-0 items-center justify-between gap-2 border-b border-b-border bg-b-surface px-3 py-1.5 font-sans"
     >
       <!-- Theme selector -->
       <select
         :value="(p.theme as string) || DEFAULT_THEME"
-        class="text-[10px] px-1 py-0.5 rounded border border-gray-600 bg-gray-800 text-gray-300 cursor-pointer outline-none"
+        aria-label="Code colours"
+        class="field field-sm !w-auto"
         @change.stop="
           builder.updateProp(block.id, 'theme', ($event.target as HTMLSelectElement).value)
         "
@@ -98,28 +89,16 @@ function onCodeInput(e: Event) {
         </optgroup>
       </select>
       <!-- Edit / Preview tabs -->
-      <div class="flex items-center gap-1">
+      <div class="flex rounded-brand bg-b-surface2 p-0.5" role="group" aria-label="Code view">
         <button
-          class="text-[10px] px-1.5 py-0.5 rounded transition-colors"
-          :class="
-            codeEditMode === 'edit'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-700 text-gray-400 hover:text-white'
-          "
-          @click.stop="codeEditMode = 'edit'"
+          v-for="mode in ['edit', 'preview'] as const"
+          :key="mode"
+          type="button"
+          class="h-7 cursor-pointer rounded-chip border border-transparent px-2.5 text-[12.5px] font-medium text-b-ink2 aria-pressed:border-b-border aria-pressed:bg-b-card aria-pressed:text-b-ink"
+          :aria-pressed="codeEditMode === mode"
+          @click.stop="codeEditMode = mode"
         >
-          Edit
-        </button>
-        <button
-          class="text-[10px] px-1.5 py-0.5 rounded transition-colors"
-          :class="
-            codeEditMode === 'preview'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-700 text-gray-400 hover:text-white'
-          "
-          @click.stop="codeEditMode = 'preview'"
-        >
-          Preview
+          {{ mode === 'edit' ? 'Edit' : 'Preview' }}
         </button>
       </div>
     </div>
@@ -129,8 +108,9 @@ function onCodeInput(e: Event) {
       v-if="!preview && codeEditMode === 'edit'"
       :value="(p.code as string) || ''"
       placeholder="Paste or type your code here…"
-      class="w-full min-h-[180px] text-gray-200 text-xs font-mono px-4 py-3 resize-y outline-none leading-relaxed border-none placeholder-gray-600"
-      :style="{ backgroundColor: codeBg || '#1e1e1e' }"
+      aria-label="Code"
+      class="min-h-[180px] w-full resize-y border-none px-4 py-3 font-mono text-[13px] leading-relaxed outline-offset-[-3px] placeholder:text-current placeholder:opacity-70"
+      :style="{ backgroundColor: codeBg, color: codeInk }"
       spellcheck="false"
       autocomplete="off"
       autocorrect="off"

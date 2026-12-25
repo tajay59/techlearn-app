@@ -121,6 +121,27 @@
   --code-theme: 'tomorrow';
 }
 
+/* A code panel is dark or light as its author chose, whatever the page's mode.
+   Its text passes 4.5:1 on the panels of all the themes on offer. */
+.code-dark {
+  --code-panel: #1e1e1e;
+  --code-line: rgb(255 255 255 / 0.16);
+  --code-chip: rgb(255 255 255 / 0.1);
+  --code-ink: #e8ebf0;
+  --code-muted: #b4bbc6;
+  --code-mark: rgb(255 226 89 / 0.14);
+  --code-mark-edge: #f0d060;
+}
+.code-light {
+  --code-panel: #ffffff;
+  --code-line: rgb(14 17 22 / 0.14);
+  --code-chip: rgb(14 17 22 / 0.07);
+  --code-ink: #0e1116;
+  --code-muted: #5b6573;
+  --code-mark: rgb(255 214 0 / 0.2);
+  --code-mark-edge: #9a5700;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--b-surface);
@@ -154,7 +175,7 @@ body {
 .tutorial-canvas h4,
 .tutorial-canvas h5,
 .tutorial-canvas h6 {
-  font-family: var(--tutorial-heading-font, inherit);
+  font-family: var(--tutorial-heading-font, var(--font-display));
   text-wrap: balance;
 }
 
@@ -183,4 +204,45 @@ samp,
   font-family: var(--font-display);
   letter-spacing: -0.02em;
   font-feature-settings: 'ss01', 'cv11';
+}
+
+/* Vuetify fades placeholders below 4.5:1. While a label lies over the empty field,
+   the placeholder stays hidden. */
+.v-field:is(.v-field--no-label, .v-field--active) :is(input, textarea)::placeholder {
+  color: var(--b-subtle);
+  opacity: 1;
+}
+
+/* Vuetify's switch is 52 px wide and see-through. Beside our 13 px text it is 38 px,
+   and solid, so that on and off differ by more than a tint. */
+.v-switch--inset {
+  --v-switch-scale: 0.7308;
+  --v-switch-track-height: 22px;
+  --v-switch-thumb-height: 16px;
+  --v-switch-thumb-width: 16px;
+  --v-switch-inset-thumb-off-scale: 1;
+}
+.v-switch--inset .v-switch__track {
+  opacity: 1;
+}
+.v-switch--inset .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+  background-color: var(--b-subtle);
+}
+.v-switch--inset .v-selection-control__input {
+  transform: translateX(-8px);
+}
+.v-switch--inset .v-selection-control--dirty .v-selection-control__input {
+  transform: translateX(8px);
+}
+
+/* ── Keyboard focus (design brief 10, DES-7) ───────────────────────────────── */
+/* Outside the layers, so no `outline-none` left on a control takes it away. A
+   Vuetify field draws its own frame around the box that has the focus. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+:where(.v-field, .v-selection-control) :where(input, textarea, select):focus-visible,
+[tabindex='-1']:focus-visible {
+  outline: none;
 }

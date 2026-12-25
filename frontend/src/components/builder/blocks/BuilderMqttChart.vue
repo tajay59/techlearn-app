@@ -26,42 +26,42 @@ const topicLabel = computed(() =>
 
 const seriesColor = computed(() =>
   resolvedTopics.value.length === 1
-    ? (resolvedTopics.value[0].color ?? p.value.seriesColor ?? '#3b82f6')
-    : '#3b82f6',
+    ? (resolvedTopics.value[0].color ?? p.value.seriesColor ?? 'var(--brand-primary)')
+    : 'var(--brand-primary)',
 )
 </script>
 
 <template>
-  <div class="flex flex-col h-full p-3 gap-2">
-    <!-- Header -->
-    <div class="flex items-center gap-2 shrink-0">
-      <AppIcon icon="show_chart" class="text-[16px]" :style="{ color: seriesColor }" />
-      <span class="text-xs font-semibold text-gray-700">{{ chartTypeLabel }} Chart</span>
-      <span
-        class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 truncate max-w-30"
-      >
-        {{ topicLabel }}
-      </span>
+  <div class="flex h-full flex-col gap-2.5 p-4 font-sans">
+    <div class="flex items-center gap-3 text-[13px]">
+      <span class="font-semibold text-b-ink">{{ chartTypeLabel }} Chart</span>
+      <span class="ml-auto min-w-0 truncate font-mono text-[12px] text-b-muted">{{
+        topicLabel
+      }}</span>
     </div>
-
-    <!-- Sparkline preview -->
-    <div class="flex-1 rounded-lg bg-gray-50 border border-gray-200 relative overflow-hidden">
-      <svg class="w-full h-full" viewBox="0 0 200 80" preserveAspectRatio="none">
+    <div
+      class="relative min-h-24 flex-1 overflow-hidden rounded-brand border border-b-border bg-b-card"
+    >
+      <svg
+        class="absolute inset-0 size-full"
+        viewBox="0 0 200 80"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <polyline
           points="0,70 30,50 60,55 90,30 120,40 150,20 200,35"
           fill="none"
           :stroke="seriesColor"
           stroke-width="2"
-          opacity="0.5"
+          vector-effect="non-scaling-stroke"
+          opacity="0.35"
         />
       </svg>
-      <div class="absolute inset-0 flex items-center justify-center">
-        <span class="text-[10px] text-gray-300">live data in preview</span>
-      </div>
+      <p class="absolute inset-x-0 bottom-2 text-center text-[12.5px] text-b-muted">
+        live data in preview
+      </p>
     </div>
-
-    <!-- Footer info -->
-    <div class="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
+    <div class="flex items-center gap-3 font-mono text-[12px] text-b-muted">
       <span>{{ p.windowSeconds ?? 60 }}s window</span>
       <span>QoS {{ p.qos ?? 0 }}</span>
       <span v-if="p.yLabel" class="ml-auto">{{ p.yLabel }}</span>

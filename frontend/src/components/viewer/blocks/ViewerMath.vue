@@ -80,8 +80,8 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <!-- Empty state -->
-      <div v-if="!latex?.trim()" class="text-gray-600 py-4">
-        <AppIcon icon="functions" class="text-3xl block mb-1 text-gray-300" />
+      <div v-if="!latex?.trim()" class="text-b-muted py-4">
+        <AppIcon icon="functions" class="text-3xl block mb-1 text-b-faint" />
         <span class="text-xs">No equation source</span>
       </div>
 
@@ -90,13 +90,13 @@ const shellStyle = computed(() => {
         <div ref="container" class="overflow-x-auto" />
 
         <!-- Error fallback -->
-        <p v-if="errMsg" class="mt-2 text-xs text-red-400">
-          <code class="font-mono bg-gray-100 px-2 py-0.5 rounded">{{ latex }}</code>
+        <p v-if="errMsg" class="mt-2 text-xs text-st-danger">
+          <code class="font-mono bg-b-surface2 px-2 py-0.5 rounded-chip">{{ latex }}</code>
         </p>
       </template>
 
       <!-- Caption -->
-      <p v-if="caption" class="text-xs text-gray-500 italic mt-3 px-1">{{ caption }}</p>
+      <p v-if="caption" class="mt-3 text-[13px] text-b-muted">{{ caption }}</p>
     </div>
   </div>
 </template>

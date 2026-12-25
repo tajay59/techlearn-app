@@ -3,8 +3,7 @@
 // description (PRD BLD-1, test finding TPF-1). They aren't part of the page
 // tree or its versions: saving here changes the tutorial at once. The rules
 // are the server's (services/tutorial-svc/utils/details.py); this panel only
-// explains them. Colours are hex values because the app builds Vuetify without
-// its colour classes (theme.utilities in main.ts).
+// explains them.
 import { computed, reactive, ref, watch } from 'vue'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
@@ -187,25 +186,19 @@ async function save() {
     :persistent="dirty || saving"
     aria-labelledby="tutorial-details-title"
   >
-    <VCard rounded="lg" :loading="loading">
-      <VCardTitle id="tutorial-details-title" class="pt-5 px-6">Tutorial details</VCardTitle>
+    <VCard class="!text-b-ink" :loading="loading">
+      <h2 id="tutorial-details-title" class="display px-6 pb-3 pt-5 text-[17px] font-semibold">
+        Tutorial details
+      </h2>
 
       <VCardText class="px-6 pt-2 pb-4">
-        <VAlert
-          v-if="readOnly"
-          type="info"
-          color="#1d4ed8"
-          variant="tonal"
-          density="compact"
-          class="mb-5"
-        >
+        <VAlert v-if="readOnly" type="info" variant="tonal" density="compact" class="mb-5">
           This tutorial has been submitted, so only editors and admins can change its details. You
           can change them again if it goes back to draft.
         </VAlert>
         <VAlert
           v-else-if="isPublished"
           type="warning"
-          color="#b45309"
           variant="tonal"
           density="compact"
           class="mb-5"
@@ -215,7 +208,7 @@ async function save() {
         <VAlert
           v-if="problem"
           type="error"
-          color="#b91c1c"
+          role="alert"
           variant="tonal"
           density="compact"
           class="mb-5"
@@ -226,7 +219,6 @@ async function save() {
           <VTextField
             v-model="form.title"
             label="Title"
-            variant="outlined"
             density="comfortable"
             maxlength="200"
             :readonly="readOnly || loading"
@@ -237,7 +229,6 @@ async function save() {
             v-model="form.slug"
             label="Web address"
             prefix="/tutorial/"
-            variant="outlined"
             density="comfortable"
             maxlength="100"
             :readonly="readOnly || addressFixed || loading"
@@ -250,13 +241,14 @@ async function save() {
             "
           >
             <template v-if="!readOnly && !addressFixed" #append-inner>
-              <VBtn
-                size="small"
-                variant="text"
+              <button
+                type="button"
+                class="btn btn-sm btn-quiet"
                 :disabled="!slugify(form.title)"
                 @click="form.slug = slugify(form.title)"
-                >Use title</VBtn
               >
+                Use title
+              </button>
             </template>
           </VTextField>
 
@@ -265,7 +257,6 @@ async function save() {
               v-model="form.category"
               :items="trackItems"
               label="Track"
-              variant="outlined"
               density="comfortable"
               :clearable="!readOnly"
               :readonly="readOnly || loading"
@@ -277,7 +268,6 @@ async function save() {
               v-model="form.difficulty"
               :items="DIFFICULTIES"
               label="Difficulty"
-              variant="outlined"
               density="comfortable"
               :clearable="!readOnly"
               :readonly="readOnly || loading"
@@ -288,7 +278,6 @@ async function save() {
           <VCombobox
             v-model="form.tags"
             label="Tags"
-            variant="outlined"
             density="comfortable"
             multiple
             chips
@@ -305,7 +294,6 @@ async function save() {
           <VTextarea
             v-model="form.description"
             label="Description"
-            variant="outlined"
             density="comfortable"
             rows="3"
             auto-grow
@@ -317,24 +305,23 @@ async function save() {
         </div>
       </VCardText>
 
-      <VCardActions class="px-6 pb-5">
-        <VSpacer />
-        <VBtn variant="text" :disabled="saving" @click="open = false">{{
-          dirty ? 'Discard changes' : 'Close'
-        }}</VBtn>
-        <VBtn
+      <div class="flex flex-wrap justify-end gap-2 border-t border-b-border px-6 py-4">
+        <button type="button" class="btn" :disabled="saving" @click="open = false">
+          {{ dirty ? 'Discard changes' : 'Close' }}
+        </button>
+        <button
           v-if="!readOnly"
-          color="#111827"
-          variant="flat"
-          :disabled="!dirty"
-          :loading="saving"
+          type="button"
+          class="btn btn-primary"
+          :disabled="!dirty || saving"
+          :aria-busy="saving"
           @click="save"
         >
           {{ isPublished ? 'Save and update live page' : 'Save details' }}
-        </VBtn>
-      </VCardActions>
+        </button>
+      </div>
     </VCard>
   </VDialog>
 
-  <VSnackbar v-model="saved" color="#15803d" :timeout="3000">Details saved</VSnackbar>
+  <VSnackbar v-model="saved" :timeout="3000">Details saved</VSnackbar>
 </template>

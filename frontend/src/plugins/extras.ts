@@ -1,27 +1,17 @@
 // Code and styles that only some pages need, loaded when one of them opens.
-// The list pages (home, Learn, Search, shop) use none of them and the account
-// pages only PrimeVue: on a slow phone the rest would hold up the first paint
-// or compete with the page's own code and pictures.
+// The list pages (home, Learn, Search, shop) don't use Vuetify: on a slow phone it
+// would hold up the first paint or compete with the page's own code and pictures.
 
-import { shallowRef, watch, type App, type Component } from 'vue'
+import { watch, type App } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { tokenChanges } from '@/utils/cssColour'
 import { aliases, symbols } from './vuetifyIcons'
 import { componentDefaults, themeColours } from './vuetifyTheme'
 
-/** Pages that need neither Vuetify nor PrimeVue. */
+/** Pages that don't need Vuetify. */
 const LIST_PAGES = new Set(['/', '/learn', '/search', '/shop', '/[...path]'])
-/** Pages that need Vuetify (the tutorial blocks) but not PrimeVue. */
-const READING_PAGES = new Set(['/tutorial/[slug]'])
-/** Account pages: PrimeVue's text inputs and toasts, but not Vuetify. */
-const ACCOUNT_PAGES = new Set(['/login', '/register', '/forgot-password', '/reset-password'])
-
-/** What shows PrimeVue's messages (toasts), for the app shell. It loads with
- *  PrimeVue, before the page is set up: a message that nothing shows yet is lost. */
-export const messages = shallowRef<Component | null>(null)
 
 let vuetify: Promise<void> | null = null
-let primeVue: Promise<void> | null = null
 
 /** Forgets a failed load (a dropped connection, say), so the next page tries again. */
 function retryable<T>(load: Promise<T>, forget: () => void): Promise<T> {
@@ -76,52 +66,15 @@ function loadVuetify(app: App) {
   ))
 }
 
-function loadPrimeVue(app: App) {
-  return (primeVue ??= retryable(
-    (async () => {
-      const [
-        { default: PrimeVue },
-        { default: Aura },
-        { default: ToastService },
-        { default: ConfirmationService },
-        { default: Toast },
-      ] = await Promise.all([
-        import('primevue/config'),
-        import('@primevue/themes/aura'),
-        import('primevue/toastservice'),
-        import('primevue/confirmationservice'),
-        import('primevue/toast'),
-      ])
-      app.use(PrimeVue, {
-        theme: {
-          preset: Aura,
-          options: { darkModeSelector: '[data-theme="dark"]', cssLayer: false },
-        },
-      })
-      app.use(ToastService)
-      app.use(ConfirmationService)
-      messages.value = Toast
-    })(),
-    () => {
-      primeVue = null
-    },
-  ))
-}
-
 /** Loads what the page being opened needs, before it is set up. */
 export async function loadExtrasFor(app: App, to: RouteLocationNormalized) {
-  const name = String(to.name ?? '')
-  if (LIST_PAGES.has(name)) return
-  const account = ACCOUNT_PAGES.has(name)
-  // Fetch the page's own code at the same time as the libraries, not after them
+  if (LIST_PAGES.has(String(to.name ?? ''))) return
+  // Fetch the page's own code at the same time as the library, not after it
   const pages: Promise<unknown>[] = []
   for (const record of to.matched) {
     const page = record.components?.default
     if (typeof page === 'function') pages.push((page as () => Promise<unknown>)().catch(() => {}))
   }
-  // Vuetify and PrimeVue must be installed before a page that uses them is set up
-  await Promise.all([
-    account ? null : loadVuetify(app),
-    READING_PAGES.has(name) ? null : loadPrimeVue(app),
-  ])
+  // Vuetify must be installed before a page that uses it is set up
+  await loadVuetify(app)
 }

@@ -50,24 +50,23 @@ The dev server sends `/api` and `/media` to Kong on `localhost:8000`, and `/ws/`
 | unplugin-vue-router | Routes from the files in `src/pages/` |
 | Pinia | State (`src/stores/`) |
 | Vuetify 4 (md3 blueprint, auto-import) | The component library ([ADR-0025](../docs/adr/0025-vuetify-only-component-library.md)) |
-| PrimeVue 4 (Aura) | Still used in a few files; being removed (roadmap P2-3). Never upgrade past v4, which is MIT; later versions are commercial |
 | Tailwind 4 | Layout utilities |
 | axios | HTTP, through `useApi()` only |
 | zod and vee-validate | Form validation (`src/schemas/`) |
 | Shiki, KaTeX, Mermaid, marked, DOMPurify | Code highlighting, maths, diagrams, Markdown and its sanitising. Some of these are still loaded from CDNs at runtime; roadmap P1-5 bundles them |
 
-The CSS cascade layers that let Vuetify, PrimeVue and Tailwind work together are declared in `src/styles/layers.css`.
+The CSS cascade layers that let Vuetify and Tailwind work together are declared in `src/styles/layers.css`.
 
 ## Layout of `src/`
 
 | Path | What it holds |
 |---|---|
-| `main.ts` | Creates the app: Pinia, the router, Vuetify, PrimeVue; loads the theme |
+| `main.ts` | Creates the app: Pinia, the router; loads Vuetify with the first page that uses it, and the theme |
 | `App.vue` | The shell around every page |
 | `pages/` | One file per route (next section) |
 | `components/builder/` | The builder: canvas blocks, palette, drawer panels, version panel, recovery dialog |
 | `components/viewer/` | How readers see each block |
-| `components/admin/` | The admin area's layout and the asset detail panel |
+| `components/admin/` | The admin area: its layout, table, dialog and row of figures, the panels of its larger pages, and `assets/` for the asset library |
 | `components/shared/` | Pieces used in several places: the colour picker, the asset picker, the live-data status bar, an error boundary |
 | `components/` (top level) | `SiteNav.vue`, `AppHeader.vue`, `AppIcon.vue` |
 | `stores/` | Pinia stores |
@@ -168,7 +167,8 @@ The current schema version is `1.8`. When a change alters an existing block's pr
 - Icons: only `<AppIcon icon="…">`, with a [Material Symbols](https://fonts.google.com/icons) name (`_outline` for the outlined one). No other icon font or set, and no inline SVG for an icon. An icon-only button needs an `aria-label`. `src/test/icons.spec.ts` fails for a name the set doesn't have. Vuetify's own icons come from the same set (`plugins/vuetifyIcons.ts`).
 - Tutorial fonts: what authors can choose is `FONT_OPTIONS` in `utils/tutorialFonts.ts`. To add one: its `@fontsource` package, both lists in that file, `tests/contracts/theme.json`, then `npm run tutorial-fonts`. Use `panels/FontField.vue` for a font field in the builder; it flags a font no longer offered.
 - Dark values are ready under `[data-theme='dark']` in `main.css`, but nothing switches a page to them yet.
-- Screens follow the Mainline design system in the [Design Brief](../docs/DESIGN_BRIEF.md): colours, radius, fonts and spacing come from its tokens, never from hex values or Tailwind's stock colour classes.
+- Screens follow the Mainline design system in the [Design Brief](../docs/DESIGN_BRIEF.md): colours, radius, fonts and spacing come from its tokens, never from hex values or Tailwind's stock colour classes. `src/test/colours.spec.ts` fails for a stock colour outside the folders that are still to do.
+- Native buttons, links and fields take their look from the utilities at the end of `styles/tailwind.css` (`btn btn-primary`, `field`, `link`, `skeleton`); `components/account/AccountPage.vue` is the card of the sign-in pages, and `shared/StatusChip.vue` shows a tutorial's status.
 - Interface text is in British English, with the Design Brief's wording ("Sign in", not "Login").
 
 ## Rules

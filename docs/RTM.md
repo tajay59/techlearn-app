@@ -442,7 +442,7 @@ TRD [section 11](TRD.md#11-build-and-dependencies).
 | DEP-1 | Python 3.15 and Node 26 everywhere | Met | — | The Dockerfiles; CI reads the versions from them | PR #14 | CI | — | No case |
 | DEP-2 | A lock file for each Python service | Planned | ADR-0022 | `uv.lock` in every service; Dependabot's `uv` updates | PR #16 | The Dockerfiles install with `uv sync --frozen` | — | No case |
 | DEP-3 | Frontend packages locked | Met | — | `frontend/package-lock.json`; `npm ci` | Initial build | CI | — | No case |
-| DEP-4 | PrimeVue removed | PrimeIcons removed | ADR-0025 | PrimeVue still used in 8 files | P2-3 | No `primevue` in `package.json` | — | No case |
+| DEP-4 | PrimeVue removed | Built | ADR-0025 | — | P2-2, P2-3 | `src/test/libraries.spec.ts`, `src/test/icons.spec.ts` | — | No case |
 | DEP-5 | The pull-request checks | Met | [Contribution Guide](CONTRIBUTING.md) | `.github/workflows/ci.yml` | PR #1; P1-24 (more checks) | CI | — | No case |
 | DEP-6 | Kafka without ZooKeeper | Met | ADR-0023 | `docker-compose.yml` (`kafka`, KRaft); `scripts/deploy/deploy.sh` (going back) | P1-14 | The compose files | — | No case |
 | DEP-7 | PyMongo's async API everywhere | Met | ADR-0024 | `techlearn_common.mongo` in every service | P2-20 | `libs/techlearn-common/tests/test_mongo.py`, run through every service | — | No case |

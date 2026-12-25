@@ -45,30 +45,27 @@ const alignStyle = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-gray-200 overflow-hidden">
+  <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
     <!-- Empty state -->
-    <div v-if="!tabs.length" class="px-5 py-8 text-center text-gray-600">
-      <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
+    <div v-if="!tabs.length" class="px-5 py-8 text-center text-b-muted">
+      <AppIcon icon="tab" class="text-3xl block mb-1 text-b-faint" />
       <span class="text-xs">No tabs configured</span>
     </div>
 
     <template v-else>
       <!-- Tab bar -->
-      <div :class="tabStyle === 'pills' ? 'bg-gray-100 px-2 pt-2' : 'bg-gray-50'">
+      <div :class="['border-b border-b-border bg-b-surface', tabStyle === 'pills' ? 'p-1' : '']">
         <VTabs
           v-model="activeTab"
           :color="colour('primary')"
           :density="tabStyle === 'pills' ? 'compact' : 'default'"
-          :class="[
-            tabStyle === 'pills' ? 'rounded-xl' : '',
-            tabStyle === 'boxed' ? 'border-b border-gray-200' : '',
-          ]"
+          :class="[tabStyle === 'pills' ? 'rounded-brand' : '']"
         >
           <VTab
             v-for="t in tabs"
             :key="t.id"
             :value="t.id"
-            :class="tabStyle === 'pills' ? 'rounded-lg' : ''"
+            :class="tabStyle === 'pills' ? 'rounded-brand' : ''"
             >{{ t.label || 'Tab' }}</VTab
           >
         </VTabs>
@@ -89,8 +86,8 @@ const alignStyle = computed(() => {
                 :tutorial-id="tutorialId"
               />
             </template>
-            <div v-else class="py-8 w-full text-center text-gray-600">
-              <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
+            <div v-else class="py-8 w-full text-center text-b-muted">
+              <AppIcon icon="tab" class="text-3xl block mb-1 text-b-faint" />
               <span class="text-xs">No content in this tab</span>
             </div>
           </div>

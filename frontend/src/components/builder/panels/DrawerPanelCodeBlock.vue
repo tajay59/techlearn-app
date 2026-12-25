@@ -4,6 +4,7 @@ import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { SHIKI_LANGS, SHIKI_THEMES } from '@/composables/useShiki'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -32,7 +33,7 @@ const LINE_HEIGHT_OPTIONS = [
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -47,24 +48,23 @@ const LINE_HEIGHT_OPTIONS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Language &amp; Theme</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Language</div>
+                  <div class="insp-label">Language</div>
                   <VAutocomplete
+                    aria-label="Language"
                     :model-value="(p.language as string) || 'plaintext'"
                     :items="LANGUAGE_OPTIONS"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('language', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Theme</div>
+                  <div class="insp-label">Theme</div>
                   <VSelect
+                    aria-label="Theme"
                     :model-value="(p.theme as string) || 'dark-plus'"
                     :items="[
                       { props: { disabled: true }, title: '── Dark ──', value: '__dark_header' },
@@ -75,10 +75,7 @@ const LINE_HEIGHT_OPTIONS = [
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('theme', v)"
                   />
                 </div>
@@ -90,40 +87,34 @@ const LINE_HEIGHT_OPTIONS = [
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Metadata</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Filename <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    Filename <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextField
+                    aria-label="Filename"
                     :model-value="(p.filename as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. main.ts"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('filename', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Highlight lines <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    Highlight lines <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextField
+                    aria-label="Highlight lines"
                     :model-value="(p.highlight_lines as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. 1, 3-5, 8"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('highlight_lines', v)"
                   />
-                  <div class="text-[10px] text-gray-400 mt-1">
-                    Comma-separated lines or ranges: 1, 3-5, 8
-                  </div>
+                  <div class="insp-hint">Comma-separated lines or ranges: 1, 3-5, 8</div>
                 </div>
               </div>
             </VExpansionPanelText>
@@ -133,19 +124,17 @@ const LINE_HEIGHT_OPTIONS = [
           <VExpansionPanel :value="2">
             <VExpansionPanelTitle>Display</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-4 pb-2">
+              <div class="space-y-4">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Line height</div>
+                  <div class="insp-label">Line height</div>
                   <VSelect
+                    aria-label="Line height"
                     :model-value="(p.line_height as string) ?? '1.6'"
                     :items="LINE_HEIGHT_OPTIONS"
                     item-title="label"
                     item-value="value"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('line_height', v)"
                   />
                 </div>
@@ -153,41 +142,23 @@ const LINE_HEIGHT_OPTIONS = [
                 <VDivider />
 
                 <div class="space-y-1">
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Show line numbers</span>
-                    <VSwitch
-                      :model-value="(p.line_numbers ?? p.lineNumbers) !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('line_numbers', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Show line numbers"
+                    :on="(p.line_numbers ?? p.lineNumbers) !== false"
+                    @change="v => update('line_numbers', v)"
+                  />
 
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Show copy button</span>
-                    <VSwitch
-                      :model-value="(p.copy_button ?? p.showCopy) !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('copy_button', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Show copy button"
+                    :on="(p.copy_button ?? p.showCopy) !== false"
+                    @change="v => update('copy_button', v)"
+                  />
 
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Wrap long lines</span>
-                    <VSwitch
-                      :model-value="!!p.wrap"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('wrap', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Wrap long lines"
+                    :on="!!p.wrap"
+                    @change="v => update('wrap', v)"
+                  />
                 </div>
               </div>
             </VExpansionPanelText>

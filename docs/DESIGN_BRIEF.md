@@ -71,8 +71,7 @@ flowchart LR
   C --> TW["Tailwind utilities<br/>bg-b-*, rounded-brand"]
   C --> V["Vuetify themes<br/>light, dark"]
   C --> E["ECharts theme"]
-  S -->|"read when sending"| M["notif-svc e-mails"]:::planned
-  classDef planned stroke-dasharray:5 5
+  S -->|"read when sending"| M["notif-svc e-mails"]
 ```
 
 **As built.** `stores/theme.ts` loads the theme at boot, and the Theme page shows an unsaved one, through the same function.
@@ -83,7 +82,7 @@ flowchart LR
 - The same tokens feed the two Vuetify themes (`plugins/vuetifyTheme.ts`) and ECharts' theme (`utils/chartTheme.ts`, one function that reads the tokens of the mode the chart is in).
 - The dark values are in `assets/main.css` under `[data-theme='dark']`. Nothing sets that attribute on a page yet: only the Theme page's dark preview uses it, on itself.
 
-**Still to do.** notif-svc reads the light brand colour from the settings document when it sends an e-mail (DES-14).
+notif-svc reads the light brand colour from the settings document when it sends an e-mail (DES-14).
 
 **What older releases stored.** `"Inter"` and `"8px"` were stored for every site before 0.15, without anyone choosing them and without effect, so they are read as the defaults (Geist, 6 px). A brand colour that fails the check is kept until an admin changes it; the Theme page then offers the nearest shade. The other colours of the old theme (`background`, `surface`, `text_primary`, `hero_bg` and so on) are still stored but have no effect: the palette is fixed (DD-3).
 
@@ -269,7 +268,7 @@ Motion explains a change; it never decorates (DC-11).
 
 ### 5.1 The CSS layer order
 
-`src/styles/layers.css` declares the order in which the three systems' CSS apply; a later layer wins:
+`src/styles/layers.css` declares the order in which the two systems' CSS apply; a later layer wins:
 
 | # | Layer | Contains |
 |---|---|---|
@@ -282,18 +281,19 @@ Motion explains a change; it never decorates (DC-11).
 | 7 | `tailwind-utilities` | Tailwind utilities, so `class="p-4"` beats a Vuetify component's padding |
 | 8 | `vuetify-final` | Vuetify's last-word rules |
 
-PrimeVue is set up with `cssLayer: false`, so its styles sit outside the layers and beat all of them. That is one more reason to finish removing it (TRD DEP-4, [ADR-0025](adr/0025-vuetify-only-component-library.md)).
+Nothing sits outside the layers but the app's own component styles.
 
 ### 5.2 Which to use
 
 | Need | Use | Not |
 |---|---|---|
-| Page layout, grids, spacing, type, colour | Tailwind utilities with the tokens: `bg-b-card`, `text-b-muted`, `border-b-border`, `rounded-brand`, `max-w-content`, `font-mono`, `display` | Vuetify's grid (`v-container`, `v-row`, `v-col`); Tailwind's stock palette (`text-gray-400`, `bg-blue-500`), 3,805 uses today (DES-9) |
-| Interactive controls: buttons, text fields, selects, checkboxes, menus, dialogs, tabs, lists, navigation drawers, tooltips, snackbars, data tables | Vuetify components | PrimeVue (being removed); hand-built controls without keyboard support |
+| Page layout, grids, spacing, type, colour | Tailwind utilities with the tokens: `bg-b-card`, `text-b-muted`, `border-b-border`, `rounded-brand`, `max-w-content`, `font-mono`, `display` | Vuetify's grid (`v-container`, `v-row`, `v-col`); Tailwind's stock palette (`text-gray-400`, `bg-blue-500`), which `src/test/colours.spec.ts` keeps out (DES-9) |
+| Interactive controls: buttons, text fields, selects, checkboxes, menus, dialogs, tabs, lists, navigation drawers, tooltips, snackbars, data tables | Vuetify components | Another component library; hand-built controls without keyboard support |
+| The same controls where a native element does the whole job: a link that looks like a button, a button in a list row, a short form, any control on a page that doesn't load Vuetify (home, Learn, search, shop) | The element itself with the utilities of `styles/tailwind.css`: `btn` with `btn-primary`, `btn-quiet`, `btn-danger`, `btn-icon` or `btn-sm`; `field`, `field-sm` and `field-label`; `link`; `skeleton` while loading; `panel` for a bordered card, `pick` for a filter, `tab` for a tab, `count` for a number beside a word, `kicker` for a group heading, `data-table` for a table | A `<div>` with a click handler; the same classes written out again on each page |
 | Icons | `AppIcon` | `mdi-*` classes, `pi pi-*`, inline SVG strings |
 | Charts and gauges | ECharts through a shared `useChart` composable (section 8) | Highcharts, ApexCharts |
 
-New components use only Vuetify and Tailwind. An existing screen moves to the tokens when it is next changed, and it isn't merged with stock Tailwind colours still in it (DD-7).
+New components use only Vuetify and Tailwind. The screens move to the tokens area by area (DD-7). `src/test/colours.spec.ts` lists the folders still to do; the list may only get shorter, and a stock colour anywhere else fails the test.
 
 ### 5.3 Vuetify set-up
 
@@ -315,18 +315,16 @@ New components use only Vuetify and Tailwind. An existing screen moves to the to
 
 `rounded: 'brand'` gives Vuetify components the `rounded-brand` class, which Tailwind defines from `--brand-radius`; `'chip'` gives `rounded-chip`, the smaller of the radius and 4 px. A default is only that: a component that names its own variant or density keeps it.
 
-### 5.4 Replacing PrimeVue
+### 5.4 Messages, questions and fields
 
-PrimeVue is used in 8 files (TRD DEP-4):
+PrimeVue is gone (P2-3, TRD DEP-4, [ADR-0025](adr/0025-vuetify-only-component-library.md)). What it did:
 
-| PrimeVue | Replace with |
+| Need | Use |
 |---|---|
-| `Toast`, `useToast` (5 files) | A shared `useToast` over Vuetify's snackbar queue, bottom right; it keeps the same call signature, so pages change only their import |
-| `ConfirmDialog`, `useConfirm` | A shared `useConfirm` that opens a `VDialog` and returns a promise |
-| `Dialog` | `VDialog` |
-| `InputText`, `Textarea`, `InputNumber`, `Select`, `InputChips`, `IconField`, `InputIcon` | `VTextField`, `VTextarea`, `VNumberInput`, `VSelect`, `VCombobox` with chips, and `VTextField` with an inner icon |
-| `Tag` | `VChip` |
-| `Button` | `VBtn` |
+| A short message about what just happened | `useToast().add({ severity, summary, detail, life })` over Vuetify's snackbar queue (`ToastHost.vue`), at the bottom right; at the top on a phone, where the buttons are at the bottom. An error is announced at once (`role="alert"`), the others politely. A message waits while it is pointed at or focused, and a Close button ends it |
+| A question before something that can't be undone | `await useConfirm()({ title, message, accept, danger })`, which opens a `VDialog` (`ConfirmHost.vue`) and resolves to true or false. With `danger`, the button is red and Cancel has the focus. Escape and a click beside it mean no |
+| A form in a dialog | `VDialog`, `persistent` where a click beside it would lose typed text, with `useFocusReturn` so that the focus goes back to the button that opened it |
+| Fields | `VTextField`, `VTextarea`, `VNumberInput`, `VSelect`, and `VCombobox` with chips for lists of words, each with a visible label tied to it and its error in `error-messages` |
 
 ## 6. Screens
 
@@ -335,11 +333,11 @@ Mainline is the standard for **every screen and e-mail** (DD-7). Screens move ov
 | Screens | Pattern |
 |---|---|
 | **Public pages:** home, Learn, search, shop | Bands as in the handoff. Kicker + display heading + mono "all n →" link at the top of each section. Cards on `--b-card`. Real figures only: the tutorial count, learners, reading hours and authors come from `GET /tutorials/public/stats`. Uptime, version, build and status appear only if they are measured, and are otherwise left out (DD-1). The cart and checkout go (APD F-4) |
-| **Tutorial page** | As the prototype: kicker (track · level), `display-1` title, `lead` subtitle, a meta row (author, read time, updated date in mono, "copy link"), then the blocks on the tutorial canvas. A thin brand-coloured reading-progress bar under the site header. Section headings are `display-2` with a mono number in `--b-subtle` |
-| **Sign-in pages:** sign in, sign up, reset, invitation | One centred card (max 420 px) on `--b-surface`: the logo, a `display-3` heading, the fields, one brand button. Errors appear under the field they concern, in `--st-danger` text with an icon |
-| **Dashboard, profile, review** | A `display-3` page title with a kicker; lists as bordered rows (`--b-border` dividers); statuses as lowercase mono chips (`draft`, `in review`, `published`) |
-| **Builder** | Neutral chrome so the canvas stands out: `--b-card` toolbars and drawers with `--b-border` edges, `body-sm` labels, `kicker` group headings. The canvas shows the tutorial exactly as readers will see it, in the chosen mode and breakpoint |
-| **Admin** | The sidebar layout (`AdminLayout`) in tokens; data tables with `kicker` column headings and `body-sm` cells; one primary button per page, top right |
+| **Tutorial page** | Built. `display-1` title, `lead` subtitle, description, then the facts in one mono row under a hairline (track, level, read time, published date, tags, how far the reader is; no kicker above the title), then the blocks on the tutorial canvas. Author and "copy link" are still to come. A thin brand-coloured reading-progress bar under the site header. Section headings are `display-2` with a mono number in `--b-subtle` |
+| **Sign-in pages:** sign in, sign up, reset, invitation | Built (`AccountPage.vue`). One centred card (max 420 px) on `--b-surface`: the logo above it, a `display-3` heading, the fields, one brand button, and the way to the other page below. Errors appear under the field they concern, in `--st-danger` text with an icon. The setup of an authenticator app and the recovery codes use the same card |
+| **Dashboard, profile, review** | The site header, then a `display-3` page title with the page's one main button. Built; no kicker, as the title says where one is. On the review and series pages the state and its buttons stay in sight under the header. Lists as bordered rows (`--b-border` dividers); statuses as lowercase mono chips (`draft`, `in review`, `published`) |
+| **Builder** | Built. Neutral chrome so the canvas stands out: `--b-card` toolbars and drawers with `--b-border` edges, `body-sm` labels, `kicker` group headings in the list of components. Only Save is filled with the brand colour. The settings of a block use one set of controls (`components/builder/inspector.css` and `panels/parts/`): a small label over each field, one bar for a choice of a few, and a switch at the end of its line. The canvas shows the tutorial exactly as readers will see it, in the chosen mode and breakpoint |
+| **Admin** | Built. `AdminLayout`: a 220 px sidebar from 1280 px, a 64 px rail of icons from 960 px, and a menu under the top bar below that; the page's title with its one primary button at the top right, which stay in sight. Tables are `DataTable`: `kicker` column headings, `body-sm` cells, and on a phone each row as a block. Figures in one bordered row (`StatRow`), forms in `AdminDialog`, states as a dot with a word (`StatusDot`) |
 | **Notifications, toasts, dialogs** | Floating, with shadow (section 3.6). Toasts are short, sentence case, at most one action |
 | **Page not found, no access** (APD F-3) | The site header, a kicker (`404` or `no access`), a `display-3` sentence, and the next steps as buttons |
 
@@ -409,14 +407,14 @@ The default look is what a block shows before the author changes anything. The [
 | `hero` | A full-width band: kicker badge, `display-1` title, `lead` subtitle, one brand button. Background `--b-card`. Authors may set a solid colour, gradient, image or video; over an image or video a dark overlay keeps the text above 4.5:1, which the check confirms |
 | `section_heading` | `display-2`, with its number (`01`) in mono `--b-subtle` before it, and 40 px of space above |
 | `heading`, `paragraph` | `display-2` to `display-4` by level; `body-lg` text in `--b-ink`, capped at 72 characters a line. Links in the brand colour, underlined |
-| `callout`, `note` | As the prototype: a bordered box on `--b-card`, with a header strip on `--b-surface-2` holding a status dot and a mono uppercase label (`NOTE · admin config required`), then the body. The variant picks the status colour of the dot and the left edge: note and info → info, tip and success → success, warning → warning, danger and important → danger. Today's pastel colours (`#eff6ff` and others) go |
+| `callout`, `note` | A bordered box on `--b-card`, with a header strip holding a status dot and a mono label, then the body. A callout's strip has the status tint, a note's is neutral (`--b-surface`). The variant picks the status colour (`utils/calloutLook.ts`): note → info, tip → success, warning → warning, important → danger. No bar down one side unless the author asks for one |
 | `button` | The Vuetify button with the brand colour by default; other variants: outlined (`--b-border-2`) and text |
 | `image` | No border; optional caption in `body-sm` `--b-muted` below. `alt` is required unless the author marks the image decorative |
 | `video` | 16:9, radius, black letterbox; captions on if the file has them; never autoplays with sound |
 | `pdf_viewer`, `download` | Bordered card: a file-type kicker (`PDF · 2.4 MB`), the name as `title`, a download button |
 | `carousel` ✗ | Slides with a 500 ms fade; arrows and dots as in the home banner; pause button; no auto-advance under reduced motion |
 | `table`, `comparison_table` ✗ | `kicker` headings on `--b-surface-2`, `body-sm` cells, `--b-border` row lines, numbers right-aligned in tabular figures. The highlighted best value uses the success tint plus a "best" label, not colour alone |
-| `code_block`, `annotated_code` ✗ | The prototype's dark panel: a header strip (dot, file name in mono, language chip, Copy), line numbers in a faint colour, `code` size. Default theme `dark-plus`; the author may choose any of the 21 themes. Annotations use the status colours, with a numbered marker as well as colour |
+| `code_block`, `annotated_code` ✗ | The prototype's dark panel: a header strip (dot, file name in mono, language chip, Copy), line numbers in `--code-muted`, `code` size. The panel's own colours are the `--code-*` tokens (`.code-dark`, `.code-light`), as an author may choose a light panel on a dark page and the other way round. Default theme `dark-plus`; the author may choose any of the 21 themes. Annotations use the status colours, with a numbered marker as well as colour |
 | `serial_monitor` | A terminal panel in the code style, with a toolbar showing the baud rate in mono |
 | `mermaid` | Drawn with Mermaid's `base` theme, its colours set from the tokens of the current mode, with Inter Tight labels |
 | `math_equation` | KaTeX in `--b-ink`, centred when shown as a block |
@@ -451,7 +449,7 @@ All four live-data blocks share the frame from the prototype:
 |---|---|---|---|
 | Connecting | Warning, steady (pulses only without reduced motion) | `connecting…` | Skeleton |
 | Waiting for the first message | Success | `live · waiting for data` | `—` |
-| Live | Success | `live · 1.2 hz` (the measured message rate) | The value |
+| Live | Success | `live`; the measured message rate (`live · 1.2 hz`) is still to come | The value |
 | Stale: no message for 30 s | Warning | `stale · last 2 min ago` | The last value, in `--b-muted` |
 | Disconnected or broker error | Danger | `disconnected` or `broker unavailable` | The last value, in `--b-muted` |
 | Not set up (author view only) | None | `choose a broker and topic` | Placeholder |
@@ -525,7 +523,7 @@ Colours 2–6 follow the Okabe–Ito palette's hues, which stay distinguishable 
 - **Smallest width:** every page works at 360 px wide with no sideways scrolling, except inside code blocks and wide tables, which scroll on their own.
 - **Touch targets** are at least 24 × 24 px with space around them; primary buttons and list rows are at least 40 px tall.
 - **Builder:** needs a screen at least 960 px wide. Below that it shows "The builder needs a wider screen" with a link back to the dashboard (DC-9).
-- **Admin:** works from 600 px; its sidebar becomes a drawer below 960 px.
+- **Admin:** works from 390 px; below 960 px its sidebar becomes a menu.
 
 ## 10. Accessibility
 
@@ -534,7 +532,7 @@ The target is **WCAG 2.1 AA** for every page (PRD PLT-3, TRD CMP-3).
 | Area | Rule |
 |---|---|
 | Contrast | Text 4.5:1 (large text 3:1); control borders, focus rings, chart lines and status dots 3:1. Section 3.2 lists the passing pairs |
-| Focus | Every interactive element shows a visible focus ring on keyboard focus: 2 px solid `--focus-ring` (the brand colour) with a 2 px offset, using `:focus-visible` (DC-13). `outline: none` is never used without a replacement; today 40 places remove the outline with nothing in its place (DES-7) |
+| Focus | Every interactive element shows a visible focus ring on keyboard focus: 2 px solid `--focus-ring` (the brand colour) with a 2 px offset, using `:focus-visible` (DC-13). `outline: none` is never used without a replacement. The ring is a global rule in `assets/main.css`, outside the CSS layers, so that no `outline-none` left on a control takes it away; a Vuetify field draws its own frame instead |
 | Keyboard | Everything works without a mouse: menus, dialogs (focus trapped and returned), tabs, accordions, carousels, quiz options, hotspots, the builder's block list. Drag and drop in the builder has a keyboard alternative (move up, move down, change width) |
 | Motion | Section 3.8: reduced motion respected; anything that moves on its own can be paused |
 | Images and media | `alt` required unless marked decorative; videos with captions where the file has them; no sound without a press |
@@ -581,16 +579,7 @@ Public readers (hobbyists, makers, students and hardware customers who arrive fr
 
 TechLearn sends these e-mails through notif-svc: the sign-up code, the password-reset code, the invitation, and notices about the account.
 
-**As built:**
-
-- Plain HTML with near-black buttons (`#111827`), no logo and no brand colour.
-- A plain-text part is included, which is good.
-- The code e-mails' last line says "TechLearn" even where `MAIL_FROM_NAME` sets another name.
-- The invitation shows the raw role ("student").
-
-These are DES-14.
-
-**Decided (DD-7, DC-17):** one Mainline template for all of them.
+**Built (DD-7, DC-17):** one Mainline template for all of them, `services/notif-svc/template.py`. The welcome e-mail is the exception: nothing sends one.
 
 - **Layout:**
   - Light only, with `color-scheme: light`.
@@ -618,23 +607,23 @@ Found while writing this brief, against `07cb12e`. Severity: **High** misleads p
 
 | ID | Severity | Status | Finding | Effect | Suggested fix |
 |---|---|---|---|---|---|
-| DES-1 | Medium | Mostly built (DD-2): `--b-subtle`, the defaults, the presets and the Theme page's check are in place, and no text uses `--b-faint` any more. Left: the pale stock greys of the older screens (`e2e/a11y-known.json`), which go when those screens move to tokens (DES-9) | Contrast below AA: white on the default brand green is 4.33:1, the green as text on the page 4.11:1. Three of the other four presets fail (blue 3.68, terracotta 4.14, purple 4.23). `--b-faint` (2.6:1) is used for text in 114 places. The Theme page accepts any colour | Buttons, links and small labels are hard to read for people with low vision; PLT-3 can't be met | New defaults and presets (section 3.2), `--b-subtle` for quiet text, the Theme page refuses failing colours |
+| DES-1 | Medium | Built (DD-2), the builder last on 2026-12-25: `--b-subtle`, the defaults, the presets and the Theme page's check are in place, and no text uses `--b-faint` any more | Contrast below AA: white on the default brand green is 4.33:1, the green as text on the page 4.11:1. Three of the other four presets fail (blue 3.68, terracotta 4.14, purple 4.23). `--b-faint` (2.6:1) is used for text in 114 places. The Theme page accepts any colour | Buttons, links and small labels are hard to read for people with low vision; PLT-3 can't be met | New defaults and presets (section 3.2), `--b-subtle` for quiet text, the Theme page refuses failing colours |
 | DES-2 | Medium | Built (DD-3) | The Theme page's radius and font don't take effect: `stores/theme.ts` and the page write `--border-radius` and `--font-family`, but Mainline reads `--brand-radius` and `--brand-font`. The font list offers Source Serif 4 and JetBrains Mono as the site font | Admins change settings that do nothing | Write the source tokens (section 3.1); sans-serif fonts only |
 | DES-3 | Medium | Built (DC-12). Dark mode itself is section 4 | Fixed 2026-12-21: the light theme's brand and status colours come from the tokens, and the viewer's blocks show them. Fixed 2026-12-22: Vuetify's theme colour classes are on, so `color="primary"` and the other theme names in the builder, admin and account pages show the theme's colour, and the few palette names there became tokens. Open: there is no dark theme, and Vuetify buttons are pill-shaped, whatever the brand radius is | Two accent colours and two shapes across the app | Register light and dark Vuetify themes from the tokens and TechLearn's own defaults (section 5.3) |
 | DES-4 | Medium | Built (DD-1): home page, header, footer, admin sidebar, shop and Theme page since 2026-12-20 | Public pages speak as an internal tool and show made-up figures: "internal · engineering library · since 2023", "at internal cost"; "UPTIME 99.98% · broker · 46d 12h"; footer "STATUS · operational", "uptime 99.98%", "© 2025 techlearn · self-hosted · single-org · build a3f7c12 · last sync 4m"; "v3.2.0" in the nav, footer and admin sidebar. The Theme page shows "broadcast 248", increased by a random number at each save | Public readers are misled, and the figures never change | Public copy; real figures or none |
 | DES-5 | Medium | Built (DD-4): the interface and tutorial fonts come from TechLearn itself, a tutorial font only where it is used (#51), and there is one icon set, Material Symbols, from the app's own files (P2-2). The interface asks no other site for a font or an icon; `src/test/icons.spec.ts` keeps it so | Every page loads 62 font families from Google Fonts (`index.html`, `assets/main.css`), and icons are fetched one by one from Iconify's public API, because the bundled Material Symbols set is installed but never registered. Icons come from four systems | Readers' IP addresses go to Google and Iconify; slow first load; icons missing if those services are blocked | Self-host fonts, bundle icons, one icon set (sections 3.4, 3.7). The scripts from CDNs are TAD RISK-31 |
 | DES-6 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | The MQTT chart and gauge use Highcharts, and the value's sparkline ApexCharts, both loaded from CDNs, ApexCharts with no version. Highcharts needs a paid licence for commercial use, and TechLearn has a shop. The TAD and TRD say Highcharts isn't used. If the CDN is blocked, the block says "Highcharts not loaded" | A licence breach, and charts that depend on another company's servers | Apache ECharts, bundled (section 8). The TAD's owner should correct its stack row ("own charts") |
-| DES-7 | Medium | Open (probable) | Keyboard focus is hidden in places: `outline-none` appears on 57 lines, 40 of them with no ring instead, and no style uses `:focus-visible` | Keyboard users lose track of where they are (WCAG 2.4.7) | The focus ring of section 10, applied globally; remove bare `outline-none` |
+| DES-7 | Medium | Built 2026-12-24: one global ring, which no class can take away | Keyboard focus is hidden in places: `outline-none` appears on 57 lines, 40 of them with no ring instead, and no style uses `:focus-visible` | Keyboard users lose track of where they are (WCAG 2.4.7) | The focus ring of section 10, applied globally; remove bare `outline-none` |
 | DES-8 | Medium | Partly built: the home and Learn carousels since 2026-12-20 | Nothing respects reduced motion (no `prefers-reduced-motion` anywhere). The home banner advances every 6.5 s and pauses only while a mouse is over it | People sensitive to motion can't stop it; keyboard and touch users can't pause it (WCAG 2.2.2) | Section 3.8: a pause button, no auto-advance under reduced motion |
-| DES-9 | Medium | Decided (DD-7) | 3,805 classes use Tailwind's stock colours (`text-gray-400`, `text-blue-500`, …) instead of the tokens: the tutorial page, builder, admin, dashboard and sign-in pages | Those screens look like another product and can't follow dark mode | Move each screen to tokens when it is next changed; no new stock colours |
+| DES-9 | Medium | Built 2026-12-25 (DD-7): every screen takes its colours from the tokens, and `src/test/colours.spec.ts` keeps it so | 3,805 classes used Tailwind's stock colours (`text-gray-400`, `text-blue-500`, …) instead of the tokens: the tutorial page, builder, admin, dashboard and sign-in pages | Those screens look like another product and can't follow dark mode | Move each screen to tokens when it is next changed; no new stock colours |
 | DES-10 | Medium | Decided (DD-6, DD-8) | Block colours are stored as plain hex with no dark value, and contrast is checked only in the title panel | A brand change doesn't reach authors' colours; unreadable blocks in dark mode; poor contrast goes unnoticed | Theme references, dark values, checks on every text block (section 7.1) |
 | DES-11 | Low | Default (DC-10) | Breakpoints disagree: text settings switch at 768 and 1,280 px, the tutorial grid stacks at 960 px, Vuetify and Tailwind use 600, 960 and 1,280 px | Between 768 and 959 px, headings use tablet sizes in a phone layout | One set of breakpoints (section 9) |
-| DES-12 | Low | Open | Blocks hard-code colours and refer to tokens that don't exist: 28 hex codes in the MQTT viewers, the callout's pastel palette, `var(--color-border, …)` (never defined). Older copies of the MQTT viewers (`components/viewer/ViewerMqtt*.vue`) are no longer used | Blocks ignore the theme and dark mode | Use the tokens; delete the unused copies |
+| DES-12 | Low | Built 2026-12-24: the blocks take every colour from the tokens; what authors stored stays | Blocks hard-code colours and refer to tokens that don't exist: 28 hex codes in the MQTT viewers, the callout's pastel palette, `var(--color-border, …)` (never defined). Older copies of the MQTT viewers (`components/viewer/ViewerMqtt*.vue`) are no longer used | Blocks ignore the theme and dark mode | Use the tokens; delete the unused copies |
 | DES-13 | Low | Built (P2-2, DD-4): the curated list; the builder flags a font no longer offered | The author font picker offers 65 fonts, including novelty scripts (Alex Brush, Great Vibes, UnifrakturCook, Jim Nightshade, Pirata One, MedievalSharp) | Hard-to-read tutorials; every font downloaded on every page | The curated list (section 3.5) |
-| DES-14 | Low | Open | E-mails are unbranded; the code e-mails' footer says "TechLearn" regardless of `MAIL_FROM_NAME`; the invitation shows the raw role ("student") | Inconsistent and slightly confusing e-mails | The template and texts of section 11.4 |
+| DES-14 | Low | Built 2026-12-25 | E-mails were unbranded; the code e-mails' footer said "TechLearn" regardless of `MAIL_FROM_NAME`; the invitation showed the raw role ("student") | Inconsistent and slightly confusing e-mails | The template and texts of section 11.4 |
 | DES-15 | Low | Fixed 2026-12-20: real OKLCH values | The Theme page labels a colour readout "oklch", but computes it with a rough approximation: L is luminance, and C and H are not OKLCH values | Admins see wrong colour values | Compute OKLCH properly, or show hex and the contrast ratios instead |
 | DES-16 | Low | Open | Interface wording is mixed: "Login" and "Sign in", "Logout", "Register" and "Sign up"; "colour" and "color" in labels | Small inconsistencies | The word list and spelling of section 11 |
-| DES-17 | Medium | Open. Found 2026-12-22 by axe in the browser tests; the pages are listed in `e2e/a11y-known.json` | Controls without a name or with the wrong role: icon buttons (show password, the builder's back arrow, the menu in Admin › Tutorials, the PDF viewer's page buttons), the logo's link on the sign-in pages and the Dashboard, the eight boxes of an e-mailed code, the progress bars of quizzes and procedures, and the lists of the builder's components and the admin sidebar, whose items have another role than their list. The captions in the builder's settings aren't tied to their boxes. On a phone, a table wider than the screen can't be scrolled with the keyboard | A screen reader says "button" or "link" and no more (WCAG 1.3.1, 4.1.2) | An `aria-label` on each; `<label for>` in the settings; a plain list for the components |
+| DES-17 | Medium | Fixed 2026-12-25, the builder last. Found 2026-12-22 by axe in the browser tests | Controls without a name or with the wrong role: icon buttons (show password, the builder's back arrow, the PDF viewer's page buttons), the logo's link on the sign-in pages and the Dashboard, the eight boxes of an e-mailed code, the progress bars of quizzes and procedures, and the lists of the builder's components and the admin sidebar, whose items have another role than their list. The captions in the builder's settings aren't tied to their boxes. On a phone, a table wider than the screen can't be scrolled with the keyboard | A screen reader says "button" or "link" and no more (WCAG 1.3.1, 4.1.2) | An `aria-label` on each; `<label for>` in the settings; a plain list for the components |
 | DES-18 | Low | Open. Found 2026-12-22 by axe | A tutorial card's link is named by its title alone, but shows its track, length and difficulty too | Someone using voice control who reads out another part of the card gets nothing (WCAG 2.5.3) | Drop the link's `aria-label`, or put the visible text in it |
 | DES-19 | Medium | Fixed 2026-12-23: below 1,536 px the modes are icons, below 1,700 px the fonts aren't named, and the title is shortened first. Found 2026-12-22 by the browser tests; it reached 1,440 px too | The builder's top bar is wider than a 1,280 px window: "Submit for Review" is cut off, and the whole page scrolls sideways when a button near its end is reached | On a common laptop the author doesn't see the whole of the button that ends their work | Let the bar shrink: icons without words, or a menu for the lesser actions, below 1,440 px |
 
@@ -689,7 +678,7 @@ Made by the product owner on 2026-12-16 while this brief was written.
 | Light and dark (`.dark`) | Section 4, colours in 3.2 |
 | Typography and the font-pairing system (settings-svc font pairings, `FontPairingExplorer`) | Sections 3.4 and 3.5 |
 | Spacing, radius, elevation | Section 3.6 |
-| How Vuetify and Tailwind are combined (the layer order in `src/styles/layers.css`), and which to use for new components; PrimeVue removal (TRD DEP-4) | Section 5 |
+| How Vuetify and Tailwind are combined (the layer order in `src/styles/layers.css`), and which to use for new components (TRD DEP-4) | Section 5 |
 | Blocks: the default look of each type; what authors may change per block (`style`, text configuration) and what stays global; the title and subtitle configuration | Section 7 |
 | Data visualisation: MQTT chart, gauge and value blocks | Section 8 |
 | Responsive breakpoints (Vuetify thresholds in `main.ts`) | Section 9 |

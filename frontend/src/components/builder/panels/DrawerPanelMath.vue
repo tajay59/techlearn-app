@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -38,7 +39,7 @@ function insertSnippet(latex: string) {
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -53,48 +54,33 @@ function insertSnippet(latex: string) {
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>LaTeX Source</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <VTextarea
                   :model-value="(p.latex_source as string) ?? ''"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="5"
                   placeholder="e.g. \frac{-b \pm \sqrt{b^2-4ac}}{2a}"
-                  class="border rounded-xl border-neutral-300 overflow-hidden"
                   style="font-family: var(--font-mono); font-size: 12px"
                   spellcheck="false"
                   @update:model-value="v => update('latex_source', v)"
                 />
 
-                <div class="flex items-center justify-between py-1">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Display mode</span>
-                    <p class="text-[10px] text-gray-400">Block-level (centred) vs. inline</p>
-                  </div>
-                  <VSwitch
-                    :model-value="(p.display_mode ?? true) !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('display_mode', v)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Display mode"
+                  hint="Block-level (centred) vs. inline"
+                  :on="(p.display_mode ?? true) !== false"
+                  @change="v => update('display_mode', v)"
+                />
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Caption <span class="text-gray-400">(optional)</span>
-                  </div>
+                  <div class="insp-label">Caption <span class="text-b-muted">(optional)</span></div>
                   <VTextField
+                    aria-label="Caption"
                     :model-value="(p.caption as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Equation caption…"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('caption', v)"
                   />
                 </div>
@@ -106,25 +92,21 @@ function insertSnippet(latex: string) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Quick Snippets</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-1.5 pb-2">
+              <div class="space-y-1.5">
                 <button
                   v-for="s in SNIPPETS"
                   :key="s.label"
-                  class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-blue-50 hover:border-blue-200 transition-colors text-left group"
+                  class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-brand border border-b-border hover:bg-brand/8 hover:border-brand/30 transition-colors text-left group"
                   @click="insertSnippet(s.latex)"
                 >
-                  <span class="text-[11px] text-gray-600 group-hover:text-blue-700">{{
-                    s.label
-                  }}</span>
+                  <span class="text-[12px] text-b-muted group-hover:text-brand">{{ s.label }}</span>
                   <code
-                    class="text-[10px] text-gray-400 font-mono truncate max-w-35 group-hover:text-blue-500"
+                    class="text-[12px] text-b-muted font-mono truncate max-w-35 group-hover:text-brand"
                     >{{ s.latex }}</code
                   >
                 </button>
               </div>
-              <div class="text-[10px] text-gray-400 mt-1">
-                Click a snippet to set it as the equation source.
-              </div>
+              <div class="insp-hint">Click a snippet to set it as the equation source.</div>
             </VExpansionPanelText>
           </VExpansionPanel>
         </VExpansionPanels>

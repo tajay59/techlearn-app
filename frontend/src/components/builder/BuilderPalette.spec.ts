@@ -17,9 +17,8 @@ import BuilderPalette from './BuilderPalette.vue'
 const CONTRACT = '../../../../tests/contracts/palette-page-tree.json'
 
 const slots = defineComponent({
-  template: '<div><slot name="activator" :props="{}" /><slot /></div>',
+  template: '<div><slot /></div>',
 })
-const item = defineComponent({ template: '<button />' })
 
 it('writes the page tree of every block type in the palette', async () => {
   setActivePinia(createPinia())
@@ -32,11 +31,9 @@ it('writes the page tree of every block type in the palette', async () => {
   )
 
   const palette = mount(BuilderPalette, {
-    global: {
-      stubs: { VNavigationDrawer: slots, VList: slots, VListGroup: slots, VListItem: item },
-    },
+    global: { stubs: { VNavigationDrawer: slots, AppIcon: true } },
   })
-  for (const button of palette.findAll('button')) await button.trigger('click')
+  for (const button of palette.findAll('li button')) await button.trigger('click')
 
   const store = useBuilderStore()
   for (const [type, props] of palette.emitted<[string, Record<string, unknown>]>('add-block') ??

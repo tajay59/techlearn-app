@@ -2,6 +2,7 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import SiteLogo from '@/components/SiteLogo.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -75,25 +76,7 @@ async function handleLogout() {
     >
       <!-- Logo -->
       <RouterLink to="/" class="flex items-center gap-2.5 min-h-6 shrink-0 no-underline">
-        <svg width="22" height="22" viewBox="0 0 22 22">
-          <rect
-            x="1"
-            y="1"
-            width="20"
-            height="20"
-            rx="4"
-            :style="{ fill: 'var(--brand-primary)' }"
-          />
-          <path
-            d="M6 11 L10 15 L16 7"
-            fill="none"
-            stroke="white"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span class="display font-semibold text-[15px] tracking-tight text-b-ink">techlearn</span>
+        <SiteLogo />
       </RouterLink>
 
       <!-- Nav links — RouterLink handles active state automatically -->
@@ -142,7 +125,7 @@ async function handleLogout() {
             >Dashboard</RouterLink
           >
           <button
-            class="w-8 h-8 flex items-center justify-center rounded-lg text-b-muted hover:text-red-500 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100"
+            class="w-8 h-8 flex items-center justify-center rounded-lg text-b-muted hover:text-b-ink hover:bg-b-surface2 transition-colors"
             title="Sign out"
             aria-label="Sign out"
             @click="handleLogout"
@@ -270,15 +253,15 @@ async function handleLogout() {
   padding: 6px 10px;
   border-radius: var(--brand-radius);
   font-size: 13px;
-  color: var(--color-muted, #6b7280);
+  color: var(--b-muted);
   text-decoration: none;
   transition:
     color 0.15s,
     background 0.15s;
 }
 .site-nav-link:hover {
-  color: var(--color-ink, #111827);
-  background: var(--color-surface2, #f3f4f6);
+  color: var(--b-ink);
+  background: var(--b-surface-2);
 }
 .site-nav-link--active {
   font-weight: 600;

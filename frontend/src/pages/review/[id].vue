@@ -10,8 +10,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/composables/useApi'
 import { loadFontsIn } from '@/utils/tutorialFonts'
+import { safeCssValue } from '@/utils/safeCssValue'
 import { useAuthStore } from '@/stores/auth'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
+import SiteNav from '@/components/SiteNav.vue'
+import StatusChip from '@/components/shared/StatusChip.vue'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import { apiErrorMessage } from '@/utils/apiError'
 
@@ -122,45 +125,57 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-white">
-    <header class="sticky top-0 z-10 border-b border-gray-200 bg-white/95 backdrop-blur">
-      <div class="mx-auto max-w-5xl px-6 py-3 flex flex-wrap items-center gap-3">
-        <RouterLink to="/admin/tutorials" class="text-sm text-gray-500 hover:text-gray-800"
-          >← Tutorials</RouterLink
-        >
-        <div class="min-w-0 flex-1">
-          <p class="truncate font-semibold text-gray-900">{{ tutorial?.title ?? 'Review' }}</p>
-          <p v-if="tutorial && pinnedVersionId" class="text-xs text-gray-500">
+  <div class="min-h-screen bg-b-surface text-b-ink">
+    <SiteNav />
+    <!-- Stays in view, so the reviewer can decide at any point of the page -->
+    <div class="sticky top-14 z-30 border-b border-b-border bg-b-card">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+        <div class="min-w-0 flex-1 basis-60">
+          <RouterLink to="/admin/tutorials" class="link text-[13px]">← Tutorials</RouterLink>
+          <div class="mt-1 flex items-center gap-2.5">
+            <h1 class="display max-sm:line-clamp-2 sm:truncate text-[20px] font-semibold leading-6">
+              {{ tutorial?.title ?? 'Review' }}
+            </h1>
+            <StatusChip v-if="tutorial" :status="tutorial.status" />
+          </div>
+          <p v-if="tutorial && pinnedVersionId" class="mt-0.5 text-[13px] text-b-muted">
             Version {{ versionNumber ?? '…' }}, as submitted for review. Later drafts aren't shown.
           </p>
         </div>
-        <button
-          v-for="a in actions"
-          :key="a.action"
-          :disabled="!!acting"
-          class="rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50"
-          :class="
-            a.primary
-              ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
-          "
-          @click="act(a.action)"
-        >
-          {{ acting === a.action ? '…' : a.label }}
-        </button>
+        <div v-if="actions.length" class="flex flex-row-reverse gap-2">
+          <button
+            v-for="a in actions"
+            :key="a.action"
+            type="button"
+            class="btn"
+            :class="a.primary && 'btn-primary'"
+            :disabled="!!acting"
+            @click="act(a.action)"
+          >
+            {{ acting === a.action ? '…' : a.label }}
+          </button>
+        </div>
+        <p v-if="message" class="w-full text-[14px] font-medium" role="status">{{ message }}</p>
       </div>
-      <p v-if="message" class="mx-auto max-w-5xl px-6 pb-3 text-sm text-gray-700" role="status">
-        {{ message }}
-      </p>
-    </header>
+    </div>
 
-    <p v-if="loading" class="p-10 text-center text-sm text-gray-500" role="status">Loading…</p>
-    <p v-else-if="error" class="p-10 text-center text-sm text-gray-600">{{ error }}</p>
+    <div v-if="loading" class="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+      <p class="sr-only" role="status">Loading…</p>
+      <div class="skeleton h-9 w-3/5" />
+      <div class="skeleton h-28" />
+      <div class="skeleton h-64" />
+    </div>
+    <p v-else-if="error" class="px-4 py-20 text-center text-[15px] text-b-ink2">{{ error }}</p>
 
+    <!-- The page as readers will see it (pages/tutorial/[slug].vue) -->
     <main
       v-else-if="pageTree && tutorial"
-      class="mx-auto px-6 py-10"
-      :style="{ maxWidth: pageTree.canvas_max_width ?? '56rem' }"
+      class="tutorial-canvas mx-auto px-4 py-10 sm:px-6"
+      :style="{
+        maxWidth: pageTree.canvas_max_width ?? '56rem',
+        '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,
+        '--tutorial-body-font': safeCssValue(tutorial.theme?.body_font) ?? undefined,
+      }"
     >
       <div class="grid grid-cols-12 gap-x-4 gap-y-8">
         <div v-for="block in blocks" :key="block.id" :class="colSpan(block.grid.w)">

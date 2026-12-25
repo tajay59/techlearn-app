@@ -127,7 +127,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Frontend (`frontend/`)
 
-- Stack: Vue 3 `<script setup lang="ts">`, Vite 8, Pinia, Vuetify 4 (md3 blueprint, auto-import), PrimeVue 4 (Aura) and Tailwind 4 used together. CSS layer order is set in `src/styles/layers.css`. Import with the `@/` alias.
+- Stack: Vue 3 `<script setup lang="ts">`, Vite 8, Pinia, Vuetify 4 (md3 blueprint, auto-import) and Tailwind 4 used together; no other component library. CSS layer order is set in `src/styles/layers.css`. Vuetify loads only for the pages that use it (`plugins/extras.ts`). Short messages go through `useToast`, and questions before something that can't be undone through `useConfirm` (`composables/`); the app shell shows both. Import with the `@/` alias.
 - File-based routing (unplugin-vue-router): pages live in `src/pages/`. Route guards come from a `<route lang="json">` block at the top of a page, e.g. `{ "meta": { "requiresAuth": true, "roles": ["admin"] } }`. `src/typed-router.d.ts` is generated.
 - Theme: admins set it in settings-svc, and `stores/theme.ts` loads it at boot into four source tokens (`--brand-light`, `--brand-dark`, `--brand-radius`, `--brand-font`); `assets/main.css` makes the rest from them. Its rules are in `utils/brandTheme.ts` and settings-svc's `models/theme.py`, held together by `tests/contracts/theme.json`.
 - `frontend/.npmrc` has `legacy-peer-deps=true` because `@vee-validate/zod` still declares a peer of zod 3. A clean `npm ci` fails without it.

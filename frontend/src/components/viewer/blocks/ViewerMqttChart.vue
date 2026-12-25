@@ -258,8 +258,7 @@ watch(
 </script>
 
 <template>
-  <div class="mqtt-chart-widget">
-    <!-- Fix #7/#11/#12: shared status bar with composite status + topic pills -->
+  <div class="flex h-full flex-col overflow-hidden rounded-brand border border-b-border bg-b-card">
     <MqttStatusBar
       :statuses="topicStatuses"
       :topics="resolvedTopics.map(t => t.topic)"
@@ -269,84 +268,32 @@ watch(
       :on-reconnect="handleReconnect"
     />
 
-    <!-- Optional title -->
-    <p v-if="title" class="mqc-title">{{ title }}</p>
+    <div class="flex flex-1 flex-col gap-3 p-4">
+      <p v-if="title" class="display text-[15px] font-semibold text-b-ink">{{ title }}</p>
 
-    <!-- Chart + empty state wrapper -->
-    <div class="mqc-chart-wrap">
-      <div ref="chartContainer" class="mqc-chart" />
+      <!-- The chart fills the box, whose height may come from min-height alone. -->
+      <div class="relative min-h-60 flex-1">
+        <div ref="chartContainer" class="absolute inset-0" />
 
-      <!-- Fix #13: waiting for data overlay -->
-      <div v-if="!hasData && connStatus === 'open'" class="mqc-empty">
-        <span>Waiting for data…</span>
+        <div
+          v-if="!hasData && connStatus === 'open'"
+          class="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-b-muted pointer-events-none"
+        >
+          <span>Waiting for data…</span>
+        </div>
+
+        <!-- The chart code didn't download -->
+        <div
+          v-if="failed"
+          class="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-st-danger"
+        >
+          The chart couldn't load. Reload the page to try again.
+        </div>
       </div>
 
-      <!-- The chart code didn't download -->
-      <div v-if="failed" class="mqc-fallback">
-        The chart couldn't load. Reload the page to try again.
-      </div>
+      <p v-for="line in summary" :key="line" class="font-mono text-[12px] text-b-muted">
+        {{ line }}
+      </p>
     </div>
-
-    <p v-for="line in summary" :key="line" class="mqc-summary">{{ line }}</p>
   </div>
 </template>
-
-<style scoped>
-.mqtt-chart-widget {
-  background: var(--surface, #f8f9fa);
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--border-radius, 8px);
-  padding: 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  height: 100%;
-  min-height: 180px;
-}
-
-.mqc-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-primary, #374151);
-  margin: 0;
-}
-
-.mqc-chart-wrap {
-  flex: 1;
-  position: relative;
-  min-height: 240px;
-}
-
-/* Fills the wrapper, whose height may come from min-height alone. */
-.mqc-chart {
-  position: absolute;
-  inset: 0;
-}
-
-.mqc-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  color: var(--text-secondary, #9ca3af);
-  pointer-events: none;
-}
-
-.mqc-summary {
-  font-size: 0.75rem;
-  color: var(--text-secondary, #5b6573);
-  margin: 0;
-}
-
-.mqc-fallback {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  color: #ef4444;
-}
-</style>

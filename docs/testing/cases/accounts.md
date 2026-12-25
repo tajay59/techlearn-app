@@ -11,7 +11,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 *Proves* ACC-1, NTF-7 · *Run* auto, J-2 · *As* anonymous · *Today* pass
 
 1. Open `/register`. Enter a username, a new e-mail address and a password that meets the rules; confirm the password; tick "I am 16 or older".
-2. Read the code in the e-mail "Verify your TechLearn email" and enter it.
+2. Read the code in the e-mail "Your TechLearn sign-up code" and enter it.
 3. Choose the button on the last step.
 
 **Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role viewer. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12). Above the button, "Terms of Use" opens `/terms` and "Privacy Policy" opens `/privacy`, each in a new tab, and what was typed stays.
@@ -126,7 +126,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 *Proves* ACC-4, NTF-7 · *Run* auto, J-3 · *As* student · *Today* pass
 
 1. On `/login`, choose Forgot password and enter the seed student's address.
-2. Enter the code from the e-mail "Your TechLearn password reset code".
+2. Enter the code from the e-mail "Your TechLearn password-reset code".
 3. Choose a new password that meets the rules.
 4. Sign in with the old password, then with the new one.
 

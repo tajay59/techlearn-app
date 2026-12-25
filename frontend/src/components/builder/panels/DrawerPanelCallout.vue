@@ -1,8 +1,9 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -15,10 +16,10 @@ function update(key: string, value: unknown) {
 const tab = ref('component')
 
 const VARIANTS = [
-  { value: 'note', label: 'Note', dot: '#60a5fa' },
-  { value: 'warning', label: 'Warning', dot: '#f59e0b' },
-  { value: 'tip', label: 'Tip', dot: '#34d399' },
-  { value: 'important', label: 'Important', dot: '#f87171' },
+  { value: 'note', label: 'Note', dot: 'var(--st-info)' },
+  { value: 'warning', label: 'Warning', dot: 'var(--st-warning)' },
+  { value: 'tip', label: 'Tip', dot: 'var(--st-success)' },
+  { value: 'important', label: 'Important', dot: 'var(--st-danger)' },
 ]
 
 // '' = outlined all round, the default (viewer ViewerCallout.vue).
@@ -91,59 +92,37 @@ const TOOLBAR = [
       <VTabsWindowItem value="component" class="flex flex-col">
         <!-- Variant -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Variant</div>
-          <VBtnToggle
+          <div class="insp-label">Variant</div>
+          <ChoiceBar
+            label="Variant"
+            :columns="2"
             :model-value="p.variant ?? 'note'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            rounded="lg"
-            class="grid grid-cols-2 w-full"
+            :options="VARIANTS"
             @update:model-value="v => update('variant', v)"
-          >
-            <VBtn v-for="v in VARIANTS" :key="v.value" :value="v.value" class="flex-1">
-              <span class="w-2 h-2 rounded-full shrink-0 mr-1.5" :style="{ background: v.dot }" />
-              <span class="text-xs">{{ v.label }}</span>
-            </VBtn>
-          </VBtnToggle>
+          />
         </div>
 
         <VDivider />
 
         <!-- Accent -->
         <div class="px-4 pt-3 pb-2 space-y-2">
-          <div class="text-[11px] text-gray-500">Accent</div>
+          <div class="insp-group">Accent</div>
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Side</div>
-            <VBtnToggle
+            <div class="insp-label">Side</div>
+            <ChoiceBar
+              label="Side"
               :model-value="accentSide"
-              mandatory
-              density="compact"
-              variant="outlined"
-              divided
-              rounded="lg"
-              class="w-full"
+              :options="ACCENT_SIDES"
               @update:model-value="v => update('accentSide', v)"
-            >
-              <VBtn
-                v-for="s in ACCENT_SIDES"
-                :key="s.value"
-                :value="s.value"
-                class="flex-1 text-xs"
-              >
-                {{ s.label }}
-              </VBtn>
-            </VBtnToggle>
+            />
           </div>
           <div v-if="accentSide">
-            <div class="text-[10px] text-gray-400 mb-1">Width</div>
+            <div class="insp-label">Width</div>
             <VTextField
+              aria-label="Width"
               :model-value="(p.accentWidth as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="4px"
               @update:model-value="v => update('accentWidth', v)"
             />
@@ -154,16 +133,14 @@ const TOOLBAR = [
 
         <!-- Header override -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1">
-            Header label <span class="text-gray-400">(optional override)</span>
+          <div class="insp-label">
+            Header label <span class="text-b-muted">(optional override)</span>
           </div>
           <VTextField
+            aria-label="Header label"
             :model-value="(p.header as string) ?? ''"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
-            class="border rounded-xl border-neutral-300 overflow-hidden"
             :placeholder="((p.variant ?? 'note') as string).toUpperCase()"
             @update:model-value="v => update('header', v)"
           />
@@ -172,20 +149,19 @@ const TOOLBAR = [
         <VDivider />
 
         <!-- Markdown toolbar -->
-        <div class="px-4 pt-3 pb-2 flex items-center gap-0.5 flex-wrap border-b border-gray-100">
-          <div class="text-[11px] text-gray-500 w-full mb-1">Body</div>
-          <VBtn
+        <div class="px-4 pt-3 pb-2 flex items-center gap-0.5 flex-wrap border-b border-b-border">
+          <div class="text-[12px] text-b-muted w-full mb-1">Body</div>
+          <button
+            type="button"
+            class="insp-icon"
+            :aria-label="btn.title"
             v-for="btn in TOOLBAR"
             :key="btn.title"
             :title="btn.title"
-            icon
-            variant="text"
-            size="x-small"
-            class="text-gray-500"
             @click="btn.action()"
           >
-            <AppIcon :icon="btn.icon" class="text-[16px]!" />
-          </VBtn>
+            <AppIcon :icon="btn.icon" size="18" />
+          </button>
         </div>
 
         <!-- Body textarea -->
@@ -195,12 +171,10 @@ const TOOLBAR = [
             :model-value="(p.body as string) ?? ''"
             rows="6"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
             auto-grow
             placeholder="Callout body text…"
-            class="font-mono text-xs border rounded-xl border-neutral-300 overflow-hidden"
+            class="font-mono text-xs"
             @update:model-value="v => update('body', v)"
             @vue:mounted="
               (vnode: any) => {

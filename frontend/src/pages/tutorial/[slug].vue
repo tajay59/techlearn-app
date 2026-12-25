@@ -5,10 +5,12 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import { objectId } from '@/utils/seriesUrl'
 import { loadFontsIn } from '@/utils/tutorialFonts'
+import { safeCssValue } from '@/utils/safeCssValue'
 import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import PageNotFound from '@/components/PageNotFound.vue'
+import SiteLogo from '@/components/SiteLogo.vue'
 import SeriesBar from '@/components/series/SeriesBar.vue'
 import { finishedTutorials } from '@/utils/seriesProgress'
 import type { PublicSeries } from '@/types/series'
@@ -39,15 +41,6 @@ async function loadSeries(tutorialId: string) {
   }
 }
 
-// Local toast (no PrimeVue dependency)
-const toast = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
-function showToast(msg: string, type: 'ok' | 'err' = 'err') {
-  toast.value = { msg, type }
-  setTimeout(() => {
-    toast.value = null
-  }, 3500)
-}
-
 // Blocks sorted by display_order, visible only
 const blocks = computed<Block[]>(() =>
   (pageTree.value?.layout ?? [])
@@ -74,7 +67,6 @@ onMounted(async () => {
     fetchOk = true
   } catch (err: any) {
     if (err.response?.status === 404) notFound.value = true
-    else showToast('Could not load tutorial')
   } finally {
     loading.value = false
   }
@@ -268,89 +260,56 @@ const COL_SPAN: Record<number, string> = {
 function colSpan(w: number) {
   return COL_SPAN[Math.max(1, Math.min(12, w))] ?? 'col-span-12'
 }
-
-// Safe CSS custom property values — strip anything that could break out of the value context
-function safeCssValue(v: string | null | undefined): string | undefined {
-  if (!v) return undefined
-  return v.replace(/[;{}()]/g, '').trim() || undefined
-}
 </script>
 
 <template>
   <PageNotFound v-if="notFound" tutorial :path="route.path" />
-  <div v-else class="min-h-screen bg-white">
-    <!-- ── Toast ─────────────────────────────────────────────────────────────── -->
-    <Transition name="fade">
-      <div
-        v-if="toast"
-        class="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium"
-        :class="toast.type === 'ok' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'"
-        role="alert"
-        aria-live="assertive"
-      >
-        <AppIcon :icon="toast.type === 'ok' ? 'check_circle' : 'error'" class="text-[16px]" />
-        {{ toast.msg }}
-      </div>
-    </Transition>
-
+  <div v-else class="min-h-screen bg-b-card font-sans text-b-ink">
     <!-- ── Sticky nav ─────────────────────────────────────────────────────────── -->
-    <nav
-      class="sticky top-0 z-20 bg-white/90 backdrop-blur-sm border-b border-gray-100"
-      aria-label="Tutorial navigation"
-    >
-      <div class="max-w-4xl mx-auto px-6 h-12 flex items-center justify-between">
-        <RouterLink
-          to="/learn"
-          class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
-        >
-          <AppIcon icon="arrow_back" size="16" />
-          All tutorials
-        </RouterLink>
+    <nav class="sticky top-0 z-20 bg-b-card" aria-label="Tutorial navigation">
+      <div
+        class="mx-auto flex h-14 max-w-content items-center justify-between gap-3 px-4 sm:px-5 md:px-7"
+      >
+        <div class="flex min-w-0 items-center gap-3">
+          <RouterLink
+            to="/"
+            class="-m-1 hidden shrink-0 rounded-brand p-1 sm:block"
+            aria-label="techlearn home page"
+          >
+            <SiteLogo :word="false" />
+          </RouterLink>
+          <RouterLink to="/learn" class="btn btn-quiet btn-sm -ml-2.5 sm:ml-0">
+            <AppIcon icon="arrow_back" size="16" />
+            All tutorials
+          </RouterLink>
+        </div>
 
-        <div class="flex items-center gap-3">
-          <!-- Progress pill -->
-          <div v-if="!loading && blocks.length" class="flex items-center gap-2">
-            <div
-              class="w-20 h-1.5 rounded-full bg-gray-100 overflow-hidden"
-              role="progressbar"
-              :aria-valuenow="readPct"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :aria-label="`Reading progress: ${readPct}%`"
-            >
-              <div
-                class="h-full rounded-full bg-blue-500 transition-all duration-700"
-                :style="{ width: `${readPct}%` }"
-              />
-            </div>
-            <span class="text-xs text-gray-600 tabular-nums" aria-hidden="true"
-              >{{ readPct }}%</span
-            >
-          </div>
-
-          <!-- Edit button -->
+        <div class="flex shrink-0 items-center gap-4">
+          <span
+            v-if="!loading && blocks.length"
+            class="font-mono text-[12px] tabular-nums text-b-muted"
+            role="progressbar"
+            :aria-valuenow="readPct"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="`Reading progress: ${readPct}%`"
+            ><span aria-hidden="true">{{ readPct }}%</span></span
+          >
           <RouterLink
             v-if="auth.hasRole('author', 'editor', 'admin') && tutorial"
             :to="`/builder/${tutorial.id}`"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors"
+            class="btn btn-sm"
           >
-            <AppIcon icon="edit" class="text-[14px]" />
+            <AppIcon icon="edit" size="14" />
             Edit
           </RouterLink>
         </div>
       </div>
 
-      <!-- Full-width thin progress bar -->
-      <div
-        class="h-0.5 bg-gray-100"
-        role="progressbar"
-        :aria-valuenow="readPct"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-hidden="true"
-      >
+      <!-- How far the reader is, along the header's lower edge -->
+      <div class="h-0.5 bg-b-border" aria-hidden="true">
         <div
-          class="h-full bg-blue-500 transition-all duration-700"
+          class="h-full bg-brand transition-[width] duration-500 motion-reduce:transition-none"
           :style="{ width: `${readPct}%` }"
         />
       </div>
@@ -359,25 +318,16 @@ function safeCssValue(v: string | null | undefined): string | undefined {
     <!-- ── Loading skeleton ──────────────────────────────────────────────────── -->
     <div
       v-if="loading"
-      class="mx-auto px-6 py-12"
+      class="mx-auto px-4 py-10 sm:px-6 md:py-14"
       style="max-width: 56rem"
       aria-busy="true"
       aria-label="Loading tutorial"
     >
-      <!-- Header skeleton -->
-      <div class="mb-10 border-b border-gray-100 pb-10">
-        <div class="flex gap-2 mb-5">
-          <div class="h-5 w-20 rounded-full bg-gray-100 animate-pulse" />
-          <div class="h-5 w-16 rounded-full bg-gray-100 animate-pulse" />
-        </div>
-        <div class="h-9 w-3/4 rounded-lg bg-gray-100 animate-pulse mb-3" />
-        <div class="h-6 w-1/2 rounded-lg bg-gray-100 animate-pulse mb-4" />
-        <div class="h-4 w-full rounded bg-gray-100 animate-pulse mb-2" />
-        <div class="h-4 w-5/6 rounded bg-gray-100 animate-pulse" />
-      </div>
-      <!-- Block skeletons -->
-      <div class="space-y-6">
-        <div v-for="n in 4" :key="n" class="h-24 rounded-xl bg-gray-100 animate-pulse" />
+      <div class="skeleton h-4 w-40 animate-pulse" />
+      <div class="skeleton mt-5 h-11 w-3/4 animate-pulse" />
+      <div class="skeleton mt-4 h-5 w-1/2 animate-pulse" />
+      <div class="mt-14 space-y-6">
+        <div v-for="n in 4" :key="n" class="skeleton h-24 animate-pulse" />
       </div>
     </div>
 
@@ -392,63 +342,48 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 
       <!-- ── Article header ─────────────────────────────────────────────────────── -->
       <header
-        class="mx-auto px-6 pt-12 pb-10 border-b border-gray-100"
+        class="mx-auto px-4 pt-10 pb-8 sm:px-6 md:pt-14 md:pb-10"
         :style="{ maxWidth: pageTree?.canvas_max_width ?? '56rem' }"
       >
-        <div class="flex flex-wrap items-center gap-2 mb-5">
-          <span
-            v-if="tutorial.category"
-            class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700"
-            >{{ tutorial.category }}</span
-          >
-          <span
-            v-if="tutorial.metadata?.difficulty"
-            class="text-xs font-medium px-2.5 py-1 rounded-full"
-            :class="{
-              'bg-green-50 text-green-700': tutorial.metadata.difficulty === 'beginner',
-              'bg-yellow-50 text-yellow-700': tutorial.metadata.difficulty === 'intermediate',
-              'bg-red-50 text-red-700': tutorial.metadata.difficulty === 'advanced',
-            }"
-            >{{ tutorial.metadata.difficulty }}</span
-          >
-          <span
-            v-for="tag in tutorial.tags"
-            :key="tag"
-            class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700"
-            >#{{ tag }}</span
-          >
-        </div>
-
-        <h1 class="text-4xl font-bold text-gray-900 leading-tight mb-3 text-balance">
+        <h1
+          class="display text-[34px] font-semibold leading-[1.1] text-balance md:text-[52px] md:leading-[1.04]"
+        >
           {{ tutorial.title }}
         </h1>
         <p
           v-if="tutorial.subtitle"
-          class="text-xl text-gray-500 mb-4 max-w-(--reading-measure) text-pretty"
+          class="mt-4 max-w-(--reading-measure) text-[18px] leading-[1.5] text-b-ink2 text-pretty md:text-[20px]"
         >
           {{ tutorial.subtitle }}
         </p>
         <p
           v-if="tutorial.description"
-          class="text-gray-500 leading-relaxed mb-6 max-w-(--reading-measure) text-pretty"
+          class="mt-3 max-w-(--reading-measure) text-[16px] leading-[1.55] text-b-muted text-pretty"
         >
           {{ tutorial.description }}
         </p>
 
-        <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600">
-          <span v-if="tutorial.published_at"
-            >Published {{ formatDate(tutorial.published_at) }}</span
-          >
+        <!-- The facts, as data: a hairline above, mono, one row that wraps -->
+        <div
+          class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-b-border pt-4 font-mono text-[12px] text-b-muted"
+        >
+          <span v-if="tutorial.category" class="font-medium text-b-ink">{{
+            tutorial.category
+          }}</span>
+          <span v-if="tutorial.metadata?.difficulty">{{ tutorial.metadata.difficulty }}</span>
           <span v-if="tutorial.metadata?.read_time_minutes">
             {{ tutorial.metadata.read_time_minutes }} min read
           </span>
-          <!-- Resume indicator -->
-          <span v-if="readPct >= 100" class="flex items-center gap-1 text-green-700">
-            <AppIcon icon="check_circle" class="text-[13px]" aria-hidden="true" />
+          <span v-if="tutorial.published_at"
+            >Published {{ formatDate(tutorial.published_at) }}</span
+          >
+          <span v-for="tag in tutorial.tags" :key="tag">#{{ tag }}</span>
+          <span v-if="readPct >= 100" class="flex items-center gap-1 text-st-success">
+            <AppIcon icon="check_circle" size="14" aria-hidden="true" />
             Completed
           </span>
-          <span v-else-if="resumedAt > 0" class="flex items-center gap-1 text-blue-700">
-            <AppIcon icon="bookmark" class="text-[13px]" aria-hidden="true" />
+          <span v-else-if="resumedAt > 0" class="flex items-center gap-1 text-brand">
+            <AppIcon icon="bookmark" size="14" aria-hidden="true" />
             Resuming at {{ resumedAt }}%
           </span>
         </div>
@@ -456,7 +391,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 
       <!-- ── Content blocks ────────────────────────────────────────────────────── -->
       <main
-        class="mx-auto px-6 py-10 tutorial-canvas"
+        class="tutorial-canvas mx-auto px-4 pt-2 pb-14 sm:px-6"
         :style="{
           maxWidth: pageTree?.canvas_max_width ?? '56rem',
           '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,
@@ -477,71 +412,46 @@ function safeCssValue(v: string | null | undefined): string | undefined {
       </main>
 
       <!-- ── Completion footer ───────────────────────────────────────────────── -->
-      <footer
-        class="mx-auto px-6 py-14 border-t border-gray-100 text-center"
-        :style="{ maxWidth: pageTree?.canvas_max_width ?? '56rem' }"
-      >
-        <div v-if="readPct >= 100" class="mb-6">
-          <AppIcon
-            icon="check_circle"
-            class="text-4xl text-green-500 block mb-2"
-            aria-hidden="true"
-          />
-          <p class="font-semibold text-gray-900">Tutorial complete!</p>
-          <p class="text-sm text-gray-600 mt-1">Well done — you've read everything.</p>
-        </div>
-        <p v-else class="text-sm text-gray-600 mb-6">{{ readPct }}% read — keep going!</p>
-        <div v-if="series" class="mb-8">
-          <SeriesBar
-            :series="series"
-            :tutorial-id="tutorial.id"
-            :done="seriesDone"
-            placement="bottom"
-          />
-        </div>
-        <RouterLink
-          to="/learn"
-          class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"
+      <footer class="border-t border-b-border bg-b-surface">
+        <div
+          class="mx-auto px-4 py-10 sm:px-6 md:py-12"
+          :style="{ maxWidth: pageTree?.canvas_max_width ?? '56rem' }"
         >
-          <AppIcon icon="arrow_back" size="16" />
-          Back to all tutorials
-        </RouterLink>
+          <div v-if="readPct >= 100" class="flex items-start gap-3">
+            <AppIcon
+              icon="check_circle"
+              size="24"
+              class="mt-0.5 shrink-0 text-st-success"
+              aria-hidden="true"
+            />
+            <div>
+              <p class="display text-[20px] font-semibold leading-[1.3]">Tutorial complete!</p>
+              <p class="mt-1 text-[14px] text-b-muted">Well done — you've read everything.</p>
+            </div>
+          </div>
+          <p v-else class="text-[14px] text-b-muted">{{ readPct }}% read — keep going!</p>
+          <div v-if="series" class="mt-8">
+            <SeriesBar
+              :series="series"
+              :tutorial-id="tutorial.id"
+              :done="seriesDone"
+              placement="bottom"
+            />
+          </div>
+          <RouterLink to="/learn" class="btn btn-primary mt-6 min-h-10">
+            <AppIcon icon="arrow_back" size="16" />
+            Back to all tutorials
+          </RouterLink>
+        </div>
       </footer>
     </template>
 
-    <!-- ── 404 state ──────────────────────────────────────────────────────────── -->
-    <div v-else-if="!loading" class="max-w-4xl mx-auto px-6 py-24 text-center">
-      <AppIcon icon="menu_book" class="text-5xl text-gray-200 block mb-4" aria-hidden="true" />
-      <p class="text-gray-500">
+    <!-- ── Couldn't load ─────────────────────────────────────────────────────── -->
+    <div v-else-if="!loading" class="mx-auto px-4 py-20 sm:px-6" style="max-width: 56rem">
+      <p class="max-w-(--reading-measure) text-[16px]" role="alert">
         This tutorial couldn’t be loaded. Check your connection and reload the page.
       </p>
-      <RouterLink to="/learn" class="mt-4 inline-block text-blue-500 text-sm hover:underline"
-        >Browse tutorials</RouterLink
-      >
+      <RouterLink to="/learn" class="btn mt-5">Browse tutorials</RouterLink>
     </div>
   </div>
 </template>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-.animate-pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-</style>

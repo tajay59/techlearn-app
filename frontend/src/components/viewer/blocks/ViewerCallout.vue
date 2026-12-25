@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { calloutLook } from '@/utils/calloutLook'
 import ViewerParagraph from './ViewerParagraph.vue'
 
 const props = defineProps<{
@@ -25,34 +26,17 @@ const props = defineProps<{
   borderRadius?: string
 }>()
 
-const VARIANT_BG: Record<string, string> = {
-  note: '#eff6ff',
-  warning: '#fffbeb',
-  tip: '#f0fdf4',
-  important: '#fef2f2',
-}
-
-const VARIANT_ACCENT: Record<string, string> = {
-  note: '#60a5fa',
-  warning: '#f59e0b',
-  tip: '#34d399',
-  important: '#f87171',
-}
-
-const calloutBg = computed(
-  () => props.bgOverride || VARIANT_BG[props.variant ?? 'note'] || '#eff6ff',
-)
+const look = computed(() => calloutLook(props.variant))
 
 // By default a callout is outlined all round: a thick bar down one side of a
 // rounded box is a generic look the design system doesn't use. An author who
 // chose a side in the panel still gets their bar, and so does a callout saved
 // with only a width: the panel used to show Left without storing it.
 const accentStyle = computed(() => {
-  const color = VARIANT_ACCENT[props.variant ?? 'note'] || '#60a5fa'
   const side = props.accentSide ?? (props.accentWidth ? 'left' : '')
-  if (!side) return { border: `1px solid ${color}` }
+  if (!side) return {}
   const width = props.accentWidth || '4px'
-  return { [`border-${side}`]: `${width} solid ${color}` }
+  return { [`border-${side}`]: `${width} solid ${look.value.accent}` }
 })
 
 const outerStyle = computed(() => {
@@ -85,18 +69,20 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-      <div class="rounded-xl px-5 py-4" :style="{ backgroundColor: calloutBg, ...accentStyle }">
-        <span
-          class="inline-block text-[11px] font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full mb-2.5"
-          :class="{
-            'bg-blue-200 text-blue-800': !variant || variant === 'note',
-            'bg-amber-200 text-amber-800': variant === 'warning',
-            'bg-green-200 text-green-800': variant === 'tip',
-            'bg-red-200 text-red-800': variant === 'important',
-          }"
-          >{{ header || (variant ? variant.toUpperCase() : 'NOTE') }}</span
+      <div
+        class="overflow-hidden rounded-brand border border-b-border bg-b-card"
+        :style="{ backgroundColor: bgOverride || undefined, ...accentStyle }"
+      >
+        <p
+          class="flex items-center gap-2 px-4 py-2 font-mono text-[12px] font-medium text-b-ink2"
+          :style="{ backgroundColor: look.tint }"
         >
-        <ViewerParagraph :text="body ?? ''" />
+          <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: look.accent }" />
+          {{ header || (variant ? variant.toUpperCase() : 'NOTE') }}
+        </p>
+        <div class="px-4 py-3.5 [--prose-size:1rem]">
+          <ViewerParagraph :text="body ?? ''" />
+        </div>
       </div>
     </div>
   </div>

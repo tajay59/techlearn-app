@@ -153,7 +153,7 @@ TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, wi
 
 Colour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.
 
-**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. The admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
+**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. Every screen uses the tokens. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
 
 **Key Characteristics:**
 - Full-width bands closed by thin lines, not floating sections
@@ -232,7 +232,7 @@ The system is flat. Depth comes from the white and off-white bands and from 1px 
 
 ### Shadow Vocabulary
 - **Card hover** (`box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): appears with the stronger border when a card is hovered.
-- **Field focus** (`box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15)`): the ring on sign-in fields today. Its blue is not in this palette.
+- **Floating** (Vuetify elevation 3): dialogs, menus and short messages, which lie over the page.
 
 ### Named Rules
 **The Flat at Rest Rule.** Nothing on the page has a shadow until someone points at it.
@@ -250,7 +250,7 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 ### Buttons
 - **Shape:** small corners (6px)
 - **Primary:** navy with white text, 10px 18px padding, 40px tall, often with a 13px arrow after the label
-- **Hover / Focus:** the primary button has no hover change today, and focus uses the browser's default ring
+- **Hover / Focus:** a slightly lighter navy on hover; on keyboard focus a 2px ring in the brand colour, 2px away, the same on every control of the site
 - **Secondary:** white with ink text and a hairline border; the background changes to notebook page on hover
 
 ### Chips

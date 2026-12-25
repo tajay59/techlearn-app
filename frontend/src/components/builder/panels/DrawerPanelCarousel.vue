@@ -1,9 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -79,6 +81,11 @@ function onPickerSelect(assetId: string) {
   pickerOpen.value = false
   pickerTarget.value = null
 }
+
+const DIRECTION_OPTIONS = [
+  { value: 'horizontal', label: 'Horizontal' },
+  { value: 'vertical', label: 'Vertical' },
+] as const
 </script>
 
 <template>
@@ -97,16 +104,15 @@ function onPickerSelect(assetId: string) {
         <!-- Slides -->
         <div class="px-4 pt-3 pb-2">
           <div class="flex items-center justify-between mb-2">
-            <div class="text-[11px] text-gray-500">Slides ({{ slides.length }})</div>
-            <VBtn size="x-small" variant="tonal" color="primary" @click="addSlide">
-              <AppIcon icon="add" class="text-[14px] mr-1" />
-              Add slide
-            </VBtn>
+            <div class="insp-group">Slides ({{ slides.length }})</div>
+            <button type="button" class="btn btn-sm" @click="addSlide">
+              <AppIcon icon="add" size="16" />Add slide
+            </button>
           </div>
 
           <div
             v-if="slides.length === 0"
-            class="text-[11px] text-gray-400 text-center py-6 border border-dashed border-gray-200 rounded-xl"
+            class="text-[12px] text-b-muted text-center py-6 border border-dashed border-b-border rounded-brand"
           >
             No slides yet. Add your first slide above.
           </div>
@@ -117,7 +123,7 @@ function onPickerSelect(assetId: string) {
                 <div class="flex items-center gap-2 min-w-0 flex-1">
                   <div
                     v-if="slide.assetId || slide.src"
-                    class="w-8 h-8 rounded overflow-hidden shrink-0 bg-gray-100 border border-gray-200"
+                    class="w-8 h-8 rounded-chip overflow-hidden shrink-0 bg-b-surface2 border border-b-border"
                   >
                     <img
                       :src="slide.assetId ? `/media/${slide.assetId}` : slide.src"
@@ -127,58 +133,66 @@ function onPickerSelect(assetId: string) {
                   </div>
                   <div
                     v-else
-                    class="w-8 h-8 rounded bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0"
+                    class="w-8 h-8 rounded-chip bg-b-surface2 border border-b-border flex items-center justify-center shrink-0"
                   >
-                    <AppIcon icon="image" size="14" class="text-gray-300" />
+                    <AppIcon icon="image" size="14" class="text-b-muted" />
                   </div>
-                  <span class="text-[12px] truncate text-gray-700">
+                  <span class="text-[12px] truncate text-b-ink2">
                     {{ slide.authorName || slide.alt || `Slide ${i + 1}` }}
                   </span>
-                </div>
-                <div class="flex items-center gap-0.5 ml-2 shrink-0" @click.stop>
-                  <VBtn
-                    icon
-                    size="x-small"
-                    variant="plain"
-                    :disabled="i === 0"
-                    @click="moveSlide(i, -1)"
-                  >
-                    <AppIcon icon="arrow_upward" size="14" />
-                  </VBtn>
-                  <VBtn
-                    icon
-                    size="x-small"
-                    variant="plain"
-                    :disabled="i === slides.length - 1"
-                    @click="moveSlide(i, 1)"
-                  >
-                    <AppIcon icon="arrow_downward" size="14" />
-                  </VBtn>
-                  <VBtn icon size="x-small" variant="plain" color="error" @click="removeSlide(i)">
-                    <AppIcon icon="delete" size="14" />
-                  </VBtn>
-                </div>
-              </VExpansionPanelTitle>
+                </div></VExpansionPanelTitle
+              >
+              <div class="insp-actions">
+                <button
+                  type="button"
+                  class="insp-icon"
+                  title="Move up"
+                  aria-label="Move up"
+                  :disabled="i === 0"
+                  @click="moveSlide(i, -1)"
+                >
+                  <AppIcon icon="arrow_upward" size="16" />
+                </button>
+                <button
+                  type="button"
+                  class="insp-icon"
+                  title="Move down"
+                  aria-label="Move down"
+                  :disabled="i === slides.length - 1"
+                  @click="moveSlide(i, 1)"
+                >
+                  <AppIcon icon="arrow_downward" size="16" />
+                </button>
+                <button
+                  type="button"
+                  class="insp-icon insp-remove"
+                  title="Remove slide"
+                  aria-label="Remove slide"
+                  @click="removeSlide(i)"
+                >
+                  <AppIcon icon="delete" size="16" />
+                </button>
+              </div>
 
               <VExpansionPanelText class="px-3! pt-0! pb-3!">
                 <div class="space-y-3">
                   <!-- Image source -->
                   <div>
-                    <div class="text-[10px] text-gray-400 mb-1">Image</div>
+                    <div class="insp-label">Image</div>
                     <div
                       v-if="slide.assetId"
-                      class="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50 mb-1.5"
+                      class="relative rounded-brand overflow-hidden border border-b-border bg-b-surface mb-1.5"
                     >
                       <img
                         :src="`/media/${slide.assetId}`"
                         class="w-full h-20 object-cover"
                         alt=""
                       />
-                      <VBtn
-                        icon
-                        size="x-small"
-                        variant="elevated"
-                        class="absolute top-1 right-1 bg-white! text-gray-500"
+                      <button
+                        type="button"
+                        class="insp-icon insp-remove absolute top-1 right-1 bg-b-card"
+                        title="Clear image"
+                        aria-label="Clear image"
                         @click="
                           () => {
                             updateSlide(i, 'assetId', '')
@@ -186,26 +200,20 @@ function onPickerSelect(assetId: string) {
                           }
                         "
                       >
-                        <AppIcon icon="close" size="12" />
-                      </VBtn>
+                        <AppIcon icon="close" size="16" />
+                      </button>
                     </div>
-                    <VBtn
-                      variant="outlined"
-                      size="small"
-                      class="w-full border-neutral-300 text-gray-600 justify-start mb-1.5"
-                      @click="openPicker(i, 'image')"
-                    >
-                      <AppIcon icon="image" size="14" class="mr-1" />
-                      {{ slide.assetId ? 'Change image…' : 'Choose from library…' }}
-                    </VBtn>
-                    <div class="text-[10px] text-gray-400 mb-0.5">Or external URL</div>
+                    <button type="button" class="btn btn-sm w-full" @click="openPicker(i, 'image')">
+                      <AppIcon icon="image" size="16" />{{
+                        slide.assetId ? 'Change image…' : 'Choose from library…'
+                      }}
+                    </button>
+                    <div class="insp-label">Or external URL</div>
                     <VTextField
+                      aria-label="Or external URL"
                       :model-value="slide.src ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="https://example.com/image.jpg"
                       @update:model-value="
                         v => {
@@ -218,27 +226,23 @@ function onPickerSelect(assetId: string) {
 
                   <!-- Alt + Caption -->
                   <div>
-                    <div class="text-[10px] text-gray-400 mb-0.5">Alt text</div>
+                    <div class="insp-label">Alt text</div>
                     <VTextField
+                      aria-label="Alt text"
                       :model-value="slide.alt ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="Describe the image"
                       @update:model-value="v => updateSlide(i, 'alt', v)"
                     />
                   </div>
                   <div>
-                    <div class="text-[10px] text-gray-400 mb-0.5">Caption</div>
+                    <div class="insp-label">Caption</div>
                     <VTextField
+                      aria-label="Caption"
                       :model-value="slide.caption ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="Slide caption (optional)"
                       @update:model-value="v => updateSlide(i, 'caption', v)"
                     />
@@ -246,70 +250,60 @@ function onPickerSelect(assetId: string) {
 
                   <!-- Author overlay -->
                   <VDivider />
-                  <div class="flex items-center justify-between">
-                    <span class="text-[11px] text-gray-600">Author overlay</span>
-                    <VSwitch
-                      :model-value="slide.overlayEnabled ?? false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      inset
-                      @update:model-value="v => updateSlide(i, 'overlayEnabled', v)"
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Author overlay"
+                    :on="slide.overlayEnabled ?? false"
+                    @change="v => updateSlide(i, 'overlayEnabled', v)"
+                  />
 
                   <template v-if="slide.overlayEnabled">
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-0.5">Author name</div>
+                      <div class="insp-label">Author name</div>
                       <VTextField
+                        aria-label="Author name"
                         :model-value="slide.authorName ?? ''"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden"
                         placeholder="Name"
                         @update:model-value="v => updateSlide(i, 'authorName', v)"
                       />
                     </div>
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-0.5">Subtitle</div>
+                      <div class="insp-label">Subtitle</div>
                       <VTextField
+                        aria-label="Subtitle"
                         :model-value="slide.authorSubtitle ?? ''"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden"
                         placeholder="Role / Location"
                         @update:model-value="v => updateSlide(i, 'authorSubtitle', v)"
                       />
                     </div>
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-1">Avatar</div>
+                      <div class="insp-label">Avatar</div>
                       <div v-if="slide.avatarAssetId" class="flex items-center gap-2 mb-1.5">
                         <img
                           :src="`/media/${slide.avatarAssetId}`"
-                          class="w-8 h-8 rounded-full object-cover border border-gray-200"
+                          class="w-8 h-8 rounded-full object-cover border border-b-border"
                           alt=""
                         />
-                        <VBtn
-                          size="x-small"
-                          variant="plain"
-                          class="text-gray-400 px-0!"
+                        <button
+                          type="button"
+                          class="insp-action"
                           @click="updateSlide(i, 'avatarAssetId', '')"
-                          >Remove</VBtn
                         >
+                          Remove
+                        </button>
                       </div>
-                      <VBtn
-                        variant="outlined"
-                        size="small"
-                        class="w-full border-neutral-300 text-gray-600 justify-start"
+                      <button
+                        type="button"
+                        class="btn btn-sm w-full"
                         @click="openPicker(i, 'avatar')"
                       >
-                        <AppIcon icon="person" size="14" class="mr-1" />
-                        {{ slide.avatarAssetId ? 'Change avatar…' : 'Choose avatar…' }}
-                      </VBtn>
+                        <AppIcon icon="person" size="16" />{{
+                          slide.avatarAssetId ? 'Change avatar…' : 'Choose avatar…'
+                        }}
+                      </button>
                     </div>
                   </template>
                 </div>
@@ -331,114 +325,73 @@ function onPickerSelect(assetId: string) {
 
         <!-- Carousel settings -->
         <div class="px-4 pt-3 pb-4 space-y-3">
-          <div class="text-[11px] text-gray-500">Carousel settings</div>
+          <div class="insp-group">Carousel settings</div>
 
           <!-- Direction -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Direction</div>
-            <VBtnToggle
+            <div class="insp-label">Direction</div>
+            <ChoiceBar
+              label="Direction"
               :model-value="p.direction ?? 'horizontal'"
-              mandatory
-              density="compact"
-              variant="outlined"
-              divided
-              rounded="lg"
-              class="w-full"
+              :options="DIRECTION_OPTIONS"
               @update:model-value="v => update('direction', v)"
-            >
-              <VBtn value="horizontal" class="flex-1 text-xs">Horizontal</VBtn>
-              <VBtn value="vertical" class="flex-1 text-xs">Vertical</VBtn>
-            </VBtnToggle>
+            />
           </div>
 
           <!-- Height -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Height</div>
+            <div class="insp-label">Height</div>
             <VTextField
+              aria-label="Height"
               :model-value="(p.carouselHeight as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="400px"
               @update:model-value="v => update('carouselHeight', v)"
             />
           </div>
 
           <!-- Show arrows -->
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-gray-600">Show arrows</span>
-            <VSwitch
-              :model-value="p.showArrows !== false"
-              density="compact"
-              hide-details
-              color="primary"
-              inset
-              @update:model-value="v => update('showArrows', v)"
-            />
-          </div>
+          <SwitchRow
+            label="Show arrows"
+            :on="p.showArrows !== false"
+            @change="v => update('showArrows', v)"
+          />
 
           <!-- Show delimiters -->
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-gray-600">Show delimiters</span>
-            <VSwitch
-              :model-value="p.showDelimiters !== false"
-              density="compact"
-              hide-details
-              color="primary"
-              inset
-              @update:model-value="v => update('showDelimiters', v)"
-            />
-          </div>
+          <SwitchRow
+            label="Show delimiters"
+            :on="p.showDelimiters !== false"
+            @change="v => update('showDelimiters', v)"
+          />
 
           <!-- Progress bar -->
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-gray-600">Progress bar</span>
-            <VSwitch
-              :model-value="!!p.progressBar"
-              density="compact"
-              hide-details
-              color="primary"
-              inset
-              @update:model-value="v => update('progressBar', v)"
-            />
-          </div>
+          <SwitchRow
+            label="Progress bar"
+            :on="!!p.progressBar"
+            @change="v => update('progressBar', v)"
+          />
           <div v-if="p.progressBar">
-            <div class="text-[10px] text-gray-400 mb-1">Progress bar color</div>
+            <div class="insp-label">Progress bar color</div>
             <VTextField
+              aria-label="Progress bar color"
               :model-value="(p.progressColor as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="#ef4444"
               @update:model-value="v => update('progressColor', v)"
             />
           </div>
 
           <!-- Auto-cycle -->
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-gray-600">Auto-cycle</span>
-            <VSwitch
-              :model-value="!!p.cycle"
-              density="compact"
-              hide-details
-              color="primary"
-              inset
-              @update:model-value="v => update('cycle', v)"
-            />
-          </div>
+          <SwitchRow label="Auto-cycle" :on="!!p.cycle" @change="v => update('cycle', v)" />
           <div v-if="p.cycle">
-            <div class="text-[10px] text-gray-400 mb-1">Interval (ms)</div>
+            <div class="insp-label">Interval (ms)</div>
             <VTextField
+              aria-label="Interval (ms)"
               :model-value="String(p.interval ?? 3000)"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="3000"
               @update:model-value="v => update('interval', Number(v) || 3000)"
             />

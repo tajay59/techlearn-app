@@ -1,9 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import draggable from 'vuedraggable'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -121,6 +123,12 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
   if (val.startsWith('#') && (val.length === 7 || val.length === 4)) return val
   return fallback
 }
+
+const ALIGNMENT_OPTIONS = [
+  { value: 'left', label: 'Left', icon: 'format_align_left' },
+  { value: 'center', label: 'Centre', icon: 'format_align_center' },
+  { value: 'right', label: 'Right', icon: 'format_align_right' },
+] as const
 </script>
 
 <template>
@@ -139,23 +147,17 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
         <VExpansionPanels multiple :model-value="['cols', 'data', 'settings', 'header']">
           <!-- ── Columns ──────────────────────────────────────────────────── -->
           <VExpansionPanel value="cols">
-            <VExpansionPanelTitle>
-              <div class="flex items-center justify-between w-full pr-2">
-                <span
-                  >Columns
-                  <span class="text-gray-400 text-[11px] ml-1">({{ columns.length }})</span></span
-                >
-                <VBtn size="x-small" variant="tonal" color="primary" @click.stop="addColumn">
-                  <AppIcon icon="add" class="text-[13px] mr-0.5" />
-                  Add
-                </VBtn>
-              </div>
-            </VExpansionPanelTitle>
+            <VExpansionPanelTitle
+              >Columns<span class="insp-count">{{ columns.length }}</span></VExpansionPanelTitle
+            >
+            <div class="insp-actions">
+              <button type="button" class="btn btn-sm" @click="addColumn">Add</button>
+            </div>
             <VExpansionPanelText>
               <div class="pb-2">
                 <div
                   v-if="columns.length === 0"
-                  class="text-[11px] text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-xl"
+                  class="text-[12px] text-b-muted text-center py-4 border border-dashed border-b-border rounded-brand"
                 >
                   No columns yet. Click "Add" to start.
                 </div>
@@ -169,61 +171,62 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                   class="space-y-1.5"
                 >
                   <template #item="{ element: col }">
-                    <div class="border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="border border-b-border rounded-brand overflow-hidden">
                       <!-- Column header row -->
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 bg-gray-50">
+                      <div class="flex items-center gap-1.5 px-2 py-1.5 bg-b-surface">
                         <AppIcon
                           icon="drag_indicator"
                           size="16"
-                          class="col-drag-handle cursor-grab text-gray-300 select-none"
+                          class="col-drag-handle cursor-grab text-b-muted select-none"
                         />
-                        <span class="flex-1 text-xs text-gray-700 truncate font-medium">{{
+                        <span class="flex-1 text-xs text-b-ink2 truncate font-medium">{{
                           col.label || 'Untitled'
                         }}</span>
                         <button
-                          class="p-0.5 rounded text-gray-400 hover:text-gray-600 transition-colors"
+                          type="button"
+                          class="insp-icon"
                           :title="expandedCols.has(col.key) ? 'Collapse' : 'Expand'"
+                          :aria-label="expandedCols.has(col.key) ? 'Collapse' : 'Expand'"
+                          :aria-expanded="expandedCols.has(col.key)"
                           @click="toggleCol(col.key)"
                         >
-                          <AppIcon icon="expand_more" size="16" class="transition-transform" />
+                          <AppIcon icon="expand_more" size="16" />
                         </button>
                         <button
-                          class="p-0.5 rounded text-gray-300 hover:text-red-400 transition-colors"
+                          type="button"
+                          class="insp-icon insp-remove"
                           title="Delete column"
+                          aria-label="Delete column"
                           @click="removeColumn(col.key)"
                         >
-                          <AppIcon icon="delete" size="15" />
+                          <AppIcon icon="delete" size="16" />
                         </button>
                       </div>
 
                       <!-- Column settings (expanded) -->
                       <div
                         v-if="expandedCols.has(col.key)"
-                        class="px-2 pt-2 pb-2.5 space-y-2 border-t border-gray-100"
+                        class="px-2 pt-2 pb-2.5 space-y-2 border-t border-b-border"
                       >
                         <div>
-                          <div class="text-[10px] text-gray-400 mb-0.5">Label</div>
+                          <div class="insp-label">Label</div>
                           <VTextField
+                            aria-label="Label"
                             :model-value="col.label"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             placeholder="Column name"
                             @update:model-value="v => updateColumn(col.key, 'label', v)"
                           />
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                           <div>
-                            <div class="text-[10px] text-gray-400 mb-0.5">Key</div>
+                            <div class="insp-label">Key</div>
                             <VTextField
+                              aria-label="Key"
                               :model-value="col.key"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               placeholder="col_key"
                               @change="
                                 (e: Event) =>
@@ -232,53 +235,32 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                             />
                           </div>
                           <div>
-                            <div class="text-[10px] text-gray-400 mb-0.5">Width</div>
+                            <div class="insp-label">Width</div>
                             <VTextField
+                              aria-label="Width"
                               :model-value="col.width ?? ''"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               placeholder="auto"
                               @update:model-value="v => updateColumn(col.key, 'width', v)"
                             />
                           </div>
                         </div>
                         <div>
-                          <div class="text-[10px] text-gray-400 mb-1">Alignment</div>
-                          <VBtnToggle
+                          <div class="insp-label">Alignment</div>
+                          <ChoiceBar
+                            label="Alignment"
                             :model-value="col.align ?? 'left'"
-                            mandatory
-                            density="compact"
-                            variant="outlined"
-                            divided
-                            rounded="lg"
-                            class="w-full"
+                            :options="ALIGNMENT_OPTIONS"
+                            icons-only
                             @update:model-value="v => updateColumn(col.key, 'align', v)"
-                          >
-                            <VBtn value="left" class="flex-1"
-                              ><AppIcon icon="format_align_left" size="16"
-                            /></VBtn>
-                            <VBtn value="center" class="flex-1"
-                              ><AppIcon icon="format_align_center" size="16"
-                            /></VBtn>
-                            <VBtn value="right" class="flex-1"
-                              ><AppIcon icon="format_align_right" size="16"
-                            /></VBtn>
-                          </VBtnToggle>
-                        </div>
-                        <div class="flex items-center justify-between">
-                          <span class="text-[11px] text-gray-600">Sortable</span>
-                          <VSwitch
-                            :model-value="col.sortable ?? false"
-                            density="compact"
-                            hide-details
-                            color="primary"
-                            inset
-                            @update:model-value="v => updateColumn(col.key, 'sortable', v)"
                           />
                         </div>
+                        <SwitchRow
+                          label="Sortable"
+                          :on="col.sortable ?? false"
+                          @change="v => updateColumn(col.key, 'sortable', v)"
+                        />
                       </div>
                     </div>
                   </template>
@@ -289,28 +271,23 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
 
           <!-- ── Data (spreadsheet grid) ──────────────────────────────────── -->
           <VExpansionPanel value="data">
-            <VExpansionPanelTitle>
-              <div class="flex items-center justify-between w-full pr-2">
-                <span
-                  >Data
-                  <span class="text-gray-400 text-[11px] ml-1">({{ rows.length }} rows)</span></span
-                >
-                <VBtn
-                  size="x-small"
-                  variant="tonal"
-                  color="primary"
-                  :disabled="columns.length === 0"
-                  @click.stop="addRow"
-                >
-                  <AppIcon icon="add" class="text-[13px] mr-0.5" />
-                  Add row
-                </VBtn>
-              </div>
-            </VExpansionPanelTitle>
+            <VExpansionPanelTitle
+              >Data<span class="insp-count">{{ rows.length }}</span></VExpansionPanelTitle
+            >
+            <div class="insp-actions">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="columns.length === 0"
+                @click="addRow"
+              >
+                Add row
+              </button>
+            </div>
             <VExpansionPanelText class="px-0!">
               <div
                 v-if="columns.length === 0"
-                class="text-[11px] text-gray-400 text-center py-4 px-4"
+                class="text-[12px] text-b-muted text-center py-4 px-4"
               >
                 Add columns first to start entering data.
               </div>
@@ -325,7 +302,7 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                         <th
                           v-for="col in columns"
                           :key="col.key"
-                          class="text-[10px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap"
+                          class="text-[12.5px] font-semibold text-b-ink2 whitespace-nowrap"
                           style="
                             padding: 4px 8px;
                             border-bottom: 2px solid #e5e7eb;
@@ -355,7 +332,7 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                             <AppIcon
                               icon="drag_indicator"
                               size="16"
-                              class="row-drag-handle cursor-grab text-gray-300 select-none block"
+                              class="row-drag-handle cursor-grab text-b-muted select-none block"
                               style="line-height: 1"
                             />
                           </td>
@@ -366,7 +343,7 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                           >
                             <input
                               :value="row[col.key] ?? ''"
-                              class="w-full bg-transparent text-xs text-gray-700 outline-none placeholder-gray-300 focus:bg-blue-50/40"
+                              class="w-full bg-transparent text-xs text-b-ink2 outline-none placeholder-b-muted focus:bg-brand/8"
                               style="padding: 6px 8px"
                               placeholder="—"
                               @change="
@@ -378,11 +355,13 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
                             style="width: 28px; padding: 2px 4px; border-bottom: 1px solid #f3f4f6"
                           >
                             <button
-                              class="opacity-0 group-hover/row:opacity-100 transition-opacity text-gray-300 hover:text-red-400"
+                              type="button"
+                              class="insp-icon insp-remove"
                               title="Delete row"
+                              aria-label="Delete row"
                               @click="removeRow(ri)"
                             >
-                              <AppIcon icon="delete" size="15" />
+                              <AppIcon icon="delete" size="16" />
                             </button>
                           </td>
                         </tr>
@@ -393,7 +372,7 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
 
                 <div
                   v-if="rows.length === 0"
-                  class="text-[11px] text-gray-400 text-center py-3 border-t border-gray-100"
+                  class="text-[12px] text-b-muted text-center py-3 border-t border-b-border"
                 >
                   No rows yet — click "Add row" to start.
                 </div>
@@ -405,136 +384,82 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
           <VExpansionPanel value="settings">
             <VExpansionPanelTitle>Table settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-0.5">Caption</div>
+                  <div class="insp-label">Caption</div>
                   <VTextField
+                    aria-label="Caption"
                     :model-value="(p.caption as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="Table caption (optional)"
                     @update:model-value="v => update('caption', v)"
                   />
                 </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Sortable (global)</span>
-                  <VSwitch
-                    :model-value="!!p.sortable"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('sortable', v)"
-                  />
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Striped rows</span>
-                  <VSwitch
-                    :model-value="p.striped !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('striped', v)"
-                  />
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Bordered cells</span>
-                  <VSwitch
-                    :model-value="!!p.bordered"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('bordered', v)"
-                  />
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Compact rows</span>
-                  <VSwitch
-                    :model-value="!!p.compact"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('compact', v)"
-                  />
-                </div>
+                <SwitchRow
+                  label="Sortable (global)"
+                  :on="!!p.sortable"
+                  @change="v => update('sortable', v)"
+                />
+                <SwitchRow
+                  label="Striped rows"
+                  :on="p.striped !== false"
+                  @change="v => update('striped', v)"
+                />
+                <SwitchRow
+                  label="Bordered cells"
+                  :on="!!p.bordered"
+                  @change="v => update('bordered', v)"
+                />
+                <SwitchRow
+                  label="Compact rows"
+                  :on="!!p.compact"
+                  @change="v => update('compact', v)"
+                />
 
                 <VDivider class="my-1" />
 
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Search bar</span>
-                  <VSwitch
-                    :model-value="!!p.searchable"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('searchable', v)"
-                  />
-                </div>
+                <SwitchRow
+                  label="Search bar"
+                  :on="!!p.searchable"
+                  @change="v => update('searchable', v)"
+                />
 
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Multi-column sort</span>
-                  <VSwitch
-                    :model-value="!!p.multiSort"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('multiSort', v)"
-                  />
-                </div>
+                <SwitchRow
+                  label="Multi-column sort"
+                  :on="!!p.multiSort"
+                  @change="v => update('multiSort', v)"
+                />
 
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Fixed header</span>
-                  <VSwitch
-                    :model-value="!!p.fixedHeader"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('fixedHeader', v)"
-                  />
-                </div>
+                <SwitchRow
+                  label="Fixed header"
+                  :on="!!p.fixedHeader"
+                  @change="v => update('fixedHeader', v)"
+                />
                 <div v-if="p.fixedHeader">
-                  <div class="text-[10px] text-gray-400 mb-0.5">Table height</div>
+                  <div class="insp-label">Table height</div>
                   <VTextField
+                    aria-label="Table height"
                     :model-value="(p.tableHeight as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="400px"
                     @update:model-value="v => update('tableHeight', v)"
                   />
                 </div>
 
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] text-gray-600">Pagination</span>
-                  <VSwitch
-                    :model-value="!!p.itemsPerPage"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    inset
-                    @update:model-value="v => update('itemsPerPage', v ? 10 : 0)"
-                  />
-                </div>
+                <SwitchRow
+                  label="Pagination"
+                  :on="!!p.itemsPerPage"
+                  @change="v => update('itemsPerPage', v ? 10 : 0)"
+                />
                 <div v-if="p.itemsPerPage">
-                  <div class="text-[10px] text-gray-400 mb-0.5">Rows per page</div>
+                  <div class="insp-label">Rows per page</div>
                   <VTextField
+                    aria-label="Rows per page"
                     :model-value="String(p.itemsPerPage ?? 10)"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="10"
                     @update:model-value="v => update('itemsPerPage', Number(v) || 10)"
                   />
@@ -547,62 +472,52 @@ function hexFromProp(val: string | undefined, fallback = '#000000'): string {
           <VExpansionPanel value="header">
             <VExpansionPanelTitle>Header style</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Background color</div>
+                  <div class="insp-label">Background color</div>
                   <div class="flex items-center gap-2">
                     <input
+                      aria-label="Background color"
                       type="color"
                       :value="hexFromProp(p.headerBg, '#f9fafb')"
-                      class="w-8 h-8 rounded cursor-pointer border border-gray-200 shrink-0 p-0.5"
+                      class="w-8 h-8 rounded-chip cursor-pointer border border-b-border shrink-0 p-0.5"
                       @input="update('headerBg', ($event.target as HTMLInputElement).value)"
                     />
                     <VTextField
+                      aria-label="Background color"
                       :model-value="(p.headerBg as string) ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="#f9fafb"
                       @update:model-value="v => update('headerBg', v)"
                     />
                   </div>
-                  <VBtn
-                    variant="plain"
-                    size="x-small"
-                    class="text-gray-400 px-0! mt-1"
-                    @click="update('headerBg', '')"
-                    >Reset to default</VBtn
-                  >
+                  <button type="button" class="insp-action" @click="update('headerBg', '')">
+                    Reset to default
+                  </button>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Text color</div>
+                  <div class="insp-label">Text color</div>
                   <div class="flex items-center gap-2">
                     <input
+                      aria-label="Text color"
                       type="color"
                       :value="hexFromProp(p.headerColor, '#4b5563')"
-                      class="w-8 h-8 rounded cursor-pointer border border-gray-200 shrink-0 p-0.5"
+                      class="w-8 h-8 rounded-chip cursor-pointer border border-b-border shrink-0 p-0.5"
                       @input="update('headerColor', ($event.target as HTMLInputElement).value)"
                     />
                     <VTextField
+                      aria-label="Text color"
                       :model-value="(p.headerColor as string) ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="#4b5563"
                       @update:model-value="v => update('headerColor', v)"
                     />
                   </div>
-                  <VBtn
-                    variant="plain"
-                    size="x-small"
-                    class="text-gray-400 px-0! mt-1"
-                    @click="update('headerColor', '')"
-                    >Reset to default</VBtn
-                  >
+                  <button type="button" class="insp-action" @click="update('headerColor', '')">
+                    Reset to default
+                  </button>
                 </div>
               </div>
             </VExpansionPanelText>

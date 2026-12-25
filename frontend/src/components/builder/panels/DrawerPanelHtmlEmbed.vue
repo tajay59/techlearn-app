@@ -33,7 +33,7 @@ const needsNetwork = computed(() => {
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -63,12 +63,9 @@ const needsNetwork = computed(() => {
                 <VTextarea
                   :model-value="(p.html as string) ?? ''"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="8"
                   placeholder="<div>Your HTML here</div>"
-                  class="border rounded-xl border-neutral-300 overflow-hidden"
                   style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('html', v)"
@@ -85,19 +82,14 @@ const needsNetwork = computed(() => {
                 <VTextarea
                   :model-value="(p.css as string) ?? ''"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="5"
                   placeholder=".my-class { color: red; }"
-                  class="border rounded-xl border-neutral-300 overflow-hidden"
                   style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('css', v)"
                 />
-                <div class="text-[10px] text-gray-400 mt-1">
-                  Scoped to this iframe — no leaking into the page.
-                </div>
+                <div class="insp-hint">Scoped to this iframe — no leaking into the page.</div>
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -110,12 +102,9 @@ const needsNetwork = computed(() => {
                 <VTextarea
                   :model-value="(p.js as string) ?? ''"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="5"
                   placeholder="// Runs on mount"
-                  class="border rounded-xl border-neutral-300 overflow-hidden"
                   style="font-family: var(--font-mono); font-size: 11px"
                   spellcheck="false"
                   @update:model-value="v => update('js', v)"
@@ -128,23 +117,21 @@ const needsNetwork = computed(() => {
           <VExpansionPanel :value="3">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Height</div>
+                  <div class="insp-label">Height</div>
                   <VTextField
+                    aria-label="Height"
                     :model-value="(p.height as string) ?? '300px'"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="300px"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('height', v)"
                   />
-                  <div class="text-[10px] text-gray-400 mt-1">CSS value — e.g. 300px, 50vh</div>
+                  <div class="insp-hint">CSS value — e.g. 300px, 50vh</div>
                 </div>
 
-                <p class="text-[10px] text-gray-400">
+                <p class="insp-label">
                   The embed always runs in a sandbox: its scripts can't reach the page, the reader's
                   session or this site's storage.
                 </p>

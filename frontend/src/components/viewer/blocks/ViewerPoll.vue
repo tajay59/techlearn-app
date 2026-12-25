@@ -99,16 +99,35 @@ onMounted(load)
 
 <template>
   <div
-    class="overflow-hidden rounded-lg border border-b-border bg-b-card"
+    class="overflow-hidden rounded-brand border border-b-border bg-b-card"
     :style="bgOverride ? { backgroundColor: bgOverride } : undefined"
   >
-    <p v-if="!p.question && !options.length" class="px-5 py-8 text-center text-sm text-b-muted">
+    <div class="flex items-center gap-2 border-b border-b-border bg-b-surface px-4 py-2.5 sm:px-5">
+      <AppIcon icon="ballot" size="18" class="text-b-muted" />
+      <span class="text-[14px] font-semibold text-b-ink">Poll</span>
+      <span v-if="p.multiple" class="ml-auto font-mono text-[12px] text-b-muted"
+        >Multiple choice</span
+      >
+    </div>
+
+    <p
+      v-if="!p.question && !options.length"
+      class="px-4 py-9 text-center text-[13px] text-b-muted sm:px-5"
+    >
       No poll configured
     </p>
 
-    <div v-else class="space-y-4 px-5 py-5" role="group" :aria-labelledby="`${block.id}-question`">
+    <div
+      v-else
+      class="space-y-4 px-4 py-5 sm:px-5"
+      role="group"
+      :aria-labelledby="`${block.id}-question`"
+    >
       <div>
-        <p :id="`${block.id}-question`" class="font-medium leading-snug text-b-ink">
+        <p
+          :id="`${block.id}-question`"
+          class="max-w-(--reading-measure) text-[16px] font-semibold leading-snug text-b-ink"
+        >
           {{ p.question || 'Poll' }}
         </p>
         <p v-if="p.multiple && canVote" class="mt-1 text-sm text-b-muted">
@@ -122,27 +141,25 @@ onMounted(load)
             :is="canVote ? 'button' : 'div'"
             :type="canVote ? 'button' : undefined"
             :aria-pressed="canVote ? selected.has(option.id) : undefined"
-            class="poll-option relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-md border px-4 py-2 text-left text-sm text-b-ink"
+            class="poll-option relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-brand border px-3.5 py-2 text-left text-[15px] text-b-ink"
             :class="[
-              isMine(option.id) ? 'border-[var(--brand-primary)]' : 'border-b-border',
-              canVote ? 'cursor-pointer hover:border-[var(--brand-primary)]' : '',
+              isMine(option.id) ? 'border-brand' : 'border-b-border',
+              canVote ? 'cursor-pointer hover:border-brand' : '',
             ]"
             @click="canVote && toggle(option.id)"
           >
             <span
               v-if="poll.results"
               class="poll-bar absolute inset-y-0 left-0"
-              :class="isMine(option.id) ? 'bg-b-sky/45' : 'bg-b-surface2'"
+              :class="isMine(option.id) ? 'bg-brand/14' : 'bg-b-surface2'"
               :style="{ width: `${percent(option.id)}%` }"
             />
             <span
               v-if="canVote || state === 'closed' || isMine(option.id)"
               class="relative flex h-5 w-5 shrink-0 items-center justify-center border"
               :class="[
-                p.multiple ? 'rounded' : 'rounded-full',
-                isMine(option.id)
-                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
-                  : 'border-b-subtle',
+                p.multiple ? 'rounded-chip' : 'rounded-full',
+                isMine(option.id) ? 'border-brand bg-brand text-brand-on' : 'border-b-subtle',
               ]"
             >
               <AppIcon v-if="isMine(option.id)" icon="check" class="text-[14px]" />
@@ -151,7 +168,10 @@ onMounted(load)
               {{ option.text }}
               <span v-if="voted && isMine(option.id)" class="sr-only">(your vote)</span>
             </span>
-            <span v-if="poll.results" class="relative shrink-0 font-mono text-xs text-b-ink2">
+            <span
+              v-if="poll.results"
+              class="relative shrink-0 font-mono text-[13px] tabular-nums text-b-ink2"
+            >
               {{ percent(option.id) }}%
               <span class="text-b-muted">({{ votes.get(option.id) ?? 0 }})</span>
             </span>

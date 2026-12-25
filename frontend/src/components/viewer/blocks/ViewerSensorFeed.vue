@@ -21,6 +21,13 @@ const props = defineProps<{
 
 const mqtt = useMqttStore()
 
+const DOT: Record<string, string> = {
+  open: 'bg-st-success',
+  connecting: 'bg-st-warning motion-safe:animate-pulse',
+  closed: 'bg-st-danger',
+  error: 'bg-st-danger',
+}
+
 const rawLog = ref<LogEntry[]>([])
 
 const resolvedTopics = computed(() => props.topics ?? [])
@@ -105,300 +112,82 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="sf-widget">
-    <!-- Header -->
-    <div class="sf-header">
-      <MqttStatusBar
-        :statuses="statuses"
-        :topics="resolvedTopics"
-        :exhausted="exhausted"
-        :on-reconnect="reconnectAll"
-      />
-      <p v-if="title" class="sf-title">{{ title }}</p>
+  <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
+    <MqttStatusBar
+      :statuses="statuses"
+      :topics="resolvedTopics"
+      :exhausted="exhausted"
+      :on-reconnect="reconnectAll"
+    />
+    <p v-if="title" class="display px-4 pt-4 text-[15px] font-semibold text-b-ink">{{ title }}</p>
+
+    <div v-if="!resolvedTopics.length" class="px-4 py-6 text-center text-[13px] text-b-muted">
+      No topics configured.
     </div>
 
-    <!-- Empty state -->
-    <div v-if="!resolvedTopics.length" class="sf-empty">No topics configured.</div>
-
     <!-- ── TABLE MODE ──────────────────────────────────────────────────── -->
-    <template v-else-if="mode === 'table'">
-      <div class="sf-table">
-        <div v-for="s in topicStates" :key="s.topic" class="sf-row">
-          <span
-            class="sf-dot"
-            :class="{
-              'sf-dot--open': s.status === 'open',
-              'sf-dot--connecting': s.status === 'connecting',
-              'sf-dot--error': s.status === 'error' || s.status === 'closed',
-            }"
-          />
-          <span class="sf-row-topic">{{ s.topic }}</span>
-          <span class="sf-row-value" :class="{ 'sf-row-value--empty': s.value === null }">
-            {{ s.value ?? '—' }}
-          </span>
-          <span v-if="showTimestamps !== false" class="sf-row-ts">
-            {{ s.ts ? formatTs(s.ts) : '—' }}
-          </span>
-        </div>
+    <div v-else-if="mode === 'table'" class="divide-y divide-b-border">
+      <div v-for="s in topicStates" :key="s.topic" class="flex items-center gap-3 px-4 py-2.5">
+        <span class="size-2 shrink-0 rounded-full" :class="DOT[s.status]" />
+        <span class="min-w-0 flex-1 truncate font-mono text-[12px] text-b-muted">{{
+          s.topic
+        }}</span>
+        <span
+          class="whitespace-nowrap font-mono text-[14px] tabular-nums"
+          :class="s.value === null ? 'text-b-muted' : 'font-semibold text-b-ink'"
+        >
+          {{ s.value ?? '—' }}
+        </span>
+        <span
+          v-if="showTimestamps !== false"
+          class="w-18 shrink-0 text-right font-mono text-[12px] tabular-nums text-b-muted"
+        >
+          {{ s.ts ? formatTs(s.ts) : '—' }}
+        </span>
       </div>
-    </template>
+    </div>
 
     <!-- ── CARDS MODE ──────────────────────────────────────────────────── -->
-    <template v-else-if="mode === 'cards'">
-      <div class="sf-cards">
-        <div v-for="s in topicStates" :key="s.topic" class="sf-card">
-          <div class="sf-card-header">
-            <span
-              class="sf-dot"
-              :class="{
-                'sf-dot--open': s.status === 'open',
-                'sf-dot--connecting': s.status === 'connecting',
-                'sf-dot--error': s.status === 'error' || s.status === 'closed',
-              }"
-            />
-            <span class="sf-card-topic">{{ s.topic }}</span>
-          </div>
-          <div class="sf-card-value" :class="{ 'sf-card-value--empty': s.value === null }">
-            {{ s.value ?? '—' }}
-          </div>
-          <div v-if="showTimestamps !== false" class="sf-card-ts">
-            {{ s.ts ? formatTs(s.ts) : 'Waiting…' }}
-          </div>
+    <!-- Cells split by hairlines: the 1px gaps show the colour behind them -->
+    <div
+      v-else-if="mode === 'cards'"
+      class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px border-t border-b-border bg-b-border"
+    >
+      <div v-for="s in topicStates" :key="s.topic" class="min-w-0 bg-b-card p-4">
+        <div class="flex items-center gap-2">
+          <span class="size-2 shrink-0 rounded-full" :class="DOT[s.status]" />
+          <span class="min-w-0 truncate font-mono text-[12px] text-b-muted">{{ s.topic }}</span>
+        </div>
+        <div
+          class="mt-2 truncate font-mono text-[22px] leading-tight tabular-nums"
+          :class="s.value === null ? 'text-b-muted' : 'font-semibold text-b-ink'"
+        >
+          {{ s.value ?? '—' }}
+        </div>
+        <div
+          v-if="showTimestamps !== false"
+          class="mt-1 font-mono text-[12px] tabular-nums text-b-muted"
+        >
+          {{ s.ts ? formatTs(s.ts) : 'Waiting…' }}
         </div>
       </div>
-    </template>
+    </div>
 
     <!-- ── RAW MODE ────────────────────────────────────────────────────── -->
-    <template v-else-if="mode === 'raw'">
-      <div class="sf-log">
-        <div v-if="!rawLog.length" class="sf-log-empty">Waiting for messages…</div>
-        <div v-for="(entry, i) in rawLog" :key="i" class="sf-log-row">
-          <span class="sf-log-ts">{{ formatTs(entry.ts) }}</span>
-          <span class="sf-log-topic">{{ entry.topic }}</span>
-          <span class="sf-log-val">{{ entry.value }}</span>
-        </div>
+    <div
+      v-else-if="mode === 'raw'"
+      class="code-dark mt-4 max-h-70 overflow-y-auto bg-(--code-panel) p-4 font-mono text-[12px] leading-relaxed"
+      role="log"
+      aria-live="off"
+      tabindex="0"
+      :aria-label="title || 'Messages'"
+    >
+      <div v-if="!rawLog.length" class="text-(--code-muted)">Waiting for messages…</div>
+      <div v-for="(entry, i) in rawLog" :key="i" class="flex gap-3">
+        <span class="w-18 shrink-0 tabular-nums text-(--code-muted)">{{ formatTs(entry.ts) }}</span>
+        <span class="max-w-45 shrink-0 truncate text-(--code-muted)">{{ entry.topic }}</span>
+        <span class="min-w-0 flex-1 truncate text-(--code-ink)">{{ entry.value }}</span>
       </div>
-    </template>
+    </div>
   </div>
 </template>
-
-<style scoped>
-.sf-widget {
-  background: var(--surface, #f8f9fa);
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--border-radius, 8px);
-  padding: 0.75rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.sf-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.sf-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-primary, #374151);
-  margin: 0;
-}
-
-.sf-empty {
-  font-size: 0.75rem;
-  color: var(--text-secondary, #9ca3af);
-  text-align: center;
-  padding: 1rem 0;
-}
-
-/* ── Table ── */
-.sf-table {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--brand-radius);
-  overflow: hidden;
-}
-
-.sf-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--color-border, #f3f4f6);
-}
-.sf-row:last-child {
-  border-bottom: none;
-}
-.sf-row:nth-child(even) {
-  background: rgba(0, 0, 0, 0.015);
-}
-
-.sf-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.sf-dot--open {
-  background: #22c55e;
-}
-.sf-dot--connecting {
-  background: #f59e0b;
-  animation: sf-pulse 1s infinite;
-}
-.sf-dot--error {
-  background: #ef4444;
-}
-
-@keyframes sf-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.sf-row-topic {
-  font-size: 0.7rem;
-  font-family: var(--font-mono);
-  color: var(--text-secondary, #6b7280);
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sf-row-value {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text-primary, #111827);
-  font-family: var(--font-mono);
-  white-space: nowrap;
-}
-.sf-row-value--empty {
-  color: var(--text-secondary, #9ca3af);
-  font-weight: 400;
-}
-
-.sf-row-ts {
-  font-size: 0.65rem;
-  color: var(--text-secondary, #9ca3af);
-  white-space: nowrap;
-  flex-shrink: 0;
-  width: 64px;
-  text-align: right;
-}
-
-/* ── Cards ── */
-.sf-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.5rem;
-}
-
-.sf-card {
-  background: white;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--brand-radius);
-  padding: 0.625rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.sf-card-header {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.sf-card-topic {
-  font-size: 0.65rem;
-  font-family: var(--font-mono);
-  color: var(--text-secondary, #6b7280);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-
-.sf-card-value {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--text-primary, #111827);
-  font-family: var(--font-mono);
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sf-card-value--empty {
-  color: var(--text-secondary, #9ca3af);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.sf-card-ts {
-  font-size: 0.6rem;
-  color: var(--text-secondary, #9ca3af);
-}
-
-/* ── Raw log ── */
-.sf-log {
-  max-height: 280px;
-  overflow-y: auto;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--brand-radius);
-  background: #0f172a;
-  padding: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.sf-log-empty {
-  font-size: 0.7rem;
-  color: #64748b;
-  text-align: center;
-  padding: 0.5rem 0;
-  font-family: var(--font-mono);
-}
-
-.sf-log-row {
-  display: flex;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  line-height: 1.5;
-  overflow: hidden;
-}
-
-.sf-log-ts {
-  color: #64748b;
-  flex-shrink: 0;
-  width: 72px;
-}
-
-.sf-log-topic {
-  color: #38bdf8;
-  flex-shrink: 0;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sf-log-val {
-  color: #e2e8f0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

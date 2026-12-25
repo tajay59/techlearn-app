@@ -8,7 +8,7 @@ vi.mock('vuetify', () => ({
 const { default: ViewerComparisonTable } = await import('./ViewerComparisonTable.vue')
 
 const tokens = document.createElement('style')
-tokens.textContent = ':root { --b-ink: #0e1116; --b-card: #ffffff; }'
+tokens.textContent = ':root { --b-ink: #0e1116; --b-card: #ffffff; --b-surface: #f8f9fb; }'
 document.head.appendChild(tokens)
 
 const stubs = {

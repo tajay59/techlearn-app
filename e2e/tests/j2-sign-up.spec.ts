@@ -16,7 +16,7 @@ import { unique } from '../helpers/env.ts'
 import { codeIn, mailsTo, mailTo } from '../helpers/mail.ts'
 import { expect, test, type Page } from '../helpers/test.ts'
 
-const VERIFY = 'Verify your TechLearn email'
+const VERIFY = 'Your TechLearn sign-up code'
 
 interface Details {
   username: string

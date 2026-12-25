@@ -211,10 +211,10 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
       <!-- Empty state -->
       <div
         v-if="resolvedColumns.length === 0"
-        class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-10"
+        class="flex flex-col items-center justify-center gap-2 bg-b-surface rounded-brand py-10"
       >
-        <AppIcon icon="table_chart" class="text-4xl text-gray-300" />
-        <span class="text-xs text-gray-600">No columns configured</span>
+        <AppIcon icon="table_chart" class="text-4xl text-b-faint" />
+        <span class="text-xs text-b-muted">No columns configured</span>
       </div>
 
       <template v-else>
@@ -223,13 +223,13 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           <AppIcon
             icon="search"
             size="18"
-            class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            class="absolute left-3 top-1/2 -translate-y-1/2 text-b-muted pointer-events-none"
           />
           <input
             v-model="searchQuery"
             type="text"
-            class="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-xl outline-none bg-white transition-colors"
-            style="focus: border-blue-400"
+            class="w-full pl-9 pr-3 py-2 text-sm border border-b-border rounded-brand outline-none bg-b-card transition-colors"
+            style="focus: border-brand"
             placeholder="Search…"
           />
         </div>
@@ -237,13 +237,16 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
         <!-- Table -->
         <div
           :style="tableContainerStyle"
-          class="rounded-xl"
-          :class="{ 'border border-gray-200': !hasBorderWrapper }"
+          class="rounded-brand"
+          tabindex="0"
+          role="region"
+          :aria-label="caption || 'Table'"
+          :class="{ 'border border-b-border': !hasBorderWrapper }"
         >
           <table class="w-full text-sm border-collapse" style="min-width: 100%">
             <caption
               v-if="caption"
-              class="text-xs text-gray-500 italic pb-2 text-left px-1 caption-top"
+              class="caption-top px-4 py-2.5 text-left text-[13px] text-b-muted"
             >
               {{
                 caption
@@ -261,14 +264,14 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                     width: col.width || undefined,
                     padding: headPad,
                     ...(bordered
-                      ? { border: '1px solid #e5e7eb' }
-                      : { borderBottom: '2px solid #e5e7eb' }),
+                      ? { border: '1px solid var(--b-border)' }
+                      : { borderBottom: '1px solid var(--b-border-2)' }),
                   }"
-                  class="text-xs font-semibold uppercase tracking-wide text-balance select-none"
+                  class="text-[13px] font-semibold text-balance select-none"
                   :class="[
-                    !headerBg ? 'bg-gray-50' : '',
-                    !headerColor ? 'text-gray-600' : '',
-                    isSortable(col) ? 'cursor-pointer transition-all hover:brightness-95' : '',
+                    !headerBg ? 'bg-b-surface' : '',
+                    !headerColor ? 'text-b-ink2' : '',
+                    isSortable(col) ? 'cursor-pointer hover:bg-b-surface2' : '',
                   ]"
                   @click="toggleSort(col)"
                 >
@@ -279,7 +282,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                     <template v-if="isSortable(col)">
                       <span
                         v-if="getSortSpec(col.key)"
-                        class="inline-flex items-center gap-0.5 text-blue-500"
+                        class="inline-flex items-center gap-0.5 text-brand"
                       >
                         <AppIcon
                           :icon="
@@ -293,19 +296,19 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                           >{{ getSortPriority(col.key) }}</span
                         >
                       </span>
-                      <AppIcon icon="unfold_more" size="13" class="text-gray-300" v-else />
+                      <AppIcon icon="unfold_more" size="13" class="text-b-faint" v-else />
                     </template>
                   </span>
                 </th>
               </tr>
             </thead>
 
-            <tbody class="divide-y divide-gray-100">
+            <tbody class="divide-y divide-b-border">
               <tr
                 v-for="(row, ri) in pagedRows"
                 :key="ri"
                 class="transition-colors"
-                :class="striped && ri % 2 === 1 ? 'bg-gray-50/60' : 'hover:bg-gray-50/40'"
+                :class="striped && ri % 2 === 1 ? 'bg-b-surface' : ''"
               >
                 <td
                   v-for="col in resolvedColumns"
@@ -313,9 +316,9 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
                   :style="{
                     textAlign: col.align ?? 'left',
                     padding: cellPad,
-                    ...(bordered ? { border: '1px solid #e5e7eb' } : {}),
+                    ...(bordered ? { border: '1px solid var(--b-border)' } : {}),
                   }"
-                  class="text-gray-700"
+                  class="text-b-ink"
                   v-html="renderInlineMarkdown(String(row[col.key] ?? ''))"
                 />
               </tr>
@@ -324,7 +327,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
               <tr v-if="pagedRows.length === 0">
                 <td
                   :colspan="resolvedColumns.length"
-                  class="text-center text-xs text-gray-600 italic py-8"
+                  class="py-8 text-center text-[13px] text-b-muted"
                 >
                   {{ searchQuery ? 'No matching rows' : 'No data' }}
                 </td>
@@ -338,7 +341,7 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           v-if="pageSize > 0 && (totalPages > 1 || sortedRows.length > 0)"
           class="flex items-center justify-between mt-2 px-1"
         >
-          <span class="text-xs text-gray-600">
+          <span class="font-mono text-[12px] text-b-muted">
             {{
               sortedRows.length === 0
                 ? '0 rows'
@@ -347,17 +350,21 @@ const hasBorderWrapper = computed(() => !!(props.borderWidth || shellStyle.value
           </span>
           <div v-if="totalPages > 1" class="flex items-center gap-0.5">
             <button
-              class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              class="btn-icon"
+              aria-label="Previous page"
               :disabled="currentPage <= 1"
               @click="currentPage--"
             >
               <AppIcon icon="chevron_left" size="16" />
             </button>
-            <span class="text-xs text-gray-600 px-2 min-w-14 text-center">
+            <span class="min-w-14 px-2 text-center font-mono text-[12px] text-b-muted">
               {{ currentPage }} / {{ totalPages }}
             </span>
             <button
-              class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              class="btn-icon"
+              aria-label="Next page"
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
             >

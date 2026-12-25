@@ -130,18 +130,18 @@ const imgStyle = computed(() => {
         <!-- Empty state -->
         <div
           v-else
-          class="flex flex-col items-center justify-center gap-2 bg-gray-100 rounded-xl"
+          class="flex flex-col items-center justify-center gap-2 bg-b-surface2 rounded-brand"
           :style="{ height: props.height || '160px' }"
         >
-          <AppIcon icon="image" class="text-4xl text-gray-300" />
-          <span class="text-xs text-gray-600">{{ alt || 'No image selected' }}</span>
+          <AppIcon icon="image" class="text-4xl text-b-faint" />
+          <span class="text-xs text-b-muted">{{ alt || 'No image selected' }}</span>
         </div>
 
-        <figcaption v-if="caption" class="text-center text-sm text-gray-600 mt-2 px-2">
+        <figcaption v-if="caption" class="mt-2.5 text-center text-[13px] text-b-muted">
           {{ caption }}
         </figcaption>
 
-        <p v-if="credits" class="text-[11px] text-gray-600 italic mt-1 px-2 text-right">
+        <p v-if="credits" class="mt-1 text-right text-[12px] text-b-muted">
           {{ credits }}
         </p>
       </figure>

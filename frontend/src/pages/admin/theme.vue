@@ -158,218 +158,209 @@ function useDefaults() {
 </script>
 
 <template>
-  <AdminLayout>
-    <div class="min-h-screen bg-b-surface text-b-ink">
-      <header
-        class="sticky top-0 z-10 bg-b-card border-b border-b-border px-4 md:px-7 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2"
-      >
-        <h1 class="display text-[20px] font-semibold leading-tight mr-auto">Theme</h1>
-        <p class="text-[13px] text-b-muted max-md:order-last max-md:w-full" role="status">
-          {{ state }}
-        </p>
-        <VBtn variant="outlined" color="var(--b-ink)" :disabled="loading" @click="useDefaults"
-          >Use defaults</VBtn
-        >
-        <VBtn :disabled="!canSave" :loading="saving" @click="save">Save</VBtn>
-      </header>
+  <AdminLayout title="Theme">
+    <template #actions>
+      <p class="text-[13px] text-b-muted max-sm:order-last max-sm:w-full" role="status">
+        {{ state }}
+      </p>
+      <button type="button" class="btn" :disabled="loading" @click="useDefaults">
+        Use defaults
+      </button>
+      <VBtn :disabled="!canSave" :loading="saving" @click="save">Save</VBtn>
+    </template>
 
-      <div class="max-w-content px-4 md:px-7 py-7">
-        <VAlert v-if="loadFailed" type="error" variant="tonal">
-          The theme couldn’t be loaded, so it can’t be changed here now.
-          <template #append>
-            <VBtn variant="outlined" size="small" @click="load">Try again</VBtn>
-          </template>
-        </VAlert>
+    <div class="max-w-content">
+      <VAlert v-if="loadFailed" type="error" variant="tonal">
+        The theme couldn’t be loaded, so it can’t be changed here now.
+        <template #append>
+          <VBtn variant="outlined" size="small" @click="load">Try again</VBtn>
+        </template>
+      </VAlert>
 
-        <div
-          v-else-if="loading"
-          class="h-[420px] rounded-brand border border-b-border bg-b-card animate-pulse"
-          aria-hidden="true"
-        />
+      <div v-else-if="loading" class="skeleton h-[420px]" role="status" aria-label="Loading" />
 
-        <div v-else class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
-          <div class="bg-b-card border border-b-border rounded-brand divide-y divide-b-border">
-            <VAlert v-if="failed" type="error" variant="tonal" class="m-5" role="alert">{{
-              failed
-            }}</VAlert>
+      <div v-else class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+        <div class="bg-b-card border border-b-border rounded-brand divide-y divide-b-border">
+          <VAlert v-if="failed" type="error" variant="tonal" class="m-5" role="alert">{{
+            failed
+          }}</VAlert>
 
-            <!-- Brand colour -->
-            <section class="theme-part" aria-labelledby="brand-title">
-              <div>
-                <h2 id="brand-title" class="theme-title">Brand colour</h2>
-                <p class="theme-help">
-                  The main buttons, links, the current item, progress bars and the first line of a
-                  chart. It has to be dark enough to read as text and to carry white text.
-                </p>
-              </div>
-              <div class="flex flex-col gap-4 min-w-0">
-                <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Preset colours">
-                  <label v-for="p in PRESETS" :key="p.light" class="theme-option pl-1.5 pr-3">
-                    <input
-                      v-model="light"
-                      type="radio"
-                      name="brand"
-                      :value="p.light"
-                      class="sr-only"
-                    />
-                    <span
-                      class="w-7 h-7 rounded-chip grid place-items-center text-white"
-                      :style="{ background: p.light }"
-                    >
-                      <AppIcon v-if="light === p.light" icon="check" size="18" />
-                    </span>
-                    {{ p.name }}
-                  </label>
-                </div>
-                <div class="flex items-start gap-2">
+          <!-- Brand colour -->
+          <section class="theme-part" aria-labelledby="brand-title">
+            <div>
+              <h2 id="brand-title" class="theme-title">Brand colour</h2>
+              <p class="theme-help">
+                The main buttons, links, the current item, progress bars and the first line of a
+                chart. It has to be dark enough to read as text and to carry white text.
+              </p>
+            </div>
+            <div class="flex flex-col gap-4 min-w-0">
+              <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Preset colours">
+                <label v-for="p in PRESETS" :key="p.light" class="theme-option pl-1.5 pr-3">
                   <input
                     v-model="light"
-                    type="color"
-                    class="theme-well"
-                    aria-label="Pick a brand colour"
-                  />
-                  <VTextField
-                    v-model="lightText"
-                    label="Your own colour"
-                    class="theme-hex"
-                    maxlength="7"
-                    spellcheck="false"
-                    density="compact"
-                    :error-messages="lightTextBad ? 'Six hex digits, such as #133250' : ''"
-                  />
-                </div>
-                <ColourCheck
-                  :colour="light"
-                  :checks="measureLight(light)"
-                  :nearest="nearestLight(light)"
-                  too="light"
-                  @use="light = $event"
-                />
-              </div>
-            </section>
-
-            <!-- Dark mode -->
-            <section class="theme-part" aria-labelledby="dark-title">
-              <div>
-                <h2 id="dark-title" class="theme-title">Brand colour in dark mode</h2>
-                <p class="theme-help">
-                  The site has no dark mode yet. This is the colour it will use, so you can settle
-                  it now.
-                </p>
-              </div>
-              <div class="flex flex-col gap-4 min-w-0">
-                <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Dark mode colour">
-                  <label class="theme-option px-3">
-                    <input
-                      type="radio"
-                      name="dark"
-                      class="sr-only"
-                      :checked="!ownDark"
-                      @change="ownDark = null"
-                    />
-                    <AppIcon v-if="!ownDark" icon="check" size="18" />
-                    Made from the brand colour
-                  </label>
-                  <label class="theme-option px-3">
-                    <input
-                      type="radio"
-                      name="dark"
-                      class="sr-only"
-                      :checked="!!ownDark"
-                      @change="chooseOwnDark"
-                    />
-                    <AppIcon v-if="ownDark" icon="check" size="18" />
-                    My own
-                  </label>
-                </div>
-                <div v-if="ownDark" class="flex items-start gap-2">
-                  <input
-                    v-model="ownDark"
-                    type="color"
-                    class="theme-well"
-                    aria-label="Pick a colour for dark mode"
-                  />
-                  <VTextField
-                    v-model="darkText"
-                    label="Your own colour"
-                    class="theme-hex"
-                    maxlength="7"
-                    spellcheck="false"
-                    density="compact"
-                    :error-messages="darkTextBad ? 'Six hex digits, such as #4e93d5' : ''"
-                  />
-                </div>
-                <ColourCheck
-                  data-theme="dark"
-                  :colour="dark"
-                  :checks="measureDark(dark)"
-                  :nearest="nearestDark(dark)"
-                  too="dark"
-                  @use="ownDark = $event"
-                />
-              </div>
-            </section>
-
-            <!-- Corners -->
-            <section class="theme-part" aria-labelledby="radius-title">
-              <div>
-                <h2 id="radius-title" class="theme-title">Corners</h2>
-                <p class="theme-help">
-                  Cards, buttons, fields and panels. Chips and tags are never rounder than 4 px.
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="radius-title">
-                <label v-for="px in RADII" :key="px" class="theme-option pl-2 pr-3">
-                  <input v-model="radius" type="radio" name="radius" :value="px" class="sr-only" />
-                  <span
-                    class="w-7 h-7 border-t-2 border-l-2 border-b-ink2"
-                    :style="{ borderTopLeftRadius: `${px}px` }"
-                  />
-                  <span class="font-mono text-[12px]">{{ px }} px</span>
-                </label>
-              </div>
-            </section>
-
-            <!-- Font -->
-            <section class="theme-part" aria-labelledby="font-title">
-              <div>
-                <h2 id="font-title" class="theme-title">Site font</h2>
-                <p class="theme-help">
-                  Text and controls everywhere. Headings stay in Inter Tight and data in JetBrains
-                  Mono. Authors choose a tutorial’s own fonts in the builder.
-                </p>
-              </div>
-              <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="font-title">
-                <label
-                  v-for="f in SITE_FONTS"
-                  :key="f.name"
-                  class="theme-option px-3 py-2 w-full justify-between"
-                  :style="{ fontFamily: f.family }"
-                >
-                  <input
-                    v-model="family"
                     type="radio"
-                    name="font"
-                    :value="f.family"
+                    name="brand"
+                    :value="p.light"
                     class="sr-only"
                   />
-                  <span class="flex items-center gap-2 text-[15px] font-medium">
-                    {{ f.name }}
-                    <AppIcon v-if="family === f.family" icon="check" size="18" />
-                  </span>
-                  <span class="text-[14px] font-normal text-b-muted truncate max-sm:hidden"
-                    >Read the sensor every 250 ms</span
+                  <span
+                    class="w-7 h-7 rounded-chip grid place-items-center text-white"
+                    :style="{ background: p.light }"
                   >
+                    <AppIcon v-if="light === p.light" icon="check" size="18" />
+                  </span>
+                  {{ p.name }}
                 </label>
               </div>
-            </section>
-          </div>
+              <div class="flex items-start gap-2">
+                <input
+                  v-model="light"
+                  type="color"
+                  class="theme-well"
+                  aria-label="Pick a brand colour"
+                />
+                <VTextField
+                  v-model="lightText"
+                  label="Your own colour"
+                  class="theme-hex"
+                  maxlength="7"
+                  spellcheck="false"
+                  density="compact"
+                  :error-messages="lightTextBad ? 'Six hex digits, such as #133250' : ''"
+                />
+              </div>
+              <ColourCheck
+                :colour="light"
+                :checks="measureLight(light)"
+                :nearest="nearestLight(light)"
+                too="light"
+                @use="light = $event"
+              />
+            </div>
+          </section>
 
-          <aside class="lg:sticky lg:top-20 flex flex-col gap-4" aria-label="Preview">
-            <ThemePreview label="Light" />
-            <ThemePreview label="Dark, when it comes" data-theme="dark" />
-          </aside>
+          <!-- Dark mode -->
+          <section class="theme-part" aria-labelledby="dark-title">
+            <div>
+              <h2 id="dark-title" class="theme-title">Brand colour in dark mode</h2>
+              <p class="theme-help">
+                The site has no dark mode yet. This is the colour it will use, so you can settle it
+                now.
+              </p>
+            </div>
+            <div class="flex flex-col gap-4 min-w-0">
+              <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Dark mode colour">
+                <label class="theme-option px-3">
+                  <input
+                    type="radio"
+                    name="dark"
+                    class="sr-only"
+                    :checked="!ownDark"
+                    @change="ownDark = null"
+                  />
+                  <AppIcon v-if="!ownDark" icon="check" size="18" />
+                  Made from the brand colour
+                </label>
+                <label class="theme-option px-3">
+                  <input
+                    type="radio"
+                    name="dark"
+                    class="sr-only"
+                    :checked="!!ownDark"
+                    @change="chooseOwnDark"
+                  />
+                  <AppIcon v-if="ownDark" icon="check" size="18" />
+                  My own
+                </label>
+              </div>
+              <div v-if="ownDark" class="flex items-start gap-2">
+                <input
+                  v-model="ownDark"
+                  type="color"
+                  class="theme-well"
+                  aria-label="Pick a colour for dark mode"
+                />
+                <VTextField
+                  v-model="darkText"
+                  label="Your own colour"
+                  class="theme-hex"
+                  maxlength="7"
+                  spellcheck="false"
+                  density="compact"
+                  :error-messages="darkTextBad ? 'Six hex digits, such as #4e93d5' : ''"
+                />
+              </div>
+              <ColourCheck
+                data-theme="dark"
+                :colour="dark"
+                :checks="measureDark(dark)"
+                :nearest="nearestDark(dark)"
+                too="dark"
+                @use="ownDark = $event"
+              />
+            </div>
+          </section>
+
+          <!-- Corners -->
+          <section class="theme-part" aria-labelledby="radius-title">
+            <div>
+              <h2 id="radius-title" class="theme-title">Corners</h2>
+              <p class="theme-help">
+                Cards, buttons, fields and panels. Chips and tags are never rounder than 4 px.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="radius-title">
+              <label v-for="px in RADII" :key="px" class="theme-option pl-2 pr-3">
+                <input v-model="radius" type="radio" name="radius" :value="px" class="sr-only" />
+                <span
+                  class="w-7 h-7 border-t-2 border-l-2 border-b-ink2"
+                  :style="{ borderTopLeftRadius: `${px}px` }"
+                />
+                <span class="font-mono text-[12px]">{{ px }} px</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Font -->
+          <section class="theme-part" aria-labelledby="font-title">
+            <div>
+              <h2 id="font-title" class="theme-title">Site font</h2>
+              <p class="theme-help">
+                Text and controls everywhere. Headings stay in Inter Tight and data in JetBrains
+                Mono. Authors choose a tutorial’s own fonts in the builder.
+              </p>
+            </div>
+            <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="font-title">
+              <label
+                v-for="f in SITE_FONTS"
+                :key="f.name"
+                class="theme-option px-3 py-2 w-full justify-between"
+                :style="{ fontFamily: f.family }"
+              >
+                <input
+                  v-model="family"
+                  type="radio"
+                  name="font"
+                  :value="f.family"
+                  class="sr-only"
+                />
+                <span class="flex items-center gap-2 text-[15px] font-medium">
+                  {{ f.name }}
+                  <AppIcon v-if="family === f.family" icon="check" size="18" />
+                </span>
+                <span class="text-[14px] font-normal text-b-muted truncate max-sm:hidden"
+                  >Read the sensor every 250 ms</span
+                >
+              </label>
+            </div>
+          </section>
         </div>
+
+        <aside class="lg:sticky lg:top-20 flex flex-col gap-4" aria-label="Preview">
+          <ThemePreview label="Light" />
+          <ThemePreview label="Dark, when it comes" data-theme="dark" />
+        </aside>
       </div>
     </div>
   </AdminLayout>

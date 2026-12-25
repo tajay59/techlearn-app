@@ -1,50 +1,41 @@
-﻿<template>
+<template>
   <div
-    class="gs-block relative rounded-xl border-2 transition-all cursor-pointer group"
+    class="gs-block group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
     :class="{
-      'border-blue-500 shadow-lg shadow-blue-100': selected && !preview,
-      'border-transparent hover:border-gray-300': !selected && !preview,
+      'border-brand': selected && !preview,
+      'border-transparent hover:border-b-border2': !selected && !preview,
       'border-transparent': preview,
       'opacity-50': !block.visible && !preview,
     }"
     :style="blockWrapperStyle"
     @click.stop="emit('select')"
   >
-    <!-- Drag handle (edit mode only) -->
+    <!-- Drag handle (edit mode only): shown on hover, for the selected block, and
+         when the keyboard reaches its buttons -->
     <div
       v-if="!preview"
-      class="absolute top-0 left-0 right-0 h-8 flex items-center justify-between px-3 rounded-t-lg cursor-grab opacity-0 group-hover:opacity-100 transition-opacity z-10"
-      :class="selected ? 'bg-blue-500 opacity-100' : 'bg-gray-800/70'"
+      class="absolute inset-x-0 top-0 z-10 flex h-8 cursor-grab items-center gap-1.5 bg-brand pl-2 pr-1 font-sans text-brand-on opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+      :class="selected && '!opacity-100'"
     >
-      <div class="flex items-center gap-1.5">
-        <AppIcon icon="drag_indicator" class="text-[14px] text-white/70" />
-        <AppIcon :icon="icon(block.type)" class="text-[14px] text-white/80" />
-        <span class="text-xs text-white/90 font-medium truncate max-w-[140px]">{{
-          label(block)
-        }}</span>
-      </div>
-      <div class="flex items-center gap-0.5">
-        <VBtn
-          icon
-          size="x-small"
-          variant="text"
-          class="text-white/70 hover:text-white hover:bg-white/20!"
-          title="Edit block"
-          @click.stop="ui.showDrawer(block)"
-        >
-          <AppIcon icon="edit" class="text-[14px]" />
-        </VBtn>
-        <VBtn
-          icon
-          size="x-small"
-          variant="text"
-          class="text-white/70 hover:text-white hover:bg-white/20!"
-          title="Remove block"
-          @click.stop="emit('remove')"
-        >
-          <AppIcon icon="close" class="text-[14px]" />
-        </VBtn>
-      </div>
+      <AppIcon icon="drag_indicator" size="16" />
+      <AppIcon :icon="icon(block.type)" size="16" />
+      <span class="mr-auto truncate text-[12.5px] font-medium">{{ label(block) }}</span>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        title="Edit block"
+        @click.stop="ui.showDrawer(block)"
+      >
+        <AppIcon icon="edit" size="16" />
+      </button>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        title="Remove block"
+        @click.stop="emit('remove')"
+      >
+        <AppIcon icon="close" size="16" />
+      </button>
     </div>
 
     <p
@@ -134,19 +125,16 @@
       <!-- Unknown / fallback -->
       <div
         v-else
-        class="flex flex-col items-center justify-center gap-2 text-gray-400 h-full py-4 px-3"
+        class="flex h-full flex-col items-center justify-center gap-1.5 px-3 py-4 font-sans text-b-muted"
       >
-        <AppIcon :icon="icon(block.type)" class="text-3xl text-gray-300" />
-        <span class="text-xs font-medium text-gray-500 capitalize">{{
+        <AppIcon :icon="icon(block.type)" size="24" />
+        <span class="text-[13px] font-medium capitalize text-b-ink2">{{
           block.type.replace(/_/g, ' ')
         }}</span>
-        <span v-if="(block.props as any).topic" class="text-[10px] text-gray-300 font-mono">{{
-          (block.props as any).topic
-        }}</span>
         <span
-          v-else-if="(block.props as any).embed_url"
-          class="text-[10px] text-gray-300 truncate max-w-[200px]"
-          >{{ (block.props as any).embed_url }}</span
+          v-if="(block.props as any).topic || (block.props as any).embed_url"
+          class="max-w-[240px] truncate font-mono text-[12px]"
+          >{{ (block.props as any).topic || (block.props as any).embed_url }}</span
         >
       </div>
     </div>
@@ -298,7 +286,6 @@ const SIM_TYPES = [
 
 <style scoped>
 .gs-block {
-  background: rgba(255, 255, 255, 0); /* background: white;  */
   min-height: 60px;
 }
 </style>

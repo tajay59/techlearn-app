@@ -70,7 +70,7 @@ const shellStyle = computed(() => {
   const s: Record<string, string> = {
     borderRadius: 'var(--brand-radius)',
     overflow: 'hidden',
-    border: '1px solid #e5e7eb',
+    border: '1px solid var(--b-border)',
   }
   if (props.bgOverride) s.backgroundColor = props.bgOverride
   if (props.borderWidth) {
@@ -92,9 +92,12 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <!-- Empty state -->
-      <div v-if="isEmpty" class="flex flex-col items-center justify-center gap-2 py-12 bg-gray-50">
-        <AppIcon icon="html" class="text-4xl text-gray-300" />
-        <span class="text-xs text-gray-600">No HTML content</span>
+      <div
+        v-if="isEmpty"
+        class="flex flex-col items-center justify-center gap-2 py-12 bg-b-surface"
+      >
+        <AppIcon icon="html" class="text-4xl text-b-faint" />
+        <span class="text-xs text-b-muted">No HTML content</span>
       </div>
 
       <!-- Always sandboxed with scripts only, never allow-same-origin: the

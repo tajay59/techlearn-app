@@ -1,8 +1,9 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -15,10 +16,10 @@ function update(key: string, value: unknown) {
 const tab = ref('component')
 
 const VARIANTS = [
-  { value: 'note', label: 'Note', dot: '#60a5fa', pill: '#dbeafe', pillText: '#1e40af' },
-  { value: 'warning', label: 'Warning', dot: '#f59e0b', pill: '#fef3c7', pillText: '#92400e' },
-  { value: 'tip', label: 'Tip', dot: '#34d399', pill: '#d1fae5', pillText: '#065f46' },
-  { value: 'important', label: 'Important', dot: '#f87171', pill: '#fee2e2', pillText: '#991b1b' },
+  { value: 'note', label: 'Note', dot: 'var(--st-info)' },
+  { value: 'warning', label: 'Warning', dot: 'var(--st-warning)' },
+  { value: 'tip', label: 'Tip', dot: 'var(--st-success)' },
+  { value: 'important', label: 'Important', dot: 'var(--st-danger)' },
 ]
 
 // ── Markdown toolbar ───────────────────────────────────────────────────────
@@ -79,57 +80,39 @@ const TOOLBAR = [
       <VTabsWindowItem value="component" class="flex flex-col">
         <!-- Variant -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Variant</div>
-          <VBtnToggle
+          <div class="insp-label">Variant</div>
+          <ChoiceBar
+            label="Variant"
+            :columns="2"
             :model-value="p.variant ?? 'note'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            rounded="lg"
-            class="grid grid-cols-2 w-full"
+            :options="VARIANTS"
             @update:model-value="v => update('variant', v)"
-          >
-            <VBtn v-for="v in VARIANTS" :key="v.value" :value="v.value" class="flex-1">
-              <span
-                class="w-1.5 h-1.5 rounded-full shrink-0 mr-1.5"
-                :style="{ background: v.dot }"
-              />
-              <span
-                class="text-[10px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded"
-                :style="{ background: v.pill, color: v.pillText }"
-                >{{ v.label }}</span
-              >
-            </VBtn>
-          </VBtnToggle>
+          />
         </div>
 
         <VDivider />
 
         <!-- Title -->
         <div class="px-4 pt-3 pb-2 space-y-2">
-          <div class="text-[11px] text-gray-500">Title</div>
+          <div class="insp-group">Title</div>
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Badge text</div>
+            <div class="insp-label">Badge text</div>
             <VTextField
+              aria-label="Badge text"
               :model-value="(p.badge as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               :placeholder="((p.variant ?? 'note') as string).toUpperCase()"
               @update:model-value="v => update('badge', v)"
             />
           </div>
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Subtitle</div>
+            <div class="insp-label">Subtitle</div>
             <VTextField
+              aria-label="Subtitle"
               :model-value="(p.subtitle as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="e.g. Version 2.0+"
               @update:model-value="v => update('subtitle', v)"
             />
@@ -139,20 +122,19 @@ const TOOLBAR = [
         <VDivider />
 
         <!-- Markdown toolbar -->
-        <div class="px-4 pt-3 pb-1 flex items-center gap-0.5 flex-wrap border-b border-gray-100">
-          <div class="text-[11px] text-gray-500 w-full mb-1">Body</div>
-          <VBtn
+        <div class="px-4 pt-3 pb-1 flex items-center gap-0.5 flex-wrap border-b border-b-border">
+          <div class="text-[12px] text-b-muted w-full mb-1">Body</div>
+          <button
+            type="button"
+            class="insp-icon"
+            :aria-label="btn.title"
             v-for="btn in TOOLBAR"
             :key="btn.title"
             :title="btn.title"
-            icon
-            variant="text"
-            size="x-small"
-            class="text-gray-500"
             @click="btn.action()"
           >
-            <AppIcon :icon="btn.icon" class="text-[16px]!" />
-          </VBtn>
+            <AppIcon :icon="btn.icon" size="18" />
+          </button>
         </div>
 
         <!-- Body textarea -->
@@ -162,12 +144,10 @@ const TOOLBAR = [
             :model-value="(p.body as string) ?? ''"
             rows="6"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
             auto-grow
             placeholder="Note body text…"
-            class="font-mono text-xs border rounded-xl border-neutral-300 overflow-hidden"
+            class="font-mono text-xs"
             @update:model-value="v => update('body', v)"
             @vue:mounted="
               (vnode: any) => {

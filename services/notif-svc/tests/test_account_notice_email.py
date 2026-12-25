@@ -17,7 +17,11 @@ def sent(monkeypatch):
     async def send_email(subject, to, html, plain):
         out.append((subject, to, html, plain))
 
+    async def brand_colour():
+        return "#133250"
+
     monkeypatch.setattr(handlers, "send_email", send_email)
+    monkeypatch.setattr(handlers, "brand_colour", brand_colour)
     return out
 
 
