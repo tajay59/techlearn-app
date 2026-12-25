@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from db.redis import get_redis
 from models.theme import (
@@ -380,3 +381,21 @@ async def test_what_was_refused_isnt_recorded(api, db, admin, tokens):
     await db.platform_settings.delete_many({})
     await api.put(SETTINGS, json={"site_name": "x"}, headers=admin.headers)
     assert await db.audit_log.count_documents({}) == 0
+
+
+async def test_the_theme_and_banners_are_read_without_the_cache(api, db):
+    class Down:
+        async def get(self, *_):
+            raise RedisConnectionError
+
+        setex = get
+
+    await db.platform_settings.update_one({}, {"$set": {"theme.brand_primary": INK}})
+    api._transport.app.dependency_overrides[get_redis] = Down
+    try:
+        theme = await api.get(f"{SETTINGS}/theme")
+        banners = await api.get(f"{SETTINGS}/banners")
+    finally:
+        del api._transport.app.dependency_overrides[get_redis]
+    assert (theme.status_code, theme.json()["brand_primary"]) == (200, INK)
+    assert (banners.status_code, len(banners.json())) == (200, 5)

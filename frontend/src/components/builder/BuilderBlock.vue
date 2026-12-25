@@ -81,6 +81,12 @@
       <BuilderTabs v-else-if="block.type === 'tabs'" :block="block" :preview="preview" />
       <BuilderAccordion v-else-if="block.type === 'accordion'" :block="block" :preview="preview" />
       <BuilderTimeline v-else-if="block.type === 'timeline'" :block="block" :preview="preview" />
+      <!-- Live values in the preview, from the same blocks readers get -->
+      <ViewerBlock
+        v-else-if="preview && LIVE_TYPES.has(block.type)"
+        :block="block"
+        :tutorial-id="builder.tutorialId ?? ''"
+      />
       <BuilderMqttChart v-else-if="block.type === 'mqtt_chart'" :block="block" :preview="preview" />
       <BuilderMqttValue v-else-if="block.type === 'mqtt_value'" :block="block" :preview="preview" />
       <BuilderMqttGauge v-else-if="block.type === 'mqtt_gauge'" :block="block" :preview="preview" />
@@ -143,7 +149,9 @@
 
 <script setup lang="ts">
 import type { AnyBlock } from '@/types/tutorial'
+import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
+import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import BuilderHero from './blocks/BuilderHero.vue'
 import BuilderSectionHeading from './blocks/BuilderSectionHeading.vue'
 import BuilderHeading from './blocks/BuilderHeading.vue'
@@ -181,6 +189,9 @@ import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 import { computed } from 'vue'
 import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
+const builder = useBuilderStore()
+
+const LIVE_TYPES = new Set<string>(['mqtt_chart', 'mqtt_value', 'mqtt_gauge', 'sensor_feed'])
 
 const props = defineProps<{
   block: AnyBlock

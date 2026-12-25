@@ -1,8 +1,10 @@
 import json
+from contextlib import suppress
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 
 from db.mongodb import get_db
 from db.redis import get_redis
@@ -18,6 +20,20 @@ THEME_CACHE_KEY = "cache:theme"
 THEME_CACHE_TTL = 3600
 BANNER_CACHE_KEY = "cache:banners"
 BANNER_CACHE_TTL = 300
+
+
+async def _cached(redis, key: str):
+    """The cached answer, or None. Without the cache MongoDB answers."""
+    try:
+        cached = await redis.get(key)
+    except RedisError:
+        return None
+    return json.loads(cached) if cached else None
+
+
+async def _cache(redis, key: str, ttl: int, value) -> None:
+    with suppress(RedisError):
+        await redis.setex(key, ttl, json.dumps(value, default=json_default))
 
 
 class SettingsUpdate(BaseModel):
@@ -47,14 +63,12 @@ class BannerSlide(BaseModel):
 
 @router.get("/theme")
 async def get_theme(db=Depends(get_db), redis=Depends(get_redis)):
-    cached = await redis.get(THEME_CACHE_KEY)
-    if cached:
-        return json.loads(cached)
+    cached = await _cached(redis, THEME_CACHE_KEY)
+    if cached is not None:
+        return cached
     doc = await db.platform_settings.find_one({}, {"theme": 1})
     theme = doc["theme"] if doc and "theme" in doc else DEFAULT_THEME
-    await redis.setex(
-        THEME_CACHE_KEY, THEME_CACHE_TTL, json.dumps(theme, default=json_default)
-    )
+    await _cache(redis, THEME_CACHE_KEY, THEME_CACHE_TTL, theme)
     return theme
 
 
@@ -76,16 +90,14 @@ async def get_settings(
 
 @router.get("/banners")
 async def get_banners(db=Depends(get_db), redis=Depends(get_redis)):
-    cached = await redis.get(BANNER_CACHE_KEY)
-    if cached:
-        return json.loads(cached)
+    cached = await _cached(redis, BANNER_CACHE_KEY)
+    if cached is not None:
+        return cached
     doc = await db.platform_settings.find_one({}, {"banners": 1})
     if not doc or "banners" not in doc:
         raise HTTPException(status_code=404, detail="Banners not initialised")
     banners = doc["banners"]
-    await redis.setex(
-        BANNER_CACHE_KEY, BANNER_CACHE_TTL, json.dumps(banners, default=json_default)
-    )
+    await _cache(redis, BANNER_CACHE_KEY, BANNER_CACHE_TTL, banners)
     return banners
 
 

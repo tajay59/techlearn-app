@@ -139,13 +139,17 @@ const detailHasNext = computed(() => {
   return detailIndex.value >= 0 && detailIndex.value < list.length - 1
 })
 
+let detailSaves = 0 // changes made in the panel
+
 function openDetail(asset: Asset) {
+  const saves = detailSaves
   detailAsset.value = asset
   // Refresh in background so ref_count, tags, etc. are authoritative
   api
     .get(`/assets/${asset.id}`)
     .then(res => {
-      if (detailAsset.value?.id === asset.id) {
+      // An answer from before a change would take it off the panel again
+      if (detailAsset.value?.id === asset.id && saves === detailSaves) {
         detailAsset.value = res.data
       }
     })
@@ -170,6 +174,7 @@ function detailNext() {
 }
 
 async function detailPatch(id: string, data: { alt_text?: string; original_name?: string }) {
+  detailSaves++
   await patchAsset(id, data)
   if (detailAsset.value?.id === id) {
     detailAsset.value = { ...detailAsset.value, ...data }
@@ -177,6 +182,7 @@ async function detailPatch(id: string, data: { alt_text?: string; original_name?
 }
 
 async function detailAddTag(id: string, tag: string) {
+  detailSaves++
   await addTag(id, tag)
   if (detailAsset.value?.id === id) {
     const cur = detailAsset.value.tags ?? []
@@ -189,6 +195,7 @@ async function detailAddTag(id: string, tag: string) {
 }
 
 async function detailRemoveTag(id: string, tag: string) {
+  detailSaves++
   await removeTag(id, tag)
   if (detailAsset.value?.id === id) {
     detailAsset.value = {

@@ -138,3 +138,18 @@ async def test_changes_to_brokers_are_recorded_without_their_passwords(api, db, 
     assert {e["actor_id"] for e in entries} == {ObjectId(admin.id)}
     assert {e["target_id"] for e in entries} == {url.rpartition("/")[2]}
     assert "pa55" not in str(entries)
+
+
+async def test_the_form_gets_how_a_bridge_connects_and_can_clear_its_user(
+    api, db, admin
+):
+    connects = {"username": "lab", "qos_default": 2, "reconnect_delay_ms": 9000}
+    broker = (await api.post(BROKERS, json=LAB | connects, headers=admin)).json()
+    [state] = (await api.get(f"{BROKERS}/bridges/state", headers=admin)).json()
+    assert {k: state[k] for k in connects} == connects
+    assert "password" not in str(state)
+
+    r = await api.put(f"{BROKERS}/{broker['id']}", json={"username": ""}, headers=admin)
+    assert (r.status_code, r.json()["username"]) == (200, None)
+    stored = await db.mqtt_brokers.find_one({"_id": ObjectId(broker["id"])})
+    assert stored["username"] is None

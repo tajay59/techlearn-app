@@ -71,6 +71,7 @@ const topicStates = computed(() =>
 
 const statuses = computed(() => topicStates.value.map(s => s.status))
 const exhausted = computed(() => topicStates.value.some(s => s.exhausted))
+const lastAt = computed(() => Math.max(0, ...topicStates.value.map(s => s.ts ?? 0)) || null)
 
 function reconnectAll() {
   resolvedTopics.value.forEach(t => mqtt.reconnect(props.brokerId, t))
@@ -117,6 +118,7 @@ onUnmounted(() => {
       :statuses="statuses"
       :topics="resolvedTopics"
       :exhausted="exhausted"
+      :last-at="lastAt"
       :on-reconnect="reconnectAll"
     />
     <p v-if="title" class="display px-4 pt-4 text-[15px] font-semibold text-b-ink">{{ title }}</p>

@@ -5,6 +5,7 @@ import { allPages } from '@/utils/paging'
 import { useBuilderStore } from '@/stores/builder'
 import { apiErrorMessage } from '@/utils/apiError'
 import { useFocusReturn } from '@/composables/useFocusReturn'
+import { useToast } from '@/composables/useToast'
 import StatusChip from '@/components/shared/StatusChip.vue'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import type { AnyBlock, PageTree } from '@/types/tutorial'
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const builder = useBuilderStore()
+const pageToast = useToast() // for messages that outlive this panel
 
 interface Version {
   id: string
@@ -155,7 +157,11 @@ async function restore(v: Version) {
     await builder.loadTutorial(props.tutorialId)
     await fetchVersions()
     previewing.value = null
-    showToast(`Restored to v${v.version_number}`, 'ok')
+    pageToast.add({
+      severity: 'success',
+      summary: `Restored to v${v.version_number}`,
+      life: 5000,
+    })
     emit('restored')
   } catch (err) {
     // An old version can hold a setting that is refused today; the answer names it.

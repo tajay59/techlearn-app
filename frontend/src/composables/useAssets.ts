@@ -97,7 +97,10 @@ export function useAssets() {
     purpose?: string | null
   }
 
+  let newest = 0 // the last list asked for: an older answer that comes late is dropped
+
   async function fetchPage(opts: FetchOpts & { reset?: boolean } = {}) {
+    const mine = ++newest
     if (!opts.cursor) {
       assets.value = []
       nextCursor.value = null
@@ -113,6 +116,7 @@ export function useAssets() {
       if (opts.purpose?.trim()) params.purpose = opts.purpose.trim()
 
       const res = await api.get('/assets', { params })
+      if (mine !== newest) return
       const items: Asset[] = res.data.data
       const meta: { total: number; next_cursor: string | null } = res.data.meta
       if (opts.cursor) {
@@ -123,8 +127,10 @@ export function useAssets() {
       nextCursor.value = meta.next_cursor
       hasMore.value = !!meta.next_cursor
       total.value = meta.total
+    } catch (err) {
+      if (mine === newest) throw err
     } finally {
-      loading.value = false
+      if (mine === newest) loading.value = false
     }
   }
 
