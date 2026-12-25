@@ -3682,6 +3682,27 @@ components:
               updated_at:
                 type: string
                 format: date-time
+        tutorial:
+          description: Only in the list. `null` when the tutorial isn't published.
+          type:
+          - object
+          - 'null'
+          properties:
+            slug:
+              type: string
+            title:
+              type: string
+            category:
+              type: string
+            difficulty:
+              type:
+              - string
+              - 'null'
+              enum:
+              - beginner
+              - intermediate
+              - advanced
+              - null
     ProgressUpdate:
       properties:
         read_percentage:

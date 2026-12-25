@@ -6,9 +6,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import api from '@/composables/useApi'
 import TwoStepSettings from '@/components/account/TwoStepSettings.vue'
-import type { Tutorial } from '@/types/tutorial'
+import { allPages } from '@/utils/paging'
+import type { TutorialDifficulty } from '@/types/tutorial'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -31,44 +31,36 @@ interface ProgressDoc {
     attempts: number
     last_attempt: string
   }[]
-}
-
-interface ProgressCard extends ProgressDoc {
-  tutorial: Tutorial | null
+  /** Null when the tutorial isn't published any more. */
+  tutorial: {
+    slug: string
+    title: string
+    category: string
+    difficulty: TutorialDifficulty | null
+  } | null
 }
 
 const loading = ref(true)
-const cards = ref<ProgressCard[]>([])
+const loadFailed = ref(false)
+const cards = ref<ProgressDoc[]>([])
 const sortKey = ref<'last_accessed' | 'read_percentage' | 'started_at'>('last_accessed')
 
-onMounted(async () => {
-  if (!auth.isAuthenticated) {
-    router.push('/login')
-    return
-  }
+async function load() {
+  loading.value = true
+  loadFailed.value = false
   try {
-    const progRes = await api.get<ProgressDoc[]>('/progress/')
-    const docs = progRes.data
-
-    // Fetch all referenced tutorials in parallel
-    const tutMap = new Map<string, Tutorial>()
-    await Promise.allSettled(
-      [...new Set(docs.map(d => d.tutorial_id))].map(async tid => {
-        try {
-          const r = await api.get<Tutorial>(`/tutorials/${tid}`)
-          tutMap.set(tid, r.data)
-        } catch {
-          /* tutorial deleted or inaccessible */
-        }
-      }),
-    )
-
-    cards.value = docs.map(d => ({ ...d, tutorial: tutMap.get(d.tutorial_id) ?? null }))
+    cards.value = await allPages<ProgressDoc>('/progress')
   } catch {
-    // silently show empty state
+    // Not the empty state: that would tell a learner their reading is lost.
+    loadFailed.value = true
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  if (auth.isAuthenticated) load()
+  else router.push('/login')
 })
 
 const sorted = computed(() => {
@@ -146,7 +138,7 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
         </div>
 
         <!-- Stats row -->
-        <div v-if="!loading" class="grid grid-cols-3 gap-4">
+        <div v-if="!loading && !loadFailed" class="grid grid-cols-3 gap-4">
           <div class="rounded-xl border border-gray-100 bg-gray-50 px-5 py-4">
             <p class="text-3xl font-bold text-gray-900">{{ totalStarted }}</p>
             <p class="text-xs text-gray-400 mt-1">Started</p>
@@ -160,7 +152,7 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
             <p class="text-xs text-gray-400 mt-1">Time spent</p>
           </div>
         </div>
-        <div v-else class="grid grid-cols-3 gap-4">
+        <div v-else-if="loading" class="grid grid-cols-3 gap-4">
           <div
             v-for="n in 3"
             :key="n"
@@ -198,6 +190,13 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           <div class="h-3 bg-gray-100 rounded w-1/3" />
         </div>
       </div>
+
+      <VAlert v-else-if="loadFailed" type="error" variant="tonal">
+        Your progress couldn’t be loaded. It is still saved.
+        <template #append>
+          <VBtn variant="outlined" size="small" class="text-none" @click="load">Try again</VBtn>
+        </template>
+      </VAlert>
 
       <!-- Empty state -->
       <div v-else-if="!cards.length" class="text-center py-20">
@@ -239,15 +238,14 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
                   >{{ card.tutorial.category }}</span
                 >
                 <span
-                  v-if="card.tutorial?.metadata?.difficulty"
+                  v-if="card.tutorial?.difficulty"
                   class="text-xs px-2 py-0.5 rounded-full"
                   :class="{
-                    'bg-green-50 text-green-700': card.tutorial.metadata.difficulty === 'beginner',
-                    'bg-yellow-50 text-yellow-700':
-                      card.tutorial.metadata.difficulty === 'intermediate',
-                    'bg-red-50 text-red-700': card.tutorial.metadata.difficulty === 'advanced',
+                    'bg-green-50 text-green-700': card.tutorial.difficulty === 'beginner',
+                    'bg-yellow-50 text-yellow-700': card.tutorial.difficulty === 'intermediate',
+                    'bg-red-50 text-red-700': card.tutorial.difficulty === 'advanced',
                   }"
-                  >{{ card.tutorial.metadata.difficulty }}</span
+                  >{{ card.tutorial.difficulty }}</span
                 >
                 <span class="text-xs text-gray-400"
                   >Last read {{ fmtDate(card.last_accessed) }}</span
@@ -283,7 +281,9 @@ function quizSummary(results: ProgressDoc['quiz_results']): string {
           <!-- Progress bar -->
           <div class="mt-4">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-xs text-gray-400">{{ card.read_percentage }}% read</span>
+              <span class="text-xs text-gray-400"
+                >{{ Math.round(card.read_percentage) }}% read</span
+              >
               <span v-if="card.started_at" class="text-xs text-gray-300"
                 >Started {{ fmtDate(card.started_at) }}</span
               >

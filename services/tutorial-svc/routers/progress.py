@@ -67,6 +67,26 @@ async def _take_back_if_gone(db, result, user_id: str, tutorial_id: str) -> None
     raise HTTPException(status_code=code)
 
 
+async def _published(db, ids: set) -> dict:
+    """What a learner's list says about these tutorials. One that isn't
+    published, or is gone, is left out: its page wouldn't open."""
+    if not ids:
+        return {}
+    found = await db.tutorials.find(
+        {"_id": {"$in": list(ids)}, "status": "published"},
+        {"slug": 1, "title": 1, "category": 1, "metadata.difficulty": 1},
+    ).to_list(length=len(ids))
+    return {
+        t["_id"]: {
+            "slug": t["slug"],
+            "title": t["title"],
+            "category": t.get("category") or "",
+            "difficulty": (t.get("metadata") or {}).get("difficulty"),
+        }
+        for t in found
+    }
+
+
 @router.get("")
 async def list_progress(
     paging: Paging = Depends(),
@@ -79,7 +99,11 @@ async def list_progress(
         {"user_id": ObjectId(user_id)},
         [("last_accessed", -1), ("_id", -1)],
     )
-    return paging.answer([_serialize(d) for d in docs], total)
+    tutorials = await _published(db, {d["tutorial_id"] for d in docs})
+    return paging.answer(
+        [_serialize({**d, "tutorial": tutorials.get(d["tutorial_id"])}) for d in docs],
+        total,
+    )
 
 
 @router.get("/resume")

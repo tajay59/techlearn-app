@@ -6,6 +6,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Added
+
+- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
+
 ### 1.0.0 (planned)
 
 The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
