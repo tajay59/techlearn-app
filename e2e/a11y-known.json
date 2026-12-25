@@ -131,11 +131,6 @@
   },
   {
     "page": "admin locks",
-    "rule": "button-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin locks",
     "rule": "color-contrast",
     "finding": "DES-1"
   },
@@ -147,11 +142,6 @@
   {
     "page": "admin mqtt",
     "rule": "aria-tooltip-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin mqtt",
-    "rule": "button-name",
     "finding": "DES-17"
   },
   {
@@ -211,11 +201,6 @@
   },
   {
     "page": "admin overview",
-    "rule": "button-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin overview",
     "rule": "color-contrast",
     "finding": "DES-1"
   },
@@ -245,11 +230,6 @@
     "finding": "DES-17"
   },
   {
-    "page": "admin settings",
-    "rule": "select-name",
-    "finding": "DES-17"
-  },
-  {
     "page": "admin theme",
     "rule": "aria-required-children",
     "finding": "DES-17"
@@ -257,21 +237,6 @@
   {
     "page": "admin theme",
     "rule": "aria-tooltip-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin theme",
-    "rule": "button-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "admin theme",
-    "rule": "color-contrast",
-    "finding": "DES-1"
-  },
-  {
-    "page": "admin theme",
-    "rule": "label",
     "finding": "DES-17"
   },
   {
@@ -620,11 +585,6 @@
     "finding": "DES-1"
   },
   {
-    "page": "procedure",
-    "rule": "aria-progressbar-name",
-    "finding": "DES-17"
-  },
-  {
     "page": "profile",
     "rule": "color-contrast",
     "finding": "DES-1"
@@ -702,11 +662,6 @@
   {
     "page": "sign up: done",
     "rule": "link-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "tutorial with every block",
-    "rule": "aria-progressbar-name",
     "finding": "DES-17"
   },
   {

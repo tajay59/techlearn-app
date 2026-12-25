@@ -347,7 +347,9 @@ Measured on a PC, one test at a time (2026-12-23): Chromium with the phone 13 mi
 
 The journeys of wave 2 (2026-12-24, on a PC, two tests at a time) add about 7 minutes to a pull request's run: 64 tests with 14 minutes of work. The six tagged `@main` would add another minute.
 
-The fault test (2026-12-25, on a busy PC, one part at a time) adds 14 to 40 minutes for its fourteen parts, on `main` only.
+The fault test (2026-12-25, one part at a time) adds 7 minutes for its fourteen parts, on `main` only, and up to 40 on a busy PC.
+
+The whole suite on the same PC, less busy (2026-12-25): Chromium with the phone 19 minutes and Firefox 18, two tests at a time; WebKit 52, one at a time.
 
 A month like the one in Infrastructure section 14 (15 code pull requests, 15 merges, about 12 Dependabot pull requests, 10 documentation pull requests) comes to about 2,100 minutes for TechLearn. The free 2,000 minutes and the $10 budget (about 1,650 more) are shared with the account's other private repositories, one of which used about 2,700 minutes in December. CI can therefore still stop near the end of a busy month. The first month's real figures decide whether the budget or the suite changes (section 14).
 
