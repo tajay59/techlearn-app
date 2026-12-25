@@ -367,7 +367,7 @@ test('TC-MED-11 Tag, search and sort files', async ({ admin, library }) => {
     await expect(assets.details.getByTitle(`Remove tag '${tag}'`)).toBeVisible()
     await assets.details.getByTitle('Close (Esc)').click()
   }
-  await page.goto('/admin/assets')
+  await assets.reload()
   await page.getByRole('button', { name: tag, exact: true }).click()
   await expect
     .poll(async () => (await assets.names()).sort(), { timeout: 30_000 })
@@ -375,7 +375,7 @@ test('TC-MED-11 Tag, search and sort files', async ({ admin, library }) => {
 
   await assets.search(word)
   await expect.poll(() => assets.names()).toEqual([]) // it hasn't the tag
-  await page.goto('/admin/assets')
+  await assets.reload()
   await assets.search(word)
   await expect.poll(() => assets.names()).toEqual([middle.name])
 })

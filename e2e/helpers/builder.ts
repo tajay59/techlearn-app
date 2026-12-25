@@ -38,10 +38,11 @@ export class Builder {
   }
 
   async ready(): Promise<void> {
-    // Opening the builder can take longer than the usual limit.
+    // The bar first: until it is there, nothing says "Opening builder…" yet. That
+    // message then lies over a page that is still empty.
+    const save = this.bar.getByRole('button', { name: 'Save', exact: true })
+    await expect(save).toBeVisible({ timeout: 30_000 })
     await expect(this.page.getByText('Opening builder…')).toHaveCount(0, { timeout: 30_000 })
-    await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
-    // The page's blocks come last. Counted sooner, there are none.
     const empty = this.page.getByText('Click a component from the left panel to add it')
     await expect(this.blocks.or(empty).first()).toBeVisible()
   }

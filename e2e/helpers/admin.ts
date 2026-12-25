@@ -28,11 +28,21 @@ export class AssetLibrary {
 
   /** Open the library and look for a name, or part of one. */
   static async open(page: Page, name = ''): Promise<AssetLibrary> {
-    await page.goto('/admin/assets')
     const library = new AssetLibrary(page)
+    await library.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Asset library' })).toBeVisible()
     if (name) await library.search(name)
     return library
+  }
+
+  /** Load the page again, with all files. A search that starts before they are
+   *  listed can end with the list of all files (TPF-24). */
+  async reload(): Promise<void> {
+    const listed = this.page.waitForResponse(
+      r => new URL(r.url()).pathname === '/api/v1/assets' && r.request().method() === 'GET',
+    )
+    await this.page.goto('/admin/assets')
+    await (await listed).finished()
   }
 
   async search(name: string): Promise<void> {
