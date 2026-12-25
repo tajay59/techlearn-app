@@ -448,10 +448,17 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   refused.length = 0 // from here on, only the reference's own pages
   await page.getByRole('link', { name: 'Auth Service' }).click()
   // Redoc draws an operation when a reader gets to it.
-  await page.getByRole('link', { name: 'auth', exact: true }).click({ timeout: 20_000 })
+  const operations = page.getByRole('link', { name: 'auth', exact: true })
+  await expect(operations).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page.locator('#main')).toBeFocused()
+  await expect(page).toHaveURL('/developers/api/auth-svc/')
+  await operations.click()
   await page.getByRole('link', { name: 'Sign in post' }).click()
   await expect(page.getByRole('heading', { level: 3, name: /Sign in$/ })).toBeVisible()
-  await expect(page.getByText('anyone, no sign-in needed').first()).toBeVisible()
+  // A click on a text leaves the focus there, so Tab goes on from it.
+  await page.getByText('anyone, no sign-in needed').first().click()
+  await expect(page.locator('#main')).not.toBeFocused()
 
   const bar = page.getByRole('navigation', { name: 'API reference' })
   await bar.getByRole('link', { name: 'Events' }).click()
@@ -461,6 +468,12 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   await expectAccessible(page, 'api-guide')
   await bar.getByRole('link', { name: 'Changelog' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Changelog' })).toBeVisible()
+
+  // A shortened address leads to the overview.
+  for (const address of ['/developers', '/developers/']) {
+    await page.goto(address)
+    await expect(page).toHaveURL('/developers/api/')
+  }
 
   expect(watchOf(page).outside).toEqual([])
   expect(refused).toEqual([])
