@@ -77,11 +77,11 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 ### TC-LIVE-08 Live data after the connection drops
 
-*Proves* LIVE-3 · *Run* auto, J-14 (network cut) · *As* anonymous · *Today* fail (TPF-16)
+*Proves* LIVE-3 · *Run* auto, J-14 (network cut) · *As* anonymous · *Today* pass
 
 1. With the tutorial open, cut the network for 20 seconds; publish a value meanwhile; restore the network.
 
-**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value. Today the values do come back, but the lost connection is shown only by the colour of a dot (TPF-16).
+**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
 
 ## LIVE-4 No account needed
 

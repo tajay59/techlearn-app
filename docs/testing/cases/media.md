@@ -115,11 +115,11 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-12 See where a file is used
 
-*Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* fail (TPF-15)
+*Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* pass
 
 1. Open the details of an image used in two tutorials and of one used nowhere.
 
-**Expected:** The first lists both tutorials, each linking to it; the second says it isn't used. Today the links lead to a page that doesn't exist (TPF-15).
+**Expected:** The first lists both tutorials, each linking to it; the second says it isn't used.
 
 ### TC-MED-13 Move to trash and restore
 

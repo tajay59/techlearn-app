@@ -47,20 +47,20 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 ### TC-PLT-05 No serious accessibility faults on any page
 
-*Proves* PLT-3, TRD CMP-3 · *Run* auto, every journey (axe) · *As* every role · *Today* fail (DES-1, DES-7)
+*Proves* PLT-3, TRD CMP-3 · *Run* auto, every journey (axe) · *As* every role · *Today* fail (DES-18)
 
 1. Every page the end-to-end suite visits is checked with axe-core for WCAG 2.1 AA.
 
-**Expected:** No serious or critical violation that isn't on the committed list of known problems (Test Strategy TD-3); the list only shrinks. Today pale greys on the older screens fail contrast (DES-1) and focus is hidden in places (DES-7); they start on the known list.
+**Expected:** No serious or critical violation that isn't on the committed list of known problems (Test Strategy TD-3); the list only shrinks. Today the list has one rule on two pages: the links of the tutorial cards on Home and Learn (DES-18).
 
 ### TC-PLT-06 Everything can be done with the keyboard
 
-*Proves* PLT-3, TRD CMP-3 · *Run* manual (before a major release) · *As* anonymous, student, author · *Today* fail (DES-7)
+*Proves* PLT-3, TRD CMP-3 · *Run* manual (before a major release) · *As* anonymous, student, author · *Today* fail (TPF-25)
 
 1. Without a mouse: sign up, sign in, search, open a tutorial, open its tabs and accordion, answer its quiz, and sign out.
 2. As an author: create a tutorial, add and move a block, change its text, save and submit.
 
-**Expected:** Every control can be reached with `Tab` in a sensible order, shows a visible focus ring, and works with `Enter` or `Space`; dialogs keep the focus inside and give it back when closed; nothing traps the focus. Today focus is invisible in places (DES-7), and moving blocks needs a mouse.
+**Expected:** Every control can be reached with `Tab` in a sensible order, shows a visible focus ring, and works with `Enter` or `Space`; dialogs keep the focus inside and give it back when closed; nothing traps the focus. Today moving a block needs a mouse (TPF-25).
 
 ### TC-PLT-07 A screen reader can read a tutorial and take a quiz
 

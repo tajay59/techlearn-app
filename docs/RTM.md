@@ -36,14 +36,14 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 23 | 5 | 28 |
+| Verified | 25 | 5 | 30 |
 | Partly automated | 16 | 1 | 17 |
 | Not yet verified | 14 | 1 | 15 |
 | By hand | 0 | 0 | 0 |
-| Failing | 29 | 2 | 31 |
+| Failing | 27 | 2 | 29 |
 | No case | 17 | 41 | 58 |
-| Status in the PRD or TRD contradicted by a case | 12 | 0 | 12 |
-| Not done, with no roadmap item | 6 | 3 | 9 |
+| Status in the PRD or TRD contradicted by a case | 10 | 0 | 10 |
+| Not done, with no roadmap item | 5 | 3 | 8 |
 
 215 test cases; 158 of them have an automated test.
 <!-- /rtm:summary -->
@@ -257,7 +257,7 @@ PRD [section 6.7](PRD.md#67-media).
 | MED-3 | Admins set the largest video size | Must | Partial | TRD SEC-4 | `/admin/settings` (`video_max_upload_mb`), not read by asset-svc, which uses its own 500 MB setting | P2-20 | [TC-MED-05](testing/cases/media.md#tc-med-05-a-video-over-the-size-limit), [TC-MED-07](testing/cases/media.md#tc-med-07-an-admin-changes-the-largest-video-size) | Failing: TC-MED-07 (MED-3 partial) |
 | MED-4 | Embed a YouTube or Vimeo video | Must | Live | Security 7.3, TH-61; TAD RISK-38 | `video` (`embedUrl`) | Deploy PR #60 (P1-5: TPF-4, TH-61) | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-08](testing/cases/media.md#tc-med-08-embed-a-youtube-or-vimeo-video) | Verified |
 | MED-5 | PDFs and files to download | Should | Live | Data Schema 8.2 | `pdf_viewer`, `download`; `/media/{asset_id}` | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed), [TC-MED-09](testing/cases/media.md#tc-med-09-show-a-pdf-in-the-page), [TC-MED-10](testing/cases/media.md#tc-med-10-offer-a-file-to-download) | Failing: TC-MED-10 (TPF-21) |
-| MED-6 | A media library: tags, search, usage, trash | Should | Live | Data Schema 5.9, 8.4 | `/admin/assets`; `GET /assets`, the tag, usage, trash and restore operations, `DELETE /assets/{asset_id}/permanent`, `POST /assets/bulk-delete` | Initial build; PR #22 | [TC-MED-11](testing/cases/media.md#tc-med-11-tag-search-and-sort-files), [TC-MED-12](testing/cases/media.md#tc-med-12-see-where-a-file-is-used), [TC-MED-13](testing/cases/media.md#tc-med-13-move-to-trash-and-restore), [TC-MED-14](testing/cases/media.md#tc-med-14-a-file-in-use-needs-confirmation), [TC-MED-15](testing/cases/media.md#tc-med-15-delete-for-good) | Failing: TC-MED-12 (TPF-15) |
+| MED-6 | A media library: tags, search, usage, trash | Should | Live | Data Schema 5.9, 8.4 | `/admin/assets`; `GET /assets`, the tag, usage, trash and restore operations, `DELETE /assets/{asset_id}/permanent`, `POST /assets/bulk-delete` | Initial build; PR #22 | [TC-MED-11](testing/cases/media.md#tc-med-11-tag-search-and-sort-files), [TC-MED-12](testing/cases/media.md#tc-med-12-see-where-a-file-is-used), [TC-MED-13](testing/cases/media.md#tc-med-13-move-to-trash-and-restore), [TC-MED-14](testing/cases/media.md#tc-med-14-a-file-in-use-needs-confirmation), [TC-MED-15](testing/cases/media.md#tc-med-15-delete-for-good) | Verified |
 
 ### 5.8 Review and publishing
 
@@ -295,7 +295,7 @@ PRD [section 6.10](PRD.md#610-live-data-mqtt).
 |---|---|---|---|---|---|---|---|---|
 | LIVE-1 | Connect external brokers; passwords encrypted | Must | Live | TAD 10.4; ADR-0012; TRD SEC-5 | `/admin/mqtt`; `POST /mqtt/brokers`, `PUT /mqtt/brokers/{broker_id}`, `DELETE …`, `POST …/test` | Initial build; P1-12 (address check, #50); API-18 not yet placed | [TC-LIVE-01](testing/cases/live-data.md#tc-live-01-add-a-broker-and-test-the-connection), [TC-LIVE-02](testing/cases/live-data.md#tc-live-02-a-wrong-password-or-address), [TC-LIVE-03](testing/cases/live-data.md#tc-live-03-broker-passwords-are-never-shown-again), [TC-LIVE-04](testing/cases/live-data.md#tc-live-04-change-a-brokers-settings) | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | Place live-data blocks and pick broker and topic | Must | Live | TAD 10.4; Design Brief 8; APD F-8 | `mqtt_chart`, `mqtt_value`, `mqtt_gauge`, `sensor_feed`; `GET /mqtt/brokers` | P2-8 (FLOW-6); P1-13 (charts) | [TC-BLK-08](testing/cases/blocks.md#tc-blk-08-live-data-blocks), [TC-LIVE-05](testing/cases/live-data.md#tc-live-05-place-a-chart-value-gauge-and-sensor-feed), [TC-LIVE-06](testing/cases/live-data.md#tc-live-06-a-block-with-a-wrong-topic) | Failing: TC-LIVE-05 (FLOW-6, TPF-18); TC-LIVE-06 (TPF-18) |
-| LIVE-3 | The latest value at once, then live within 2 seconds | Must | Live | TAD 10.4; ADR-0011, ADR-0012; TRD PERF-7 | `/ws/mqtt`; the cached latest values | Initial build | [TC-LIVE-07](testing/cases/live-data.md#tc-live-07-the-latest-value-at-once-then-updates-within-2-seconds), [TC-LIVE-08](testing/cases/live-data.md#tc-live-08-live-data-after-the-connection-drops) | Failing: TC-LIVE-08 (TPF-16) |
+| LIVE-3 | The latest value at once, then live within 2 seconds | Must | Live | TAD 10.4; ADR-0011, ADR-0012; TRD PERF-7 | `/ws/mqtt`; the cached latest values | Initial build | [TC-LIVE-07](testing/cases/live-data.md#tc-live-07-the-latest-value-at-once-then-updates-within-2-seconds), [TC-LIVE-08](testing/cases/live-data.md#tc-live-08-live-data-after-the-connection-drops) | Verified |
 | LIVE-4 | Live data for readers without an account | Should | Live | Security 7.5, SD-2 | `/ws/mqtt` without sign-in, for any topic | P1-11 (only topics in published tutorials) | [TC-LIVE-09](testing/cases/live-data.md#tc-live-09-signed-out-readers-see-live-data), [TC-LIVE-11](testing/cases/live-data.md#tc-live-11-signed-out-readers-get-only-the-topics-published-tutorials-use), [TC-LIVE-12](testing/cases/live-data.md#tc-live-12-mqtt-svc-subscribes-only-to-the-topics-in-use), [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account) | Partly automated (3 of 4) |
 | LIVE-5 | Active topics and the latest messages | Should | Live | TAD 10.4 | `/admin/mqtt`; `GET /mqtt/brokers/topics`, `…/payload-tail`, `…/bridges/state` | Initial build | [TC-LIVE-12](testing/cases/live-data.md#tc-live-12-mqtt-svc-subscribes-only-to-the-topics-in-use), [TC-LIVE-10](testing/cases/live-data.md#tc-live-10-see-active-topics-and-the-latest-messages) | Partly automated (1 of 2) |
 | LIVE-6 | The internal broker relays external topics | Could | Planned | ADR-0013; TAD TQ-2 | — | Roadmap 10 | — | No case |
@@ -334,7 +334,7 @@ PRD [section 6.13](PRD.md#613-product-qualities).
 |---|---|---|---|---|---|---|---|---|
 | PLT-1 | Reading is free | Must | Live | APD 8 | No paywall; sign-in only for polls, saved quiz scores and saved progress | Initial build | [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz), [TC-LIVE-09](testing/cases/live-data.md#tc-live-09-signed-out-readers-see-live-data), [TC-PLT-01](testing/cases/platform.md#tc-plt-01-nothing-a-reader-needs-is-behind-an-account), [TC-READ-01](testing/cases/reading.md#tc-read-01-read-a-published-tutorial-without-an-account) | Verified |
 | PLT-2 | Embedded content can't act as TechLearn | Must | Partial | ADR-0010; Security 7.3, SD-3, SD-7; TRD SEC-7 | `html_embed`, the `sim_*` blocks | P1-11; P1-5 (TH-13) | [TC-BLK-09](testing/cases/blocks.md#tc-blk-09-simulation-blocks), [TC-LIVE-11](testing/cases/live-data.md#tc-live-11-signed-out-readers-get-only-the-topics-published-tutorials-use), [TC-PLT-02](testing/cases/platform.md#tc-plt-02-an-html-embed-cant-reach-the-readers-account), [TC-PLT-03](testing/cases/platform.md#tc-plt-03-a-simulation-frame-is-held-to-the-same-limits), [TC-PLT-04](testing/cases/platform.md#tc-plt-04-text-from-authors-cant-run-scripts-in-the-page) | Failing: TC-BLK-09 (TPF-12) |
-| PLT-3 | WCAG 2.1 AA | Should | Partial | Design Brief 10; TRD CMP-3 | — | P2-1; P2-6 | [TC-PLT-05](testing/cases/platform.md#tc-plt-05-no-serious-accessibility-faults-on-any-page), [TC-PLT-06](testing/cases/platform.md#tc-plt-06-everything-can-be-done-with-the-keyboard), [TC-PLT-07](testing/cases/platform.md#tc-plt-07-a-screen-reader-can-read-a-tutorial-and-take-a-quiz), [TC-PLT-08](testing/cases/platform.md#tc-plt-08-motion-can-be-reduced) | Failing: TC-PLT-05 (DES-1, DES-7); TC-PLT-06 (DES-7) |
+| PLT-3 | WCAG 2.1 AA | Should | Partial | Design Brief 10; TRD CMP-3 | — | P2-1; P2-6 | [TC-PLT-05](testing/cases/platform.md#tc-plt-05-no-serious-accessibility-faults-on-any-page), [TC-PLT-06](testing/cases/platform.md#tc-plt-06-everything-can-be-done-with-the-keyboard), [TC-PLT-07](testing/cases/platform.md#tc-plt-07-a-screen-reader-can-read-a-tutorial-and-take-a-quiz), [TC-PLT-08](testing/cases/platform.md#tc-plt-08-motion-can-be-reduced) | Failing: TC-PLT-05 (DES-18); TC-PLT-06 (TPF-25) |
 | PLT-4 | Our own server; readers' data stays there | Must | Live | Infrastructure 4, 7; ADR-0020 | Fonts and icons come from TechLearn itself (DES-5, #51, P2-2) | P1-5 (#51); P1-13; P2-2; P1-18 | [TC-PLT-09](testing/cases/platform.md#tc-plt-09-pages-load-nothing-from-other-sites-by-default), [TC-PLT-12](testing/cases/platform.md#tc-plt-12-the-api-reference-is-public-and-loads-nothing-from-other-sites), [TC-PLT-10](testing/cases/platform.md#tc-plt-10-readers-data-stays-on-the-server) | Verified |
 | PLT-5 | People see their data and get it deleted | Should | Planned | Security 10; Data Schema 13.1, 13.3 | — | P4-2 | — | No case |
 | PLT-6 | The licence notice on every tutorial | Must | Planned | — | — | P2-9 | — | No case |
@@ -393,7 +393,7 @@ TRD [section 6](TRD.md#6-compatibility-and-accessibility).
 |---|---|---|---|---|---|---|---|---|
 | CMP-1 | Supported browsers | Met | Test Strategy 4.4 | Vite's default build target | Initial build; P1-22 (Firefox and WebKit on `main`) | The build target; a check by hand before a major release | [TC-MED-06](testing/cases/media.md#tc-med-06-videos-play-in-every-supported-browser), [TC-PLT-11](testing/cases/platform.md#tc-plt-11-the-supported-browsers), [TC-READ-13](testing/cases/reading.md#tc-read-13-reading-on-a-real-phone) | Not yet verified |
 | CMP-2 | From 360 px wide | Not measured | Design Brief 9 | The 12-column grid, one column on phones | P1-22 (phone profile) | Lighthouse mobile run; a check by hand | [TC-PLT-11](testing/cases/platform.md#tc-plt-11-the-supported-browsers), [TC-READ-12](testing/cases/reading.md#tc-read-12-a-tutorial-becomes-one-column-on-a-phone), [TC-READ-13](testing/cases/reading.md#tc-read-13-reading-on-a-real-phone) | Partly automated (1 of 2) |
-| CMP-3 | WCAG 2.1 AA | Not measured | Design Brief 10; Test Strategy 4.5 | — | P1-22 (axe); P2-1; P2-6 | axe in the Playwright suite; an audit by hand | [TC-PLT-05](testing/cases/platform.md#tc-plt-05-no-serious-accessibility-faults-on-any-page), [TC-PLT-06](testing/cases/platform.md#tc-plt-06-everything-can-be-done-with-the-keyboard), [TC-PLT-07](testing/cases/platform.md#tc-plt-07-a-screen-reader-can-read-a-tutorial-and-take-a-quiz) | Failing: TC-PLT-05 (DES-1, DES-7); TC-PLT-06 (DES-7) |
+| CMP-3 | WCAG 2.1 AA | Not measured | Design Brief 10; Test Strategy 4.5 | — | P1-22 (axe); P2-1; P2-6 | axe in the Playwright suite; an audit by hand | [TC-PLT-05](testing/cases/platform.md#tc-plt-05-no-serious-accessibility-faults-on-any-page), [TC-PLT-06](testing/cases/platform.md#tc-plt-06-everything-can-be-done-with-the-keyboard), [TC-PLT-07](testing/cases/platform.md#tc-plt-07-a-screen-reader-can-read-a-tutorial-and-take-a-quiz) | Failing: TC-PLT-05 (DES-18); TC-PLT-06 (TPF-25) |
 
 ### 6.5 Security
 
@@ -475,10 +475,8 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 | BLD-9 | PRD: Live | Failing: TC-ADM-12 (FLOW-20) |
 | MED-2 | PRD: Live | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
 | MED-5 | PRD: Live | Failing: TC-MED-10 (TPF-21) |
-| MED-6 | PRD: Live | Failing: TC-MED-12 (TPF-15) |
 | LIVE-1 | PRD: Live | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | PRD: Live | Failing: TC-LIVE-05 (FLOW-6, TPF-18); TC-LIVE-06 (TPF-18) |
-| LIVE-3 | PRD: Live | Failing: TC-LIVE-08 (TPF-16) |
 | ADM-5 | PRD: Live | Failing: TC-ADM-12 (FLOW-20); TC-NTF-06 (NTF-5 partial, FLOW-20) |
 <!-- /rtm:mismatches -->
 
@@ -493,7 +491,6 @@ Requirements that aren't done, or that a case contradicts, whose Work cell names
 | BLD-2 | PRD: Live | Failing: TC-BLD-06 (TPF-8) |
 | BLD-8 | PRD: Live | Failing: TC-BLD-20 (TPF-14) |
 | MED-5 | PRD: Live | Failing: TC-MED-10 (TPF-21) |
-| LIVE-3 | PRD: Live | Failing: TC-LIVE-08 (TPF-16) |
 | ADM-3 | PRD: Partial | Failing: TC-ADM-09 (TPF-5) |
 | PERF-8 | TRD: Not measured | No case |
 | AVL-4 | TRD: Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 | No case |
