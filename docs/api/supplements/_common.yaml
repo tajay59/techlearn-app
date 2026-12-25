@@ -5,10 +5,10 @@
 # (libs/techlearn-common, problems.py) and from Kong (kong/kong.yml): README
 # section 5, decision A-2.
 
-contract_version: 0.10.0
+contract_version: 0.11.0
 
 footer: |
-  **Contract version** 0.10.0 describes the code as released in 0.14.0. Conventions,
+  **Contract version** 0.11.0 describes the code as released in 0.15.0. Conventions,
   authentication, rate limits and the change policy are in
   [docs/api/README.md](README.md); events and WebSockets are in
   [events.asyncapi.yaml](events.asyncapi.yaml).

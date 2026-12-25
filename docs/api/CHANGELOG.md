@@ -6,13 +6,17 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### 1.0.0 (planned)
+
+The contract as it is in 0.11.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+
+## [0.11.0] - 2026-12-26
+
+Ships with TechLearn 0.15.0. Nothing here breaks a client of 0.10.0. The reference is public from this version on, at `/developers/api/`.
+
 ### Added
 
 - `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
-
-### 1.0.0 (planned)
-
-The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
 
 ## [0.10.0] - 2026-12-24
 
