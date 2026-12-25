@@ -95,7 +95,7 @@ components:
             status: 401
             detail: Invalid token
     Forbidden:
-      description: The caller's role, or a rule in `x-access`, doesn't allow this.
+      description: The caller's role, or the operation's own rule, doesn't allow this.
       content:
         application/problem+json:
           schema:
@@ -155,7 +155,7 @@ components:
             $ref: '#/components/schemas/LockedProblem'
     TooManyRequests:
       description: |
-        A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+        A rate limit was reached: Kong's or the service's own. The type
         is `rate-limited`, or `account-locked` after too many failed sign-ins.
       headers:
         Retry-After:
