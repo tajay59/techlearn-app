@@ -19,6 +19,26 @@
 # are planned work: TRD DEP-8); see docs/deployment.md.
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# What every container gets: a root file system it can't write to, no Linux
+# capabilities, and no way to gain new ones. A container that writes files says
+# where:
+#   tmpfs     small files that may vanish with the container. They use memory,
+#             and count towards the container's limit.
+#   a volume  data, and the passing copies of uploads: nginx, Kong and asset-svc
+#             each write a large request to a file first, up to 2 GB.
+# A capability that a container needs is named with it, under cap_add.
+# ---------------------------------------------------------------------------
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m"]
+
+# asset-svc's image starts as root to give the media volumes to the app user,
+# then becomes that user, which holds none of these (docker-entrypoint.sh).
+x-asset-caps: &asset-caps [CHOWN, SETUID, SETGID]
+
 x-common-env: &common-env
   # Built-in /docs, /redoc and /openapi.json pages (API reference GR-3); the
   # production layer turns them off.
@@ -57,6 +77,10 @@ volumes:
   techlearn_videos:
   mosquitto_data:
   kafka_data:          # Kafka's log and KRaft metadata (events in flight)
+  # Uploads on their way through; nothing here has to be kept or backed up.
+  nginx_cache:
+  kong_tmp:
+  asset_tmp:
 
 services:
 
@@ -64,6 +88,10 @@ services:
   # nginx — static file server only (Vue SPA dist)
   # ---------------------------------------------------------------------------
   nginx:
+    <<: *hardened
+    # The master process opens port 80 and starts workers as another user.
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    tmpfs: ["/run:size=1m", "/tmp:size=64m"]
     image: nginx:1.31-alpine
     container_name: techlearn-nginx
     # Host ports listen on this computer only: DEV_BIND, 127.0.0.1 unless
@@ -73,6 +101,7 @@ services:
       - "${DEV_BIND:-127.0.0.1}:80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_cache:/var/cache/nginx
       - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       - kong
@@ -84,11 +113,17 @@ services:
   # Kong — API gateway (DB-less, declarative config)
   # ---------------------------------------------------------------------------
   kong:
+    <<: *hardened
+    tmpfs: ["/var/run/kong:uid=1001,gid=1001,size=64m"]   # its settings; /tmp is a volume
     image: kong:3.9@sha256:f39e2df1b00f104c8c430f423e6753b669a901da7bb420803524dafdf6594683
     container_name: techlearn-kong
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PREFIX: /var/run/kong
+      # Large requests and answers wait on the volume, not in memory
+      KONG_NGINX_PROXY_CLIENT_BODY_TEMP_PATH: /tmp/client_body
+      KONG_NGINX_PROXY_PROXY_TEMP_PATH: /tmp/proxy
       KONG_PROXY_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_PROXY_ERROR_LOG: /dev/stderr
@@ -108,6 +143,7 @@ services:
       KONG_DNS_STALE_TTL: "0"
     volumes:
       - ./kong/kong.yml:/kong/kong.yml:ro
+      - kong_tmp:/tmp
     depends_on:
       redis-cache:
         condition: service_healthy
@@ -128,6 +164,7 @@ services:
   # auth-svc — login, refresh, logout, /me
   # ---------------------------------------------------------------------------
   auth-svc:
+    <<: *hardened
     build:
       context: ./services/auth-svc
       dockerfile: Dockerfile
@@ -164,6 +201,7 @@ services:
   # user-svc — user CRUD, role management
   # ---------------------------------------------------------------------------
   user-svc:
+    <<: *hardened
     build:
       context: ./services/user-svc
       dockerfile: Dockerfile
@@ -192,6 +230,7 @@ services:
   # tutorial-svc — tutorial CRUD, page tree, versions, locks, publishing
   # ---------------------------------------------------------------------------
   tutorial-svc:
+    <<: *hardened
     build:
       context: ./services/tutorial-svc
       dockerfile: Dockerfile
@@ -236,6 +275,9 @@ services:
   #   CDN_BASE_URL=https://cdn.yourdomain.com
   # ---------------------------------------------------------------------------
   asset-svc:
+    <<: *hardened
+    cap_add: *asset-caps
+    tmpfs: []          # /tmp is a volume here
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -248,6 +290,7 @@ services:
       <<: *asset-env
       SERVICE_PORT: "8004"
     volumes:
+      - asset_tmp:/tmp
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
     depends_on:
@@ -265,6 +308,8 @@ services:
   # asset-celery-worker — Celery video transcoding workers
   # ---------------------------------------------------------------------------
   asset-celery-worker:
+    <<: *hardened
+    cap_add: *asset-caps
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -298,6 +343,8 @@ services:
   # asset-celery-beat — Celery beat scheduler (trash purge, etc.)
   # ---------------------------------------------------------------------------
   asset-celery-beat:
+    <<: *hardened
+    cap_add: *asset-caps
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -322,6 +369,7 @@ services:
   # settings-svc — platform settings, global theme
   # ---------------------------------------------------------------------------
   settings-svc:
+    <<: *hardened
     build:
       context: ./services/settings-svc
       dockerfile: Dockerfile
@@ -355,6 +403,7 @@ services:
   # search-svc — full-text search, consumes tutorial.saved from Kafka
   # ---------------------------------------------------------------------------
   search-svc:
+    <<: *hardened
     build:
       context: ./services/search-svc
       dockerfile: Dockerfile
@@ -380,6 +429,7 @@ services:
   # mqtt-svc — broker management, aiomqtt subscriber, Redis pub/sub fan-out
   # ---------------------------------------------------------------------------
   mqtt-svc:
+    <<: *hardened
     build:
       context: ./services/mqtt-svc
       dockerfile: Dockerfile
@@ -414,6 +464,7 @@ services:
   # shop-svc — internal hardware catalog (products CRUD + warehouse stats)
   # ---------------------------------------------------------------------------
   shop-svc:
+    <<: *hardened
     build:
       context: ./services/shop-svc
       dockerfile: Dockerfile
@@ -441,6 +492,7 @@ services:
   # notif-svc — Kafka email consumer (FastMail)
   # ---------------------------------------------------------------------------
   notif-svc:
+    <<: *hardened
     build:
       context: ./services/notif-svc
       dockerfile: Dockerfile
@@ -495,6 +547,8 @@ services:
   # MongoDB
   # ---------------------------------------------------------------------------
   mongodb:
+    <<: *hardened
+    user: mongodb   # the owner of the files on its volume
     # One major version per release, 7.0 -> 8.0 -> 9.0 (TRD DEP-8): MongoDB
     # can't skip one, and a data volume must be at feature compatibility
     # version 8.0 before 9.0 starts on it. deploy.sh checks this on the server;
@@ -509,6 +563,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
       MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
+      HOME: /tmp   # mongosh keeps its logs there, not among the data
       # One user per service (mongo/init/10-service-users.js)
       MONGO_PASSWORD_AUTH_SVC: ${MONGO_PASSWORD_AUTH_SVC}
       MONGO_PASSWORD_USER_SVC: ${MONGO_PASSWORD_USER_SVC}
@@ -537,6 +592,8 @@ services:
   # instance refuses writes instead. Append-only file, fsync every second.
   # ---------------------------------------------------------------------------
   redis:
+    <<: *hardened
+    user: redis     # the owner of the files on its volume
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: techlearn-redis
     expose:
@@ -560,6 +617,8 @@ services:
   # used keys when full; no persistence.
   # ---------------------------------------------------------------------------
   redis-cache:
+    <<: *hardened
+    user: redis
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: techlearn-redis-cache
     expose:
@@ -581,6 +640,9 @@ services:
   # formatted with another ID refuses to start (kafka-storage random-uuid).
   # ---------------------------------------------------------------------------
   kafka:
+    <<: *hardened
+    # Its start script writes the settings below to /etc/kafka.
+    tmpfs: ["/tmp:size=64m", "/etc/kafka:uid=1000,gid=1000,size=1m", "/var/log/kafka:uid=1000,gid=1000,size=1m"]
     image: confluentinc/cp-kafka:7.9.11@sha256:f7a89f291c0e151783240d3a87f1469b0cdbffd32a18330d5a0ecd3efb120305
     container_name: techlearn-kafka
     expose:
@@ -600,6 +662,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # No log of Java's memory clean-ups: up to 1 GB in a folder that is memory now
+      KAFKA_GC_LOG_OPTS: " "
     volumes:
       - kafka_data:/var/lib/kafka/data
     networks:
@@ -617,6 +681,8 @@ services:
   # it accepts no clients until device credentials are built.
   # ---------------------------------------------------------------------------
   mosquitto:
+    <<: *hardened
+    user: mosquitto # the owner of the files on its volume
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     container_name: techlearn-mosquitto
     expose:

@@ -37,7 +37,8 @@ services:
         nginx: ./nginx
         apidocs: ./docs/api
     # SPA and nginx.conf are baked into the image; no host mounts.
-    volumes: !reset []
+    volumes: !override
+      - nginx_cache:/var/cache/nginx   # uploads on their way through
     # Every address, as before: DEV_BIND is for development only. HTTP_BIND
     # narrows it ("127.0.0.1:80"); the shared server's file replaces it.
     ports: !override

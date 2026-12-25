@@ -196,6 +196,18 @@ for svc in auth-svc user-svc tutorial-svc asset-svc asset-celery-worker settings
 done
 pass "services run as non-root and use their own MongoDB users"
 
+# No container can write to its own file system, gain rights, or hold a
+# capability while it runs. Only nginx's master process keeps the few named in
+# docker-compose.yml.
+for svc in $("${COMPOSE[@]}" config --services); do
+  rights="$("${COMPOSE[@]}" exec -T "$svc" sh -c \
+    'awk "/^(CapEff|NoNewPrivs):/ {printf \"%s \", \$2}" /proc/1/status; (: > /smoke-test) 2>/dev/null && echo writable || echo read-only')"
+  want="0000000000000000 1 read-only"
+  [[ "$svc" == nginx ]] && want="00000000000004c1 1 read-only"
+  [[ "$rights" == "$want" ]] || fail "$svc has more rights than it needs ('$rights', expected '$want')"
+done
+pass "every container has a read-only file system and no spare rights"
+
 # Access rules and the review workflow, end to end (ADR-0009).
 log "Workflow checks"
 "${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
