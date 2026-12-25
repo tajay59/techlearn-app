@@ -10,6 +10,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `brand_primary_dark` in the theme (`PUT /api/v1/settings`, `GET /api/v1/settings`, `GET /api/v1/settings/theme`): the brand colour of dark mode, only when an admin chose one. A client that doesn't know it needs no change. Sending `brand_primary` without it removes the stored one.
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
+- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
 
 ### Changed
 
