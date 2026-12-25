@@ -190,11 +190,11 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 ### TC-BLD-20 Restore an earlier version
 
-*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* fail (TPF-14)
+*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
 
 1. In Versions, restore the first of the three versions.
 
-**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed. Today all of it works except the message: the list closes at once and takes it along (TPF-14).
+**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed.
 
 ## BLD-9 Editing locks
 

@@ -96,7 +96,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-10 Offer a file to download
 
-*Proves* MED-5 · *Run* auto, J-11 · *As* author, anonymous · *Today* fail (TPF-21)
+*Proves* MED-5 · *Run* auto, J-11 · *As* author, anonymous · *Today* pass
 
 1. Place the seed PDF in a download block with a label. As a reader, choose it.
 

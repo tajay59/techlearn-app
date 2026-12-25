@@ -32,7 +32,7 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 2. List brokers through the API as an admin, an author and a student.
 3. Read the broker document in MongoDB.
 
-**Expected:** Step 1 shows an empty password field labelled "New password (leave blank to keep)". No API response contains the password or its encrypted form. In MongoDB the password is stored only encrypted (a Fernet token), never in plain text. Today any signed-in user can list brokers with their addresses and usernames (API-7; closed by APD F-8).
+**Expected:** Step 1 shows an empty password field labelled "New password (leave blank to keep)", and the user name, QoS and reconnect delay as they were saved. No API response contains the password or its encrypted form. In MongoDB the password is stored only encrypted (a Fernet token), never in plain text. Today any signed-in user can list brokers with their addresses and usernames (API-7; closed by APD F-8).
 
 ### TC-LIVE-04 Change a broker's settings
 
@@ -47,21 +47,21 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 ### TC-LIVE-05 Place a chart, value, gauge and sensor feed
 
-*Proves* LIVE-2, BLK-1 · *Run* auto, J-14 · *As* author · *Today* fail (FLOW-6, TPF-18)
+*Proves* LIVE-2, BLK-1 · *Run* auto, J-14 · *As* author · *Today* fail (FLOW-6)
 
 1. As the seed author, add an MQTT value block. In its settings, choose the test broker by name, enter the test topic and, for JSON messages, the key.
 2. Repeat with a chart, a gauge and a sensor feed. Save and preview.
 3. Publish a value to the test topic.
 
-**Expected:** The broker is picked from a list of active brokers by name; nothing needs to be typed but the topic and key. In the preview each block shows the value as it arrives. Today the panel asks for the broker's ID, which no page shows (FLOW-6; decided by APD F-8), and only the reader's page shows values, not the preview (TPF-18).
+**Expected:** The broker is picked from a list of active brokers by name; nothing needs to be typed but the topic and key. In the preview each block shows the value as it arrives. Today the panel asks for the broker's ID, which no page shows (FLOW-6; decided by APD F-8).
 
 ### TC-LIVE-06 A block with a wrong topic
 
-*Proves* LIVE-2 · *Run* auto, J-14 · *As* author, anonymous · *Today* fail (TPF-18)
+*Proves* LIVE-2 · *Run* auto, J-14 · *As* author, anonymous · *Today* pass
 
 1. Set a value block's topic to one that nothing publishes to; save and preview.
 
-**Expected:** The block shows "Waiting for data…" and no error; the rest of the page works. Today that is so on the reader's page; the preview shows a dash (TPF-18).
+**Expected:** The block shows "Waiting for data…" and no error; the rest of the page works.
 
 ## LIVE-3 Latest value, then live updates
 
@@ -81,7 +81,7 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 1. With the tutorial open, cut the network for 20 seconds; publish a value meanwhile; restore the network.
 
-**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
+**Expected:** The status bar says that the connection is lost and when the last value came, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
 
 ## LIVE-4 No account needed
 
