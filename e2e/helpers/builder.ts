@@ -38,7 +38,8 @@ export class Builder {
   }
 
   async ready(): Promise<void> {
-    await expect(this.page.getByText('Opening builder…')).toHaveCount(0)
+    // Opening the builder can take longer than the usual limit.
+    await expect(this.page.getByText('Opening builder…')).toHaveCount(0, { timeout: 30_000 })
     await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   }
 

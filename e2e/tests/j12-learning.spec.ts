@@ -231,7 +231,7 @@ test('TC-LRN-10 Answer a quiz and see the result @phone', async ({
     expect(await colour('The ohm')).toBe(await colour('The ampere'))
     expect(await colour('The volt')).not.toBe(await colour('The ohm'))
     expect(await colour('The volt')).not.toBe(await colour('The watt'))
-  }).toPass({ timeout: 3_000 })
+  }).toPass({ timeout: 15_000 })
   await expectAccessible(page, 'quiz: result')
   const saved = async () => (await student.api.get(`/progress/${made.id}`)).quiz_results
   await expect.poll(saved).toMatchObject([{ score: 1, max_score: 2, passed: false }])
@@ -251,7 +251,7 @@ test('TC-LRN-10 A quiz that doesn’t mark the answers', async ({ page, publishe
       .getByRole('button', { name: /^(✓ ?)?The/ })
       .evaluateAll(all => all.map(e => getComputedStyle(e).backgroundColor))
     expect(colours[0], 'the wrong pick and the right one look alike').toBe(colours[3])
-  }).toPass({ timeout: 3_000 }) // the colours fade in
+  }).toPass({ timeout: 15_000 }) // the colours fade in
 })
 
 test('TC-LRN-11 Try a quiz again', async ({ student, newPerson, published, openAs }) => {

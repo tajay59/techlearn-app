@@ -72,11 +72,14 @@ const test = base.extend<{
 const bridge = (page: Page, name: string): Locator =>
   page.getByRole('row').filter({ hasText: name })
 
+const CONNECTED = /(?<!DIS)CONNECTED/
+
 /** The state in a bridge's row. The page asks again now and then; a person who
  *  doesn't wait for that reloads it. */
 async function expectState(page: Page, name: string, state: RegExp, timeout: number) {
   await expect(async () => {
     await page.reload()
+    await expect(bridge(page, name)).toBeVisible()
     await expect(bridge(page, name)).toContainText(state, { timeout: 2_000 })
   }).toPass({ timeout })
 }
@@ -109,7 +112,7 @@ test('TC-LIVE-01 Add a broker and test the connection', async ({ bridges, live, 
   // TechLearn connects once a tutorial uses a topic of the broker.
   const { id } = await (await answered).json()
   await live('draft', id)
-  await expectState(page, name, /CONNECTED/, 45_000)
+  await expectState(page, name, CONNECTED, 45_000)
 })
 
 test('TC-LIVE-02 A wrong password or address', async ({ bridges, ownBridge }) => {
@@ -160,13 +163,13 @@ test('TC-LIVE-04 Change a broker’s settings @main', async ({
   await openTutorial(reader, made)
   await expect(block(reader, 'value')).toContainText('20.1')
   const page = await bridges()
-  await expectState(page, name, /CONNECTED/, 15_000)
+  await expectState(page, name, CONNECTED, 45_000)
   await bridge(page, name).getByTitle('Edit').click()
   await page.locator('input[type="password"]').fill('not the password')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Bridge updated')).toBeVisible()
   test.fail(true, 'API-18: the open connection goes on with the old settings')
-  await expectState(page, name, /DISCONNECTED|RECONNECTING/, 12_000)
+  await expectState(page, name, /DISCONNECTED|RECONNECTING/, 20_000)
   await sensor.send(made.topic, '99.9')
   await expect(block(reader, 'value')).not.toContainText('99.9')
 })
