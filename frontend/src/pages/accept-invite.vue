@@ -5,6 +5,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import AccountField from '@/components/account/AccountField.vue'
+import AccountPage from '@/components/account/AccountPage.vue'
 import SecondStepForm from '@/components/account/SecondStepForm.vue'
 import type { SecondStep } from '@/types/secondFactor'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -36,6 +38,7 @@ const passwordProblem = computed(() => {
   if (confirmPw.value && confirmPw.value !== password.value) return "The passwords don't match."
   return ''
 })
+const mismatch = computed(() => passwordProblem.value.includes('match'))
 const canSubmit = computed(
   () =>
     !saving.value &&
@@ -94,98 +97,70 @@ async function submit() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-    <main class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
-      <h1 v-if="!secondStep" class="text-2xl font-bold text-gray-900 mb-1">Join TechLearn</h1>
+  <AccountPage :title="secondStep ? undefined : 'Join TechLearn'">
+    <SecondStepForm v-if="secondStep" :step="secondStep" @done="enter" @restart="endStep" />
 
-      <SecondStepForm v-if="secondStep" :step="secondStep" @done="enter" @restart="endStep" />
+    <template v-else-if="ended">
+      <p class="text-[14px] leading-[1.55] text-b-ink2" role="status">{{ ended }}</p>
+      <VBtn to="/login" color="primary" size="large" block class="mt-6">Go to sign-in</VBtn>
+    </template>
 
-      <template v-else-if="ended">
-        <p class="text-sm text-gray-700 mt-4" role="status">{{ ended }}</p>
-        <RouterLink
-          to="/login"
-          class="inline-block mt-6 text-sm font-medium text-blue-700 hover:underline"
-        >
-          Go to sign-in
-        </RouterLink>
-      </template>
+    <p v-else-if="checking" class="text-[14px] text-b-muted" role="status">
+      Checking your invitation…
+    </p>
 
-      <p v-else-if="checking" class="text-sm text-gray-500" role="status">
-        Checking your invitation…
+    <template v-else-if="invalid">
+      <p
+        class="flex items-start gap-2 rounded-brand bg-st-danger-tint px-3.5 py-3 text-[14px] leading-[1.5] text-st-danger"
+        role="alert"
+      >
+        <AppIcon icon="error" size="18" class="mt-px" />{{ invalid }}
       </p>
+      <VBtn to="/login" variant="outlined" size="large" block class="mt-5 !border-b-border2"
+        >Go to sign-in</VBtn
+      >
+    </template>
 
-      <template v-else-if="invalid">
-        <p class="text-sm text-red-600 mt-4" role="alert">{{ invalid }}</p>
-        <RouterLink
-          to="/login"
-          class="inline-block mt-6 text-sm font-medium text-blue-600 hover:underline"
-        >
-          Go to sign-in
-        </RouterLink>
-      </template>
-
-      <form v-else class="mt-4 space-y-4" @submit.prevent="submit">
-        <p class="text-sm text-gray-600">
-          You were invited as <strong class="font-semibold">{{ role }}</strong> with
-          <strong class="font-semibold break-all">{{ email }}</strong>. Choose a password to finish.
-        </p>
-
-        <label class="block">
-          <span class="text-sm font-medium text-gray-700">Your name</span>
-          <input
-            v-model="fullName"
-            type="text"
-            autocomplete="name"
-            maxlength="120"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </label>
-
-        <label class="block">
-          <span class="text-sm font-medium text-gray-700">Password</span>
-          <input
-            v-model="password"
-            type="password"
-            autocomplete="new-password"
-            required
-            minlength="8"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </label>
-
-        <label class="block">
-          <span class="text-sm font-medium text-gray-700">Repeat the password</span>
-          <input
-            v-model="confirmPw"
-            type="password"
-            autocomplete="new-password"
-            required
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </label>
-
-        <p v-if="passwordProblem" class="text-xs text-red-600">{{ passwordProblem }}</p>
-        <p v-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
-
-        <p class="text-xs text-gray-600">
-          By joining you agree to the
-          <RouterLink to="/terms" target="_blank" class="text-gray-900 underline"
-            >Terms of Use</RouterLink
-          >. The
-          <RouterLink to="/privacy" target="_blank" class="text-gray-900 underline"
-            >Privacy Policy</RouterLink
-          >
-          says what we store.
-        </p>
-
-        <button
-          type="submit"
-          :disabled="!canSubmit"
-          class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {{ saving ? 'Setting your password…' : 'Set password and sign in' }}
-        </button>
-      </form>
-    </main>
-  </div>
+    <form v-else class="flex flex-col gap-5" @submit.prevent="submit">
+      <p class="text-[14px] leading-[1.55] text-b-ink2">
+        You were invited as <strong class="font-semibold text-b-ink">{{ role }}</strong> with
+        <strong class="font-semibold text-b-ink [overflow-wrap:anywhere]">{{ email }}</strong>.
+        Choose a password to finish.
+      </p>
+      <AccountField v-model="fullName" label="Your name" autocomplete="name" maxlength="120" />
+      <AccountField
+        v-model="password"
+        label="Password"
+        type="password"
+        autocomplete="new-password"
+        required
+        minlength="8"
+        :error="mismatch ? '' : passwordProblem"
+      />
+      <AccountField
+        v-model="confirmPw"
+        label="Repeat the password"
+        type="password"
+        autocomplete="new-password"
+        required
+        :error="mismatch ? passwordProblem : ''"
+      />
+      <p
+        v-if="error"
+        class="flex items-start gap-1.5 text-[14px] leading-[1.45] text-st-danger"
+        role="alert"
+      >
+        <AppIcon icon="error" size="16" class="mt-0.5" />{{ error }}
+      </p>
+      <p class="border-t border-b-border pt-4 text-[13px] leading-[1.5] text-b-muted">
+        By joining you agree to the
+        <RouterLink to="/terms" target="_blank" class="link">Terms of Use</RouterLink>. The
+        <RouterLink to="/privacy" target="_blank" class="link">Privacy Policy</RouterLink>
+        says what we store.
+      </p>
+      <VBtn type="submit" color="primary" size="large" block :disabled="!canSubmit">
+        {{ saving ? 'Setting your password…' : 'Set password and sign in' }}
+      </VBtn>
+    </form>
+  </AccountPage>
 </template>

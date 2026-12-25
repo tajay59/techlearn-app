@@ -24,15 +24,15 @@ export const A11Y_NOTE = 'accessibility'
 export async function expectAccessible(page: Page, name: string): Promise<void> {
   // Something still fading in or loading is neither the page's real contrast
   // nor its real content.
-  await expect(page.locator('.v-skeleton-loader, .p-skeleton')).toHaveCount(0)
+  await expect(page.locator('.v-skeleton-loader, .skeleton')).toHaveCount(0)
   await page.evaluate(async () => {
     await document.fonts.ready
     const ending = document
       .getAnimations()
       .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
     await Promise.allSettled(ending.map(a => a.finished))
-    // The sign-in pages fade their parts in with a script, which sets the
-    // opacity on each part and so isn't among the animations above. A part that
+    // Some blocks fade their parts in with a script, which sets the opacity
+    // on each part and so isn't among the animations above. A part that
     // stays see-through isn't an entrance: go on after two seconds.
     const fading = () =>
       [...document.querySelectorAll<HTMLElement>('[style*="opacity"]')].some(

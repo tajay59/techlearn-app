@@ -184,3 +184,15 @@ samp,
   letter-spacing: -0.02em;
   font-feature-settings: 'ss01', 'cv11';
 }
+
+/* ── Keyboard focus (design brief 10, DES-7) ───────────────────────────────── */
+/* Outside the layers, so no `outline-none` left on a control takes it away. A
+   Vuetify field draws its own frame around the box that has the focus. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+:where(.v-field, .v-selection-control) :where(input, textarea, select):focus-visible,
+[tabindex='-1']:focus-visible {
+  outline: none;
+}

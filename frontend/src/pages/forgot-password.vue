@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
-import { gsap } from 'gsap'
 import api from '@/composables/useApi'
 import { apiErrorMessage, isRateLimit } from '@/utils/apiError'
+import AccountField from '@/components/account/AccountField.vue'
+import AccountPage from '@/components/account/AccountPage.vue'
 
 const router = useRouter()
 
 const submitState = ref<'idle' | 'loading' | 'sent'>('idle')
 const limitError = ref('')
-const card = ref<HTMLElement | null>(null)
-const formEl = ref<HTMLElement | null>(null)
-const heroHeading = ref<HTMLElement | null>(null)
-const heroBody = ref<HTMLElement | null>(null)
 
 const schema = toTypedSchema(
   z.object({
@@ -23,7 +20,10 @@ const schema = toTypedSchema(
   }),
 )
 
-const { handleSubmit, defineField, errors, isSubmitting } = useForm({ validationSchema: schema })
+const { handleSubmit, defineField, errors, isSubmitting } = useForm({
+  validationSchema: schema,
+  initialValues: { email: '' },
+})
 const [email, emailAttrs] = defineField('email')
 
 const onSubmit = handleSubmit(async values => {
@@ -43,215 +43,57 @@ const onSubmit = handleSubmit(async values => {
   submitState.value = 'sent'
   setTimeout(() => router.push(`/reset-password?email=${encodeURIComponent(values.email)}`), 2200)
 })
-
-onMounted(async () => {
-  await nextTick()
-  gsap.from(card.value, { scale: 0.97, opacity: 0, duration: 0.6, ease: 'expo.out' })
-  const fields = formEl.value?.querySelectorAll('.form-field') ?? []
-  gsap.from(fields, {
-    y: 16,
-    opacity: 0,
-    duration: 0.4,
-    stagger: 0.08,
-    ease: 'power2.out',
-    delay: 0.25,
-  })
-  gsap.from(heroHeading.value, { y: 30, opacity: 0, duration: 0.7, ease: 'power3.out', delay: 0.3 })
-  gsap.from(heroBody.value, { y: 20, opacity: 0, duration: 0.6, ease: 'power3.out', delay: 0.5 })
-})
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-gray-100 flex items-center justify-center p-4 lg:p-8 font-sans">
-    <main
-      ref="card"
-      class="w-full max-w-6xl h-[90vh] min-h-[580px] bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col lg:flex-row border border-gray-100"
+  <AccountPage title="Forgot password?" lead="Enter your email and we'll send a reset code.">
+    <div
+      v-if="submitState === 'sent'"
+      role="status"
+      class="flex gap-3 rounded-brand bg-st-success-tint p-4 text-[14px] leading-[1.55]"
     >
-      <!-- ── Left panel: form ────────────────────────────────────────── -->
-      <div class="w-full lg:w-1/2 h-full flex flex-col p-6 lg:p-10 overflow-y-auto">
-        <div class="flex justify-between items-center mb-auto">
-          <RouterLink
-            to="/login"
-            class="w-10 h-10 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            <AppIcon icon="chevron_left" size="20" />
-          </RouterLink>
-          <div
-            class="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100"
-          >
-            <div class="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <AppIcon icon="bolt" size="12" class="text-white" />
-            </div>
-            <span class="text-sm font-medium text-gray-700">TechLearn Network</span>
-          </div>
-        </div>
-
-        <div
-          ref="formEl"
-          class="max-w-sm w-full mx-auto flex flex-col justify-center flex-grow py-8"
-        >
-          <!-- Icon + heading -->
-          <div class="text-center mb-8 form-field">
-            <div
-              class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-lg"
-            >
-              <AppIcon icon="key_outline" size="28" class="text-white" />
-            </div>
-            <h1 class="text-2xl font-bold text-gray-900 mb-1">Forgot password?</h1>
-            <p class="text-gray-500 text-sm">Enter your email and we'll send a reset code.</p>
-          </div>
-
-          <!-- Sent confirmation -->
-          <Transition name="fade">
-            <div v-if="submitState === 'sent'" class="text-center py-4 form-field">
-              <div
-                class="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4"
-              >
-                <AppIcon icon="check" size="28" class="text-green-600" />
-              </div>
-              <p class="text-sm font-semibold text-gray-800 mb-1">Check your email</p>
-              <p class="text-xs text-gray-500">
-                If that address is registered, an 8-digit code is on its way.<br />Redirecting to
-                the next step…
-              </p>
-            </div>
-          </Transition>
-
-          <!-- Form -->
-          <form
-            v-if="submitState !== 'sent'"
-            class="space-y-4"
-            novalidate
-            @submit.prevent="onSubmit"
-          >
-            <div class="form-field">
-              <div class="relative">
-                <label class="floating-label" for="fp-email">Email</label>
-                <VTextField
-                  hide-details
-                  id="fp-email"
-                  v-model="email"
-                  v-bind="emailAttrs"
-                  type="email"
-                  placeholder="name@example.com"
-                  :error="!!errors.email"
-                  autocomplete="email"
-                />
-              </div>
-              <small v-if="errors.email" class="mt-1 text-red-500 text-xs flex items-center gap-1">
-                <AppIcon icon="error" class="text-[13px]" />{{ errors.email }}
-              </small>
-            </div>
-
-            <p v-if="limitError" role="alert" class="text-red-500 text-xs flex items-center gap-1">
-              <AppIcon icon="error" class="text-[13px]" />{{ limitError }}
-            </p>
-
-            <div class="form-field pt-2">
-              <button
-                type="submit"
-                :disabled="isSubmitting"
-                class="submit-btn w-full py-4 rounded-xl font-semibold text-white flex items-center justify-center gap-2 group transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <AppIcon
-                  icon="progress_activity"
-                  class="text-[18px] animate-spin"
-                  v-if="submitState === 'loading'"
-                />
-                <span>{{ submitState === 'loading' ? 'Sending…' : 'Send reset code' }}</span>
-                <AppIcon
-                  v-if="submitState === 'idle'"
-                  icon="arrow_forward"
-                  size="16"
-                  class="group-hover:translate-x-1 transition-transform"
-                />
-              </button>
-            </div>
-          </form>
-
-          <p class="mt-6 text-center text-sm text-gray-500 form-field">
-            Remembered it?
-            <RouterLink to="/login" class="text-gray-900 font-semibold hover:underline"
-              >Back to sign in</RouterLink
-            >
-          </p>
-        </div>
+      <AppIcon icon="check_circle" size="20" class="mt-px text-st-success" />
+      <div>
+        <p class="font-semibold text-b-ink">Check your email</p>
+        <p class="mt-0.5 text-b-ink2">
+          If that address is registered, an 8-digit code is on its way. Redirecting to the next
+          step…
+        </p>
       </div>
+    </div>
 
-      <!-- ── Right panel ─────────────────────────────────────────────── -->
-      <div class="hidden lg:block w-1/2 h-full p-3 pl-0">
-        <div class="w-full h-full rounded-[1.75rem] overflow-hidden relative">
-          <img
-            src="/password-hero.jpg"
-            alt="Engineering visualization"
-            class="w-full h-full object-cover"
-          />
-          <div
-            class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-gray-900/40 to-transparent"
-          />
-          <div class="absolute bottom-10 left-10 right-10">
-            <h2 ref="heroHeading" class="text-4xl font-bold text-white mb-4 leading-tight">
-              Account recovery<br />
-              <span class="text-blue-400 italic px-2 bg-white/10 rounded-lg inline-block mt-1"
-                >made simple</span
-              >
-            </h2>
-            <p ref="heroBody" class="text-gray-300 max-w-md text-sm leading-relaxed">
-              We'll email you a one-time 8-digit code. Enter it on the next page to set a new
-              password.
-            </p>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
+    <form v-else class="flex flex-col gap-5" novalidate @submit.prevent="onSubmit">
+      <AccountField
+        id="fp-email"
+        v-model="email"
+        v-bind="emailAttrs"
+        label="Email"
+        type="email"
+        placeholder="name@example.com"
+        autocomplete="email"
+        :error="errors.email"
+      />
+      <p
+        v-if="limitError"
+        role="alert"
+        class="flex items-start gap-1.5 text-[13px] leading-[1.45] text-st-danger"
+      >
+        <AppIcon icon="error" size="16" class="mt-px" />{{ limitError }}
+      </p>
+      <VBtn type="submit" color="primary" size="large" block class="mt-1" :disabled="isSubmitting">
+        <AppIcon
+          v-if="submitState === 'loading'"
+          icon="progress_activity"
+          size="18"
+          class="mr-2 animate-spin"
+        />
+        {{ submitState === 'loading' ? 'Sending…' : 'Send reset code' }}
+      </VBtn>
+    </form>
+
+    <template #footer>
+      Remembered it?
+      <RouterLink to="/login" class="link">Back to sign in</RouterLink>
+    </template>
+  </AccountPage>
 </template>
-
-<style scoped>
-.floating-label {
-  position: absolute;
-  top: -8px;
-  left: 12px;
-  background: white;
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #4b5563;
-  line-height: 1;
-  z-index: 1;
-}
-
-.submit-btn {
-  background: #111827;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-}
-.submit-btn:not(:disabled):hover {
-  background: #1f2937;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  transform: translateY(-1px);
-}
-.submit-btn:not(:disabled):active {
-  transform: translateY(0);
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.animate-spin {
-  animation: spin 0.8s linear infinite;
-}
-</style>

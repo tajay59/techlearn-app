@@ -167,7 +167,8 @@ The current schema version is `1.8`. When a change alters an existing block's pr
 - Icons: only `<AppIcon icon="…">`, with a [Material Symbols](https://fonts.google.com/icons) name (`_outline` for the outlined one). No other icon font or set, and no inline SVG for an icon. An icon-only button needs an `aria-label`. `src/test/icons.spec.ts` fails for a name the set doesn't have. Vuetify's own icons come from the same set (`plugins/vuetifyIcons.ts`).
 - Tutorial fonts: what authors can choose is `FONT_OPTIONS` in `utils/tutorialFonts.ts`. To add one: its `@fontsource` package, both lists in that file, `tests/contracts/theme.json`, then `npm run tutorial-fonts`. Use `panels/FontField.vue` for a font field in the builder; it flags a font no longer offered.
 - Dark values are ready under `[data-theme='dark']` in `main.css`, but nothing switches a page to them yet.
-- Screens follow the Mainline design system in the [Design Brief](../docs/DESIGN_BRIEF.md): colours, radius, fonts and spacing come from its tokens, never from hex values or Tailwind's stock colour classes.
+- Screens follow the Mainline design system in the [Design Brief](../docs/DESIGN_BRIEF.md): colours, radius, fonts and spacing come from its tokens, never from hex values or Tailwind's stock colour classes. `src/test/colours.spec.ts` fails for a stock colour outside the folders that are still to do.
+- Native buttons, links and fields take their look from the utilities at the end of `styles/tailwind.css` (`btn btn-primary`, `field`, `link`, `skeleton`); `components/account/AccountPage.vue` is the card of the sign-in pages, and `shared/StatusChip.vue` shows a tutorial's status.
 - Interface text is in British English, with the Design Brief's wording ("Sign in", not "Login").
 
 ## Rules

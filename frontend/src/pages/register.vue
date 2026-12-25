@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, computed, onUnmounted, nextTick } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
-import { gsap } from 'gsap'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage } from '@/utils/apiError'
+import AccountField from '@/components/account/AccountField.vue'
+import AccountPage from '@/components/account/AccountPage.vue'
+import CodeBoxes from '@/components/account/CodeBoxes.vue'
 
 type Step = 'details' | 'otp' | 'done'
 
@@ -20,16 +22,9 @@ const pendingEmail = ref('')
 const countdown = ref(0)
 let countdownId: ReturnType<typeof setInterval> | null = null
 
-// ── Refs ────────────────────────────────────────────────────────────────────
-const card = ref<HTMLElement | null>(null)
-const formEl = ref<HTMLElement | null>(null)
-const heroHeading = ref<HTMLElement | null>(null)
-const heroBody = ref<HTMLElement | null>(null)
-const featureTags = ref<HTMLElement | null>(null)
-const otpInputs = ref<HTMLInputElement[]>([])
-
 // ── OTP state ───────────────────────────────────────────────────────────────
 const otpDigits = ref<string[]>(Array(8).fill(''))
+const codeBoxes = ref<InstanceType<typeof CodeBoxes> | null>(null)
 const otpLoading = ref(false)
 const resendCooldown = ref(0)
 let resendId: ReturnType<typeof setInterval> | null = null
@@ -50,7 +45,7 @@ const schema = toTypedSchema(
         .regex(/[A-Z]/, 'At least one uppercase letter')
         .regex(/[~`!@#$%^&*()\-_+=[\]{};':"\\|,.<>/?]/, 'At least one special character'),
       confirm: z.string(),
-      // 16 or older to sign up (Security model SD-12); no date of birth is asked.
+      // 16 or older to sign up ; no date of birth is asked.
       ageConfirmed: z
         .boolean()
         .refine(v => v === true, 'You must be 16 or older to create an account'),
@@ -63,7 +58,8 @@ const schema = toTypedSchema(
 
 const { handleSubmit, defineField, errors, isSubmitting } = useForm({
   validationSchema: schema,
-  initialValues: { ageConfirmed: false },
+  // Empty, not undefined: an untouched field then gets its own message.
+  initialValues: { username: '', email: '', password: '', confirm: '', ageConfirmed: false },
 })
 const [username, usernameAttrs] = defineField('username')
 const [email, emailAttrs] = defineField('email')
@@ -71,9 +67,7 @@ const [password, passwordAttrs] = defineField('password')
 const [confirm, confirmAttrs] = defineField('confirm')
 const [ageConfirmed, ageConfirmedAttrs] = defineField('ageConfirmed')
 
-const showPassword = ref(false)
-const showConfirm = ref(false)
-const submitState = ref<'idle' | 'loading' | 'error'>('idle')
+const submitState = ref<'idle' | 'loading'>('idle')
 
 // ── Step 1 submit ────────────────────────────────────────────────────────────
 const onSubmit = handleSubmit(async values => {
@@ -96,7 +90,7 @@ const onSubmit = handleSubmit(async values => {
     goToStep('otp')
     submitState.value = 'idle'
   } catch (err: any) {
-    submitState.value = 'error'
+    submitState.value = 'idle'
     const httpStatus = err?.response?.status
     const detail =
       httpStatus === 403
@@ -105,14 +99,6 @@ const onSubmit = handleSubmit(async values => {
           ? 'That username is taken. Choose another.'
           : (apiErrorMessage(err) ?? 'Registration failed')
     toast.add({ severity: 'error', summary: 'Error', detail, life: 5000 })
-    gsap.to(formEl.value, {
-      keyframes: { x: [-10, 10, -7, 7, -4, 4, 0] },
-      duration: 0.45,
-      ease: 'power2.out',
-      onComplete: () => {
-        submitState.value = 'idle'
-      },
-    })
   }
 })
 
@@ -129,41 +115,11 @@ function startCountdown(seconds: number) {
   }, 1000)
 }
 
-const countdownDisplay = () => {
-  const m = Math.floor(countdown.value / 60)
-  const s = countdown.value % 60
-  return `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`
-}
-
-// ── OTP input handlers ───────────────────────────────────────────────────────
-function onOtpInput(index: number, e: Event) {
-  const val = (e.target as HTMLInputElement).value.replace(/\D/g, '')
-  otpDigits.value[index] = val.slice(-1)
-  if (val && index < 7) nextTick(() => otpInputs.value[index + 1]?.focus())
-  if (otpDigits.value.every(d => d !== '') && otpDigits.value.join('').length === 8) {
-    submitOtp()
-  }
-}
-
-function onOtpKeydown(index: number, e: KeyboardEvent) {
-  if (e.key === 'Backspace' && !otpDigits.value[index] && index > 0) {
-    nextTick(() => otpInputs.value[index - 1]?.focus())
-  }
-}
-
-function onOtpPaste(e: ClipboardEvent) {
-  e.preventDefault()
-  const text = e.clipboardData?.getData('text') ?? ''
-  const digits = text.replace(/\D/g, '').slice(0, 8).split('')
-  digits.forEach((d, i) => {
-    otpDigits.value[i] = d
-  })
-  nextTick(() => {
-    const next = digits.length < 8 ? digits.length : 7
-    otpInputs.value[next]?.focus()
-    if (digits.length === 8) submitOtp()
-  })
-}
+const countdownDisplay = computed(() =>
+  [Math.floor(countdown.value / 60), countdown.value % 60]
+    .map(n => String(n).padStart(2, '0'))
+    .join(':'),
+)
 
 // ── OTP submit ───────────────────────────────────────────────────────────────
 async function submitOtp() {
@@ -183,7 +139,7 @@ async function submitOtp() {
     const detail = apiErrorMessage(err) ?? 'Invalid code'
     toast.add({ severity: 'error', summary: 'Verification failed', detail, life: 4000 })
     otpDigits.value = Array(8).fill('')
-    nextTick(() => otpInputs.value[0]?.focus())
+    codeBoxes.value?.focus()
   } finally {
     otpLoading.value = false
   }
@@ -225,587 +181,195 @@ async function resendOtp() {
   }
 }
 
-// ── Step transition ───────────────────────────────────────────────────────────
+// ── Steps ─────────────────────────────────────────────────────────────────────
+const STEPS: Step[] = ['details', 'otp', 'done']
+const stepNumber = computed(() => STEPS.indexOf(step.value) + 1)
+
 function goToStep(s: Step) {
   step.value = s
-  nextTick(() => {
-    if (s === 'otp') otpInputs.value[0]?.focus()
-  })
+  if (s === 'otp') nextTick(() => codeBoxes.value?.focus())
 }
 
-// ── Entrance animation ────────────────────────────────────────────────────────
-onMounted(async () => {
-  await nextTick()
-  gsap.from(card.value, { scale: 0.97, opacity: 0, duration: 0.6, ease: 'expo.out' })
-  const fields = formEl.value?.querySelectorAll('.form-field') ?? []
-  gsap.from(fields, {
-    y: 16,
-    opacity: 0,
-    duration: 0.4,
-    stagger: 0.06,
-    ease: 'power2.out',
-    delay: 0.2,
-  })
-  gsap.from(heroHeading.value, { y: 30, opacity: 0, duration: 0.7, ease: 'power3.out', delay: 0.3 })
-  gsap.from(heroBody.value, { y: 20, opacity: 0, duration: 0.6, ease: 'power3.out', delay: 0.5 })
-  gsap.from(featureTags.value?.querySelectorAll('.tag') ?? [], {
-    y: 12,
-    opacity: 0,
-    duration: 0.4,
-    stagger: 0.1,
-    ease: 'power2.out',
-    delay: 0.65,
-  })
+function backToDetails() {
+  step.value = 'details'
+  otpDigits.value = Array(8).fill('')
+}
+
+onUnmounted(() => {
+  if (countdownId) clearInterval(countdownId)
+  if (resendId) clearInterval(resendId)
 })
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-gray-100 flex items-center justify-center p-4 lg:p-8 font-sans">
-    <main
-      ref="card"
-      class="w-full max-w-6xl h-[90vh] min-h-[640px] bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col lg:flex-row border border-gray-100"
+  <AccountPage
+    :title="
+      step === 'details'
+        ? 'Create your account'
+        : step === 'otp'
+          ? 'Verify your email'
+          : 'Account created!'
+    "
+  >
+    <template #before>
+      <!-- Where in the three steps this is -->
+      <div class="mb-5 flex items-center gap-3">
+        <div class="flex flex-1 gap-1" aria-hidden="true">
+          <span
+            v-for="n in STEPS.length"
+            :key="n"
+            class="h-1 flex-1 rounded-full"
+            :class="n <= stepNumber ? 'bg-brand' : 'bg-b-surface2'"
+          />
+        </div>
+        <p class="font-mono text-[12px] text-b-muted">
+          step {{ stepNumber }} of {{ STEPS.length }}
+        </p>
+      </div>
+    </template>
+
+    <template #lead>
+      <template v-if="step === 'details'">Join the TechLearn community.</template>
+      <template v-else-if="step === 'otp'">
+        Enter the 8-digit code sent to
+        <strong class="font-semibold text-b-ink [overflow-wrap:anywhere]">{{
+          pendingEmail
+        }}</strong>
+      </template>
+      <template v-else>You're verified and logged in. Start exploring tutorials.</template>
+    </template>
+
+    <!-- ── Details ────────────────────────────────────────────────────────── -->
+    <form
+      v-if="step === 'details'"
+      class="flex flex-col gap-4"
+      novalidate
+      @submit.prevent="onSubmit"
     >
-      <!-- ── Left panel ────────────────────────────────────────────────── -->
-      <div class="w-full lg:w-1/2 h-full flex flex-col p-6 lg:p-10 overflow-y-auto">
-        <!-- Top bar -->
-        <div class="flex justify-between items-center mb-auto">
-          <RouterLink
-            to="/"
-            class="w-10 h-10 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            <AppIcon icon="chevron_left" size="20" />
-          </RouterLink>
-          <div
-            class="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100"
-          >
-            <div class="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <AppIcon icon="bolt" size="12" class="text-white" />
-            </div>
-            <span class="text-sm font-medium text-gray-700">TechLearn Network</span>
-          </div>
-        </div>
+      <AccountField
+        id="username"
+        v-model="username"
+        v-bind="usernameAttrs"
+        label="Username"
+        placeholder="jane_doe"
+        autocomplete="username"
+        :error="errors.username"
+      />
+      <AccountField
+        id="reg-email"
+        v-model="email"
+        v-bind="emailAttrs"
+        label="Email"
+        type="email"
+        placeholder="jane@example.com"
+        autocomplete="email"
+        :error="errors.email"
+      />
+      <AccountField
+        id="reg-password"
+        v-model="password"
+        v-bind="passwordAttrs"
+        label="Password"
+        type="password"
+        placeholder="At least 8 characters"
+        autocomplete="new-password"
+        :error="errors.password"
+      />
+      <AccountField
+        id="reg-confirm"
+        v-model="confirm"
+        v-bind="confirmAttrs"
+        label="Confirm password"
+        type="password"
+        autocomplete="new-password"
+        :error="errors.confirm"
+      />
 
-        <!-- Form container -->
-        <div
-          ref="formEl"
-          class="max-w-sm w-full mx-auto flex flex-col justify-center flex-grow py-6"
+      <div class="mt-1">
+        <label
+          class="flex min-h-6 cursor-pointer items-center gap-2.5 text-[14px] text-b-ink"
+          for="reg-age"
         >
-          <!-- ── STEP INDICATOR ── -->
-          <div class="flex items-center gap-2 mb-8 form-field">
-            <div
-              v-for="(s, i) in ['details', 'otp', 'done'] as const"
-              :key="s"
-              class="flex items-center gap-2"
-            >
-              <div
-                :class="[
-                  'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300',
-                  step === s
-                    ? 'bg-gray-900 text-white'
-                    : ['details', 'otp', 'done'].indexOf(step) > i
-                      ? 'bg-green-500 text-white'
-                      : 'bg-gray-100 text-gray-400',
-                ]"
-              >
-                <AppIcon
-                  v-if="['details', 'otp', 'done'].indexOf(step) > i"
-                  icon="check"
-                  size="14"
-                />
-                <span v-else>{{ i + 1 }}</span>
-              </div>
-              <div
-                v-if="i < 2"
-                class="w-8 h-px"
-                :class="
-                  ['details', 'otp', 'done'].indexOf(step) > i ? 'bg-green-400' : 'bg-gray-200'
-                "
-              />
-            </div>
-          </div>
-
-          <!-- ══ STEP 1: DETAILS ══ -->
-          <template v-if="step === 'details'">
-            <!-- Logo + heading -->
-            <div class="text-center mb-6 form-field">
-              <div
-                class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-lg"
-              >
-                <AppIcon icon="science_outline" size="28" class="text-white" />
-              </div>
-              <h1 class="text-2xl font-bold text-gray-900 mb-1">Create your account</h1>
-              <p class="text-gray-500 text-sm">Join the TechLearn community.</p>
-            </div>
-
-            <!-- Register / Login toggle -->
-            <div class="bg-gray-100 p-1 rounded-full flex max-w-[240px] mx-auto mb-6 form-field">
-              <span
-                class="flex-1 py-2 px-4 text-sm font-semibold bg-gray-900 text-white rounded-full text-center shadow-sm select-none"
-              >
-                Register
-              </span>
-              <RouterLink
-                to="/login"
-                class="flex-1 py-2 px-4 text-sm font-medium text-gray-500 hover:text-gray-900 rounded-full text-center transition-all"
-                >Login</RouterLink
-              >
-            </div>
-
-            <form class="space-y-3" novalidate @submit.prevent="onSubmit">
-              <!-- Username -->
-              <div class="form-field relative">
-                <label class="floating-label" for="username">Username</label>
-                <VTextField
-                  hide-details
-                  id="username"
-                  v-model="username"
-                  v-bind="usernameAttrs"
-                  placeholder="jane_doe"
-                  :error="!!errors.username"
-                  autocomplete="username"
-                />
-                <small
-                  v-if="errors.username"
-                  class="mt-1 text-red-500 text-xs flex items-center gap-1"
-                >
-                  <AppIcon icon="error" class="text-[13px]" />{{ errors.username }}
-                </small>
-              </div>
-
-              <!-- Email -->
-              <div class="form-field relative">
-                <label class="floating-label" for="reg-email">Email</label>
-                <VTextField
-                  hide-details
-                  id="reg-email"
-                  v-model="email"
-                  v-bind="emailAttrs"
-                  type="email"
-                  placeholder="jane@example.com"
-                  :error="!!errors.email"
-                  autocomplete="email"
-                />
-                <small
-                  v-if="errors.email"
-                  class="mt-1 text-red-500 text-xs flex items-center gap-1"
-                >
-                  <AppIcon icon="error" class="text-[13px]" />{{ errors.email }}
-                </small>
-              </div>
-
-              <!-- Password -->
-              <div class="form-field relative">
-                <label class="floating-label" for="reg-password">Password</label>
-                <div class="relative">
-                  <VTextField
-                    hide-details
-                    id="reg-password"
-                    v-model="password"
-                    v-bind="passwordAttrs"
-                    :type="showPassword ? 'text' : 'password'"
-                    placeholder="At least 8 characters"
-                    :error="!!errors.password"
-                    autocomplete="new-password"
-                    class="[&_input]:!pr-10"
-                  />
-                  <button
-                    type="button"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    @click="showPassword = !showPassword"
-                  >
-                    <AppIcon
-                      :icon="showPassword ? 'visibility_off' : 'visibility'"
-                      class="text-[20px]"
-                    />
-                  </button>
-                </div>
-                <small
-                  v-if="errors.password"
-                  class="mt-1 text-red-500 text-xs flex items-center gap-1"
-                >
-                  <AppIcon icon="error" class="text-[13px]" />{{ errors.password }}
-                </small>
-              </div>
-
-              <!-- Confirm password -->
-              <div class="form-field relative">
-                <label class="floating-label" for="reg-confirm">Confirm password</label>
-                <div class="relative">
-                  <VTextField
-                    hide-details
-                    id="reg-confirm"
-                    v-model="confirm"
-                    v-bind="confirmAttrs"
-                    :type="showConfirm ? 'text' : 'password'"
-                    placeholder="••••••••"
-                    :error="!!errors.confirm"
-                    autocomplete="new-password"
-                    class="[&_input]:!pr-10"
-                  />
-                  <button
-                    type="button"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    @click="showConfirm = !showConfirm"
-                  >
-                    <AppIcon
-                      :icon="showConfirm ? 'visibility_off' : 'visibility'"
-                      class="text-[20px]"
-                    />
-                  </button>
-                </div>
-                <small
-                  v-if="errors.confirm"
-                  class="mt-1 text-red-500 text-xs flex items-center gap-1"
-                >
-                  <AppIcon icon="error" class="text-[13px]" />{{ errors.confirm }}
-                </small>
-              </div>
-
-              <!-- Age (SD-12) -->
-              <div class="form-field">
-                <label
-                  class="flex items-start gap-2 text-sm text-gray-700 cursor-pointer"
-                  for="reg-age"
-                >
-                  <input
-                    id="reg-age"
-                    v-model="ageConfirmed"
-                    v-bind="ageConfirmedAttrs"
-                    type="checkbox"
-                    class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0"
-                    :aria-invalid="errors.ageConfirmed ? 'true' : undefined"
-                    aria-describedby="reg-age-help"
-                  />
-                  <span>I am 16 or older</span>
-                </label>
-                <small
-                  id="reg-age-help"
-                  class="mt-1 text-xs flex items-center gap-1"
-                  :class="errors.ageConfirmed ? 'text-red-500' : 'text-gray-500'"
-                >
-                  <AppIcon v-if="errors.ageConfirmed" icon="error" class="text-[13px]" />{{
-                    errors.ageConfirmed ??
-                    'Younger learners join by invitation from their school or course.'
-                  }}
-                </small>
-              </div>
-
-              <!-- Submit; the terms open in a new tab, so what was typed stays -->
-              <div class="form-field pt-1">
-                <p class="mb-3 text-xs text-gray-500">
-                  By creating an account you agree to the
-                  <RouterLink to="/terms" target="_blank" class="text-gray-900 underline"
-                    >Terms of Use</RouterLink
-                  >. The
-                  <RouterLink to="/privacy" target="_blank" class="text-gray-900 underline"
-                    >Privacy Policy</RouterLink
-                  >
-                  says what we store.
-                </p>
-                <button
-                  type="submit"
-                  :disabled="isSubmitting"
-                  class="submit-btn w-full py-4 rounded-xl font-semibold text-white flex items-center justify-center gap-2 group transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-                  :class="submitState === 'error' ? 'submit-error' : ''"
-                >
-                  <AppIcon
-                    icon="progress_activity"
-                    class="text-[18px] animate-spin"
-                    v-if="submitState === 'loading'"
-                  />
-                  <span>{{ submitState === 'loading' ? 'Sending code…' : 'Continue' }}</span>
-                  <AppIcon
-                    v-if="submitState === 'idle'"
-                    icon="arrow_forward"
-                    size="16"
-                    class="group-hover:translate-x-1 transition-transform"
-                  />
-                </button>
-              </div>
-            </form>
-
-            <p class="mt-5 text-center text-sm text-gray-500 form-field">
-              Already have an account?
-              <RouterLink to="/login" class="text-gray-900 font-semibold hover:underline"
-                >Sign in</RouterLink
-              >
-            </p>
-          </template>
-
-          <!-- ══ STEP 2: OTP ══ -->
-          <template v-else-if="step === 'otp'">
-            <div class="text-center mb-6">
-              <div
-                class="w-14 h-14 bg-gray-900 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-lg"
-              >
-                <AppIcon icon="mark_email_read" class="text-white text-2xl" />
-              </div>
-              <h1 class="text-2xl font-bold text-gray-900 mb-1">Verify your email</h1>
-              <p class="text-gray-500 text-sm">
-                Enter the 8-digit code sent to<br />
-                <span class="font-semibold text-gray-700">{{ pendingEmail }}</span>
-              </p>
-            </div>
-
-            <!-- Countdown -->
-            <div class="text-center mb-6">
-              <span
-                class="text-sm font-medium"
-                :class="
-                  countdown > 60
-                    ? 'text-gray-500'
-                    : countdown > 0
-                      ? 'text-orange-500'
-                      : 'text-red-500'
-                "
-              >
-                {{ countdown > 0 ? `Code expires in ${countdownDisplay()}` : 'Code expired' }}
-              </span>
-            </div>
-
-            <!-- OTP boxes -->
-            <div class="flex gap-2 justify-center mb-6">
-              <input
-                v-for="(_, i) in otpDigits"
-                :key="i"
-                :ref="
-                  el => {
-                    if (el) otpInputs[i] = el as HTMLInputElement
-                  }
-                "
-                v-model="otpDigits[i]"
-                type="text"
-                inputmode="numeric"
-                maxlength="1"
-                :disabled="otpLoading"
-                class="otp-box"
-                :class="otpLoading ? 'opacity-50' : ''"
-                @input="onOtpInput(i, $event)"
-                @keydown="onOtpKeydown(i, $event)"
-                @paste="onOtpPaste"
-              />
-            </div>
-
-            <!-- Loading indicator -->
-            <div v-if="otpLoading" class="text-center mb-4">
-              <AppIcon icon="progress_activity" class="text-[28px] animate-spin text-gray-400" />
-            </div>
-
-            <!-- Resend -->
-            <div class="text-center">
-              <button
-                :disabled="resendCooldown > 0"
-                class="text-sm font-medium transition-colors"
-                :class="
-                  resendCooldown > 0
-                    ? 'text-gray-300 cursor-not-allowed'
-                    : 'text-blue-500 hover:text-blue-700'
-                "
-                @click="resendOtp"
-              >
-                {{ resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code' }}
-              </button>
-            </div>
-
-            <button
-              class="mt-6 text-sm text-gray-400 hover:text-gray-600 transition-colors mx-auto block"
-              @click="
-                () => {
-                  step = 'details'
-                  otpDigits = Array(8).fill('')
-                }
-              "
-            >
-              ← Back to details
-            </button>
-          </template>
-
-          <!-- ══ STEP 3: DONE ══ -->
-          <template v-else-if="step === 'done'">
-            <div class="text-center flex flex-col items-center gap-6">
-              <div class="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center">
-                <AppIcon icon="check_circle" class="text-green-500 text-5xl" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-bold text-gray-900 mb-2">Account created!</h1>
-                <p class="text-gray-500 text-sm max-w-xs mx-auto">
-                  You're verified and logged in. Start exploring tutorials.
-                </p>
-              </div>
-              <RouterLink
-                to="/"
-                class="submit-btn w-full py-4 rounded-xl font-semibold text-white flex items-center justify-center gap-2 group"
-              >
-                Go to dashboard
-                <AppIcon
-                  icon="arrow_forward"
-                  size="16"
-                  class="group-hover:translate-x-1 transition-transform"
-                />
-              </RouterLink>
-            </div>
-          </template>
-        </div>
+          <input
+            id="reg-age"
+            v-model="ageConfirmed"
+            v-bind="ageConfirmedAttrs"
+            type="checkbox"
+            class="size-[18px] shrink-0 accent-brand"
+            :aria-invalid="errors.ageConfirmed ? 'true' : undefined"
+            aria-describedby="reg-age-help"
+          />
+          I am 16 or older
+        </label>
+        <small
+          id="reg-age-help"
+          class="mt-1 flex items-start gap-1.5 pl-7 text-[13px] leading-[1.45]"
+          :class="errors.ageConfirmed ? 'text-st-danger' : 'text-b-muted'"
+        >
+          <AppIcon v-if="errors.ageConfirmed" icon="error" size="16" class="mt-px" />{{
+            errors.ageConfirmed ??
+            'Younger learners join by invitation from their school or course.'
+          }}
+        </small>
       </div>
 
-      <!-- ── Right panel ─────────────────────────────────────────────── -->
-      <div class="hidden lg:block w-1/2 h-full p-3 pl-0">
-        <div class="w-full h-full rounded-[1.75rem] overflow-hidden relative">
-          <img
-            src="/register-hero.jpg"
-            alt="Electronics and engineering"
-            class="w-full h-full object-cover block"
-          />
+      <!-- The terms open in a new tab, so what was typed stays -->
+      <p class="border-t border-b-border pt-4 text-[13px] leading-[1.5] text-b-muted">
+        By creating an account you agree to the
+        <RouterLink to="/terms" target="_blank" class="link">Terms of Use</RouterLink>. The
+        <RouterLink to="/privacy" target="_blank" class="link">Privacy Policy</RouterLink>
+        says what we store.
+      </p>
+      <VBtn type="submit" color="primary" size="large" block :disabled="isSubmitting">
+        <AppIcon
+          v-if="submitState === 'loading'"
+          icon="progress_activity"
+          size="18"
+          class="mr-2 animate-spin"
+        />
+        {{ submitState === 'loading' ? 'Sending code…' : 'Continue' }}
+      </VBtn>
+    </form>
 
-          <div
-            class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-gray-900/40 to-transparent"
-          />
-
-          <div class="absolute top-6 right-6">
-            <div
-              class="bg-white/90 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2 border border-white/20"
-            >
-              <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse-dot" />
-              <span class="text-xs font-semibold text-gray-800">Open Enrollment</span>
-            </div>
-          </div>
-
-          <div class="absolute bottom-10 left-10 right-10">
-            <h2 ref="heroHeading" class="text-4xl font-bold text-white mb-4 leading-tight">
-              <template v-if="step === 'details'">
-                Start learning<br />
-                <span class="text-blue-400 italic px-2 bg-white/10 rounded-lg inline-block mt-1"
-                  >by building</span
-                >
-              </template>
-              <template v-else-if="step === 'otp'">
-                Check your<br />
-                <span class="text-blue-400 italic px-2 bg-white/10 rounded-lg inline-block mt-1"
-                  >inbox</span
-                >
-              </template>
-              <template v-else>
-                You're all<br />
-                <span class="text-green-400 italic px-2 bg-white/10 rounded-lg inline-block mt-1"
-                  >set!</span
-                >
-              </template>
-            </h2>
-            <p ref="heroBody" class="text-gray-300 mb-8 max-w-md text-sm leading-relaxed">
-              <template v-if="step === 'details'"
-                >Hands-on tutorials for engineers — from ESP32 firmware to Vue 3
-                composables.</template
-              >
-              <template v-else-if="step === 'otp'"
-                >We sent an 8-digit code to your email. It expires in 5 minutes.</template
-              >
-              <template v-else
-                >Your account is active. Start exploring tutorials right away.</template
-              >
-            </p>
-            <div ref="featureTags">
-              <span
-                class="text-xs text-gray-400 font-semibold uppercase tracking-wider flex items-center gap-1 mb-3"
-              >
-                <AppIcon icon="bolt" size="16" />
-                What's inside
-              </span>
-              <div class="flex flex-wrap gap-3">
-                <span
-                  v-for="(f, i) in [
-                    { label: 'IoT & Embedded', color: 'bg-blue-400' },
-                    { label: 'Vue 3 & Frontend', color: 'bg-green-400' },
-                    { label: 'Security & Auth', color: 'bg-red-400' },
-                  ]"
-                  :key="i"
-                  class="tag px-4 py-2 bg-gray-900/60 backdrop-blur-md border border-gray-700/50 rounded-full text-sm text-gray-200 flex items-center gap-2"
-                >
-                  <span :class="['w-1.5 h-1.5 rounded-full', f.color]" />
-                  {{ f.label }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- ── The e-mailed code ──────────────────────────────────────────────── -->
+    <template v-else-if="step === 'otp'">
+      <CodeBoxes ref="codeBoxes" v-model="otpDigits" :disabled="otpLoading" @complete="submitOtp" />
+      <div class="mt-4 flex min-h-6 items-center justify-between gap-3 text-[13px]">
+        <p
+          class="font-medium tabular-nums"
+          :class="
+            countdown > 60 ? 'text-b-muted' : countdown > 0 ? 'text-st-warning' : 'text-st-danger'
+          "
+        >
+          {{ countdown > 0 ? `Code expires in ${countdownDisplay}` : 'Code expired' }}
+        </p>
+        <button
+          type="button"
+          class="link tabular-nums"
+          :disabled="resendCooldown > 0"
+          @click="resendOtp"
+        >
+          {{ resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code' }}
+        </button>
       </div>
-    </main>
-  </div>
+      <p
+        v-if="otpLoading"
+        role="status"
+        class="mt-4 flex items-center gap-2 text-[14px] text-b-ink2"
+      >
+        <AppIcon icon="progress_activity" size="18" class="animate-spin" />Checking the code…
+      </p>
+    </template>
+
+    <!-- ── Done ───────────────────────────────────────────────────────────── -->
+    <VBtn v-else to="/" color="primary" size="large" block>Go to dashboard</VBtn>
+
+    <template v-if="step !== 'done'" #footer>
+      <template v-if="step === 'details'">
+        Already have an account?
+        <RouterLink to="/login" class="link">Sign in</RouterLink>
+      </template>
+      <button v-else type="button" class="link" @click="backToDetails">← Back to details</button>
+    </template>
+  </AccountPage>
 </template>
-
-<style scoped>
-.floating-label {
-  position: absolute;
-  top: -8px;
-  left: 12px;
-  background: white;
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #4b5563;
-  line-height: 1;
-  z-index: 1;
-}
-
-/* ── OTP boxes ─────────────────────────────────────────────────────── */
-.otp-box {
-  width: 36px;
-  height: 44px;
-  text-align: center;
-  font-size: 1.1rem;
-  font-weight: 700;
-  border: 1.5px solid #d1d5db;
-  border-radius: var(--brand-radius);
-  outline: none;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-  color: #111827;
-  background: transparent;
-}
-.otp-box:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-
-/* ── Submit button ─────────────────────────────────────────────────── */
-.submit-btn {
-  background: #111827;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-}
-.submit-btn:not(:disabled):hover {
-  background: #1f2937;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  transform: translateY(-1px);
-}
-.submit-btn:not(:disabled):active {
-  transform: translateY(0);
-}
-.submit-error {
-  background: #dc2626 !important;
-}
-
-@keyframes pulseDot {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-.animate-pulse-dot {
-  animation: pulseDot 2s ease-in-out infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.animate-spin {
-  animation: spin 0.8s linear infinite;
-}
-</style>
