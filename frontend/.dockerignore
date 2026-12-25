@@ -5,3 +5,6 @@ dist
 .env*
 Dockerfile
 .dockerignore
+# Tests: they read the contracts in ../tests, which the image does not get. CI checks
+# their types and runs them.
+**/*.spec.ts
