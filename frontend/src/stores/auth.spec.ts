@@ -260,3 +260,12 @@ describe('signing out', () => {
     expect(auth).toMatchObject({ accessToken: null, user: null })
   })
 })
+
+describe('restoring the session', () => {
+  it('asks once, and every caller waits for that answer', async () => {
+    const auth = useAuthStore()
+    await Promise.all([auth.init(), auth.init()])
+    expect(paths()).toEqual(['refresh', 'me'])
+    expect(auth.user).toEqual(ANN)
+  })
+})

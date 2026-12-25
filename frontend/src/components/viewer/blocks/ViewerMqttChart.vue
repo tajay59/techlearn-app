@@ -4,7 +4,7 @@ import { useMqttStore } from '@/stores/mqtt'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
 import { useChart } from '@/composables/useChart'
 import { chartColor, seriesColor as nthColor } from '@/utils/chartTheme'
-import { formatPlain, readNumber } from '@/utils/liveData'
+import { formatPlain, readNumber, sentAt } from '@/utils/liveData'
 
 interface TopicDef {
   topic: string
@@ -53,6 +53,14 @@ const connStatus = computed(() => {
 // Fix #1/#2: exhausted state from store
 const exhausted = computed(() =>
   resolvedTopics.value.some(t => mqtt.getExhausted(props.brokerId, t.topic)),
+)
+
+const lastAt = computed(
+  () =>
+    Math.max(
+      0,
+      ...resolvedTopics.value.map(t => sentAt(mqtt.getLatest(props.brokerId, t.topic)) ?? 0),
+    ) || null,
 )
 
 // Fix #13: empty state
@@ -265,6 +273,7 @@ watch(
       :labels="resolvedTopics.map(t => t.label)"
       :colors="resolvedTopics.map(t => t.color)"
       :exhausted="exhausted"
+      :last-at="lastAt"
       :on-reconnect="handleReconnect"
     />
 

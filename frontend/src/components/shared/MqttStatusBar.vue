@@ -9,6 +9,7 @@ const props = defineProps<{
   labels?: (string | undefined)[]
   colors?: (string | undefined)[]
   exhausted?: boolean
+  lastAt?: number | null // when the newest value shown was sent
   onReconnect?: () => void
 }>()
 
@@ -26,6 +27,19 @@ const LOOK: Record<ConnStatus, { dot: string; word: string }> = {
   error: { dot: 'bg-st-danger', word: 'disconnected' },
 }
 
+const lost = computed(() => composite.value !== 'open' && !!props.lastAt)
+
+const text = computed(() => {
+  if (!lost.value || !props.lastAt) return LOOK[composite.value].word
+  const at = new Date(props.lastAt).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `connection lost, last value from ${at}`
+})
+
 const multi = computed(() => props.topics.length > 1)
 </script>
 
@@ -33,10 +47,13 @@ const multi = computed(() => props.topics.length > 1)
   <div
     class="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 border-b border-b-border bg-b-surface px-4 py-1.5 font-mono text-[12px] text-b-muted"
   >
-    <span class="flex shrink-0 items-center gap-2 text-b-ink2">
-      <span class="size-2 rounded-full" :class="LOOK[composite].dot" />
-      {{ LOOK[composite].word }}
+    <span class="flex min-w-0 items-center gap-2 text-b-ink2">
+      <span class="size-2 shrink-0 rounded-full" :class="LOOK[composite].dot" />
+      {{ text }}
     </span>
+
+    <!-- Only a loss is read out: a page can hold many of these blocks -->
+    <span class="sr-only" role="status">{{ lost ? 'Connection lost' : '' }}</span>
 
     <span v-if="!multi" class="ml-auto min-w-0 truncate">{{ topics[0] ?? '' }}</span>
 

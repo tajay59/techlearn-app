@@ -34,6 +34,9 @@ interface BridgeState {
   id: string
   name: string
   url: string
+  username: string | null
+  qos_default: number
+  reconnect_delay_ms: number
   active: boolean
   state: 'connected' | 'reconnecting' | 'disconnected' | 'invalid_url' | 'refused_address' | 'idle'
   tls_version: string | null
@@ -164,10 +167,10 @@ function openEdit(b: BridgeState) {
   form.value = {
     name: b.name,
     url: b.url,
-    username: '',
+    username: b.username ?? '',
     password: '',
-    qos_default: 1,
-    reconnect_delay_ms: 3000,
+    qos_default: b.qos_default,
+    reconnect_delay_ms: b.reconnect_delay_ms,
     active: b.active,
   }
   showModal.value = true
@@ -179,7 +182,7 @@ async function saveBroker() {
     const payload: Record<string, any> = {
       name: form.value.name,
       url: form.value.url,
-      username: form.value.username || null,
+      username: form.value.username, // empty takes the name away
       qos_default: form.value.qos_default,
       reconnect_delay_ms: form.value.reconnect_delay_ms,
       active: form.value.active,

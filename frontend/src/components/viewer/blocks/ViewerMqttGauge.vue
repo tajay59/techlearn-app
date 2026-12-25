@@ -4,7 +4,7 @@ import { useMqttStore } from '@/stores/mqtt'
 import MqttStatusBar from '@/components/shared/MqttStatusBar.vue'
 import { useChart } from '@/composables/useChart'
 import { chartColor } from '@/utils/chartTheme'
-import { formatPlain, formatReading, readNumber } from '@/utils/liveData'
+import { formatPlain, formatReading, readNumber, sentAt } from '@/utils/liveData'
 
 const props = defineProps<{
   brokerId: string
@@ -22,6 +22,7 @@ const mqtt = useMqttStore()
 
 const gaugeEl = ref<HTMLElement | null>(null)
 const connStatus = computed(() => mqtt.getStatus(props.brokerId, props.topic))
+const lastAt = computed(() => sentAt(mqtt.getLatest(props.brokerId, props.topic)))
 const hasData = computed(() => mqtt.getLatest(props.brokerId, props.topic) !== undefined)
 
 const resolvedMin = computed(() => props.min ?? 0)
@@ -143,6 +144,7 @@ onUnmounted(() => mqtt.unsubscribe(props.brokerId, props.topic))
       :statuses="[connStatus]"
       :topics="[topic]"
       :exhausted="mqtt.getExhausted(brokerId, topic)"
+      :last-at="lastAt"
       :on-reconnect="() => mqtt.reconnect(brokerId, topic)"
     />
 

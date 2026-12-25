@@ -31,6 +31,18 @@ const downloadHref = computed(() => {
   return safeFile(props.src) ?? '' // Security model TH-61
 })
 
+// The name the file is saved under; the browser adds the ending. A dot or a
+// slash from the label would be taken for part of a file name or a folder.
+const saveAs = computed(
+  () =>
+    props.filename ||
+    (props.label ?? '')
+      .replace(/[\\/:*?"<>|.]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() ||
+    'download',
+)
+
 const outerStyle = computed(() => {
   const s: Record<string, string> = {}
   if (props.wrapperMarginTop) s.marginTop = props.wrapperMarginTop
@@ -79,7 +91,7 @@ const shellStyle = computed(() => {
         <a
           v-if="downloadHref"
           :href="downloadHref"
-          :download="filename || true"
+          :download="saveAs"
           class="btn btn-primary shrink-0"
         >
           <AppIcon icon="download" size="16" />

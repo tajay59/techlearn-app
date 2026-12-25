@@ -125,6 +125,8 @@ async def update_broker(
     _, role = current_user
     require_admin(role)
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
+    if updates.get("username") == "":
+        updates["username"] = None  # an empty field takes the name away
     if "url" in updates:
         await _require_public_address(updates["url"])
     new_password = "password" in updates
@@ -263,6 +265,9 @@ async def get_bridge_states(
                 "id": bid,
                 "name": b["name"],
                 "url": b["url"],
+                "username": b.get("username"),
+                "qos_default": b.get("qos_default", 1),
+                "reconnect_delay_ms": b.get("reconnect_delay_ms", 3000),
                 "active": b.get("active", True),
                 "state": (state_raw or "disconnected").lower(),
                 "tls_version": "TLS" if b["url"].startswith("mqtts") else None,
