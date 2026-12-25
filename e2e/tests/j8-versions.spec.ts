@@ -86,6 +86,5 @@ test('TC-BLD-20 Restore an earlier version', async ({ newPerson, newTutorial, op
   await builder.openVersions(4)
   await expect.poll(() => builder.listedVersions()).toEqual(['v4', 'v3', 'v2', 'v1'])
   await builder.version(1).getByRole('button', { name: 'Restore' }).click()
-  test.fail(true, 'TPF-14: the list closes at once, and takes the message with it')
   await expect(page.getByText('Restored to v1')).toBeVisible({ timeout: 3_000 })
 })

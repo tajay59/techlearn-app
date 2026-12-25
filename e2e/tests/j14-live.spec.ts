@@ -19,7 +19,7 @@ const test = base.extend<{
   /** Admin › MQTT, as an admin of this test's own. */
   bridges: () => Promise<Page>
   /** A bridge to the test broker, removed after the test. */
-  ownBridge: (settings?: Partial<typeof TEST_BROKER>) => Promise<{ id: string; name: string }>
+  ownBridge: (settings?: Record<string, unknown>) => Promise<{ id: string; name: string }>
   /** Remove the bridges with this name after the test. */
   removeLater: (name: string) => void
   /** A tutorial with a live value and a chart, on a topic of its own. */
@@ -135,11 +135,22 @@ test('TC-LIVE-03 Broker passwords are never shown again', async ({
   ownBridge,
   newPerson,
 }) => {
-  const { name } = await ownBridge()
+  const { name } = await ownBridge({ qos_default: 2, reconnect_delay_ms: 7000 })
   const page = await bridges()
   await bridge(page, name).getByTitle('Edit').click()
   await expect(page.getByText('New password (leave blank to keep)')).toBeVisible()
   await expect(page.locator('input[type="password"]')).toHaveValue('')
+  // The rest is as it was saved, and an emptied user name is taken away.
+  const user = page.getByLabel(/^Username/)
+  await expect(user).toHaveValue(TEST_BROKER.username)
+  await expect(page.getByLabel('Default QoS')).toHaveValue('2')
+  await expect(page.getByLabel(/^Reconnect delay/)).toHaveValue('7000')
+  await user.fill('')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Bridge updated')).toBeVisible()
+  await bridge(page, name).getByTitle('Edit').click()
+  await expect(page.getByLabel('Default QoS')).toHaveValue('2')
+  await expect(user).toHaveValue('')
   for (const role of ['admin', 'author', 'student'] as const) {
     const { api } = await newPerson(role)
     const { data } = await api.get<{ data: object[] }>('/mqtt/brokers?per_page=100')
@@ -219,11 +230,12 @@ test('TC-LIVE-05 Place a chart, value, gauge and sensor feed', async ({
   await reader.goto(`/tutorial/${made.slug}`)
   await shows(reader.locator('[data-block-id]'))
 
-  test.fail(true, 'FLOW-6: the broker is asked for by its ID. TPF-18: no values in the preview')
-  await builder.edit(builder.blocks.nth(0))
-  await expect(drawer.getByRole('combobox', { name: /broker/i })).toBeVisible({ timeout: 3_000 })
   await builder.mode('preview')
   await shows(builder.blocks)
+  await builder.mode('edit')
+  await builder.edit(builder.blocks.nth(0))
+  test.fail(true, 'FLOW-6: the broker is asked for by its ID')
+  await expect(drawer.getByRole('combobox', { name: /broker/i })).toBeVisible({ timeout: 3_000 })
 })
 
 test('TC-LIVE-06 A block with a wrong topic', async ({ live, newPerson, openAs, page: reader }) => {
@@ -240,7 +252,6 @@ test('TC-LIVE-06 A block with a wrong topic', async ({ live, newPerson, openAs, 
   const builder = await Builder.open(editor, made.id)
   await builder.mode('preview')
   await expect(editor.getByText('The room, right now.')).toBeVisible()
-  test.fail(true, 'TPF-18: live blocks do nothing in the preview')
   await waits(editor)
 })
 
@@ -317,12 +328,14 @@ test('TC-LIVE-08 Live data after the connection drops @phone', async ({
     await page.clock.runFor(16_000)
     await expect(again).toBeVisible({ timeout: 500 })
   }).toPass({ timeout: 30_000 })
-  await expect(value).toContainText('disconnected')
+  await expect(value).toContainText(/connection lost, last value from \d/)
+  await expect(value.getByRole('status')).toHaveText('Connection lost')
   await sensor.send(made.topic, '21.3')
   cut = false
   await again.click()
   await expect(value).toContainText('21.3')
   await expect(again).toHaveCount(0)
+  await expect(value).not.toContainText(/connection lost/i)
 })
 
 test('TC-LIVE-09 Signed-out readers see live data @phone', async ({

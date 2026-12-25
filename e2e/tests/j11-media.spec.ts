@@ -315,7 +315,6 @@ test('TC-MED-10 Offer a file to download', async ({
     await expect(link).toHaveAttribute('download')
     const got = await reader.request.get((await link.getAttribute('href'))!)
     expect(await got.body()).toEqual(sent)
-    test.fail(true, 'TPF-21: the file is saved as "true.pdf"')
     const name = got.headers()['content-disposition'] ?? (await link.getAttribute('download'))
     expect(name).toMatch(/datasheet/)
     return
@@ -324,9 +323,7 @@ test('TC-MED-10 Offer a file to download', async ({
   await link.click()
   const file = await started
   expect(await readFile(await file.path())).toEqual(sent)
-  expect(file.suggestedFilename()).toMatch(/\.pdf$/)
-  test.fail(true, 'TPF-21: the file is saved as "true.pdf"')
-  expect(file.suggestedFilename()).toMatch(/datasheet/)
+  expect(file.suggestedFilename()).toMatch(/datasheet.*\.pdf$/)
 })
 
 test('TC-MED-11 Tag, search and sort files', async ({ admin, library }) => {
@@ -372,6 +369,23 @@ test('TC-MED-11 Tag, search and sort files', async ({ admin, library }) => {
   await assets.reload()
   await assets.search(word)
   await expect.poll(() => assets.names()).toEqual([middle.name])
+
+  // The list of all files, answered late, doesn't take the place of a search.
+  let answer = () => {}
+  const late = new Promise<void>(go => (answer = go))
+  const all = (url: URL) => url.pathname === '/api/v1/assets' && !url.searchParams.get('q')
+  await page.route(all, async route => {
+    await late
+    await route.continue()
+  })
+  await assets.reload()
+  await assets.search(word)
+  await expect.poll(() => assets.names()).toEqual([middle.name])
+  const answered = page.waitForResponse(r => all(new URL(r.url())))
+  answer()
+  await (await answered).finished()
+  await page.evaluate(() => new Promise(drawn => setTimeout(drawn, 250)))
+  expect(await assets.names()).toEqual([middle.name])
 })
 
 test('TC-MED-12 See where a file is used', async ({ author, library, newTutorial }) => {

@@ -35,14 +35,9 @@ export class AssetLibrary {
     return library
   }
 
-  /** Load the page again, with all files. A search that starts before they are
-   *  listed can end with the list of all files (TPF-24). */
+  /** Load the page again, with all files. */
   async reload(): Promise<void> {
-    const listed = this.page.waitForResponse(
-      r => new URL(r.url()).pathname === '/api/v1/assets' && r.request().method() === 'GET',
-    )
     await this.page.goto('/admin/assets')
-    await (await listed).finished()
   }
 
   async search(name: string): Promise<void> {
@@ -70,14 +65,9 @@ export class AssetLibrary {
       .locator('xpath=ancestor::*[.//button[@title="View details"]][1]')
   }
 
-  /** Open a file's details, and wait until they are up to date: what is changed
-   *  sooner is shown as it was before (TPF-20). */
+  /** Open a file's details. */
   async view(name: string): Promise<void> {
-    const answered = this.page.waitForResponse(
-      r => /\/api\/v1\/assets\/[\w-]+$/.test(r.url()) && r.request().method() === 'GET',
-    )
     await this.press(name, 'View details')
-    await (await answered).finished()
     await expect(this.details).toBeVisible()
   }
 

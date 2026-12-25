@@ -25,6 +25,8 @@ type Tools = Pick<Fixtures, 'admin' | 'newPerson' | 'newTutorial' | 'openAs'>
 type Task = (tools: Tools, tutorial: Tutorial & { topic: string }) => Promise<Work>
 
 const SOON = { timeout: 90_000 }
+/** How long a page may keep its reader waiting, in milliseconds. */
+const PATIENCE = 10_000
 
 /** Someone signs in. */
 const signingIn: Task = async ({ newPerson }) => {
@@ -117,9 +119,17 @@ const measuring: Task = async ({ admin, openAs }, tutorial) => {
   }
 }
 
+/** A service answers again; without the part too, if `during`. */
 const answering =
-  (path: string): Task =>
+  (path: string, during = false): Task =>
   async () => ({
+    during: during
+      ? async () => {
+          const api = await Api.as()
+          await api.get(path)
+          await api.close()
+        }
+      : undefined,
     after: async () => {
       const api = await Api.as()
       await expect(async () => void (await api.get(path))).toPass(SOON)
@@ -163,9 +173,9 @@ async function takeQuiz(page: Page): Promise<void> {
   await expect(page.getByText('Tutorial complete!')).toBeVisible()
 }
 
-/** Each part, what it does, and the finding if readers have to wait without it.
+/** Each part, and what it does.
  *  MongoDB, tutorial-svc, Kong and nginx aren't here: reading is what they do. */
-const PARTS: [part: string, tasks: Task[], options?: { fault?: string; patience?: number }][] = [
+const PARTS: [part: string, tasks: Task[]][] = [
   // The parts that TRD AVL-5 names.
   ['kafka', [notifying, searching]],
   ['mqtt-svc', [measuring]],
@@ -174,15 +184,8 @@ const PARTS: [part: string, tasks: Task[], options?: { fault?: string; patience?
   ['asset-celery-worker', [converting(true)]],
   // The rest.
   ['redis', [signingIn, notifying, converting(false)]],
-  // Every request takes two seconds more, and the theme isn't found (TPF-23). A
-  // busy computer makes much more of that, so it has no sure limit to fail: take
-  // `patience` away with the fault.
-  ['redis-cache', [answering('/settings/theme'), measuring], { patience: 40_000 }],
-  [
-    'auth-svc',
-    [signingIn],
-    { fault: 'TPF-22: a newcomer, and whoever is signed in, waits for auth-svc' },
-  ],
+  ['redis-cache', [answering('/settings/theme', true), measuring]],
+  ['auth-svc', [signingIn]],
   ['user-svc', [signingIn]],
   ['asset-svc', [showingPictures]],
   ['settings-svc', [answering('/settings/theme')]],
@@ -199,7 +202,7 @@ test.beforeEach(({}, { config }) =>
 // Whatever a test did, the stack is whole again for the next one.
 test.afterEach(() => startParts(...PARTS.map(([part]) => part)))
 
-for (const [part, tasks, { fault, patience = 10_000 } = {}] of PARTS)
+for (const [part, tasks] of PARTS)
   test(
     `TC-PLT-13 Readers go on reading without ${part}`,
     { tag: '@faults' },
@@ -273,7 +276,7 @@ for (const [part, tasks, { fault, patience = 10_000 } = {}] of PARTS)
       // Nobody was signed out by it.
       await learner.goto('/')
       await expect(learner.getByRole('button', { name: 'Sign out' })).toBeVisible()
-      if (fault) test.fail(true, fault)
-      expect(waited, 'how long a reader waited while the part was down').toBeLessThan(patience)
+      test.info().annotations.push({ type: 'waited', description: `${waited} ms` })
+      expect(waited, 'how long a reader waited while the part was down').toBeLessThan(PATIENCE)
     },
   )
