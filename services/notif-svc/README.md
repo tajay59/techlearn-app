@@ -16,6 +16,7 @@ Sends account e-mails (sign-up codes, new accounts, invitations, notices about t
 - **Always one uvicorn worker**, so each e-mail event is handled once.
 - It connects with STARTTLS, a username and password, and certificate checks, always. To receive e-mails on a local stack, put a real SMTP account in `.env` ([root README](../../README.md#e-mail-on-a-local-stack)).
 - Links in e-mails start with `PUBLIC_BASE_URL`.
+- Every e-mail has the look of `template.py` ([Design Brief 11.4](../../docs/DESIGN_BRIEF.md#114-e-mails)): `handlers.py` only says what is in it. The buttons take the brand colour set on the Theme page, read from `platform_settings` when the e-mail is sent. Nothing in an e-mail is loaded from the web.
 
 ## Run and test
 

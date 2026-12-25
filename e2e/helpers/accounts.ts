@@ -96,7 +96,7 @@ export async function createPerson(admin: Api, role: Role): Promise<Person> {
     role,
   })
   person.id = userId
-  const mail = await mailTo(person.email, "You've been invited to TechLearn")
+  const mail = await mailTo(person.email, "You're invited to TechLearn")
   const token = /accept-invite\?token=([\w-]+)/.exec(mail.text)?.[1]
   const visitor = await Api.as()
   await visitor.post('/auth/invite/accept', { token, password: person.password })

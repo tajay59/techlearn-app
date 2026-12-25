@@ -166,6 +166,7 @@ As built:
 | auth-svc | `users`; `platform_settings.open_registration` | `users`: inserts at sign-up; `hashed_password` and `updated_at` on password reset; `last_login` at sign-in; on an accepted invitation, the password, `is_active`, `invite_status`, `activated_at`, `last_login` and `full_name`, removing the invitation fields |
 | tutorial-svc | `users`: names for bylines and lock holders; the active editors and admins to notify. `sessions`: whether a WebSocket's session is still open | `asset_refs`: deletes a deleted tutorial's |
 | search-svc | `versions` (the published version); `tutorials` (search) | `tutorials.search_text` |
+| notif-svc | `users`: whether an account still exists; `platform_settings.theme.brand_primary`: the colour of the buttons | None |
 | asset-svc | `tutorials`: titles for "where used" | None |
 | mqtt-svc | `tutorials` (status and version pointers), `versions` (each tutorial's latest, published, review and approved versions): the MQTT topics in use (SD-2) | None |
 | user-svc | None | `sessions`: ends a person's sessions on a role change and a deactivation, and deletes them with the account. Indexes only, on `sessions`, `tutorials`, `versions`, `assets`, `progress`, `analytics_events`, `mqtt_brokers`, `event_outbox` and `event_dead_letters` (moving to the owners, C-5) |
