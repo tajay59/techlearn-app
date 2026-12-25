@@ -22,20 +22,9 @@ import type { Asset } from '@/composables/useAssets'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 
 // PrimeVue components — used for ALL form inputs
-import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
-import Textarea from 'primevue/textarea'
-import Select from 'primevue/select'
-import InputChips from 'primevue/inputchips'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
-import Tag from 'primevue/tag'
-import ConfirmDialog from 'primevue/confirmdialog'
-import Toast from 'primevue/toast'
-import { useConfirm } from 'primevue/useconfirm'
-import { useToast } from 'primevue/usetoast'
+import { useConfirm } from '@/composables/useConfirm'
+import { useFocusReturn } from '@/composables/useFocusReturn'
+import { useToast } from '@/composables/useToast'
 import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
@@ -112,6 +101,7 @@ watch([categoryFilter, stockFilter, sortBy], () => {
 const showDialog = ref(false)
 const editingId = ref<string | null>(null)
 const submitting = ref(false)
+useFocusReturn(showDialog)
 
 const form = reactive<ProductFormValues>(emptyProductForm())
 const errors = ref<Record<string, string>>({})
@@ -266,6 +256,11 @@ function closeDialog() {
   showDialog.value = false
 }
 
+/** Escape in an open list closes the list only. */
+function onDialogEscape(e: KeyboardEvent) {
+  if (!(e.target as Element).closest('[aria-expanded="true"]')) closeDialog()
+}
+
 // Validate live whenever the user changes the form (debounced via watch flush)
 watch(
   form,
@@ -324,23 +319,21 @@ async function retryLoad() {
   await shop.fetchPage(buildFetchParams())
 }
 
-function confirmDelete(p: Product) {
-  confirm.require({
-    header: 'Delete product?',
+async function confirmDelete(p: Product) {
+  const yes = await confirm({
+    title: 'Delete product?',
     message: `This will permanently remove "${p.name}" (${p.sku}). This cannot be undone.`,
-    acceptLabel: 'Delete permanently',
-    rejectLabel: 'Cancel',
-    acceptClass: '!bg-red-600 !border-red-600 hover:!bg-red-700',
-    accept: async () => {
-      try {
-        await shop.remove(p.id)
-        toast.add({ severity: 'success', summary: 'Deleted', detail: p.sku, life: 3000 })
-      } catch (err: any) {
-        const detail = apiErrorMessage(err) ?? 'Delete failed'
-        toast.add({ severity: 'error', summary: 'Delete failed', detail, life: 5000 })
-      }
-    },
+    accept: 'Delete permanently',
+    danger: true,
   })
+  if (!yes) return
+  try {
+    await shop.remove(p.id)
+    toast.add({ severity: 'success', summary: 'Deleted', detail: p.sku, life: 3000 })
+  } catch (err: any) {
+    const detail = apiErrorMessage(err) ?? 'Delete failed'
+    toast.add({ severity: 'error', summary: 'Delete failed', detail, life: 5000 })
+  }
 }
 
 // ── Render helpers ─────────────────────────────────────────────────────────────
@@ -349,14 +342,14 @@ function fmtPrice(n: number): string {
   return `$${n.toFixed(2)}`
 }
 
-function stockSeverity(s: string): 'success' | 'warn' | 'danger' | 'info' {
+function stockColour(s: string): 'success' | 'warning' | 'error' | 'info' {
   if (s === 'in_stock') return 'success'
-  if (s === 'low') return 'warn'
-  if (s === 'backorder') return 'danger'
+  if (s === 'low') return 'warning'
+  if (s === 'backorder') return 'error'
   return 'info'
 }
 
-function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
+function badgeColour(b: string | null | undefined): 'secondary' | 'info' {
   return b === 'new' || b === 'bundle_savings' ? 'info' : 'secondary'
 }
 </script>
@@ -372,26 +365,21 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
           <h1 class="text-sm font-bold text-gray-900 leading-tight">Shop catalog</h1>
         </div>
         <div class="ml-auto flex items-center gap-2">
-          <IconField iconPosition="left" class="w-56">
-            <InputIcon class="text-gray-400 flex items-center">
-              <AppIcon icon="search" size="15" />
-            </InputIcon>
-            <InputText
-              v-model="search"
-              placeholder="Search SKU, name, tag…"
-              class="!text-xs !py-1.5 !w-full"
-              size="small"
-              @input="onSearchInput"
-            />
-          </IconField>
-          <Button
-            label="New product"
-            size="small"
-            class="!bg-blue-600 !border-blue-600 hover:!bg-blue-700"
-            @click="openCreate"
+          <VTextField
+            v-model="search"
+            density="compact"
+            hide-details
+            aria-label="Search products"
+            placeholder="Search SKU, name, tag…"
+            class="w-56"
+            @update:model-value="onSearchInput"
           >
-            <template #icon><AppIcon icon="add" size="16" /></template>
-          </Button>
+            <template #prepend-inner><AppIcon icon="search" size="16" /></template>
+          </VTextField>
+          <VBtn color="primary" @click="openCreate">
+            <template #prepend><AppIcon icon="add" size="16" /></template>
+            New product
+          </VBtn>
         </div>
       </header>
 
@@ -445,26 +433,28 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
           </button>
 
           <div class="ml-auto flex items-center gap-2 pb-2">
-            <Select
+            <VSelect
               v-model="categoryFilter"
-              :options="[{ value: 'all', label: 'All categories' }, ...CATEGORY_OPTIONS]"
-              optionLabel="label"
-              optionValue="value"
-              size="small"
-              class="!text-xs !w-44"
+              :items="[{ value: 'all', label: 'All categories' }, ...CATEGORY_OPTIONS]"
+              item-title="label"
+              density="compact"
+              hide-details
+              aria-label="Category"
+              class="w-44"
             />
-            <Select
+            <VSelect
               v-model="sortBy"
-              :options="[
+              :items="[
                 { value: 'featured', label: 'Featured' },
                 { value: 'name', label: 'Name A–Z' },
                 { value: 'price_asc', label: 'Price ↑' },
                 { value: 'price_desc', label: 'Price ↓' },
               ]"
-              optionLabel="label"
-              optionValue="value"
-              size="small"
-              class="!text-xs !w-36"
+              item-title="label"
+              density="compact"
+              hide-details
+              aria-label="Sort by"
+              class="w-36"
             />
           </div>
         </div>
@@ -593,19 +583,14 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                     </span>
                   </td>
                   <td class="px-4 py-3">
-                    <Tag
-                      :severity="stockSeverity(p.stock)"
-                      :value="p.stock === 'low' ? `LOW · ${p.stock_count ?? 0}` : humanize(p.stock)"
-                      class="!text-[10px] !font-bold !tracking-wider"
-                    />
+                    <VChip :color="stockColour(p.stock)">
+                      {{ p.stock === 'low' ? `LOW · ${p.stock_count ?? 0}` : humanize(p.stock) }}
+                    </VChip>
                   </td>
                   <td class="px-4 py-3">
-                    <Tag
-                      v-if="p.badge"
-                      :severity="badgeSeverity(p.badge)"
-                      :value="humanize(p.badge)"
-                      class="!text-[10px]"
-                    />
+                    <VChip v-if="p.badge" :color="badgeColour(p.badge)">
+                      {{ humanize(p.badge) }}
+                    </VChip>
                     <span v-else class="text-[11px] text-gray-300">—</span>
                   </td>
                   <td class="px-4 py-3 text-right font-mono text-xs text-gray-900 font-semibold">
@@ -613,28 +598,21 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
                   </td>
                   <td class="px-4 py-3">
                     <div
-                      class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                     >
-                      <Button
-                        severity="secondary"
-                        text
-                        rounded
+                      <VBtn icon variant="text" size="small" aria-label="Edit" @click="openEdit(p)">
+                        <AppIcon icon="edit_outline" size="16" />
+                      </VBtn>
+                      <VBtn
+                        icon
+                        variant="text"
                         size="small"
-                        aria-label="Edit"
-                        @click="openEdit(p)"
-                      >
-                        <template #icon><AppIcon icon="edit_outline" size="16" /></template>
-                      </Button>
-                      <Button
-                        severity="danger"
-                        text
-                        rounded
-                        size="small"
+                        color="error"
                         aria-label="Delete"
                         @click="confirmDelete(p)"
                       >
-                        <template #icon><AppIcon icon="delete_outline" size="16" /></template>
-                      </Button>
+                        <AppIcon icon="delete_outline" size="16" />
+                      </VBtn>
                     </div>
                   </td>
                 </tr>
@@ -706,249 +684,252 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
     </div>
 
     <!-- ── Create / Edit dialog ──────────────────────────────────────────────── -->
-    <Dialog
-      v-model:visible="showDialog"
-      :header="editingId ? 'Edit product' : 'New product'"
-      modal
-      :draggable="false"
-      :closable="!submitting"
-      :style="{ width: '640px' }"
-      :pt="{ root: { class: '!rounded-2xl' } }"
+    <!-- A click beside it doesn't throw the form away; Escape closes it -->
+    <VDialog
+      :model-value="showDialog"
+      persistent
+      scrollable
+      max-width="640"
+      aria-labelledby="product-dialog-title"
+      @keydown.esc="onDialogEscape"
     >
-      <form class="flex flex-col gap-4" @submit.prevent="submit">
-        <!-- SKU + category -->
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">SKU</label>
-            <InputText
-              v-model="form.sku"
-              class="!w-full !text-xs !font-mono"
-              :invalid="!!errors.sku"
-              placeholder="TL-MCU-001"
-            />
-            <p v-if="errors.sku" class="text-[11px] text-red-600 mt-1">{{ errors.sku }}</p>
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Category</label>
-            <Select
-              v-model="form.category"
-              :options="CATEGORY_OPTIONS"
-              optionLabel="label"
-              optionValue="value"
-              class="!w-full !text-xs"
-              :invalid="!!errors.category"
-            />
-            <p v-if="errors.category" class="text-[11px] text-red-600 mt-1">
-              {{ errors.category }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Name -->
-        <div>
-          <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Name</label>
-          <InputText
-            v-model="form.name"
-            class="!w-full !text-xs"
-            :invalid="!!errors.name"
-            placeholder="ESP32-S3 DevKit"
-          />
-          <p v-if="errors.name" class="text-[11px] text-red-600 mt-1">{{ errors.name }}</p>
-        </div>
-
-        <!-- Description -->
-        <div>
-          <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Description</label>
-          <Textarea
-            v-model="form.description"
-            rows="3"
-            class="!w-full !text-xs"
-            :invalid="!!errors.description"
-            placeholder="Short product blurb…"
-          />
-          <p v-if="errors.description" class="text-[11px] text-red-600 mt-1">
-            {{ errors.description }}
-          </p>
-        </div>
-
-        <!-- Images -->
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-[11px] font-semibold text-gray-700">Images</label>
-            <button
-              type="button"
-              class="flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 transition-colors"
-              @click="showImagePicker = true"
-            >
-              <AppIcon icon="add" size="12" />
-              Add from library
-            </button>
-          </div>
-          <div v-if="imageAssets.length > 0" class="flex flex-wrap gap-2">
-            <div
-              v-for="(asset, idx) in imageAssets"
-              :key="asset.id"
-              class="relative group cursor-grab select-none"
-              draggable="true"
-              @dragstart="onImageDragStart(idx, $event)"
-              @dragover.prevent="onImageDragOver(idx, $event)"
-              @dragend="onImageDragEnd"
-            >
-              <img
-                :src="thumbnailSrc(asset)"
-                :alt="asset.alt_text || asset.original_name"
-                class="w-16 h-16 object-cover rounded-lg border border-gray-200"
-              />
-              <span
-                v-if="idx === 0"
-                class="absolute top-0.5 left-0.5 text-[8px] font-bold px-1 py-0.5 rounded bg-blue-600 text-white leading-none pointer-events-none"
-                >Hero</span
-              >
-              <button
-                type="button"
-                class="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full hidden group-hover:flex items-center justify-center text-[10px] font-bold leading-none"
-                @click="removeImage(idx)"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          <p v-else class="text-[11px] text-gray-400 italic">
-            No images — click "Add from library" to pick images.
-          </p>
-          <p v-if="errors.image_ids" class="text-[11px] text-red-600 mt-1">
-            {{ errors.image_ids }}
-          </p>
-        </div>
-
-        <!-- Tags -->
-        <div>
-          <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Tags</label>
-          <InputChips
-            v-model="form.tags"
-            class="!w-full"
-            :inputClass="'!text-xs !font-mono'"
-            separator=","
-            :invalid="!!errors.tags"
-            placeholder="Add tag and press Enter"
-          />
-          <p v-if="errors.tags" class="text-[11px] text-red-600 mt-1">{{ errors.tags }}</p>
-        </div>
-
-        <!-- Price + stock -->
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Price (USD)</label>
-            <InputNumber
-              v-model="form.price"
-              mode="currency"
-              currency="USD"
-              locale="en-US"
-              :minFractionDigits="2"
-              :maxFractionDigits="2"
-              :min="0"
-              class="!w-full"
-              inputClass="!text-xs !w-full"
-              :invalid="!!errors.price"
-            />
-            <p v-if="errors.price" class="text-[11px] text-red-600 mt-1">{{ errors.price }}</p>
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Stock status</label>
-            <Select
-              v-model="form.stock"
-              :options="STOCK_OPTIONS"
-              optionLabel="label"
-              optionValue="value"
-              class="!w-full !text-xs"
-            />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Stock count</label>
-            <InputNumber
-              v-model="form.stock_count"
-              :min="0"
-              :disabled="form.stock !== 'low'"
-              placeholder="e.g. 7"
-              class="!w-full"
-              inputClass="!text-xs !w-full"
-              :invalid="!!errors.stock_count"
-            />
-            <p v-if="errors.stock_count" class="text-[11px] text-red-600 mt-1">
-              {{ errors.stock_count }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Badge + bundle savings -->
-        <div class="grid grid-cols-3 gap-3">
-          <div class="col-span-2">
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5">Badge</label>
-            <Select
-              v-model="form.badge"
-              :options="BADGE_OPTIONS"
-              optionLabel="label"
-              optionValue="value"
-              showClear
-              class="!w-full !text-xs"
-            />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-gray-700 mb-1.5"
-              >Bundle saves $</label
-            >
-            <InputNumber
-              v-model="form.bundle_savings"
-              :min="0"
-              :disabled="form.badge !== 'bundle_savings'"
-              placeholder="9"
-              class="!w-full"
-              inputClass="!text-xs !w-full"
-              :invalid="!!errors.bundle_savings"
-            />
-            <p v-if="errors.bundle_savings" class="text-[11px] text-red-600 mt-1">
-              {{ errors.bundle_savings }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Tutorial slugs -->
-        <div>
-          <label class="block text-[11px] font-semibold text-gray-700 mb-1.5"
-            >Linked tutorial slugs</label
-          >
-          <InputChips
-            v-model="form.tutorial_paths"
-            class="!w-full"
-            :inputClass="'!text-xs !font-mono'"
-            separator=","
-            :invalid="!!errors.tutorial_paths"
-            placeholder="realtime-mqtt-vue3, edge-buffering"
-          />
-          <p v-if="errors.tutorial_paths" class="text-[11px] text-red-600 mt-1">
-            {{ errors.tutorial_paths }}
-          </p>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
-          <Button
-            type="button"
-            label="Cancel"
-            severity="secondary"
-            text
+      <VCard>
+        <header class="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <h2 id="product-dialog-title" class="display text-[17px] font-semibold text-b-ink">
+            {{ editingId ? 'Edit product' : 'New product' }}
+          </h2>
+          <VBtn
+            icon
+            variant="text"
+            size="small"
+            aria-label="Close"
             :disabled="submitting"
             @click="closeDialog"
-          />
-          <Button
-            type="submit"
-            :label="editingId ? 'Save changes' : 'Create product'"
-            :loading="submitting"
-            class="!bg-blue-600 !border-blue-600 hover:!bg-blue-700"
-          />
+          >
+            <AppIcon icon="close" size="18" />
+          </VBtn>
+        </header>
+        <div class="overflow-y-auto px-5">
+          <form id="product-form" class="flex flex-col gap-4 pt-1 pb-5" @submit.prevent="submit">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
+              <div>
+                <label class="field-label" for="product-sku">SKU</label>
+                <VTextField
+                  id="product-sku"
+                  v-model="form.sku"
+                  density="compact"
+                  hide-details="auto"
+                  class="mono-input"
+                  :error-messages="errors.sku"
+                  placeholder="TL-MCU-001"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="product-category">Category</label>
+                <VSelect
+                  id="product-category"
+                  v-model="form.category"
+                  :items="CATEGORY_OPTIONS"
+                  item-title="label"
+                  density="compact"
+                  hide-details="auto"
+                  :error-messages="errors.category"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="product-name">Name</label>
+              <VTextField
+                id="product-name"
+                v-model="form.name"
+                density="compact"
+                hide-details="auto"
+                :error-messages="errors.name"
+                placeholder="ESP32-S3 DevKit"
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="product-description">Description</label>
+              <VTextarea
+                id="product-description"
+                v-model="form.description"
+                rows="3"
+                density="compact"
+                hide-details="auto"
+                :error-messages="errors.description"
+                placeholder="Short product blurb…"
+              />
+            </div>
+
+            <!-- Images -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <p class="field-label !mb-0">Images</p>
+                <button
+                  type="button"
+                  class="flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 transition-colors"
+                  @click="showImagePicker = true"
+                >
+                  <AppIcon icon="add" size="12" />
+                  Add from library
+                </button>
+              </div>
+              <div v-if="imageAssets.length > 0" class="flex flex-wrap gap-2">
+                <div
+                  v-for="(asset, idx) in imageAssets"
+                  :key="asset.id"
+                  class="relative group cursor-grab select-none"
+                  draggable="true"
+                  @dragstart="onImageDragStart(idx, $event)"
+                  @dragover.prevent="onImageDragOver(idx, $event)"
+                  @dragend="onImageDragEnd"
+                >
+                  <img
+                    :src="thumbnailSrc(asset)"
+                    :alt="asset.alt_text || asset.original_name"
+                    class="w-16 h-16 object-cover rounded-lg border border-gray-200"
+                  />
+                  <span
+                    v-if="idx === 0"
+                    class="absolute top-0.5 left-0.5 text-[8px] font-bold px-1 py-0.5 rounded bg-blue-600 text-white leading-none pointer-events-none"
+                    >Hero</span
+                  >
+                  <button
+                    type="button"
+                    class="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full hidden group-hover:flex items-center justify-center text-[10px] font-bold leading-none"
+                    @click="removeImage(idx)"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+              <p v-else class="text-[11px] text-gray-400 italic">
+                No images — click "Add from library" to pick images.
+              </p>
+              <p v-if="errors.image_ids" class="text-[11px] text-red-600 mt-1">
+                {{ errors.image_ids }}
+              </p>
+            </div>
+
+            <div>
+              <label class="field-label" for="product-tags">Tags</label>
+              <VCombobox
+                id="product-tags"
+                v-model="form.tags"
+                multiple
+                chips
+                closable-chips
+                :delimiters="[',']"
+                density="compact"
+                hide-details="auto"
+                class="mono-input"
+                :error-messages="errors.tags"
+                placeholder="Add tag and press Enter"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-3">
+              <div>
+                <label class="field-label" for="product-price">Price (USD)</label>
+                <VNumberInput
+                  id="product-price"
+                  v-model="form.price"
+                  prefix="$"
+                  :min="0"
+                  :precision="2"
+                  decimal-separator="."
+                  control-variant="hidden"
+                  density="compact"
+                  hide-details="auto"
+                  :error-messages="errors.price"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="product-stock">Stock status</label>
+                <VSelect
+                  id="product-stock"
+                  v-model="form.stock"
+                  :items="STOCK_OPTIONS"
+                  item-title="label"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="product-stock-count">Stock count</label>
+                <VNumberInput
+                  id="product-stock-count"
+                  v-model="form.stock_count"
+                  :min="0"
+                  :disabled="form.stock !== 'low'"
+                  control-variant="hidden"
+                  density="compact"
+                  hide-details="auto"
+                  placeholder="e.g. 7"
+                  :error-messages="errors.stock_count"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-3">
+              <div class="sm:col-span-2">
+                <label class="field-label" for="product-badge">Badge</label>
+                <VSelect
+                  id="product-badge"
+                  v-model="form.badge"
+                  :items="BADGE_OPTIONS"
+                  item-title="label"
+                  clearable
+                  density="compact"
+                  hide-details="auto"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="product-savings">Bundle saves $</label>
+                <VNumberInput
+                  id="product-savings"
+                  v-model="form.bundle_savings"
+                  :min="0"
+                  :disabled="form.badge !== 'bundle_savings'"
+                  control-variant="hidden"
+                  density="compact"
+                  hide-details="auto"
+                  placeholder="9"
+                  :error-messages="errors.bundle_savings"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="product-tutorials">Linked tutorial slugs</label>
+              <VCombobox
+                id="product-tutorials"
+                v-model="form.tutorial_paths"
+                multiple
+                chips
+                closable-chips
+                :delimiters="[',']"
+                density="compact"
+                hide-details="auto"
+                class="mono-input"
+                :error-messages="errors.tutorial_paths"
+                placeholder="realtime-mqtt-vue3, edge-buffering"
+              />
+            </div>
+          </form>
         </div>
-      </form>
-    </Dialog>
+        <footer class="flex justify-end gap-2 border-t border-b-border px-5 py-3">
+          <VBtn variant="text" color="var(--b-ink)" :disabled="submitting" @click="closeDialog"
+            >Cancel</VBtn
+          >
+          <VBtn type="submit" form="product-form" color="primary" :loading="submitting">{{
+            editingId ? 'Save changes' : 'Create product'
+          }}</VBtn>
+        </footer>
+      </VCard>
+    </VDialog>
 
     <AssetPickerDialog
       v-model="showImagePicker"
@@ -957,32 +938,19 @@ function badgeSeverity(b: string | null | undefined): 'secondary' | 'info' {
       purpose="product"
       @select-multiple="onImagesSelected"
     />
-
-    <ConfirmDialog>
-      <template #icon><AppIcon icon="warning_outline" size="24" class="text-st-danger" /></template>
-    </ConfirmDialog>
-    <Toast position="top-right" />
   </AdminLayout>
 </template>
 
 <style scoped>
-/* Light layout tweaks. All form styling comes from PrimeVue + Tailwind utilities. */
-:deep(.p-inputtext) {
-  font-family: inherit;
+.mono-input :deep(input),
+.mono-input :deep(.v-chip) {
+  font-family: var(--font-mono);
 }
-:deep(.p-select-label) {
+.field-label {
+  display: block;
+  margin-bottom: 6px;
   font-size: 12px;
-}
-:deep(.p-inputchips-multiple-container),
-:deep(.p-chips-multiple-container) {
-  min-height: 36px;
-  padding: 4px 6px;
-}
-:deep(.p-inputchips-token),
-:deep(.p-chip-token) {
-  font-size: 11px;
-}
-:deep(.p-tag) {
-  padding: 2px 8px;
+  font-weight: 500;
+  color: var(--b-ink-2);
 }
 </style>

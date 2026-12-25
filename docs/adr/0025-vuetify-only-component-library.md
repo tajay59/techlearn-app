@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Implementation** | Partly built: 8 files and `main.ts` still use PrimeVue |
+| **Implementation** | Built (P2-2, P2-3) |
 | **Date** | 2026-12-15 (TRD DEP-4) |
 | **Deciders** | tajay59 (product owner) |
 | **Requirements** | TRD DEP-4 |
@@ -11,7 +11,7 @@
 
 ## Context
 
-The SPA uses three styling systems together: Vuetify 4 (md3), PrimeVue 4 with the Aura theme, and Tailwind 4, with a CSS layer order to keep them apart. PrimeVue 5 and PrimeIcons 8 moved to a commercial licence (a licence key, and limits on the free tier), and `@primevue/themes` is deprecated. Vuetify is already the main library.
+The SPA used three styling systems together: Vuetify 4 (md3), PrimeVue 4 with the Aura theme, and Tailwind 4, with a CSS layer order to keep them apart. PrimeVue 5 and PrimeIcons 8 moved to a commercial licence (a licence key, and limits on the free tier), and `@primevue/themes` is deprecated. Vuetify is already the main library.
 
 ## Options considered
 
@@ -21,11 +21,11 @@ The SPA uses three styling systems together: Vuetify 4 (md3), PrimeVue 4 with th
 
 ## Decision
 
-Option 1. PrimeVue, `@primevue/themes` and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify; icons move to Iconify or Material Design Icons. New UI uses Vuetify only. Until the removal is finished, PrimeVue stays on 4.x and PrimeIcons on 7.x, and Dependabot ignores their newer majors.
+Option 1. PrimeVue, `@primevue/themes` and PrimeIcons are removed. Toasts, the confirm dialog and the admin form inputs move to Vuetify; icons move to Iconify or Material Design Icons. New UI uses Vuetify only. Until the removal was finished, PrimeVue stayed on 4.x and PrimeIcons on 7.x, and Dependabot ignored their newer majors.
 
 ## Consequences
 
 - One component library and one design language (Design Brief, documentation index #7); a smaller bundle.
-- Work: 8 files plus `main.ts` (PrimeVue setup, the Aura theme, the toast and confirmation services, `primeicons.css`), including the deprecated `InputChips` in `pages/admin/products.vue`.
+- PrimeVue's toasts are now `composables/useToast.ts` over Vuetify's snackbar queue, and its confirm dialog `composables/useConfirm.ts` over `VDialog`; the app shell loads what shows them with the first page that needs it.
 - Fewer components to make safe for server rendering ([ADR-0021](0021-server-rendered-public-pages.md)).
-- When finished: simplify the CSS layer order, remove the Dependabot ignore rule, and update CLAUDE.md.
+- The CSS layer order needed no change: PrimeVue's styles sat outside the layers and beat all of them. The Dependabot ignore rule is gone.

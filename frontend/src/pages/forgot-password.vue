@@ -7,7 +7,6 @@ import { z } from 'zod'
 import { gsap } from 'gsap'
 import api from '@/composables/useApi'
 import { apiErrorMessage, isRateLimit } from '@/utils/apiError'
-import InputText from 'primevue/inputtext'
 
 const router = useRouter()
 
@@ -128,15 +127,15 @@ onMounted(async () => {
             <div class="form-field">
               <div class="relative">
                 <label class="floating-label" for="fp-email">Email</label>
-                <InputText
+                <VTextField
+                  hide-details
                   id="fp-email"
                   v-model="email"
                   v-bind="emailAttrs"
                   type="email"
                   placeholder="name@example.com"
-                  :invalid="!!errors.email"
+                  :error="!!errors.email"
                   autocomplete="email"
-                  class="w-full stitch-input"
                 />
               </div>
               <small v-if="errors.email" class="mt-1 text-red-500 text-xs flex items-center gap-1">
@@ -220,33 +219,6 @@ onMounted(async () => {
   color: #4b5563;
   line-height: 1;
   z-index: 1;
-}
-
-:deep(.stitch-input.p-inputtext) {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--brand-radius);
-  border: 1.5px solid #d1d5db;
-  background: transparent;
-  font-size: 14px;
-  color: #111827;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-  outline: none;
-}
-:deep(.stitch-input.p-inputtext::placeholder) {
-  color: #9ca3af;
-}
-:deep(.stitch-input.p-inputtext:focus) {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-:deep(.stitch-input.p-inputtext.p-invalid) {
-  border-color: #ef4444;
-}
-:deep(.stitch-input.p-inputtext.p-invalid:focus) {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
 .submit-btn {

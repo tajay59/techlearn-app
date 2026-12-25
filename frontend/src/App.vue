@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import { messages } from './plugins/extras'
+import { confirmUsed } from './composables/useConfirm'
+import { toastsUsed } from './composables/useToast'
+
+// Both use Vuetify, and load with the first page that needs them
+const ToastHost = defineAsyncComponent(() => import('./components/shared/ToastHost.vue'))
+const ConfirmHost = defineAsyncComponent(() => import('./components/shared/ConfirmHost.vue'))
 
 const route = useRoute()
 
@@ -18,8 +23,8 @@ const viewKey = computed(() => (REMOUNT_ON_PATH.has(String(route.name)) ? route.
 </script>
 
 <template>
-  <!-- PrimeVue's messages, only once a page that uses PrimeVue is opened -->
-  <component :is="messages" v-if="messages" />
+  <ToastHost v-if="toastsUsed" />
+  <ConfirmHost v-if="confirmUsed" />
   <!-- <AppHeader v-if="showHeader" /> -->
   <main :class="showHeader ? 'app-main' : ''">
     <RouterView v-slot="{ Component }">

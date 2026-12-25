@@ -50,19 +50,18 @@ The dev server sends `/api` and `/media` to Kong on `localhost:8000`, and `/ws/`
 | unplugin-vue-router | Routes from the files in `src/pages/` |
 | Pinia | State (`src/stores/`) |
 | Vuetify 4 (md3 blueprint, auto-import) | The component library ([ADR-0025](../docs/adr/0025-vuetify-only-component-library.md)) |
-| PrimeVue 4 (Aura) | Still used in a few files; being removed (roadmap P2-3). Never upgrade past v4, which is MIT; later versions are commercial |
 | Tailwind 4 | Layout utilities |
 | axios | HTTP, through `useApi()` only |
 | zod and vee-validate | Form validation (`src/schemas/`) |
 | Shiki, KaTeX, Mermaid, marked, DOMPurify | Code highlighting, maths, diagrams, Markdown and its sanitising. Some of these are still loaded from CDNs at runtime; roadmap P1-5 bundles them |
 
-The CSS cascade layers that let Vuetify, PrimeVue and Tailwind work together are declared in `src/styles/layers.css`.
+The CSS cascade layers that let Vuetify and Tailwind work together are declared in `src/styles/layers.css`.
 
 ## Layout of `src/`
 
 | Path | What it holds |
 |---|---|
-| `main.ts` | Creates the app: Pinia, the router, Vuetify, PrimeVue; loads the theme |
+| `main.ts` | Creates the app: Pinia, the router; loads Vuetify with the first page that uses it, and the theme |
 | `App.vue` | The shell around every page |
 | `pages/` | One file per route (next section) |
 | `components/builder/` | The builder: canvas blocks, palette, drawer panels, version panel, recovery dialog |

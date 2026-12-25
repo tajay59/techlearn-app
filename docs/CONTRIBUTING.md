@@ -346,7 +346,7 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 
 ### 6.4 Components and styling
 
-- **Vuetify is the only component library** ([ADR-0025](adr/0025-vuetify-only-component-library.md)). No new PrimeVue or PrimeIcons imports; they are being removed (roadmap P2-3). Tailwind is for layout utilities.
+- **Vuetify is the only component library** ([ADR-0025](adr/0025-vuetify-only-component-library.md)). PrimeVue and PrimeIcons are gone (P2-3), and `src/test/libraries.spec.ts` keeps them out. Short messages go through `useToast`, questions before something that can't be undone through `useConfirm`. Tailwind is for layout utilities.
 - **Colours, radius, fonts and spacing come from the Mainline tokens** ([Design Brief](DESIGN_BRIEF.md)). New and changed code has no hex or `rgb()` values and no Tailwind stock colour classes such as `text-gray-400`. A screen moves to the tokens when it is next changed, and new screens start on them (DD-7). With tokens, dark mode works without extra code (DD-5).
 - Icons come from the bundled Material Symbols set; fonts are self-hosted (DD-4). **Nothing is loaded at runtime from a CDN**: scripts, fonts and icons are bundled (Security TH-13 to TH-16).
 - Keep components small. A component over about 500 lines, or with several jobs, is split as it is changed (roadmap P2-4).
@@ -485,7 +485,7 @@ Each service lists its direct dependencies in `pyproject.toml`, and `uv.lock` pi
 ### 11.4 Updates
 
 - Dependabot opens weekly pull requests for `uv`, `npm`, the Docker base images and GitHub Actions. Minor and patch updates are grouped; they merge once CI is green and the changelog has been read.
-- A major update is handled like a feature: read the migration notes, change the code and test it. PrimeVue majors are ignored on purpose.
+- A major update is handled like a feature: read the migration notes, change the code and test it.
 - GitHub Actions are pinned by commit SHA, with the version in a comment. Base images are pinned (roadmap P1-17).
 - osv-scanner and Trivy fail a build on a Critical or High finding that has a fix (Security SC-9; roadmap P1-12).
 

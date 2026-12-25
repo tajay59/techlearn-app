@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
+import { useToast } from '@/composables/useToast'
 import { gsap } from 'gsap'
 import { z } from 'zod'
 import api from '@/composables/useApi'
-import InputText from 'primevue/inputtext'
 import { apiErrorMessage } from '@/utils/apiError'
 
 const router = useRouter()
@@ -305,14 +304,15 @@ onMounted(async () => {
               <div class="form-field">
                 <label class="floating-label" for="new-password">New password</label>
                 <div class="relative">
-                  <InputText
+                  <VTextField
+                    hide-details
                     id="new-password"
                     v-model="newPassword"
                     :type="showPassword ? 'text' : 'password'"
                     placeholder="At least 8 characters"
-                    :invalid="!!pwError && pwError.includes('8')"
+                    :error="!!pwError && pwError.includes('8')"
                     autocomplete="new-password"
-                    class="w-full stitch-input !pr-10"
+                    class="[&_input]:!pr-10"
                   />
                   <button
                     type="button"
@@ -331,14 +331,15 @@ onMounted(async () => {
               <div class="form-field">
                 <label class="floating-label" for="confirm-password">Confirm password</label>
                 <div class="relative">
-                  <InputText
+                  <VTextField
+                    hide-details
                     id="confirm-password"
                     v-model="confirmPw"
                     :type="showConfirm ? 'text' : 'password'"
                     placeholder="••••••••"
-                    :invalid="!!pwError && pwError.includes('match')"
+                    :error="!!pwError && pwError.includes('match')"
                     autocomplete="new-password"
-                    class="w-full stitch-input !pr-10"
+                    class="[&_input]:!pr-10"
                   />
                   <button
                     type="button"
@@ -466,33 +467,6 @@ onMounted(async () => {
 .otp-box:focus {
   border-color: #3b82f6 !important;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-
-:deep(.stitch-input.p-inputtext) {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--brand-radius);
-  border: 1.5px solid #d1d5db;
-  background: transparent;
-  font-size: 14px;
-  color: #111827;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-  outline: none;
-}
-:deep(.stitch-input.p-inputtext::placeholder) {
-  color: #9ca3af;
-}
-:deep(.stitch-input.p-inputtext:focus) {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-:deep(.stitch-input.p-inputtext.p-invalid) {
-  border-color: #ef4444;
-}
-:deep(.stitch-input.p-inputtext.p-invalid:focus) {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
 .submit-btn {

@@ -269,7 +269,7 @@ Motion explains a change; it never decorates (DC-11).
 
 ### 5.1 The CSS layer order
 
-`src/styles/layers.css` declares the order in which the three systems' CSS apply; a later layer wins:
+`src/styles/layers.css` declares the order in which the two systems' CSS apply; a later layer wins:
 
 | # | Layer | Contains |
 |---|---|---|
@@ -282,14 +282,14 @@ Motion explains a change; it never decorates (DC-11).
 | 7 | `tailwind-utilities` | Tailwind utilities, so `class="p-4"` beats a Vuetify component's padding |
 | 8 | `vuetify-final` | Vuetify's last-word rules |
 
-PrimeVue is set up with `cssLayer: false`, so its styles sit outside the layers and beat all of them. That is one more reason to finish removing it (TRD DEP-4, [ADR-0025](adr/0025-vuetify-only-component-library.md)).
+Nothing sits outside the layers but the app's own component styles.
 
 ### 5.2 Which to use
 
 | Need | Use | Not |
 |---|---|---|
 | Page layout, grids, spacing, type, colour | Tailwind utilities with the tokens: `bg-b-card`, `text-b-muted`, `border-b-border`, `rounded-brand`, `max-w-content`, `font-mono`, `display` | Vuetify's grid (`v-container`, `v-row`, `v-col`); Tailwind's stock palette (`text-gray-400`, `bg-blue-500`), 3,805 uses today (DES-9) |
-| Interactive controls: buttons, text fields, selects, checkboxes, menus, dialogs, tabs, lists, navigation drawers, tooltips, snackbars, data tables | Vuetify components | PrimeVue (being removed); hand-built controls without keyboard support |
+| Interactive controls: buttons, text fields, selects, checkboxes, menus, dialogs, tabs, lists, navigation drawers, tooltips, snackbars, data tables | Vuetify components | Another component library; hand-built controls without keyboard support |
 | Icons | `AppIcon` | `mdi-*` classes, `pi pi-*`, inline SVG strings |
 | Charts and gauges | ECharts through a shared `useChart` composable (section 8) | Highcharts, ApexCharts |
 
@@ -315,18 +315,16 @@ New components use only Vuetify and Tailwind. An existing screen moves to the to
 
 `rounded: 'brand'` gives Vuetify components the `rounded-brand` class, which Tailwind defines from `--brand-radius`; `'chip'` gives `rounded-chip`, the smaller of the radius and 4 px. A default is only that: a component that names its own variant or density keeps it.
 
-### 5.4 Replacing PrimeVue
+### 5.4 Messages, questions and fields
 
-PrimeVue is used in 8 files (TRD DEP-4):
+PrimeVue is gone (P2-3, TRD DEP-4, [ADR-0025](adr/0025-vuetify-only-component-library.md)). What it did:
 
-| PrimeVue | Replace with |
+| Need | Use |
 |---|---|
-| `Toast`, `useToast` (5 files) | A shared `useToast` over Vuetify's snackbar queue, bottom right; it keeps the same call signature, so pages change only their import |
-| `ConfirmDialog`, `useConfirm` | A shared `useConfirm` that opens a `VDialog` and returns a promise |
-| `Dialog` | `VDialog` |
-| `InputText`, `Textarea`, `InputNumber`, `Select`, `InputChips`, `IconField`, `InputIcon` | `VTextField`, `VTextarea`, `VNumberInput`, `VSelect`, `VCombobox` with chips, and `VTextField` with an inner icon |
-| `Tag` | `VChip` |
-| `Button` | `VBtn` |
+| A short message about what just happened | `useToast().add({ severity, summary, detail, life })` over Vuetify's snackbar queue (`ToastHost.vue`), at the bottom right; at the top on a phone, where the buttons are at the bottom. An error is announced at once (`role="alert"`), the others politely. A message waits while it is pointed at or focused, and a Close button ends it |
+| A question before something that can't be undone | `await useConfirm()({ title, message, accept, danger })`, which opens a `VDialog` (`ConfirmHost.vue`) and resolves to true or false. With `danger`, the button is red and Cancel has the focus. Escape and a click beside it mean no |
+| A form in a dialog | `VDialog`, `persistent` where a click beside it would lose typed text, with `useFocusReturn` so that the focus goes back to the button that opened it |
+| Fields | `VTextField`, `VTextarea`, `VNumberInput`, `VSelect`, and `VCombobox` with chips for lists of words, each with a visible label tied to it and its error in `error-messages` |
 
 ## 6. Screens
 
@@ -689,7 +687,7 @@ Made by the product owner on 2026-12-16 while this brief was written.
 | Light and dark (`.dark`) | Section 4, colours in 3.2 |
 | Typography and the font-pairing system (settings-svc font pairings, `FontPairingExplorer`) | Sections 3.4 and 3.5 |
 | Spacing, radius, elevation | Section 3.6 |
-| How Vuetify and Tailwind are combined (the layer order in `src/styles/layers.css`), and which to use for new components; PrimeVue removal (TRD DEP-4) | Section 5 |
+| How Vuetify and Tailwind are combined (the layer order in `src/styles/layers.css`), and which to use for new components (TRD DEP-4) | Section 5 |
 | Blocks: the default look of each type; what authors may change per block (`style`, text configuration) and what stays global; the title and subtitle configuration | Section 7 |
 | Data visualisation: MQTT chart, gauge and value blocks | Section 8 |
 | Responsive breakpoints (Vuetify thresholds in `main.ts`) | Section 9 |

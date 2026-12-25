@@ -239,7 +239,7 @@ test('TC-PUB-16 An author edits only their own tutorials', async ({
   await expect(page.getByTitle('Open in builder')).toHaveCount(1)
 
   // On a slow connection too: a message sent before what shows it was there got lost.
-  await page.route(/\/assets\/toast-[^/]*\.js/, async route => {
+  await page.route(/\/assets\/ToastHost-[^/]*\.js/, async route => {
     await new Promise(resolve => setTimeout(resolve, 1_000))
     await route.continue()
   })

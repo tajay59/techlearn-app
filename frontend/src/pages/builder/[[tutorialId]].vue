@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
+import { useToast } from '@/composables/useToast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
 import { useBuilderStore } from '@/stores/builder'

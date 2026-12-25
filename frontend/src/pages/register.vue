@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick } from 'vue'
-import { useToast } from 'primevue/usetoast'
+import { useToast } from '@/composables/useToast'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { gsap } from 'gsap'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
-import InputText from 'primevue/inputtext'
 import { apiErrorMessage } from '@/utils/apiError'
 
 type Step = 'details' | 'otp' | 'done'
@@ -356,14 +355,14 @@ onMounted(async () => {
               <!-- Username -->
               <div class="form-field relative">
                 <label class="floating-label" for="username">Username</label>
-                <InputText
+                <VTextField
+                  hide-details
                   id="username"
                   v-model="username"
                   v-bind="usernameAttrs"
                   placeholder="jane_doe"
-                  :invalid="!!errors.username"
+                  :error="!!errors.username"
                   autocomplete="username"
-                  class="w-full stitch-input"
                 />
                 <small
                   v-if="errors.username"
@@ -376,15 +375,15 @@ onMounted(async () => {
               <!-- Email -->
               <div class="form-field relative">
                 <label class="floating-label" for="reg-email">Email</label>
-                <InputText
+                <VTextField
+                  hide-details
                   id="reg-email"
                   v-model="email"
                   v-bind="emailAttrs"
                   type="email"
                   placeholder="jane@example.com"
-                  :invalid="!!errors.email"
+                  :error="!!errors.email"
                   autocomplete="email"
-                  class="w-full stitch-input"
                 />
                 <small
                   v-if="errors.email"
@@ -398,15 +397,16 @@ onMounted(async () => {
               <div class="form-field relative">
                 <label class="floating-label" for="reg-password">Password</label>
                 <div class="relative">
-                  <InputText
+                  <VTextField
+                    hide-details
                     id="reg-password"
                     v-model="password"
                     v-bind="passwordAttrs"
                     :type="showPassword ? 'text' : 'password'"
                     placeholder="At least 8 characters"
-                    :invalid="!!errors.password"
+                    :error="!!errors.password"
                     autocomplete="new-password"
-                    class="w-full stitch-input !pr-10"
+                    class="[&_input]:!pr-10"
                   />
                   <button
                     type="button"
@@ -431,15 +431,16 @@ onMounted(async () => {
               <div class="form-field relative">
                 <label class="floating-label" for="reg-confirm">Confirm password</label>
                 <div class="relative">
-                  <InputText
+                  <VTextField
+                    hide-details
                     id="reg-confirm"
                     v-model="confirm"
                     v-bind="confirmAttrs"
                     :type="showConfirm ? 'text' : 'password'"
                     placeholder="••••••••"
-                    :invalid="!!errors.confirm"
+                    :error="!!errors.confirm"
                     autocomplete="new-password"
-                    class="w-full stitch-input !pr-10"
+                    class="[&_input]:!pr-10"
                   />
                   <button
                     type="button"
@@ -743,34 +744,6 @@ onMounted(async () => {
   color: #4b5563;
   line-height: 1;
   z-index: 1;
-}
-
-:deep(.stitch-input.p-inputtext) {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--brand-radius);
-  border: 1.5px solid #d1d5db;
-  background: transparent;
-  font-size: 14px;
-  color: #111827;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-  outline: none;
-}
-
-:deep(.stitch-input.p-inputtext::placeholder) {
-  color: #9ca3af;
-}
-:deep(.stitch-input.p-inputtext:focus) {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-:deep(.stitch-input.p-inputtext.p-invalid) {
-  border-color: #ef4444;
-}
-:deep(.stitch-input.p-inputtext.p-invalid:focus) {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
 /* ── OTP boxes ─────────────────────────────────────────────────────── */
