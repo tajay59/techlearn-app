@@ -79,7 +79,7 @@ Cases for PRD section 6.1 (READ-1 to READ-6). The format, the seed and the meani
 1. Press `Ctrl`+`K` (`⌘`+`K` on a Mac) on any page.
 2. Search for a word from the seed's published tutorial's title; then one from its description; then one of its tags.
 
-**Expected:** Step 1 opens Search. Each search lists the tutorial; choosing it opens the tutorial. Unpublished tutorials never appear. Search speed (TRD PERF-5) is measured by the load tests.
+**Expected:** Step 1 opens the search box at the top of the page (on a phone, the Search button does). Each search lists the tutorial; choosing it opens the tutorial. Unpublished tutorials never appear. Search speed (TRD PERF-5) is measured by the load tests.
 
 ### TC-READ-09 Search finds text inside the tutorial
 

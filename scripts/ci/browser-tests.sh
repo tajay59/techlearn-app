@@ -4,7 +4,8 @@
 # stack-smoke-test.sh left running with KEEP_STACK=1.
 #
 #   scripts/ci/browser-tests.sh chromium             # and the phone (pull requests)
-#   scripts/ci/browser-tests.sh all                  # and Firefox and WebKit (main)
+#   scripts/ci/browser-tests.sh all                  # and Firefox and WebKit (main),
+#                                                    # with the slow tests (@main)
 #   scripts/ci/browser-tests.sh chromium -g TC-PUB   # the rest goes to Playwright
 #
 # It adds the test layer (docker-compose.test.yml: mail catcher, test broker,
@@ -22,7 +23,7 @@ cd "$(dirname "$0")/../.."
 
 browsers=(--project=chromium --project=phone)
 case "${1:-}" in
-  chromium) ;;
+  chromium) browsers+=(--grep-invert=@main) ;;
   all) browsers+=(--project=firefox --project=webkit) ;;
   *) echo "usage: $0 chromium|all [Playwright arguments]" >&2; exit 2 ;;
 esac

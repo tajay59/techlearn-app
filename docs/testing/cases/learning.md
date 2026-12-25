@@ -43,7 +43,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-05 Reading done before signing in
 
-*Proves* LRN-1, LRN-2 · *Run* auto, J-12 · *As* anonymous → student · *Today* pass (today's rule)
+*Proves* LRN-1, LRN-2 · *Run* auto, J-12 · *As* anonymous → student · *Today* fail (TPF-17) (today's rule)
 
 1. Signed out, read a tutorial the student has never opened to about 40%.
 2. Sign in as the seed student and open the same tutorial.
@@ -52,7 +52,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-06 Finishing a tutorial marks it complete
 
-*Proves* LRN-2, LRN-3 · *Run* auto, J-12 · *As* student · *Today* pass
+*Proves* LRN-2, LRN-3 · *Run* auto, J-12 · *As* student · *Today* fail (TPF-17)
 
 1. Signed in as the seed student, read a tutorial to the end.
 
@@ -62,7 +62,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-07 Profile lists started and finished tutorials
 
-*Proves* LRN-3 · *Run* auto, J-12 · *As* student · *Today* pass, with FLOW-4
+*Proves* LRN-3 · *Run* auto, J-12 · *As* student · *Today* fail (TPF-17), with FLOW-4
 
 1. After TC-LRN-04 and TC-LRN-06, open `/profile` (nothing links to it yet: FLOW-4).
 2. Sort by Last accessed, then Progress, then Started.
@@ -80,7 +80,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-09 A started tutorial that is no longer published
 
-*Proves* LRN-3 · *Run* auto, J-12 · *As* student, admin · *Today* pass
+*Proves* LRN-3 · *Run* auto, J-12 · *As* student, admin · *Today* fail (TPF-17)
 
 1. As the student, start a tutorial. As an admin, unpublish it.
 2. As the student, open `/profile`.
@@ -91,7 +91,7 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-10 Answer a quiz and see the result
 
-*Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* pass
+*Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* fail (TPF-17)
 
 1. Signed in as the seed student, open the every-block tutorial and answer its quiz, with some answers wrong.
 2. Choose "Check answers".
@@ -100,12 +100,12 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-11 Try a quiz again
 
-*Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* pass
+*Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* fail (TPF-17)
 
-1. After TC-LRN-10, choose Retry, answer every question correctly and submit.
+1. After TC-LRN-10, choose "Try again", answer every question correctly and submit.
 2. In the builder, as the author, turn off retries for the quiz, save and push it live (or republish). As the student, reload and open the quiz.
 
-**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no Retry after a submission.
+**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no "Try again" after a submission.
 
 ## LRN-5 Signed-out readers on quizzes and polls
 

@@ -1,5 +1,280 @@
 [
   {
+    "page": "admin assets",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin assets",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: details",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: details",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: details",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: details",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin assets: details",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: in use",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: in use",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: in use",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: in use",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin assets: in use",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: move to trash",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: move to trash",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: move to trash",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: move to trash",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin assets: move to trash",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: trash",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: trash",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: trash",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin assets: trash",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin locks",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin locks",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin locks",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin locks",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin mqtt",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin mqtt",
+    "rule": "scrollable-region-focusable",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "scrollable-region-focusable",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin mqtt: add",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin overview",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin overview",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin overview",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin overview",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin settings",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin settings",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin settings",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin settings",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin settings",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin settings",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin theme",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin theme",
+    "rule": "aria-tooltip-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin theme",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "admin theme",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "admin theme",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
     "page": "admin tutorials",
     "rule": "aria-required-children",
     "finding": "DES-17"
@@ -16,6 +291,31 @@
   },
   {
     "page": "admin tutorials",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "asset picker",
+    "rule": "aria-input-field-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "asset picker",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "asset picker",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "asset picker",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "asset picker",
     "rule": "color-contrast",
     "finding": "DES-1"
   },
@@ -45,6 +345,86 @@
     "finding": "DES-1"
   },
   {
+    "page": "builder: box settings",
+    "rule": "aria-input-field-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: box settings",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: box settings",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: box settings",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: box settings",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: box settings",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: compare versions",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: compare versions",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: compare versions",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: compare versions",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "aria-input-field-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: contrast",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
     "page": "builder: details",
     "rule": "aria-required-children",
     "finding": "DES-17"
@@ -63,6 +443,56 @@
     "page": "builder: details",
     "rule": "color-contrast",
     "finding": "DES-1"
+  },
+  {
+    "page": "builder: fonts",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: fonts",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: fonts",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: fonts",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: fonts",
+    "rule": "label",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: live data",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: live data",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: live data",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: live data",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: live data",
+    "rule": "label",
+    "finding": "DES-17"
   },
   {
     "page": "builder: mobile",
@@ -101,6 +531,26 @@
   },
   {
     "page": "builder: settings",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "builder: version preview",
+    "rule": "aria-required-children",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: version preview",
+    "rule": "aria-required-parent",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: version preview",
+    "rule": "button-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "builder: version preview",
     "rule": "color-contrast",
     "finding": "DES-1"
   },
@@ -158,6 +608,26 @@
     "page": "learn",
     "rule": "label-content-name-mismatch",
     "finding": "DES-18"
+  },
+  {
+    "page": "my learning",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "my learning",
+    "rule": "select-name",
+    "finding": "DES-17"
+  },
+  {
+    "page": "my learning: empty",
+    "rule": "color-contrast",
+    "finding": "DES-1"
+  },
+  {
+    "page": "procedure",
+    "rule": "aria-progressbar-name",
+    "finding": "DES-17"
   },
   {
     "page": "profile",
