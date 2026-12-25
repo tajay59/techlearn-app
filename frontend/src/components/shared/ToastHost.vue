@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Shows the messages of useToast(). The app shell has the only one.
-import { shallowRef, watch } from 'vue'
+import { onMounted, shallowRef, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import { toastQueue, type ToastMessage } from '@/composables/useToast'
 
@@ -21,22 +21,21 @@ const messages = new Map<number, ToastMessage>()
 const items = shallowRef<Item[]>([])
 let last = 0
 
-watch(
-  toastQueue,
-  waiting => {
-    if (!waiting.length) return
-    toastQueue.value = []
-    items.value = [
-      ...items.value,
-      ...waiting.map(message => {
-        messages.set(++last, message)
-        messages.delete(last - 50) // long gone from the screen
-        return { 'data-toast': last, timeout: message.life ?? 4000 }
-      }),
-    ]
-  },
-  { immediate: true },
-)
+function take(waiting: ToastMessage[]) {
+  if (!waiting.length) return
+  toastQueue.value = []
+  items.value = [
+    ...items.value,
+    ...waiting.map(message => {
+      messages.set(++last, message)
+      messages.delete(last - 50) // long gone from the screen
+      return { 'data-toast': last, timeout: message.life ?? 4000 }
+    }),
+  ]
+}
+// Only once Vuetify's queue is there: it shows what is added to its list, and
+// would leave out a message that was already in it.
+onMounted(() => watch(toastQueue, take, { immediate: true }))
 
 // On a phone the page's buttons are at the bottom, so messages go to the top
 const { xs } = useDisplay()

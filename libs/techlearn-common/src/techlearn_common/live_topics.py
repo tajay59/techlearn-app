@@ -17,6 +17,9 @@ The two services also meet in the cache Redis, through the keys below:
 
 from __future__ import annotations
 
+# How long the latest value of a topic is kept. tutorial-svc reads from the time
+# left when the value came, so mqtt-svc must set every value with exactly this.
+LATEST_SECONDS = 3600
 REV_KEY = "mqtt:topics:rev"
 REQUESTED_KEY = "mqtt:topics:requested"
 REQUESTED_TTL = 6 * 3600  # seconds
