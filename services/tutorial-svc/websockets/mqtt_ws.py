@@ -48,7 +48,9 @@ async def _latest(broker_id: str, topic: str) -> str | None:
     key = f"mqtt:latest:{broker_id}:{topic}"
     try:
         async with get_cache().pipeline() as pipe:
-            value, left = await pipe.get(key).ttl(key).execute()
+            pipe.get(key)
+            pipe.ttl(key)
+            value, left = await pipe.execute()
     except Exception:
         return None
     if not value:
