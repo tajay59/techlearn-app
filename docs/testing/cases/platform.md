@@ -108,7 +108,7 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 
 ### TC-PLT-13 Readers go on reading while a part is down
 
-*Proves* TRD AVL-5 · *Run* auto, fault test (`e2e/tests/faults.spec.ts`) · *As* anonymous, student · *Today* pass, with TPF-22 and TPF-23
+*Proves* TRD AVL-5 · *Run* auto, fault test (`e2e/tests/faults.spec.ts`) · *As* anonymous, student · *Today* pass
 
 Once for each part of the stack that reading doesn't need: Kafka, mqtt-svc, notif-svc, search-svc and the Celery worker; and Redis, the cache, the accounts, assets, settings and shop services, the Celery timer and Mosquitto.
 
@@ -116,9 +116,9 @@ Once for each part of the stack that reading doesn't need: Kafka, mqtt-svc, noti
 2. Do something that needs the part, where that is possible: submit a tutorial for review, upload a video.
 3. Start the part again, and use what it does.
 
-**Expected:** Step 1 works as if nothing were wrong, without a wait of ten seconds or more; only what the part itself does is missing. After step 3 everything works again without anyone's help: what was done in step 2 is made up for (the editor is notified, the video converted), and nobody was signed out.
+**Expected:** Step 1 works as if nothing were wrong, without a wait of five seconds or more (three without the cache); only what the part itself does is missing. After step 3 everything works again without anyone's help: what was done in step 2 is made up for (the editor is notified, the video converted), and nobody was signed out.
 
-**Results of 2026-12-25:** in the one run of all fourteen parts, thirteen gave what the test expects; for auth-svc that is the wait of TPF-22. The cache (redis-cache) failed: a reader waited 16 seconds, and the limit is ten. That is TPF-23, a fault of the product, made longer by a busy computer. The test now allows that part 40 seconds, and passed on the next run. So it shows that people can read without the cache and that everything recovers, but not that TPF-23 is gone: whoever fixes it takes the longer limit away.
+**Results of 2026-12-25:** all fourteen parts pass, after the fixes of TPF-22 and TPF-23. The longest wait for a page was 2.4 seconds without auth-svc, 1.0 without the cache and half a second without any other part. Before the fixes it was about 12 seconds without auth-svc, and up to 16 without the cache on a busy computer.
 
 ## Browsers and devices
 

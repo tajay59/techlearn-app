@@ -26,7 +26,7 @@ type Task = (tools: Tools, tutorial: Tutorial & { topic: string }) => Promise<Wo
 
 const SOON = { timeout: 90_000 }
 /** How long a page may keep its reader waiting, in milliseconds. */
-const PATIENCE = 10_000
+const PATIENCE = 5_000
 
 /** Someone signs in. */
 const signingIn: Task = async ({ newPerson }) => {
@@ -173,9 +173,9 @@ async function takeQuiz(page: Page): Promise<void> {
   await expect(page.getByText('Tutorial complete!')).toBeVisible()
 }
 
-/** Each part, and what it does.
+/** Each part, what it does, and its own limit if it has one.
  *  MongoDB, tutorial-svc, Kong and nginx aren't here: reading is what they do. */
-const PARTS: [part: string, tasks: Task[]][] = [
+const PARTS: [part: string, tasks: Task[], patience?: number][] = [
   // The parts that TRD AVL-5 names.
   ['kafka', [notifying, searching]],
   ['mqtt-svc', [measuring]],
@@ -184,8 +184,10 @@ const PARTS: [part: string, tasks: Task[]][] = [
   ['asset-celery-worker', [converting(true)]],
   // The rest.
   ['redis', [signingIn, notifying, converting(false)]],
-  ['redis-cache', [answering('/settings/theme', true), measuring]],
-  ['auth-svc', [signingIn]],
+  // Kong asks it at every request. With half a second for each a page took one
+  // second; with two seconds for each it took four and more.
+  ['redis-cache', [answering('/settings/theme', true), measuring], 3_000],
+  ['auth-svc', [signingIn]], // a public page waits two seconds for it
   ['user-svc', [signingIn]],
   ['asset-svc', [showingPictures]],
   ['settings-svc', [answering('/settings/theme')]],
@@ -202,7 +204,7 @@ test.beforeEach(({}, { config }) =>
 // Whatever a test did, the stack is whole again for the next one.
 test.afterEach(() => startParts(...PARTS.map(([part]) => part)))
 
-for (const [part, tasks] of PARTS)
+for (const [part, tasks, patience = PATIENCE] of PARTS)
   test(
     `TC-PLT-13 Readers go on reading without ${part}`,
     { tag: '@faults' },
@@ -277,6 +279,6 @@ for (const [part, tasks] of PARTS)
       await learner.goto('/')
       await expect(learner.getByRole('button', { name: 'Sign out' })).toBeVisible()
       test.info().annotations.push({ type: 'waited', description: `${waited} ms` })
-      expect(waited, 'how long a reader waited while the part was down').toBeLessThan(PATIENCE)
+      expect(waited, 'how long a reader waited while the part was down').toBeLessThan(patience)
     },
   )
