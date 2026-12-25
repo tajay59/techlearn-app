@@ -83,10 +83,10 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 *Proves* BLD-4 · *Run* auto, J-10 · *As* author · *Today* pass
 
-1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. In the Component tab, set the text colour and font.
+1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. Select a heading and set its text colour and font in the Component tab (a callout has neither).
 2. Save, preview, and view it as a reader after publishing.
 
-**Expected:** The block shows each change in the builder, the preview and the reader page alike. Other blocks are unchanged.
+**Expected:** Each block shows its changes in the builder, the preview and the reader page alike. Other blocks are unchanged.
 
 ### TC-BLD-10 The site theme is the default
 
@@ -157,17 +157,17 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Change a block, take the browser offline, and choose Save.
 
-**Expected:** An error says the save failed and the changes are still on this device; going back online and saving works. Today nothing is shown (FLOW-9, FLOW-15).
+**Expected:** An error says the save failed and the changes are still on this device; going back online and saving works. Today the message says "Not saved" and the reason, but not that the changes are still on this device (FLOW-9).
 
 ### TC-BLD-17 Get unsaved work back after a crash
 
 *Proves* BLD-7 · *Run* auto, J-9 · *As* author · *Today* pass
 
 1. Change a block and don't save. Close the tab (in the test, close the page without unload handlers).
-2. Open the same tutorial in the builder in the same browser. Choose Recover.
-3. Repeat, choosing Discard.
+2. Open the same tutorial in the builder in the same browser. Choose "Resume local edits".
+3. Repeat, choosing "Discard & load server version".
 
-**Expected:** Step 2 shows "Unsaved local changes found" with when they were made; Recover brings back the change, marked unsaved; Save sends it to the server. Discard loads the last saved version and the local copy is gone.
+**Expected:** Step 2 shows "Unsaved local changes found" with when they were made; resuming brings back the change, marked unsaved; Save sends it to the server. Discarding loads the last saved version and the local copy is gone.
 
 ### TC-BLD-18 Recovery is per browser
 
@@ -190,11 +190,11 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 ### TC-BLD-20 Restore an earlier version
 
-*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
+*Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* fail (TPF-14)
 
 1. In Versions, restore the first of the three versions.
 
-**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed.
+**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed. Today all of it works except the message: the list closes at once and takes it along (TPF-14).
 
 ## BLD-9 Editing locks
 

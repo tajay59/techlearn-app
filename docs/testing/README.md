@@ -30,11 +30,11 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 ## 1. Summary
 
-- **212 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
+- **214 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **206 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7 and since 2026-12-24 for J-8 to J-14). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
-- **35 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the first run of the browser tests seven more (TPF-6 to TPF-12).
+- **35 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then eighteen more (TPF-6 to TPF-23).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
 
 ## 2. Decisions of 2026-12-16
@@ -43,7 +43,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | TP-1 | Where do the test cases live? | **A catalogue in `docs/testing/cases/`**, one Markdown file per PRD area. Every case has an ID and the PRD IDs it proves. A case that is automated names its Playwright test, which carries the case ID in its title, and is no longer run by hand | One list of everything that must be true. The steps aren't written twice: the case is the specification of its test |
 | TP-2 | Where are a release's plan and results recorded? | **A GitHub issue per release**, from the template in section 5.3, labelled `release-test`. Results are ticked there; failures link the bug issues they raise. The issue closes when the release is deployed and the production check has passed | Fits the issues and milestones the roadmap uses (Roadmap RD-4). Nothing is committed per deploy |
-| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 212 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
+| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 212 cases then. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
 
 ## 3. Scope
 
@@ -78,7 +78,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 | [live-data.md](cases/live-data.md) | 6.10 Live data (MQTT) | LIVE-1 to LIVE-5 | 10 |
 | [shop.md](cases/shop.md) | 6.11 Shop | SHOP-1, SHOP-2, SHOP-4 | 9 |
 | [admin.md](cases/admin.md) | 6.12 Administration | ADM-1 to ADM-6 | 14 |
-| [platform.md](cases/platform.md) | 6.13 Product qualities | PLT-1 to PLT-4 | 11 |
+| [platform.md](cases/platform.md) | 6.13 Product qualities | PLT-1 to PLT-4 | 13 |
 | [series.md](cases/series.md) | 6.5 Series | SER-1 to SER-10 | 17 |
 
 ### 4.2 A case
@@ -168,13 +168,13 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [READ-4](cases/reading.md#read-4-search) | TC-READ-08, TC-READ-09, TC-READ-10, TC-READ-11 | J-13 | TC-READ-09 |
 | [READ-5](cases/reading.md#read-5-phones) | TC-READ-12, TC-READ-13 | J-1 | — |
 | [READ-6](cases/reading.md#read-6-search-engines-and-shared-links) | TC-READ-14, TC-READ-15 | J-1 | TC-READ-15 |
-| [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | — |
+| [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | TC-LRN-02 |
 | [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | — |
 | [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | — |
 | [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | — |
 | [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | — |
 | [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | — |
-| [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | TC-LRN-16 |
+| [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | — |
 | [ACC-1](cases/accounts.md#acc-1-sign-up) | TC-ACC-01, TC-ACC-02, TC-ACC-03, TC-ACC-04, TC-ACC-05, TC-ACC-06, TC-NTF-11 | J-2, J-3, J-15 | — |
 | [ACC-2](cases/accounts.md#acc-2-self-sign-up-on-and-off) | TC-ACC-07 | J-15 | — |
 | [ACC-3](cases/accounts.md#acc-3-log-in-stay-logged-in-log-out) | TC-ACC-08, TC-ACC-09, TC-ACC-10, TC-ACC-11, TC-ACC-12, TC-ADM-03 | J-2, J-15 | TC-ACC-12 |
@@ -192,7 +192,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [BLD-5](cases/builder.md#bld-5-a-tutorials-own-theme) | TC-BLD-11, TC-ADM-08 | J-10, J-15 | — |
 | [BLD-6](cases/builder.md#bld-6-undo-and-redo) | TC-BLD-12 | J-9 | — |
 | [BLD-7](cases/builder.md#bld-7-saving-and-recovery) | TC-BLD-13, TC-BLD-14, TC-BLD-15, TC-BLD-16, TC-BLD-17, TC-BLD-18 | J-4, J-8, J-9 | TC-BLD-14, TC-BLD-15, TC-BLD-16 |
-| [BLD-8](cases/builder.md#bld-8-version-history) | TC-BLD-13, TC-BLD-19, TC-BLD-20 | J-4, J-8 | — |
+| [BLD-8](cases/builder.md#bld-8-version-history) | TC-BLD-13, TC-BLD-19, TC-BLD-20 | J-4, J-8 | TC-BLD-20 |
 | [BLD-9](cases/builder.md#bld-9-editing-locks) | TC-BLD-21, TC-BLD-22, TC-BLD-23, TC-BLD-24, TC-ADM-12 | J-7 | TC-ADM-12 |
 | [BLD-10](cases/builder.md#bld-10-preview) | TC-BLD-25 | J-4 | — |
 | [BLD-11](cases/builder.md#bld-11-accessibility-warnings) | TC-BLD-26, TC-BLD-27 | J-10 | TC-BLD-27 |
@@ -213,15 +213,15 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | SER-14 | Written when it is built | — | — |
 | SER-15 | Written when it is built | — | — |
 | SER-16 | Written when it is built | — | — |
-| [BLK-1](cases/blocks.md#blk-1-content-blocks) | TC-READ-02, TC-LRN-16, TC-BLK-01, TC-BLK-02, TC-BLK-03, TC-BLK-04, TC-BLK-05, TC-BLK-06, TC-BLK-07, TC-BLK-08, TC-BLK-09, TC-BLK-10, TC-LIVE-05, TC-PLT-02, TC-PLT-03 | J-1, J-4, J-12, J-14 | TC-LRN-16, TC-BLK-03, TC-BLK-05, TC-BLK-07, TC-LIVE-05 |
+| [BLK-1](cases/blocks.md#blk-1-content-blocks) | TC-READ-02, TC-LRN-16, TC-BLK-01, TC-BLK-02, TC-BLK-03, TC-BLK-04, TC-BLK-05, TC-BLK-06, TC-BLK-07, TC-BLK-08, TC-BLK-09, TC-BLK-10, TC-LIVE-05, TC-PLT-02, TC-PLT-03 | J-1, J-4, J-12, J-14 | TC-BLK-03, TC-BLK-05, TC-BLK-07, TC-LIVE-05 |
 | BLK-2 | Written when it is built | — | — |
 | BLK-3 | Written when it is built | — | — |
 | [MED-1](cases/media.md#med-1-images) | TC-BLK-02, TC-MED-01, TC-MED-02 | J-4, J-11 | — |
 | [MED-2](cases/media.md#med-2-videos) | TC-MED-03, TC-MED-04, TC-MED-05, TC-MED-06, TC-NTF-07, TC-NTF-08 | J-11 | TC-NTF-07, TC-NTF-08 |
 | [MED-3](cases/media.md#med-3-video-size-limit) | TC-MED-05, TC-MED-07 | J-11 | TC-MED-07 |
-| [MED-4](cases/media.md#med-4-youtube-and-vimeo) | TC-BLK-02, TC-MED-08 | J-4, J-11 | TC-MED-08 |
-| [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | — |
-| [MED-6](cases/media.md#med-6-the-asset-library) | TC-MED-11, TC-MED-12, TC-MED-13, TC-MED-14, TC-MED-15 | J-11 | — |
+| [MED-4](cases/media.md#med-4-youtube-and-vimeo) | TC-BLK-02, TC-MED-08 | J-4, J-11 | — |
+| [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | TC-MED-10 |
+| [MED-6](cases/media.md#med-6-the-asset-library) | TC-MED-11, TC-MED-12, TC-MED-13, TC-MED-14, TC-MED-15 | J-11 | TC-MED-12 |
 | [PUB-1](cases/publishing.md#pub-1-submit-for-review) | TC-PUB-01, TC-PUB-02, TC-PUB-03, TC-PUB-04, TC-PUB-19 | J-5 | — |
 | [PUB-2](cases/publishing.md#pub-2-review) | TC-PUB-03, TC-PUB-05, TC-PUB-06, TC-PUB-07 | J-5 | — |
 | [PUB-3](cases/publishing.md#pub-3-publish-unpublish-archive) | TC-PUB-06, TC-PUB-07, TC-PUB-08, TC-PUB-09, TC-PUB-10, TC-PUB-11 | J-5 | — |
@@ -237,8 +237,8 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [NTF-6](cases/notifications.md#ntf-6-video-ready-or-failed) | TC-MED-03, TC-MED-04, TC-NTF-07, TC-NTF-08, TC-NTF-09, TC-NTF-10 | J-5, J-11 | TC-NTF-07, TC-NTF-08, TC-NTF-09, TC-NTF-10 |
 | [NTF-7](cases/notifications.md#ntf-7-account-e-mails) | TC-ACC-01, TC-ACC-13, TC-ACC-20, TC-NTF-11, TC-NTF-12 | J-2, J-3, J-15 | — |
 | [LIVE-1](cases/live-data.md#live-1-connect-external-brokers) | TC-LIVE-01, TC-LIVE-02, TC-LIVE-03, TC-LIVE-04 | J-14 | TC-LIVE-04 |
-| [LIVE-2](cases/live-data.md#live-2-place-live-data-blocks) | TC-BLK-08, TC-LIVE-05, TC-LIVE-06 | J-14 | TC-LIVE-05 |
-| [LIVE-3](cases/live-data.md#live-3-latest-value-then-live-updates) | TC-LIVE-07, TC-LIVE-08 | J-14 | — |
+| [LIVE-2](cases/live-data.md#live-2-place-live-data-blocks) | TC-BLK-08, TC-LIVE-05, TC-LIVE-06 | J-14 | TC-LIVE-05, TC-LIVE-06 |
+| [LIVE-3](cases/live-data.md#live-3-latest-value-then-live-updates) | TC-LIVE-07, TC-LIVE-08 | J-14 | TC-LIVE-08 |
 | [LIVE-4](cases/live-data.md#live-4-no-account-needed) | TC-LIVE-09, TC-PLT-01 | J-1, J-14 | — |
 | [LIVE-5](cases/live-data.md#live-5-check-that-data-is-arriving) | TC-LIVE-10 | J-14 | — |
 | LIVE-6 | Written when it is built | — | — |
@@ -328,6 +328,11 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | TPF-7 | [This document](#10-findings) | TC-BLK-10 |
 | TPF-8 | [This document](#10-findings) | TC-BLD-06 |
 | TPF-12 | [This document](#10-findings) | TC-BLK-09 |
+| TPF-14 | [This document](#10-findings) | TC-BLD-20 |
+| TPF-15 | [This document](#10-findings) | TC-MED-12 |
+| TPF-16 | [This document](#10-findings) | TC-LIVE-08 |
+| TPF-18 | [This document](#10-findings) | TC-LIVE-05, TC-LIVE-06 |
+| TPF-21 | [This document](#10-findings) | TC-MED-10 |
 | FLOW-1 | [APD](../APD.md#9-findings) | TC-NTF-01, TC-NTF-02, TC-NTF-03, TC-NTF-04, TC-NTF-07, TC-NTF-08, TC-NTF-09 |
 | FLOW-6 | [APD](../APD.md#9-findings) | TC-LIVE-05 |
 | FLOW-7 | [APD](../APD.md#9-findings) | TC-NTF-05 |
@@ -352,7 +357,7 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | ID | Severity | Status | Finding | Effect | Suggested fix |
 |---|---|---|---|---|---|
 | TPF-1 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | Nothing in the app calls `PUT /api/v1/tutorials/{id}`. A tutorial's title, description and track are set only when it is created on the Dashboard (`/builder/new` sets only title and description), and can't be changed afterwards. Difficulty, tags and the web address can't be set at all; the address is made from the title. The track is typed as free text ("Category") and isn't chosen from the tracks admins manage | PRD BLD-1 isn't met (PRD draft 5 marks it Partial). Tutorials made in the app have no difficulty or tags, so Learn's difficulty labels and search's filters miss them; a typo in a title stays in its address; Admin › Tracks and tutorials' tracks drift apart | A settings panel in the builder for title, address, track (from the tracks list), difficulty, tags and description, using the existing route. Decided 2026-12-18: authors change details only while the tutorial is a draft; after that only editors and admins do, live at once on a published tutorial (a review step stays P2-15). The address can change until the first publication |
-| TPF-2 | Medium | Open (probable) | The builder's Save never sends a version name (`saveManual()` is always called without one), and no screen can name or rename a version | PRD BLD-7's "save named versions" isn't possible. Under Data Schema D-1, unnamed versions that never went to review are pruned to the newest 50, so an author has no way to keep one | "Save as named version" with a name field, and rename in Versions |
+| TPF-2 | Medium | Open (seen by TC-BLD-14, 2026-12-24) | The builder's Save never sends a version name (`saveManual()` is always called without one), and no screen can name or rename a version | PRD BLD-7's "save named versions" isn't possible. Under Data Schema D-1, unnamed versions that never went to review are pruned to the newest 50, so an author has no way to keep one | "Save as named version" with a name field, and rename in Versions |
 | TPF-3 | Medium | Fixed in P2-16 | The poll block has no sign-in gate and stores nothing: anyone can vote, the vote exists only in the open page and is gone after a reload, the "results" show only the reader's own choice, and "Vote again" allows repeat votes | PRD LRN-5 fails for polls and LRN-6 fails; the PRD's LRN-6 note ("kept only in the reader's own browser") overstates what is kept | The decided `poll_votes` (Data Schema: the first vote is final), the same gate as quizzes, and the author's results setting (PRD LRN-6 decision) |
 | TPF-4 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | The video block frames its external address exactly as entered, with no sandbox. Only the providers' embed addresses play (a `youtube.com/watch` or `youtu.be` address shows the provider's error), and any `https` page can be framed | Authors paste the address from the browser and get a broken video. An author can frame any site without the limits that HTML embeds and simulations have; the Security model's data-flow F12 doesn't list this frame | Accept watch, short and Vimeo page addresses and build the embed address; frame only `youtube-nocookie.com` and `player.vimeo.com`; give the frame a sandbox that video players allow |
 | TPF-5 | Low | Open (probable) | The site name and description saved in Admin › Settings aren't read anywhere outside that page | PRD ADM-3 isn't met: changing them has no visible effect (PRD draft 5 marks it Partial) | Use them in the header, the footer, page titles and the home page's description, and in the server-built pages of TRD PERF-2 |
@@ -363,6 +368,17 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | TPF-10 | Low | Closed (contract 1.0.0) | Someone who signs up gets no welcome e-mail. Only an account that an admin makes with `POST /api/v1/users` sends one | NTF-7 isn't met for the usual way in | Taken out of NTF-7: the code e-mail is enough, and the e-mail went with `POST /api/v1/users` |
 | TPF-11 | Low | Fixed (2026-12-22, P1-22) | The builder's preview showed hidden blocks; a first-time reader was told "Resuming at 5%"; an author's Dashboard was always empty; the builder's palette covered the top bar's title; five kinds of block showed changed settings only after a reload; "Add block" in tabs opened several menus; Safari kept the editing lock when the builder's tab was closed; a message shown while a page opened got lost on a slow connection; Kong kept a service's old address for ten minutes, so the API could answer 502 after a deploy | Found by the first run of the browser tests | — |
 | TPF-12 | Medium | Open (found by TC-BLK-09, 2026-12-22) | The palette has no simulation blocks. The builder can show and change them, and readers get them, but no screen adds one | PRD BLK-1's simulations can't be used by an author | A Simulations group in the palette, and in the tabs' and accordion's choice of blocks |
+| TPF-13 | Low | Open (found by a unit test, 2026-12-24) | `utils/blockMigrations.ts` upgrades only the page's own blocks. A block inside tabs or an accordion, which pages have since format 1.6, keeps its old settings | A timeline or button that an author put in a tab before format 1.8 loses its dates, texts or style, in the builder too | Upgrade `children` as well. `blockMigrations.spec.ts` has the test, marked `it.fails` |
+| TPF-14 | Low | Open (found by TC-BLD-20, 2026-12-24) | Restoring a version closes the list of versions at once, and the message "Restored to v*n*" is inside that list | The author sees the page change but isn't told which version it now is, or that it was saved as a new one | Show the message outside the list |
+| TPF-15 | Low | Open (found by TC-MED-12, 2026-12-24) | In Admin › Asset library, a file's "Used in" links go to `/admin/tutorials/<id>`, a page that doesn't exist | An admin who wants to see where a file is used gets "page not found" | Link to `/builder/<id>`, or to the tutorial's page |
+| TPF-16 | Medium | Open (found by TC-LIVE-08, 2026-12-24) | When a live block loses its connection, only the colour of its dot changes. No words say that the values are old, on the screen or to a screen reader | A reader can take an old reading for the present one. Colour alone also breaks PRD PLT-3 | Say it: "Connection lost, showing the last value", with when that was |
+| TPF-17 | High | Fixed on `main` ([PR #135](https://github.com/tajay59/techlearn/pull/135), 2026-12-25; found by TC-LRN-07); closes when deployed | My Learning is always empty. `pages/profile.vue` asks for `/progress/`, with a slash at the end, which the API answers with 404, and the page shows that as "No tutorials started yet". The list's shape has changed too: the records are under `data`, in pages. And each card asks for its tutorial by ID, which only its author, editors and admins may read, so a learner would see "Tutorial unavailable" | PRD LRN-3 isn't met: learners who have read for weeks are told they haven't started. The progress itself is kept, and each tutorial's page uses it | Read `/progress` with `allPages`, as `utils/seriesProgress.ts` does, let that answer carry each published tutorial's title and address, and say so when it can't be read |
+| TPF-18 | Medium | Open (found by TC-LIVE-05, 2026-12-24) | In the builder's preview the live-data blocks show a dash, though their edit view promises "live data in preview" | An author can't see whether a topic is right until the tutorial is published, or in the preview of a saved version | Use the reader's blocks in the preview, as the preview of a version does |
+| TPF-19 | Low | Open (found while writing TC-LIVE-03, 2026-12-24) | The form to edit an MQTT bridge doesn't load the user name, the QoS and the reconnect delay: it opens with an empty name, 1 and 3000. Saving any change writes that QoS and delay; an empty user name is ignored, so it can't be removed | An admin who corrects a bridge's name also changes how it connects | Fill the form from the bridge |
+| TPF-20 | Low | Open (found by TC-MED-11, 2026-12-24) | A file's details in the asset library are read again after they open. A tag added before that answer comes disappears from the panel, though it is saved | On a slow connection an admin adds the tag twice | Drop the answer if something was changed meanwhile |
+| TPF-21 | Low | Open (found by TC-MED-10, 2026-12-25) | A file that a reader downloads from a download block is saved as "true.pdf". `ViewerDownload.vue` writes `download="true"` when the block has no file name, which the builder never asks for, and `/media` sends no name | Whoever downloads three files has true.pdf, true (1).pdf and true (2).pdf | Leave the attribute empty and send the library's name for the file in `Content-Disposition`, or put that name in the attribute |
+| TPF-22 | Medium | Open (found by TC-PLT-13, 2026-12-25) | While auth-svc is down, two groups see an empty page for about 12 seconds, also where nobody needs an account: whoever is signed in, and everyone whose browser has not been on the site before. The router waits for `auth.init()`, and so for the answer to `/auth/refresh`, before it shows anything. Someone signed in then looks signed out until a page is loaded with auth-svc back. Only a signed-out visitor who has been here before is spared | A newcomer or a learner takes the site for broken | Show public pages at once and renew the session beside them, or give up after two seconds |
+| TPF-23 | Medium | Open (found by TC-PLT-13, 2026-12-25) | While redis-cache is down, every request takes about two seconds longer, because Kong looks for its counters there each time; a page with several requests after each other takes four seconds and more. `GET /settings/theme` answers 500, though the theme is in MongoDB, so pages opened meanwhile have the built-in look | Reading works, but slowly and in the wrong look | A shorter time limit for Redis in Kong, and settings-svc reading MongoDB when its cache doesn't answer |
 
 ## 11. Follow-ups for other documents
 

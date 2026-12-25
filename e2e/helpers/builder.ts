@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { UploadFile } from './files.ts'
 
 /** The builder's screen, as an author uses it. */
 export class Builder {
@@ -9,6 +10,12 @@ export class Builder {
   readonly drawer: Locator
   /** The blocks on the page, in order. */
   readonly blocks: Locator
+  readonly undo: Locator
+  readonly redo: Locator
+  /** The list of versions, on the right. */
+  readonly versions: Locator
+  /** Says that the last change is only in this browser. */
+  readonly onlyHere: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -16,6 +23,10 @@ export class Builder {
     this.palette = page.getByRole('navigation').filter({ hasText: 'Components' })
     this.drawer = page.getByRole('navigation').filter({ hasText: 'Properties' })
     this.blocks = page.locator('.block-row')
+    this.undo = this.bar.getByRole('button', { name: /^Undo/ })
+    this.redo = this.bar.getByRole('button', { name: /^Redo/ })
+    this.versions = page.getByRole('complementary').filter({ hasText: 'Version History' })
+    this.onlyHere = this.bar.getByText(/^Saved locally/)
   }
 
   /** Open a tutorial and wait until it can be changed. */
@@ -27,8 +38,12 @@ export class Builder {
   }
 
   async ready(): Promise<void> {
-    await expect(this.page.getByText('Opening builder…')).toHaveCount(0)
+    // Opening the builder can take longer than the usual limit.
+    await expect(this.page.getByText('Opening builder…')).toHaveCount(0, { timeout: 30_000 })
     await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+    // The page's blocks come last. Counted sooner, there are none.
+    const empty = this.page.getByText('Click a component from the left panel to add it')
+    await expect(this.blocks.or(empty).first()).toBeVisible()
   }
 
   /** Add a block from the palette; it goes to the end of the page. */
@@ -74,10 +89,17 @@ export class Builder {
     await box.fill(text)
   }
 
-  /** Upload a file in the asset library, opened from the settings, and choose it. */
-  async upload(open: Locator, file: string): Promise<void> {
+  /** Open the asset library from a block's settings, or from the top bar. */
+  async openLibrary(open = this.bar.getByTitle('Asset library')): Promise<Locator> {
     await open.click()
     const library = this.page.getByRole('dialog').filter({ hasText: 'Asset library' })
+    await expect(library.getByRole('button', { name: 'Upload', exact: true })).toBeVisible()
+    return library
+  }
+
+  /** Upload a file in the asset library, opened from the settings, and choose it. */
+  async upload(open: Locator, file: string | UploadFile): Promise<void> {
+    const library = await this.openLibrary(open)
     await library.locator('input[type="file"]').setInputFiles(file)
     const select = library.getByRole('button', { name: 'Select', exact: true })
     // A video can be chosen once it is converted.
@@ -102,5 +124,29 @@ export class Builder {
     const answer = await answered
     expect(answer.status(), await answer.text()).toBe(200)
     await expect(this.bar.getByText('Saved', { exact: true })).toBeVisible()
+  }
+
+  /** Open the list of versions, and wait until it has the newest one. */
+  async openVersions(newest: number): Promise<void> {
+    await this.closeDrawer()
+    await this.bar.getByRole('button', { name: 'Version history' }).click()
+    await expect(this.versions.getByText(`v${newest}`, { exact: true })).toBeVisible()
+  }
+
+  /** The numbers of the listed versions, from the top. */
+  async listedVersions(): Promise<string[]> {
+    return this.versions.getByText(/^v\d+$/).allTextContents()
+  }
+
+  /** One version in the list, with its buttons. */
+  version(n: number): Locator {
+    return this.versions
+      .getByText(`v${n}`, { exact: true })
+      .locator('xpath=ancestor::*[.//button[normalize-space()="Restore"]][1]')
+  }
+
+  /** Open one of the tabs of a block's settings: its text, or the box around it. */
+  async tab(name: 'Component' | 'Container'): Promise<void> {
+    await this.drawer.getByRole('tab', { name, exact: true }).click()
   }
 }
