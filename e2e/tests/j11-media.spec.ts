@@ -292,6 +292,7 @@ test('TC-MED-09 Show a PDF in the page', async ({ admin, author, newTutorial, op
 })
 
 test('TC-MED-10 Offer a file to download', async ({
+  browserName,
   page: reader,
   admin,
   author,
@@ -311,11 +312,27 @@ test('TC-MED-10 Offer a file to download', async ({
   await takeTo(author.api, admin, made.id, 'published')
   await reader.goto(`/tutorial/${made.slug}`)
   await expect(reader.getByText('Get the datasheet')).toBeVisible()
+  const link = reader.getByRole('link', { name: 'Download' })
+  const sent = await readFile(seedFile('datasheet.pdf'))
+  if (browserName === 'webkit') {
+    // Playwright's WebKit starts no download from an address whose certificate
+    // it was told to ignore, as the test stack's is (seen on Windows; over HTTP
+    // it does). So there the test looks at the link and fetches the file itself.
+    await expect(link).toHaveAttribute('download')
+    const got = await reader.request.get((await link.getAttribute('href'))!)
+    expect(await got.body()).toEqual(sent)
+    test.fail(true, 'TPF-21: the file is saved as "true.pdf"')
+    const name = got.headers()['content-disposition'] ?? (await link.getAttribute('download'))
+    expect(name).toMatch(/datasheet/)
+    return
+  }
   const started = reader.waitForEvent('download')
-  await reader.getByRole('link', { name: 'Download' }).click()
+  await link.click()
   const file = await started
+  expect(await readFile(await file.path())).toEqual(sent)
   expect(file.suggestedFilename()).toMatch(/\.pdf$/)
-  expect(await readFile(await file.path())).toEqual(await readFile(seedFile('datasheet.pdf')))
+  test.fail(true, 'TPF-21: the file is saved as "true.pdf"')
+  expect(file.suggestedFilename()).toMatch(/datasheet/)
 })
 
 test('TC-MED-11 Tag, search and sort files', async ({ admin, library }) => {

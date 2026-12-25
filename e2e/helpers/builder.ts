@@ -41,6 +41,9 @@ export class Builder {
     // Opening the builder can take longer than the usual limit.
     await expect(this.page.getByText('Opening builder…')).toHaveCount(0, { timeout: 30_000 })
     await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+    // The page's blocks come last. Counted sooner, there are none.
+    const empty = this.page.getByText('Click a component from the left panel to add it')
+    await expect(this.blocks.or(empty).first()).toBeVisible()
   }
 
   /** Add a block from the palette; it goes to the end of the page. */

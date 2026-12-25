@@ -34,7 +34,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
 - **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7 and since 2026-12-24 for J-8 to J-14). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
-- **44 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then fifteen more (TPF-6 to TPF-20).
+- **45 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then sixteen more (TPF-6 to TPF-21).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
 
 ## 2. Decisions of 2026-12-16
@@ -220,7 +220,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [MED-2](cases/media.md#med-2-videos) | TC-MED-03, TC-MED-04, TC-MED-05, TC-MED-06, TC-NTF-07, TC-NTF-08 | J-11 | TC-NTF-07, TC-NTF-08 |
 | [MED-3](cases/media.md#med-3-video-size-limit) | TC-MED-05, TC-MED-07 | J-11 | TC-MED-07 |
 | [MED-4](cases/media.md#med-4-youtube-and-vimeo) | TC-BLK-02, TC-MED-08 | J-4, J-11 | — |
-| [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | — |
+| [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | TC-MED-10 |
 | [MED-6](cases/media.md#med-6-the-asset-library) | TC-MED-11, TC-MED-12, TC-MED-13, TC-MED-14, TC-MED-15 | J-11 | TC-MED-12 |
 | [PUB-1](cases/publishing.md#pub-1-submit-for-review) | TC-PUB-01, TC-PUB-02, TC-PUB-03, TC-PUB-04, TC-PUB-19 | J-5 | — |
 | [PUB-2](cases/publishing.md#pub-2-review) | TC-PUB-03, TC-PUB-05, TC-PUB-06, TC-PUB-07 | J-5 | — |
@@ -334,6 +334,7 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | TPF-16 | [This document](#10-findings) | TC-LIVE-08 |
 | TPF-17 | [This document](#10-findings) | TC-LRN-05, TC-LRN-06, TC-LRN-07, TC-LRN-09, TC-LRN-10, TC-LRN-11 |
 | TPF-18 | [This document](#10-findings) | TC-LIVE-05, TC-LIVE-06 |
+| TPF-21 | [This document](#10-findings) | TC-MED-10 |
 | FLOW-1 | [APD](../APD.md#9-findings) | TC-NTF-01, TC-NTF-02, TC-NTF-03, TC-NTF-04, TC-NTF-07, TC-NTF-08, TC-NTF-09 |
 | FLOW-6 | [APD](../APD.md#9-findings) | TC-LIVE-05 |
 | FLOW-7 | [APD](../APD.md#9-findings) | TC-NTF-05 |
@@ -379,6 +380,7 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | TPF-18 | Medium | Open (found by TC-LIVE-05, 2026-12-24) | In the builder's preview the live-data blocks show a dash, though their edit view promises "live data in preview" | An author can't see whether a topic is right until the tutorial is published, or in the preview of a saved version | Use the reader's blocks in the preview, as the preview of a version does |
 | TPF-19 | Low | Open (found while writing TC-LIVE-03, 2026-12-24) | The form to edit an MQTT bridge doesn't load the user name, the QoS and the reconnect delay: it opens with an empty name, 1 and 3000. Saving any change writes that QoS and delay; an empty user name is ignored, so it can't be removed | An admin who corrects a bridge's name also changes how it connects | Fill the form from the bridge |
 | TPF-20 | Low | Open (found by TC-MED-11, 2026-12-24) | A file's details in the asset library are read again after they open. A tag added before that answer comes disappears from the panel, though it is saved | On a slow connection an admin adds the tag twice | Drop the answer if something was changed meanwhile |
+| TPF-21 | Low | Open (found by TC-MED-10, 2026-12-25) | A file that a reader downloads from a download block is saved as "true.pdf". `ViewerDownload.vue` writes `download="true"` when the block has no file name, which the builder never asks for, and `/media` sends no name | Whoever downloads three files has true.pdf, true (1).pdf and true (2).pdf | Leave the attribute empty and send the library's name for the file in `Content-Disposition`, or put that name in the attribute |
 
 ## 11. Follow-ups for other documents
 

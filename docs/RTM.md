@@ -36,14 +36,14 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 19 | 4 | 23 |
+| Verified | 18 | 4 | 22 |
 | Partly automated | 15 | 1 | 16 |
 | Not yet verified | 12 | 1 | 13 |
 | By hand | 0 | 0 | 0 |
-| Failing | 35 | 2 | 37 |
+| Failing | 36 | 2 | 38 |
 | No case | 18 | 42 | 60 |
-| Status in the PRD or TRD contradicted by a case | 15 | 0 | 15 |
-| Not done, with no roadmap item | 7 | 3 | 10 |
+| Status in the PRD or TRD contradicted by a case | 16 | 0 | 16 |
+| Not done, with no roadmap item | 8 | 3 | 11 |
 
 213 test cases; 157 of them have an automated test.
 <!-- /rtm:summary -->
@@ -256,7 +256,7 @@ PRD [section 6.7](PRD.md#67-media).
 | MED-2 | Videos converted in the background; told when ready; retry | Must | Live | TAD 10.5; ADR-0014 | `POST /assets`, `GET /assets/{asset_id}/status`, `POST /assets/{asset_id}/retry-transcode`; the Celery worker; `asset.ready`, `asset.failed` | Initial build; P2-8 (FLOW-1) | [TC-MED-03](testing/cases/media.md#tc-med-03-a-video-is-converted-in-the-background), [TC-MED-04](testing/cases/media.md#tc-med-04-a-video-that-fails-and-its-retry), [TC-MED-05](testing/cases/media.md#tc-med-05-a-video-over-the-size-limit), [TC-MED-06](testing/cases/media.md#tc-med-06-videos-play-in-every-supported-browser), [TC-NTF-07](testing/cases/notifications.md#tc-ntf-07-the-uploader-hears-that-a-video-is-ready), [TC-NTF-08](testing/cases/notifications.md#tc-ntf-08-the-uploader-hears-that-a-video-failed) | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
 | MED-3 | Admins set the largest video size | Must | Partial | TRD SEC-4 | `/admin/settings` (`video_max_upload_mb`), not read by asset-svc, which uses its own 500 MB setting | P2-20 | [TC-MED-05](testing/cases/media.md#tc-med-05-a-video-over-the-size-limit), [TC-MED-07](testing/cases/media.md#tc-med-07-an-admin-changes-the-largest-video-size) | Failing: TC-MED-07 (MED-3 partial) |
 | MED-4 | Embed a YouTube or Vimeo video | Must | Live | Security 7.3, TH-61; TAD RISK-38 | `video` (`embedUrl`) | Deploy PR #60 (P1-5: TPF-4, TH-61) | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-08](testing/cases/media.md#tc-med-08-embed-a-youtube-or-vimeo-video) | Verified |
-| MED-5 | PDFs and files to download | Should | Live | Data Schema 8.2 | `pdf_viewer`, `download`; `/media/{asset_id}` | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed), [TC-MED-09](testing/cases/media.md#tc-med-09-show-a-pdf-in-the-page), [TC-MED-10](testing/cases/media.md#tc-med-10-offer-a-file-to-download) | Verified |
+| MED-5 | PDFs and files to download | Should | Live | Data Schema 8.2 | `pdf_viewer`, `download`; `/media/{asset_id}` | Initial build | [TC-BLK-02](testing/cases/blocks.md#tc-blk-02-media-and-file-blocks), [TC-MED-02](testing/cases/media.md#tc-med-02-a-file-of-a-type-that-isnt-allowed), [TC-MED-09](testing/cases/media.md#tc-med-09-show-a-pdf-in-the-page), [TC-MED-10](testing/cases/media.md#tc-med-10-offer-a-file-to-download) | Failing: TC-MED-10 (TPF-21) |
 | MED-6 | A media library: tags, search, usage, trash | Should | Live | Data Schema 5.9, 8.4 | `/admin/assets`; `GET /assets`, the tag, usage, trash and restore operations, `DELETE /assets/{asset_id}/permanent`, `POST /assets/bulk-delete` | Initial build; PR #22 | [TC-MED-11](testing/cases/media.md#tc-med-11-tag-search-and-sort-files), [TC-MED-12](testing/cases/media.md#tc-med-12-see-where-a-file-is-used), [TC-MED-13](testing/cases/media.md#tc-med-13-move-to-trash-and-restore), [TC-MED-14](testing/cases/media.md#tc-med-14-a-file-in-use-needs-confirmation), [TC-MED-15](testing/cases/media.md#tc-med-15-delete-for-good) | Failing: TC-MED-12 (TPF-15) |
 
 ### 5.8 Review and publishing
@@ -477,6 +477,7 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 | BLD-8 | PRD: Live | Failing: TC-BLD-20 (TPF-14) |
 | BLD-9 | PRD: Live | Failing: TC-ADM-12 (FLOW-20) |
 | MED-2 | PRD: Live | Failing: TC-NTF-07 (FLOW-1); TC-NTF-08 (FLOW-1) |
+| MED-5 | PRD: Live | Failing: TC-MED-10 (TPF-21) |
 | MED-6 | PRD: Live | Failing: TC-MED-12 (TPF-15) |
 | LIVE-1 | PRD: Live | Failing: TC-LIVE-04 (API-18) |
 | LIVE-2 | PRD: Live | Failing: TC-LIVE-05 (FLOW-6, TPF-18); TC-LIVE-06 (TPF-18) |
@@ -497,6 +498,7 @@ Requirements that aren't done, or that a case contradicts, whose Work cell names
 | LRN-4 | PRD: Live | Failing: TC-LRN-10 (TPF-17); TC-LRN-11 (TPF-17) |
 | BLD-2 | PRD: Live | Failing: TC-BLD-06 (TPF-8) |
 | BLD-8 | PRD: Live | Failing: TC-BLD-20 (TPF-14) |
+| MED-5 | PRD: Live | Failing: TC-MED-10 (TPF-21) |
 | LIVE-3 | PRD: Live | Failing: TC-LIVE-08 (TPF-16) |
 | ADM-3 | PRD: Partial | Failing: TC-ADM-09 (TPF-5) |
 | PERF-8 | TRD: Not measured | No case |
