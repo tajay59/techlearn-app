@@ -17,7 +17,7 @@ const look = computed(() => LOOK[props.status] ?? LOOK.draft)
 
 <template>
   <span
-    class="inline-flex h-[22px] items-center whitespace-nowrap rounded-chip border border-transparent px-2 font-mono text-[11px] font-medium lowercase"
+    class="inline-flex h-[22px] items-center whitespace-nowrap rounded-chip border border-transparent px-2 font-mono text-[12px] font-medium lowercase"
     :class="look"
     >{{ label ?? status.replace('_', ' ') }}</span
   >

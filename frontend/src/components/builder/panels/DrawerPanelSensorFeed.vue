@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -33,6 +35,12 @@ function removeTopic(i: number) {
     topics().filter((_, idx) => idx !== i),
   )
 }
+
+const DISPLAY_MODE_OPTIONS = [
+  { value: 'table', label: 'Table' },
+  { value: 'cards', label: 'Cards' },
+  { value: 'raw', label: 'Raw' },
+] as const
 </script>
 
 <template>
@@ -54,42 +62,44 @@ function removeTopic(i: number) {
             <VExpansionPanel value="connection">
               <VExpansionPanelTitle>Connection</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-3 px-4 pb-4 pt-1">
+                <div class="space-y-3">
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Broker ID</div>
+                    <div class="insp-label">Broker ID</div>
                     <VTextField
+                      aria-label="Broker ID"
                       :model-value="p.brokerId ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden font-mono"
+                      class="font-mono"
                       placeholder="broker-uuid"
                       @update:model-value="v => update('brokerId', v)"
                     />
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Topics</div>
+                    <div class="insp-label">Topics</div>
 
                     <!-- Existing topics -->
                     <div class="space-y-1.5 mb-2">
                       <div
                         v-for="(topic, i) in topics()"
                         :key="i"
-                        class="flex items-center gap-2 bg-gray-50 rounded-lg px-2 py-1.5"
+                        class="flex items-center gap-2 bg-b-surface rounded-brand px-2 py-1.5"
                       >
-                        <span class="flex-1 text-xs font-mono text-gray-700 truncate">{{
+                        <span class="flex-1 text-xs font-mono text-b-ink2 truncate">{{
                           topic
                         }}</span>
                         <button
-                          class="text-red-400 hover:text-red-600 shrink-0"
+                          type="button"
+                          class="insp-icon insp-remove"
+                          title="Remove topic"
+                          aria-label="Remove topic"
                           @click="removeTopic(i)"
                         >
-                          <AppIcon icon="close" class="text-[13px]" />
+                          <AppIcon icon="close" size="16" />
                         </button>
                       </div>
-                      <p v-if="!topics().length" class="text-[11px] text-gray-400 text-center py-1">
+                      <p v-if="!topics().length" class="text-[12px] text-b-muted text-center py-1">
                         No topics added
                       </p>
                     </div>
@@ -97,43 +107,34 @@ function removeTopic(i: number) {
                     <!-- Add topic -->
                     <div class="flex gap-1.5">
                       <VTextField
+                        aria-label="Topics"
                         v-model="newTopic"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden font-mono flex-1"
+                        class="font-mono flex-1"
                         placeholder="sensors/+/data"
                         @keydown.enter.prevent="addTopic"
                       />
-                      <VBtn
-                        color="primary"
-                        size="small"
-                        variant="tonal"
-                        class="shrink-0"
-                        @click="addTopic"
-                        >Add</VBtn
-                      >
+                      <button type="button" class="btn btn-sm shrink-0" @click="addTopic">
+                        Add
+                      </button>
                     </div>
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">
-                      JSON value key <span class="text-gray-400">(optional)</span>
+                    <div class="insp-label">
+                      JSON value key <span class="text-b-muted">(optional)</span>
                     </div>
                     <VTextField
+                      aria-label="JSON value key"
                       :model-value="p.valueKey ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden font-mono"
+                      class="font-mono"
                       placeholder="value"
                       @update:model-value="v => update('valueKey', v || undefined)"
                     />
-                    <p class="text-[10px] text-gray-400 mt-1">
-                      If messages are JSON, extract this key from every topic
-                    </p>
+                    <p class="insp-hint">If messages are JSON, extract this key from every topic</p>
                   </div>
                 </div>
               </VExpansionPanelText>
@@ -143,62 +144,42 @@ function removeTopic(i: number) {
             <VExpansionPanel value="display">
               <VExpansionPanelTitle>Display</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-3 px-4 pb-4 pt-1">
+                <div class="space-y-3">
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">
-                      Title <span class="text-gray-400">(optional)</span>
-                    </div>
+                    <div class="insp-label">Title <span class="text-b-muted">(optional)</span></div>
                     <VTextField
+                      aria-label="Title"
                       :model-value="p.title ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="Live Sensor Data"
                       @update:model-value="v => update('title', v || undefined)"
                     />
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Display mode</div>
-                    <VBtnToggle
+                    <div class="insp-label">Display mode</div>
+                    <ChoiceBar
+                      label="Display mode"
                       :model-value="p.displayMode ?? 'table'"
-                      mandatory
-                      density="compact"
-                      variant="outlined"
-                      divided
-                      rounded="lg"
-                      class="w-full"
+                      :options="DISPLAY_MODE_OPTIONS"
                       @update:model-value="v => update('displayMode', v)"
-                    >
-                      <VBtn value="table" class="flex-1">Table</VBtn>
-                      <VBtn value="cards" class="flex-1">Cards</VBtn>
-                      <VBtn value="raw" class="flex-1">Raw</VBtn>
-                    </VBtnToggle>
-                  </div>
-
-                  <div class="flex items-center justify-between">
-                    <div class="text-[11px] text-gray-500">Show timestamps</div>
-                    <VSwitch
-                      :model-value="p.showTimestamps !== false"
-                      density="compact"
-                      color="primary"
-                      inset
-                      hide-details
-                      @update:model-value="v => update('showTimestamps', v)"
                     />
                   </div>
 
+                  <SwitchRow
+                    label="Show timestamps"
+                    :on="p.showTimestamps !== false"
+                    @change="v => update('showTimestamps', v)"
+                  />
+
                   <div v-if="(p.displayMode ?? 'table') === 'raw'">
-                    <div class="text-[11px] text-gray-500 mb-1">Max messages to show</div>
+                    <div class="insp-label">Max messages to show</div>
                     <VTextField
+                      aria-label="Max messages to show"
                       :model-value="String(p.maxMessages ?? 50)"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       type="number"
                       min="1"
                       max="500"

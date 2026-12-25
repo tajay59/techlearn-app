@@ -1,27 +1,26 @@
+<!-- A colour as CSS: a swatch, its text, and how see-through it is. -->
 <template>
-  <div class="color-alpha-picker">
-    <!-- Row 1: swatch + hex input -->
-    <div class="flex gap-1 items-center">
+  <div>
+    <div class="flex items-center gap-2">
       <input
         :value="hexPart"
         type="color"
-        class="w-8 h-8 rounded cursor-pointer border border-gray-200 shrink-0"
+        class="insp-swatch"
+        :aria-label="label"
         @input="onHexInput(($event.target as HTMLInputElement).value)"
       />
       <VTextField
         :model-value="modelValue ?? ''"
         density="compact"
-        variant="solo-inverted"
-        flat
         hide-details
-        class="border rounded-xl border-neutral-300 overflow-hidden flex-1"
+        class="min-w-0 flex-1 font-mono"
+        :aria-label="label"
         :placeholder="placeholder"
         @update:model-value="v => emit('update:modelValue', v ?? '')"
       />
     </div>
-    <!-- Row 2: opacity slider -->
-    <div class="flex items-center gap-2 mt-1.5">
-      <span class="text-[10px] text-gray-400 shrink-0 w-12">Opacity</span>
+    <div class="mt-1 flex items-center gap-2">
+      <span class="insp-label !mb-0 w-12 shrink-0">Opacity</span>
       <VSlider
         :model-value="alphaPct"
         :min="0"
@@ -31,11 +30,10 @@
         hide-details
         color="primary"
         class="flex-1"
+        :aria-label="label ? `Opacity of ${label.toLowerCase()}` : 'Opacity'"
         @update:model-value="onAlphaSlider"
       />
-      <span class="text-[10px] font-mono text-gray-500 w-8 text-right shrink-0"
-        >{{ alphaPct }}%</span
-      >
+      <span class="insp-value w-9">{{ alphaPct }}%</span>
     </div>
   </div>
 </template>
@@ -46,6 +44,8 @@ import { computed } from 'vue'
 const props = defineProps<{
   modelValue?: string
   placeholder?: string
+  /** What the colour is for, for screen readers. */
+  label?: string
 }>()
 
 const emit = defineEmits<{

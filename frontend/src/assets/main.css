@@ -206,10 +206,33 @@ samp,
   font-feature-settings: 'ss01', 'cv11';
 }
 
-/* Vuetify fades placeholders below 4.5:1. */
-.v-field :is(input, textarea)::placeholder {
+/* Vuetify fades placeholders below 4.5:1. While a label lies over the empty field,
+   the placeholder stays hidden. */
+.v-field:is(.v-field--no-label, .v-field--active) :is(input, textarea)::placeholder {
   color: var(--b-subtle);
   opacity: 1;
+}
+
+/* Vuetify's switch is 52 px wide and see-through. Beside our 13 px text it is 38 px,
+   and solid, so that on and off differ by more than a tint. */
+.v-switch--inset {
+  --v-switch-scale: 0.7308;
+  --v-switch-track-height: 22px;
+  --v-switch-thumb-height: 16px;
+  --v-switch-thumb-width: 16px;
+  --v-switch-inset-thumb-off-scale: 1;
+}
+.v-switch--inset .v-switch__track {
+  opacity: 1;
+}
+.v-switch--inset .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+  background-color: var(--b-subtle);
+}
+.v-switch--inset .v-selection-control__input {
+  transform: translateX(-8px);
+}
+.v-switch--inset .v-selection-control--dirty .v-selection-control__input {
+  transform: translateX(8px);
 }
 
 /* ── Keyboard focus (design brief 10, DES-7) ───────────────────────────────── */

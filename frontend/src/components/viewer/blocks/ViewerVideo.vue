@@ -104,6 +104,7 @@ const shellStyle = computed(() => {
         <!-- prettier-ignore-attribute allow -->
         <iframe
           v-if="isYoutube"
+          :title="caption || 'Video'"
           :src="playerUrl"
           :sandbox="PLAYER_SANDBOX"
           referrerpolicy="strict-origin-when-cross-origin"
@@ -116,6 +117,7 @@ const shellStyle = computed(() => {
         <!-- Vimeo iframe -->
         <iframe
           v-else-if="isVimeo"
+          :title="caption || 'Video'"
           :src="playerUrl"
           :sandbox="PLAYER_SANDBOX"
           referrerpolicy="strict-origin-when-cross-origin"

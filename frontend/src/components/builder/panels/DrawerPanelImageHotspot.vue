@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import type { HotspotPin } from '@/types/blocks'
@@ -6,6 +6,7 @@ import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -140,7 +141,7 @@ const PIN_COLORS = [
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -155,34 +156,29 @@ const PIN_COLORS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Image</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2">
+              <div class="space-y-2">
                 <!-- Thumbnail -->
                 <div
                   v-if="p.asset_id"
-                  class="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+                  class="relative rounded-brand overflow-hidden border border-b-border bg-b-surface"
                 >
                   <img :src="`/media/${p.asset_id}`" class="w-full h-28 object-cover" alt="" />
-                  <VBtn
-                    icon
-                    size="x-small"
-                    variant="elevated"
-                    class="absolute top-1.5 right-1.5 bg-white! text-gray-500"
+                  <button
+                    type="button"
+                    class="insp-icon insp-remove absolute top-1.5 right-1.5 bg-b-card"
                     title="Clear image"
+                    aria-label="Clear image"
                     @click="clearSource"
                   >
-                    <AppIcon icon="close" class="text-[14px]" />
-                  </VBtn>
+                    <AppIcon icon="close" size="16" />
+                  </button>
                 </div>
 
-                <VBtn
-                  variant="outlined"
-                  size="small"
-                  class="w-full border-neutral-300 text-gray-600 justify-start"
-                  @click="assetPickerOpen = true"
-                >
-                  <AppIcon icon="image" class="text-[16px] mr-2" />
-                  {{ p.asset_id ? 'Change image…' : 'Choose from library…' }}
-                </VBtn>
+                <button type="button" class="btn btn-sm w-full" @click="assetPickerOpen = true">
+                  <AppIcon icon="image" size="16" />{{
+                    p.asset_id ? 'Change image…' : 'Choose from library…'
+                  }}
+                </button>
 
                 <AssetPickerDialog
                   v-model="assetPickerOpen"
@@ -199,14 +195,12 @@ const PIN_COLORS = [
                 />
 
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-1">Or external URL</div>
+                  <div class="insp-label">Or external URL</div>
                   <VTextField
+                    aria-label="Or external URL"
                     :model-value="(p.src as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="https://example.com/image.jpg"
                     @update:model-value="
                       v => {
@@ -217,24 +211,22 @@ const PIN_COLORS = [
                   />
                 </div>
 
-                <VBtn
+                <button
+                  type="button"
+                  class="insp-action"
                   v-if="hasSource && !p.asset_id"
-                  variant="plain"
-                  size="x-small"
-                  class="text-gray-400 px-0!"
                   @click="clearSource"
-                  >Clear source</VBtn
                 >
+                  Clear source
+                </button>
 
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-1">Alt text</div>
+                  <div class="insp-label">Alt text</div>
                   <VTextField
+                    aria-label="Alt text"
                     :model-value="(p.alt as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="Describe the image"
                     @update:model-value="v => update('alt', v)"
                   />
@@ -247,51 +239,25 @@ const PIN_COLORS = [
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Pin style</div>
-                  <VBtnToggle
+                  <div class="insp-label">Pin style</div>
+                  <ChoiceBar
+                    label="Pin style"
                     :model-value="p.pin_style ?? 'dot'"
-                    mandatory
-                    density="compact"
-                    variant="outlined"
-                    divided
-                    rounded="lg"
-                    class="w-full"
+                    :options="PIN_STYLE_OPTIONS"
                     @update:model-value="v => update('pin_style', v)"
-                  >
-                    <VBtn
-                      v-for="opt in PIN_STYLE_OPTIONS"
-                      :key="opt.value"
-                      :value="opt.value"
-                      class="flex-1 text-xs"
-                    >
-                      {{ opt.label }}
-                    </VBtn>
-                  </VBtnToggle>
+                  />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Tooltip position</div>
-                  <VBtnToggle
+                  <div class="insp-label">Tooltip position</div>
+                  <ChoiceBar
+                    label="Tooltip position"
                     :model-value="p.tooltip_side ?? 'auto'"
-                    mandatory
-                    density="compact"
-                    variant="outlined"
-                    divided
-                    rounded="lg"
-                    class="w-full"
+                    :options="TOOLTIP_SIDE_OPTIONS"
                     @update:model-value="v => update('tooltip_side', v)"
-                  >
-                    <VBtn
-                      v-for="opt in TOOLTIP_SIDE_OPTIONS"
-                      :key="opt.value"
-                      :value="opt.value"
-                      class="flex-1 text-xs"
-                    >
-                      {{ opt.label }}
-                    </VBtn>
-                  </VBtnToggle>
+                  />
                 </div>
               </div>
             </VExpansionPanelText>
@@ -300,13 +266,10 @@ const PIN_COLORS = [
           <!-- Pins list -->
           <VExpansionPanel :value="2">
             <VExpansionPanelTitle>
-              Pins
-              <VChip size="x-small" class="ml-2" color="primary" variant="tonal">{{
-                pinCount
-              }}</VChip>
+              Pins<span class="insp-count">{{ pinCount }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2" ref="pinListRef">
+              <div class="space-y-2" ref="pinListRef">
                 <VExpansionPanels v-model="expandedPins" multiple variant="accordion">
                   <VExpansionPanel
                     v-for="(pin, idx) in localPins"
@@ -314,68 +277,67 @@ const PIN_COLORS = [
                     :value="idx"
                     :data-pin-idx="idx"
                     elevation="0"
-                    class="border border-gray-200 rounded-xl mb-1 overflow-hidden"
+                    class="border border-b-border rounded-brand mb-1 overflow-hidden"
                   >
                     <VExpansionPanelTitle class="py-2 px-3 min-h-0">
                       <div class="flex items-center gap-2 flex-1 min-w-0">
                         <!-- Color swatch -->
                         <span
-                          class="w-3 h-3 rounded-full shrink-0 ring-1 ring-white shadow-sm"
+                          class="w-3 h-3 rounded-full shrink-0 ring-1 ring-white"
                           :style="{ backgroundColor: pin.color || '#3b82f6' }"
                         />
-                        <span class="text-[11px] font-semibold text-gray-500 shrink-0">{{
+                        <span class="text-[12px] font-semibold text-b-muted shrink-0">{{
                           idx + 1
                         }}</span>
-                        <span class="text-[12px] text-gray-700 truncate">{{
+                        <span class="text-[12px] text-b-ink2 truncate">{{
                           pin.label || 'Untitled pin'
                         }}</span>
                       </div>
                     </VExpansionPanelTitle>
 
                     <VExpansionPanelText>
-                      <div class="space-y-2 pb-1">
+                      <div class="space-y-2">
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Label</div>
+                          <div class="insp-label">Label</div>
                           <VTextField
+                            aria-label="Label"
                             :model-value="pin.label"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="Pin label"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updatePinField(idx, 'label', v)"
                           />
                         </div>
 
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Description</div>
+                          <div class="insp-label">Description</div>
                           <VTextarea
+                            aria-label="Description"
                             :model-value="pin.description ?? ''"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             auto-grow
                             placeholder="Optional description shown in tooltip"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updatePinField(idx, 'description', v)"
                           />
                         </div>
 
                         <!-- Color swatches -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Color</div>
+                          <div class="insp-label">Color</div>
                           <div class="flex gap-1.5 flex-wrap">
                             <button
                               v-for="color in PIN_COLORS"
                               :key="color"
-                              class="w-6 h-6 rounded-full ring-2 transition-all"
+                              type="button"
+                              :aria-label="color"
+                              :aria-pressed="(pin.color || '#3b82f6') === color"
+                              class="w-6 h-6 rounded-full ring-2 transition-colors"
                               :class="
                                 (pin.color || '#3b82f6') === color
-                                  ? 'ring-gray-700 scale-110'
-                                  : 'ring-transparent hover:ring-gray-300'
+                                  ? 'ring-b-subtle scale-110'
+                                  : 'ring-transparent hover:ring-b-border2'
                               "
                               :style="{ backgroundColor: color }"
                               @click="updatePinField(idx, 'color', color)"
@@ -385,12 +347,12 @@ const PIN_COLORS = [
 
                         <!-- Pin image -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">
-                            Popover image <span class="text-gray-400 font-normal">(optional)</span>
+                          <div class="insp-label">
+                            Popover image <span class="text-b-muted font-normal">(optional)</span>
                           </div>
                           <div
                             v-if="pin.image_asset_id"
-                            class="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50 mb-1"
+                            class="relative rounded-brand overflow-hidden border border-b-border bg-b-surface mb-1"
                           >
                             <img
                               :src="`/media/${pin.image_asset_id}`"
@@ -398,26 +360,25 @@ const PIN_COLORS = [
                               style="max-height: 80px"
                               alt=""
                             />
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="elevated"
-                              class="absolute top-1 right-1 bg-white! text-gray-500"
+                            <button
+                              type="button"
+                              class="insp-icon insp-remove absolute top-1 right-1 bg-b-card"
                               title="Remove image"
+                              aria-label="Remove image"
                               @click="updatePinField(idx, 'image_asset_id', '')"
                             >
-                              <AppIcon icon="close" class="text-[12px]" />
-                            </VBtn>
+                              <AppIcon icon="close" size="16" />
+                            </button>
                           </div>
-                          <VBtn
-                            variant="outlined"
-                            size="x-small"
-                            class="w-full border-neutral-300 text-gray-600 justify-start"
+                          <button
+                            type="button"
+                            class="btn btn-sm w-full"
                             @click="pinAssetPickerIdx = idx"
                           >
-                            <AppIcon icon="image" class="text-[14px] mr-1.5" />
-                            {{ pin.image_asset_id ? 'Change image…' : 'Add image…' }}
-                          </VBtn>
+                            <AppIcon icon="image" size="16" />{{
+                              pin.image_asset_id ? 'Change image…' : 'Add image…'
+                            }}
+                          </button>
                           <AssetPickerDialog
                             :model-value="pinAssetPickerIdx === idx"
                             :types="['image']"
@@ -439,7 +400,7 @@ const PIN_COLORS = [
                         </div>
 
                         <!-- Position readout -->
-                        <div class="text-[10px] text-gray-400">
+                        <div class="insp-label">
                           Position: {{ Math.round(pin.x) }}% × {{ Math.round(pin.y) }}%
                           <span class="italic">(drag on image to reposition)</span>
                         </div>
@@ -447,33 +408,34 @@ const PIN_COLORS = [
                         <!-- Actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === 0"
+                            <button
+                              type="button"
+                              class="insp-icon"
                               title="Move up"
+                              aria-label="Move up"
+                              :disabled="idx === 0"
                               @click="movePin(idx, -1)"
                             >
-                              <AppIcon icon="arrow_upward" class="text-[14px]" />
-                            </VBtn>
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === localPins.length - 1"
+                              <AppIcon icon="arrow_upward" size="16" />
+                            </button>
+                            <button
+                              type="button"
+                              class="insp-icon"
                               title="Move down"
+                              aria-label="Move down"
+                              :disabled="idx === localPins.length - 1"
                               @click="movePin(idx, 1)"
                             >
-                              <AppIcon icon="arrow_downward" class="text-[14px]" />
-                            </VBtn>
+                              <AppIcon icon="arrow_downward" size="16" />
+                            </button>
                           </div>
-                          <VBtn size="x-small" variant="text" color="error" @click="removePin(idx)">
-                            <AppIcon icon="delete" class="text-[14px] mr-0.5" />
+                          <button
+                            type="button"
+                            class="insp-action insp-danger"
+                            @click="removePin(idx)"
+                          >
                             Remove
-                          </VBtn>
+                          </button>
                         </div>
                       </div>
                     </VExpansionPanelText>
@@ -481,12 +443,8 @@ const PIN_COLORS = [
                 </VExpansionPanels>
 
                 <!-- Add pin button -->
-                <button
-                  class="w-full py-2 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-1"
-                  @click="addPin"
-                >
-                  <AppIcon icon="add" class="text-[14px]" />
-                  Add pin
+                <button type="button" class="add-row" @click="addPin">
+                  <AppIcon icon="add" size="16" />Add pin
                 </button>
               </div>
             </VExpansionPanelText>

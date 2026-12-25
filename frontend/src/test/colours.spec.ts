@@ -1,13 +1,11 @@
 // The interface takes its colours from the tokens (design brief 3), so that an
 // admin's brand and the dark mode reach every screen. Tailwind's own colours stay
-// out of what has been moved to them; `TO_DO` is the rest, and may only shrink.
+// out of every screen.
 // @vitest-environment node
 /// <reference types="node" />
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-
-const TO_DO = ['src/components/builder/', 'src/components/shared/', 'src/pages/builder/']
 
 // Text over a picture or a video is white in both modes, so text-white may stay.
 const STOCK = new RegExp(
@@ -30,10 +28,6 @@ const used = files('src')
 
 describe('the colours', () => {
   it('come from the tokens', () => {
-    expect(used.filter(f => !TO_DO.some(d => f.file.startsWith(d)))).toEqual([])
-  })
-
-  it('that are still to do have work left', () => {
-    expect(TO_DO.filter(d => !used.some(f => f.file.startsWith(d)))).toEqual([])
+    expect(used).toEqual([])
   })
 })

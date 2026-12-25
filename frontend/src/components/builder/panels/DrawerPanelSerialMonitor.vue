@@ -1,10 +1,12 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import draggable from 'vuedraggable'
 import type { AnyBlock } from '@/types/tutorial'
 import type { SerialLine } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -74,11 +76,22 @@ const HEIGHT_OPTIONS = [
   { label: '400px — Tall', value: '400px' },
   { label: '500px — Extra', value: '500px' },
 ]
+
+const THEME_OPTIONS = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'matrix', label: 'Matrix' },
+] as const
+
+const CURSOR_STYLE_OPTIONS = [
+  { value: 'block', label: '█ Block' },
+  { value: 'pipe', label: '| Pipe' },
+] as const
 </script>
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -93,73 +106,59 @@ const HEIGHT_OPTIONS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- Theme -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Theme</div>
-                  <VBtnToggle
+                  <div class="insp-label">Theme</div>
+                  <ChoiceBar
+                    label="Theme"
                     :model-value="(p.theme as string) ?? 'dark'"
-                    mandatory
-                    density="compact"
-                    variant="outlined"
-                    divided
-                    rounded="lg"
-                    class="w-full"
+                    :options="THEME_OPTIONS"
                     @update:model-value="v => update('theme', v)"
-                  >
-                    <VBtn value="dark" class="flex-1 text-xs">Dark</VBtn>
-                    <VBtn value="light" class="flex-1 text-xs">Light</VBtn>
-                    <VBtn value="matrix" class="flex-1 text-xs">Matrix</VBtn>
-                  </VBtnToggle>
+                  />
                 </div>
 
                 <!-- Baud rate -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Baud rate <span class="text-gray-400">(display only)</span>
+                  <div class="insp-label">
+                    Baud rate <span class="text-b-muted">(display only)</span>
                   </div>
                   <VSelect
+                    aria-label="Baud rate"
                     :model-value="(p.baud_rate as number) ?? 9600"
                     :items="BAUD_OPTIONS"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('baud_rate', Number(v))"
                   />
                 </div>
 
                 <!-- Height -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Height</div>
+                  <div class="insp-label">Height</div>
                   <VSelect
+                    aria-label="Height"
                     :model-value="(p.height as string) ?? '300px'"
                     :items="HEIGHT_OPTIONS"
                     item-title="label"
                     item-value="value"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('height', v)"
                   />
                 </div>
 
                 <!-- Font size -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Font size</div>
+                  <div class="insp-label">Font size</div>
                   <VTextField
+                    aria-label="Font size"
                     :model-value="(p.font_size as number) ?? 13"
                     type="number"
                     min="10"
                     max="20"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('font_size', Number(v))"
                   />
                 </div>
@@ -167,31 +166,24 @@ const HEIGHT_OPTIONS = [
                 <VDivider />
 
                 <!-- Typewriter toggle -->
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Typewriter effect</span>
-                    <p class="text-[10px] text-gray-400">Char-by-char vs whole-line</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.typewriter !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('typewriter', v)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Typewriter effect"
+                  hint="Char-by-char vs whole-line"
+                  :on="p.typewriter !== false"
+                  @change="v => update('typewriter', v)"
+                />
 
                 <!-- Char delay (only when typewriter on) -->
                 <template v-if="p.typewriter !== false">
                   <div>
                     <div class="flex items-center justify-between mb-1">
-                      <div class="text-[11px] text-gray-500">Char delay</div>
-                      <span class="text-[10px] text-gray-400 font-mono"
+                      <div class="insp-label">Char delay</div>
+                      <span class="text-[12px] text-b-muted font-mono"
                         >{{ (p.char_delay_ms as number) ?? 18 }}ms</span
                       >
                     </div>
                     <VSlider
+                      aria-label="Char delay"
                       :model-value="(p.char_delay_ms as number) ?? 18"
                       min="1"
                       max="100"
@@ -207,12 +199,13 @@ const HEIGHT_OPTIONS = [
                 <!-- Line delay -->
                 <div>
                   <div class="flex items-center justify-between mb-1">
-                    <div class="text-[11px] text-gray-500">Line delay</div>
-                    <span class="text-[10px] text-gray-400 font-mono"
+                    <div class="insp-label">Line delay</div>
+                    <span class="text-[12px] text-b-muted font-mono"
                       >{{ (p.line_delay_ms as number) ?? 80 }}ms</span
                     >
                   </div>
                   <VSlider
+                    aria-label="Line delay"
                     :model-value="(p.line_delay_ms as number) ?? 80"
                     min="0"
                     max="500"
@@ -228,82 +221,46 @@ const HEIGHT_OPTIONS = [
 
                 <!-- Cursor style -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Cursor style</div>
-                  <VBtnToggle
+                  <div class="insp-label">Cursor style</div>
+                  <ChoiceBar
+                    label="Cursor style"
                     :model-value="(p.cursor_style as string) ?? 'block'"
-                    mandatory
-                    density="compact"
-                    variant="outlined"
-                    divided
-                    rounded="lg"
-                    class="w-full"
+                    :options="CURSOR_STYLE_OPTIONS"
                     @update:model-value="v => update('cursor_style', v)"
-                  >
-                    <VBtn value="block" class="flex-1 text-xs font-mono">█ Block</VBtn>
-                    <VBtn value="pipe" class="flex-1 text-xs font-mono">| Pipe</VBtn>
-                  </VBtnToggle>
+                  />
                 </div>
 
                 <VDivider />
 
                 <!-- Flags -->
-                <div class="flex items-center justify-between py-0.5">
-                  <span class="text-[13px] text-gray-700">Auto-play on load</span>
-                  <VSwitch
-                    :model-value="!!p.auto_play"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('auto_play', v)"
-                    inset
-                  />
-                </div>
-                <div class="flex items-center justify-between py-0.5">
-                  <span class="text-[13px] text-gray-700">Loop replay</span>
-                  <VSwitch
-                    :model-value="!!p.loop"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('loop', v)"
-                    inset
-                  />
-                </div>
-                <div class="flex items-center justify-between py-0.5">
-                  <span class="text-[13px] text-gray-700">Show toolbar</span>
-                  <VSwitch
-                    :model-value="p.show_toolbar !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('show_toolbar', v)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Auto-play on load"
+                  :on="!!p.auto_play"
+                  @change="v => update('auto_play', v)"
+                />
+                <SwitchRow label="Loop replay" :on="!!p.loop" @change="v => update('loop', v)" />
+                <SwitchRow
+                  label="Show toolbar"
+                  :on="p.show_toolbar !== false"
+                  @change="v => update('show_toolbar', v)"
+                />
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
 
           <!-- ── Lines ─────────────────────────────────────────────────────── -->
           <VExpansionPanel :value="1">
-            <VExpansionPanelTitle>
-              <div class="flex items-center justify-between w-full pr-2">
-                <span>
-                  Output lines
-                  <VChip size="x-small" class="ml-1.5" color="primary" variant="tonal">{{
-                    lines.length
-                  }}</VChip>
-                </span>
-                <VBtn size="x-small" variant="tonal" color="primary" @click.stop="addLine">
-                  <AppIcon icon="add" class="text-[13px] mr-0.5" />Add
-                </VBtn>
-              </div>
-            </VExpansionPanelTitle>
+            <VExpansionPanelTitle
+              >Output lines<span class="insp-count">{{ lines.length }}</span></VExpansionPanelTitle
+            >
+            <div class="insp-actions">
+              <button type="button" class="btn btn-sm" @click="addLine">Add</button>
+            </div>
             <VExpansionPanelText>
               <div class="pb-2 space-y-2">
                 <div
                   v-if="lines.length === 0"
-                  class="text-[11px] text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-xl"
+                  class="text-[12px] text-b-muted text-center py-4 border border-dashed border-b-border rounded-brand"
                 >
                   No lines yet — Add or paste below.
                 </div>
@@ -319,36 +276,33 @@ const HEIGHT_OPTIONS = [
                 >
                   <template #item="{ element: line, index: idx }">
                     <div
-                      class="flex items-start gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-2 py-2"
+                      class="flex items-start gap-1.5 rounded-brand border border-b-border bg-b-surface px-2 py-2"
                     >
                       <!-- Drag handle -->
                       <AppIcon
                         icon="drag_indicator"
                         size="15"
-                        class="line-drag-handle cursor-grab text-gray-300 select-none mt-1"
+                        class="line-drag-handle cursor-grab text-b-muted select-none mt-1"
                       />
 
                       <div class="flex-1 min-w-0 space-y-1.5">
                         <!-- Text -->
                         <VTextField
+                          aria-label="Output text"
                           :model-value="line.text"
                           density="compact"
-                          variant="solo-inverted"
-                          flat
                           hide-details
                           placeholder="Output text…"
-                          class="border rounded-lg border-neutral-300 overflow-hidden bg-white font-mono text-xs"
-                          style="
-                            font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
-                          "
+                          class="bg-b-card font-mono text-xs"
                           @update:model-value="v => updateLine(idx, 'text', v)"
                         />
 
                         <!-- Delay + color row -->
                         <div class="flex items-center gap-2">
-                          <div class="flex items-center gap-1 text-[10px] text-gray-400 shrink-0">
-                            <AppIcon icon="timer" class="text-[11px]" />
+                          <div class="flex items-center gap-1 text-[12px] text-b-muted shrink-0">
+                            <AppIcon icon="timer" class="text-[12px]" />
                             <VTextField
+                              aria-label="Delay in milliseconds"
                               :model-value="line.delay_ms ?? 0"
                               type="number"
                               min="0"
@@ -357,12 +311,13 @@ const HEIGHT_OPTIONS = [
                               variant="plain"
                               flat
                               hide-details
-                              class="w-14 text-[11px] font-mono"
+                              class="w-14 text-[12px] font-mono"
                               @update:model-value="v => updateLine(idx, 'delay_ms', Number(v))"
                             />
                             <span>ms</span>
                           </div>
                           <VSelect
+                            aria-label="Colour"
                             :model-value="line.color ?? ''"
                             :items="LINE_COLOR_OPTIONS"
                             item-title="label"
@@ -371,7 +326,7 @@ const HEIGHT_OPTIONS = [
                             variant="plain"
                             flat
                             hide-details
-                            class="text-[11px] min-w-0"
+                            class="text-[12px] min-w-0"
                             @update:model-value="v => updateLine(idx, 'color', v || undefined)"
                           />
                         </div>
@@ -379,10 +334,13 @@ const HEIGHT_OPTIONS = [
 
                       <!-- Remove -->
                       <button
-                        class="mt-1 p-0.5 rounded text-gray-300 hover:text-red-400 transition-colors shrink-0"
+                        type="button"
+                        class="insp-icon insp-remove"
+                        title="Remove line"
+                        aria-label="Remove line"
                         @click="removeLine(idx)"
                       >
-                        <AppIcon icon="delete" size="15" />
+                        <AppIcon icon="delete" size="16" />
                       </button>
                     </div>
                   </template>
@@ -395,41 +353,36 @@ const HEIGHT_OPTIONS = [
           <VExpansionPanel :value="2">
             <VExpansionPanelTitle>
               <span class="flex items-center gap-1.5">
-                <AppIcon icon="upload" class="text-[15px] text-gray-400" />
+                <AppIcon icon="upload" class="text-[15px] text-b-muted" />
                 Paste raw output
               </span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2">
-                <p class="text-[11px] text-gray-400 leading-relaxed">
+              <div class="space-y-2">
+                <p class="text-[12px] text-b-muted leading-relaxed">
                   Paste real serial output below. Each line becomes one entry with 100ms delay. This
-                  <span class="font-semibold text-red-400">replaces</span> existing lines.
+                  <span class="font-semibold text-st-danger">replaces</span> existing lines.
                 </p>
                 <VTextarea
                   v-model="importText"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="6"
                   placeholder="Initialising...&#10;Sensor ready.&#10;Temperature: 23.4°C&#10;Humidity: 61%"
-                  class="border rounded-xl border-neutral-300 overflow-hidden font-mono text-xs"
+                  class="font-mono text-xs"
                   style="
                     font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
                     font-size: 12px;
                   "
                 />
-                <VBtn
+                <button
+                  type="button"
+                  class="btn btn-sm w-full"
                   :disabled="!importText.trim()"
-                  color="primary"
-                  variant="tonal"
-                  size="small"
-                  class="w-full"
                   @click="applyImport"
                 >
-                  <AppIcon icon="check" class="text-[15px] mr-1" />
                   Import lines
-                </VBtn>
+                </button>
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>

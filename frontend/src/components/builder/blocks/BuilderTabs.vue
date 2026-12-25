@@ -3,7 +3,8 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
-import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
+import NestedBlock from './parts/NestedBlock.vue'
+import AddBlockMenu from './parts/AddBlockMenu.vue'
 
 const props = defineProps<{ block: AnyBlock; preview: boolean }>()
 
@@ -15,7 +16,6 @@ const tabs = computed(() => p.value.tabs ?? [])
 const tabStyle = computed(() => p.value.tab_style ?? 'underline')
 
 const activeTab = ref<string | null>(tabs.value[0]?.id ?? null)
-const hoveredId = ref<string | null>(null)
 const showPicker = ref(false)
 
 const activeTabObj = computed(() => tabs.value.find((t: any) => t.id === activeTab.value) ?? null)
@@ -72,118 +72,54 @@ function openDrawer(child: AnyBlock) {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-gray-200 overflow-hidden">
-    <!-- Empty state (no tabs configured) -->
-    <div v-if="!tabs.length" class="p-6 text-center text-gray-400">
-      <AppIcon icon="tab" class="text-3xl block mb-1 text-gray-300" />
-      <span class="text-xs">Open the settings drawer to add tabs</span>
-    </div>
+  <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
+    <p v-if="!tabs.length" class="p-6 text-center font-sans text-[13.5px] text-b-muted">
+      Open the settings drawer to add tabs
+    </p>
 
     <template v-else>
-      <!-- Tab bar (Vuetify) -->
-      <div :class="tabStyle === 'pills' ? 'bg-gray-100 px-2 pt-2' : 'bg-gray-50'">
+      <div :class="tabStyle === 'pills' ? 'bg-b-surface2 px-2 pt-2' : 'border-b border-b-border'">
         <VTabs
           v-model="activeTab"
           color="primary"
           :density="tabStyle === 'pills' ? 'compact' : 'default'"
-          :class="tabStyle === 'pills' ? 'rounded-xl' : ''"
+          :class="tabStyle === 'pills' ? 'rounded-brand' : ''"
         >
           <VTab
             v-for="t in tabs"
             :key="t.id"
             :value="t.id"
-            :class="tabStyle === 'pills' ? 'rounded-lg' : ''"
+            :class="tabStyle === 'pills' ? 'rounded-brand' : ''"
             >{{ t.label || 'Tab' }}</VTab
           >
         </VTabs>
       </div>
 
-      <!-- Tab panels -->
       <VTabsWindow v-model="activeTab">
         <VTabsWindowItem v-for="t in tabs" :key="t.id" :value="t.id">
-          <div class="p-4 space-y-3" :style="{ minHeight: p.min_height || '80px' }">
-            <!-- Blocks -->
-            <div
+          <div class="space-y-3 p-4" :style="{ minHeight: p.min_height || '80px' }">
+            <NestedBlock
               v-for="child in blocksForActiveTab()"
               :key="child.id"
-              class="relative group"
-              @mouseenter="hoveredId = child.id"
-              @mouseleave="hoveredId = null"
-            >
-              <ViewerBlock :block="child" :tutorial-id="builder.tutorialId ?? ''" />
-
-              <!-- Hover border -->
-              <div
-                v-show="hoveredId === child.id && !preview"
-                class="absolute inset-0 rounded-lg border-2 border-blue-400 pointer-events-none"
-              />
-              <!-- Hover action buttons -->
-              <div
-                v-show="hoveredId === child.id && !preview"
-                class="absolute top-1 right-1 flex gap-1 z-10"
-              >
-                <button
-                  class="w-6 h-6 flex items-center justify-center rounded bg-blue-500 text-white hover:bg-blue-600 transition-colors shadow"
-                  @click.stop="openDrawer(child)"
-                >
-                  <AppIcon icon="edit" class="text-[13px]" />
-                </button>
-                <button
-                  class="w-6 h-6 flex items-center justify-center rounded bg-red-400 text-white hover:bg-red-600 transition-colors shadow"
-                  @click.stop="removeChild(child.id)"
-                >
-                  <AppIcon icon="close" class="text-[13px]" />
-                </button>
-              </div>
-            </div>
-
-            <!-- Empty slot -->
-            <div
+              :child="child"
+              :preview="preview"
+              @edit="openDrawer(child)"
+              @remove="removeChild(child.id)"
+            />
+            <p
               v-if="!blocksForActiveTab().length"
-              class="border-2 border-dashed border-gray-200 rounded-xl py-8 text-center text-gray-400"
+              class="py-6 text-center font-sans text-[13px] text-b-muted"
             >
-              <AppIcon icon="add_box" class="text-3xl block mb-1 text-gray-300" />
-              <span class="text-xs">Add a block below</span>
-            </div>
-
-            <!-- Add block button + picker -->
-            <div v-if="!preview">
-              <!-- Every tab opened so far stays on the page, so only the open tab's menu may show. -->
-              <VMenu
-                :model-value="showPicker && activeTab === t.id"
-                :close-on-content-click="false"
-                location="bottom start"
-                @update:model-value="v => (showPicker = v)"
-              >
-                <template #activator="{ props: menuProps }">
-                  <button
-                    v-bind="menuProps"
-                    class="w-full py-2 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <AppIcon icon="add" class="text-[14px]" />
-                    Add block
-                  </button>
-                </template>
-                <VCard class="pa-3" width="320">
-                  <div class="text-[11px] text-gray-500 font-semibold mb-2 px-1">
-                    Choose block type
-                  </div>
-                  <div class="grid grid-cols-3 gap-1">
-                    <button
-                      v-for="bt in ALLOWED_TYPES"
-                      :key="bt.type"
-                      class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-blue-50 hover:text-blue-700 text-gray-600 transition-colors"
-                      @click="addBlock(bt.type)"
-                    >
-                      <AppIcon :icon="bt.icon" class="text-[18px]" />
-                      <span class="text-[10px] font-medium leading-tight text-center">{{
-                        bt.label
-                      }}</span>
-                    </button>
-                  </div>
-                </VCard>
-              </VMenu>
-            </div>
+              Add a block below
+            </p>
+            <!-- Every tab opened so far stays on the page, so only the open tab's menu may show. -->
+            <AddBlockMenu
+              v-if="!preview"
+              :model-value="showPicker && activeTab === t.id"
+              :types="ALLOWED_TYPES"
+              @update:model-value="v => (showPicker = v)"
+              @add="addBlock"
+            />
           </div>
         </VTabsWindowItem>
       </VTabsWindow>

@@ -367,7 +367,12 @@ const groups: PaletteGroup[] = [
   },
 ]
 
-const openGroups = ref<string[]>(groups.map(g => g.label))
+const closed = ref<string[]>([])
+function toggleGroup(label: string) {
+  closed.value = closed.value.includes(label)
+    ? closed.value.filter(l => l !== label)
+    : [...closed.value, label]
+}
 
 function addBlock(item: ComponentDef) {
   emit('add-block', item.type, item.defaultProps ?? {})
@@ -380,40 +385,39 @@ function addBlock(item: ComponentDef) {
     v-model="componentDrawer"
     absolute
     location="left"
-    :width="250"
-    color="white"
-    class="border-r border-gray-200"
+    :width="232"
+    color="surface"
+    class="border-r border-r-border"
   >
-    <!-- Header -->
-    <div class="px-4 py-2.5 border-b border-gray-100 shrink-0">
-      <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Components</p>
-    </div>
+    <p class="px-4 pb-1 pt-4 text-[13.5px] font-semibold">Components</p>
 
-    <!-- Grouped list -->
-    <VList v-model:opened="openGroups" density="compact" nav class="py-1">
-      <VListGroup v-for="group in groups" :key="group.label" :value="group.label">
-        <template #activator="{ props: activatorProps }">
-          <VListItem
-            v-bind="activatorProps"
-            :title="group.label"
-            class="text-xs font-semibold text-gray-500 uppercase tracking-wider"
-          />
-        </template>
-
-        <VListItem
-          v-for="item in group.items"
-          :key="item.type"
-          :title="item.label"
-          density="compact"
-          rounded="lg"
-          class="text-sm"
-          @click="addBlock(item)"
-        >
-          <template #prepend>
-            <AppIcon :icon="item.icon" size="18" class="text-gray-400 mr-1" />
-          </template>
-        </VListItem>
-      </VListGroup>
-    </VList>
+    <section v-for="group in groups" :key="group.label" class="px-2 pb-2">
+      <button
+        type="button"
+        class="flex h-9 w-full cursor-pointer items-center rounded-brand px-2 text-b-muted hover:text-b-ink"
+        :aria-expanded="!closed.includes(group.label)"
+        @click="toggleGroup(group.label)"
+      >
+        <span class="kicker !text-inherit">{{ group.label }}</span>
+        <AppIcon
+          icon="expand_more"
+          size="16"
+          class="ml-auto transition-transform"
+          :class="closed.includes(group.label) && '-rotate-90'"
+        />
+      </button>
+      <ul v-show="!closed.includes(group.label)">
+        <li v-for="item in group.items" :key="item.type">
+          <button
+            type="button"
+            class="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-brand px-2 text-left text-[13.5px] text-b-ink2 hover:bg-b-surface2 hover:text-b-ink"
+            @click="addBlock(item)"
+          >
+            <AppIcon :icon="item.icon" size="18" class="shrink-0 text-b-muted" />
+            {{ item.label }}
+          </button>
+        </li>
+      </ul>
+    </section>
   </VNavigationDrawer>
 </template>

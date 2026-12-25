@@ -1,30 +1,26 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { AnyBlock } from '@/types/tutorial'
 defineProps<{ block: AnyBlock; preview: boolean }>()
 </script>
 
 <template>
-  <div class="flex flex-col h-full p-3 gap-2">
-    <div class="flex items-center gap-2 shrink-0">
-      <AppIcon icon="sensors" class="text-[16px] text-green-500" />
-      <span class="text-xs font-semibold text-gray-700">Sensor Feed</span>
-    </div>
-    <div class="flex-1 space-y-1.5">
-      <div
+  <div class="h-full p-4 font-sans">
+    <p class="text-[13px] font-semibold text-b-ink">Sensor Feed</p>
+    <ul class="mt-2 divide-y divide-b-border border-y border-b-border">
+      <li
         v-for="(topic, i) in (((block.props as any).topics as string[]) ?? []).slice(0, 4)"
         :key="i"
-        class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 border border-gray-100"
+        class="flex items-center gap-3 py-2 font-mono text-[12.5px]"
       >
-        <AppIcon icon="sensors" class="text-[13px] text-green-400" />
-        <span class="text-[10px] font-mono text-gray-600 truncate">{{ topic }}</span>
-        <span class="ml-auto text-[10px] text-gray-400">—</span>
-      </div>
-      <p
+        <span class="truncate text-b-ink2">{{ topic }}</span>
+        <span class="ml-auto text-b-muted">—</span>
+      </li>
+      <li
         v-if="!((block.props as any).topics as string[])?.length"
-        class="text-xs text-gray-400 italic"
+        class="py-3 text-[13px] text-b-muted"
       >
         No topics configured
-      </p>
-    </div>
+      </li>
+    </ul>
   </div>
 </template>

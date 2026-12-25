@@ -29,7 +29,7 @@ function onAssetSelect(id: string) {
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -44,32 +44,33 @@ function onAssetSelect(id: string) {
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>File</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- Asset picker -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Library asset</div>
+                  <div class="insp-label">Library asset</div>
                   <div class="flex gap-2 items-center">
                     <div
-                      class="flex-1 text-xs text-gray-600 truncate bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 min-h-8.5"
+                      class="flex-1 text-xs text-b-muted truncate bg-b-surface border border-b-border rounded-brand px-3 py-2 min-h-8.5"
                     >
                       {{ p.asset_id || 'No file selected' }}
                     </div>
-                    <VBtn
-                      variant="outlined"
-                      size="small"
-                      color="primary"
-                      prepend-icon="folder_open_outline"
+                    <button
+                      type="button"
+                      class="btn btn-sm shrink-0"
                       @click="assetPickerOpen = true"
-                      >Browse</VBtn
                     >
-                    <VBtn
+                      Browse
+                    </button>
+                    <button
                       v-if="p.asset_id"
-                      variant="text"
-                      size="small"
-                      icon="close"
-                      color="error"
+                      type="button"
+                      class="insp-icon insp-remove"
+                      title="Clear file"
+                      aria-label="Clear file"
                       @click="update('asset_id', '')"
-                    />
+                    >
+                      <AppIcon icon="close" size="16" />
+                    </button>
                   </div>
                   <AssetPickerDialog
                     v-model="assetPickerOpen"
@@ -80,23 +81,21 @@ function onAssetSelect(id: string) {
                   />
                 </div>
 
-                <div class="flex items-center gap-2 text-[11px] text-gray-400">
-                  <div class="flex-1 h-px bg-gray-200" />
+                <div class="flex items-center gap-2 text-[12px] text-b-muted">
+                  <div class="flex-1 h-px bg-b-surface2" />
                   <span>or URL</span>
-                  <div class="flex-1 h-px bg-gray-200" />
+                  <div class="flex-1 h-px bg-b-surface2" />
                 </div>
 
                 <!-- URL field -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Direct URL</div>
+                  <div class="insp-label">Direct URL</div>
                   <VTextField
+                    aria-label="Direct URL"
                     :model-value="(p.src as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="https://…"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="
                       v => {
                         update('src', v)
@@ -114,70 +113,62 @@ function onAssetSelect(id: string) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Content</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Button label</div>
+                  <div class="insp-label">Button label</div>
                   <VTextField
+                    aria-label="Button label"
                     :model-value="(p.label as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Download"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('label', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Description <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    Description <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextarea
+                    aria-label="Description"
                     :model-value="(p.description as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     rows="2"
                     auto-grow
                     placeholder="A short description of the file…"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('description', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    File size hint <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    File size hint <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextField
+                    aria-label="File size hint"
                     :model-value="(p.sizeHint as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. 2.4 MB"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('sizeHint', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Filename override <span class="text-gray-400">(optional)</span>
+                  <div class="insp-label">
+                    Filename override <span class="text-b-muted">(optional)</span>
                   </div>
                   <VTextField
+                    aria-label="Filename override"
                     :model-value="(p.filename as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. report-2025.pdf"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('filename', v)"
                   />
-                  <div class="text-[10px] text-gray-400 mt-1">
+                  <div class="insp-hint">
                     Sets the suggested filename when the user saves the file
                   </div>
                 </div>

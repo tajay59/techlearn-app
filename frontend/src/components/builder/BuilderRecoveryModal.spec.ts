@@ -17,16 +17,22 @@ it('says when the saved version did not load, and lets the author choose again',
   }
   const load = vi.spyOn(builder, 'discardIDBAndLoad').mockRejectedValueOnce(new Error('offline'))
   const modal = mount(BuilderRecoveryModal, {
-    global: { stubs: { teleport: true, transition: true, AppIcon: true } },
+    global: {
+      stubs: {
+        VDialog: { template: '<div><slot /></div>' },
+        VCard: { template: '<div><slot /></div>' },
+      },
+    },
   })
+  const discard = () => modal.findAll('button').find(b => b.text().startsWith('Discard'))
   expect(modal.find('[role=alert]').exists()).toBe(false)
 
-  await modal.get('.recovery-btn--discard').trigger('click')
+  await discard()?.trigger('click')
   await flushPromises()
   expect(modal.get('[role=alert]').text()).toContain("The saved version didn't load.")
 
   load.mockResolvedValueOnce()
-  await modal.get('.recovery-btn--discard').trigger('click')
+  await discard()?.trigger('click')
   await flushPromises()
   expect(load).toHaveBeenCalledTimes(2)
   expect(modal.find('[role=alert]').exists()).toBe(false)

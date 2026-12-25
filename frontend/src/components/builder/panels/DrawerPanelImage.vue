@@ -1,10 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -32,9 +33,9 @@ const FIT_OPTIONS = [
 ]
 
 const ALIGNMENT_OPTIONS = [
-  { value: 'left', icon: 'format_align_left' },
-  { value: 'center', icon: 'format_align_center' },
-  { value: 'right', icon: 'format_align_right' },
+  { value: 'left', label: 'Left', icon: 'format_align_left' },
+  { value: 'center', label: 'Centre', icon: 'format_align_center' },
+  { value: 'right', label: 'Right', icon: 'format_align_right' },
 ]
 
 // ── Padding / Margin link state ────────────────────────────────────────────
@@ -67,35 +68,30 @@ const POS_ICONS: Record<string, string> = {
       <VTabsWindowItem value="component" class="flex flex-col">
         <!-- Image source -->
         <div class="px-4 pt-3 pb-2 space-y-2">
-          <div class="text-[11px] text-gray-500">Image source</div>
+          <div class="insp-label">Image source</div>
 
           <!-- Thumbnail preview -->
           <div
             v-if="p.asset_id"
-            class="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+            class="relative rounded-brand overflow-hidden border border-b-border bg-b-surface"
           >
             <img :src="`/media/${p.asset_id}`" class="w-full h-28 object-cover" alt="" />
-            <VBtn
-              icon
-              size="x-small"
-              variant="elevated"
-              class="absolute top-1.5 right-1.5 bg-white! text-gray-500"
+            <button
+              type="button"
+              class="insp-icon insp-remove absolute top-1.5 right-1.5 bg-b-card"
               title="Clear image"
+              aria-label="Clear image"
               @click="clearSource"
             >
-              <AppIcon icon="close" class="text-[14px]" />
-            </VBtn>
+              <AppIcon icon="close" size="16" />
+            </button>
           </div>
 
-          <VBtn
-            variant="outlined"
-            size="small"
-            class="w-full border-neutral-300 text-gray-600 justify-start"
-            @click="assetPickerOpen = true"
-          >
-            <AppIcon icon="image" class="text-[16px] mr-2" />
-            {{ p.asset_id ? 'Change image…' : 'Choose from library…' }}
-          </VBtn>
+          <button type="button" class="btn btn-sm w-full" @click="assetPickerOpen = true">
+            <AppIcon icon="image" size="16" />{{
+              p.asset_id ? 'Change image…' : 'Choose from library…'
+            }}
+          </button>
 
           <AssetPickerDialog
             v-model="assetPickerOpen"
@@ -113,14 +109,12 @@ const POS_ICONS: Record<string, string> = {
 
           <!-- External URL -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Or external URL</div>
+            <div class="insp-label">Or external URL</div>
             <VTextField
+              aria-label="Or external URL"
               :model-value="(p.src as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="https://example.com/image.jpg"
               @update:model-value="
                 v => {
@@ -131,14 +125,14 @@ const POS_ICONS: Record<string, string> = {
             />
           </div>
 
-          <VBtn
+          <button
+            type="button"
+            class="insp-action"
             v-if="hasSource && !p.asset_id"
-            variant="plain"
-            size="x-small"
-            class="text-gray-400 px-0!"
             @click="clearSource"
-            >Clear source</VBtn
           >
+            Clear source
+          </button>
         </div>
 
         <VDivider />
@@ -146,40 +140,34 @@ const POS_ICONS: Record<string, string> = {
         <!-- Alt + Caption -->
         <div class="px-4 pt-3 pb-2 space-y-2">
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Alt text</div>
+            <div class="insp-label">Alt text</div>
             <VTextField
+              aria-label="Alt text"
               :model-value="(p.alt as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="Describe the image"
               @update:model-value="v => update('alt', v)"
             />
           </div>
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Caption</div>
+            <div class="insp-label">Caption</div>
             <VTextField
+              aria-label="Caption"
               :model-value="(p.caption as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="Image caption (optional)"
               @update:model-value="v => update('caption', v)"
             />
           </div>
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Credits</div>
+            <div class="insp-label">Credits</div>
             <VTextField
+              aria-label="Credits"
               :model-value="(p.credits as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="© Photographer / Source"
               @update:model-value="v => update('credits', v)"
             />
@@ -190,16 +178,14 @@ const POS_ICONS: Record<string, string> = {
 
         <!-- Link -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[10px] text-gray-400 mb-1">
-            Link URL <span class="text-gray-300">(makes image clickable)</span>
+          <div class="insp-label">
+            Link URL <span class="text-b-muted">(makes image clickable)</span>
           </div>
           <VTextField
+            aria-label="Link URL"
             :model-value="(p.href as string) ?? ''"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
-            class="border rounded-xl border-neutral-300 overflow-hidden"
             placeholder="https://"
             @update:model-value="v => update('href', v)"
           />
@@ -210,30 +196,26 @@ const POS_ICONS: Record<string, string> = {
 
         <!-- Dimensions -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Dimensions</div>
+          <div class="insp-group">Dimensions</div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <div class="text-[10px] text-gray-400 mb-1">Width</div>
+              <div class="insp-label">Width</div>
               <VTextField
+                aria-label="Width"
                 :model-value="(p.width as string) ?? ''"
                 density="compact"
-                variant="solo-inverted"
-                flat
                 hide-details
-                class="border rounded-xl border-neutral-300 overflow-hidden"
                 placeholder="100%"
                 @update:model-value="v => update('width', v)"
               />
             </div>
             <div>
-              <div class="text-[10px] text-gray-400 mb-1">Height</div>
+              <div class="insp-label">Height</div>
               <VTextField
+                aria-label="Height"
                 :model-value="(p.height as string) ?? ''"
                 density="compact"
-                variant="solo-inverted"
-                flat
                 hide-details
-                class="border rounded-xl border-neutral-300 overflow-hidden"
                 placeholder="auto"
                 @update:model-value="v => update('height', v)"
               />
@@ -245,61 +227,39 @@ const POS_ICONS: Record<string, string> = {
 
         <!-- Object fit -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Object fit</div>
-          <VBtnToggle
+          <div class="insp-label">Object fit</div>
+          <ChoiceBar
+            label="Object fit"
             :model-value="p.fit ?? 'contain'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            rounded="lg"
-            class="w-full"
+            :options="FIT_OPTIONS"
             @update:model-value="v => update('fit', v)"
-          >
-            <VBtn
-              v-for="opt in FIT_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-              class="flex-1 text-xs"
-            >
-              {{ opt.label }}
-            </VBtn>
-          </VBtnToggle>
+          />
         </div>
 
         <VDivider />
 
         <!-- Alignment -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Alignment</div>
-          <VBtnToggle
+          <div class="insp-label">Alignment</div>
+          <ChoiceBar
+            label="Alignment"
             :model-value="p.alignment ?? 'left'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            rounded="lg"
-            class="w-full"
+            :options="ALIGNMENT_OPTIONS"
+            icons-only
             @update:model-value="v => update('alignment', v)"
-          >
-            <VBtn v-for="a in ALIGNMENT_OPTIONS" :key="a.value" :value="a.value" class="flex-1">
-              <AppIcon :icon="a.icon" class="text-[16px]!" />
-            </VBtn>
-          </VBtnToggle>
+          />
         </div>
 
         <VDivider />
 
         <!-- Image border radius -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Image border radius</div>
+          <div class="insp-label">Image border radius</div>
           <VTextField
+            aria-label="Image border radius"
             :model-value="(p.imageBorderRadius as string) ?? ''"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
-            class="border rounded-xl border-neutral-300 overflow-hidden"
             placeholder="0px"
             @update:model-value="v => update('imageBorderRadius', v)"
           />
@@ -309,7 +269,7 @@ const POS_ICONS: Record<string, string> = {
 
         <!-- Image position -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Image position</div>
+          <div class="insp-label">Image position</div>
           <div class="grid grid-cols-3 gap-1">
             <button
               v-for="pos in [
@@ -324,11 +284,11 @@ const POS_ICONS: Record<string, string> = {
                 'right bottom',
               ]"
               :key="pos"
-              class="flex items-center justify-center p-1.5 rounded-lg border transition-colors"
+              class="flex items-center justify-center p-1.5 rounded-brand border transition-colors"
               :class="
                 ((p.imageObjectPosition as string) ?? 'center') === pos
-                  ? 'border-blue-500 bg-blue-50 text-blue-600'
-                  : 'border-gray-200 text-gray-400 hover:bg-gray-50 hover:text-gray-600'
+                  ? 'border-brand bg-brand/8 text-brand'
+                  : 'border-b-border text-b-muted hover:bg-b-surface hover:text-b-muted'
               "
               :title="pos"
               @click="update('imageObjectPosition', pos)"
@@ -342,10 +302,11 @@ const POS_ICONS: Record<string, string> = {
 
         <!-- Opacity -->
         <div class="px-4 pt-3 pb-3">
-          <div class="text-[11px] text-gray-500 mb-1">
-            Opacity <span class="text-gray-400 ml-1">{{ (p.opacity as number) ?? 100 }}%</span>
+          <div class="insp-label">
+            Opacity <span class="text-b-muted ml-1">{{ (p.opacity as number) ?? 100 }}%</span>
           </div>
           <VSlider
+            aria-label="Opacity"
             :model-value="(p.opacity as number) ?? 100"
             :min="0"
             :max="100"

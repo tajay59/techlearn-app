@@ -11,11 +11,8 @@
       :aria-label="label ? undefined : 'Font family'"
       :aria-describedby="dropped ? noteId : undefined"
       density="compact"
-      variant="solo-inverted"
-      flat
       hide-details
       clearable
-      class="border rounded-xl border-neutral-300 overflow-hidden"
       :placeholder="placeholder"
       @update:model-value="emit('update:modelValue', $event ?? '')"
     >

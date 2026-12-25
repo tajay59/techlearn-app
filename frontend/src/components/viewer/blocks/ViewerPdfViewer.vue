@@ -231,6 +231,9 @@ const shellStyle = computed(() => {
 
         <!-- PDF content area -->
         <div
+          tabindex="0"
+          role="region"
+          aria-label="PDF pages"
           class="relative overflow-auto border border-b-border bg-b-surface2"
           :class="showToolbar !== false ? 'rounded-b-brand' : 'rounded-brand'"
           :style="{ height: containerHeight }"

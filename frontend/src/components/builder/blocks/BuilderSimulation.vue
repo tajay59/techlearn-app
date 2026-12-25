@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 
@@ -31,19 +31,16 @@ const TYPE_ICON: Record<string, string> = {
 
 <template>
   <div
-    class="flex flex-col items-center justify-center h-full gap-3 rounded-xl border border-gray-200 bg-gradient-to-br from-gray-50 to-gray-100 p-4"
+    class="flex h-full flex-col items-center justify-center gap-1 rounded-brand border border-b-border bg-b-surface p-6 text-center font-sans"
     :class="preview ? '' : 'rounded-t-none border-t-0'"
   >
-    <AppIcon :icon="TYPE_ICON[block.type] ?? 'widgets'" class="text-4xl text-gray-400" />
-    <div class="text-center">
-      <p class="text-xs font-semibold text-gray-700">{{ SIM_LABELS[block.type] ?? block.type }}</p>
-      <p
-        v-if="simAddress"
-        class="text-[10px] text-gray-400 mt-0.5 font-mono truncate max-w-[180px]"
-      >
-        {{ simAddress }}
-      </p>
-      <p class="text-[10px] text-gray-400 mt-1">Interactive in preview mode</p>
-    </div>
+    <AppIcon :icon="TYPE_ICON[block.type] ?? 'widgets'" size="28" class="mb-1 text-b-muted" />
+    <p class="text-[13.5px] font-semibold text-b-ink">
+      {{ SIM_LABELS[block.type] ?? block.type }}
+    </p>
+    <p v-if="simAddress" class="max-w-[320px] truncate font-mono text-[12px] text-b-muted">
+      {{ simAddress }}
+    </p>
+    <p class="text-[12.5px] text-b-muted">Interactive in preview mode</p>
   </div>
 </template>
