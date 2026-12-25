@@ -41,6 +41,17 @@ The site is at `https://localhost:8181` (its certificate is the test stack's own
 - **Upload with `freshFile`** (`helpers/files.ts`), not the seed's own file, if the test is about the upload: TechLearn stores the same bytes once, and a clip it knows is ready at once.
 - **A setting of the whole site** (the theme, the size limit for videos) is seen by every test that runs beside yours. Change one that no other test looks at, keep it short, and put the old value back in a `finally`.
 
+## The fault test
+
+`tests/faults.spec.ts` stops one part of the stack at a time (Kafka, the search service, Redis and so on), reads a published tutorial without it, starts it again, and checks that what the part does works again, including what people did meanwhile (TRD AVL-5). It runs as a project of its own, because nothing else may use the stack meanwhile:
+
+```sh
+npx playwright test --project=faults --workers=1
+npx playwright test --project=faults --workers=1 -g search-svc   # one part
+```
+
+`scripts/ci/browser-tests.sh` runs it last: for a pull request the five parts that AVL-5 names, on `main` all of them (`@main`). After each test every part is started again, also when the test failed. If you interrupt a run, do it yourself: `docker compose start`.
+
 ## After a deploy
 
 The tests tagged `@prod` (`tests/prod.spec.ts`) check the live site: they only read, need no account and make nothing. From your PC:

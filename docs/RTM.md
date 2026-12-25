@@ -36,16 +36,16 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 18 | 4 | 22 |
+| Verified | 18 | 5 | 23 |
 | Partly automated | 15 | 1 | 16 |
 | Not yet verified | 12 | 1 | 13 |
 | By hand | 0 | 0 | 0 |
 | Failing | 36 | 2 | 38 |
-| No case | 18 | 42 | 60 |
+| No case | 18 | 41 | 59 |
 | Status in the PRD or TRD contradicted by a case | 16 | 0 | 16 |
 | Not done, with no roadmap item | 8 | 3 | 11 |
 
-213 test cases; 157 of them have an automated test.
+214 test cases; 158 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **Most journeys are verified by tests.** Since 2026-12-22 the browser tests cover J-1 to J-7 (P1-22), and since 2026-12-24 J-8 to J-14 (P2-21), besides the API tests of the critical modules (P1-20, P1-21). A case of a later journey is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as the tests of wave 3 (P3-7) carry the case IDs.
@@ -372,7 +372,7 @@ TRD [section 4](TRD.md#4-availability-and-recovery).
 | AVL-2 | At most 24 hours of data lost | Partial | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted; `pull-backups.ps1` (PC) and `pull-backups.sh` (NAS) copy them off over a read-only SFTP account (`sshd-techlearn-pull.conf`) | PR #16; #49 (the pulls); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
 | AVL-3 | Back within 4 hours | Not met | Infrastructure 8, 9 | — | P1-18 | A timed restore drill | — | No case |
 | AVL-4 | A bad release undone in 15 minutes | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 | ADR-0018, ADR-0019; deployment.md | `TECHLEARN_TAG` and pull + up | None yet (a timed rollback) | Deploy records | — | No case |
-| AVL-5 | One failing part doesn't stop reading | Not measured | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | — | No case |
+| AVL-5 | One failing part doesn't stop reading | Met on the test stack | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | [TC-PLT-13](testing/cases/platform.md#tc-plt-13-readers-go-on-reading-while-a-part-is-down) | Verified |
 
 ### 6.3 Capacity
 

@@ -30,11 +30,11 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 
 ## 1. Summary
 
-- **212 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
+- **214 cases in 13 files**, one file per PRD area, in [`cases/`](cases/). Together they cover all 70 live and partial PRD requirements (section 6), and SER-1 to SER-10, which are built in #83 but still marked Planned until they are deployed (18 cases in [series.md](cases/series.md)). The other 19 planned requirements get their cases when they are built.
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
-- **204 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7 and since 2026-12-24 for J-8 to J-14). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
+- **206 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7 and since 2026-12-24 for J-8 to J-14). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
-- **45 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then sixteen more (TPF-6 to TPF-21).
+- **45 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then eighteen more (TPF-6 to TPF-23).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
 
 ## 2. Decisions of 2026-12-16
@@ -43,7 +43,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | TP-1 | Where do the test cases live? | **A catalogue in `docs/testing/cases/`**, one Markdown file per PRD area. Every case has an ID and the PRD IDs it proves. A case that is automated names its Playwright test, which carries the case ID in its title, and is no longer run by hand | One list of everything that must be true. The steps aren't written twice: the case is the specification of its test |
 | TP-2 | Where are a release's plan and results recorded? | **A GitHub issue per release**, from the template in section 5.3, labelled `release-test`. Results are ticked there; failures link the bug issues they raise. The issue closes when the release is deployed and the production check has passed | Fits the issues and milestones the roadmap uses (Roadmap RD-4). Nothing is committed per deploy |
-| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 212 cases. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
+| TP-3 | How much is written now? | **Full cases for every live and partial PRD requirement**, now | 212 cases then. Planned requirements get theirs with the feature, in the same pull request (Test Strategy TD-6) |
 
 ## 3. Scope
 
@@ -78,7 +78,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 | [live-data.md](cases/live-data.md) | 6.10 Live data (MQTT) | LIVE-1 to LIVE-5 | 10 |
 | [shop.md](cases/shop.md) | 6.11 Shop | SHOP-1, SHOP-2, SHOP-4 | 9 |
 | [admin.md](cases/admin.md) | 6.12 Administration | ADM-1 to ADM-6 | 14 |
-| [platform.md](cases/platform.md) | 6.13 Product qualities | PLT-1 to PLT-4 | 11 |
+| [platform.md](cases/platform.md) | 6.13 Product qualities | PLT-1 to PLT-4 | 13 |
 | [series.md](cases/series.md) | 6.5 Series | SER-1 to SER-10 | 17 |
 
 ### 4.2 A case
@@ -381,6 +381,8 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | TPF-19 | Low | Open (found while writing TC-LIVE-03, 2026-12-24) | The form to edit an MQTT bridge doesn't load the user name, the QoS and the reconnect delay: it opens with an empty name, 1 and 3000. Saving any change writes that QoS and delay; an empty user name is ignored, so it can't be removed | An admin who corrects a bridge's name also changes how it connects | Fill the form from the bridge |
 | TPF-20 | Low | Open (found by TC-MED-11, 2026-12-24) | A file's details in the asset library are read again after they open. A tag added before that answer comes disappears from the panel, though it is saved | On a slow connection an admin adds the tag twice | Drop the answer if something was changed meanwhile |
 | TPF-21 | Low | Open (found by TC-MED-10, 2026-12-25) | A file that a reader downloads from a download block is saved as "true.pdf". `ViewerDownload.vue` writes `download="true"` when the block has no file name, which the builder never asks for, and `/media` sends no name | Whoever downloads three files has true.pdf, true (1).pdf and true (2).pdf | Leave the attribute empty and send the library's name for the file in `Content-Disposition`, or put that name in the attribute |
+| TPF-22 | Medium | Open (found by TC-PLT-13, 2026-12-25) | While auth-svc is down, two groups see an empty page for about 12 seconds, also where nobody needs an account: whoever is signed in, and everyone whose browser has not been on the site before. The router waits for `auth.init()`, and so for the answer to `/auth/refresh`, before it shows anything. Someone signed in then looks signed out until a page is loaded with auth-svc back. Only a signed-out visitor who has been here before is spared | A newcomer or a learner takes the site for broken | Show public pages at once and renew the session beside them, or give up after two seconds |
+| TPF-23 | Medium | Open (found by TC-PLT-13, 2026-12-25) | While redis-cache is down, every request takes about two seconds longer, because Kong looks for its counters there each time; a page with several requests after each other takes four seconds and more. `GET /settings/theme` answers 500, though the theme is in MongoDB, so pages opened meanwhile have the built-in look | Reading works, but slowly and in the wrong look | A shorter time limit for Redis in Kong, and settings-svc reading MongoDB when its cache doesn't answer |
 
 ## 11. Follow-ups for other documents
 
