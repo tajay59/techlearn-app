@@ -34,7 +34,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 - **Each case** has an ID such as `TC-BLD-04`, the requirements it proves, who performs it, numbered steps and an expected result. It also says how it runs, and whether reading the code predicts it passes today.
 - **206 cases are meant for automation** in the end-to-end journeys (J-1 to J-18) or the services' API tests; their Playwright tests carry the case ID in their titles (`e2e/`, since 2026-12-22 for J-1 to J-7 and since 2026-12-24 for J-8 to J-14). **8 are manual**, and two automated ones also have a manual part (section 7): real phones, a screen reader, the keyboard, real inboxes and browsers.
 - **Each release gets a GitHub issue** from a template (section 5): what is in it, which cases to run, the results, and the bugs raised. Nothing is committed per deploy.
-- **45 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then eighteen more (TPF-6 to TPF-23).
+- **39 cases are expected to fail today** (section 9). Several failed on requirements the PRD marked Live; its draft 5 (2026-12-17) moved BLD-1, BLD-7, LRN-5, ACC-6, PUB-7, NTF-1, 2, 3 and 6, SHOP-4 and ADM-3 to Partial. The [traceability matrix](../RTM.md#7-statuses-the-cases-contradict) lists the Live requirements a case still contradicts. Writing the cases found five new problems (TPF-1 to TPF-5, section 10), and the tests written since then eighteen more (TPF-6 to TPF-23).
 - **EngSpec's acceptance criteria AC-01 to AC-30** are mapped in section 8: 20 kept, 8 changed by later decisions, 2 dropped.
 
 ## 2. Decisions of 2026-12-16
@@ -168,10 +168,10 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [READ-4](cases/reading.md#read-4-search) | TC-READ-08, TC-READ-09, TC-READ-10, TC-READ-11 | J-13 | TC-READ-09 |
 | [READ-5](cases/reading.md#read-5-phones) | TC-READ-12, TC-READ-13 | J-1 | — |
 | [READ-6](cases/reading.md#read-6-search-engines-and-shared-links) | TC-READ-14, TC-READ-15 | J-1 | TC-READ-15 |
-| [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | TC-LRN-02, TC-LRN-05 |
-| [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | TC-LRN-05, TC-LRN-06 |
-| [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | TC-LRN-06, TC-LRN-07, TC-LRN-09 |
-| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | TC-LRN-10, TC-LRN-11 |
+| [LRN-1](cases/learning.md#lrn-1-place-remembered-on-this-device) | TC-LRN-01, TC-LRN-02, TC-LRN-03, TC-LRN-05 | J-1, J-12 | TC-LRN-02 |
+| [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | — |
+| [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | — |
+| [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | — |
 | [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | TC-LRN-13 |
 | [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | TC-LRN-14 |
 | [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | — |
@@ -332,7 +332,6 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | TPF-14 | [This document](#10-findings) | TC-BLD-20 |
 | TPF-15 | [This document](#10-findings) | TC-MED-12 |
 | TPF-16 | [This document](#10-findings) | TC-LIVE-08 |
-| TPF-17 | [This document](#10-findings) | TC-LRN-05, TC-LRN-06, TC-LRN-07, TC-LRN-09, TC-LRN-10, TC-LRN-11 |
 | TPF-18 | [This document](#10-findings) | TC-LIVE-05, TC-LIVE-06 |
 | TPF-21 | [This document](#10-findings) | TC-MED-10 |
 | FLOW-1 | [APD](../APD.md#9-findings) | TC-NTF-01, TC-NTF-02, TC-NTF-03, TC-NTF-04, TC-NTF-07, TC-NTF-08, TC-NTF-09 |
@@ -376,7 +375,7 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 | TPF-14 | Low | Open (found by TC-BLD-20, 2026-12-24) | Restoring a version closes the list of versions at once, and the message "Restored to v*n*" is inside that list | The author sees the page change but isn't told which version it now is, or that it was saved as a new one | Show the message outside the list |
 | TPF-15 | Low | Open (found by TC-MED-12, 2026-12-24) | In Admin › Asset library, a file's "Used in" links go to `/admin/tutorials/<id>`, a page that doesn't exist | An admin who wants to see where a file is used gets "page not found" | Link to `/builder/<id>`, or to the tutorial's page |
 | TPF-16 | Medium | Open (found by TC-LIVE-08, 2026-12-24) | When a live block loses its connection, only the colour of its dot changes. No words say that the values are old, on the screen or to a screen reader | A reader can take an old reading for the present one. Colour alone also breaks PRD PLT-3 | Say it: "Connection lost, showing the last value", with when that was |
-| TPF-17 | High | Open (found by TC-LRN-07, 2026-12-24) | My Learning is always empty. `pages/profile.vue` asks for `/progress/`, with a slash at the end, which the API answers with 404, and the page shows that as "No tutorials started yet". The list's shape has changed too: the records are under `data`, in pages. And each card asks for its tutorial by ID, which only its author, editors and admins may read, so a learner would see "Tutorial unavailable" | PRD LRN-3 isn't met: learners who have read for weeks are told they haven't started. The progress itself is kept, and each tutorial's page uses it | Read `/progress` with `allPages`, as `utils/seriesProgress.ts` does, let that answer carry each published tutorial's title and address, and say so when it can't be read |
+| TPF-17 | High | Fixed on `main` ([PR #135](https://github.com/tajay59/techlearn/pull/135), 2026-12-25; found by TC-LRN-07); closes when deployed | My Learning is always empty. `pages/profile.vue` asks for `/progress/`, with a slash at the end, which the API answers with 404, and the page shows that as "No tutorials started yet". The list's shape has changed too: the records are under `data`, in pages. And each card asks for its tutorial by ID, which only its author, editors and admins may read, so a learner would see "Tutorial unavailable" | PRD LRN-3 isn't met: learners who have read for weeks are told they haven't started. The progress itself is kept, and each tutorial's page uses it | Read `/progress` with `allPages`, as `utils/seriesProgress.ts` does, let that answer carry each published tutorial's title and address, and say so when it can't be read |
 | TPF-18 | Medium | Open (found by TC-LIVE-05, 2026-12-24) | In the builder's preview the live-data blocks show a dash, though their edit view promises "live data in preview" | An author can't see whether a topic is right until the tutorial is published, or in the preview of a saved version | Use the reader's blocks in the preview, as the preview of a version does |
 | TPF-19 | Low | Open (found while writing TC-LIVE-03, 2026-12-24) | The form to edit an MQTT bridge doesn't load the user name, the QoS and the reconnect delay: it opens with an empty name, 1 and 3000. Saving any change writes that QoS and delay; an empty user name is ignored, so it can't be removed | An admin who corrects a bridge's name also changes how it connects | Fill the form from the bridge |
 | TPF-20 | Low | Open (found by TC-MED-11, 2026-12-24) | A file's details in the asset library are read again after they open. A tag added before that answer comes disappears from the panel, though it is saved | On a slow connection an admin adds the tag twice | Drop the answer if something was changed meanwhile |

@@ -36,14 +36,14 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 18 | 5 | 23 |
+| Verified | 21 | 5 | 26 |
 | Partly automated | 15 | 1 | 16 |
 | Not yet verified | 12 | 1 | 13 |
 | By hand | 0 | 0 | 0 |
-| Failing | 36 | 2 | 38 |
+| Failing | 33 | 2 | 35 |
 | No case | 18 | 41 | 59 |
-| Status in the PRD or TRD contradicted by a case | 16 | 0 | 16 |
-| Not done, with no roadmap item | 8 | 3 | 11 |
+| Status in the PRD or TRD contradicted by a case | 13 | 0 | 13 |
+| Not done, with no roadmap item | 6 | 3 | 9 |
 
 214 test cases; 158 of them have an automated test.
 <!-- /rtm:summary -->
@@ -169,10 +169,10 @@ PRD [section 6.2](PRD.md#62-learning-and-progress).
 
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
-| LRN-1 | Place remembered on this device | Must | Live | Data Schema 9, D-12; APD 5.3 | `/tutorial/[slug]` (browser storage) | Initial build; Data Schema D-12 not yet placed | [TC-LRN-01](testing/cases/learning.md#tc-lrn-01-an-anonymous-reader-resumes-where-they-stopped), [TC-LRN-02](testing/cases/learning.md#tc-lrn-02-home-offers-to-resume-the-last-tutorial), [TC-LRN-03](testing/cases/learning.md#tc-lrn-03-clearing-the-browsers-data-forgets-the-place), [TC-LRN-05](testing/cases/learning.md#tc-lrn-05-reading-done-before-signing-in) | Failing: TC-LRN-02 (TPF-6); TC-LRN-05 (TPF-17) |
-| LRN-2 | Progress saved to the account, on any device | Must | Live | TAD 8.1; Data Schema 5.7 | `GET /progress/resume`, `GET /progress/{tutorial_id}`, `PUT /progress/{tutorial_id}` | Initial build | [TC-LRN-04](testing/cases/learning.md#tc-lrn-04-progress-follows-a-learner-to-another-device), [TC-LRN-05](testing/cases/learning.md#tc-lrn-05-reading-done-before-signing-in), [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete) | Failing: TC-LRN-05 (TPF-17); TC-LRN-06 (TPF-17) |
-| LRN-3 | My started and finished tutorials | Should | Live | Data Schema 5.7; APD F-2 | `/profile`; `GET /progress` | Initial build; P2-8 (FLOW-4: a link to the profile) | [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete), [TC-LRN-07](testing/cases/learning.md#tc-lrn-07-profile-lists-started-and-finished-tutorials), [TC-LRN-08](testing/cases/learning.md#tc-lrn-08-a-learner-who-hasnt-started-anything), [TC-LRN-09](testing/cases/learning.md#tc-lrn-09-a-started-tutorial-that-is-no-longer-published) | Failing: TC-LRN-06 (TPF-17); TC-LRN-07 (TPF-17); TC-LRN-09 (TPF-17) |
-| LRN-4 | Quizzes and their results | Must | Live | Data Schema 5.7 | `quiz`; `POST /progress/{tutorial_id}/quiz` | Initial build | [TC-LRN-10](testing/cases/learning.md#tc-lrn-10-answer-a-quiz-and-see-the-result), [TC-LRN-11](testing/cases/learning.md#tc-lrn-11-try-a-quiz-again), [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz) | Failing: TC-LRN-10 (TPF-17); TC-LRN-11 (TPF-17) |
+| LRN-1 | Place remembered on this device | Must | Live | Data Schema 9, D-12; APD 5.3 | `/tutorial/[slug]` (browser storage) | Initial build; Data Schema D-12 not yet placed | [TC-LRN-01](testing/cases/learning.md#tc-lrn-01-an-anonymous-reader-resumes-where-they-stopped), [TC-LRN-02](testing/cases/learning.md#tc-lrn-02-home-offers-to-resume-the-last-tutorial), [TC-LRN-03](testing/cases/learning.md#tc-lrn-03-clearing-the-browsers-data-forgets-the-place), [TC-LRN-05](testing/cases/learning.md#tc-lrn-05-reading-done-before-signing-in) | Failing: TC-LRN-02 (TPF-6) |
+| LRN-2 | Progress saved to the account, on any device | Must | Live | TAD 8.1; Data Schema 5.7 | `GET /progress/resume`, `GET /progress/{tutorial_id}`, `PUT /progress/{tutorial_id}` | Initial build | [TC-LRN-04](testing/cases/learning.md#tc-lrn-04-progress-follows-a-learner-to-another-device), [TC-LRN-05](testing/cases/learning.md#tc-lrn-05-reading-done-before-signing-in), [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete) | Verified |
+| LRN-3 | My started and finished tutorials | Should | Live | Data Schema 5.7; APD F-2 | `/profile`; `GET /progress` | Initial build; P2-8 (FLOW-4: a link to the profile) | [TC-LRN-06](testing/cases/learning.md#tc-lrn-06-finishing-a-tutorial-marks-it-complete), [TC-LRN-07](testing/cases/learning.md#tc-lrn-07-profile-lists-started-and-finished-tutorials), [TC-LRN-08](testing/cases/learning.md#tc-lrn-08-a-learner-who-hasnt-started-anything), [TC-LRN-09](testing/cases/learning.md#tc-lrn-09-a-started-tutorial-that-is-no-longer-published) | Verified |
+| LRN-4 | Quizzes and their results | Must | Live | Data Schema 5.7 | `quiz`; `POST /progress/{tutorial_id}/quiz` | Initial build | [TC-LRN-10](testing/cases/learning.md#tc-lrn-10-answer-a-quiz-and-see-the-result), [TC-LRN-11](testing/cases/learning.md#tc-lrn-11-try-a-quiz-again), [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz) | Verified |
 | LRN-5 | Signed-out readers on quizzes and polls | Must | Partial | APD 5.3 | `quiz` (open; score saved when signed in), `poll` (not gated) | P2-16 (TPF-3) | [TC-LRN-12](testing/cases/learning.md#tc-lrn-12-a-signed-out-reader-answers-a-quiz), [TC-LRN-13](testing/cases/learning.md#tc-lrn-13-a-signed-out-reader-sees-log-in-to-participate-on-a-poll) | Failing: TC-LRN-13 (TPF-3) |
 | LRN-6 | Vote in polls and see the results | Should | Partial | Data Schema 5.19, D-7 | `poll` (votes kept only on the open page) | P2-16 | [TC-LRN-14](testing/cases/learning.md#tc-lrn-14-vote-in-a-poll-and-see-how-everyone-voted) | Failing: TC-LRN-14 (LRN-6 partial, TPF-3) |
 | LRN-7 | Flashcard and procedure progress saved | Should | Partial | Data Schema 5.7 | `procedure`; `GET`/`POST /progress/{tutorial_id}/flashcards/{block_id}/progress`, `…/procedure/{block_id}/progress` | Deploy PR #60 (P1-1); P2-16 | [TC-LRN-15](testing/cases/learning.md#tc-lrn-15-procedure-steps-stay-ticked), [TC-LRN-16](testing/cases/learning.md#tc-lrn-16-flashcard-progress-is-kept) | Verified |
@@ -468,10 +468,7 @@ Requirements the PRD calls Live, or the TRD calls Met, although at least one of 
 <!-- rtm:mismatches -->
 | Requirement | Status | What the cases show |
 |---|---|---|
-| LRN-1 | PRD: Live | Failing: TC-LRN-02 (TPF-6); TC-LRN-05 (TPF-17) |
-| LRN-2 | PRD: Live | Failing: TC-LRN-05 (TPF-17); TC-LRN-06 (TPF-17) |
-| LRN-3 | PRD: Live | Failing: TC-LRN-06 (TPF-17); TC-LRN-07 (TPF-17); TC-LRN-09 (TPF-17) |
-| LRN-4 | PRD: Live | Failing: TC-LRN-10 (TPF-17); TC-LRN-11 (TPF-17) |
+| LRN-1 | PRD: Live | Failing: TC-LRN-02 (TPF-6) |
 | ACC-3 | PRD: Live | Failing: TC-ACC-12 (FLOW-14) |
 | BLD-2 | PRD: Live | Failing: TC-BLD-06 (TPF-8) |
 | BLD-8 | PRD: Live | Failing: TC-BLD-20 (TPF-14) |
@@ -493,9 +490,7 @@ Requirements that aren't done, or that a case contradicts, whose Work cell names
 <!-- rtm:no-work -->
 | Requirement | Status | Verified |
 |---|---|---|
-| LRN-1 | PRD: Live | Failing: TC-LRN-02 (TPF-6); TC-LRN-05 (TPF-17) |
-| LRN-2 | PRD: Live | Failing: TC-LRN-05 (TPF-17); TC-LRN-06 (TPF-17) |
-| LRN-4 | PRD: Live | Failing: TC-LRN-10 (TPF-17); TC-LRN-11 (TPF-17) |
+| LRN-1 | PRD: Live | Failing: TC-LRN-02 (TPF-6) |
 | BLD-2 | PRD: Live | Failing: TC-BLD-06 (TPF-8) |
 | BLD-8 | PRD: Live | Failing: TC-BLD-20 (TPF-14) |
 | MED-5 | PRD: Live | Failing: TC-MED-10 (TPF-21) |

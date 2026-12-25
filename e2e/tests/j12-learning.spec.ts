@@ -59,7 +59,6 @@ async function answer(within: Locator, ...answers: string[]): Promise<void> {
 async function openMyLearning(page: Page): Promise<void> {
   await page.goto('/profile')
   await expect(page.getByRole('heading', { level: 1, name: 'My Learning' })).toBeVisible()
-  test.fail(true, 'TPF-17: the page is empty, whatever the learner has read')
 }
 
 /** The card of a tutorial in "My Learning". */
