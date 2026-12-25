@@ -44,7 +44,7 @@ It describes the data **as built**, from the code, and marks what is **planned**
 - **Two Redis instances hold short-lived data** ([ADR-0027](adr/0027-separate-durable-and-cache-redis.md)). The durable one keeps what must not vanish before it expires: editing locks, sign-up and password-reset codes, socket tickets and the video job queue. The cache keeps what can be lost: caches, Kong's rate-limit counters, live MQTT values and pub/sub.
 - **Uploaded files** live on two Docker volumes, or in an S3/R2 bucket. They are named by the asset's UUID, and uploads with the same content share one set of files.
 - **The browser keeps** unsaved builder work (IndexedDB), reading progress and the shop cart (localStorage), the refresh token (an httponly cookie) and the access token (memory).
-- **MongoDB and the files are backed up every night**, encrypted, and the newest 7 copies are kept, on the same server for now ([scripts/backup/](../scripts/backup/README.md)). Copies off the server (TRD AVL-2) are still to do.
+- **MongoDB and the files are backed up every night**, encrypted. The newest copy of each of the last 7 days and the 2 newest are kept, on the same server for now ([scripts/backup/](../scripts/backup/README.md)). Copies off the server (TRD AVL-2) are still to do.
 
 The most serious open findings:
 - **DATA-22:** events that fail are kept whole, one-time codes and invitation links included, and nothing expires them.
@@ -114,7 +114,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 
 | Store | Holds | Location | Durability | Backed up |
 |---|---|---|---|---|
-| MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
+| MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` only, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; 7 days kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
 | Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
@@ -1319,7 +1319,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
 | Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |
-| Backups | Today: the newest 7 nightly copies of MongoDB and the files (not Redis), on the server (`scripts/backup/`). Planned off-server copies (TRD AVL-2): 7 daily, 4 weekly, 6 monthly | Erased data stays in backups for 7 days today, and up to 6 months once off-server copies exist; the Privacy Policy must say so |
+| Backups | Today: the newest copy of each of the last 7 days, and the 2 newest, of MongoDB and the files (not Redis), on the server (`scripts/backup/`). Planned off-server copies (TRD AVL-2): 7 daily, 4 weekly, 6 monthly | Erased data stays in backups for 7 days today, and up to 6 months once off-server copies exist; the Privacy Policy must say so |
 
 ### 13.2 Version retention
 

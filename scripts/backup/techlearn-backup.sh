@@ -11,7 +11,8 @@
 #   SHA256SUMS, COMMIT
 # Every file is encrypted with age to the public keys in $AGE_RECIPIENTS.
 # The private key is not on the server, so a copy of these files alone
-# reveals nothing. Keeps the newest $KEEP runs.
+# reveals nothing. Keeps the newest run of each of the last $KEEP_DAYS days
+# that have one, and the $KEEP_NEWEST newest runs.
 #
 # Copies leave the server by being pulled: pull-backups.sh (a NAS or any
 # Linux machine) and pull-backups.ps1 (Windows) copy the runs over SFTP as
@@ -27,7 +28,8 @@ umask 077
 TECHLEARN_DIR="${TECHLEARN_DIR:-/opt/techlearn}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/techlearn}"
 AGE_RECIPIENTS="${AGE_RECIPIENTS:-/etc/techlearn-backup/recipients.txt}"
-KEEP="${KEEP:-7}"
+KEEP_DAYS="${KEEP_DAYS:-7}"          # the newest run of each of this many days
+KEEP_NEWEST="${KEEP_NEWEST:-2}"      # and this many newest runs, whatever their day
 MIN_FREE_GB="${MIN_FREE_GB:-10}"      # keep at least this much free after the backup
 MONGO_CONTAINER="${MONGO_CONTAINER:-techlearn-mongodb}"
 ASSET_CONTAINER="${ASSET_CONTAINER:-techlearn-asset-svc}"
@@ -55,6 +57,8 @@ finish() {
 trap finish EXIT
 hc start
 
+[[ "$KEEP_DAYS" =~ ^[1-9][0-9]*$ && "$KEEP_NEWEST" =~ ^[0-9]+$ ]] \
+  || die "KEEP_DAYS must be 1 or more, KEEP_NEWEST a whole number"
 command -v age >/dev/null || die "age is not installed"
 [[ -s "$AGE_RECIPIENTS" ]] || die "no age recipients in $AGE_RECIPIENTS"
 docker inspect "$MONGO_CONTAINER" >/dev/null 2>&1 || die "container $MONGO_CONTAINER not found"
@@ -114,12 +118,29 @@ mv "$work" "$BACKUP_DIR/$stamp"
 work=""
 log "backup written to $BACKUP_DIR/$stamp ($(du -sh "$BACKUP_DIR/$stamp" | cut -f1))"
 
-# Keep the newest $KEEP complete runs; remove leftovers of failed runs.
+# Reads run names, one per line; prints those to keep: the newest run of each
+# of the last $1 days that have one, and the $2 newest runs. A day is the UTC
+# date in the name. Each deploy makes a run too, so counting runs alone would
+# let a day of deploys push out the nights before it.
+keep_runs() {
+  sort -r | awk -v days="$1" -v newest="$2" '
+    {
+      keep = (NR <= newest)
+      day = substr($0, 1, 8)
+      if (!(day in seen)) { seen[day] = 1; if (++n <= days) keep = 1 }
+      if (keep) print
+    }'
+}
+
+# Remove leftovers of failed runs, and the complete runs that aren't kept.
+# Anything whose name isn't a run's stays.
 find "$BACKUP_DIR" -maxdepth 1 -name '.partial-*' -mmin +60 -exec rm -rf {} +
-mapfile -t runs < <(find "$BACKUP_DIR" -maxdepth 1 -mindepth 1 -type d -name '20*' -printf '%f\n' | sort)
-if (( ${#runs[@]} > KEEP )); then
-  for old in "${runs[@]:0:${#runs[@]}-KEEP}"; do
+mapfile -t runs < <(find "$BACKUP_DIR" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
+  | grep -E '^20[0-9]{6}T[0-9]{6}Z$' | sort)
+keep="$(printf '%s\n' "${runs[@]}" | keep_runs "$KEEP_DAYS" "$KEEP_NEWEST")"
+for old in "${runs[@]}"; do
+  if ! grep -qxF "$old" <<< "$keep"; then
     rm -rf "${BACKUP_DIR:?}/$old"
     log "removed old backup $old"
-  done
-fi
+  fi
+done

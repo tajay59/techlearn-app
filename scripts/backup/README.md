@@ -1,8 +1,8 @@
 # Backups
 
 `techlearn-backup.sh` runs every night on the production server
-(`techlearn-backup.timer`, about 03:15 server time). Each run writes a folder
-under `/var/backups/techlearn/` and the newest 7 are kept:
+(`techlearn-backup.timer`, about 03:15 server time), and `deploy.sh` runs it
+before every deploy. Each run writes a folder under `/var/backups/techlearn/`:
 
 | File | What |
 |---|---|
@@ -10,6 +10,10 @@ under `/var/backups/techlearn/` and the newest 7 are kept:
 | `media.tar.gz.age` | the `assets` and `videos` volumes |
 | `env.age` | the server's `.env`; `FERNET_KEY` in it is needed to read stored broker passwords, and `MFA_ENCRYPTION_KEY` to read authenticator-app secrets: without it nobody with two-step sign-in can sign in |
 | `SHA256SUMS`, `COMMIT` | checksums of the encrypted files; the commit that was checked out |
+
+Kept are the newest run of each of the last 7 days that have one, and the 2
+newest runs: at most 8. So a day of deploys doesn't push out the nights before
+it. A day is the UTC date in the run's name.
 
 Every file is encrypted with [age](https://age-encryption.org) to the public
 keys in `/etc/techlearn-backup/recipients.txt`. The private key is not on the
@@ -37,7 +41,8 @@ journalctl -u techlearn-backup.service -n 20  # check it
 ```
 
 Settings can be overridden in `/etc/techlearn-backup/backup.env`, for example
-`KEEP=14` or `MIN_FREE_GB=20`. The run refuses to start when the media copy
+`KEEP_DAYS=14` or `MIN_FREE_GB=20` (`KEEP_NEWEST` is the number of newest runs
+kept besides). The run refuses to start when the media copy
 would leave less than `MIN_FREE_GB` (default 10) free.
 
 ## Restore
@@ -105,7 +110,7 @@ visible to it.
 
 | Script | Runs on | Keeps |
 |---|---|---|
-| `pull-backups.ps1` | Your Windows PC, daily and at logon | The newest 7 |
+| `pull-backups.ps1` | Your Windows PC, daily and at logon | What the server keeps: the newest run of each of the last 7 days, and the 2 newest runs |
 | `pull-backups.sh` | A NAS or any Linux machine, every night | The newest run of each of the last 7 days, 4 weeks and 6 months |
 
 Both copy only the runs they will keep, check every file against the run's
@@ -143,15 +148,21 @@ restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... pc
 ssh-keygen -t ed25519 -f $HOME\.ssh\techlearn_pull -N '""'   # add the .pub line on the server
 # Once, to check the server's key and remember it:
 sftp -i $HOME\.ssh\techlearn_pull -o StrictHostKeyChecking=accept-new techlearn-pull@<server>
-# The Healthchecks.io ping URL of the "off-site (PC)" check, kept out of the task's command line:
+# The ping URL of the "off-site (PC)" check (or an Uptime Kuma push address, see below), kept out of the task's command line:
 Set-Content $HOME\.ssh\techlearn_pull_ping.txt '<ping URL>'
 $a = New-ScheduledTaskAction -Execute powershell.exe -Argument ('-NoProfile -ExecutionPolicy Bypass -File "C:\path\to\scripts\backup\pull-backups.ps1" ' +
   "-From techlearn-pull@<server> -Dest D:\TechLearnBackups -Key $HOME\.ssh\techlearn_pull -PingUrlFile $HOME\.ssh\techlearn_pull_ping.txt")
 $t = @((New-ScheduledTaskTrigger -Daily -At 9am), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+$t[1].Delay = 'PT3M'   # after logon the network needs a moment
 Register-ScheduledTask -TaskName 'TechLearn backup pull' -Action $a -Trigger $t `
-  -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2))
+  -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)
 Start-ScheduledTask 'TechLearn backup pull'
 ```
+
+Without the two battery settings, Windows doesn't start the task while a
+laptop runs on its battery. With `-MaxAgeHours 30`, a night without a backup
+counts as a fault the next day, not after 3 days.
 
 ### A NAS or a Linux machine
 
@@ -171,7 +182,7 @@ then run it every night after the server's backup, for example from cron:
 It needs bash, `sftp`, `sha256sum`, `awk` and `curl`.
 
 Once the NAS has pulled for a week without a miss, the server needs to keep
-only 2 nights: `KEEP=2` in `/etc/techlearn-backup/backup.env`.
+only 2 nights: `KEEP_DAYS=2` in `/etc/techlearn-backup/backup.env`.
 
 ## Healthchecks.io and the disk check
 
@@ -187,6 +198,16 @@ with it can report "all good".
 | disk | `techlearn-diskcheck.sh`, hourly: success while every disk is under 80% full, failure above | 1 hour, 1 hour |
 | off-site (PC) | `pull-backups.ps1` | 1 day, 2 days |
 | off-site (NAS) | `pull-backups.sh` | 1 day, 2 hours |
+
+Where Uptime Kuma runs on the PC that pulls, a **Push** monitor in it can take
+the place of "off-site (PC)": put its push address in the ping file. Give it a
+heartbeat interval of 172800 seconds (2 days), 1 retry and a retry interval of
+3600 seconds. `pull-backups.ps1` reports each good copy and each fault, and
+Uptime Kuma alerts after two faults in a row. A laptop is often without a
+connection, so not reaching the server counts as a fault only once the newest
+copy on the PC is older than `-MaxAgeHours`. The 2 days are for a task that no
+longer runs at all: Uptime Kuma counts them again each time it starts, so a PC
+that restarts more often than that doesn't get this last alert.
 
 The disk check, once, as root on the server:
 
