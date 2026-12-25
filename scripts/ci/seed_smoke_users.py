@@ -36,10 +36,10 @@ USERS = [
     ("editor", "editor", True),
     ("author", "author", True),
     ("viewer", "viewer", True),
-    ("student", "student", True),
-    ("second-student", "student", True),
+    ("student", "viewer", True),
+    ("second-student", "student", True),  # as someone who signed up before 0010
     ("new-editor", "editor", True),
-    ("inactive", "student", False),
+    ("inactive", "viewer", False),
 ]
 
 client = MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=10000)

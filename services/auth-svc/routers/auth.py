@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.auth import SecondStep, TokenResponse
+from techlearn_common.auth import account_role
 from techlearn_common.emails import find_by_email
 from techlearn_common.mongo import Database
 from utils import second_factor
@@ -198,7 +199,7 @@ async def me(
         "username": user["username"],
         "email": user["email"],
         "full_name": user["full_name"],
-        "role": user["role"],
+        "role": account_role(user["role"]),
         "is_active": user["is_active"],
         "created_at": user["created_at"],
         "last_login": user.get("last_login"),

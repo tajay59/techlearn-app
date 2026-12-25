@@ -178,7 +178,7 @@ async def verify_register(
         "email": email,
         "hashed_password": pending["hashed_password"],
         "full_name": pending["username"],
-        "role": "student",
+        "role": "viewer",
         "is_active": True,
         "created_at": datetime.now(UTC),
         "last_login": None,
@@ -195,7 +195,7 @@ async def verify_register(
         {
             "user_id": user_id,
             "username": pending["username"],
-            "role": "student",
+            "role": "viewer",
         },
     )
 

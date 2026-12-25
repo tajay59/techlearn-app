@@ -74,3 +74,17 @@ async def test_one_that_is_not_published_has_no_title(api, db, tokens, status):
 
 async def test_a_learner_who_has_not_started_anything(api, db, tokens):
     assert await listed(api, db, tokens.user("student"), []) == []
+
+
+async def test_the_track_has_the_name_it_has_now(api, db, tokens):
+    """The tutorial is linked to its track by ID, and keeps the name too."""
+    admin = tokens.user("admin").headers
+    track = await db.tracks.find_one({"name": "IoT"})
+    started = tutorial("published", track_id=track["_id"])
+    await db.tutorials.insert_one(started)
+    r = await api.put(
+        f"/api/v1/tracks/{track['_id']}", json={"name": "Sensors"}, headers=admin
+    )
+    assert r.status_code == 200, r.text
+    [row] = await listed(api, db, tokens.user("viewer"), [started["_id"]])
+    assert row["tutorial"]["category"] == "Sensors"

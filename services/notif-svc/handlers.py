@@ -67,7 +67,7 @@ async def handle_otp(payload: dict) -> None:
 
 async def handle_user_invited(payload: dict) -> None:
     to = payload["email"]
-    role = escape(payload.get("role", "student"))
+    role = escape(payload.get("role", "viewer"))
     full_name = escape(payload.get("full_name") or to.split("@")[0])
     days = int(payload.get("valid_days") or 7)
     link = f"{_SITE}/accept-invite?token={payload['invite_token']}"

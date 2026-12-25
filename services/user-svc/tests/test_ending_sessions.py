@@ -95,9 +95,9 @@ def update(s, **fields):
 @pytest.mark.parametrize(
     "fields, reason",
     [
-        (dict(role="student"), "role_changed"),
+        (dict(role="viewer"), "role_changed"),
         (dict(is_active=False), "deactivated"),
-        (dict(is_active=False, role="student"), "deactivated"),
+        (dict(is_active=False, role="viewer"), "deactivated"),
     ],
 )
 def test_a_new_role_or_a_deactivation_ends_all_of_the_persons_sessions(

@@ -13,6 +13,7 @@ from routers import (
     locks,
     notifications,
     pages,
+    polls,
     progress,
     publishing,
     series,
@@ -103,6 +104,7 @@ app.include_router(tutorials.router, prefix="/api/v1/tutorials", tags=["tutorial
 app.include_router(pages.router, prefix="/api/v1/tutorials", tags=["page-tree"])
 app.include_router(versions.router, prefix="/api/v1/tutorials", tags=["versions"])
 app.include_router(publishing.router, prefix="/api/v1/tutorials", tags=["publishing"])
+app.include_router(polls.router, prefix="/api/v1/tutorials", tags=["polls"])
 app.include_router(locks.router, prefix="/api/v1/tutorials", tags=["locks"])
 app.include_router(progress.router, prefix="/api/v1/progress", tags=["progress"])
 app.include_router(

@@ -10,12 +10,16 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
 - `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
+- `GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}`: a published poll's results, if its author shows them to the caller, and the caller's own vote. `POST …/votes` with `{"option_ids": [...]}` votes, once: a second vote answers `409`.
+- `PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` with `{"known": [...], "learning": [...]}` replaces what is stored about a deck, for starting it over.
 
 ### Changed
 
 - `DELETE /api/v1/tutorials/{id}` and `DELETE /api/v1/series/{id}` delete only what is archived. Any other status answers `409` with type `invalid-transition`: archive it first (`POST …/archive`). (D-5)
 - `DELETE /api/v1/users/{id}` keeps the person's name for the bylines of what they wrote. To a client the account is gone, as before: it isn't listed, and reading it answers `404`. (D-2)
 - E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
+- There is one reader role, `viewer`: signing up gives it, and accounts that were `student` answer with it. `student` is still accepted wherever a role is sent, and means `viewer`. A client that looks for `student` should look for `viewer`.
+- `PUT` and `POST` under `/api/v1/progress/{tutorial_id}` take progress in published tutorials only, and answer `404` for any other. A quiz score above `max_score`, and an ID longer than 128 characters, answer `422`.
 - `public_url` of a file is worked out for each answer, so it follows a change of CDN.
 
 ### Removed

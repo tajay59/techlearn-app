@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-153 operations in 9 services.
+156 operations in 9 services.
 
 ## auth-svc
 
@@ -54,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 70 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 73 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -84,6 +84,8 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/tutorials/{tutorial_id}/unpublish` | Unpublish | admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/push-live` | Publish a newer version without a new review | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/archive` | Archive | admin | — |
+| GET | `/api/v1/tutorials/{tutorial_id}/polls/{block_id}` | A poll's results, and the caller's vote | anyone | 600 a minute per client IP |
+| POST | `/api/v1/tutorials/{tutorial_id}/polls/{block_id}/votes` | Vote in a poll | signed-in | — |
 | GET | `/api/v1/tutorials/{tutorial_id}/lock` | Who holds the editing lock | signed-in | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/lock/acquire` | Take the editing lock | signed-in (+ rule) | — |
 | PUT | `/api/v1/tutorials/{tutorial_id}/lock/heartbeat` | Keep the editing lock | signed-in (+ rule) | — |
@@ -97,6 +99,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/progress/{tutorial_id}/quiz` | Record a quiz result | signed-in | — |
 | GET | `/api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` | Flashcards known and still being learned | signed-in | — |
 | POST | `/api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` | Mark a flashcard known or still being learned | signed-in | — |
+| PUT | `/api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` | Replace what is stored about a flashcard deck | signed-in | — |
 | GET | `/api/v1/progress/{tutorial_id}/procedure/{block_id}/progress` | Steps ticked in a procedure block | signed-in | — |
 | POST | `/api/v1/progress/{tutorial_id}/procedure/{block_id}/progress` | Tick or untick a procedure step | signed-in | — |
 | GET | `/api/v1/notifications` | The caller's notifications, newest first | signed-in | — |

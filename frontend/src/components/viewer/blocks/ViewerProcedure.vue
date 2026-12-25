@@ -48,11 +48,15 @@ async function loadProgress() {
   if (!url) return
   try {
     const res = await api.get<{ checked: string[] }>(url)
-    checked.value = new Set(res.data.checked ?? [])
+    // The author may have removed steps since.
+    const ids = new Set(steps.value.map(s => s.id))
+    checked.value = new Set((res.data.checked ?? []).filter(id => ids.has(id)))
   } catch {
     /* not yet saved */
   }
 }
+
+const unsaved = ref(false)
 
 async function saveProgress(stepId: string, isChecked: boolean) {
   if (!auth.isAuthenticated || !props.tutorialId || p.value.persist_progress === false) return
@@ -60,8 +64,9 @@ async function saveProgress(stepId: string, isChecked: boolean) {
   if (!url) return
   try {
     await api.post(url, { step_id: stepId, checked: isChecked })
+    unsaved.value = false
   } catch {
-    /* non-fatal */
+    unsaved.value = true
   }
 }
 
@@ -125,6 +130,7 @@ function dotSize(step: ProcedureStep, idx: number) {
           <span>{{ Math.round(progressPct) }}%</span>
         </div>
         <VProgressLinear
+          aria-label="Steps complete"
           :model-value="progressPct"
           :color="colour('success')"
           bg-color="var(--b-surface-2)"
@@ -267,6 +273,10 @@ function dotSize(step: ProcedureStep, idx: number) {
           </div>
         </VTimelineItem>
       </VTimeline>
+      <!-- The step is marked here, but not on the reader's account -->
+      <p v-if="unsaved" role="status" class="mt-3 text-sm text-b-muted">
+        Your last change wasn't saved. It is only on this page.
+      </p>
     </template>
   </div>
 </template>

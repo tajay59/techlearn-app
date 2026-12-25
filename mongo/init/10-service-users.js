@@ -22,6 +22,7 @@ const services = {
   tutorial: [
     "audit_log",
     "notifications",
+    "poll_votes",
     "progress",
     "scheduled_jobs",
     "series",

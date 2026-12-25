@@ -58,6 +58,7 @@ async def _handle_user_deleted(payload: dict):
     PRD PLT-7 promises it. Safe to repeat."""
     db, user_id = get_db(), payload["user_id"]
     await db.progress.delete_many({"user_id": either_form(user_id)})
+    await db.poll_votes.delete_many({"user_id": either_form(user_id)})
     await db.notifications.delete_many({"user_id": either_form(user_id)})
     await release_locks_of(get_redis(), user_id)
 

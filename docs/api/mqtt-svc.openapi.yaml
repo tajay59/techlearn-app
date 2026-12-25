@@ -38,7 +38,7 @@ paths:
       summary: List brokers
       description: |
         Every broker, oldest first, without passwords. Any signed-in user may call
-        it, students included, and sees each broker's address and username
+        it, viewers included, and sees each broker's address and username
         (finding API-7). The SPA calls it only from the admin page.
       operationId: list_brokers_api_v1_mqtt_brokers_get
       x-source: services/mqtt-svc/routers/brokers.py:list_brokers

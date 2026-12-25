@@ -54,6 +54,12 @@ INDEXES: list[Index] = [
         {"unique": True},
     ),
     ("progress", [("tutorial_id", ASCENDING)], {}),
+    (  # a reader's first vote is final (D-7); also counts a poll's votes
+        "poll_votes",
+        [("tutorial_id", ASCENDING), ("block_id", ASCENDING), ("user_id", ASCENDING)],
+        {"unique": True},
+    ),
+    ("poll_votes", [("user_id", ASCENDING)], {}),
     # The stats bar's active learners and reading hours, from recent records only.
     (
         "progress",

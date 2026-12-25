@@ -69,7 +69,7 @@ This is #15 in the documentation index. The [Test Strategy](../TEST_STRATEGY.md)
 |---|---|---|---|
 | [reading.md](cases/reading.md) | 6.1 Reading and discovery | READ-1 to READ-6 | 15 |
 | [learning.md](cases/learning.md) | 6.2 Learning and progress | LRN-1 to LRN-7 | 16 |
-| [accounts.md](cases/accounts.md) | 6.3 Accounts and access | ACC-1, ACC-2, ACC-3, ACC-4, ACC-5, ACC-6, ACC-8 | 22 |
+| [accounts.md](cases/accounts.md) | 6.3 Accounts and access | ACC-1, ACC-2, ACC-3, ACC-4, ACC-5, ACC-6, ACC-8, ACC-9 | 23 |
 | [builder.md](cases/builder.md) | 6.4 Authoring | BLD-1 to BLD-11 | 27 |
 | [blocks.md](cases/blocks.md) | 6.6 Blocks | BLK-1 | 10 |
 | [media.md](cases/media.md) | 6.7 Media | MED-1 to MED-6 | 15 |
@@ -172,8 +172,8 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [LRN-2](cases/learning.md#lrn-2-progress-saved-to-the-account) | TC-LRN-04, TC-LRN-05, TC-LRN-06 | J-12 | — |
 | [LRN-3](cases/learning.md#lrn-3-my-learning) | TC-LRN-06, TC-LRN-07, TC-LRN-08, TC-LRN-09 | J-12 | — |
 | [LRN-4](cases/learning.md#lrn-4-quizzes) | TC-LRN-10, TC-LRN-11, TC-LRN-12 | J-12 | — |
-| [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | TC-LRN-13 |
-| [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | TC-LRN-14 |
+| [LRN-5](cases/learning.md#lrn-5-signed-out-readers-on-quizzes-and-polls) | TC-LRN-12, TC-LRN-13 | J-12 | — |
+| [LRN-6](cases/learning.md#lrn-6-polls) | TC-LRN-14 | J-12 | — |
 | [LRN-7](cases/learning.md#lrn-7-flashcards-and-procedures) | TC-LRN-15, TC-LRN-16 | J-12 | TC-LRN-16 |
 | [ACC-1](cases/accounts.md#acc-1-sign-up) | TC-ACC-01, TC-ACC-02, TC-ACC-03, TC-ACC-04, TC-ACC-05, TC-ACC-06, TC-NTF-11 | J-2, J-3, J-15 | — |
 | [ACC-2](cases/accounts.md#acc-2-self-sign-up-on-and-off) | TC-ACC-07 | J-15 | — |
@@ -183,7 +183,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | [ACC-6](cases/accounts.md#acc-6-edit-my-profile) | TC-ACC-19 | J-17 | TC-ACC-19 |
 | ACC-7 | Written when it is built | — | — |
 | [ACC-8](cases/accounts.md#acc-8-invitations) | TC-ACC-20, TC-ACC-21, TC-ACC-22, TC-NTF-11 | J-2, J-3, J-15 | — |
-| ACC-9 | Written when it is built | — | — |
+| [ACC-9](cases/accounts.md#acc-9-one-reader-role) | TC-ACC-35 | J-2, J-15 | — |
 | [ACC-10](cases/accounts.md#acc-10-two-step-sign-in) | TC-ACC-24, TC-ACC-25, TC-ACC-29, TC-ACC-32, TC-ACC-33 | — | — |
 | [BLD-1](cases/builder.md#bld-1-create-a-tutorial) | TC-BLD-01, TC-BLD-02, TC-BLD-03, TC-BLD-04 | J-4 | TC-BLD-02, TC-BLD-03 |
 | [BLD-2](cases/builder.md#bld-2-blocks-on-a-page-grid) | TC-BLD-05, TC-BLD-06, TC-BLD-07 | J-4 | — |
@@ -323,7 +323,6 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | Finding | Where | Cases |
 |---|---|---|
 | TPF-2 | [This document](#10-findings) | TC-BLD-14 |
-| TPF-3 | [This document](#10-findings) | TC-LRN-13, TC-LRN-14 |
 | TPF-5 | [This document](#10-findings) | TC-ADM-09 |
 | TPF-6 | [This document](#10-findings) | TC-LRN-02 |
 | TPF-7 | [This document](#10-findings) | TC-BLK-10 |
@@ -355,7 +354,7 @@ Found while writing the cases, against `main` at `c6ca915`. Severity as in the A
 |---|---|---|---|---|---|
 | TPF-1 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | Nothing in the app calls `PUT /api/v1/tutorials/{id}`. A tutorial's title, description and track are set only when it is created on the Dashboard (`/builder/new` sets only title and description), and can't be changed afterwards. Difficulty, tags and the web address can't be set at all; the address is made from the title. The track is typed as free text ("Category") and isn't chosen from the tracks admins manage | PRD BLD-1 isn't met (PRD draft 5 marks it Partial). Tutorials made in the app have no difficulty or tags, so Learn's difficulty labels and search's filters miss them; a typo in a title stays in its address; Admin › Tracks and tutorials' tracks drift apart | A settings panel in the builder for title, address, track (from the tracks list), difficulty, tags and description, using the existing route. Decided 2026-12-18: authors change details only while the tutorial is a draft; after that only editors and admins do, live at once on a published tutorial (a review step stays P2-15). The address can change until the first publication |
 | TPF-2 | Medium | Open (probable) | The builder's Save never sends a version name (`saveManual()` is always called without one), and no screen can name or rename a version | PRD BLD-7's "save named versions" isn't possible. Under Data Schema D-1, unnamed versions that never went to review are pruned to the newest 50, so an author has no way to keep one | "Save as named version" with a name field, and rename in Versions |
-| TPF-3 | Medium | Open (probable) | The poll block has no sign-in gate and stores nothing: anyone can vote, the vote exists only in the open page and is gone after a reload, the "results" show only the reader's own choice, and "Vote again" allows repeat votes | PRD LRN-5 fails for polls and LRN-6 fails; the PRD's LRN-6 note ("kept only in the reader's own browser") overstates what is kept | The decided `poll_votes` (Data Schema: the first vote is final), the same gate as quizzes, and the author's results setting (PRD LRN-6 decision) |
+| TPF-3 | Medium | Fixed in P2-16 | The poll block has no sign-in gate and stores nothing: anyone can vote, the vote exists only in the open page and is gone after a reload, the "results" show only the reader's own choice, and "Vote again" allows repeat votes | PRD LRN-5 fails for polls and LRN-6 fails; the PRD's LRN-6 note ("kept only in the reader's own browser") overstates what is kept | The decided `poll_votes` (Data Schema: the first vote is final), the same gate as quizzes, and the author's results setting (PRD LRN-6 decision) |
 | TPF-4 | Medium | Fixed on `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60), 2026-12-18); closes when deployed | The video block frames its external address exactly as entered, with no sandbox. Only the providers' embed addresses play (a `youtube.com/watch` or `youtu.be` address shows the provider's error), and any `https` page can be framed | Authors paste the address from the browser and get a broken video. An author can frame any site without the limits that HTML embeds and simulations have; the Security model's data-flow F12 doesn't list this frame | Accept watch, short and Vimeo page addresses and build the embed address; frame only `youtube-nocookie.com` and `player.vimeo.com`; give the frame a sandbox that video players allow |
 | TPF-5 | Low | Open (probable) | The site name and description saved in Admin › Settings aren't read anywhere outside that page | PRD ADM-3 isn't met: changing them has no visible effect (PRD draft 5 marks it Partial) | Use them in the header, the footer, page titles and the home page's description, and in the server-built pages of TRD PERF-2 |
 | TPF-6 | Medium | Open (found by TC-LRN-02, 2026-12-22) | Home offers "Continue where you left off" only to someone signed in, though a reader without an account has their place kept on the device | PRD LRN-1 is met on the tutorial's own page only. Most readers have no account, so most never see the offer | Read the place kept on the device when nobody is signed in |

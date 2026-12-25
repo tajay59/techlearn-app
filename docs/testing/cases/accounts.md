@@ -14,7 +14,7 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 2. Read the code in the e-mail "Verify your TechLearn email" and enter it.
 3. Choose the button on the last step.
 
-**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role student. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12). Above the button, "Terms of Use" opens `/terms` and "Privacy Policy" opens `/privacy`, each in a new tab, and what was typed stays.
+**Expected:** Step 1 moves to "Verify your email" with a countdown of 5 minutes. Step 2 shows "Account created!" and the person is signed in, with the role viewer. Step 3 leads to the home page (FLOW-19: the button says "Go to dashboard"). Without the tick, step 1 stays and says "You must be 16 or older to create an account", and nothing is sent (Security SD-12). Above the button, "Terms of Use" opens `/terms` and "Privacy Policy" opens `/privacy`, each in a new tab, and what was typed stays.
 
 ### TC-ACC-02 A wrong code is refused, and repeated wrong codes stop
 
@@ -216,9 +216,9 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 
 *Proves* ACC-8 · *Run* auto, J-15 · *As* admin, invitee · *Today* pass
 
-1. Invite a new address with the role student and accept the invitation.
+1. Invite a new address with the role viewer and accept the invitation.
 
-**Expected:** The person is signed in as a student and lands on `/learn`.
+**Expected:** The person is signed in as a viewer and lands on `/learn`.
 
 ### TC-ACC-22 A used, expired or damaged invitation link
 
@@ -228,6 +228,18 @@ E-mails are read in Mailpit in the test stack (Test Strategy TC-4) and in a real
 2. Open an invitation link older than 7 days (clock control), and one with a changed token.
 
 **Expected:** Each shows "This invitation link is invalid or has expired. Ask an administrator to send a new one." with a Log in link; no password can be set.
+
+## ACC-9 One reader role
+
+### TC-ACC-35 Every reader is a viewer
+
+*Proves* ACC-9 · *Run* auto, API tests, J-15 · *As* admin, anonymous · *Today* pass
+
+1. Sign up as a new person. As an admin, find them in Admin › Users.
+2. Find an account from before, which was a student, and filter the list by Viewer.
+3. Open the role choices for a person, and for an invitation.
+
+**Expected:** Both people are viewers, and the filter lists both. Nothing on the page says "student".
 
 ## ACC-10 Two-step sign-in
 

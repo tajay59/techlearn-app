@@ -1,7 +1,7 @@
 """Remove what deleted tutorials left behind (DATA_SCHEMA 13.4, D-5).
 
 Deleting a tutorial used to remove only the tutorial: its versions, readers'
-progress, the notifications about it and the list of files picked for it
+progress and poll votes, the notifications about it and the list of files picked for it
 (`asset_refs`) stayed, pointing at nothing. Deleting one now removes them too;
 this removes those that earlier deletions left.
 
@@ -33,7 +33,7 @@ from config import settings  # noqa: E402
 
 NAME = "0002-tutorial-orphans"
 # The collections whose documents each belong to one tutorial, by `tutorial_id`.
-COLLECTIONS = ("versions", "progress", "notifications", "asset_refs")
+COLLECTIONS = ("versions", "progress", "notifications", "asset_refs", "poll_votes")
 
 
 def _forms(value) -> list:

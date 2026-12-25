@@ -353,6 +353,28 @@ operations:
           items: {$ref: '#/components/schemas/LockEntry'}
 
   # ── Progress ─────────────────────────────────────────────────────────────
+  GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}:
+    summary: A poll's results, and the caller's vote
+    description: |
+      Of a poll in a published tutorial; 404 for any other. `my_vote` is null
+      until the caller has voted, and an empty list when the author has removed the
+      option since. `results` is null when the author doesn't show them to this
+      reader: a poll shows its results to everyone, to those who have voted, or to
+      nobody. Counted at most every 30 seconds. An option's ID is in the block's
+      `choices`; one without has `o1`, `o2` and so on by its place.
+    roles: [anyone]
+    auth: optional
+    errors: [401, 404]
+
+  POST /api/v1/tutorials/{tutorial_id}/polls/{block_id}/votes:
+    summary: Vote in a poll
+    description: |
+      A reader's first vote is final (D-7): a second one answers 409. One option,
+      or several where the poll allows it; 422 for an option the poll doesn't have.
+      The answer is the same as the poll's own, with this vote in it.
+    roles: [signed-in]
+    errors: [404, 409]
+
   GET /api/v1/progress:
     summary: The caller's progress in every tutorial
     description: Latest reading first.
@@ -394,11 +416,9 @@ operations:
     description: |
       Creates the record if needed. 100 % marks the tutorial completed; a lower
       value later marks it not completed again. `time_spent_seconds` replaces the
-      stored value. Any tutorial's ID is accepted, published or not (DATA-17). No
-      record is created for a tutorial that doesn't exist, or that was deleted
-      while the reader had it open: 404 instead (DATA_SCHEMA 13.4). A record that
-      a failed clean-up left behind is still updated until migration 0002 removes
-      it.
+      stored value. Only a published tutorial takes progress: 404 for any other,
+      and for one that was unpublished or deleted while the reader had it open
+      (DATA_SCHEMA 13.4).
     roles: [signed-in]
     errors: [404]
     responses:
@@ -408,10 +428,9 @@ operations:
   POST /api/v1/progress/{tutorial_id}/quiz:
     summary: Record a quiz result
     description: |
-      The browser marks the quiz and sends the score; the server stores it as sent
-      (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
-      with reading progress, no record is created for a tutorial that doesn't
-      exist: 404 instead.
+      The browser marks the quiz and sends the score; the server refuses only a
+      score above `max_score` (DATA-17). Each attempt replaces the last and adds
+      one to `attempts`. Only in a published tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:
@@ -428,7 +447,18 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
     summary: Mark a flashcard known or still being learned
-    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
+    description: Only in a published tutorial, as reading progress.
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Recorded'}
+
+  PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
+    summary: Replace what is stored about a flashcard deck
+    description: |
+      For starting a deck over, which empties a list or both. Only in a published
+      tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:
@@ -445,7 +475,7 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
     summary: Tick or untick a procedure step
-    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
+    description: Only in a published tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:

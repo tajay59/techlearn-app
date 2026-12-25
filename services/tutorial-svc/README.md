@@ -1,14 +1,14 @@
 # tutorial-svc
 
-Tutorials and their page trees; versions, compare and restore; editing locks; the review and publishing workflow; tracks; reading progress, quiz, flashcard and procedure progress; in-app notifications; the audit log; admin analytics; the `/ws/notifications` and `/ws/mqtt` WebSockets. Part of [TechLearn](../../README.md).
+Tutorials and their page trees; versions, compare and restore; editing locks; the review and publishing workflow; tracks; reading progress, quiz, flashcard and procedure progress; votes in polls; in-app notifications; the audit log; admin analytics; the `/ws/notifications` and `/ws/mqtt` WebSockets. Part of [TechLearn](../../README.md).
 
 | | |
 |---|---|
 | **Port** | 8003, inside the Docker network only |
 | **Routes** | `/api/v1/tutorials/*`, `/api/v1/progress/*`, `/api/v1/notifications/*`, `/api/v1/tracks`, `/api/v1/series/*`, `/api/v1/audit-log` through Kong; the two WebSockets straight from nginx |
-| **Owns** | [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials), [`versions`](../../docs/DATA_SCHEMA.md#55-versions), [`tracks`](../../docs/DATA_SCHEMA.md#56-tracks), [`progress`](../../docs/DATA_SCHEMA.md#57-progress), [`notifications`](../../docs/DATA_SCHEMA.md#58-notifications), [`series`, `series_versions`](../../docs/DATA_SCHEMA.md#520-series-and-series_versions), [`audit_log`](../../docs/DATA_SCHEMA.md#518-audit_log), [`scheduled_jobs`](../../docs/DATA_SCHEMA.md#525-scheduled_jobs) |
+| **Owns** | [`tutorials`](../../docs/DATA_SCHEMA.md#54-tutorials), [`versions`](../../docs/DATA_SCHEMA.md#55-versions), [`tracks`](../../docs/DATA_SCHEMA.md#56-tracks), [`progress`](../../docs/DATA_SCHEMA.md#57-progress), [`notifications`](../../docs/DATA_SCHEMA.md#58-notifications), [`poll_votes`](../../docs/DATA_SCHEMA.md#519-poll_votes-decision-d-7), [`series`, `series_versions`](../../docs/DATA_SCHEMA.md#520-series-and-series_versions), [`audit_log`](../../docs/DATA_SCHEMA.md#518-audit_log), [`scheduled_jobs`](../../docs/DATA_SCHEMA.md#525-scheduled_jobs) |
 | **Redis** | Editing locks, caches of published tutorials and categories, and pub/sub for notifications and live MQTT data |
-| **Kafka** | Publishes `tutorial.saved`, `tutorial.submitted`, `tutorial.approved`, `tutorial.published`, `tutorial.unpublished`. Consumes the workflow events, `asset.ready` and `asset.failed`, which it turns into notifications, `user.deleted` (deletes the person's progress and notifications, releases their locks) and `session.ended` (closes WebSockets) |
+| **Kafka** | Publishes `tutorial.saved`, `tutorial.submitted`, `tutorial.approved`, `tutorial.published`, `tutorial.unpublished`. Consumes the workflow events, `asset.ready` and `asset.failed`, which it turns into notifications, `user.deleted` (deletes the person's progress, votes and notifications, releases their locks) and `session.ended` (closes WebSockets) |
 | **Documents** | TAD · [OpenAPI](../../docs/api/tutorial-svc.openapi.yaml) · [Data Schema](../../docs/DATA_SCHEMA.md) · Security model |
 
 ## Worth knowing

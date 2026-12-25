@@ -444,12 +444,13 @@ async def update_tutorial(
 
 async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
     """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
-    readers' progress, the notifications about it, the list of files picked for
+    readers' progress and poll votes, the notifications about it, the list of files picked for
     it (`asset_refs`, asset-svc's, until that is retired) and its editing lock.
     Older documents may hold the ID as a string, so both forms are matched."""
     either = {"tutorial_id": either_form(str(tutorial_id))}
     await db.versions.delete_many(either)
     await db.progress.delete_many(either)
+    await db.poll_votes.delete_many(either)
     await db.notifications.delete_many(either)
     await db.asset_refs.delete_many(either)
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")

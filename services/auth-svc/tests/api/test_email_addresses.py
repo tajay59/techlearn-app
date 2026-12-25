@@ -77,6 +77,7 @@ async def test_a_new_account_is_stored_in_small_letters(api, db, kafka_events):
     assert r.status_code == 201, r.text
     [user] = await db.users.find().to_list()
     assert user["email"] == "ann@example.org"
+    assert user["role"] == "viewer"  # the one role for readers (PRD ACC-9)
 
 
 @pytest.mark.parametrize("stored", STORED)

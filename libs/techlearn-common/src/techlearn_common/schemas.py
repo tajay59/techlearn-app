@@ -285,6 +285,18 @@ COLLECTIONS: dict[str, Collection] = {
             ),
         },
     ),
+    "poll_votes": Collection(
+        "tutorial-svc",
+        "tutorial_id block_id user_id option_ids created_at",
+        {
+            "_id": ID,
+            "tutorial_id": ID,
+            "block_id": TEXT,
+            "user_id": ID,
+            "option_ids": _list_of(TEXT, minItems=1),
+            "created_at": DATE,
+        },
+    ),
     "notifications": Collection(
         "tutorial-svc",
         "user_id event message tutorial_id read created_at",

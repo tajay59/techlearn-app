@@ -13,7 +13,7 @@ import jwt
 
 from config import settings
 from models.auth import TokenResponse
-from techlearn_common.auth import ALGORITHM, key_id, load_private_key
+from techlearn_common.auth import ALGORITHM, account_role, key_id, load_private_key
 
 ISSUER = "techlearn-jwt"
 
@@ -24,7 +24,7 @@ _headers = {"kid": key_id(_signing_key)}
 def create_access_token(user_id: str, role: str, session_id: str) -> str:
     claims = {
         "sub": user_id,
-        "role": role,
+        "role": account_role(role),
         "sid": session_id,
         "type": "access",
         "iss": ISSUER,

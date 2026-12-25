@@ -1,18 +1,23 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
+from techlearn_common.auth import account_role
 from techlearn_common.emails import EmailAddress
 
-Role = Literal["admin", "author", "editor", "viewer", "student"]
+# `student`, the readers' role before `viewer`, is taken for `viewer`: older
+# accounts hold it, and a page opened before the update still sends it.
+Role = Annotated[
+    Literal["admin", "author", "editor", "viewer"], BeforeValidator(account_role)
+]
 InviteStatus = Literal["active", "pending", "disabled"]
 
 
 class UserInvite(BaseModel):
     email: EmailAddress
     full_name: str
-    role: Role = "student"
+    role: Role = "viewer"
 
 
 class UserUpdate(BaseModel):

@@ -155,7 +155,7 @@ operations:
   POST /api/v1/auth/register/verify:
     summary: Finish signing up
     description: |
-      Checks the code, creates a `student` account, publishes `user.created`,
+      Checks the code, creates a `viewer` account, publishes `user.created`,
       returns an access token and sets the `refresh_token` cookie.
     roles: [anyone]
     errors: [400, 409]
@@ -346,7 +346,7 @@ schemas:
       last_login: {type: [string, 'null'], format: date-time}
   Role:
     type: string
-    enum: [admin, author, editor, viewer, student]
+    enum: [admin, author, editor, viewer]
   ResetToken:
     type: object
     required: [reset_token]

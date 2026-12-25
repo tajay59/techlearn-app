@@ -1176,6 +1176,108 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/tutorials/{tutorial_id}/polls/{block_id}:
+    get:
+      tags:
+      - polls
+      summary: A poll's results, and the caller's vote
+      description: |
+        Of a poll in a published tutorial; 404 for any other. `my_vote` is null
+        until the caller has voted, and an empty list when the author has removed the
+        option since. `results` is null when the author doesn't show them to this
+        reader: a poll shows its results to everyone, to those who have voted, or to
+        nobody. Counted at most every 30 seconds. An option's ID is in the block's
+        `choices`; one without has `o1`, `o2` and so on by its place.
+      operationId: get_poll_api_v1_tutorials__tutorial_id__polls__block_id__get
+      x-source: services/tutorial-svc/routers/polls.py:get_poll
+      x-roles:
+      - anyone
+      x-kong-route: tutorial-read-routes
+      x-rate-limit:
+      - 600 a minute per client IP
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      - name: block_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          title: Block Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/tutorials/{tutorial_id}/polls/{block_id}/votes:
+    post:
+      tags:
+      - polls
+      summary: Vote in a poll
+      description: |
+        A reader's first vote is final (D-7): a second one answers 409. One option,
+        or several where the poll allows it; 422 for an option the poll doesn't have.
+        The answer is the same as the poll's own, with this vote in it.
+      operationId: vote_api_v1_tutorials__tutorial_id__polls__block_id__votes_post
+      x-source: services/tutorial-svc/routers/polls.py:vote
+      x-roles:
+      - signed-in
+      x-kong-route: tutorial-write-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      - name: block_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          title: Block Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Vote'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/lock:
     get:
       tags:
@@ -1500,11 +1602,9 @@ paths:
       description: |
         Creates the record if needed. 100 % marks the tutorial completed; a lower
         value later marks it not completed again. `time_spent_seconds` replaces the
-        stored value. Any tutorial's ID is accepted, published or not (DATA-17). No
-        record is created for a tutorial that doesn't exist, or that was deleted
-        while the reader had it open: 404 instead (DATA_SCHEMA 13.4). A record that
-        a failed clean-up left behind is still updated until migration 0002 removes
-        it.
+        stored value. Only a published tutorial takes progress: 404 for any other,
+        and for one that was unpublished or deleted while the reader had it open
+        (DATA_SCHEMA 13.4).
       operationId: upsert_progress_api_v1_progress__tutorial_id__put
       x-source: services/tutorial-svc/routers/progress.py:upsert_progress
       x-roles:
@@ -1544,10 +1644,9 @@ paths:
       - progress
       summary: Record a quiz result
       description: |
-        The browser marks the quiz and sends the score; the server stores it as sent
-        (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
-        with reading progress, no record is created for a tutorial that doesn't
-        exist: 404 instead.
+        The browser marks the quiz and sends the score; the server refuses only a
+        score above `max_score` (DATA-17). Each attempt replaces the last and adds
+        one to `attempts`. Only in a published tutorial, as reading progress.
       operationId: submit_quiz_api_v1_progress__tutorial_id__quiz_post
       x-source: services/tutorial-svc/routers/progress.py:submit_quiz
       x-roles:
@@ -1623,8 +1722,7 @@ paths:
       tags:
       - progress
       summary: Mark a flashcard known or still being learned
-      description: As with reading progress, no record is created for a tutorial that doesn't exist; 404
-        instead.
+      description: Only in a published tutorial, as reading progress.
       operationId: save_flashcard_progress_api_v1_progress__tutorial_id__flashcards__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_flashcard_progress
       x-roles:
@@ -1644,6 +1742,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
           title: Block Id
       requestBody:
         required: true
@@ -1651,6 +1750,53 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FlashcardUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recorded'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    put:
+      tags:
+      - progress
+      summary: Replace what is stored about a flashcard deck
+      description: |
+        For starting a deck over, which empties a list or both. Only in a published
+        tutorial, as reading progress.
+      operationId: replace_flashcard_progress_api_v1_progress__tutorial_id__flashcards__block_id__progress_put
+      x-source: services/tutorial-svc/routers/progress.py:replace_flashcard_progress
+      x-roles:
+      - signed-in
+      x-kong-route: progress-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      - name: block_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          title: Block Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Flashcards'
       responses:
         '200':
           description: Successful Response
@@ -1706,8 +1852,7 @@ paths:
       tags:
       - progress
       summary: Tick or untick a procedure step
-      description: As with reading progress, no record is created for a tutorial that doesn't exist; 404
-        instead.
+      description: Only in a published tutorial, as reading progress.
       operationId: save_procedure_progress_api_v1_progress__tutorial_id__procedure__block_id__progress_post
       x-source: services/tutorial-svc/routers/progress.py:save_procedure_progress
       x-roles:
@@ -1727,6 +1872,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
           title: Block Id
       requestBody:
         required: true
@@ -3612,6 +3758,8 @@ components:
       properties:
         card_id:
           type: string
+          maxLength: 128
+          minLength: 1
           title: Card Id
         known:
           type: boolean
@@ -3621,6 +3769,29 @@ components:
       required:
       - card_id
       title: FlashcardUpdate
+    Flashcards:
+      properties:
+        known:
+          items:
+            type: string
+            maxLength: 128
+            minLength: 1
+          type: array
+          maxItems: 1000
+          title: Known
+        learning:
+          items:
+            type: string
+            maxLength: 128
+            minLength: 1
+          type: array
+          maxItems: 1000
+          title: Learning
+      type: object
+      required:
+      - known
+      - learning
+      title: Flashcards
     Health:
       type: object
       required:
@@ -3773,6 +3944,19 @@ components:
         ok:
           type: boolean
           const: true
+    OptionVotes:
+      properties:
+        option_id:
+          type: string
+          title: Option Id
+        votes:
+          type: integer
+          title: Votes
+      type: object
+      required:
+      - option_id
+      - votes
+      title: OptionVotes
     PageMeta:
       properties:
         total:
@@ -3888,6 +4072,42 @@ components:
       - data
       - meta
       title: Page[TutorialResponse]
+    PollResponse:
+      properties:
+        my_vote:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: My Vote
+        results:
+          anyOf:
+          - $ref: '#/components/schemas/PollTotals'
+          - type: 'null'
+      type: object
+      required:
+      - my_vote
+      - results
+      title: PollResponse
+      description: |-
+        `my_vote` is null until the reader has voted; `results` is null when the
+        author doesn't show them to this reader.
+    PollTotals:
+      properties:
+        voters:
+          type: integer
+          title: Voters
+        options:
+          items:
+            $ref: '#/components/schemas/OptionVotes'
+          type: array
+          title: Options
+      type: object
+      required:
+      - voters
+      - options
+      title: PollTotals
     Problem:
       type: object
       description: |
@@ -3930,6 +4150,8 @@ components:
       properties:
         step_id:
           type: string
+          maxLength: 128
+          minLength: 1
           title: Step Id
         checked:
           type: boolean
@@ -4055,6 +4277,7 @@ components:
         last_block_id:
           anyOf:
           - type: string
+            maxLength: 128
           - type: 'null'
           title: Last Block Id
         time_spent_seconds:
@@ -4212,6 +4435,8 @@ components:
       properties:
         quiz_block_id:
           type: string
+          maxLength: 128
+          minLength: 1
           title: Quiz Block Id
         score:
           type: integer
@@ -5177,6 +5402,20 @@ components:
           enum:
           - manual
           - autosave
+    Vote:
+      properties:
+        option_ids:
+          items:
+            type: string
+            maxLength: 64
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Option Ids
+      type: object
+      required:
+      - option_ids
+      title: Vote
     WorkflowState:
       type: object
       required:
