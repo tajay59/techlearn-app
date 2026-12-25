@@ -55,7 +55,7 @@ const ASPECT_MAP: Record<string, string> = {
 }
 
 const videoWrapperStyle = computed(() => {
-  const s: Record<string, string> = { width: '100%', overflow: 'hidden', backgroundColor: '#000' }
+  const s: Record<string, string> = { width: '100%', overflow: 'hidden', backgroundColor: 'black' }
   if (props.videoBorderRadius) s.borderRadius = props.videoBorderRadius
   const ar = props.aspectRatio ?? '16:9'
   if (ar === 'custom') {
@@ -128,10 +128,10 @@ const shellStyle = computed(() => {
         <!-- Any other address isn't framed -->
         <div
           v-else-if="isUnsupported"
-          class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
+          class="w-full h-full flex flex-col items-center justify-center gap-2 text-white px-4 text-center"
         >
-          <AppIcon icon="videocam_off" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-300"
+          <AppIcon icon="videocam_off" class="text-4xl opacity-60" />
+          <span class="text-[13px]"
             >This video can't be shown: only YouTube and Vimeo videos can be embedded.</span
           >
         </div>
@@ -149,17 +149,20 @@ const shellStyle = computed(() => {
         />
 
         <!-- Empty state -->
-        <div v-else class="w-full h-full flex flex-col items-center justify-center gap-2">
-          <AppIcon icon="play_circle" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-300">No video source set</span>
+        <div
+          v-else
+          class="w-full h-full flex flex-col items-center justify-center gap-2 text-white"
+        >
+          <AppIcon icon="play_circle" class="text-4xl opacity-60" />
+          <span class="text-[13px]">No video source set</span>
         </div>
       </div>
 
       <!-- Caption -->
-      <p v-if="caption" class="text-center text-sm text-gray-600 mt-2 px-2">{{ caption }}</p>
+      <p v-if="caption" class="mt-2.5 text-center text-[13px] text-b-muted">{{ caption }}</p>
 
       <!-- Credits -->
-      <p v-if="credits" class="text-[11px] text-gray-600 italic mt-1 px-2 text-right">
+      <p v-if="credits" class="mt-1 text-right text-[12px] text-b-muted">
         {{ credits }}
       </p>
     </div>

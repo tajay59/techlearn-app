@@ -27,13 +27,13 @@ const columns = computed<ComparisonColumn[]>(() => p.value.columns ?? [])
 const rows = computed<ComparisonRow[]>(() => p.value.rows ?? [])
 
 const showHighlight = computed(() => p.value.show_highlight !== false)
-const bestColor = computed(() => p.value.highlight_best_color || '#dcfce7')
-const worstColor = computed(() => p.value.highlight_worst_color || '#fee2e2')
+const bestColor = computed(() => p.value.highlight_best_color || 'var(--st-success-tint)')
+const worstColor = computed(() => p.value.highlight_worst_color || 'var(--st-danger-tint)')
 const stickyLabelCol = computed(() => p.value.sticky_label_col !== false)
 const striped = computed(() => !!p.value.striped)
 const showUnits = computed(() => p.value.show_units !== false)
-const headerBg = computed(() => p.value.header_bg || '#f9fafb')
-const headerColor = computed(() => p.value.header_color || '#374151')
+const headerBg = computed(() => p.value.header_bg || 'var(--b-surface)')
+const headerColor = computed(() => p.value.header_color || 'var(--b-ink)')
 
 /**
  * A badge's colour, if its text reads on the wash of itself over the header;
@@ -62,12 +62,10 @@ const labelThStyle = computed((): CSSProperties => ({
   color: headerColor.value,
   minWidth: '140px',
   padding: '10px 14px',
-  borderBottom: '2px solid #e5e7eb',
+  borderBottom: '1px solid var(--b-border-2)',
   textAlign: 'left' as const,
-  fontSize: '11px',
+  fontSize: '13px',
   fontWeight: '600',
-  textTransform: 'uppercase' as const,
-  letterSpacing: '0.04em',
   whiteSpace: 'nowrap' as const,
 }))
 
@@ -75,7 +73,7 @@ const colThStyle = computed(() => (_col: ComparisonColumn) => ({
   backgroundColor: headerBg.value,
   color: headerColor.value,
   minWidth: '140px',
-  borderBottom: '2px solid #e5e7eb',
+  borderBottom: '1px solid var(--b-border-2)',
   textAlign: 'center' as const,
   verticalAlign: 'bottom' as const,
   padding: '0',
@@ -85,11 +83,11 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
   position: stickyLabelCol.value ? 'sticky' : 'static',
   left: '0',
   zIndex: stickyLabelCol.value ? '1' : 'auto',
-  backgroundColor: striped.value && ri % 2 === 1 ? '#f9fafb' : '#ffffff',
+  backgroundColor: striped.value && ri % 2 === 1 ? 'var(--b-surface)' : 'var(--b-card)',
   padding: '10px 14px',
-  borderBottom: '1px solid #f3f4f6',
+  borderBottom: '1px solid var(--b-border)',
   fontWeight: '500',
-  color: '#374151',
+  color: 'var(--b-ink)',
   fontSize: '13px',
   whiteSpace: 'nowrap' as const,
 }))
@@ -100,18 +98,23 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
     <!-- Empty state -->
     <div
       v-if="columns.length === 0"
-      class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-10"
+      class="flex flex-col items-center justify-center gap-2 bg-b-surface rounded-brand py-10"
     >
-      <AppIcon icon="table_view" class="text-4xl text-gray-300" />
-      <span class="text-xs text-gray-600">No columns configured</span>
+      <AppIcon icon="table_view" class="text-4xl text-b-faint" />
+      <span class="text-xs text-b-muted">No columns configured</span>
     </div>
 
     <template v-else>
       <!-- Title -->
-      <p v-if="p.title" class="text-base font-semibold text-gray-800 mb-3">{{ p.title }}</p>
+      <p v-if="p.title" class="display mb-3 text-[17px] font-semibold text-b-ink">{{ p.title }}</p>
 
       <!-- Scrollable table wrapper -->
-      <div class="overflow-x-auto rounded-xl border border-gray-200">
+      <div
+        class="overflow-x-auto rounded-brand border border-b-border"
+        tabindex="0"
+        role="region"
+        :aria-label="p.title || 'Comparison table'"
+      >
         <table class="w-full border-collapse" style="min-width: 100%">
           <thead>
             <tr>
@@ -138,8 +141,8 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
                   >
                   <span
                     v-if="col.subtitle"
-                    class="text-[11px] leading-tight"
-                    style="color: #9ca3af"
+                    class="text-[12px] font-normal leading-tight"
+                    :style="{ color: headerColor }"
                     >{{ col.subtitle }}</span
                   >
                   <VChip
@@ -159,12 +162,12 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
             <tr
               v-for="(row, ri) in rows"
               :key="row.id"
-              :class="striped && ri % 2 === 1 ? 'bg-gray-50' : 'bg-white'"
+              :class="striped && ri % 2 === 1 ? 'bg-b-surface' : 'bg-b-card'"
             >
               <!-- Row label -->
               <td :style="labelTdStyle(ri)">
                 {{ row.label }}
-                <span v-if="showUnits && row.unit" class="text-[11px] text-gray-600 ml-1">{{
+                <span v-if="showUnits && row.unit" class="text-[12px] text-b-muted ml-1">{{
                   row.unit
                 }}</span>
               </td>
@@ -173,28 +176,27 @@ const labelTdStyle = computed(() => (ri: number): CSSProperties => ({
               <td
                 v-for="(col, ci) in columns"
                 :key="col.id"
-                class="text-center text-[13px] text-gray-700"
-                style="padding: 10px 14px; border-bottom: 1px solid #f3f4f6; vertical-align: middle"
+                class="text-center text-[14px] text-b-ink"
+                style="
+                  padding: 10px 14px;
+                  border-bottom: 1px solid var(--b-border);
+                  vertical-align: middle;
+                "
                 :style="{ backgroundColor: cellBg(cellAt(row, ci)) || undefined }"
               >
                 <span v-html="renderInlineMarkdown(cellAt(row, ci).value)" class="leading-snug" />
                 <template v-if="showHighlight && cellAt(row, ci).highlight">
-                  <span
-                    v-if="cellAt(row, ci).highlight === 'best'"
-                    class="ml-1 text-[11px] font-semibold text-green-600"
-                    >↑</span
-                  >
-                  <span v-else class="ml-1 text-[11px] font-semibold text-red-500">↓</span>
+                  <!-- In words too, as an author may choose any two colours -->
+                  <span class="ml-1.5 whitespace-nowrap text-[12px] font-medium text-b-ink2">{{
+                    cellAt(row, ci).highlight === 'best' ? '↑ best' : '↓ worst'
+                  }}</span>
                 </template>
               </td>
             </tr>
 
             <!-- No rows state -->
             <tr v-if="rows.length === 0">
-              <td
-                :colspan="columns.length + 1"
-                class="text-center text-xs text-gray-600 italic py-8"
-              >
+              <td :colspan="columns.length + 1" class="py-8 text-center text-[13px] text-b-muted">
                 No data
               </td>
             </tr>

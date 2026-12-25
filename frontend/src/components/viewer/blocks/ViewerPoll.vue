@@ -92,126 +92,94 @@ const shellStyle = computed(() => {
 <template>
   <div :style="outerStyle">
     <div :style="shellStyle">
-      <div class="rounded-2xl border border-gray-200 overflow-hidden">
+      <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
         <!-- Header -->
-        <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50">
-          <AppIcon icon="ballot" class="text-[18px] text-gray-400" />
-          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Poll</span>
-          <span v-if="multiple" class="ml-auto text-[11px] text-gray-600">Multiple choice</span>
+        <div
+          class="flex items-center gap-2 border-b border-b-border bg-b-surface px-4 py-2.5 sm:px-5"
+        >
+          <AppIcon icon="ballot" size="18" class="text-b-muted" />
+          <span class="text-[14px] font-semibold text-b-ink">Poll</span>
+          <span v-if="multiple" class="ml-auto font-mono text-[12px] text-b-muted"
+            >Multiple choice</span
+          >
         </div>
 
-        <!-- Body -->
-        <div class="px-5 py-4 space-y-4">
+        <div class="px-4 py-5 sm:px-5">
           <!-- Empty state -->
-          <div v-if="!question && !opts.length" class="text-center py-6 text-gray-600">
-            <AppIcon icon="ballot" class="text-3xl block mb-1 text-gray-300" />
-            <span class="text-xs">No poll configured</span>
+          <div v-if="!question && !opts.length" class="py-4 text-center text-[13px] text-b-muted">
+            No poll configured
           </div>
 
           <template v-else>
-            <!-- Question -->
-            <p v-if="question" class="font-medium text-gray-900 text-sm leading-snug">
+            <p
+              v-if="question"
+              class="mb-3 max-w-(--reading-measure) text-[16px] font-semibold leading-snug text-b-ink"
+            >
               {{ question }}
             </p>
 
-            <!-- Options -->
+            <!-- Options: once voted, each row holds its share as a bar -->
             <div class="space-y-2">
               <button
                 v-for="(opt, i) in opts"
                 :key="i"
-                class="w-full text-left rounded-xl border transition-all overflow-hidden"
+                type="button"
+                class="relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-brand border px-3.5 py-2 text-left text-[15px] text-b-ink transition-colors"
                 :class="[
-                  submitted ? 'cursor-default' : 'cursor-pointer',
-                  selected.has(i) && !submitted ? 'border-blue-400 bg-blue-50' : '',
-                  submitted && selected.has(i) ? 'border-blue-400' : '',
-                  !selected.has(i) || submitted ? 'border-gray-200' : '',
+                  submitted ? 'cursor-default' : 'cursor-pointer hover:bg-b-surface',
+                  selected.has(i)
+                    ? submitted
+                      ? 'border-brand'
+                      : 'border-brand bg-brand/8'
+                    : submitted
+                      ? 'border-b-border'
+                      : 'border-b-border2',
                 ]"
+                :aria-pressed="selected.has(i)"
                 :disabled="submitted"
                 @click="toggle(i)"
               >
-                <!-- Results bar (shown after submit + showResultsAfter) -->
-                <div
+                <span
                   v-if="submitted && showResultsAfter"
-                  class="relative px-4 py-2.5 flex items-center gap-3"
+                  class="absolute inset-y-0 left-0"
+                  :class="selected.has(i) ? 'bg-brand/14' : 'bg-b-surface2'"
+                  :style="{ width: `${pct(i)}%` }"
+                />
+                <span
+                  class="relative grid size-4.5 shrink-0 place-items-center border"
+                  :class="[
+                    multiple ? 'rounded-chip' : 'rounded-full',
+                    selected.has(i) ? 'border-brand bg-brand text-brand-on' : 'border-b-subtle',
+                  ]"
                 >
-                  <div
-                    class="absolute inset-0 transition-all duration-500 rounded-xl"
-                    :class="selected.has(i) ? 'bg-blue-100' : 'bg-gray-50'"
-                    :style="{ width: `${pct(i)}%` }"
-                  />
-                  <span
-                    class="relative w-4 h-4 rounded shrink-0 flex items-center justify-center text-[10px] border-2"
-                    :class="
-                      selected.has(i)
-                        ? 'border-blue-500 bg-blue-500 text-white'
-                        : 'border-gray-300 bg-white'
-                    "
-                  >
-                    <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
-                  </span>
-                  <span class="relative text-sm text-gray-700 flex-1">{{ opt }}</span>
-                  <span
-                    class="relative text-xs font-medium"
-                    :class="selected.has(i) ? 'text-blue-600' : 'text-gray-600'"
-                  >
-                    {{ pct(i) }}%
-                  </span>
-                </div>
-
-                <!-- Voting UI (before submit) -->
-                <div v-else class="px-4 py-2.5 flex items-center gap-3">
-                  <span
-                    class="w-4 h-4 shrink-0 flex items-center justify-center text-[10px] border-2 transition-colors"
-                    :class="[
-                      multiple ? 'rounded' : 'rounded-full',
-                      selected.has(i)
-                        ? 'border-blue-500 bg-blue-500 text-white'
-                        : 'border-gray-300',
-                    ]"
-                  >
-                    <AppIcon icon="check" class="text-[11px]" v-if="selected.has(i)" />
-                  </span>
-                  <span class="text-sm text-gray-700">{{ opt }}</span>
-                </div>
+                  <AppIcon v-if="selected.has(i)" icon="check" size="14" />
+                </span>
+                <span class="relative min-w-0 flex-1">{{ opt }}</span>
+                <span
+                  v-if="submitted && showResultsAfter"
+                  class="relative shrink-0 font-mono text-[13px] tabular-nums text-b-ink2"
+                  >{{ pct(i) }}%</span
+                >
               </button>
 
-              <p v-if="!opts.length" class="text-sm text-gray-600 italic px-1">
-                No options configured.
-              </p>
+              <p v-if="!opts.length" class="text-[14px] text-b-muted">No options configured.</p>
             </div>
 
             <!-- Footer -->
-            <div class="pt-1">
-              <!-- Voted + no results -->
-              <p
-                v-if="submitted && !showResultsAfter"
-                class="text-sm text-gray-500 text-center py-1"
-              >
+            <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p v-if="submitted && !showResultsAfter" class="text-[14px] text-b-ink2">
                 Thanks for voting!
               </p>
-
-              <!-- Vote button -->
-              <div v-if="!submitted" class="flex items-center gap-3">
-                <button
-                  class="flex-1 py-2 rounded-xl text-sm font-medium transition-colors"
-                  :class="
-                    hasSelection
-                      ? 'bg-gray-900 text-white hover:bg-gray-700'
-                      : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                  "
-                  :disabled="!hasSelection"
-                  @click="submit"
-                >
-                  Vote
-                </button>
-              </div>
-
-              <!-- Vote again -->
               <button
-                v-if="submitted"
-                class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
-                @click="reset"
+                v-if="!submitted"
+                type="button"
+                class="btn btn-primary min-h-10"
+                :disabled="!hasSelection"
+                @click="submit"
               >
+                Vote
+              </button>
+              <button v-else type="button" class="link text-[13px]" @click="reset">
                 Vote again
               </button>
             </div>

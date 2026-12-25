@@ -104,7 +104,7 @@ const innerStyle = computed(() => {
     borderRadius: props.borderRadius || undefined,
     borderWidth: props.borderWidth || undefined,
     borderStyle: props.borderWidth ? (props.borderStyle ?? 'solid') : undefined,
-    borderColor: props.borderWidth ? (props.borderColor ?? '#000000') : undefined,
+    borderColor: props.borderWidth ? (props.borderColor ?? 'var(--b-ink)') : undefined,
   }
 })
 </script>
@@ -127,9 +127,15 @@ const innerStyle = computed(() => {
 
 <style scoped>
 .prose-content {
-  color: #374151;
-  line-height: 1.75;
-  font-size: 1rem;
+  color: var(--b-ink);
+  line-height: 1.7;
+  /* body-lg; a callout asks for less */
+  font-size: var(--prose-size, 1.125rem);
+}
+@media (max-width: 599.98px) {
+  .prose-content {
+    font-size: var(--prose-size, 1.0625rem);
+  }
 }
 .prose-content :deep(p) {
   margin: 0 0 1em;
@@ -139,21 +145,20 @@ const innerStyle = computed(() => {
 }
 .prose-content :deep(strong) {
   font-weight: 600;
-  color: #111827;
 }
 .prose-content :deep(em) {
   font-style: italic;
 }
 .prose-content :deep(a) {
-  color: #2563eb;
+  color: var(--brand-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .prose-content :deep(a:hover) {
-  color: #1d4ed8;
+  text-decoration-thickness: 2px;
 }
 .prose-content :deep(code) {
-  background: #f3f4f6;
+  background: var(--b-surface-2);
   padding: 0.1em 0.35em;
   border-radius: var(--chip-radius);
   font-size: 0.875em;
@@ -174,23 +179,22 @@ const innerStyle = computed(() => {
   margin: 0.25em 0;
 }
 .prose-content :deep(blockquote) {
-  border-left: 3px solid #e5e7eb;
+  border-left: 1px solid var(--b-border-2);
   margin: 1em 0;
   padding: 0.25em 1em;
-  color: #6b7280;
+  color: var(--b-muted);
   font-style: italic;
 }
 .prose-content :deep(h1),
 .prose-content :deep(h2),
 .prose-content :deep(h3),
 .prose-content :deep(h4) {
-  font-weight: 700;
-  color: #111827;
+  font-weight: 600;
   margin: 1.25em 0 0.5em;
 }
 .prose-content :deep(hr) {
   border: none;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--b-border);
   margin: 1.5em 0;
 }
 /* A readable measure: about 75 characters a line, however wide the canvas.

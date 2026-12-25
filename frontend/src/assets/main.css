@@ -121,6 +121,27 @@
   --code-theme: 'tomorrow';
 }
 
+/* A code panel is dark or light as its author chose, whatever the page's mode.
+   Its text passes 4.5:1 on the panels of all the themes on offer. */
+.code-dark {
+  --code-panel: #1e1e1e;
+  --code-line: rgb(255 255 255 / 0.16);
+  --code-chip: rgb(255 255 255 / 0.1);
+  --code-ink: #e8ebf0;
+  --code-muted: #b4bbc6;
+  --code-mark: rgb(255 226 89 / 0.14);
+  --code-mark-edge: #f0d060;
+}
+.code-light {
+  --code-panel: #ffffff;
+  --code-line: rgb(14 17 22 / 0.14);
+  --code-chip: rgb(14 17 22 / 0.07);
+  --code-ink: #0e1116;
+  --code-muted: #5b6573;
+  --code-mark: rgb(255 214 0 / 0.2);
+  --code-mark-edge: #9a5700;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--b-surface);
@@ -154,7 +175,7 @@ body {
 .tutorial-canvas h4,
 .tutorial-canvas h5,
 .tutorial-canvas h6 {
-  font-family: var(--tutorial-heading-font, inherit);
+  font-family: var(--tutorial-heading-font, var(--font-display));
   text-wrap: balance;
 }
 

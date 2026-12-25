@@ -110,9 +110,10 @@ const headingTag = computed(() =>
 )
 
 const headingStyle = computed(() => ({
-  fontWeight: '700',
-  lineHeight: '1.25',
-  color: '#111827',
+  fontWeight: '600',
+  letterSpacing: '-0.02em',
+  lineHeight: '1.2',
+  color: 'var(--b-ink)',
   fontSize: DEFAULT_FONT_SIZE[props.level || 'h2'] ?? '1.875rem',
   ...buildTextStyle(props.textConfig),
 }))
@@ -148,7 +149,7 @@ const innerStyle = computed(() => {
     borderRadius: props.borderRadius || undefined,
     borderWidth: props.borderWidth || undefined,
     borderStyle: props.borderWidth ? (props.borderStyle ?? 'solid') : undefined,
-    borderColor: props.borderWidth ? (props.borderColor ?? '#000000') : undefined,
+    borderColor: props.borderWidth ? (props.borderColor ?? 'var(--b-ink)') : undefined,
   }
 })
 </script>

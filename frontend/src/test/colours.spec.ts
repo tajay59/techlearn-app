@@ -11,16 +11,15 @@ const TO_DO = [
   'src/components/admin/',
   'src/components/builder/',
   'src/components/shared/',
-  'src/components/viewer/',
   'src/pages/admin/',
   'src/pages/builder/',
   'src/pages/review/',
-  'src/pages/tutorial/',
 ]
 
+// Text over a picture or a video is white in both modes, so text-white may stay.
 const STOCK = new RegExp(
-  '(?<![\\w-])(?:bg|text|border(?:-[trblxy])?|ring|divide|from|to|via|placeholder|fill|stroke|outline|decoration|accent|caret|shadow)-' +
-    '(?:white|(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+)(?![\\w-])',
+  '(?<![\\w-])(?:bg-white|(?:bg|text|border(?:-[trblxy])?|ring|divide|from|to|via|placeholder|fill|stroke|outline|decoration|accent|caret|shadow)-' +
+    '(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+)(?![\\w-])',
   'g',
 )
 

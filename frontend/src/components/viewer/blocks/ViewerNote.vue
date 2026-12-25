@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { calloutLook } from '@/utils/calloutLook'
 import ViewerParagraph from './ViewerParagraph.vue'
 
 const props = defineProps<{
@@ -25,19 +26,7 @@ const props = defineProps<{
   borderRadius?: string
 }>()
 
-const VARIANT_MAP: Record<string, { dot: string; pill: string; pillText: string; border: string }> =
-  {
-    note: { dot: '#60a5fa', pill: '#dbeafe', pillText: '#1e40af', border: '#e5e7eb' },
-    warning: { dot: '#f59e0b', pill: '#fef3c7', pillText: '#92400e', border: '#e5e7eb' },
-    tip: { dot: '#34d399', pill: '#d1fae5', pillText: '#065f46', border: '#e5e7eb' },
-    important: { dot: '#f87171', pill: '#fee2e2', pillText: '#991b1b', border: '#e5e7eb' },
-  }
-
-function colors(v?: string) {
-  return VARIANT_MAP[v ?? 'note'] ?? VARIANT_MAP.note
-}
-
-const cardBg = computed(() => props.bgOverride ?? '#ffffff')
+const look = computed(() => calloutLook(props.variant))
 const titleBgStyle = computed(() => (props.titleBg ? { backgroundColor: props.titleBg } : {}))
 
 const outerStyle = computed(() => {
@@ -71,28 +60,23 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <div
-        class="rounded-lg border overflow-hidden"
-        :style="{ borderColor: colors(variant).border, backgroundColor: cardBg }"
+        class="overflow-hidden rounded-brand border border-b-border bg-b-card"
+        :style="{ backgroundColor: bgOverride || undefined }"
       >
-        <!-- Title bar: dot · badge · subtitle -->
+        <!-- Title bar: dot, badge, subtitle -->
         <div
-          class="flex items-center gap-2 px-4 py-2.5 border-b"
-          :style="{ borderBottomColor: colors(variant).border, ...titleBgStyle }"
+          class="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-b-border bg-b-surface px-4 py-2"
+          :style="titleBgStyle"
         >
-          <span
-            class="w-1.5 h-1.5 rounded-full shrink-0"
-            :style="{ backgroundColor: colors(variant).dot }"
-          />
-          <span
-            class="text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded"
-            :style="{ backgroundColor: colors(variant).pill, color: colors(variant).pillText }"
-            >{{ badge || (variant ? variant.toUpperCase() : 'NOTE') }}</span
-          >
-          <span v-if="subtitle" class="text-xs text-gray-600">{{ subtitle }}</span>
+          <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: look.accent }" />
+          <span class="font-mono text-[12px] font-medium text-b-ink2">{{
+            badge || (variant ? variant.toUpperCase() : 'NOTE')
+          }}</span>
+          <span v-if="subtitle" class="text-[13px] text-b-muted">{{ subtitle }}</span>
         </div>
 
         <!-- Body -->
-        <div class="px-4 py-3">
+        <div class="px-4 py-3.5 [--prose-size:1rem]">
           <ViewerParagraph :text="body ?? ''" />
         </div>
       </div>

@@ -128,25 +128,5 @@
     "page": "learn",
     "rule": "label-content-name-mismatch",
     "finding": "DES-18"
-  },
-  {
-    "page": "tutorial with every block",
-    "rule": "aria-progressbar-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "tutorial with every block",
-    "rule": "button-name",
-    "finding": "DES-17"
-  },
-  {
-    "page": "tutorial with every block",
-    "rule": "color-contrast",
-    "finding": "DES-1"
-  },
-  {
-    "page": "tutorial with every block",
-    "rule": "scrollable-region-focusable",
-    "finding": "DES-17"
   }
 ]

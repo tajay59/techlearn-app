@@ -63,38 +63,30 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <div
-        class="flex items-center gap-4 p-4 rounded-xl border border-gray-200"
-        :class="!bgOverride ? 'bg-gray-50' : ''"
+        class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-brand border border-b-border p-4"
+        :class="!bgOverride ? 'bg-b-card' : ''"
       >
-        <!-- Icon -->
-        <div
-          class="shrink-0 w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shadow-sm"
-        >
-          <AppIcon icon="download" size="22" class="text-gray-500" />
+        <AppIcon icon="description" size="24" class="shrink-0 text-b-muted" />
+
+        <div class="min-w-0 flex-1 basis-48">
+          <p class="text-[15px] font-semibold text-b-ink wrap-anywhere">
+            {{ label || 'Download' }}
+          </p>
+          <p v-if="description" class="mt-0.5 text-[13px] text-b-muted">{{ description }}</p>
+          <p v-if="sizeHint" class="mt-0.5 font-mono text-[12px] text-b-muted">{{ sizeHint }}</p>
         </div>
 
-        <!-- Text -->
-        <div class="flex-1 min-w-0">
-          <p class="font-medium text-gray-900 text-sm truncate">{{ label || 'Download' }}</p>
-          <p v-if="description" class="text-xs text-gray-500 mt-0.5 truncate">{{ description }}</p>
-          <p v-if="sizeHint" class="text-[11px] text-gray-600 mt-0.5">{{ sizeHint }}</p>
-        </div>
-
-        <!-- Button -->
         <a
           v-if="downloadHref"
           :href="downloadHref"
           :download="filename || true"
-          class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gray-900 text-white text-xs font-medium hover:bg-gray-700 transition-colors"
+          class="btn btn-primary shrink-0"
         >
-          <AppIcon icon="download" size="14" />
+          <AppIcon icon="download" size="16" />
           Download
         </a>
-        <span
-          v-else
-          class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gray-200 text-gray-400 text-xs font-medium cursor-not-allowed"
-        >
-          <AppIcon icon="download" size="14" />
+        <span v-else class="btn shrink-0 cursor-not-allowed text-b-muted hover:bg-b-card">
+          <AppIcon icon="download" size="16" />
           Download
         </span>
       </div>

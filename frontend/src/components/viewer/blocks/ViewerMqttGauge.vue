@@ -138,7 +138,7 @@ onUnmounted(() => mqtt.unsubscribe(props.brokerId, props.topic))
 </script>
 
 <template>
-  <div class="mqg-widget">
+  <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
     <MqttStatusBar
       :statuses="[connStatus]"
       :topics="[topic]"
@@ -146,59 +146,27 @@ onUnmounted(() => mqtt.unsubscribe(props.brokerId, props.topic))
       :on-reconnect="() => mqtt.reconnect(brokerId, topic)"
     />
 
-    <p v-if="label" class="mqg-label">{{ label }}</p>
+    <div class="flex flex-col items-center gap-1 p-4">
+      <p v-if="label" class="text-[13px] font-medium text-b-ink2">{{ label }}</p>
 
-    <div class="mqg-chart-wrap">
-      <div ref="gaugeEl" class="mqg-chart" />
-      <div v-if="!hasData && connStatus === 'open'" class="mqg-waiting">Waiting for data…</div>
-      <div v-if="failed" class="mqg-waiting">
-        The gauge couldn't load. Reload the page to try again.
+      <div class="relative w-full">
+        <div ref="gaugeEl" class="h-45 w-full" />
+        <div
+          v-if="!hasData && connStatus === 'open'"
+          class="pointer-events-none absolute inset-x-0 bottom-0 text-center text-[13px] text-b-muted"
+        >
+          Waiting for data…
+        </div>
+        <div
+          v-if="failed"
+          class="absolute inset-0 grid place-items-center px-4 text-center text-[13px] text-st-danger"
+        >
+          The gauge couldn't load. Reload the page to try again.
+        </div>
       </div>
-    </div>
 
-    <!-- The zone in words: colour is never the only signal -->
-    <p v-if="zone" class="mqg-label">{{ zone.name }}</p>
+      <!-- The zone in words: colour is never the only signal -->
+      <p v-if="zone" class="text-[13px] font-medium text-b-ink2">{{ zone.name }}</p>
+    </div>
   </div>
 </template>
-
-<style scoped>
-.mqg-widget {
-  background: var(--surface, #f8f9fa);
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: var(--border-radius, 8px);
-  padding: 0.75rem 1rem 0.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.mqg-label {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text-secondary, #6b7280);
-  text-align: center;
-  margin: 0;
-}
-
-.mqg-chart-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.mqg-chart {
-  width: 100%;
-  height: 180px;
-}
-
-.mqg-waiting {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  font-size: 0.75rem;
-  color: var(--text-secondary, #9ca3af);
-  pointer-events: none;
-}
-</style>

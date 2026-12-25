@@ -118,12 +118,11 @@ function buildTextStyle(config: TextComponentConfig | undefined): Record<string,
 }
 
 const numberStyle = computed(() => ({
-  color: 'var(--brand-primary)',
-  // 0.6 keeps the number at 3:1 on white (large text); 0.3 was 1.8:1.
-  opacity: '0.6',
-  fontSize: '2.25rem',
-  fontWeight: '700',
-  fontFamily: 'ui-monospace, monospace',
+  color: 'var(--b-subtle)',
+  fontSize: props.level === 'h3' ? '1.25rem' : '1.5rem',
+  fontWeight: '500',
+  lineHeight: '1.2',
+  fontFamily: 'var(--font-mono)',
   flexShrink: '0',
   userSelect: 'none',
   ...buildTextStyle(props.numberConfig),
@@ -131,9 +130,10 @@ const numberStyle = computed(() => ({
 
 const titleStyle = computed(() => ({
   fontSize: props.level === 'h3' ? '1.5rem' : '1.875rem',
-  fontWeight: '700',
-  lineHeight: '1.25',
-  color: '#111827',
+  fontWeight: '600',
+  letterSpacing: '-0.02em',
+  lineHeight: '1.2',
+  color: 'var(--b-ink)',
   ...buildTextStyle(props.textConfig),
 }))
 
@@ -161,7 +161,7 @@ const shellStyle = computed(() => ({
   borderRadius: props.borderRadius || undefined,
   borderWidth: props.borderWidth || undefined,
   borderStyle: props.borderWidth ? (props.borderStyle ?? 'solid') : undefined,
-  borderColor: props.borderWidth ? (props.borderColor ?? '#000000') : undefined,
+  borderColor: props.borderWidth ? (props.borderColor ?? 'var(--b-ink)') : undefined,
 }))
 
 const bgLayerStyle = computed(() => {
@@ -274,7 +274,7 @@ watch(
           v-if="showOverlay"
           class="absolute inset-0"
           :style="{
-            backgroundColor: overlayColor ?? '#000000',
+            backgroundColor: overlayColor ?? 'black',
             opacity: String(overlayOpacity ?? 0.4),
           }"
         />

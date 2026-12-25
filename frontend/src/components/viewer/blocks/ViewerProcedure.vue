@@ -106,7 +106,7 @@ function dotSize(step: ProcedureStep, idx: number) {
     <!-- Empty state -->
     <div
       v-if="!steps.length"
-      class="rounded-2xl border border-dashed border-b-border py-10 text-center text-b-muted"
+      class="rounded-brand border border-dashed border-b-border py-10 text-center text-b-muted"
     >
       <AppIcon icon="checklist" class="text-4xl block mb-2 text-b-faint" />
       <span class="text-sm">No steps configured</span>
@@ -115,22 +115,25 @@ function dotSize(step: ProcedureStep, idx: number) {
     <template v-else>
       <!-- Header -->
       <div v-if="p.title" class="mb-4">
-        <h3 class="text-base font-semibold text-b-ink">{{ p.title }}</h3>
+        <h3 class="display text-[20px] font-semibold leading-[1.3] text-b-ink">{{ p.title }}</h3>
       </div>
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false && p.allow_check_off !== false" class="mb-5">
-        <div class="flex items-center justify-between text-[11px] text-b-muted mb-1.5">
+        <div
+          class="flex items-center justify-between mb-1.5 font-mono text-[12px] tabular-nums text-b-muted"
+        >
           <span>{{ checkedCount }} / {{ total }} steps complete</span>
           <span>{{ Math.round(progressPct) }}%</span>
         </div>
         <VProgressLinear
+          aria-label="Steps complete"
           :model-value="progressPct"
           :color="colour('success')"
           bg-color="var(--b-surface-2)"
           :bg-opacity="1"
           rounded
-          height="6"
+          height="4"
         />
       </div>
 
@@ -189,7 +192,7 @@ function dotSize(step: ProcedureStep, idx: number) {
 
           <!-- Step card -->
           <div
-            class="w-full rounded-2xl border transition-all duration-200 mb-2"
+            class="w-full rounded-brand border transition-colors duration-200 mb-2"
             :class="[
               isLocked(step, idx)
                 ? 'border-b-border bg-b-surface opacity-60'
@@ -200,7 +203,7 @@ function dotSize(step: ProcedureStep, idx: number) {
             <!-- Card header -->
             <div class="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
               <h4
-                class="text-sm font-semibold leading-snug"
+                class="text-[15px] font-semibold leading-snug"
                 :class="checked.has(step.id) ? 'line-through text-b-muted' : 'text-b-ink'"
               >
                 {{ step.title || 'Untitled step' }}
@@ -223,7 +226,7 @@ function dotSize(step: ProcedureStep, idx: number) {
             <!-- Body text -->
             <p
               v-if="step.body"
-              class="px-4 pb-3 text-sm text-b-muted leading-relaxed whitespace-pre-wrap max-w-(--reading-measure) text-pretty"
+              class="px-4 pb-3 text-[15px] text-b-ink2 leading-relaxed whitespace-pre-wrap max-w-(--reading-measure) text-pretty"
             >
               {{ step.body }}
             </p>
@@ -254,13 +257,10 @@ function dotSize(step: ProcedureStep, idx: number) {
               <img
                 :src="`/media/${step.image_asset_id}`"
                 :alt="step.image_caption || step.title"
-                class="w-full rounded-xl object-cover border border-b-border"
+                class="w-full rounded-brand object-cover border border-b-border"
                 style="max-height: 320px"
               />
-              <p
-                v-if="step.image_caption"
-                class="text-[11px] text-b-muted text-center mt-1.5 italic"
-              >
+              <p v-if="step.image_caption" class="mt-2 text-center text-[13px] text-b-muted">
                 {{ step.image_caption }}
               </p>
             </div>

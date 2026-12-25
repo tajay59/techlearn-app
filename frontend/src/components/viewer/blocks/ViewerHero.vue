@@ -21,7 +21,7 @@
         borderRadius: borderRadius ?? '1rem',
         borderWidth: borderWidth || undefined,
         borderStyle: borderWidth ? (borderStyle ?? 'solid') : undefined,
-        borderColor: borderWidth ? (borderColor ?? '#000000') : undefined,
+        borderColor: borderWidth ? (borderColor ?? 'var(--b-ink)') : undefined,
       }"
     >
       <!-- Background + overflow clip — padding lives here so background fills edge-to-edge
@@ -106,7 +106,7 @@
           "
           class="absolute inset-0"
           :style="{
-            backgroundColor: overlayColor ?? '#000000',
+            backgroundColor: overlayColor ?? 'black',
             opacity: String(overlayOpacity ?? 0.4),
           }"
         />
@@ -154,7 +154,7 @@
               <span
                 ref="dotEl"
                 class="w-2 h-2 rounded-full shrink-0"
-                :style="{ backgroundColor: badgeDotColor ?? '#22c55e' }"
+                :style="{ backgroundColor: badgeDotColor ?? 'var(--st-success)' }"
               />
               {{ badgeText }}
             </div>
@@ -163,7 +163,7 @@
               :is="titleTag"
               v-if="!titleHidden"
               ref="titleEl"
-              class="text-4xl font-bold mb-3 leading-tight"
+              class="display mb-3 text-4xl font-semibold leading-[1.1] text-balance"
               :style="[elStyle(titleStyle), titleCssStyle]"
               :aria-label="titleConfig?.accessibility?.ariaLabel || undefined"
               :role="titleConfig?.accessibility?.role || undefined"
@@ -174,7 +174,7 @@
               :is="subtitleTag"
               v-if="!subtitleHidden"
               ref="subtitleEl"
-              class="text-lg opacity-80 mb-6"
+              class="mb-6 max-w-(--reading-measure) text-lg opacity-85"
               :style="[elStyle(subtitleStyle), subtitleCssStyle]"
               :aria-label="subtitleConfig?.accessibility?.ariaLabel || undefined"
               :role="subtitleConfig?.accessibility?.role || undefined"
@@ -205,7 +205,7 @@
                 :href="safeLink(cta_url) ?? '#'"
                 :target="cta_newTab ? '_blank' : undefined"
                 :rel="cta_newTab ? 'noopener noreferrer' : undefined"
-                class="block w-fit px-6 py-2.5 rounded-xl font-medium text-sm text-center"
+                class="block w-fit px-6 py-2.5 rounded-brand font-medium text-sm text-center"
                 :style="{
                   backgroundColor: 'var(--brand-primary)',
                   color: 'var(--brand-on)',
@@ -222,7 +222,7 @@
                 :href="safeLink(cta2_url) ?? '#'"
                 :target="cta2_newTab ? '_blank' : undefined"
                 :rel="cta2_newTab ? 'noopener noreferrer' : undefined"
-                class="block w-fit px-6 py-2.5 rounded-xl font-medium text-sm border border-white/40 text-center"
+                class="block w-fit px-6 py-2.5 rounded-brand font-medium text-sm border border-white/40 text-center"
                 :style="{ backgroundColor: 'transparent', color: 'white', ...elStyle(cta2Style) }"
                 @mousemove="onCtaMove($event, cta2El)"
                 @mouseleave="onCtaLeave(cta2El)"

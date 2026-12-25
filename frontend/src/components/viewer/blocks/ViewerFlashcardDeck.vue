@@ -140,7 +140,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
 <template>
   <div
-    class="w-full select-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+    class="w-full select-none rounded-brand"
     tabindex="0"
     aria-roledescription="flashcard deck"
     @keydown="onKey"
@@ -148,9 +148,9 @@ async function saveProgress(cardId: string, isKnown: boolean) {
     <!-- Empty state -->
     <div
       v-if="!allCards.length"
-      class="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-gray-600"
+      class="rounded-brand border border-dashed border-b-border py-10 text-center text-b-muted"
     >
-      <AppIcon icon="style" class="text-4xl block mb-2 text-gray-300" />
+      <AppIcon icon="style" class="text-4xl block mb-2 text-b-faint" />
       <span class="text-sm">No cards configured</span>
     </div>
 
@@ -158,19 +158,18 @@ async function saveProgress(cardId: string, isKnown: boolean) {
       <!-- Header -->
       <div class="flex items-center justify-between mb-3 px-1">
         <div class="flex items-center gap-2">
-          <AppIcon icon="style" class="text-[18px] text-gray-400" />
-          <span class="text-sm font-semibold text-gray-700">{{ p.title || 'Flashcards' }}</span>
+          <AppIcon icon="style" size="18" class="text-b-muted" />
+          <span class="display text-[17px] font-semibold text-b-ink">{{
+            p.title || 'Flashcards'
+          }}</span>
         </div>
         <div class="flex items-center gap-2">
           <!-- Review mode toggle (shown after first card known) -->
           <button
             v-if="known.size > 0 && !isComplete"
-            class="text-[11px] px-2 py-0.5 rounded-full border transition-colors"
-            :class="
-              reviewOnly
-                ? 'border-orange-400 bg-orange-50 text-orange-600'
-                : 'border-gray-200 text-gray-600 hover:border-gray-300'
-            "
+            type="button"
+            class="btn btn-sm"
+            :aria-pressed="reviewOnly"
             @click="
               () => {
                 reviewOnly = !reviewOnly
@@ -181,7 +180,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           >
             {{ reviewOnly ? 'All cards' : 'Review only' }}
           </button>
-          <span class="text-xs text-gray-600 tabular-nums"
+          <span class="font-mono text-[12px] tabular-nums text-b-muted"
             >{{ currentIdx + 1 }} / {{ deck.length }}</span
           >
         </div>
@@ -189,31 +188,34 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
       <!-- Progress bar -->
       <div v-if="p.show_progress !== false" class="mb-4 px-1">
-        <div class="flex items-center justify-between text-[11px] text-gray-600 mb-1">
+        <div
+          class="mb-1.5 flex items-center justify-between font-mono text-[12px] tabular-nums text-b-muted"
+        >
           <span>{{ known.size }} / {{ allCards.length }} known</span>
           <span>{{ Math.round((known.size / allCards.length) * 100) }}%</span>
         </div>
         <VProgressLinear
+          aria-label="Cards known"
           :model-value="(known.size / allCards.length) * 100"
           :color="colour('success')"
           bg-color="var(--b-surface-2)"
           :bg-opacity="1"
           rounded
-          height="6"
+          height="4"
         />
       </div>
 
       <!-- Completion screen -->
       <div
         v-if="isComplete"
-        class="rounded-2xl border border-green-200 bg-green-50 p-8 text-center"
+        class="rounded-brand border border-b-border bg-st-success-tint px-5 py-8 text-center"
       >
-        <AppIcon icon="celebration" class="text-5xl text-green-400 block mb-3" />
-        <p class="text-lg font-semibold text-green-800 mb-1">All done!</p>
-        <p class="text-sm text-green-600 mb-5">
+        <AppIcon icon="check_circle" size="32" class="mx-auto mb-3 block text-st-success" />
+        <p class="display mb-1 text-[20px] font-semibold text-b-ink">All done!</p>
+        <p class="mb-5 text-[14px] text-b-ink2">
           You've marked all {{ allCards.length }} cards as known.
         </p>
-        <div class="flex gap-3 justify-center">
+        <div class="flex flex-wrap justify-center gap-3">
           <VBtn variant="tonal" :color="colour('success')" @click="reset">Start over</VBtn>
           <VBtn
             variant="outlined"
@@ -249,7 +251,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
           >
             <!-- Front -->
             <div
-              class="card-face rounded-2xl border border-gray-200 bg-white shadow-sm flex flex-col items-center justify-center p-6 text-center"
+              class="card-face rounded-brand border border-b-border2 bg-b-card flex flex-col items-center justify-center p-6 text-center"
               style="backface-visibility: hidden; position: absolute; inset: 0"
             >
               <!-- Tag -->
@@ -262,7 +264,7 @@ async function saveProgress(cardId: string, isKnown: boolean) {
                 >{{ currentCard.tag }}</VChip
               >
 
-              <p class="text-base font-medium text-gray-900 leading-relaxed">
+              <p class="display max-w-[36ch] text-[20px] font-semibold leading-snug text-b-ink">
                 {{ currentCard.front }}
               </p>
 
@@ -270,22 +272,23 @@ async function saveProgress(cardId: string, isKnown: boolean) {
               <div class="mt-4">
                 <button
                   v-if="currentCard.hint && !showHint"
-                  class="text-xs text-gray-600 hover:text-gray-800 underline transition-colors"
+                  type="button"
+                  class="link text-[13px]"
                   @click.stop="showHint = true"
                 >
                   Show hint
                 </button>
-                <p v-if="showHint" class="text-xs text-gray-500 italic mt-1">
+                <p v-if="showHint" class="mt-1 text-[14px] text-b-ink2">
                   {{ currentCard.hint }}
                 </p>
               </div>
 
-              <p class="text-[11px] text-gray-600 mt-6">Click to reveal answer</p>
+              <p class="mt-6 text-[13px] text-b-muted">Click to reveal answer</p>
             </div>
 
             <!-- Back -->
             <div
-              class="card-face rounded-2xl border-2 border-blue-200 bg-blue-50 flex flex-col items-center justify-center p-6 text-center"
+              class="card-face rounded-brand border border-brand bg-b-card flex flex-col items-center justify-center p-6 text-center"
               style="
                 backface-visibility: hidden;
                 position: absolute;
@@ -302,7 +305,9 @@ async function saveProgress(cardId: string, isKnown: boolean) {
                 >{{ currentCard.tag }}</VChip
               >
 
-              <p class="text-base text-gray-800 leading-relaxed">{{ currentCard.back }}</p>
+              <p class="max-w-[46ch] text-[17px] leading-relaxed text-b-ink">
+                {{ currentCard.back }}
+              </p>
             </div>
           </div>
         </div>
@@ -331,18 +336,27 @@ async function saveProgress(cardId: string, isKnown: boolean) {
 
         <!-- Navigation -->
         <div class="flex items-center justify-between gap-3">
-          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(-1)">
+          <VBtn
+            variant="outlined"
+            size="small"
+            aria-label="Previous card"
+            :disabled="deck.length <= 1"
+            @click="go(-1)"
+          >
             <AppIcon icon="arrow_back" class="text-[16px]" />
           </VBtn>
 
-          <button
-            class="flex-1 py-2 rounded-xl border border-dashed border-gray-200 text-xs text-gray-600 hover:border-blue-300 hover:text-blue-500 transition-colors"
-            @click="flip"
-          >
+          <button type="button" class="btn flex-1" @click="flip">
             {{ isFlipped ? 'Hide answer' : 'Reveal answer' }}
           </button>
 
-          <VBtn variant="outlined" size="small" :disabled="deck.length <= 1" @click="go(1)">
+          <VBtn
+            variant="outlined"
+            size="small"
+            aria-label="Next card"
+            :disabled="deck.length <= 1"
+            @click="go(1)"
+          >
             <AppIcon icon="arrow_forward" class="text-[16px]" />
           </VBtn>
         </div>
