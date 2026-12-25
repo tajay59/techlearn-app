@@ -579,7 +579,7 @@ Public readers (hobbyists, makers, students and hardware customers who arrive fr
 
 TechLearn sends these e-mails through notif-svc: the sign-up code, the password-reset code, the invitation, and notices about the account.
 
-**Built (DD-7, DC-17):** one Mainline template for all of them, `services/notif-svc/template.py`. The welcome e-mail is the exception: nothing sends one.
+**Built (DD-7, DC-17):** one Mainline template for all of them, `services/notif-svc/template.py`.
 
 - **Layout:**
   - Light only, with `color-scheme: light`.
@@ -596,7 +596,6 @@ TechLearn sends these e-mails through notif-svc: the sign-up code, the password-
 |---|---|---|---|
 | Sign-up code | Your TechLearn sign-up code | Enter this code to finish creating your account. | The code; "It expires in 5 minutes." |
 | Password-reset code | Your TechLearn password-reset code | Enter this code to choose a new password. | The code; "It expires in 15 minutes." Ignore line |
-| Welcome | Welcome to TechLearn | Your account is ready. | Sign-in button; the e-mail address to sign in with, not a username |
 | Invitation | You're invited to TechLearn | An administrator has invited you to join TechLearn as an author. | The role in words ("an author", "a learner"); button "Set your password"; "The link works once and expires in 7 days." |
 
 The product name in every subject and line is `MAIL_FROM_NAME`, which defaults to TechLearn.

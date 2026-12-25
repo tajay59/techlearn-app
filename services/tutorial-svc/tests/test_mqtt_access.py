@@ -4,6 +4,7 @@ authors, editors and admins, with a ticket, any topic."""
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -251,6 +252,44 @@ def test_a_bad_ticket_is_refused_not_read_as_anonymous(socket_env):
     browser: Any = Browser()
     run(ws.mqtt_ws(browser, "b1", "lab/temp", "made-up"))  # a topic anyone may read
     assert browser.code == 4003
+
+
+@pytest.mark.parametrize(
+    ("value", "left", "age"),
+    [("21.5", 3000, 600), ("21.5", -1, None), (None, -2, None)],
+)
+def test_the_cached_value_says_when_it_came(monkeypatch, value, left, age):
+    class Pipe:
+        def get(self, key):
+            assert key == "mqtt:latest:b1:lab/temp"
+            return self
+
+        ttl = get
+
+        async def execute(self):
+            return [value, left]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+    class Latest:
+        pipeline = Pipe
+
+    monkeypatch.setattr(ws, "get_cache", Latest)
+    first = run(ws._latest("b1", "lab/temp"))
+    if value is None:
+        assert first is None
+        return
+    message = json.loads(first or "")
+    assert (message["value"], message["cached"]) == (value, True)
+    if age is None:
+        assert message["ts"] is None
+    else:
+        came = datetime.fromisoformat(message["ts"])
+        assert abs((datetime.now(UTC) - came).total_seconds() - age) < 5
 
 
 # --- what mqtt-svc is told (techlearn_common.live_topics) ---------------------------

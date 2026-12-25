@@ -10,6 +10,8 @@
 ### Fixed
 
 - A live-data block that loses its connection says so, with the time of the last value, and screen readers announce it.
+- The value a live-data block starts with has the time it came, so charts no longer draw an old value as a new one.
+- A message sent while a page is still loading is shown.
 - The builder's preview shows live values, from the same blocks readers get.
 - The site's theme and banners load from the database when the cache doesn't answer.
 - A file from a download block is saved under the block's label instead of "true".

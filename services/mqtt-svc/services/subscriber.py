@@ -399,7 +399,9 @@ async def _handle_message(broker_id: str, topic: str, payload: bytes):
     )
 
     # Cache latest value
-    await redis.set(f"mqtt:latest:{broker_id}:{topic}", value, ex=3600)
+    await redis.set(
+        f"mqtt:latest:{broker_id}:{topic}", value, ex=live_topics.LATEST_SECONDS
+    )
 
     now = datetime.now(UTC)
     envelope = json.dumps(
