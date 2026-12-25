@@ -218,7 +218,7 @@ Every requirement of PRD section 6, with the cases that prove it, the journeys t
 | BLK-3 | Written when it is built | — | — |
 | [MED-1](cases/media.md#med-1-images) | TC-BLK-02, TC-MED-01, TC-MED-02 | J-4, J-11 | — |
 | [MED-2](cases/media.md#med-2-videos) | TC-MED-03, TC-MED-04, TC-MED-05, TC-MED-06, TC-NTF-07, TC-NTF-08 | J-11 | TC-NTF-07, TC-NTF-08 |
-| [MED-3](cases/media.md#med-3-video-size-limit) | TC-MED-05, TC-MED-07 | J-11 | TC-MED-07 |
+| [MED-3](cases/media.md#med-3-video-size-limit) | TC-MED-05, TC-MED-07 | J-11 | — |
 | [MED-4](cases/media.md#med-4-youtube-and-vimeo) | TC-BLK-02, TC-MED-08 | J-4, J-11 | TC-MED-08 |
 | [MED-5](cases/media.md#med-5-pdfs-and-downloads) | TC-BLK-02, TC-MED-02, TC-MED-09, TC-MED-10 | J-4, J-11 | — |
 | [MED-6](cases/media.md#med-6-the-asset-library) | TC-MED-11, TC-MED-12, TC-MED-13, TC-MED-14, TC-MED-15 | J-11 | — |
@@ -301,7 +301,7 @@ The [EngSpec](../../TechLearn_EngSpec_v2_final.md) section 31 was the starting l
 | AC-14 | Internal Mosquitto bridges topics from external brokers | Dropped: mqtt-svc subscribes to each external broker itself (TAD) | None |
 | AC-15 | De-duplication prevents double delivery from bridge and direct paths | Changed: one path remains; mqtt-svc's de-duplication is a unit test | mqtt-svc unit tests (Test Strategy section 5) |
 | AC-16 | Video upload is transcoded in the background; the author is notified | Kept | TC-MED-03, TC-NTF-07 |
-| AC-17 | A video over the admin-set limit is refused | Kept; the admin setting isn't applied today (MED-3) | TC-MED-05, TC-MED-07 |
+| AC-17 | A video over the admin-set limit is refused | Kept | TC-MED-05, TC-MED-07 |
 | AC-18 | YouTube and Vimeo embed in a frame | Kept | TC-MED-08 |
 | AC-19 | The workflow enforces author → editor → admin; no role skips a step | Changed: editors and admins push fixes to published tutorials live (PRD PUB-5) | TC-PUB-04 to TC-PUB-11, TC-PUB-14, TC-PUB-15 |
 | AC-20 | Editors and admins edit any tutorial; authors only their own | Kept | TC-PUB-16, TC-PUB-17 |
@@ -341,7 +341,6 @@ Grouped by the finding that explains each failure. Findings in other documents a
 | DES-7 | [Design Brief](../DESIGN_BRIEF.md#12-findings) | TC-PLT-05, TC-PLT-06 |
 | ADM-6 partial | [PRD](../PRD.md#6-requirements) | TC-ADM-14 |
 | BLD-11 partial | [PRD](../PRD.md#6-requirements) | TC-BLD-27 |
-| MED-3 partial | [PRD](../PRD.md#6-requirements) | TC-MED-07 |
 | READ-4 partial | [PRD](../PRD.md#6-requirements) | TC-READ-09 |
 | READ-6 partial | [PRD](../PRD.md#6-requirements) | TC-READ-15 |
 

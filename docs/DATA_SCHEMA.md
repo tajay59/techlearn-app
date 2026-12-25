@@ -513,7 +513,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `theme.font_family` | string | ✓ | One of five CSS font-family values, default `Geist, system-ui, sans-serif`. Older documents have `Inter`, which nobody chose; it is read as the default |
 | `theme.border_radius` | string | ✓ | `0px`, `3px`, `6px` (default), `10px`, `16px` or `24px`. Older documents have `8px`, read as `6px` |
 | `theme.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg`, `.code_theme` | string | ✓ | No longer used. Kept because releases up to 0.14 read them |
-| `video_max_upload_mb` | int | ✓ | Greater than 0. Saved but not used: asset-svc checks its own `VIDEO_MAX_UPLOAD_MB` setting instead (PRD MED-3) |
+| `video_max_upload_mb` | int | ✓ | 1 to 2000. The largest video asset-svc accepts (PRD MED-3). Without a settings document it uses its own `VIDEO_MAX_UPLOAD_MB` |
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |

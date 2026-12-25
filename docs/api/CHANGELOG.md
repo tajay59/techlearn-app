@@ -23,6 +23,7 @@ Each entry says what changed for a client, and what a client must do about it.
 - E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
 - There is one reader role, `viewer`: signing up gives it, and accounts that were `student` answer with it. `student` is still accepted wherever a role is sent, and means `viewer`. A client that looks for `student` should look for `viewer`.
 - `PUT` and `POST` under `/api/v1/progress/{tutorial_id}` take progress in published tutorials only, and answer `404` for any other. A quiz score above `max_score`, and an ID longer than 128 characters, answer `422`.
+- The size limit for a video that an admin saves (`video_max_upload_mb` in `PUT /api/v1/settings`) counts at once for `POST /api/v1/assets`: a larger video answers `413`. It can be at most 2000, what the site lets through in one request; more answers `422`.
 - `public_url` of a file is worked out for each answer, so it follows a change of CDN.
 
 ### Removed
