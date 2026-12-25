@@ -17,12 +17,14 @@ the code and stops retrying.
 """
 
 import json
+from datetime import UTC, datetime, timedelta
 
 from fastapi import WebSocket
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from routers.notifications import WS_TICKET_PREFIX
+from techlearn_common.live_topics import LATEST_SECONDS
 from utils import mqtt_access
 from websockets import hub
 
@@ -41,6 +43,28 @@ async def _may_read(broker_id: str, topic: str, claims: dict | None) -> bool:
     return await mqtt_access.is_public(get_cache(), get_db(), broker_id, topic)
 
 
+async def _latest(broker_id: str, topic: str) -> str | None:
+    """The first message: the cached value, and when it came."""
+    key = f"mqtt:latest:{broker_id}:{topic}"
+    try:
+        async with get_cache().pipeline() as pipe:
+            value, left = await pipe.get(key).ttl(key).execute()
+    except Exception:
+        return None
+    if not value:
+        return None
+    came = datetime.now(UTC) - timedelta(seconds=LATEST_SECONDS - left)
+    return json.dumps(
+        {
+            "broker_id": broker_id,
+            "topic": topic,
+            "value": value,
+            "ts": came.isoformat() if left > 0 else None,
+            "cached": True,
+        }
+    )
+
+
 async def mqtt_ws(
     websocket: WebSocket, broker_id: str, topic: str, ticket: str | None = None
 ):
@@ -53,19 +77,5 @@ async def mqtt_ws(
         await websocket.close(code=4003)
         return
 
-    first = None
-    try:
-        cached = await get_cache().get(f"mqtt:latest:{broker_id}:{topic}")
-    except Exception:
-        cached = None
-    if cached:
-        first = json.dumps(
-            {
-                "broker_id": broker_id,
-                "topic": topic,
-                "value": cached,
-                "ts": None,
-                "cached": True,
-            }
-        )
+    first = await _latest(broker_id, topic)
     await hub.serve(websocket, [f"mqtt:{broker_id}:{topic}"], first, ticket=claims)

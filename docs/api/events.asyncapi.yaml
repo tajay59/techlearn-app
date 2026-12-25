@@ -638,7 +638,7 @@ channels:
       socket; MQTT wildcards (`+`, `#`) are not supported.
 
       The first message is the latest cached value, if mqtt-svc has one from the
-      last hour (`cached: true`, `ts: null`); after that every new value as it
+      last hour (`cached: true`, with the time it came); after that every new value as it
       arrives. The same origin check, queue of 100 and close code `4000` as
       `/ws/notifications` apply. The client sends nothing.
     servers:
@@ -2047,8 +2047,9 @@ components:
           value:
             type: string
           ts:
-            type: 'null'
-            description: Not kept with the cached value.
+            type: [string, 'null']
+            format: date-time
+            description: When the value came, to the second.
           cached:
             type: boolean
             const: true
@@ -2058,7 +2059,7 @@ components:
             broker_id: 675fc2002b3e4d5f6a7b8f01
             topic: lab/bench1/temperature
             value: '23.5'
-            ts: null
+            ts: '2026-12-25T18:04:11+00:00'
             cached: true
     AssetProgress:
       name: assetProgress
