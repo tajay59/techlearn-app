@@ -10,6 +10,29 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-26
+
+Images `0.15.0` · [app#132], [app#134], [app#135] · API and events: contract 0.11.0
+
+**Release notes.** My Learning lists the tutorials you have started and finished again. Saving in the builder no longer fails now and then with "The site is busy". Developers can read about the API at the foot of every page, under "API".
+
+### Upgrade
+
+- **From 0.14.0**, which production runs: nothing to run before the deploy, and nothing to add to `.env`. Deploy as usual, `git fetch -q --tags && bash <(git show v0.15.0:scripts/deploy/deploy.sh) 0.15.0`. From an older version, do the *Upgrade* steps of the versions in between too.
+- Kong's settings didn't change since 0.14.0, so it needs no restart.
+- The database doesn't change, so going back with `deploy.sh --rollback` works. My Learning is then empty again until the next deploy; nothing is lost.
+
+### Added
+
+- The API reference is public, at `/developers/api/`, linked from the foot of the pages: every service's operations with who may use them, the events, a guide to signing in, errors and paging, the change policy and the changelog. (P1-23)
+
+### Fixed
+
+- A save or another change no longer fails now and then with "The site is busy" when it comes about 5 seconds after the one before: the services keep their idle connections open longer than the gateway uses them.
+- The message for an e-mail address that isn't valid says what is wrong in one sentence, such as "An email address must have an @-sign."
+- Leaving a page while its PDF is still loading no longer logs an error.
+- My Learning lists the tutorials you have started and finished again. It said "No tutorials started yet" to everyone. When the list can't be loaded, the page now says that instead.
+
 ## [0.14.0] - 2026-12-24
 
 Images `0.14.0` · [app#125], [app#126], [app#127], [app#130] · API and events: contract 0.10.0
@@ -794,7 +817,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/tajay59/techlearn-app/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/tajay59/techlearn-app/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tajay59/techlearn-app/compare/v0.11.0...v0.12.0
@@ -898,3 +922,6 @@ Defaults chosen while writing, which can be changed:
 [app#126]: https://github.com/tajay59/techlearn-app/pull/126
 [app#127]: https://github.com/tajay59/techlearn-app/pull/127
 [app#130]: https://github.com/tajay59/techlearn-app/pull/130
+[app#132]: https://github.com/tajay59/techlearn-app/pull/132
+[app#134]: https://github.com/tajay59/techlearn-app/pull/134
+[app#135]: https://github.com/tajay59/techlearn-app/pull/135
