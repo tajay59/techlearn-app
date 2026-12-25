@@ -90,25 +90,23 @@ test('TC-BLD-10 The site theme is the default', async ({
   openAs,
 }) => {
   const author = await newPerson('author')
-  const numbered = (number: string, props = {}) => ({
-    id: `n${number}`,
-    type: 'section_heading',
-    props: { number, text: `Part ${number}`, level: 'h2', ...props },
+  const button = (label: string, props = {}) => ({
+    id: label,
+    type: 'button',
+    props: { label, ...props },
   })
   const made = await newTutorial(author.api, {
-    blocks: [
-      numbered('07'),
-      numbered('08', { numberConfig: { typography: { color: '#b00020' } } }),
-    ],
+    blocks: [button('Plain'), button('Coloured', { color: '#b00020' })],
   })
   const page = await openAs(author.session)
   const builder = await Builder.open(page, made.id)
-  const number = (n: string) => page.getByText(n, { exact: true })
+  const plain = builder.blocks.nth(0).getByRole('button', { name: 'Plain' })
+  const coloured = builder.blocks.nth(1).getByRole('button', { name: 'Coloured' })
   const own = 'rgb(176, 0, 32)'
   const themed = 'rgb(11, 79, 58)'
-  await expect(number('07')).toBeVisible()
-  await expect(number('07')).not.toHaveCSS('color', themed)
-  await expect(number('08')).toHaveCSS('color', own)
+  await expect(plain).toBeVisible()
+  await expect(plain).not.toHaveCSS('background-color', themed)
+  await expect(coloured).toHaveCSS('background-color', own)
 
   const { theme } = await admin.get<{ theme: Record<string, unknown> }>('/settings')
   try {
@@ -118,20 +116,20 @@ test('TC-BLD-10 The site theme is the default', async ({
     await expectAccessible(settings, 'admin theme')
     await page.reload()
     await builder.ready()
-    await expect(number('07')).toHaveCSS('color', themed)
-    await expect(number('08')).toHaveCSS('color', own)
+    await expect(plain).toHaveCSS('background-color', themed)
+    await expect(coloured).toHaveCSS('background-color', own)
 
     await builder.edit(builder.blocks.nth(1))
-    const section = builder.drawer.getByRole('button', { name: 'Number', exact: true })
+    const section = builder.drawer.getByRole('button', { name: 'Appearance', exact: true })
     if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
-    const colour = builder.field('Text color')
+    const colour = builder.field('Colour')
     await expect(colour).toHaveValue('#b00020')
     await colour.fill('')
-    await expect(number('08')).toHaveCSS('color', themed)
+    await expect(coloured).toHaveCSS('background-color', themed)
     await builder.save()
     await page.reload()
     await builder.ready()
-    await expect(number('08')).toHaveCSS('color', themed)
+    await expect(coloured).toHaveCSS('background-color', themed)
   } finally {
     await admin.put('/settings', { theme })
   }
@@ -174,8 +172,8 @@ test('TC-BLD-11 Give one tutorial its own fonts', async ({
       body,
     )
   }
-  const chosen = [/^"?Lora/, /^"?Inter/] as const
-  const site = [/^(?!"?(Lora|Inter))/, /^(?!"?(Lora|Inter))/] as const
+  const chosen = [/^"?Lora/, /^"?Inter\b(?! Tight)/] as const
+  const site = [/^(?!"?(Lora|Inter\b(?! Tight)))/, /^(?!"?(Lora|Inter))/] as const
   await check(page, ...chosen)
   await builder.mode('preview')
   await check(page, ...chosen)
