@@ -71,7 +71,7 @@ test('TC-BLD-23 Leaving the builder releases the lock', async ({
   }
 
   const builder = await Builder.open(mine, made.id)
-  await builder.bar.getByRole('button').first().click() // the arrow, which has no name (DES-17)
+  await builder.bar.getByRole('button', { name: 'Back to Dashboard' }).click()
   await expect(mine).toHaveURL('/dashboard')
   await editorGetsIt()
 

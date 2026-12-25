@@ -205,9 +205,7 @@ test('TC-MED-07 An admin changes the largest video size @main', async ({
   try {
     const page = await openAs((await newPerson('admin')).session)
     await page.goto('/admin/settings')
-    const limit = page
-      .getByText('Video Upload Limit (MB)', { exact: true })
-      .locator('xpath=following::input[1]')
+    const limit = page.getByLabel('Video Upload Limit (MB)')
     await limit.fill('1')
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText(/saved/i).first()).toBeVisible()
@@ -268,11 +266,7 @@ test('TC-MED-09 Show a PDF in the page', async ({ admin, author, newTutorial, op
       builder.drawer.getByRole('button', { name: 'Browse' }),
       seedFile('datasheet.pdf'),
     )
-    if (!mayDownload)
-      await builder.drawer
-        .getByText('Allow download', { exact: true })
-        .locator('xpath=following::input[1]')
-        .click()
+    if (!mayDownload) await builder.drawer.getByLabel('Allow download').click()
   }
   await builder.save()
   await takeTo(author.api, admin, made.id, 'published')
@@ -411,8 +405,7 @@ test('TC-MED-12 See where a file is used', async ({ author, library, newTutorial
     .getByRole('link', { name: made[0].title })
     .getAttribute('href')
   await assets.page.goto(address!)
-  test.fail(true, 'TPF-15: the links lead to a page that doesn’t exist')
-  await expect(assets.page.getByText(made[0].title).first()).toBeVisible({ timeout: 5_000 })
+  await expect(new Builder(assets.page).bar.getByText(made[0].title)).toBeVisible()
 })
 
 test('TC-MED-13 Move to trash and restore', async ({ page: visitor, admin, library }) => {

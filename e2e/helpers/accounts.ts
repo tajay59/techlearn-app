@@ -122,7 +122,7 @@ export async function signInOnPage(page: Page, person: Person): Promise<void> {
 
 /** Type an e-mailed code into its eight boxes. */
 export async function enterCode(page: Page, code: string): Promise<void> {
-  const boxes = page.locator('main input[inputmode="numeric"]')
+  const boxes = page.getByRole('textbox', { name: /^Digit \d$/ })
   await expect(boxes).toHaveCount(code.length)
   for (const [i, digit] of [...code].entries()) await boxes.nth(i).fill(digit)
 }

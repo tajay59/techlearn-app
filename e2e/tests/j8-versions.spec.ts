@@ -50,9 +50,7 @@ test('TC-BLD-19 Compare two versions', async ({ newPerson, newTutorial, openAs }
     ['-1', 'Removed'],
     ['~1', 'Modified'],
   ])
-    await expect(
-      page.getByText(new RegExp(`^\\s*\\${count}\\s*${what}\\s*$`)).first(),
-    ).toBeVisible()
+    await expect(page.getByText(what, { exact: true }).locator('..')).toContainText(count)
   await expect(page.getByText('Added callout')).toBeVisible()
   await expect(page.getByText('Removed paragraph')).toBeVisible()
   await expect(page.getByText(/^Changed /)).toBeVisible()

@@ -90,11 +90,11 @@ test('TC-LIVE-01 Add a broker and test the connection', async ({ bridges, live, 
   const name = `Test bridge ${unique()}`
   removeLater(name)
   await page.getByRole('button', { name: 'Add bridge' }).click()
-  await page.getByPlaceholder('Lab sensors').fill(name)
-  await page.getByPlaceholder('mqtt://192.168.1.100:1883').fill(TEST_BROKER.url)
-  await page.getByPlaceholder('myuser').fill(TEST_BROKER.username)
-  await page.locator('input[type="password"]').fill(TEST_BROKER.password)
-  await page.getByRole('combobox').selectOption('1 — At least once')
+  await page.getByLabel('Bridge name').fill(name)
+  await page.getByLabel('Broker URL').fill(TEST_BROKER.url)
+  await page.getByLabel(/^Username/).fill(TEST_BROKER.username)
+  await page.getByLabel(/^Password/).fill(TEST_BROKER.password)
+  await page.getByLabel('Default QoS').selectOption('1 — At least once')
   await expectAccessible(page, 'admin mqtt: add')
   const answered = page.waitForResponse(
     r => r.url().endsWith('/mqtt/brokers') && r.request().method() === 'POST',
@@ -317,14 +317,12 @@ test('TC-LIVE-08 Live data after the connection drops @phone', async ({
     await page.clock.runFor(16_000)
     await expect(again).toBeVisible({ timeout: 500 })
   }).toPass({ timeout: 30_000 })
-  const said = await value.innerText()
+  await expect(value).toContainText('disconnected')
   await sensor.send(made.topic, '21.3')
   cut = false
   await again.click()
   await expect(value).toContainText('21.3')
   await expect(again).toHaveCount(0)
-  test.fail(true, 'TPF-16: a lost connection is shown by the colour of a dot, not in words')
-  expect(said).toMatch(/lost|disconnected|offline|not connected/i)
 })
 
 test('TC-LIVE-09 Signed-out readers see live data @phone', async ({

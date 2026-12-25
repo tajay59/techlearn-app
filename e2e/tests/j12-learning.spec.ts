@@ -269,10 +269,7 @@ test('TC-LRN-11 Try a quiz again', async ({ student, newPerson, published, openA
   const editing = await openAs((await newPerson('admin')).session)
   const builder = await Builder.open(editing, made.id)
   await builder.edit(builder.blocks.first())
-  await builder.drawer
-    .getByText('Allow retries', { exact: true })
-    .locator('xpath=following::input[1]')
-    .click()
+  await builder.drawer.getByLabel('Allow retries').click()
   await builder.closeDrawer()
   await builder.bar.getByRole('button', { name: 'Push to live' }).click()
   await expect(editing.getByText('Changes pushed to live site')).toBeVisible()

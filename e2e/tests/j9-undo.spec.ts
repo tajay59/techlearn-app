@@ -102,7 +102,7 @@ test('TC-BLD-15 Unsaved changes are visible', async ({ newPerson, newTutorial, o
   await expect(builder.bar.getByText('Saved', { exact: true })).toHaveCount(0)
   test.fail(true, 'FLOW-9: nothing calls the changes unsaved, or warns of leaving them behind')
   await expect(builder.bar.getByText('Unsaved changes')).toBeVisible({ timeout: 3_000 })
-  await builder.bar.getByRole('button').first().click()
+  await builder.bar.getByRole('button', { name: 'Back to Dashboard' }).click()
   await expect(page.getByText(/only on this device|unsaved changes/i)).toBeVisible()
   await expect(page).toHaveURL(`/builder/${made.id}`)
 })

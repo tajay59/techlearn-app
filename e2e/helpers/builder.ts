@@ -74,13 +74,21 @@ export class Builder {
     }
   }
 
-  /** The box under a caption in the settings. The captions aren't tied to their
-   *  boxes (Design Brief DES-17), so this finds it as the eye does: the next one. */
-  field(caption: string | RegExp, scope: Locator = this.drawer): Locator {
-    return scope
-      .getByText(caption, { exact: true })
+  /** The box with this name in the settings, in sight. A colour has two: this is
+   *  its text, not the swatch beside it. */
+  field(name: string): Locator {
+    return this.drawer
+      .getByRole('textbox', { name, exact: true })
+      .or(this.drawer.getByRole('spinbutton', { name, exact: true }))
+      .filter({ visible: true })
       .first()
-      .locator('xpath=following::*[self::input or self::textarea][1]')
+  }
+
+  /** The button in the heading's own section of the settings, such as "Add". */
+  sectionButton(heading: RegExp, name: string): Locator {
+    return this.drawer
+      .getByRole('button', { name: heading })
+      .locator(`xpath=following::button[normalize-space()="${name}"][1]`)
   }
 
   /** Fill the box with this placeholder: the last one in sight, which is the
