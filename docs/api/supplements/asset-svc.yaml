@@ -392,7 +392,6 @@ schemas:
       transcode_progress: {type: [number, 'null']}
       transcode_codec: {type: [string, 'null']}
       error_message: {type: [string, 'null']}
-      embed_url: {type: 'null', description: Unused (DATA-16).}
       public_url: {type: string, description: '`/media/{id}`, or the CDN address.'}
       uploaded_by: {type: string}
       uploaded_at: {type: string, format: date-time}

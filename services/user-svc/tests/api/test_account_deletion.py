@@ -208,9 +208,8 @@ async def test_a_start_goes_on_when_a_deletion_cant_be_finished(db, monkeypatch)
 @pytest.mark.parametrize(
     ("collection", "field", "days"),
     [
-        ("email_logs", "created_at", 90),
-        ("notifications", "created_at", 365),
         ("handled_events", "handled_at", 14),
+        ("event_dead_letters", "failed_at", 30),
     ],
 )
 async def test_records_expire(api, db, collection, field, days):
@@ -226,11 +225,11 @@ async def test_an_index_that_never_expired_is_replaced(api, db):
     """As on a database where someone added the plain index by hand."""
     from db.indexes import create_indexes
 
-    await db.email_logs.drop_index("created_at_1")
-    await db.email_logs.create_index("created_at")
+    await db.handled_events.drop_index("handled_at_1")
+    await db.handled_events.create_index("handled_at")
     await create_indexes()
-    info = await db.email_logs.index_information()
-    assert info["created_at_1"]["expireAfterSeconds"] == 90 * 24 * 60 * 60
+    info = await db.handled_events.index_information()
+    assert info["handled_at_1"]["expireAfterSeconds"] == 14 * 24 * 60 * 60
 
 
 @pytest.mark.parametrize("bad", ["not-an-id", "675f9a1c2b3e4d5f6a7b8c9"])

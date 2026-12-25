@@ -14,6 +14,12 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `DELETE /api/v1/tutorials/{id}` and `DELETE /api/v1/series/{id}` delete only what is archived. Any other status answers `409` with type `invalid-transition`: archive it first (`POST …/archive`). (D-5)
 - `DELETE /api/v1/users/{id}` keeps the person's name for the bylines of what they wrote. To a client the account is gone, as before: it isn't listed, and reading it answers `404`. (D-2)
+- E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
+- `public_url` of a file is worked out for each answer, so it follows a change of CDN.
+
+### Removed
+
+- Fields that never held anything of use: `embed_url` of files, `diff_summary` of versions (a restored version's `label` says it), and `bridge_enabled` of brokers. Sending `bridge_enabled` is still allowed and does nothing.
 
 ### Deprecated
 

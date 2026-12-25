@@ -14,35 +14,39 @@ SAME_INSTANT = datetime(2026, 12, 21, 1, 51, 51, tzinfo=UTC)
 
 
 class FakeCursor:
+    """Sorts, skips and limits as MongoDB may: documents that tie on every sort
+    key come back in a different order each time."""
+
     def __init__(self, rows):
         self.rows = rows
+
+    def sort(self, keys):
+        for key, direction in reversed(keys):
+            self.rows.sort(key=lambda d: d[key], reverse=direction == -1)
+        return self
+
+    def skip(self, count):
+        self.rows = self.rows[count:]
+        return self
+
+    def limit(self, count):
+        self.rows = self.rows[:count]
+        return self
 
     async def to_list(self, length=None):
         return self.rows
 
 
 class FakeTutorials:
-    """Runs the $facet's sort, skip and limit as MongoDB may: documents that
-    tie on every sort key come back in a different order each time."""
-
     def __init__(self, docs):
         self.docs = docs
         self.random = random.Random(7)
 
-    async def aggregate(self, pipeline, **kwargs):
-        facet = next(stage["$facet"] for stage in pipeline if "$facet" in stage)
-        rows = [dict(d) for d in self.docs]
-        self.random.shuffle(rows)
-        for stage in facet["items"]:
-            ((op, arg),) = stage.items()
-            if op == "$sort":
-                for key, direction in reversed(list(arg.items())):
-                    rows.sort(key=lambda d: d[key], reverse=direction == -1)
-            elif op == "$skip":
-                rows = rows[arg:]
-            elif op == "$limit":
-                rows = rows[:arg]
-        return FakeCursor([{"items": rows, "meta": [{"total": len(self.docs)}]}])
+    async def count_documents(self, query):
+        return len(self.docs)
+
+    def find(self, query, projection=None):
+        return FakeCursor(self.random.sample([dict(d) for d in self.docs], k=21))
 
 
 class FakeDb:

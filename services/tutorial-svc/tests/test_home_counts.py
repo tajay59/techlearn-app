@@ -193,7 +193,7 @@ def test_public_stats_counts_in_the_database_with_a_time_limit():
         group = pipeline[1]["$group"]
         return (
             [{"n": 7}]
-            if group["_id"] == "$user_id"
+            if group["_id"] == {"$toString": "$user_id"}
             else [{"_id": None, "total": 3 * 3600 + 1000}]
         )
 

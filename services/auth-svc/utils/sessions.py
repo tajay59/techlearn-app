@@ -33,7 +33,7 @@ from pymongo import ReturnDocument
 
 from config import settings
 from kafka.producer import publish
-from techlearn_common.mongo import Database, Document
+from techlearn_common.mongo import Database, Document, either_form
 from techlearn_common.sessions import end_sessions
 
 log = structlog.get_logger()
@@ -215,13 +215,13 @@ async def rotate_session(db: Database, token: str | None, request: Request) -> S
     if rotated:
         log.info(
             "session_refreshed",
-            user_id=doc["user_id"],
+            user_id=str(doc["user_id"]),
             session_id=session_id,
             address=client_ip(request),
         )
         return SignIn(
             session_id,
-            doc["user_id"],
+            str(doc["user_id"]),
             renewed,
             _max_age(doc["expires_at"], now),
             _second_factor(doc),
@@ -238,16 +238,16 @@ async def rotate_session(db: Database, token: str | None, request: Request) -> S
     if just_replaced and doc["token_hash"] == _hash(following):
         return SignIn(
             session_id,
-            doc["user_id"],
+            str(doc["user_id"]),
             renewed,
             _max_age(doc["expires_at"], now),
             _second_factor(doc),
         )
 
-    await end_sessions(db, publish, doc["user_id"], "replayed", session_id)
+    await end_sessions(db, publish, str(doc["user_id"]), "replayed", session_id)
     log.warning(
         "refresh_token_replayed",
-        user_id=doc["user_id"],
+        user_id=str(doc["user_id"]),
         session_id=session_id,
         address=client_ip(request),
     )
@@ -263,10 +263,10 @@ async def sign_out(db: Database, token: str | None, request: Request) -> None:
     doc = await db.sessions.find_one({"_id": parts[0]})
     if not doc or not hmac.compare_digest(doc["family_hash"], _hash(parts[1])):
         return
-    await end_sessions(db, publish, doc["user_id"], "signed_out", doc["_id"])
+    await end_sessions(db, publish, str(doc["user_id"]), "signed_out", doc["_id"])
     log.info(
         "session_ended",
-        user_id=doc["user_id"],
+        user_id=str(doc["user_id"]),
         session_id=doc["_id"],
         reason="signed_out",
         address=client_ip(request),
@@ -291,7 +291,7 @@ async def end_other_sessions(
 ) -> None:
     """End all but one, each by itself, so the kept one's WebSockets stay open."""
     open_sessions = await db.sessions.find(
-        {"user_id": user_id, "ended_at": None}, {"_id": 1}
+        {"user_id": either_form(user_id), "ended_at": None}, {"_id": 1}
     ).to_list(None)
     for doc in open_sessions:
         if doc["_id"] != keep:

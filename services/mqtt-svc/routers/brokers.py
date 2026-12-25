@@ -26,7 +26,6 @@ class BrokerCreate(BaseModel):
     password: str | None = None
     qos_default: int = 1
     reconnect_delay_ms: int = 3000
-    bridge_enabled: bool = False
     active: bool = True
 
     @field_validator("url")
@@ -43,7 +42,6 @@ class BrokerUpdate(BaseModel):
     password: str | None = None
     qos_default: int | None = None
     reconnect_delay_ms: int | None = None
-    bridge_enabled: bool | None = None
     active: bool | None = None
 
     @field_validator("url")
@@ -58,6 +56,7 @@ class BrokerUpdate(BaseModel):
 def _serialise(broker: dict) -> dict:
     broker["id"] = str(broker.pop("_id"))
     broker.pop("password_encrypted", None)
+    broker.pop("bridge_enabled", None)  # on older ones; nothing used it (DATA-16)
     if "created_by" in broker and broker["created_by"]:
         broker["created_by"] = str(broker["created_by"])
     return broker
@@ -104,7 +103,6 @@ async def create_broker(
         "password_encrypted": encrypt(body.password) if body.password else None,
         "qos_default": body.qos_default,
         "reconnect_delay_ms": body.reconnect_delay_ms,
-        "bridge_enabled": body.bridge_enabled,
         "active": body.active,
         "created_by": ObjectId(user_id) if user_id else None,
         "created_at": datetime.now(UTC),
@@ -260,17 +258,14 @@ async def get_bridge_states(
         state_raw = await redis.get(f"mqtt:bridge:{bid}:state")
         topics_raw = await redis.get(f"mqtt:bridge:{bid}:topics")
         tput_raw = await redis.get(f"mqtt:bridge:{bid}:throughput_pm")
-        tls_raw = await redis.get(f"mqtt:bridge:{bid}:tls_version")
         result.append(
             {
                 "id": bid,
                 "name": b["name"],
                 "url": b["url"],
-                "bridge_enabled": b.get("bridge_enabled", False),
                 "active": b.get("active", True),
                 "state": (state_raw or "disconnected").lower(),
-                "tls_version": tls_raw
-                or ("TLS" if b["url"].startswith("mqtts") else None),
+                "tls_version": "TLS" if b["url"].startswith("mqtts") else None,
                 "topics": int(topics_raw or 0),
                 "throughput_pm": float(tput_raw or 0.0),
             }

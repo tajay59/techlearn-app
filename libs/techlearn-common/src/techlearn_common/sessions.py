@@ -9,10 +9,9 @@ whoever ended it, and its WebSockets are always closed.
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:  # this module needs none of the extras
-    from techlearn_common.mongo import Database, Document
+from techlearn_common.mongo import Database, Document, either_form
 
 SESSION_ENDED = "session.ended"
 
@@ -32,7 +31,7 @@ async def end_sessions(
     token runs out within 15 minutes. The event makes tutorial-svc close the
     WebSockets that the session opened.
     """
-    query: Document = {"user_id": user_id, "ended_at": None}
+    query: Document = {"user_id": either_form(user_id), "ended_at": None}
     if session_id is not None:
         query["_id"] = session_id
     result = await db.sessions.update_many(
@@ -50,4 +49,4 @@ async def delete_sessions(
     """End all of a person's sessions and forget them: they say when the person
     signed in, and on which devices (DATA_SCHEMA 13.3)."""
     await end_sessions(db, publish, user_id, reason)
-    await db.sessions.delete_many({"user_id": user_id})
+    await db.sessions.delete_many({"user_id": either_form(user_id)})

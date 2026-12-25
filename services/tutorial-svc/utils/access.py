@@ -17,15 +17,6 @@ from techlearn_common.problems import Problem
 EDITOR_ROLES = {"editor", "admin"}
 
 
-def own_id(user_id: str) -> Document:
-    """Matches `author_id`, which create_tutorial stores as a string; older ones
-    may hold an ObjectId."""
-    ids: list[str | ObjectId] = [user_id]
-    if ObjectId.is_valid(user_id):
-        ids.append(ObjectId(user_id))
-    return {"$in": ids}
-
-
 def tutorial_locked(holder: str, holder_id: str | None, since: str | None) -> Problem:
     """Someone else is editing: who, and since when."""
     return Problem(

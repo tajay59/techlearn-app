@@ -108,7 +108,6 @@ async def save_page_tree(
                 "label": label,
                 "type": save_type,
                 "page_tree": page_tree_doc,
-                "diff_summary": "",
                 **retention.new_pins(label),
             }
         )

@@ -34,7 +34,7 @@ from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
 from techlearn_common.audit import Action, Version, record
-from techlearn_common.mongo import Database, Document
+from techlearn_common.mongo import Database, Document, reference
 from techlearn_common.problems import Problem
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
@@ -243,7 +243,7 @@ async def submit(
         version_details(latest["_id"], latest["version_number"]),
         {
             "workflow.submitted_at": _now(),
-            "workflow.submitted_by": user_id,
+            "workflow.submitted_by": reference(user_id),
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
@@ -278,7 +278,7 @@ async def request_changes(
         version_details(wf.get("review_version_id"), wf.get("review_version_number")),
         {
             "workflow.changes_requested_at": _now(),
-            "workflow.changes_requested_by": user_id,
+            "workflow.changes_requested_by": reference(user_id),
         },
         _PINNED,
     )
@@ -309,7 +309,7 @@ async def approve(
         current_user,
         version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
-            "workflow.approved_by": user_id,
+            "workflow.approved_by": reference(user_id),
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
@@ -358,7 +358,7 @@ async def publish_tutorial(
         {
             "published_version_id": approved_id,
             "published_at": _now(),
-            "workflow.published_by": user_id,
+            "workflow.published_by": reference(user_id),
         },
     )
     await invalidate_published_cache(cache)
@@ -429,7 +429,7 @@ async def push_live(
             "$set": {
                 "published_version_id": version["_id"],
                 "updated_at": _now(),
-                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_by": reference(user_id),
                 "workflow.pushed_live_at": _now(),
             }
         },
@@ -472,7 +472,7 @@ async def archive(
         "archive",
         current_user,
         {},
-        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+        {"workflow.archived_by": reference(user_id), "workflow.archived_at": _now()},
     )
     if tutorial["status"] == "published":
         await invalidate_published_cache(cache)

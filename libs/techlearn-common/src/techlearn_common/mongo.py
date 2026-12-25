@@ -41,6 +41,21 @@ def object_id(value: str, detail: str | None = None) -> ObjectId:
     return ObjectId(value)
 
 
+def reference(value: str) -> ObjectId | str:
+    """How a reference to a user or a tutorial is stored: as the ObjectId that
+    its target's `_id` is (Data Schema 3.2). An ID that isn't one, from a test
+    or an older record, stays as it is and names nothing."""
+    return ObjectId(value) if ObjectId.is_valid(value) else value
+
+
+def either_form(value: str) -> Document:
+    """A filter for a reference, whichever way it is stored. Some are still
+    text: those that the previous release can only read that way, and those
+    written before the migration (Data Schema 3.2)."""
+    stored = reference(value)
+    return {"$in": [value] if stored == value else [value, stored]}
+
+
 class MongoConnection:
     """The service's client and database; `connect()` first, at start-up."""
 

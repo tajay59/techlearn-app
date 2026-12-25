@@ -1282,9 +1282,6 @@ components:
           type:
           - string
           - 'null'
-        embed_url:
-          type: 'null'
-          description: Unused (DATA-16).
         public_url:
           type: string
           description: '`/media/{id}`, or the CDN address.'

@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from db.mongodb import get_db
 from techlearn_common.audit import PLATFORM, record
+from techlearn_common.mongo import reference
 from utils import simulation_sites as sim
 from utils.auth import get_current_user
 
@@ -51,7 +52,7 @@ async def put_simulation_sites(
             "$set": {
                 "sites": sites,
                 "updated_at": datetime.now(UTC),
-                "updated_by": user_id,
+                "updated_by": reference(user_id),
             }
         },
         upsert=True,

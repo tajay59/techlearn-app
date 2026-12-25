@@ -208,7 +208,7 @@ def main():
                     "tutorial_id": tid,
                     "page_tree": tree,
                     "version_number": 1,
-                    "created_by": author["_id"],
+                    "created_by": str(author["_id"]),
                     "created_at": published_at,
                 }
             )
@@ -250,7 +250,7 @@ def main():
                 "tutorial_id": tid,
                 "page_tree": tree,
                 "version_number": 1,
-                "created_by": author["_id"],
+                "created_by": str(author["_id"]),
                 "created_at": now,
             }
         )
@@ -302,7 +302,6 @@ def main():
                 "password_encrypted": None,
                 "qos_default": 0,
                 "reconnect_delay_ms": 1000,
-                "bridge_enabled": False,
                 "active": True,
                 "created_by": None,
                 "created_at": now,

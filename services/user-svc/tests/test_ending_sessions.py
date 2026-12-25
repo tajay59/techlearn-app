@@ -43,7 +43,10 @@ class Sessions:
         ]
 
     async def update_many(self, filter, update):
-        found = [d for d in self.docs if all(d[k] == v for k, v in filter.items())]
+        def holds(value, want):
+            return value in want["$in"] if isinstance(want, dict) else value == want
+
+        found = [d for d in self.docs if all(holds(d[k], v) for k, v in filter.items())]
         for doc in found:
             doc.update(update["$set"])
         return SimpleNamespace(modified_count=len(found))

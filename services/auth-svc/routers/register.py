@@ -4,11 +4,12 @@ from datetime import UTC, datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
+from techlearn_common.emails import EmailAddress, find_by_email, normalise
 from techlearn_common.problems import Problem
 from utils.account_notices import notify_existing_account
 from utils.passwords import hash_password
@@ -41,7 +42,7 @@ async def _check_otp_attempts(email: str, redis) -> None:
 
 class PreRegisterRequest(BaseModel):
     username: str = Field(min_length=2, max_length=50, pattern=r"^[a-zA-Z0-9_\-]+$")
-    email: EmailStr
+    email: EmailAddress
     password: str = Field(min_length=8, max_length=72)
     # The person says they are 16 or older (Security model SD-12); no date of
     # birth is asked or stored. Younger learners join by invitation.
@@ -49,7 +50,7 @@ class PreRegisterRequest(BaseModel):
 
 
 class VerifyRegisterRequest(BaseModel):
-    email: EmailStr
+    email: EmailAddress
     otp: str
 
 
@@ -84,7 +85,7 @@ async def pre_register(
 
     if await db.users.find_one({"username": body.username}, {"_id": 1}):
         raise Problem("already-exists", "Username already taken", field="username")
-    registered = await db.users.find_one({"email": body.email}, {"_id": 1}) is not None
+    registered = await find_by_email(db.users, body.email, None, {"_id": 1}) is not None
 
     # Check for an already-pending registration — return remaining TTL so
     # the frontend can display the correct countdown on re-send.
@@ -165,16 +166,16 @@ async def verify_register(
     pending = json.loads(pending_raw)
 
     # Double-check uniqueness in case of a race
-    existing = await db.users.find_one(
-        {"$or": [{"email": pending["email"]}, {"username": pending["username"]}]}
-    )
-    if existing:
+    email = normalise(pending["email"])  # queued by the previous release, maybe
+    if await find_by_email(db.users, email, None, {"_id": 1}) or (
+        await db.users.find_one({"username": pending["username"]}, {"_id": 1})
+    ):
         await redis.delete(otp_key, pending_key)
         raise Problem("already-exists", "Email or username already taken")
 
     doc = {
         "username": pending["username"],
-        "email": pending["email"],
+        "email": email,
         "hashed_password": pending["hashed_password"],
         "full_name": pending["username"],
         "role": "student",

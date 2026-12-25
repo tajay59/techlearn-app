@@ -5156,8 +5156,6 @@ components:
           enum:
           - manual
           - autosave
-        diff_summary:
-          type: string
     WorkflowState:
       type: object
       required:

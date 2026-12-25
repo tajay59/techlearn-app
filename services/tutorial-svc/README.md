@@ -17,7 +17,7 @@ Tutorials and their page trees; versions, compare and restore; editing locks; th
 - **Page trees** are checked on save by `models/page_tree.py`. A block type missing from `KNOWN_BLOCK_TYPES` is refused with 422 ([CONTRIBUTING, section 7](../../docs/CONTRIBUTING.md#7-adding-a-block-type)).
 - uvicorn runs with `--ws wsproto` for the WebSockets. Sockets check `Origin` against `WS_ALLOWED_ORIGINS`.
 - In development its source is mounted into the container, but nothing reloads: run `docker compose restart tutorial-svc` after a change.
-- At start-up it inserts the six default tracks if they are missing, and creates the indexes of `series`, `series_versions` and `audit_log` (`db/indexes.py`).
+- At start-up it creates its collections' indexes (`db/indexes.py`), and adds the six default tracks if there are none at all.
 - **Old versions are deleted for good every night** (`utils/retention.py`), at 04:00 UTC, by one worker. Named, reviewed, approved and published versions stay for ever, and the 50 newest others. Code that points a tutorial or series at a version pins it first, with `retention.pin`.
 - **The audit log** has entries from every service, written with `techlearn_common.audit`. A new workflow action or admin action needs its name there, and a call to `record` after its own write.
 - **Series** (`routers/series.py`, rules in `utils/series.py`) reuse the tutorial workflow's states and roles. A tutorial's `series_id` is set by a conditional update, so it is in one series at most; saves are refused with 409 when someone saved first. Publishing a series copies its snapshot into `series.listing`, which the public routes and search read.

@@ -52,5 +52,5 @@ async def test_an_admin_submits_once_the_series_author_is_gone(api, db, tokens):
         assert r.status_code == 200, r.text
     stored = await db.series.find_one()
     assert stored["status"] == "published"
-    assert stored["workflow"]["submitted_by"] == admin.id
+    assert stored["workflow"]["submitted_by"] == ObjectId(admin.id)
     assert str(stored["author_id"]) == author.id

@@ -155,7 +155,6 @@ schemas:
       username: {type: [string, 'null']}
       qos_default: {type: integer, enum: [0, 1, 2]}
       reconnect_delay_ms: {type: integer}
-      bridge_enabled: {type: boolean, description: Stored; nothing reads it.}
       active: {type: boolean, description: Only active brokers are subscribed to.}
       created_by: {type: [string, 'null']}
       created_at: {type: string, format: date-time}
@@ -185,7 +184,6 @@ schemas:
       id: {type: string}
       name: {type: string}
       url: {type: string}
-      bridge_enabled: {type: boolean}
       active: {type: boolean}
       state: {type: string, enum: [connected, reconnecting, disconnected, invalid_url, refused_address, idle]}
       tls_version: {type: [string, 'null']}

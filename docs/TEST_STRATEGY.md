@@ -169,7 +169,7 @@ These modules hold the rules where a bug loses data, exposes data or publishes t
 
 | Critical files of | Floor | Target |
 |---|---|---|
-| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`) | 90% | Met |
+| auth-svc, tutorial-svc, asset-svc, settings-svc, search-svc, shop-svc, user-svc, mqtt-svc, the shared package (`techlearn_common.audit`, `.events`, `.consumer`, `.auth`, `.logs`, `.emails`, `.indexes`) | 90% | Met |
 | `stores/builder.ts`, `utils/blockMigrations.ts`, `utils/wcagContrast.ts`, `composables/useApi.ts` | 90% | Met |
 
 | Module | Why it is critical | Tests must cover |

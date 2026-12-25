@@ -2,10 +2,11 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Query, WebSocket
+from pymongo.errors import BulkWriteError
 
 from config import settings
 from db import mongodb, redis
-from db.indexes import ensure_indexes
+from db.indexes import INDEXES
 from kafka import consumer, producer
 from routers import (
     audit_log,
@@ -20,6 +21,7 @@ from routers import (
     tutorials,
     versions,
 )
+from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
@@ -29,21 +31,27 @@ from websockets import hub
 
 configure_logging()
 
+DUPLICATE_KEY = 11000
 
-async def _ensure_tracks(db):
-    await db.tracks.create_index("slug", unique=True)
-    for track in DEFAULT_TRACKS:
-        await db.tracks.update_one(
-            {"slug": track["slug"]},
-            {
-                "$setOnInsert": {
-                    **track,
-                    "created_at": datetime.now(UTC),
-                    "updated_at": datetime.now(UTC),
-                }
-            },
-            upsert=True,
+
+async def _seed_tracks(db):
+    """The default tracks, on a new site only: one that an admin deleted stays
+    away. Another worker may be doing the same, which the unique address of a
+    track settles."""
+    if await db.tracks.find_one({}, {"_id": 1}):
+        return
+    now = datetime.now(UTC)
+    try:
+        await db.tracks.insert_many(
+            [
+                {**track, "created_at": now, "updated_at": now}
+                for track in DEFAULT_TRACKS
+            ],
+            ordered=False,
         )
+    except BulkWriteError as exc:
+        if any(e.get("code") != DUPLICATE_KEY for e in exc.details["writeErrors"]):
+            raise
 
 
 @asynccontextmanager
@@ -54,8 +62,8 @@ async def lifespan(app: FastAPI):
     # Neither waits for Kafka: both connect in the background (TAD section 13.2).
     await producer.start()
     await consumer.start()
-    await _ensure_tracks(mongodb.get_db())
-    await ensure_indexes(mongodb.get_db())
+    await ensure_indexes(mongodb.get_db(), INDEXES)
+    await _seed_tracks(mongodb.get_db())
     await retention.start()
     yield
     await retention.stop()

@@ -12,8 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from db.mongodb import get_db
 from models.audit_log import AuditEntry
 from techlearn_common.audit import Action, TargetType
+from techlearn_common.mongo import either_form
 from techlearn_common.paging import Page, Paging
-from utils.access import own_id
 from utils.auth import get_current_user
 
 router = APIRouter()
@@ -77,7 +77,7 @@ async def list_audit_log(
     if target_id:
         query["target_id"] = target_id
     if actor_id:
-        query["actor_id"] = own_id(actor_id)
+        query["actor_id"] = either_form(actor_id)
     entries, total = await paging.find(db.audit_log, query, [("at", -1), ("_id", -1)])
     people = {str(e["actor_id"]) for e in entries if e.get("actor_id")}
     people |= {e["target_id"] for e in entries if e["target_type"] == "user"}

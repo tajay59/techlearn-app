@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from db.mongodb import get_db
 from db.redis import get_redis
+from techlearn_common.mongo import either_form
 from techlearn_common.paging import Paging
 from utils.access import oid
 from utils.auth import get_current_claims, get_current_user
@@ -17,6 +18,9 @@ router = APIRouter()
 
 def _ser(doc: dict) -> dict:
     doc["id"] = str(doc.pop("_id"))
+    for field in ("user_id", "tutorial_id"):
+        if doc.get(field) is not None:
+            doc[field] = str(doc[field])
     return doc
 
 
@@ -28,7 +32,9 @@ async def list_notifications(
 ):
     user_id, _ = current_user
     docs, total = await paging.find(
-        db.notifications, {"user_id": user_id}, [("created_at", -1), ("_id", -1)]
+        db.notifications,
+        {"user_id": either_form(user_id)},
+        [("created_at", -1), ("_id", -1)],
     )
     return paging.answer([_ser(d) for d in docs], total)
 
@@ -41,7 +47,7 @@ async def mark_read(
 ):
     user_id, _ = current_user
     await db.notifications.update_one(
-        {"_id": oid(notification_id), "user_id": user_id},
+        {"_id": oid(notification_id), "user_id": either_form(user_id)},
         {"$set": {"read": True}},
     )
     return {"ok": True}
@@ -54,7 +60,7 @@ async def mark_all_read(
 ):
     user_id, _ = current_user
     await db.notifications.update_many(
-        {"user_id": user_id, "read": False},
+        {"user_id": either_form(user_id), "read": False},
         {"$set": {"read": True}},
     )
     return {"ok": True}

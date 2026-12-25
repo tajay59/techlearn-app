@@ -186,8 +186,8 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
         {"tutorial_id": tutorial_id, "author_id": admin.id, "version_id": corrected}
     ]
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
-    assert stored["workflow"]["submitted_by"] == admin.id
-    assert stored["author_id"] == str(author_id)  # the tutorial stays the author's
+    assert stored["workflow"]["submitted_by"] == ObjectId(admin.id)
+    assert str(stored["author_id"]) == str(author_id)  # the tutorial stays the author's
 
     for action in ("approve", "publish"):
         assert (await act(api, tutorial_id, action, admin)).status_code == 200

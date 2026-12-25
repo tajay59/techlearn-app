@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 from db.mongodb import get_db
 from db.redis import get_redis
 from models.auth import SecondStep, TokenResponse
+from techlearn_common.emails import find_by_email
 from techlearn_common.mongo import Database
 from utils import second_factor
 from utils.auth import get_current_user
@@ -69,7 +70,7 @@ async def login(
     # Defence-in-depth: 5 attempts/min/IP (Kong already blocks at 10/min/IP)
     await _check_login_rate(client_ip(request), redis)
 
-    user = await db.users.find_one({"email": form.username, "is_active": True})
+    user = await find_by_email(db.users, form.username, {"is_active": True})
 
     # Check lockout before the hash only when the user exists — a 429 on a known account
     # is acceptable; it does not reveal existence to someone who didn't register.

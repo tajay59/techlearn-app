@@ -21,6 +21,7 @@ from db.mongodb import get_db
 from db.redis import get_redis
 from routers.locks import release_locks_of
 from techlearn_common.consumer import EventConsumer
+from techlearn_common.mongo import either_form
 from websockets.hub import close_sessions, send_to_role, send_to_user
 
 TOPICS = [
@@ -56,11 +57,8 @@ async def _handle_user_deleted(payload: dict):
     tutorials, versions and series stay as they are: readers keep them, and
     PRD PLT-7 promises it. Safe to repeat."""
     db, user_id = get_db(), payload["user_id"]
-    either: list = [user_id]
-    if ObjectId.is_valid(user_id):
-        either.append(ObjectId(user_id))
-    await db.progress.delete_many({"user_id": {"$in": either}})
-    await db.notifications.delete_many({"user_id": {"$in": either}})
+    await db.progress.delete_many({"user_id": either_form(user_id)})
+    await db.notifications.delete_many({"user_id": either_form(user_id)})
     await release_locks_of(get_redis(), user_id)
 
 

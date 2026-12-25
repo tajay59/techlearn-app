@@ -12,6 +12,7 @@ from db.mongodb import get_db
 from kafka.producer import publish
 from models.user import EditorPrefs, UserInvite, UserResponse, UserUpdate
 from techlearn_common.audit import record
+from techlearn_common.emails import find_by_email
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
@@ -73,7 +74,7 @@ async def invite_user(
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     token, invite_fields = _new_invite()
-    existing = await db.users.find_one({"email": body.email})
+    existing = await find_by_email(db.users, body.email)
     if existing and (
         existing.get("invite_status") != "pending" or existing.get("deleted_at")
     ):

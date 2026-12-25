@@ -823,7 +823,6 @@ schemas:
       created_by: {type: string, description: User ID.}
       label: {type: [string, 'null']}
       type: {type: string, enum: [manual, autosave]}
-      diff_summary: {type: string}
   Version:
     allOf:
       - {$ref: '#/components/schemas/VersionSummary'}

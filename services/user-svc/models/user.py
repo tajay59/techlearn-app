@@ -1,14 +1,16 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
+
+from techlearn_common.emails import EmailAddress
 
 Role = Literal["admin", "author", "editor", "viewer", "student"]
 InviteStatus = Literal["active", "pending", "disabled"]
 
 
 class UserInvite(BaseModel):
-    email: EmailStr
+    email: EmailAddress
     full_name: str
     role: Role = "student"
 
