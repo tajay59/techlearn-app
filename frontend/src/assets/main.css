@@ -67,6 +67,12 @@ body {
 .tutorial-canvas {
   font-family: var(--tutorial-body-font, inherit);
 }
+/* Around everything an author wrote: it is drawn inside this box and nowhere
+   else, whatever its style says, so the page's own bars stay on top. */
+.page-content {
+  contain: layout paint;
+  isolation: isolate;
+}
 /* Vuetify's tonal buttons, chips and alerts tint their background with 12% of
    their colour; on that, the status colours fall just short of 4.5:1. 8% keeps
    them above it on cards and the page (design brief 3.2). Vuetify sets the

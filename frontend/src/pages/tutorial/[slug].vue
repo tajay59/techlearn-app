@@ -469,7 +469,7 @@ function safeCssValue(v: string | null | undefined): string | undefined {
 
       <!-- ── Content blocks ────────────────────────────────────────────────────── -->
       <main
-        class="mx-auto px-6 py-10 tutorial-canvas"
+        class="mx-auto px-6 py-10 tutorial-canvas page-content"
         :style="{
           maxWidth: pageTree?.canvas_max_width ?? '56rem',
           '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,
