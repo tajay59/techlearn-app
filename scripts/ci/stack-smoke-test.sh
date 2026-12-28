@@ -238,6 +238,13 @@ unset_schemas="$("${COMPOSE[@]}" logs --no-color | grep -cE 'schemas_not_allowed
 [[ "$unset_schemas" == 0 ]] || fail "a service could not set the schemas of its collections"
 pass "stored documents fit their collections' schemas"
 
+# asset-svc can ask the video worker what it is busy with (the media page does).
+"${COMPOSE[@]}" exec -T asset-svc python -c '
+from celery_app import celery_app
+assert celery_app.control.inspect(timeout=5).active(), "no worker answered"
+' || fail "the video worker didn't answer asset-svc"
+pass "the video worker answers asset-svc"
+
 # Redis answers nobody without a password, and refused no service anything while
 # all of the above ran: each has the rights it needs (redis/*.users).
 for redis in redis redis-cache; do

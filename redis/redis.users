@@ -10,9 +10,10 @@ tutorial_svc ~lock:tutorial:* ~ws_ticket:* +get +getdel +set +setex +expire +del
 
 # Upload limits and quotas, progress of a video, and jobs for the worker
 # (Celery's own keys: _kombu.*, and celery, with three characters more for a
-# queue of another priority; its library works with small scripts)
-asset_svc ~rl:* ~assets:quota:* ~sse_token:* ~celery ~celery??? ~_kombu.* &asset:*:progress &celery-task-meta-* +get +set +setex +incrby +expire +del +exists +sadd +smembers +zadd +zrem +zrange +llen +lpush +time +multi +exec +evalsha +script|load +script|exists +subscribe +unsubscribe
+# queue of another priority; its library works with small scripts). It also asks
+# the worker what it is busy with: a message to it, and a queue for the answer.
+asset_svc ~rl:* ~assets:quota:* ~sse_token:* ~celery ~celery??? ~_kombu.* ~*.reply.celery.pidbox* &asset:*:progress &celery-task-meta-* &/0.celery.pidbox +get +set +setex +incrby +expire +del +exists +sadd +smembers +zadd +zrem +zrange +zrangebyscore +llen +lpush +time +multi +exec +evalsha +script|load +script|exists +subscribe +unsubscribe +publish +pexpire +brpop +srem
 
 # The worker and its clock (Celery): the queue, what is being worked on,
 # results, and messages between workers
-asset_celery ~celery ~celery??? ~_kombu.* ~unacked ~unacked_index ~unacked_mutex ~celery-task-meta-* ~*.celery.pidbox* ~celeryev.* &asset:*:progress &celery-task-meta-* &/0.celery.pidbox &/0.reply.celery.pidbox &/0.celeryev* &/0.celeryev/worker.* +get +mget +set +setex +del +exists +expire +pexpire +pttl +hset +hget +hdel +sadd +srem +smembers +zadd +zrem +zrange +llen +lpush +rpush +rpop +brpop +time +watch +unwatch +multi +exec +discard +evalsha +script|load +script|exists +publish +subscribe +unsubscribe +psubscribe +punsubscribe
+asset_celery ~celery ~celery??? ~_kombu.* ~unacked ~unacked_index ~unacked_mutex ~celery-task-meta-* ~*.celery.pidbox* ~celeryev.* &asset:*:progress &celery-task-meta-* &/0.celery.pidbox &/0.reply.celery.pidbox &/0.celeryev* &/0.celeryev/worker.* +get +mget +set +setex +del +exists +expire +pexpire +pttl +hset +hget +hdel +sadd +srem +smembers +zadd +zrem +zrange +zrangebyscore +llen +lpush +rpush +rpop +brpop +time +watch +unwatch +multi +exec +discard +evalsha +script|load +script|exists +publish +subscribe +unsubscribe +psubscribe +punsubscribe

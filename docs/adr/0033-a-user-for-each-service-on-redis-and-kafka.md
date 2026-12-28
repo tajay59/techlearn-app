@@ -36,7 +36,7 @@ Option 2.
 - Kafka keeps its users in its own data, and only a running Kafka can add them. `kafka/start.sh` does so at the first start, and again when a password has changed; the container is healthy once they are there, and the services wait for that. The data of a Kafka without users needs no change: topics, offsets and waiting events stay.
 - Kafka's users have no limits by topic: each can read and write all of them. The rules (`kafka-acls`) would need a line for each topic and group, and seven services use 17 topics. It can be added later without a change in the services.
 - **Passwords** are in `.env`, one for each user, made by `scripts/ops/gen-service-passwords.sh`, which adds what is missing and changes nothing else. `docker-compose.yml` names each as required, so `docker compose config`, the first thing that `deploy.sh` runs, stops when one is missing.
-- **The API tests** run each service as its own Redis user, with the rules from the same two files.
+- **The API tests** run each service as its own Redis user, with the rules from the same two files. The stack smoke test runs the video worker with them too, and fails when Redis refused any user anything.
 
 ## Consequences
 
