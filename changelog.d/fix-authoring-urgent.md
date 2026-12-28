@@ -5,7 +5,7 @@
 
 ### Changed
 
-- Someone else has to approve a tutorial: neither its author nor the person who submitted it can. An admin still may while no other admin is active, and the tutorial records it.
+- Someone else has to approve a tutorial or a series: neither its author nor the person who submitted it can. An admin still may while no other admin is active, and the tutorial or series records it.
 - Archiving a tutorial or a series asks first, and says what readers lose.
 - Approving and publishing on the review page ask first and name the version, and wait until that version is on the screen.
 - Deleting several files in the asset library stops when one of them is in use, says where, and asks before going ahead.

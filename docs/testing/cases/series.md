@@ -174,6 +174,15 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 **Expected:** The editor is refused (`403`). The series becomes a draft with the tutorial that was still free. The first submit is refused (409) and names the other one; the second works.
 
+### TC-SER-20 Nobody approves their own series
+
+*Proves* SER-8 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an editor, create a series, submit it and approve it. Approve it as another editor.
+2. As an admin, do the same while a second admin is active, then once that account is deactivated.
+
+**Expected:** Approving your own is refused (`403`) and says that someone else has to; the only active admin may, and the series records it (`workflow.approved_own`).
+
 ## SER-9 Tutorials still published one by one
 
 ### TC-SER-15 Approving and publishing a series publishes none of its tutorials

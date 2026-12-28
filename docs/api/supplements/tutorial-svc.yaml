@@ -683,6 +683,7 @@ operations:
     summary: Approve the version under review
     description: Approves the series page only; no tutorial in it changes status (SER-9).
     roles: [editor, admin]
+    access: Not the author, nor whoever submitted it. An admin may when there is no other active admin; the series' `workflow.approved_own` records it.
     errors: [403, 404, 409]
 
   POST /api/v1/series/{series_id}/publish:

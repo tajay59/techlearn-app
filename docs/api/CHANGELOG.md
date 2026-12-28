@@ -15,7 +15,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `POST /api/v1/assets/bulk-delete` answers `409` (`file-in-use`) and moves nothing when one of the files is in use, with `asset_ids`, `tutorials` and `places`. Send `force: true` to move them all the same.
 - `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an editor or an admin for a tutorial they wrote.
-- `POST /api/v1/tutorials/{tutorial_id}/approve` answers `403` to the tutorial's author and to whoever submitted it. The exception is an admin when no other admin is active.
+- `POST /api/v1/tutorials/{tutorial_id}/approve` and `POST /api/v1/series/{series_id}/approve` answer `403` to the author and to whoever submitted it. The exception is an admin when no other admin is active.
 - `POST /api/v1/series/{series_id}/submit` answers `409` when one of the tutorials is in another series.
 - A request with a body over 64 KB answers `401` without a valid access token, before the body is checked (a `422` until now).
 

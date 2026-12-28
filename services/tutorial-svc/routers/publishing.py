@@ -138,13 +138,13 @@ async def _check_may_submit(
     )
 
 
-async def _approves_own(
-    db: Database, tutorial: Document, user_id: str, role: str
+async def approves_own(
+    db: Database, what: str, item: Document, user_id: str, role: str
 ) -> bool:
-    """Whether this approval is of the caller's own work. Refused, unless the
-    caller is the only active admin."""
-    wf: Document = tutorial.get("workflow") or {}
-    if user_id not in (str(tutorial.get("author_id")), str(wf.get("submitted_by"))):
+    """Whether this approval, of a tutorial or a series, is of the caller's own
+    work. Refused, unless the caller is the only active admin."""
+    wf: Document = item.get("workflow") or {}
+    if user_id not in (str(item.get("author_id")), str(wf.get("submitted_by"))):
         return False
     others: Document = {"role": "admin", "is_active": True}
     if ObjectId.is_valid(user_id):
@@ -152,7 +152,7 @@ async def _approves_own(
     if role != "admin" or await db.users.find_one(others, {"_id": 1}):
         raise HTTPException(
             status_code=403,
-            detail="Someone else has to approve a tutorial you wrote or submitted",
+            detail=f"Someone else has to approve a {what} you wrote or submitted",
         )
     return True
 
@@ -280,7 +280,7 @@ async def approve(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
         )
-    own = await _approves_own(db, tutorial, user_id, role)
+    own = await approves_own(db, "tutorial", tutorial, user_id, role)
     result = await _apply(
         db,
         tutorial,

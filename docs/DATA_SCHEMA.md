@@ -693,7 +693,7 @@ Decision D-6. Built in #83, not deployed yet. Series are stored the way tutorial
 | `status` | enum | ✓ | The same five values as tutorials |
 | `published_version_id` | ObjectId or null | ✓ | → `series_versions` |
 | `published_at` | date or null | ✓ | |
-| `workflow` | object | ✓ | Empty until the first submit; then `submitted_at`, `submitted_by`, `review_version_id`, `approved_at`, `approved_by`, `approved_version_id` |
+| `workflow` | object | ✓ | Empty until the first submit; then `submitted_at`, `submitted_by`, `review_version_id`, `approved_at`, `approved_by`, `approved_own` (as for tutorials), `approved_version_id` |
 | `listing` | object or null | ✓ | A copy of the published snapshot's `title`, `summary`, `cover_asset_id`, `difficulty` and `track_id`, plus `category` (the track's name, for search's track filter; a track rename rewrites it), `tutorial_ids` (the published order, to find a tutorial's series) and `tutorial_count`. Written on publish and push-live; used for lists, search (PRD SER-4) and the series bar (SER-2) |
 | `created_at`, `updated_at` | date | ✓ | |
 

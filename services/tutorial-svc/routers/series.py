@@ -10,6 +10,7 @@ changes a tutorial's status.
 import re
 from datetime import UTC, datetime
 
+import structlog
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
@@ -30,7 +31,7 @@ from models.series import (
     SeriesVersionOut,
     SeriesWorkflowOut,
 )
-from routers.publishing import VALID_TRANSITIONS, refused_transition
+from routers.publishing import VALID_TRANSITIONS, approves_own, refused_transition
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
@@ -38,6 +39,7 @@ from utils.access import EDITOR_ROLES, author_gone, oid, own_id
 from utils.auth import get_current_user
 from utils.slug import MAX_SLUG_LENGTH
 
+log = structlog.get_logger()
 router = APIRouter()
 
 MAX_LIST = 200
@@ -743,7 +745,11 @@ async def submit(
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
-        ["workflow.approved_version_id", "workflow.approved_version_number"],
+        [
+            "workflow.approved_version_id",
+            "workflow.approved_version_number",
+            "workflow.approved_own",
+        ],
     )
     return _workflow_out(result)
 
@@ -783,17 +789,21 @@ async def approve(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
         )
+    own = await approves_own(db, "series", series, user_id, role)
     result = await _apply(
         db,
         series,
         "approve",
         {
+            "workflow.approved_own": own,
             "workflow.approved_by": user_id,
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
         },
     )
+    if own:
+        log.warning("own_series_approved", series_id=series_id, admin_id=user_id)
     return _workflow_out(result)
 
 
