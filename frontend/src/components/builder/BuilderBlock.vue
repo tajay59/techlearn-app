@@ -206,6 +206,7 @@ import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 
 import { computed } from 'vue'
 import { blockBox } from '@/utils/blockBox'
+import { blockStyle } from '@/utils/blockStyle'
 import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
 const builder = useBuilderStore()
@@ -236,7 +237,7 @@ const HERO_STRIP_KEYS = new Set([
 
 const blockWrapperStyle = computed(() => {
   if (props.block.type !== 'hero') return blockBox(props.block)
-  const entries = Object.entries(props.block.style ?? {}).filter(([, v]) => v)
+  const entries = Object.entries(blockStyle(props.block.style))
   // Hero always manages its own background and padding — strip all from wrapper
   return Object.fromEntries(entries.filter(([k]) => !HERO_STRIP_KEYS.has(k)))
 })

@@ -7,13 +7,12 @@ import type { AnyBlock, BlockStyle } from '@/types/tutorial'
 import ColorAlphaPicker from '@/components/shared/ColorAlphaPicker.vue'
 import BackgroundType from './parts/BackgroundType.vue'
 import BorderFields from './parts/BorderFields.vue'
-import ContentLayoutFields from './parts/ContentLayoutFields.vue'
 import GradientFields, { type GradientStop } from './parts/GradientFields.vue'
 import OverlayFields from './parts/OverlayFields.vue'
 import PickedMedia from './parts/PickedMedia.vue'
 import SidesFields, { type Side } from './parts/SidesFields.vue'
 
-const props = defineProps<{ block: AnyBlock; showContentLayout?: boolean }>()
+const props = defineProps<{ block: AnyBlock }>()
 
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
@@ -97,12 +96,6 @@ const BORDER = {
   style: 'borderStyle',
   color: 'borderColor',
   radius: 'borderRadius',
-} as const
-const FLEX = {
-  justify: '_justifyContent',
-  align: '_alignItems',
-  wrap: '_flexWrap',
-  gap: '_gap',
 } as const
 const SIZES = [
   { key: 'width', label: 'Width', placeholder: '100%' },
@@ -238,16 +231,6 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
             :set="(side, v) => updateStyle(sideKey('margin', side), v)"
           />
         </div>
-      </VExpansionPanelText>
-    </VExpansionPanel>
-
-    <VExpansionPanel v-if="showContentLayout" value="c-flex">
-      <VExpansionPanelTitle>Content Layout</VExpansionPanelTitle>
-      <VExpansionPanelText>
-        <ContentLayoutFields
-          :value="part => p[FLEX[part]] ?? ''"
-          :set="(part, v) => updateProp(FLEX[part], v)"
-        />
       </VExpansionPanelText>
     </VExpansionPanel>
   </VExpansionPanels>

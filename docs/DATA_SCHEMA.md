@@ -902,7 +902,7 @@ The server stores only these three keys. It reads the save request's `_save_type
 | `grid.h` | int | ✓ | 1 or more |
 | `display_order` | int | ✓ | 0 or more. The reading order, used when a phone shows the grid as one column |
 | `visible` | bool | ○ | Default true |
-| `style` | object or null | ○ | Overrides for this block: about 45 CSS properties as strings (`BlockStyle` in `frontend/src/types/tutorial.ts`), covering size, font, colour, background, borders and radii, padding, margin and flex layout. Stored as sent |
+| `style` | object or null | ○ | Overrides for this block: about 45 CSS properties as strings (`BlockStyle` in `frontend/src/types/tutorial.ts`), covering size, font, colour, background, borders and radii, padding, margin and flex layout. Any other name is left out on save (`models/block_style.py`) |
 | `props` | object | ○ | Depends on the type (section 6.3). Default `{}`. Stored as sent; every prop is optional |
 | `children` | array of block | ○ | Default `[]`. Used by `tabs` and `accordion`, which assign each child to a tab or item through `blockIds` |
 
@@ -978,7 +978,7 @@ Search leaves out callouts, notes, section headings, tables and most other text 
 - that block IDs aren't empty;
 - that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
 
-It doesn't check `props` or `style`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+It leaves out what `style` may not set, and checks only the names, addresses and element names in `props`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
 
 ### 6.6 Schema versions and migrations
 

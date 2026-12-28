@@ -36,6 +36,7 @@ import ViewerSerialMonitor from './blocks/ViewerSerialMonitor.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import { blockBox } from '@/utils/blockBox'
 import { declaredProps } from '@/utils/blockProps'
+import { blockStyle } from '@/utils/blockStyle'
 import { simHeight } from '@/utils/simulation'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
@@ -58,15 +59,9 @@ function parseHighlightLines(v: unknown): number[] {
   return result
 }
 
-const blockStyle = computed(() =>
-  props.block.style
-    ? Object.fromEntries(Object.entries(props.block.style).filter(([, v]) => v != null && v !== ''))
-    : {},
-)
+const ownStyle = computed(() => blockStyle(props.block.style))
 
-const bgOverride = computed(
-  () => (blockStyle.value.backgroundColor as string | undefined) || undefined,
-)
+const bgOverride = computed(() => ownStyle.value.backgroundColor as string | undefined)
 
 const heroManagesOwnBg = computed(() => {
   if (props.block.type !== 'hero') return false
@@ -100,12 +95,12 @@ const wrapperStyle = computed(() => {
   if (props.block.type !== 'hero') return blockBox(props.block)
   if (heroManagesOwnBg.value) {
     return Object.fromEntries(
-      Object.entries(blockStyle.value).filter(([k]) => !HERO_STRIP_KEYS.has(k)),
+      Object.entries(ownStyle.value).filter(([k]) => !HERO_STRIP_KEYS.has(k)),
     )
   }
   // solid: strip padding, keep backgroundColor as bgOverride
   return Object.fromEntries(
-    Object.entries(blockStyle.value).filter(([k]) => !HERO_PADDING_KEYS.has(k)),
+    Object.entries(ownStyle.value).filter(([k]) => !HERO_PADDING_KEYS.has(k)),
   )
 })
 

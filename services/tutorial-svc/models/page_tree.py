@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from models.addresses import check_block_addresses
 from models.block_props import check_block_id, check_block_props
+from models.block_style import own_style
 from techlearn_common.narrow import is_dict, is_list
 from utils.polls import MAX_OPTIONS
 
@@ -77,6 +78,11 @@ class BlockIn(BaseModel):
         if v not in KNOWN_BLOCK_TYPES:
             raise ValueError(f"Unknown block type: {v!r}")
         return v
+
+    @field_validator("style", mode="before")
+    @classmethod
+    def style_must_be_the_builders(cls, v: Any) -> Any:
+        return own_style(v)
 
     @field_validator("id")
     @classmethod

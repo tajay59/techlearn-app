@@ -1,4 +1,5 @@
 import type { AnyBlock } from '@/types/tutorial'
+import { blockStyle } from './blockStyle'
 
 /** Blocks that paint the background colour on a part of their own (bgOverride). */
 const OWN_COLOUR = new Set([
@@ -38,9 +39,7 @@ const COLOUR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/]+\))$/i
  *  (PanelContainerStyle.vue). The reader's page and the builder both use it. */
 export function blockBox(block: AnyBlock): Record<string, string> {
   const props = block.props as Record<string, unknown>
-  const box = Object.fromEntries(
-    Object.entries(block.style ?? {}).filter(([, v]) => v != null && v !== ''),
-  ) as Record<string, string>
+  const box = blockStyle(block.style)
 
   const colour = box.backgroundColor
   if (OWN_COLOUR.has(block.type)) delete box.backgroundColor
