@@ -131,9 +131,14 @@ async function save() {
               v-model.number="siteSettings.video_max_upload_mb"
               type="number"
               min="1"
-              max="5000"
+              max="2000"
+              required
               class="field"
+              aria-describedby="site-video-note"
             />
+            <p id="site-video-note" class="mt-1.5 text-[12.5px] text-b-muted">
+              At most 2000. Counts for new uploads.
+            </p>
           </div>
           <div class="sm:col-span-2">
             <label class="field-label" for="site-description">Site Description</label>

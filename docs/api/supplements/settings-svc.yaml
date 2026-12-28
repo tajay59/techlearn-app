@@ -34,8 +34,8 @@ operations:
       font that isn't offered (`theme` in the schema). A `brand_primary` without a
       `brand_primary_dark` removes the stored dark colour, which is then derived
       from the light one again. Publishes `settings.theme_updated` when the theme changes.
-      `video_max_upload_mb` is stored and shown, but uploads are limited by
-      asset-svc's own `VIDEO_MAX_UPLOAD_MB` (finding API-9).
+      `video_max_upload_mb`, 1 to 2000, is the largest video that may be uploaded
+      from then on.
     roles: [admin]
     responses:
       "200":
@@ -110,7 +110,7 @@ schemas:
       site_name: {type: string}
       site_description: {type: string}
       open_registration: {type: boolean, description: "When false, sign-up answers 403."}
-      video_max_upload_mb: {type: integer, description: Has no effect (finding API-9).}
+      video_max_upload_mb: {type: integer, description: 'The largest video that may be uploaded, in MB.'}
       theme: {$ref: '#/components/schemas/ThemeUpdate'}
       banners:
         type: array

@@ -276,7 +276,8 @@ paths:
         PDF. Images are optimised to WebP with a thumbnail before the answer, and
         one that can't be read is refused with 415, as an unsupported type is;
         videos are queued for processing (`status: pending`, then `asset.ready` or
-        `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
+        `asset.failed`). Videos over the size that admins set
+        (`video_max_upload_mb` in the settings) are refused with 413. An
         upload identical to a stored file isn't stored again
         (`deduplicated: true`); a video that isn't converted yet, or whose
         conversion failed, is queued again for the new ID.

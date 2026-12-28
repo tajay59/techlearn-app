@@ -38,7 +38,8 @@ async def _cache(redis, key: str, ttl: int, value) -> None:
 
 class SettingsUpdate(BaseModel):
     theme: ThemeUpdate | None = None
-    video_max_upload_mb: int | None = Field(None, gt=0)
+    # nginx refuses request bodies over 2 GB (nginx/nginx.conf)
+    video_max_upload_mb: int | None = Field(None, gt=0, le=2000)
     open_registration: bool | None = None
     site_name: str | None = Field(None, min_length=1, max_length=200)
     site_description: str | None = Field(None, max_length=500)

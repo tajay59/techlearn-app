@@ -202,7 +202,7 @@ A series is one project split into several tutorials, for example "Build a weath
 |---|---|---|---|---|---|
 | MED-1 | author | upload images that are optimised for the web automatically | Must | Live | |
 | MED-2 | author | upload a video, have it converted for web playback in the background, be told when it is ready or has failed, and retry a failure | Must | Live | |
-| MED-3 | admin | set the largest video file authors may upload | Must | Partial | The setting can be saved on the admin Settings page but isn't applied; uploads are checked against a server setting instead (500 MB by default) |
+| MED-3 | admin | set the largest video file authors may upload | Must | Partial | The setting can be saved on the admin Settings page. On `main`, Live once deployed: it is applied to every upload, up to 2000 MB. Up to 0.14.0, uploads are checked against a server setting instead (500 MB by default) |
 | MED-4 | author | embed a YouTube or Vimeo video | Must | Live | Only embed addresses play (`youtube.com/embed/…`, `player.vimeo.com/…`), as the field's hint says; an ordinary watch link or a `youtu.be` link shows the video site's error instead. The video frame takes any address and isn't sandboxed (PLT-2, TAD RISK-38). On `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60)), not yet deployed: watch, share and Vimeo page links work, only YouTube and Vimeo are framed, and the frame is sandboxed |
 | MED-5 | author | add PDFs and files for readers to download | Should | Live | |
 | MED-6 | author or admin | manage uploads in a library: tag, search, see where each file is used, move to trash, restore, delete for good | Should | Live | |

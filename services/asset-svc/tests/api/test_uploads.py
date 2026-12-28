@@ -294,11 +294,16 @@ async def test_a_large_photo_keeps_its_shape(api, db, tokens, size):
 # ---------------------------------------------------------------- sizes and quotas
 
 
+@pytest.mark.parametrize("set_by", ["an admin", "the server's settings"])
 async def test_a_video_over_the_size_limit(
-    api, db, stored, kafka_events, tokens, jobs, monkeypatch
+    api, db, stored, kafka_events, tokens, jobs, monkeypatch, set_by
 ):
-    """TC-MED-05"""
-    monkeypatch.setattr(settings, "video_max_upload_mb", 1)
+    """TC-MED-05. An admin sets the limit (PRD MED-3); the server's own is for a
+    database without settings."""
+    admins = set_by == "an admin"
+    if admins:
+        await db.platform_settings.insert_one({"video_max_upload_mb": 1})
+    monkeypatch.setattr(settings, "video_max_upload_mb", 500 if admins else 1)
     author = tokens.user("author")
     mb = 1024 * 1024
     at_the_limit = mp4(b"\0" * (mb - len(mp4())))

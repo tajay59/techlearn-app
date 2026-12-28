@@ -48,7 +48,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 *Proves* MED-2, MED-3 · *Run* auto, API tests · *As* author · *Today* pass
 
-1. Upload a video just over the limit (500 MB by default; the test lowers the server setting to keep the file small).
+1. Upload a video just over the limit (500 MB unless an admin changed it; the test lowers it to keep the file small).
 
 **Expected:** Refused with "File exceeds *n*MB limit" (`413`); nothing is stored.
 
@@ -64,13 +64,13 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-07 An admin changes the largest video size
 
-*Proves* MED-3 · *Run* auto, J-11 · *As* admin, author · *Today* fail (MED-3 partial)
+*Proves* MED-3 · *Run* auto, J-11 · *As* admin, author · *Today* pass
 
 1. As an admin, set the maximum video upload to 1 MB in Admin › Settings and save.
 2. As an author, upload a 2 MB video, then a 500 KB one.
 3. Set the limit back.
 
-**Expected:** The 2 MB video is refused with the new limit in the message; the 500 KB one is accepted. Today the setting is saved but not applied: uploads are checked against the server setting (500 MB).
+**Expected:** The 2 MB video is refused with the new limit in the message; the 500 KB one is accepted.
 
 ## MED-4 YouTube and Vimeo
 
