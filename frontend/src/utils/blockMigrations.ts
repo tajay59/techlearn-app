@@ -11,34 +11,10 @@ type MigrationFn = (tree: PageTree) => PageTree
 // Each entry migrates from its key version to the next.
 // Keys are the schema_version strings that need upgrading.
 const MIGRATIONS: Record<string, MigrationFn> = {
-  // '1.0' → '1.1': rename snake_case props to camelCase.
-  //
-  // Pictures and videos are left alone: the page and the settings panels read
-  // `asset_id`, `source_type` and `embed_url`, the names this step used to replace.
-  // The other blocks' readers take both names.
+  // '1.0' → '1.1': settings renamed since. Pictures, videos and code keep their
+  // names, which are today's (currentNames below).
   '1.0': tree => {
     const layout = tree.layout.map(block => {
-      if (block.type === 'code_block') {
-        const p = block.props as Record<string, unknown>
-        const migrated: Record<string, unknown> = { ...p }
-        if ('line_numbers' in migrated && !('lineNumbers' in migrated)) {
-          migrated.lineNumbers = migrated.line_numbers
-          delete migrated.line_numbers
-        }
-        if ('copy_button' in migrated && !('showCopy' in migrated)) {
-          migrated.showCopy = migrated.copy_button
-          delete migrated.copy_button
-        }
-        if ('highlight_lines' in migrated && !('highlightLines' in migrated)) {
-          migrated.highlightLines = migrated.highlight_lines
-          delete migrated.highlight_lines
-        }
-        if ('line_height' in migrated && !('lineHeight' in migrated)) {
-          migrated.lineHeight = migrated.line_height
-          delete migrated.line_height
-        }
-        return { ...block, props: migrated }
-      }
       if (block.type === 'math_equation') {
         const p = block.props as Record<string, unknown>
         const migrated: Record<string, unknown> = { ...p }
@@ -188,22 +164,32 @@ const MIGRATIONS: Record<string, MigrationFn> = {
     return { ...tree, layout: layout as AnyBlock[], schema_version: '1.5' }
   },
 
-  // '1.5' → '1.6': migrate accordion items from text-body shape to nested-block shape.
-  // Pages written by scripts have the new shape under an older version number, so
-  // an item that already names its blocks keeps them.
+  // '1.5' → '1.6': accordion items hold blocks instead of a text. An item's text
+  // becomes a paragraph; an item that has its blocks already stays as it is.
   '1.5': tree => {
     const layout = tree.layout.map(block => {
       if (block.type !== 'accordion') return block
       const p = block.props as Record<string, unknown>
       const migrated: Record<string, unknown> = { ...p }
+      const children = [...(block.children ?? [])]
 
       if (Array.isArray(migrated.items)) {
-        migrated.items = (migrated.items as any[]).map(item => ({
-          id: item.id ?? `acc_${Math.random().toString(36).slice(2, 10)}`,
-          title: item.title ?? '',
-          align: item.align ?? 'start',
-          blockIds: Array.isArray(item.blockIds) ? item.blockIds : [],
-        }))
+        migrated.items = (migrated.items as any[]).map(item => {
+          if (Array.isArray(item.blockIds)) return item
+          const blockIds: string[] = []
+          const text = item.body ?? item.content
+          if (typeof text === 'string' && text.trim()) {
+            const child = paragraph(text, children.length)
+            children.push(child)
+            blockIds.push(child.id)
+          }
+          return {
+            id: item.id ?? `acc_${Math.random().toString(36).slice(2, 10)}`,
+            title: item.title ?? '',
+            align: 'start',
+            blockIds,
+          }
+        })
       }
       // camelCase → snake_case
       if ('defaultOpen' in migrated && !('default_open' in migrated)) {
@@ -212,7 +198,7 @@ const MIGRATIONS: Record<string, MigrationFn> = {
       }
       delete migrated.flush
 
-      return { ...block, props: migrated }
+      return { ...block, props: migrated, children }
     })
     return { ...tree, layout: layout as AnyBlock[], schema_version: '1.6' }
   },
@@ -306,6 +292,52 @@ const MIGRATIONS: Record<string, MigrationFn> = {
   },
 }
 
+function paragraph(text: string, order: number): AnyBlock {
+  return {
+    id: crypto.randomUUID(),
+    type: 'paragraph',
+    grid: { x: 0, y: 0, w: 12, h: 4 },
+    display_order: order,
+    visible: true,
+    props: { text },
+    children: [],
+  } as unknown as AnyBlock
+}
+
+// The first step above once renamed these the other way, to names nothing reads,
+// and pages were saved like that: a picture's address was its bare ID, a video
+// had no source. So every page is put right, whatever its version.
+const RENAMED_BACK: Record<string, Record<string, string>> = {
+  video: { sourceType: 'source_type', embedUrl: 'embed_url' },
+  code_block: {
+    lineNumbers: 'line_numbers',
+    showCopy: 'copy_button',
+    highlightLines: 'highlight_lines',
+    lineHeight: 'line_height',
+  },
+}
+const FILE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+function currentNames(block: AnyBlock): AnyBlock {
+  const props = { ...(block.props as Record<string, unknown>) }
+  let changed = false
+  for (const [from, to] of Object.entries(RENAMED_BACK[block.type] ?? {})) {
+    if (!(from in props)) continue
+    if (!(to in props)) props[to] = props[from]
+    delete props[from]
+    changed = true
+  }
+  if (block.type === 'image' && !props.asset_id && FILE_ID.test(String(props.src ?? ''))) {
+    props.asset_id = props.src
+    delete props.src
+    changed = true
+  }
+  const children = block.children?.map(currentNames)
+  if (children?.some((child, i) => child !== block.children![i]))
+    return { ...block, props, children } as AnyBlock
+  return changed ? ({ ...block, props } as AnyBlock) : block
+}
+
 // Maps a flat ElementStyle (legacy titleStyle/subtitleStyle) to the new TextComponentConfig shape.
 function elementStyleToTextConfig(s: ElementStyle): TextComponentConfig {
   const typography: TypographyConfig = {}
@@ -360,8 +392,9 @@ export function migratePageTree(tree: PageTree): PageTree {
     idx++
   }
 
-  if (current.schema_version !== CURRENT_VERSION) {
-    current = { ...current, schema_version: CURRENT_VERSION }
+  return {
+    ...current,
+    schema_version: CURRENT_VERSION,
+    layout: current.layout.map(currentNames),
   }
-  return current
 }

@@ -501,22 +501,28 @@ describe('unsaved work', () => {
   })
 
   it('comes back in the current format, its history too', async () => {
-    const old = (asset_id: string) =>
+    const old = (diagram: string) =>
       ({
         schema_version: '1.0',
-        layout: [{ id: 'a', type: 'image', visible: true, props: { asset_id }, children: [] }],
+        layout: [{ id: 'a', type: 'mermaid', visible: true, props: { diagram }, children: [] }],
       }) as unknown as PageTree
     await idbPersist(ID, old('now'), [old('before')], [old('after')], null)
     const store = await open()
     await store.resumeFromIDB()
 
-    const now = { schema_version: '1.8', layout: [{ props: { src: 'now' } }] }
+    const now = { schema_version: '1.8', layout: [{ props: { diagram_source: 'now' } }] }
     expect(store.pageTree).toMatchObject(now)
     store.undo()
-    expect(store.pageTree).toMatchObject({ ...now, layout: [{ props: { src: 'before' } }] })
+    expect(store.pageTree).toMatchObject({
+      ...now,
+      layout: [{ props: { diagram_source: 'before' } }],
+    })
     store.redo()
     store.redo()
-    expect(store.pageTree).toMatchObject({ ...now, layout: [{ props: { src: 'after' } }] })
+    expect(store.pageTree).toMatchObject({
+      ...now,
+      layout: [{ props: { diagram_source: 'after' } }],
+    })
   })
 
   it('that cannot be read can still be thrown away', async () => {
@@ -605,14 +611,14 @@ describe('opening a tutorial', () => {
     vi.mocked(api.get).mockResolvedValueOnce({
       data: {
         schema_version: '1.0',
-        layout: [{ id: 'a', type: 'image', props: { asset_id: 'x' }, children: [] }],
+        layout: [{ id: 'a', type: 'mermaid', props: { diagram: 'x' }, children: [] }],
       },
     })
     const store = await open()
     expect(api.get).toHaveBeenCalledExactlyOnceWith(`/tutorials/${ID}/page-tree`)
     expect(store.pageTree).toMatchObject({
       schema_version: '1.8',
-      layout: [{ props: { src: 'x' } }],
+      layout: [{ props: { diagram_source: 'x' } }],
     })
     expect(store).toMatchObject({ isDirty: false, syncedAt: expect.any(Number) })
   })

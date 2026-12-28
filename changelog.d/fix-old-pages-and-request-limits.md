@@ -12,4 +12,4 @@
 
 ### Fixed
 
-- Opening a page made with an older version number in the builder no longer empties its accordions or loses its pictures' and videos' addresses. Pages that readers see were never changed by opening them.
+- Opening a page made with an older version number in the builder no longer empties its accordions or loses its pictures' and videos' addresses. Opening a page that was saved like that puts its pictures, videos and code blocks right; publish it again for readers to see it. Pages that readers see were never changed by opening them.
