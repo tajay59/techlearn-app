@@ -20,6 +20,8 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/series/{series_id}/submit` answers `409` when one of the tutorials is in another series.
 - A request with a body over 64 KB answers `401` without a valid access token, before the body is checked (a `422` until now).
 - `GET /api/v1/tutorials/by-slug/{slug}/page-tree` leaves out blocks with `visible: false`, and blocks of a tab or accordion item that was removed.
+- `GET /api/v1/assets/{asset_id}/serve` sends `Cache-Control: private` instead of `public`, and `no-store` without an `ETag` for a video that isn't converted yet.
+- `POST /api/v1/assets` answers `413` for a picture over 20 MB and a PDF over 50 MB, with `max_bytes`; an upload over 600 MB is refused before it is read (it was 2 GB).
 - `POST /api/v1/assets/{asset_id}/ref` answers `404` when the file or the tutorial doesn't exist, `403` to someone who may not edit the tutorial, and `422` for a `block_id`, `tutorial_id` or `field` over 64 characters.
 - `POST /api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` counts with page saves: 60 a minute per client IP.
 

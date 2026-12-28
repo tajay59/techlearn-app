@@ -44,11 +44,12 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 **Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. The library says in a sentence what to do. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 45 minutes.
 
-### TC-MED-05 A video over the size limit
+### TC-MED-05 A file over the size limit
 
 *Proves* MED-2, MED-3 · *Run* auto, API tests · *As* author · *Today* pass
 
 1. Upload a video just over the limit (500 MB by default; the test lowers the server setting to keep the file small).
+2. Do the same with a picture (20 MB) and a PDF (50 MB).
 
 **Expected:** Refused with "File exceeds *n*MB limit" (`413`); nothing is stored.
 
