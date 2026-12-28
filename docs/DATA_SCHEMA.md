@@ -1557,7 +1557,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | C-11 | `tutorials.published_parts` is worked out by tutorial-svc from the published version | The shop and series pages read parts without opening page trees (D-9) | 5.4 |
 | C-12 | `analytics_events` stores no IP address or user-agent string | The least personal data that meets M-4 (D-10) | 5.17 |
 | C-13 | New page-tree props are snake_case | Matches the database and most recent blocks | 3.4 |
-| C-14 | Data migrations are idempotent scripts in `scripts/migrations/`, run by hand and recorded in `schema_migrations` | Deploys are manual ([ADR-0019](adr/0019-manual-deploys.md)); a script must never run twice by accident | 13.7 |
+| C-14 | Data migrations are idempotent scripts in `scripts/migrations/`, run by hand and recorded in `schema_migrations` | A release with a data script is deployed by hand ([ADR-0032](adr/0032-deploy-on-merge-pulled-by-the-server.md)); a script must never run twice by accident | 13.7 |
 
 ### 16.3 Open
 

@@ -29,6 +29,9 @@ from pathlib import Path
 
 HEADINGS = ("Upgrade", "Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
 FRAGMENT_DIR = "changelog.d"
+# Only a release pull request may write this (ADR-0032): it holds for every
+# Upgrade step of the release, and a fragment knows only its own.
+RELEASE_ONLY = "**deploys by itself"
 UNRELEASED = "## [Unreleased]\n"
 HEADING_RE = re.compile(r"^### (.+?)\s*$")
 
@@ -80,6 +83,11 @@ def parse(text: str, name: str = "fragment") -> tuple[Sections, list[str]]:
         else:
             problems.append(
                 f"{name}:{n}: each entry is a bullet (`- `); indent its further lines by two spaces."
+            )
+        if RELEASE_ONLY in line.lower():
+            problems.append(
+                f"{name}:{n}: only the release pull request says that a release deploys by itself"
+                " (CONTRIBUTING 4.8)."
             )
     close()
     if not sections and not problems:

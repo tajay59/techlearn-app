@@ -35,7 +35,10 @@ ws() {
     -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
     -H "Sec-WebSocket-Key: $nonce" "$@"
 }
-json_field() { python -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {"d": d}))' "$1" 2>/dev/null; }
+# The server has python3 only; Windows has python.
+PY="$(command -v python3 || command -v python || echo python3)"
+"$PY" -c '' 2>/dev/null || PY=python
+json_field() { "$PY" -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {"d": d}))' "$1" 2>/dev/null; }
 
 line INFO "target" "$BASE"
 line INFO "run at" "$(date -u +%FT%TZ)"
