@@ -199,15 +199,14 @@ function savesFinished(): Promise<void> {
   })
 }
 
-onBeforeUnmount(async () => {
+onBeforeUnmount(() => {
   opening++
-  // Before the await: a builder opened next sets its own.
   builder.setInputBlocked(false)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', releaseLockOnLeaving)
-  if (!locked.value && !isNew.value) {
-    await builder.releaseLock()
-  }
+  // Not awaited: on a slow connection the next tutorial is open by the time the
+  // answer comes, and the reset would empty it.
+  if (!locked.value && !isNew.value) void builder.releaseLock()
   builder.reset()
 })
 
@@ -338,13 +337,29 @@ function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
   builder.addBlock(type, defaultProps)
 }
 
+const submitting = ref(false)
 async function submitForReview() {
-  if (!tutorialId.value) return
+  const id = tutorialId.value // the tutorial on screen, as in handlePushLive
+  if (!id || submitting.value) return
+  submitting.value = true
   try {
-    await tutorialStore.transition(tutorialId.value, 'submit')
+    // The server submits the latest saved version, so what is on screen is
+    // saved first (APD FLOW-8). If that fails, nothing is submitted.
+    await savesFinished()
+    if (builder.tutorialId !== id) return
+    if (builder.isDirty) await builder.saveManual()
+    await tutorialStore.transition(id, 'submit')
     toast.add({ severity: 'success', summary: 'Submitted for review', life: 3000 })
-  } catch {
-    toast.add({ severity: 'error', summary: 'Submit failed', life: 3000 })
+  } catch (err: any) {
+    const reason = apiErrorMessage(err)
+    toast.add({
+      severity: 'error',
+      summary: 'Not submitted',
+      detail: reason ?? 'Your changes are kept in this browser. Try again.',
+      life: 8000,
+    })
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -778,6 +793,7 @@ async function handlePushLive() {
           auth.hasRole('author', 'editor', 'admin') && tutorialStore.current?.status === 'draft'
         "
         class="p-[15px] rounded-lg border border-blue-200 text-blue-600 text-sm font-medium hover:bg-blue-50 transition-colors"
+        :loading="submitting"
         @click="submitForReview"
       >
         <template #append>
@@ -833,7 +849,7 @@ async function handlePushLive() {
 
       <!-- Canvas -->
       <VMain class="overflow-y-auto bg-gray-100">
-        <div class="p-4" @click.self="ui.selectBlock(null)">
+        <div class="p-4 page-content" @click.self="ui.selectBlock(null)">
           <div
             class="mx-auto tutorial-canvas"
             :style="{
