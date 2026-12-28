@@ -422,7 +422,7 @@ The default look is what a block shows before the author changes anything. The [
 | `quiz` | A bordered card. Options are rows with a radio or checkbox. The selected option has a brand border and tint. After checking, correct and wrong answers are marked with an icon and the words "Correct" or "Not quite", in success or danger colours, never colour alone. The score is in `data` style |
 | `poll` | Options as rows; results as bars, the reader's own option in the brand tint, with the percentage and count as text |
 | `flashcard_deck` ✗ | A card that flips (a fade under reduced motion); progress in mono (`3 / 12`) |
-| `image_hotspot` ✗ | Numbered pins in the brand colour with a white ring, keyboard-focusable; tooltip card on focus or click |
+| `image_hotspot` ✗ | Numbered pins in the brand colour with a white ring, keyboard-focusable; tooltip card on hover, focus or click, inside the picture's sides; Escape closes it. The pins pulse twice when the picture comes into view, not with reduced motion |
 | `procedure` | Numbered steps on a vertical line; a done step shows a success tick and its number crossed out |
 | `tabs`, `accordion` | Vuetify tabs with a brand underline; accordion rows with `--b-border` dividers and a chevron |
 | `timeline` | A vertical line in `--b-border-2` with dots; dates in mono |

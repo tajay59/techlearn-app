@@ -1,5 +1,6 @@
 <template>
   <div
+    :data-block-id="block.id"
     class="gs-block group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
     :class="{
       'border-brand': selected && !preview,
@@ -19,7 +20,7 @@
     >
       <AppIcon icon="drag_indicator" size="16" />
       <AppIcon :icon="icon(block.type)" size="16" />
-      <span class="mr-auto truncate text-[12.5px] font-medium">{{ label(block) }}</span>
+      <span class="mr-auto truncate text-[12.5px] font-medium">{{ blockTitle(block) }}</span>
       <button
         type="button"
         class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
@@ -149,6 +150,7 @@
 
 <script setup lang="ts">
 import type { AnyBlock } from '@/types/tutorial'
+import { blockTitle } from '@/utils/blockTitle'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
@@ -278,11 +280,6 @@ const TYPE_ICON: Record<string, string> = {
 
 function icon(type: string) {
   return TYPE_ICON[type] ?? 'widgets'
-}
-
-function label(block: AnyBlock) {
-  const bp = block.props as Record<string, unknown>
-  return (bp.title || bp.text || bp.label || bp.topic || block.type) as string
 }
 
 const SIM_TYPES = [

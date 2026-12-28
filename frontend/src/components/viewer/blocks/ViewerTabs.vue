@@ -30,7 +30,7 @@ function blocksForTab(tabId: string): AnyBlock[] {
   if (!tab) return []
   return (tab.blockIds as string[])
     .map((id: string) => props.block.children?.find((c: AnyBlock) => c.id === id))
-    .filter(Boolean) as AnyBlock[]
+    .filter((c: AnyBlock | undefined) => c && c.visible !== false) as AnyBlock[]
 }
 
 const alignStyle = computed(() => {

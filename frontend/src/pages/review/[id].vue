@@ -178,7 +178,13 @@ onMounted(load)
       }"
     >
       <div class="grid grid-cols-12 gap-x-4 gap-y-8">
-        <div v-for="block in blocks" :key="block.id" :class="colSpan(block.grid.w)">
+        <div
+          v-for="block in blocks"
+          :key="block.id"
+          :data-block-id="block.id"
+          class="scroll-mt-20 outline-none"
+          :class="colSpan(block.grid.w)"
+        >
           <ViewerBlock :block="block" :tutorial-id="tutorial.id" />
         </div>
       </div>

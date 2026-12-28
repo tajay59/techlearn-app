@@ -927,7 +927,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `pdf_viewer` | ✓ | `assetId`, `src`, `initialPage`, `height`, `fillContainer`, `zoom`, `showToolbar`, `allowDownload`, `caption` | No |
 | `download` | ✓ | `assetId`, `src`, `label`, `description`, `filename`, `sizeHint` | No |
 | `carousel` | ✗ | `slides[]` (`id`, `assetId`, `src`, `alt`, `caption`, `overlayEnabled`, `authorName`, `authorSubtitle`, `avatarAssetId`); `direction`, `carouselHeight`; arrows, dots and a progress bar; `cycle`, `interval` | No |
-| `button` | ✓ | `label`, `action_type` (url, download or scroll), `url`, `new_tab`, `variant`, `color`, `size`, `rounded`, `icon_start`, `icon_end`, `block`, `alignment`, `elevation` | No |
+| `button` | ✓ | `label`, `action_type` (url, download or scroll), `url` (for `scroll`: the ID of a block of the same page), `new_tab`, `variant`, `color`, `size`, `rounded`, `icon_start`, `icon_end`, `block`, `alignment`, `elevation` | No |
 | **Technical** | | | |
 | `code_block` | ✓ | `language`, `theme`, `code`, `filename`, `highlightLines`, `lineHeight`, `fontSize`, `lineNumbers`, `showCopy`, `wrap` | `code` |
 | `annotated_code` | ✗ | `code`, `language`, `filename`, `theme`, `line_numbers`; `annotations[]` (`id`, `line_start`, `line_end`, `label`, `description`, `color`); `annotation_style`, `line_height` | No |
@@ -938,7 +938,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `comparison_table` | ✗ | `title`, `title_text_config`; `columns[]` (`id`, `label`, `subtitle`, `image_asset_id`, `badge`, `badge_color`); `rows[]` (`id`, `label`, `unit`, and `cells[]` of `value` and `highlight`); display options | No |
 | `image_hotspot` | ✗ | `asset_id`, `src`, `alt`; `pins[]` (`id`; `x` and `y` as a percentage of the image; `label`, `description`, `color`, `image_asset_id`); `pin_style`, `tooltip_side`, `tooltip_text_config` | No |
 | **Interactive** | | | |
-| `quiz` | ✓ | `title`, `pass_score`, `show_answers`, `retry`, `randomise`; `questions[]` (`id`, `question_text`, `type` (single or multiple), `options[]` of `id`, `text` and `correct`, `explanation`) | `questions`: each question's string values, IDs included; option texts are missed |
+| `quiz` | ✓ | `title`, `pass_score`, `show_answers`, `retry`, `randomise`; `questions[]` (`id`, `question_text`, `type` (single or multiple; with multiple, all the right options and no other), `options[]` of `id`, `text` and `correct`, `explanation`) | `questions`: each question's string values, IDs included; option texts are missed |
 | `poll` | ✓ | `question`, `options` (strings, at most 50), `choices[]` (`id`, `text`: the same options with their IDs), `multiple`, `results_visibility` (`everyone`, `voters` or `nobody`), `show_results_after` (for the previous release). An option without an ID has `o1`, `o2` … by its place; both sides are held to that by `tests/contracts/poll-options.json`. Planned in 1.9: `options[]` of `id` and `text` | No |
 | `flashcard_deck` | ✗ | `cards[]` (`id`, `front`, `back`, `hint`, `tag`); `title`, `shuffle`, `show_progress`, `show_tags` | No |
 | `procedure` | ✓ | `title`; `steps[]` (`id`, `title`, `body`, `callout_type`, `callout_text`, `image_asset_id`, `image_caption`); numbering and connector styling; `allow_check_off`, `require_in_order`, `show_progress`, `persist_progress` | No |

@@ -11,8 +11,22 @@ const builder = useBuilderStore()
 </script>
 
 <template>
-  <div class="group/nested relative">
-    <ViewerBlock :block="child" :tutorial-id="builder.tutorialId ?? ''" />
+  <!-- A hidden block stays in the builder, dimmed; the preview leaves it out, as
+       readers get the page (BLD-10) -->
+  <div v-if="child.visible !== false || !preview" class="group/nested relative">
+    <!-- A button leads nowhere while the page is edited -->
+    <div
+      :class="child.visible === false && 'opacity-50'"
+      :inert="!preview && child.type === 'button'"
+    >
+      <ViewerBlock :block="child" :tutorial-id="builder.tutorialId ?? ''" />
+    </div>
+    <p
+      v-if="child.visible === false"
+      class="mt-1 flex items-center gap-1 font-sans text-[12px] text-b-muted"
+    >
+      <AppIcon icon="visibility_off" size="14" />Hidden from readers
+    </p>
     <template v-if="!preview">
       <div
         class="pointer-events-none absolute -inset-1 rounded-brand border-2 border-brand opacity-0 group-focus-within/nested:opacity-100 group-hover/nested:opacity-100"

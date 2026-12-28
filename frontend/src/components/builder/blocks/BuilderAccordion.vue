@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
+import { blockDefaults } from '@/utils/blockDefaults'
 import NestedBlock from './parts/NestedBlock.vue'
 import AddBlockMenu from './parts/AddBlockMenu.vue'
 
@@ -18,35 +19,6 @@ const items = computed(() => p.value.items ?? [])
 const openIds = ref<string[]>(items.value.map((it: any) => it.id))
 const pickerItemId = ref<string | null>(null)
 
-const ALLOWED_TYPES = [
-  { type: 'heading', label: 'Heading', icon: 'title' },
-  { type: 'paragraph', label: 'Paragraph', icon: 'notes' },
-  { type: 'section_heading', label: 'Section', icon: 'subject' },
-  { type: 'callout', label: 'Callout', icon: 'info' },
-  { type: 'note', label: 'Note', icon: 'sticky_note_2' },
-  { type: 'image', label: 'Image', icon: 'image' },
-  { type: 'video', label: 'Video', icon: 'play_circle' },
-  { type: 'button', label: 'Button', icon: 'smart_button' },
-  { type: 'code_block', label: 'Code', icon: 'code' },
-  { type: 'table', label: 'Table', icon: 'table_chart' },
-  { type: 'pdf_viewer', label: 'PDF', icon: 'picture_as_pdf' },
-  { type: 'download', label: 'Download', icon: 'download' },
-  { type: 'carousel', label: 'Carousel', icon: 'view_carousel' },
-  { type: 'accordion', label: 'Accordion', icon: 'expand' },
-  { type: 'timeline', label: 'Timeline', icon: 'timeline' },
-  { type: 'mermaid', label: 'Diagram', icon: 'account_tree' },
-  { type: 'math_equation', label: 'Math', icon: 'functions' },
-  { type: 'html_embed', label: 'HTML Embed', icon: 'html' },
-  { type: 'hero', label: 'Hero', icon: 'panorama' },
-]
-
-const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
-  heading: { text: 'New Heading', level: 'h2' },
-  paragraph: { text: 'New paragraph.' },
-  section_heading: { text: 'New Section', number: '' },
-  button: { label: 'Click me', action_type: 'url' },
-}
-
 function blocksForItem(itemId: string): AnyBlock[] {
   const item = items.value.find((it: any) => it.id === itemId)
   if (!item) return []
@@ -57,7 +29,7 @@ function blocksForItem(itemId: string): AnyBlock[] {
 
 function addBlock(itemId: string, type: string) {
   pickerItemId.value = null
-  builder.addChildBlock(props.block.id, itemId, type, DEFAULT_PROPS[type] ?? {})
+  builder.addChildBlock(props.block.id, itemId, type, blockDefaults(type))
 }
 
 function removeChild(childId: string) {
@@ -117,7 +89,6 @@ function addItem() {
               <AddBlockMenu
                 v-if="!preview"
                 :model-value="pickerItemId === item.id"
-                :types="ALLOWED_TYPES"
                 @update:model-value="v => (pickerItemId = v ? item.id : null)"
                 @add="type => addBlock(item.id, type)"
               />

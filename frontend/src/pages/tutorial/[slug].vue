@@ -404,6 +404,7 @@ function colSpan(w: number) {
             :key="block.id"
             :data-block-id="block.id"
             :data-order="index"
+            class="scroll-mt-20 outline-none"
             :class="colSpan(block.grid.w)"
           >
             <ViewerBlock :block="block" :tutorial-id="tutorial.id" />

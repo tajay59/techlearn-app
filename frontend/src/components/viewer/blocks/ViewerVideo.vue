@@ -2,36 +2,40 @@
 import { computed } from 'vue'
 import { videoEmbed } from '@/utils/safeUrl'
 
-const props = defineProps<{
-  sourceType?: string
-  embedUrl?: string
-  assetId?: string
-  posterAssetId?: string
-  controls?: boolean
-  autoplay?: boolean
-  loop?: boolean
-  muted?: boolean
-  aspectRatio?: string
-  videoHeight?: string
-  videoBorderRadius?: string
-  caption?: string
-  credits?: string
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; a video has controls unless told otherwise.
+const props = withDefaults(
+  defineProps<{
+    sourceType?: string
+    embedUrl?: string
+    assetId?: string
+    posterAssetId?: string
+    controls?: boolean
+    autoplay?: boolean
+    loop?: boolean
+    muted?: boolean
+    aspectRatio?: string
+    videoHeight?: string
+    videoBorderRadius?: string
+    caption?: string
+    credits?: string
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { sourceType: 'external', controls: true },
+)
 
 const isEmbed = computed(() => props.sourceType === 'embed' || props.sourceType === 'external')
 const isAsset = computed(() => props.sourceType === 'asset' || props.sourceType === 'local')
@@ -143,7 +147,7 @@ const shellStyle = computed(() => {
           v-else-if="isAsset && assetId"
           :src="`/media/${assetId}`"
           :poster="posterAssetId ? `/media/${posterAssetId}` : undefined"
-          :controls="controls !== false"
+          :controls="controls"
           :autoplay="autoplay"
           :loop="loop"
           :muted="autoplay || muted"

@@ -22,7 +22,7 @@ function blocksForItem(itemId: string): AnyBlock[] {
   if (!item) return []
   return (item.blockIds as string[])
     .map((id: string) => props.block.children?.find((c: AnyBlock) => c.id === id))
-    .filter(Boolean) as AnyBlock[]
+    .filter((c: AnyBlock | undefined) => c && c.visible !== false) as AnyBlock[]
 }
 
 function alignStyle(item: any): string {

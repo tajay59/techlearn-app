@@ -2,32 +2,36 @@
 import { ref, shallowRef, computed, watch } from 'vue'
 import { safeFile } from '@/utils/safeUrl'
 
-const props = defineProps<{
-  assetId?: string
-  src?: string
-  initialPage?: number
-  height?: string
-  fillContainer?: boolean
-  zoom?: number
-  showToolbar?: boolean
-  allowDownload?: boolean
-  caption?: string
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; these two are on unless turned off.
+const props = withDefaults(
+  defineProps<{
+    assetId?: string
+    src?: string
+    initialPage?: number
+    height?: string
+    fillContainer?: boolean
+    zoom?: number
+    showToolbar?: boolean
+    allowDownload?: boolean
+    caption?: string
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { showToolbar: true, allowDownload: true },
+)
 
 // ── PDF source ─────────────────────────────────────────────────────────────────
 
@@ -165,7 +169,7 @@ const shellStyle = computed(() => {
       <template v-else>
         <!-- Toolbar -->
         <div
-          v-if="showToolbar !== false"
+          v-if="showToolbar"
           class="flex items-center gap-1 rounded-t-brand border border-b-0 border-b-border bg-b-surface px-2 py-1"
         >
           <!-- Page navigation -->
@@ -235,7 +239,7 @@ const shellStyle = computed(() => {
           role="region"
           aria-label="PDF pages"
           class="relative overflow-auto border border-b-border bg-b-surface2"
-          :class="showToolbar !== false ? 'rounded-b-brand' : 'rounded-brand'"
+          :class="showToolbar ? 'rounded-b-brand' : 'rounded-brand'"
           :style="{ height: containerHeight }"
         >
           <!-- PDF render — always in DOM; margin:auto centres when zoom <100%, overflows when >100% -->

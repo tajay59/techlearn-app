@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
+import { blockDefaults } from '@/utils/blockDefaults'
 import NestedBlock from './parts/NestedBlock.vue'
 import AddBlockMenu from './parts/AddBlockMenu.vue'
 
@@ -20,35 +21,6 @@ const showPicker = ref(false)
 
 const activeTabObj = computed(() => tabs.value.find((t: any) => t.id === activeTab.value) ?? null)
 
-const ALLOWED_TYPES = [
-  { type: 'heading', label: 'Heading', icon: 'title' },
-  { type: 'paragraph', label: 'Paragraph', icon: 'notes' },
-  { type: 'section_heading', label: 'Section', icon: 'subject' },
-  { type: 'callout', label: 'Callout', icon: 'info' },
-  { type: 'note', label: 'Note', icon: 'sticky_note_2' },
-  { type: 'image', label: 'Image', icon: 'image' },
-  { type: 'video', label: 'Video', icon: 'play_circle' },
-  { type: 'button', label: 'Button', icon: 'smart_button' },
-  { type: 'code_block', label: 'Code', icon: 'code' },
-  { type: 'table', label: 'Table', icon: 'table_chart' },
-  { type: 'pdf_viewer', label: 'PDF', icon: 'picture_as_pdf' },
-  { type: 'download', label: 'Download', icon: 'download' },
-  { type: 'carousel', label: 'Carousel', icon: 'view_carousel' },
-  { type: 'accordion', label: 'Accordion', icon: 'expand' },
-  { type: 'timeline', label: 'Timeline', icon: 'timeline' },
-  { type: 'mermaid', label: 'Diagram', icon: 'account_tree' },
-  { type: 'math_equation', label: 'Math', icon: 'functions' },
-  { type: 'html_embed', label: 'HTML Embed', icon: 'html' },
-  { type: 'hero', label: 'Hero', icon: 'panorama' },
-]
-
-const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
-  heading: { text: 'New Heading', level: 'h2' },
-  paragraph: { text: 'New paragraph.' },
-  section_heading: { text: 'New Section', number: '' },
-  button: { label: 'Click me', action_type: 'url' },
-}
-
 function blocksForActiveTab(): AnyBlock[] {
   if (!activeTabObj.value) return []
   return (activeTabObj.value.blockIds as string[])
@@ -59,7 +31,7 @@ function blocksForActiveTab(): AnyBlock[] {
 function addBlock(type: string) {
   if (!activeTabObj.value) return
   showPicker.value = false
-  builder.addChildBlock(props.block.id, activeTabObj.value.id, type, DEFAULT_PROPS[type] ?? {})
+  builder.addChildBlock(props.block.id, activeTabObj.value.id, type, blockDefaults(type))
 }
 
 function removeChild(childId: string) {
@@ -116,7 +88,6 @@ function openDrawer(child: AnyBlock) {
             <AddBlockMenu
               v-if="!preview"
               :model-value="showPicker && activeTab === t.id"
-              :types="ALLOWED_TYPES"
               @update:model-value="v => (showPicker = v)"
               @add="addBlock"
             />

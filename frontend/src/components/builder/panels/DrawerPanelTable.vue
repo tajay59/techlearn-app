@@ -403,7 +403,7 @@ const ALIGNMENT_OPTIONS = [
                 />
                 <SwitchRow
                   label="Striped rows"
-                  :on="p.striped !== false"
+                  :on="!!p.striped"
                   @change="v => update('striped', v)"
                 />
                 <SwitchRow

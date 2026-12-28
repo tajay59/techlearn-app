@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { safeLink } from '@/utils/safeUrl'
+import { safeFile, safeLink } from '@/utils/safeUrl'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
 import { textOn } from '@/utils/cssColour'
@@ -29,6 +29,26 @@ const CORNERS: Record<string, string> = {
 }
 const corners = computed(() => CORNERS[String(p.value.rounded)] ?? undefined)
 
+const action = computed(() => p.value.action_type ?? 'url')
+const href = computed(() => {
+  if (action.value === 'url') return safeLink(p.value.url)
+  if (action.value === 'download') return safeFile(p.value.url)
+  return undefined
+})
+
+/** To another block of the page; the keyboard goes on from there. */
+function onClick() {
+  if (action.value !== 'scroll' || !p.value.url) return
+  const target = [...document.querySelectorAll<HTMLElement>('[data-block-id]')].find(
+    el => el.dataset.blockId === p.value.url,
+  )
+  if (!target) return
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+  target.tabIndex = -1
+  target.focus({ preventScroll: true })
+}
+
 const wrapperClass = computed(() => {
   if (p.value.block) return 'w-full'
   const a = p.value.alignment ?? 'left'
@@ -48,8 +68,10 @@ const wrapperClass = computed(() => {
       :rounded="corners"
       :elevation="p.elevation ?? undefined"
       :block="p.block || false"
-      :href="p.action_type === 'url' ? safeLink(p.url) : undefined"
-      :target="p.action_type === 'url' && p.new_tab ? '_blank' : undefined"
+      :href="href"
+      :target="action === 'url' && p.new_tab ? '_blank' : undefined"
+      :download="action === 'download' && href ? '' : undefined"
+      @click="onClick"
     >
       <template v-if="p.icon_start" #prepend>
         <AppIcon :icon="p.icon_start" class="text-[18px]" />
