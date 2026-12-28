@@ -32,6 +32,7 @@ from samples import (
 
 from config import settings
 from db.redis import get_redis
+from workers import purge_task
 from workers.purge_task import recover_stuck_pending
 from workers.transcode_task import transcode_video
 
@@ -429,5 +430,9 @@ async def test_a_video_that_could_not_be_queued_is_picked_up_later(
     await db.assets.update_one(
         {}, {"$set": {"uploaded_at": datetime.now(UTC) - timedelta(minutes=16)}}
     )
+    monkeypatch.setattr(purge_task, "_jobs_waiting", lambda: 1)
+    recover_stuck_pending()
+    assert jobs == []  # it may be one of those in the queue
+    monkeypatch.setattr(purge_task, "_jobs_waiting", lambda: 0)
     recover_stuck_pending()
     assert jobs == [(doc["_id"], doc["storage_path"], author.id)]

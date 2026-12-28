@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pymongo
+import redis
 import structlog
 
 from celery_app import celery_app
@@ -31,15 +32,40 @@ def purge_trash():
     logger.info("Trash purge: removed %d assets", len(assets))
 
 
+def _jobs_waiting() -> int:
+    r = redis.from_url(settings.redis_url)
+    try:
+        return r.llen(celery_app.conf.task_default_queue)
+    finally:
+        r.close()
+
+
 @celery_app.task
 def recover_stuck_pending():
+    """Queue the videos again whose job was lost: those that wait although the
+    queue is empty, and those whose conversion was cut off, by a restart for
+    example. A job too many does no harm: the first one takes the video."""
     db = _get_db()
-    cutoff = datetime.now(UTC) - timedelta(minutes=15)
+    now = datetime.now(UTC)
+    # A running conversion gives a sign of life every minute, except while the
+    # result is being stored.
+    db.assets.update_many(
+        {
+            "transcode_status": "processing",
+            "transcode_beat_at": {"$not": {"$gte": now - timedelta(minutes=30)}},
+        },
+        {
+            "$set": {"transcode_status": "pending", "transcode_progress": None},
+            "$unset": {"transcode_job": ""},
+        },
+    )
+    if _jobs_waiting():
+        return
     stuck = list(
         db.assets.find(
             {
                 "transcode_status": "pending",
-                "uploaded_at": {"$lt": cutoff},
+                "uploaded_at": {"$lt": now - timedelta(minutes=15)},
             }
         )
     )
@@ -50,4 +76,4 @@ def recover_stuck_pending():
             asset["_id"], asset["storage_path"], asset.get("uploaded_by")
         )
     if stuck:
-        logger.info("recover_stuck_pending: re-queued %d stuck transcodes", len(stuck))
+        logger.info("recover_stuck_pending: re-queued %d videos", len(stuck))

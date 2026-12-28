@@ -33,7 +33,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 2. Keep working; wait for it to be ready.
 3. Save, publish and play it as a reader.
 
-**Expected:** The upload returns at once and the library shows the video as processing; the builder stays usable. Within a few minutes it shows as ready, and the uploader gets a "video ready" notification (TC-NTF-08). The reader's player plays the converted MP4 with sound, and seeking works.
+**Expected:** The upload returns at once and the library shows the video as processing; the builder stays usable. Within a few minutes it shows as ready, and the uploader gets a "video ready" notification (TC-NTF-08). The reader's player plays the converted MP4 with sound, and seeking works. A reader who comes before it is ready is told to try again in a few minutes. The converted file says nothing of where or when it was filmed.
 
 ### TC-MED-04 A video that fails, and its retry
 
@@ -42,7 +42,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 1. Upload a damaged video (a few random bytes renamed `.mp4`).
 2. When it shows as failed, choose Retry in Admin › Asset library.
 
-**Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 15 minutes.
+**Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. The library says in a sentence what to do. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 45 minutes.
 
 ### TC-MED-05 A video over the size limit
 

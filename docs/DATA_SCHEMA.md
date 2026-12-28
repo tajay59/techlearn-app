@@ -452,11 +452,13 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
 | `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`, `w1920`), each added when first requested |
 | `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
-| `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
+| `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264, 8 bits, 4:2:0), at most 1920 × 1080 or 1080 × 1920, metadata removed |
 | `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
 | `transcode_progress` | int or null | ✓ | 0–100 while processing |
 | `transcode_codec` | string or null | ✓ | `h264` once processing starts |
-| `error_message` | string or null | ✓ | FFmpeg's error, on failure |
+| `transcode_job` | string | | The job that converts the video. Only it may change the status; removed when it ends |
+| `transcode_beat_at` | date | | Set at least once a minute while it is converted; removed when it ends. After 30 minutes of silence the video is queued again |
+| `error_message` | string or null | ✓ | On failure, a sentence for the uploader. FFmpeg's own words are in the worker's log |
 | `embed_url` | null | ✓ | Always null (DATA-16) |
 | `public_url` | string | ✓ | `/media/{id}`, or `{CDN_BASE_URL}/{id}` if a CDN was configured at upload time. Because it is stored, it goes stale if the CDN changes (DATA-16) |
 | `uploaded_by` | string | ✓ | (DATA-4) |
@@ -1074,9 +1076,9 @@ With the local backend (the default), files are on two volumes mounted in asset-
   - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640`, `-w960` or `-w1920` for those variants).
   - `?variant=`:
     - images: `optimized` (the default), or `w640`, `w960` and `w1920`, copies at most that wide, made on the first request and kept in `sized_paths`. `original` gives the optimised copy too;
-    - videos: the transcoded file (or the original until it exists), or `thumbnail`;
+    - videos: the transcoded file (404 until it exists), or `thumbnail`;
     - PDFs: the original, or `thumbnail`, its first page.
-- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins. Here `original` is an image as it was uploaded.
+- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins. Here `original` is an image as it was uploaded, and a video that isn't converted yet is given as it was uploaded.
 - **Decided** (D-13): `/media/{id}` stays public for every file not in the trash, including files that only unpublished tutorials use. The IDs are random UUIDs and can't be guessed, so only someone who has the link can fetch a file. To be revisited if private or paid content is ever added.
 
 ### 8.3 De-duplication
@@ -1268,10 +1270,11 @@ An archived tutorial keeps its `published_version_id`. Readers can't reach it, b
 stateDiagram-v2
   [*] --> n_a : image or PDF uploaded
   [*] --> pending : video uploaded
-  pending --> pending : queued again after 15 minutes
+  pending --> pending : queued again after 15 minutes, if the queue is empty
   pending --> processing : the worker starts
   processing --> ready : FFmpeg succeeds
-  processing --> failed : FFmpeg fails, or 3 retries are used up
+  processing --> failed : FFmpeg fails, 6 hours pass, or 3 retries are used up
+  processing --> pending : 30 minutes without a sign of life
   failed --> pending : retry (editor, admin)
 ```
 
@@ -1447,6 +1450,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 11. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
 12. Remove the versions, progress and notifications of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`. It can be run again at any time, and should be whenever tutorial-svc logs `tutorial_cleanup_failed`.
 13. Make the web copies of photos uploaded before 0.13.0 again, the way the photo was taken: `scripts/migrations/0003-photo-rotation.py`, after deploying 0.13.0. It can be run again at any time.
+14. Take the camera's notes out of the videos converted earlier, and queue those that failed or that some browsers can't play: `scripts/migrations/0011-converted-videos.py`, after the deploy. It can be run again at any time.
 
 ### 13.8 Change history
 
