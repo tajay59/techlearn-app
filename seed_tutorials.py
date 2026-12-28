@@ -321,7 +321,7 @@ def tut(
             "created_by": author_id,
             "created_at": now,
             "page_tree": {
-                "schema_version": "1.0",
+                "schema_version": "1.8",
                 "canvas_max_width": None,
                 "layout": blocks(layout),
             },

@@ -6,6 +6,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ## [Unreleased]
 
+### Changed
+
+- A request's body may be at most 1 MB, and the page tree in `PUT /api/v1/tutorials/{tutorial_id}/page-tree` 2 MB (it was 16 MB). A larger one is answered with `413` and the type `payload-too-large`. Uploads (`POST /api/v1/assets`) keep their limits.
+
 ### 1.0.0 (planned)
 
 The contract as it is in 0.11.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).

@@ -153,7 +153,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
 | `409` | The request conflicts with the current state: a workflow action in the wrong state, the tutorial changed meanwhile, the file is used by tutorials, the name is taken |
-| `413` | The upload is too large |
+| `413` | The upload or the request is too large. A request's body may be 1 MB, a page to save 2 MB; uploads have the limits of their kind of file |
 | `415` | The file type isn't accepted |
 | `422` | The request body or parameters don't match the schema |
 | `423` | The tutorial is locked by another editor |
