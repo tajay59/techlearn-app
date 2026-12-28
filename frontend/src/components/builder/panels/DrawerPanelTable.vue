@@ -6,6 +6,8 @@ import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -170,7 +172,7 @@ const ALIGNMENT_OPTIONS = [
                   animation="150"
                   class="space-y-1.5"
                 >
-                  <template #item="{ element: col }">
+                  <template #item="{ element: col, index: ci }">
                     <div class="border border-b-border rounded-brand overflow-hidden">
                       <!-- Column header row -->
                       <div class="flex items-center gap-1.5 px-2 py-1.5 bg-b-surface">
@@ -182,6 +184,11 @@ const ALIGNMENT_OPTIONS = [
                         <span class="flex-1 text-xs text-b-ink2 truncate font-medium">{{
                           col.label || 'Untitled'
                         }}</span>
+                        <MoveButtons
+                          :index="ci"
+                          :count="columns.length"
+                          @move="by => (columns = moved(columns, ci, by))"
+                        />
                         <button
                           type="button"
                           class="insp-icon"
@@ -343,6 +350,7 @@ const ALIGNMENT_OPTIONS = [
                           >
                             <input
                               :value="row[col.key] ?? ''"
+                              :aria-label="`${col.label || 'Untitled'}, row ${ri + 1}`"
                               class="w-full bg-transparent text-xs text-b-ink2 outline-none placeholder-b-muted focus:bg-brand/8"
                               style="padding: 6px 8px"
                               placeholder="—"
@@ -352,9 +360,14 @@ const ALIGNMENT_OPTIONS = [
                             />
                           </td>
                           <td
-                            style="width: 28px; padding: 2px 4px; border-bottom: 1px solid #f3f4f6"
+                            class="whitespace-nowrap"
+                            style="padding: 2px 4px; border-bottom: 1px solid #f3f4f6"
                           >
-                            <button
+                            <MoveButtons
+                              :index="ri"
+                              :count="rows.length"
+                              @move="by => (rows = moved(rows, ri, by))"
+                            /><button
                               type="button"
                               class="insp-icon insp-remove"
                               title="Delete row"

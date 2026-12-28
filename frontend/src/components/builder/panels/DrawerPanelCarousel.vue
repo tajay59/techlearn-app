@@ -6,6 +6,8 @@ import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -44,12 +46,8 @@ function removeSlide(i: number) {
   update('slides', arr)
 }
 
-function moveSlide(i: number, dir: -1 | 1) {
-  const arr = [...slides.value]
-  const j = i + dir
-  if (j < 0 || j >= arr.length) return
-  ;[arr[i], arr[j]] = [arr[j], arr[i]]
-  update('slides', arr)
+function move(i: number, by: -1 | 1) {
+  update('slides', moved(slides.value, i, by))
 }
 
 function updateSlide(i: number, key: string, val: unknown) {
@@ -146,26 +144,7 @@ const DIRECTION_OPTIONS = [
                 </div></VExpansionPanelTitle
               >
               <div class="insp-actions">
-                <button
-                  type="button"
-                  class="insp-icon"
-                  title="Move up"
-                  aria-label="Move up"
-                  :disabled="i === 0"
-                  @click="moveSlide(i, -1)"
-                >
-                  <AppIcon icon="arrow_upward" size="16" />
-                </button>
-                <button
-                  type="button"
-                  class="insp-icon"
-                  title="Move down"
-                  aria-label="Move down"
-                  :disabled="i === slides.length - 1"
-                  @click="moveSlide(i, 1)"
-                >
-                  <AppIcon icon="arrow_downward" size="16" />
-                </button>
+                <MoveButtons :index="i" :count="slides.length" @move="by => move(i, by)" />
                 <button
                   type="button"
                   class="insp-icon insp-remove"

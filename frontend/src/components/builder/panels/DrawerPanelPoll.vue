@@ -14,6 +14,8 @@ import {
 } from '@/utils/poll'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -50,9 +52,7 @@ function removeOption(i: number) {
 }
 
 function move(i: number, by: -1 | 1) {
-  const options = localOptions.value
-  if (!options[i + by]) return
-  ;[options[i], options[i + by]] = [options[i + by], options[i]]
+  localOptions.value = moved(localOptions.value, i, by)
   pushOptions()
 }
 
@@ -162,26 +162,7 @@ function setVisibility(value: ResultsVisibility) {
                     class="flex-1"
                     @update:model-value="v => updateOption(i, v)"
                   />
-                  <button
-                    type="button"
-                    class="insp-icon"
-                    title="Move up"
-                    aria-label="Move up"
-                    :disabled="i === 0"
-                    @click="move(i, -1)"
-                  >
-                    <AppIcon icon="arrow_upward" size="16" />
-                  </button>
-                  <button
-                    type="button"
-                    class="insp-icon"
-                    title="Move down"
-                    aria-label="Move down"
-                    :disabled="i === localOptions.length - 1"
-                    @click="move(i, 1)"
-                  >
-                    <AppIcon icon="arrow_downward" size="16" />
-                  </button>
+                  <MoveButtons :index="i" :count="localOptions.length" @move="by => move(i, by)" />
                   <button
                     type="button"
                     class="insp-icon insp-remove"
