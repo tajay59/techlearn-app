@@ -1016,6 +1016,8 @@ Which instance each service uses:
 - settings-svc, shop-svc, mqtt-svc and Kong: cache only.
 - user-svc, search-svc and notif-svc: none.
 
+Each signs in as its own user, which may use its own keys only ([ADR-0032](adr/0032-a-user-for-each-service-on-redis-and-kafka.md)). A new key needs a line in `redis/redis.users` or `redis/redis-cache.users` as well as one in this table.
+
 | Key | Instance | Owner | Value | Expires |
 |---|---|---|---|---|
 | `lock:tutorial:{tutorial_id}` | Durable | tutorial-svc | JSON: `locked_by_id`, `locked_by_name`, `since` (ISO string) | 600 s, renewed by the builder's heartbeat every 5 minutes |

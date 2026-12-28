@@ -9,8 +9,10 @@ const run = promisify(execFile)
  * a test. The pattern is the key's prefix and the person, never a bare `*`.
  */
 export async function expireNow(pattern: string): Promise<void> {
+  // Signed in as the user for people; the password stays inside the container.
+  const cli = 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN exec redis-cli "$@"'
   const redis = (...args: string[]) =>
-    run('docker', ['compose', 'exec', '-T', 'redis', 'redis-cli', ...args], {
+    run('docker', ['compose', 'exec', '-T', 'redis', 'sh', '-c', cli, 'sh', ...args], {
       cwd: new URL('../..', import.meta.url),
     })
   const { stdout } = await redis('--scan', '--pattern', pattern)

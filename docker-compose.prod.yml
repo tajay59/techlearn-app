@@ -27,6 +27,12 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "5"
 
+# These containers read files from the checkout (kong.yml, redis/), and Compose
+# doesn't notice when one changes. The version in a label makes it start them
+# again with every deploy, so they always run with the files of that version.
+x-reads-checkout: &reads-checkout
+  techlearn.version: ${TECHLEARN_TAG}
+
 services:
 
   nginx:
@@ -46,6 +52,7 @@ services:
     logging: *default-logging
 
   kong:
+    labels: *reads-checkout
     # 8000 is published in dev for the Vite proxy only; nginx reaches Kong
     # over the internal network.
     ports: !reset []
@@ -115,10 +122,12 @@ services:
     logging: *default-logging
 
   redis:
+    labels: *reads-checkout
     ports: !reset []
     logging: *default-logging
 
   redis-cache:
+    labels: *reads-checkout
     logging: *default-logging
 
   kafka:

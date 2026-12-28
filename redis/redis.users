@@ -1,0 +1,18 @@
+# Who may do what in the durable Redis (redis/start.sh). A user, the keys (~)
+# and channels (&) it may touch, and the commands (+) it may give. Anything else
+# is refused, so a service that uses a new key or command needs it here too; its
+# API tests run with these rules and say so (techlearn_common.testing).
+
+auth_svc ~login_rl:* ~login_fail:* ~login_fail_day:* ~reg_pending:* ~reg_otp:* ~reg_otp_attempts:* ~reg_exists_notice:* ~pwd_otp:* ~pwd_otp_attempts:* ~pwd_reset_tkn:* ~mfa_challenge:* ~mfa_challenge_tries:* ~mfa_code_fail:* +get +set +setex +incrby +expire +ttl +del +multi +exec
+
+# Locks on open tutorials, and tickets for WebSockets
+tutorial_svc ~lock:tutorial:* ~ws_ticket:* +get +getdel +set +setex +expire +del +scan
+
+# Upload limits and quotas, progress of a video, and jobs for the worker
+# (Celery's own keys: _kombu.*, and celery, with three characters more for a
+# queue of another priority; its library works with small scripts)
+asset_svc ~rl:* ~assets:quota:* ~sse_token:* ~celery ~celery??? ~_kombu.* &asset:*:progress &celery-task-meta-* +get +set +setex +incrby +expire +del +exists +sadd +smembers +zadd +zrem +zrange +llen +lpush +time +multi +exec +evalsha +script|load +script|exists +subscribe +unsubscribe
+
+# The worker and its clock (Celery): the queue, what is being worked on,
+# results, and messages between workers
+asset_celery ~celery ~celery??? ~_kombu.* ~unacked ~unacked_index ~unacked_mutex ~celery-task-meta-* ~*.celery.pidbox* ~celeryev.* &asset:*:progress &celery-task-meta-* &/0.celery.pidbox &/0.reply.celery.pidbox &/0.celeryev* &/0.celeryev/worker.* +get +mget +set +setex +del +exists +expire +pexpire +pttl +hset +hget +hdel +sadd +srem +smembers +zadd +zrem +zrange +llen +lpush +rpush +rpop +brpop +time +watch +unwatch +multi +exec +discard +evalsha +script|load +script|exists +publish +subscribe +unsubscribe +psubscribe +punsubscribe

@@ -10,7 +10,8 @@
 #   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
 #
 # Each service signs in to MongoDB as its own user (mongo/init/), with
-# readWrite on the TechLearn database only.
+# readWrite on the TechLearn database only, and to Redis as its own user, with
+# the keys and commands it needs (redis/).
 #
 # Upstream images (Kong, MongoDB, Redis, Kafka, Mosquitto) are
 # pinned by digest. Development, CI and production then run the same bytes,
@@ -49,7 +50,7 @@ x-common-env: &common-env
 x-asset-env: &asset-env
   <<: *common-env
   MONGO_URI: mongodb://asset_svc:${MONGO_PASSWORD_ASSET_SVC:?set MONGO_PASSWORD_ASSET_SVC in .env}@mongodb:27017/?authSource=admin
-  REDIS_URL: redis://redis:6379
+  REDIS_URL: redis://asset_svc:${REDIS_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
   # Checks access tokens; can't sign them (ADR-0029). The Celery worker
   # shares these settings, so it holds no signing key either.
   TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
@@ -65,6 +66,18 @@ x-asset-env: &asset-env
   CDN_BASE_URL: ${CDN_BASE_URL:-}
   STORAGE_QUOTA_GB: ${STORAGE_QUOTA_GB:-100}
   STORAGE_QUOTA_PER_USER_GB: ${STORAGE_QUOTA_PER_USER_GB:-20}
+
+# The worker and the beat have a Redis user of their own: they run the queue.
+x-celery-env: &celery-env
+  <<: *asset-env
+  REDIS_URL: redis://asset_celery:${REDIS_PASSWORD_ASSET_CELERY:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
+
+# Each service signs in to Redis as its own user (redis/start.sh)
+x-redis-health: &redis-health
+  test: ["CMD-SHELL", "redis-cli --no-auth-warning --user health --pass none ping | grep -q PONG"]
+  interval: 10s
+  timeout: 5s
+  retries: 5
 
 networks:
   techlearn:
@@ -141,6 +154,8 @@ services:
       # as nginx does, and don't use the old one meanwhile.
       KONG_DNS_VALID_TTL: "10"
       KONG_DNS_STALE_TTL: "0"
+      # kong.yml reads it from here, for the rate limits
+      REDIS_PASSWORD_KONG: ${REDIS_PASSWORD_KONG:?run scripts/ops/gen-service-passwords.sh .env}
     volumes:
       - ./kong/kong.yml:/kong/kong.yml:ro
       - kong_tmp:/tmp
@@ -177,7 +192,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8001"
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://auth_svc:${REDIS_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
       # Only auth-svc gets the private key that signs access tokens (ADR-0029).
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
@@ -245,8 +260,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8003"
       MONGO_URI: mongodb://tutorial_svc:${MONGO_PASSWORD_TUTORIAL_SVC:?set MONGO_PASSWORD_TUTORIAL_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis:6379
-      REDIS_CACHE_URL: redis://redis-cache:6379
+      REDIS_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
+      REDIS_CACHE_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
     depends_on:
@@ -324,7 +339,7 @@ services:
       timeout: 15s
       retries: 3
       start_period: 30s
-    environment: *asset-env
+    environment: *celery-env
     volumes:
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
@@ -354,7 +369,7 @@ services:
     command: celery --quiet -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
     healthcheck:
       disable: true   # no cheap liveness probe for beat; the image's HTTP check doesn't apply
-    environment: *asset-env
+    environment: *celery-env
     volumes:
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
@@ -382,7 +397,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8005"
       MONGO_URI: mongodb://settings_svc:${MONGO_PASSWORD_SETTINGS_SVC:?set MONGO_PASSWORD_SETTINGS_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      REDIS_URL: redis://settings_svc:${REDIS_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       SITE_NAME: ${SITE_NAME:-TechLearn}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-Interactive Engineering Tutorials}
@@ -442,7 +457,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8007"
       MONGO_URI: mongodb://mqtt_svc:${MONGO_PASSWORD_MQTT_SVC:?set MONGO_PASSWORD_MQTT_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      REDIS_URL: redis://mqtt_svc:${REDIS_PASSWORD_MQTT_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
       MQTT_INTERNAL_URL: mqtt://mosquitto:1883
@@ -477,7 +492,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8010"
       MONGO_URI: mongodb://shop_svc:${MONGO_PASSWORD_SHOP_SVC:?set MONGO_PASSWORD_SHOP_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      REDIS_URL: redis://shop_svc:${REDIS_PASSWORD_SHOP_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
     depends_on:
       mongodb:
@@ -600,17 +615,22 @@ services:
       - "6379"
     ports:
       - "${DEV_BIND:-127.0.0.1}:6379:6379"
+    entrypoint: ["sh", "/etc/techlearn/start.sh", "/etc/techlearn/redis.users"]
     command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
     volumes:
       - redis_data:/data
+      - ./redis/start.sh:/etc/techlearn/start.sh:ro
+      - ./redis/redis.users:/etc/techlearn/redis.users:ro
+    environment:
+      REDIS_PASSWORD_ADMIN: ${REDIS_PASSWORD_ADMIN:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_AUTH_SVC: ${REDIS_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_TUTORIAL_SVC: ${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_ASSET_SVC: ${REDIS_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_ASSET_CELERY: ${REDIS_PASSWORD_ASSET_CELERY:?run scripts/ops/gen-service-passwords.sh .env}
     networks:
       - techlearn
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    healthcheck: *redis-health
 
   # ---------------------------------------------------------------------------
   # Redis, cache (ADR-0027): anything here can be lost. Evicts least recently
@@ -623,15 +643,22 @@ services:
     container_name: techlearn-redis-cache
     expose:
       - "6379"
+    entrypoint: ["sh", "/etc/techlearn/start.sh", "/etc/techlearn/redis-cache.users"]
     command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    volumes:
+      - ./redis/start.sh:/etc/techlearn/start.sh:ro
+      - ./redis/redis-cache.users:/etc/techlearn/redis-cache.users:ro
+    environment:
+      REDIS_PASSWORD_ADMIN: ${REDIS_PASSWORD_ADMIN:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_KONG: ${REDIS_PASSWORD_KONG:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_TUTORIAL_SVC: ${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_SETTINGS_SVC: ${REDIS_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_MQTT_SVC: ${REDIS_PASSWORD_MQTT_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_SHOP_SVC: ${REDIS_PASSWORD_SHOP_SVC:?run scripts/ops/gen-service-passwords.sh .env}
     networks:
       - techlearn
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    healthcheck: *redis-health
 
   # ---------------------------------------------------------------------------
   # Kafka, in KRaft mode (ADR-0023): one node is broker and controller, with

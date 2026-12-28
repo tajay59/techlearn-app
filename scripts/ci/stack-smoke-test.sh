@@ -82,6 +82,7 @@ set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
 set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
 bash scripts/ops/gen-token-keys.sh .env   # a throwaway Ed25519 pair (ADR-0029)
 bash scripts/ops/gen-mfa-key.sh .env      # and a throwaway second-factor key (ADR-0031)
+bash scripts/ops/gen-service-passwords.sh .env   # and a password for each service's Redis user (ADR-0032)
 set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
 set_env MONGO_ROOT_USERNAME "smoke_admin"
 set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
@@ -223,6 +224,15 @@ warnings="$("${COMPOSE[@]}" logs --no-color mongodb | grep -c 'Document would fa
 unset_schemas="$("${COMPOSE[@]}" logs --no-color | grep -cE 'schemas_not_allowed|schemas_failed' || true)"
 [[ "$unset_schemas" == 0 ]] || fail "a service could not set the schemas of its collections"
 pass "stored documents fit their collections' schemas"
+
+# Redis answers nobody without a password, and refused no service anything while
+# all of the above ran: each has the rights it needs (redis/*.users).
+for redis in redis redis-cache; do
+  grep -q NOAUTH <<<"$("${COMPOSE[@]}" exec -T "$redis" redis-cli dbsize 2>&1)" || fail "$redis answers without a password"
+  refused="$("${COMPOSE[@]}" exec -T "$redis" sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN redis-cli acl log 20')"
+  [[ -z "${refused//[[:space:]]/}" ]] || fail "$redis refused a service something it asked for: $refused"
+done
+pass "each service has its own Redis user, with the rights it needs"
 
 # Only nginx may publish ports to the host in production.
 exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"

@@ -11,7 +11,7 @@ Docs: docs/DOCUMENTATION_INDEX.md lists every document and its status. Where doc
 ### Run locally
 
 ```sh
-cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
+cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key, scripts/ops/gen-service-passwords.sh .env the Redis passwords; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
 docker compose up -d --build                 # whole stack, built from source
 docker compose up -d --build tutorial-svc    # rebuild one service after editing it
 cd frontend && npm ci && npm run dev         # http://localhost:5173
@@ -113,6 +113,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc
 - **Two Redis instances** (ADR-0027). `redis` is durable (`noeviction`, append-only file): locks, codes, socket tickets, the Celery queue. `redis-cache` may lose anything (`allkeys-lru`): caches, Kong rate limits, pub/sub, MQTT values. tutorial-svc has both (`get_redis()`, `get_cache()`); settings-svc, shop-svc and mqtt-svc use only the cache; user-svc uses none.
+- **Each service has its own Redis user** (ADR-0032). A new key, channel or command needs a line in `redis/redis.users` or `redis/redis-cache.users`; the API tests run with those rules.
 - **Redis pub/sub** (on `redis-cache`) carries everything that reaches browsers live:
   - Notifications: tutorial-svc `websockets/hub.py` holds one subscription per worker and routes in memory; channels `notifications:{user_id}` and `notifications:role:{role}`.
   - MQTT: mqtt-svc subscribes, on every active external broker (TLS for `mqtts://`), only to the topics in use, never to `#` (SD-2; `techlearn_common.live_topics`, shared with tutorial-svc, which raises `mqtt:topics:rev` when they may have changed), from one worker only (leader key `mqtt:subscriber:leader`). It caches the latest value (`mqtt:latest:{broker}:{topic}`) and publishes to `mqtt:{broker_id}:{topic}`. tutorial-svc `/ws/mqtt` fans that out to browsers.

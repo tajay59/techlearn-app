@@ -10,7 +10,7 @@ from bson import ObjectId
 from samples import ASSETS, add_asset, pdf, purge, to_trash, uploaded
 
 from config import settings
-from db.redis import get_redis
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -476,8 +476,9 @@ async def test_the_storage_used(api, db, stored, tokens, monkeypatch):
     await add_asset(db, stored.assets, size_bytes=1000)
     await add_asset(db, stored.assets, size_bytes=50, deleted_at=datetime.now(UTC))
     assert await used() == len(pdf())
-    assert 0 < await get_redis().ttl("assets:quota:used_bytes") <= 60
-    await get_redis().delete("assets:quota:used_bytes")
+    async with any_redis() as redis:
+        assert 0 < await redis.ttl("assets:quota:used_bytes") <= 60
+        await redis.delete("assets:quota:used_bytes")
     assert await used() == len(pdf()) + 1000
 
 
