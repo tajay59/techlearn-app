@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { loadAllFonts } from '@/utils/tutorialFonts'
-import { useConfirm } from '@/composables/useConfirm'
+import { openQuestion, useConfirm } from '@/composables/useConfirm'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
@@ -108,6 +108,13 @@ const updateDrawerState = (mode: 'edit' | 'preview' | 'mobile') => {
 
 // ── Keyboard shortcuts ───────────────────────────────────────────────────────
 function onKeydown(e: KeyboardEvent) {
+  // Everywhere on the page, text fields included, instead of the browser's own
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    const can = tutorialId.value && !blocked.value && !builder.isSaving && !openQuestion.value
+    if (can && !e.repeat) handleSave()
+    return
+  }
   if (blocked.value) return
   const tag = (e.target as HTMLElement).tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return
@@ -918,6 +925,7 @@ async function handlePushLive() {
                 :class="{
                   'opacity-40': dragIndex === index,
                   'drag-over': dragOverIndex === index && dragIndex !== index,
+                  'drag-below': dragIndex !== null && dragIndex < index,
                 }"
                 :draggable="ui.previewMode === 'edit'"
                 @dragstart="onDragStart(index)"
@@ -972,6 +980,13 @@ async function handlePushLive() {
 .block-row.drag-over {
   border-top: 2px solid #3b82f6;
   margin-top: -2px;
+}
+/* A block dragged down lands under the one it is dropped on */
+.block-row.drag-over.drag-below {
+  border-top: 0;
+  border-bottom: 2px solid #3b82f6;
+  margin-top: 0;
+  margin-bottom: -2px;
 }
 
 @keyframes spin {

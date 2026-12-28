@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { messages } from './plugins/extras'
 import { confirmUsed } from './composables/useConfirm'
+import NewVersionBar from './components/NewVersionBar.vue'
 
 const ConfirmHost = defineAsyncComponent(() => import('./components/shared/ConfirmHost.vue'))
 
@@ -24,6 +25,7 @@ const viewKey = computed(() => (REMOUNT_ON_PATH.has(String(route.name)) ? route.
   <!-- PrimeVue's messages, only once a page that uses PrimeVue is opened -->
   <component :is="messages" v-if="messages" />
   <ConfirmHost v-if="confirmUsed" />
+  <NewVersionBar />
   <!-- <AppHeader v-if="showHeader" /> -->
   <main :class="showHeader ? 'app-main' : ''">
     <RouterView v-slot="{ Component }">
