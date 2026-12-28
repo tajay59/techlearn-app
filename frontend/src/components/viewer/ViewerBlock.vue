@@ -196,6 +196,7 @@ function simSrc(src: unknown): string {
         :theme="p.theme"
         :highlight-lines="parseHighlightLines(p.highlight_lines ?? p.highlightLines)"
         :line-height="p.line_height ?? p.lineHeight"
+        :wrap="!!p.wrap"
       />
 
       <ViewerTable

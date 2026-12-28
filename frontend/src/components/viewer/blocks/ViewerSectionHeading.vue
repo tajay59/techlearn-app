@@ -5,46 +5,55 @@ import type { TextComponentConfig } from '@/types/blocks/textConfig'
 import { usePageView } from '@/composables/usePageView'
 import { textStyle } from '@/utils/textStyle'
 
-const props = defineProps<{
-  number?: string
-  text?: string
-  level?: string
-  numberConfig?: TextComponentConfig
-  textConfig?: TextComponentConfig
-  bgType?: string
-  bgGradient?: string
-  bgImage?: string
-  bgFit?: string
-  bgImageAnimation?: string
-  bgVideoAssetId?: string
-  bgVideoPosterAssetId?: string
-  bgVideoAutoplay?: boolean
-  bgVideoMuted?: boolean
-  bgVideoLoop?: boolean
-  overlayColor?: string
-  overlayOpacity?: number
-  contentAlignment?: string
-  minHeight?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  contentJustifyContent?: string
-  contentAlignItems?: string
-  contentFlexWrap?: string
-  contentGap?: string
-  bgOverride?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    number?: string
+    text?: string
+    level?: string
+    numberConfig?: TextComponentConfig
+    textConfig?: TextComponentConfig
+    bgType?: string
+    bgGradient?: string
+    bgImage?: string
+    bgFit?: string
+    bgImageAnimation?: string
+    bgVideoAssetId?: string
+    bgVideoPosterAssetId?: string
+    bgVideoAutoplay?: boolean
+    bgVideoMuted?: boolean
+    bgVideoLoop?: boolean
+    overlayColor?: string
+    overlayOpacity?: number
+    contentAlignment?: string
+    minHeight?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    contentJustifyContent?: string
+    contentAlignItems?: string
+    contentFlexWrap?: string
+    contentGap?: string
+    bgOverride?: string
+  }>(),
+  {
+    // Vue turns an absent switch into "off"; these are on unless told otherwise,
+    // as the settings show them.
+    bgVideoAutoplay: true,
+    bgVideoMuted: true,
+    bgVideoLoop: true,
+  },
+)
 
 const { screen, hides } = usePageView()
 const numberHidden = computed(() => hides(props.numberConfig?.responsive))

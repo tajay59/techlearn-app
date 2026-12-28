@@ -268,7 +268,15 @@ import type { Breakpoint, EntranceAnimation, AnimationEasing } from '@/types/blo
 
 gsap.registerPlugin(ScrollTrigger)
 
-const props = defineProps<HeroProps & { bgOverride?: string }>()
+const props = withDefaults(defineProps<HeroProps & { bgOverride?: string }>(), {
+  // Vue turns an absent switch into "off"; these are on unless told otherwise,
+  // as the settings show them.
+  subtitleVisible: true,
+  ctaVisible: true,
+  bgVideoAutoplay: true,
+  bgVideoMuted: true,
+  bgVideoLoop: true,
+})
 
 // ── Template refs ──────────────────────────────────────────────────────────
 const heroEl = ref<HTMLElement | null>(null)

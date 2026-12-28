@@ -946,7 +946,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `accordion` | ✓ | `items[]` (`id`, `title`, `align`, `blockIds`); `multiple`, `default_open` | No |
 | `timeline` | ✓ | `events[]` (`id`, `title`, `body`, `opposite`, dot styling, `icon`); `direction`, `side`, `align`, `density`; line and card styling | `events`: every string value, colours and icon names included |
 | **Live data** | | | |
-| `mqtt_chart` | ✓ | `brokerId`, `topic`, `chartType`, `qos`, `windowSeconds`, `yLabel`, `title`; `thresholds[]` (`value`, `color`, `label`) | No |
+| `mqtt_chart` | ✓ | `brokerId`, `topic`, `chartType`, `windowSeconds`, `yLabel`, `title`; `thresholds[]` (`value`, `color`, `label`) | No |
 | `mqtt_value` | ✓ | `brokerId`, `topic`, `label`, `unit`, `decimals`, `thresholds[]` | No |
 | `mqtt_gauge` | ✓ | `brokerId`, `topic`, `label`, `unit`, `min`, `max`, `decimals`, `colorLow`, `colorMid`, `colorHigh` | No |
 | `sensor_feed` | ✓ | `brokerId`, `topics`, `displayMode`, `maxMessages`, `showTimestamps` | No |

@@ -127,7 +127,7 @@ const STARTS: Record<string, () => Record<string, unknown>> = {
     variant: 'elevated',
     color: 'primary',
   }),
-  mqtt_chart: () => ({ broker_id: '', topic: '', qos: 1, chart_type: 'line', window_seconds: 60 }),
+  mqtt_chart: () => ({ broker_id: '', topic: '', chart_type: 'line', window_seconds: 60 }),
   mqtt_value: () => ({ broker_id: '', topic: '', label: '', unit: '', decimal_places: 2 }),
   mqtt_gauge: () => ({ broker_id: '', topic: '', min: 0, max: 100, label: '' }),
   sensor_feed: () => ({ broker_id: '', topics: [], display_mode: 'table' }),

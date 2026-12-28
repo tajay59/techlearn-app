@@ -286,7 +286,6 @@ export interface MqttChartProps {
   brokerId?: string
   topic?: string
   chartType?: 'line' | 'bar' | 'scatter'
-  qos?: 0 | 1 | 2
   windowSeconds?: number
   yLabel?: string
   title?: string

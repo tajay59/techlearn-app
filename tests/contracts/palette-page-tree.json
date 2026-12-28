@@ -569,7 +569,6 @@
       "props": {
         "broker_id": "",
         "topic": "",
-        "qos": 1,
         "chart_type": "line",
         "window_seconds": 60
       },
