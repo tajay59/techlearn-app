@@ -10,8 +10,8 @@
 #   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
 #
 # Each service signs in to MongoDB as its own user (mongo/init/), with
-# readWrite on the TechLearn database only, and to Redis as its own user, with
-# the keys and commands it needs (redis/).
+# readWrite on the TechLearn database only; to Redis as its own user, with the
+# keys and commands it needs (redis/); and to Kafka as its own user (kafka/).
 #
 # Upstream images (Kong, MongoDB, Redis, Kafka, Mosquitto) are
 # pinned by digest. Development, CI and production then run the same bytes,
@@ -50,6 +50,8 @@ x-common-env: &common-env
 x-asset-env: &asset-env
   <<: *common-env
   MONGO_URI: mongodb://asset_svc:${MONGO_PASSWORD_ASSET_SVC:?set MONGO_PASSWORD_ASSET_SVC in .env}@mongodb:27017/?authSource=admin
+  KAFKA_USERNAME: asset_svc
+  KAFKA_PASSWORD: ${KAFKA_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
   REDIS_URL: redis://asset_svc:${REDIS_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
   # Checks access tokens; can't sign them (ADR-0029). The Celery worker
   # shares these settings, so it holds no signing key either.
@@ -192,6 +194,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8001"
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: auth_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       REDIS_URL: redis://auth_svc:${REDIS_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
       # Only auth-svc gets the private key that signs access tokens (ADR-0029).
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
@@ -229,6 +233,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8002"
       MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: user_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_USER_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
@@ -260,6 +266,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8003"
       MONGO_URI: mongodb://tutorial_svc:${MONGO_PASSWORD_TUTORIAL_SVC:?set MONGO_PASSWORD_TUTORIAL_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: tutorial_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       REDIS_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
       REDIS_CACHE_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
@@ -397,6 +405,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8005"
       MONGO_URI: mongodb://settings_svc:${MONGO_PASSWORD_SETTINGS_SVC:?set MONGO_PASSWORD_SETTINGS_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: settings_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       REDIS_URL: redis://settings_svc:${REDIS_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       SITE_NAME: ${SITE_NAME:-TechLearn}
@@ -431,6 +441,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8006"
       MONGO_URI: mongodb://search_svc:${MONGO_PASSWORD_SEARCH_SVC:?set MONGO_PASSWORD_SEARCH_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: search_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_SEARCH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -520,6 +532,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8008"
       MONGO_URI: mongodb://notif_svc:${MONGO_PASSWORD_NOTIF_SVC:?set MONGO_PASSWORD_NOTIF_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: notif_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_NOTIF_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       MAIL_SERVER: ${MAIL_SERVER:-localhost}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -678,12 +692,25 @@ services:
       CLUSTER_ID: hDFZOFmXTZ6U5q0UvdYjUw
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # SERVICES asks for a user and a password. The other two have none, and
+      # listen inside this container only: LOCAL for its own tools.
+      KAFKA_LISTENERS: SERVICES://:9092,LOCAL://127.0.0.1:9094,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: SERVICES://kafka:9092,LOCAL://127.0.0.1:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SERVICES:SASL_PLAINTEXT,LOCAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: LOCAL
+      # The image's names: _ is a dot, ___ a dash
+      KAFKA_LISTENER_NAME_SERVICES_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_SERVICES_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      # The users that kafka/start.sh makes
+      USER_PASSWORD_AUTH_SVC: ${KAFKA_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_USER_SVC: ${KAFKA_PASSWORD_USER_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_TUTORIAL_SVC: ${KAFKA_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_ASSET_SVC: ${KAFKA_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_SETTINGS_SVC: ${KAFKA_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_SEARCH_SVC: ${KAFKA_PASSWORD_SEARCH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_NOTIF_SVC: ${KAFKA_PASSWORD_NOTIF_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -693,14 +720,19 @@ services:
       KAFKA_GC_LOG_OPTS: " "
     volumes:
       - kafka_data:/var/lib/kafka/data
+      - ./kafka/start.sh:/etc/techlearn/start.sh:ro
+    entrypoint: ["bash", "/etc/techlearn/start.sh"]
+    init: true   # ends what start.sh leaves in the background
     networks:
       - techlearn
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      # Kafka answers, and the services' users are there (kafka/start.sh)
+      test: ["CMD-SHELL", "[ -f /tmp/users-ready ] && KAFKA_HEAP_OPTS=-Xmx64m kafka-broker-api-versions --bootstrap-server 127.0.0.1:9094"]
       interval: 15s
       timeout: 10s
       retries: 5
+      start_period: 120s
 
 
   # ---------------------------------------------------------------------------

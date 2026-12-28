@@ -11,7 +11,7 @@ Docs: docs/DOCUMENTATION_INDEX.md lists every document and its status. Where doc
 ### Run locally
 
 ```sh
-cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key, scripts/ops/gen-service-passwords.sh .env the Redis passwords; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
+cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key, scripts/ops/gen-service-passwords.sh .env the Redis and Kafka passwords; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
 docker compose up -d --build                 # whole stack, built from source
 docker compose up -d --build tutorial-svc    # rebuild one service after editing it
 cd frontend && npm ci && npm run dev         # http://localhost:5173
@@ -108,7 +108,7 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Events and real time
 
-- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through the shared `EventConsumer` (`kafka/consumer.py` configures it): commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
+- **Kafka** (aiokafka). Each service signs in as its own user, which `kafka/start.sh` makes (ADR-0032). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through the shared `EventConsumer` (`kafka/consumer.py` configures it): commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
   - `tutorial.saved` / `tutorial.published` → search-svc
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc

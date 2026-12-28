@@ -27,9 +27,9 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "5"
 
-# These containers read files from the checkout (kong.yml, redis/), and Compose
-# doesn't notice when one changes. The version in a label makes it start them
-# again with every deploy, so they always run with the files of that version.
+# These containers read files from the checkout (kong.yml, redis/, kafka/), and
+# Compose doesn't notice when one changes. The version in a label makes it start
+# them again with every deploy, so they always run with that version's files.
 x-reads-checkout: &reads-checkout
   techlearn.version: ${TECHLEARN_TAG}
 
@@ -131,6 +131,7 @@ services:
     logging: *default-logging
 
   kafka:
+    labels: *reads-checkout
     logging: *default-logging
 
   mosquitto:

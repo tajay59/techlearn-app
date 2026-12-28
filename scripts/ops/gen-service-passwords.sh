@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Make the passwords with which the services sign in to Redis (one user each,
-# with only the rights in redis/*.users).
+# with only the rights in redis/*.users) and to Kafka (kafka/start.sh).
 #
 #   scripts/ops/gen-service-passwords.sh .env     add the ones that are missing
 #
 # It never changes a password that is there, so it can be run again after an
 # upgrade that needs new ones. It names what it added and prints no password.
 # To change a password, empty its line, run this, and start the stack again
-# (docker compose up -d --wait): Redis and the services take the new one
+# (docker compose up -d --wait): Redis, Kafka and the services take the new one
 # together.
 #
 # Needs only openssl.
@@ -23,6 +23,13 @@ names=(
   REDIS_PASSWORD_MQTT_SVC
   REDIS_PASSWORD_SHOP_SVC
   REDIS_PASSWORD_KONG
+  KAFKA_PASSWORD_AUTH_SVC
+  KAFKA_PASSWORD_USER_SVC
+  KAFKA_PASSWORD_TUTORIAL_SVC
+  KAFKA_PASSWORD_ASSET_SVC
+  KAFKA_PASSWORD_SETTINGS_SVC
+  KAFKA_PASSWORD_SEARCH_SVC
+  KAFKA_PASSWORD_NOTIF_SVC
 )
 
 file="${1:-}"

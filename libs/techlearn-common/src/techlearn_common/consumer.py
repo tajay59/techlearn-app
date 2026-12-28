@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from aiokafka import AIOKafkaConsumer, ConsumerRecord
 
+from techlearn_common.kafka import connection
 from techlearn_common.narrow import is_dict, is_list
 
 if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
@@ -69,11 +70,16 @@ class EventConsumer:
         group_id: str,
         topics: list[str],
         handler: Handler,
+        *,
+        username: str = "",
+        password: str = "",
     ):
         """`handler` gets the topic and the event's payload. `get_db` is called
         when an event arrives, so it may be the service's own, before the
-        database is connected."""
+        database is connected. `username` and `password` sign in to Kafka
+        (ADR-0032)."""
         self.bootstrap_servers = bootstrap_servers
+        self._connection = connection(bootstrap_servers, username, password)
         self.get_db = get_db
         self.group_id = group_id
         self.topics = topics
@@ -171,7 +177,7 @@ class EventConsumer:
         while True:
             consumer = AIOKafkaConsumer(
                 *self.topics,
-                bootstrap_servers=self.bootstrap_servers,
+                **self._connection,
                 group_id=self.group_id,
                 auto_offset_reset="earliest",
                 enable_auto_commit=False,

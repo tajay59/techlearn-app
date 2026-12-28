@@ -36,6 +36,7 @@ from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.admin.config_resource import ConfigResource, ConfigResourceType
 
 from techlearn_common.event_fields import event_key, with_event_fields
+from techlearn_common.kafka import connection
 from techlearn_common.times import json_default
 
 if TYPE_CHECKING:  # PyMongo comes with the `mongo` extra, not with `kafka`
@@ -68,13 +69,18 @@ class EventProducer:
         bootstrap_servers: str,
         get_db: Callable[[], Database],
         ensure_topics: dict[str, dict[str, str]] | None = None,
+        *,
+        username: str = "",
+        password: str = "",
     ):
         """`get_db` is called when the outbox is needed, so it may be the
         service's own, before the database is connected. `ensure_topics` holds
         the topics this service creates with explicit settings, as
         {topic: {config: value}}; other topics are created by the broker on
-        first use, with its defaults."""
+        first use, with its defaults. `username` and `password` sign in to
+        Kafka (ADR-0032)."""
         self.bootstrap_servers = bootstrap_servers
+        self._connection = connection(bootstrap_servers, username, password)
         self.get_db = get_db
         self.ensure_topics = ensure_topics if ensure_topics is not None else {}
         self._producer: _Sender | None = None
@@ -84,7 +90,7 @@ class EventProducer:
     async def _ensure_topics(self) -> None:
         if not self.ensure_topics:
             return
-        admin = AIOKafkaAdminClient(bootstrap_servers=self.bootstrap_servers)
+        admin = AIOKafkaAdminClient(**self._connection)
         await admin.start()
         try:
             existing = set(await admin.list_topics())
@@ -114,7 +120,7 @@ class EventProducer:
         delay = 1
         while True:
             producer = AIOKafkaProducer(
-                bootstrap_servers=self.bootstrap_servers,
+                **self._connection,
                 value_serializer=_serialize,
             )
             try:

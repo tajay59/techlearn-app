@@ -77,7 +77,7 @@ The services can't run on your machine outside Docker. Kong routes to container 
    ```sh
    scripts/ops/gen-token-keys.sh .env       # TOKEN_SIGNING_KEY and TOKEN_PUBLIC_KEYS, written into .env
    scripts/ops/gen-mfa-key.sh .env          # MFA_ENCRYPTION_KEY, for two-step sign-in
-   scripts/ops/gen-service-passwords.sh .env   # REDIS_PASSWORD_*, one for each service, written into .env
+   scripts/ops/gen-service-passwords.sh .env   # REDIS_PASSWORD_* and KAFKA_PASSWORD_*, one for each service
    openssl rand -base64 32 | tr '+/' '-_'   # FERNET_KEY (mqtt-svc won't start with the placeholder)
    openssl rand -hex 24                     # MONGO_ROOT_PASSWORD, also inside MONGO_URI
    openssl rand -hex 24                     # each of the nine MONGO_PASSWORD_*_SVC, one value each
@@ -121,6 +121,7 @@ The services can't run on your machine outside Docker. Kong routes to container 
 | Images (production layer only) | `IMAGE_REGISTRY`, `TECHLEARN_TAG` | No |
 | MongoDB | `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_PASSWORD_AUTH_SVC`, `MONGO_PASSWORD_USER_SVC`, `MONGO_PASSWORD_TUTORIAL_SVC`, `MONGO_PASSWORD_ASSET_SVC`, `MONGO_PASSWORD_SETTINGS_SVC`, `MONGO_PASSWORD_SEARCH_SVC`, `MONGO_PASSWORD_MQTT_SVC`, `MONGO_PASSWORD_NOTIF_SVC`, `MONGO_PASSWORD_SHOP_SVC` | Yes: the passwords |
 | Redis | `REDIS_PASSWORD_ADMIN` and one for each user: `REDIS_PASSWORD_AUTH_SVC`, `…_TUTORIAL_SVC`, `…_ASSET_SVC`, `…_ASSET_CELERY`, `…_SETTINGS_SVC`, `…_MQTT_SVC`, `…_SHOP_SVC`, `…_KONG` ([ADR-0032](docs/adr/0032-a-user-for-each-service-on-redis-and-kafka.md)) | Yes, all: `scripts/ops/gen-service-passwords.sh .env` |
+| Kafka | `KAFKA_PASSWORD_AUTH_SVC`, `…_USER_SVC`, `…_TUTORIAL_SVC`, `…_ASSET_SVC`, `…_SETTINGS_SVC`, `…_SEARCH_SVC`, `…_NOTIF_SVC` ([ADR-0032](docs/adr/0032-a-user-for-each-service-on-redis-and-kafka.md)) | Yes, all: the same script |
 | Tokens and encryption | `TOKEN_SIGNING_KEY` and `TOKEN_PUBLIC_KEYS` (a key pair, [ADR-0029](docs/adr/0029-ed25519-token-signing.md)), `REFRESH_TOKEN_EXPIRE_DAYS`, `FERNET_KEY`, `MFA_ENCRYPTION_KEY` (authenticator-app secrets, auth-svc only, [ADR-0031](docs/adr/0031-second-factor-for-admins-and-editors.md)) | Yes: the key pair, `FERNET_KEY`, `MFA_ENCRYPTION_KEY` |
 | E-mail | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_FROM_NAME`, `PUBLIC_BASE_URL` | Yes, to receive e-mails |
 | WebSockets | `WS_ALLOWED_ORIGINS` | No |
@@ -210,7 +211,7 @@ scripts/ci/stack-smoke-test.sh build           # builds every image, boots the p
 |---|---|
 | A service keeps restarting: `set MONGO_PASSWORD_..._SVC in .env` | A `MONGO_PASSWORD_*_SVC` variable is missing from `.env`. Add all nine |
 | Services can't sign in to MongoDB after you update an old checkout | The per-service database users are created only when the MongoDB volume is empty. Run `mongo/init/10-service-users.js` by hand (the command is at the top of that file), or start fresh with `docker compose down -v` (deletes local data) |
-| Compose says `run scripts/ops/gen-service-passwords.sh .env` | The `.env` is older than the passwords for Redis. Run the script: it adds what is missing |
+| Compose says `run scripts/ops/gen-service-passwords.sh .env` | The `.env` is older than the passwords for Redis and Kafka. Run the script: it adds what is missing |
 | `redis-cli` answers `NOAUTH` | It needs the password: `docker compose exec redis sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN redis-cli'` |
 | mqtt-svc won't start | `FERNET_KEY` is still the placeholder. Generate one (Quick start, step 2) |
 | The page at `localhost:5173` loads, but every API call fails | The stack isn't up, or Kong isn't ready yet. Check `docker compose ps` and `docker compose logs kong` |
