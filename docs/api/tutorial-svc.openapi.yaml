@@ -620,7 +620,7 @@ paths:
         (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
         address, property name, element name or block ID, or a simulation from a
         site that isn't on the list of simulation sites, or a page nested more
-        than 150 levels deep or larger than 16 MB. Two extra fields in the body
+        than 150 levels deep. The body may be 2 MB (413). Two extra fields in it
         set the version: `_save_type` (`manual` or `autosave`, default
         `autosave`; the builder sends `manual`; anything else is a 422) and
         `_label` (at most 200 characters). Neither is stored in the tree, and
@@ -664,6 +664,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '423':

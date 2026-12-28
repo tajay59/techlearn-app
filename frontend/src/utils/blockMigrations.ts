@@ -11,31 +11,13 @@ type MigrationFn = (tree: PageTree) => PageTree
 // Each entry migrates from its key version to the next.
 // Keys are the schema_version strings that need upgrading.
 const MIGRATIONS: Record<string, MigrationFn> = {
-  // '1.0' → '1.1': rename snake_case props to camelCase for image and video blocks
+  // '1.0' → '1.1': rename snake_case props to camelCase.
+  //
+  // Pictures and videos are left alone: the page and the settings panels read
+  // `asset_id`, `source_type` and `embed_url`, the names this step used to replace.
+  // The other blocks' readers take both names.
   '1.0': tree => {
     const layout = tree.layout.map(block => {
-      if (block.type === 'image') {
-        const p = block.props as Record<string, unknown>
-        const migrated: Record<string, unknown> = { ...p }
-        if ('asset_id' in migrated && !('src' in migrated)) {
-          migrated.src = migrated.asset_id
-          delete migrated.asset_id
-        }
-        return { ...block, props: migrated }
-      }
-      if (block.type === 'video') {
-        const p = block.props as Record<string, unknown>
-        const migrated: Record<string, unknown> = { ...p }
-        if ('source_type' in migrated && !('sourceType' in migrated)) {
-          migrated.sourceType = migrated.source_type
-          delete migrated.source_type
-        }
-        if ('embed_url' in migrated && !('embedUrl' in migrated)) {
-          migrated.embedUrl = migrated.embed_url
-          delete migrated.embed_url
-        }
-        return { ...block, props: migrated }
-      }
       if (block.type === 'code_block') {
         const p = block.props as Record<string, unknown>
         const migrated: Record<string, unknown> = { ...p }
@@ -206,7 +188,9 @@ const MIGRATIONS: Record<string, MigrationFn> = {
     return { ...tree, layout: layout as AnyBlock[], schema_version: '1.5' }
   },
 
-  // '1.5' → '1.6': migrate accordion items from text-body shape to nested-block shape
+  // '1.5' → '1.6': migrate accordion items from text-body shape to nested-block shape.
+  // Pages written by scripts have the new shape under an older version number, so
+  // an item that already names its blocks keeps them.
   '1.5': tree => {
     const layout = tree.layout.map(block => {
       if (block.type !== 'accordion') return block
@@ -217,8 +201,8 @@ const MIGRATIONS: Record<string, MigrationFn> = {
         migrated.items = (migrated.items as any[]).map(item => ({
           id: item.id ?? `acc_${Math.random().toString(36).slice(2, 10)}`,
           title: item.title ?? '',
-          align: 'start',
-          blockIds: [],
+          align: item.align ?? 'start',
+          blockIds: Array.isArray(item.blockIds) ? item.blockIds : [],
         }))
       }
       // camelCase → snake_case

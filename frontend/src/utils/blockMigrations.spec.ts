@@ -31,13 +31,6 @@ function migrated(version: string, type: string, props: Props): Props {
 // One block of each type a migration changes: [the version it was saved in,
 // type, the old props, the props now].
 const CASES: [string, string, Props, Props][] = [
-  ['1.0', 'image', { asset_id: 'a1', alt: 'x' }, { src: 'a1', alt: 'x' }],
-  [
-    '1.0',
-    'video',
-    { source_type: 'external', embed_url: 'https://v' },
-    { sourceType: 'external', embedUrl: 'https://v' },
-  ],
   [
     '1.0',
     'code_block',
@@ -140,10 +133,47 @@ describe('migratePageTree', () => {
   })
 
   it('leaves the tree it was given alone', () => {
-    const before = tree('1.0', 'image', { asset_id: 'a1' })
+    const before = tree('1.0', 'mermaid', { diagram: 'graph TD' })
     const copy = structuredClone(before)
     migratePageTree(before)
     expect(before).toEqual(copy)
+  })
+
+  // Pages that scripts wrote have today's shapes and the version number 1.0:
+  // opening one in the builder must not take its content away.
+  it.each<[string, Props]>([
+    ['image', { asset_id: 'a1', alt: 'x' }],
+    ['image', { src: 'https://example.org/a.png', alt: 'x' }],
+    ['video', { source_type: 'external', embed_url: 'https://v', controls: true }],
+    ['video', { source_type: 'local', asset_id: 'a1' }],
+    [
+      'accordion',
+      {
+        items: [
+          { id: 'i1', title: 'One', align: 'center', blockIds: ['c1', 'c2'] },
+          { id: 'i2', title: 'Two', align: 'start', blockIds: [] },
+        ],
+        multiple: true,
+        default_open: ['i1'],
+      },
+    ],
+    [
+      'tabs',
+      {
+        tabs: [{ id: 't1', label: 'One', align: 'start', blockIds: ['c1'] }],
+        default_tab: 0,
+        tab_style: 'pills',
+      },
+    ],
+    ['quiz', { questions: [{ id: 'q1' }], pass_score: 70, show_answers: true, retry: true }],
+    ['poll', { question: 'Q', options: ['A', 'B'], show_results_after: true }],
+    ['timeline', { events: [{ title: 'T', opposite: '2026', body: 'd', dot_color: 'red' }] }],
+    ['math_equation', { latex_source: 'E', display_mode: true }],
+    ['button', { label: 'Go', action_type: 'url', variant: 'tonal', size: 'small' }],
+  ])("keeps a %s in today's shape under an old version number", (type, props) => {
+    for (const version of ['1.0', '1.5', 'unknown']) {
+      expect(migrated(version, type, structuredClone(props))).toEqual(props)
+    }
   })
 
   it('gives tabs saved as labels their ids', () => {
