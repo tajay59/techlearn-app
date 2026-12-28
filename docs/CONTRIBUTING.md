@@ -39,7 +39,7 @@ A rule marked **(planned)** names a tool that is decided but isn't set up yet. U
 
 ## 1. Summary
 
-- **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images; nothing deploys until the owner deploys it by hand (section 4).
+- **How a change gets in.** Work on a branch, open a pull request to `main`, and get CI green and a Claude Code review. The owner then reads the change and squash-merges it. A merge publishes images. Only a release reaches production: the merge of a release pull request, or the owner by hand (section 4.8).
 - **Who decides.** Claude Code writes and reviews. Only the owner merges and deploys (CD-5). `main` isn't protected by GitHub on the Free plan, so these rules hold because they are followed (CD-2).
 - **Style is checked by tools, not by reviewers.** Today the checks are `ruff format`, ruff check (six rule groups and a chosen set of security rules), pyright against its baseline (in strict mode for the critical modules), `vue-tsc` in strict mode, ESLint, Prettier and gitleaks. pre-commit runs all of them on each commit, and CI runs them again (CD-1, CD-6, CD-7).
 - **Every pull request brings its tests** (Test Strategy TD-6) **and updates the documents it makes stale** (CD-8).
@@ -108,7 +108,7 @@ flowchart LR
   O -->|approve| M[Squash merge<br/>branch deleted]
   M --> RL[release.yml:<br/>images sha-commit,<br/>smoke test, :main]
   RL --> REL["Release pull request<br/>chore(release): vX.Y.Z<br/>then tag vX.Y.Z"]
-  REL --> D[Deploy the version by hand<br/>deployment.md]
+  REL --> D[The server deploys it, or<br/>the owner by hand<br/>deployment.md]
 ```
 
 ### 4.1 Before starting
@@ -204,16 +204,18 @@ To give a service its first API tests, copy `tests/conftest.py` and the shape of
 
 ### 4.8 After the merge
 
-`release.yml` builds each image once, tags it `sha-<commit>`, smoke-tests those exact images and re-tags them `:main`. Nothing reaches production until the owner releases and deploys it:
+`release.yml` builds each image once, tags it `sha-<commit>`, smoke-tests those exact images and re-tags them `:main`. Nothing reaches production until the owner releases it:
 
 - **Production runs only version tags** ([changelog](../CHANGELOG.md) CL-2, CL-7). A release is a pull request titled `chore(release): vX.Y.Z`. It first joins the entries waiting in `changelog.d/` into *Unreleased* (`python3 scripts/ci/changelog_fragments.py collect`, which deletes them), then moves *Unreleased* under the new version and adds the release notes. Before preparing it, check the open pull requests (`gh pr list`): let any that are about to merge land first, and merge the release before anything else. If one merges in between, update the release branch with `main` and collect again: the release pull request's CI fails while an entry is left, and the tag run warns about one. The number follows the changelog's "Versions" table. Its merge commit is tagged `vX.Y.Z`, and that version is deployed (deployment.md, "Release"). The tag can be pushed as soon as the release pull request merges: the tag run waits, up to 45 minutes, for `main`'s release run of the same commit to pass before it re-tags those images.
 - The Test Strategy's gate comes first: no open S1 or S2 bug, the manual pass on a local stack, and then the read-only `@prod` run after the deploy (Test Strategy 9.3 to 9.5).
-- The owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server (deployment.md, the run book; the tag run's summary shows the command). On the shared server, never run `docker compose` with `-f` or a plain `docker compose pull` (CLAUDE.md, "Deployment"). Upstream images are pinned by digest in `docker-compose.yml`: keep them pinned.
-- **Deploys are manual. Claude Code never deploys.** Claude Code may write the release pull request; the owner merges it, tags it and deploys it.
+- **With automatic deploys on, merging the release pull request is the go-ahead** ([ADR-0032](adr/0032-deploy-on-merge-pulled-by-the-server.md)): `release.yml` tags the version once its images have passed, the server deploys it, checks the site and goes back if a check fails, and the *Deploy watch* run says when it is live. The pull request's *Changelog entry* check says beforehand what merging will do.
+- **A release deploys by itself only if its entry says so**: `- **Deploys by itself.**` as the start of the first bullet under *Upgrade*. Write it only when nobody has to do anything before or after the deploy (no data script, no new line in `.env`, no database user, no new major version of MongoDB, Redis or Kafka), going back is safe, and the manual pass was done on a build of this pull request. Changed settings of Kong or Mosquitto are fine: `deploy.sh` restarts them. It belongs in the release pull request alone, never in `changelog.d/`.
+- Every other release, and every release while automatic deploys are off, the owner deploys with `scripts/deploy/deploy.sh X.Y.Z` on the server (deployment.md, the run book; the release run's summary shows the command). On the shared server, never run `docker compose` with `-f` or a plain `docker compose pull` (CLAUDE.md, "Deployment"). Upstream images are pinned by digest in `docker-compose.yml`: keep them pinned.
+- **Claude Code never deploys, and never merges a release pull request.** It may write one; the owner merges it.
 
 ### 4.9 Urgent fixes
 
-An S1 (data loss, a security hole, the site down) goes through the same flow, but faster: a small `fix` pull request, CI green, and the owner's reading. The Claude review may then run right after the merge, and its findings become a follow-up pull request (CC-8). CI is never skipped. The fix's pull request may also carry its own release (moving *Unreleased* under the new version), so its merge commit can be tagged straight away (changelog CLD-5). Rolling back first (checking out the previous version's tag and setting `TECHLEARN_TAG` to it) is often quicker than a fix.
+An S1 (data loss, a security hole, the site down) goes through the same flow, but faster: a small `fix` pull request, CI green, and the owner's reading. The Claude review may then run right after the merge, and its findings become a follow-up pull request (CC-8). CI is never skipped. The fix's pull request may also carry its own release (moving *Unreleased* under the new version), so its merge commit can be tagged straight away (changelog CLD-5). Such a commit isn't titled as a release, so its tag is pushed by hand. Rolling back first (checking out the previous version's tag and setting `TECHLEARN_TAG` to it) is often quicker than a fix.
 
 ---
 
