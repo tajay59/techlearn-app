@@ -109,3 +109,35 @@ it('goes on from the next block after one is removed', async () => {
   await flushPromises()
   expect(document.activeElement).toBe(button('One', 'Edit').element)
 })
+
+it('puts a copy after the block, selects it and goes on from there', async () => {
+  const builder = await open('One', 'Two')
+  await button('One', 'Duplicate').trigger('click')
+  await flushPromises()
+  expect(words()).toEqual(['One', 'One', 'Two'])
+  const [first, copy] = builder.pageTree.layout
+  expect(useBuilderUIStore().selectedId).toBe(copy.id)
+  expect(document.activeElement?.closest('[data-block-id]')?.getAttribute('data-block-id')).toBe(
+    copy.id,
+  )
+  expect(said()).toBe('Paragraph “One” duplicated, the copy is 2 of 3')
+  // They no longer have anything in common
+  builder.updateProp(copy.id, 'text', 'Changed')
+  expect((first.props as { text: string }).text).toBe('One')
+})
+
+it('copies a block inside a tab into the same tab', async () => {
+  const builder = await open()
+  const tab = { id: 'a', label: 'A', blockIds: [] }
+  const tabs = builder.addBlock('tabs', { tabs: [tab, { ...tab, id: 'b' }] })
+  const child = builder.addChildBlock(tabs, 'a', 'paragraph', { text: 'In A' })
+  builder.addChildBlock(tabs, 'a', 'paragraph', { text: 'Last' })
+  const copy = builder.duplicateBlock(child)
+  await flushPromises()
+  const props = builder.pageTree.layout[0].props as { tabs: { blockIds: string[] }[] }
+  expect(props.tabs.map(t => t.blockIds.length)).toEqual([3, 0])
+  expect(props.tabs[0].blockIds.slice(0, 2)).toEqual([child, copy])
+  expect(said()).toBe('Paragraph “In A” duplicated')
+  builder.undo()
+  expect(builder.pageTree.layout[0].children).toHaveLength(2)
+})

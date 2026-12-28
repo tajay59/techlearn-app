@@ -410,6 +410,20 @@ function onBlockKey(e: KeyboardEvent, id: string) {
 }
 
 watch(
+  () => ui.copied,
+  async copy => {
+    if (!copy) return
+    const place = placeOf(copy.id)
+    spoken.value = `${nameOf(copy)} duplicated`
+    if (place === -1) return // inside another block, beside the first
+    spoken.value += `, the copy is ${place + 1} of ${builder.pageTree.layout.length}`
+    ui.selectBlock(copy.id)
+    await show(copy.id)
+    rowOf(copy.id)?.querySelector<HTMLElement>('[data-edit]')?.focus({ preventScroll: true })
+  },
+)
+
+watch(
   () => ui.removed,
   async now => {
     if (!now) return
@@ -783,6 +797,7 @@ async function handlePushLive() {
                   :last="index === builder.pageTree.layout.length - 1"
                   @move="by => moveBy(block.id, by)"
                   @select="ui.selectBlock(block.id)"
+                  @duplicate="builder.duplicateBlock(block.id)"
                   @remove="builder.removeBlock(block.id)"
                 />
               </div>

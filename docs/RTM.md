@@ -45,7 +45,7 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
 
-215 test cases; 103 of them have an automated test.
+216 test cases; 103 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **The first journeys are verified by tests.** Since 2026-12-22 the browser tests cover J-1 to J-7 (P1-22), besides the API tests of the critical modules (P1-20, P1-21). A case of a later journey is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as the tests of waves 2 and 3 (P2-21, P3-7) carry the case IDs.
@@ -201,7 +201,7 @@ PRD [section 6.4](PRD.md#64-authoring).
 | ID | Requirement | Priority | PRD | Design | Built in | Work | Cases | Verified |
 |---|---|---|---|---|---|---|---|---|
 | BLD-1 | Create a tutorial with its details | Must | Partial | TAD 10.2; APD 5.4 | `/dashboard`, `/builder/[[tutorialId]]`; `POST /tutorials`, `PUT /tutorials/{tutorial_id}` | Deploy PR #60 (P1-2, TPF-1) | [TC-BLD-01](testing/cases/builder.md#tc-bld-01-create-a-tutorial-from-the-dashboard), [TC-BLD-02](testing/cases/builder.md#tc-bld-02-create-a-tutorial-from-the-other-new-tutorial-links), [TC-BLD-03](testing/cases/builder.md#tc-bld-03-set-difficulty-tags-and-the-web-address), [TC-BLD-04](testing/cases/builder.md#tc-bld-04-two-tutorials-with-the-same-title) | Partly automated (3 of 4) |
-| BLD-2 | Drag, resize and reorder blocks on a grid | Must | Live | TAD 8.4; ADR-0006; Data Schema 6 | `/builder/[[tutorialId]]`; `PUT /tutorials/{tutorial_id}/page-tree` | Initial build | [TC-BLD-05](testing/cases/builder.md#tc-bld-05-add-blocks-to-the-page), [TC-BLD-06](testing/cases/builder.md#tc-bld-06-resize-and-move-blocks), [TC-BLD-07](testing/cases/builder.md#tc-bld-07-remove-and-hide-blocks) | Failing: TC-BLD-06 (TPF-8) |
+| BLD-2 | Drag, resize and reorder blocks on a grid | Must | Live | TAD 8.4; ADR-0006; Data Schema 6 | `/builder/[[tutorialId]]`; `PUT /tutorials/{tutorial_id}/page-tree` | Initial build | [TC-BLD-05](testing/cases/builder.md#tc-bld-05-add-blocks-to-the-page), [TC-BLD-06](testing/cases/builder.md#tc-bld-06-resize-and-move-blocks), [TC-BLD-07](testing/cases/builder.md#tc-bld-07-remove-and-hide-blocks), [TC-BLD-29](testing/cases/builder.md#tc-bld-29-duplicate-a-block) | Failing: TC-BLD-06 (TPF-8) |
 | BLD-3 | Set up every block without code | Must | Live | Data Schema 6.3; Design Brief 7 | The settings panel of each block type in the builder | Initial build | [TC-BLD-08](testing/cases/builder.md#tc-bld-08-every-block-is-set-up-through-its-settings-panel) | Not yet verified |
 | BLD-4 | Style a block, with the theme as default | Should | Live | Design Brief 7.1, DD-6 | Each block's `style` in the page tree | Initial build; P2-5 | [TC-BLD-09](testing/cases/builder.md#tc-bld-09-style-a-block), [TC-BLD-10](testing/cases/builder.md#tc-bld-10-the-site-theme-is-the-default) | Not yet verified |
 | BLD-5 | A tutorial's own theme | Could | Live | Design Brief 3.5 | `PATCH /tutorials/{tutorial_id}/theme`; `GET /font-pairings` | Initial build | [TC-ADM-08](testing/cases/admin.md#tc-adm-08-manage-font-pairings), [TC-BLD-11](testing/cases/builder.md#tc-bld-11-give-one-tutorial-its-own-fonts) | Not yet verified |

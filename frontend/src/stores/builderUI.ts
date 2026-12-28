@@ -14,6 +14,13 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
   // The last block taken off the page, for the page to say so and move the focus
   const removed = shallowRef<{ next: string | null } | null>(null)
 
+  // The last copy made of a block, for the same reason
+  const copied = shallowRef<AnyBlock | null>(null)
+
+  function notifyBlockCopied(copy: AnyBlock) {
+    copied.value = copy
+  }
+
   function selectBlock(id: string | null) {
     selectedId.value = id
   }
@@ -58,7 +65,9 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     selectBlock,
     showDrawer,
     closeDrawer,
+    notifyBlockCopied,
     notifyBlockRemoved,
+    copied,
     removed,
     reset,
     componentDrawer,

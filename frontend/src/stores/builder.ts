@@ -6,6 +6,7 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import { idbPersist, idbLoad, idbMarkSynced, idbClear } from '@/composables/useBuilderIDB'
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
+import { copyBlock } from '@/utils/blockCopy'
 import { migratePageTree } from '@/utils/blockMigrations'
 import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
@@ -189,6 +190,28 @@ export const useBuilderStore = defineStore('builder', () => {
     }
     _changed()
     return block.id
+  }
+
+  /** Puts a copy right after a block of the page or of a container. */
+  function duplicateBlock(id: string): string {
+    if (inputBlocked.value) return ''
+    const parent = findParent(pageTree.value.layout, id)
+    const blocks = parent ? parent.children! : pageTree.value.layout
+    const place = blocks.findIndex(b => b.id === id)
+    if (place === -1) return ''
+    _snapshot()
+    const copy = copyBlock(blocks[place])
+    blocks.splice(place + 1, 0, copy)
+    blocks.forEach((b, i) => (b.display_order = i))
+    const slots: Array<{ blockIds?: string[] }> =
+      (parent?.props as any)?.tabs ?? (parent?.props as any)?.items ?? []
+    for (const { blockIds } of slots) {
+      const at = blockIds?.indexOf(id) ?? -1
+      if (at !== -1) blockIds!.splice(at + 1, 0, copy.id)
+    }
+    _changed()
+    useBuilderUIStore().notifyBlockCopied(copy)
+    return copy.id
   }
 
   /** Removes a block of the page, or one inside a container: the settings
@@ -553,6 +576,7 @@ export const useBuilderStore = defineStore('builder', () => {
     undo,
     redo,
     addBlock,
+    duplicateBlock,
     removeBlock,
     addChildBlock,
     removeChildBlock,

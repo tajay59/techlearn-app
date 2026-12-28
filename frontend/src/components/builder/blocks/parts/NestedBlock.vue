@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A block inside a tab or an accordion item, with its two buttons: they show on
+// A block inside a tab or an accordion item, with its buttons: they show on
 // hover, and when the keyboard reaches them.
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
@@ -36,7 +36,7 @@ const builder = useBuilderStore()
       >
         <button
           type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-chip outline-brand-on outline-offset-[-3px] hover:bg-brand-on/15"
+          class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
           title="Edit nested block"
           @click.stop="emit('edit')"
         >
@@ -44,7 +44,15 @@ const builder = useBuilderStore()
         </button>
         <button
           type="button"
-          class="grid size-7 cursor-pointer place-items-center rounded-chip outline-brand-on outline-offset-[-3px] hover:bg-brand-on/15"
+          class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+          title="Duplicate nested block"
+          @click.stop="builder.duplicateBlock(child.id)"
+        >
+          <AppIcon icon="content_copy" size="16" />
+        </button>
+        <button
+          type="button"
+          class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
           title="Remove nested block"
           @click.stop="emit('remove')"
         >

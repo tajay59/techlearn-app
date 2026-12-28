@@ -47,6 +47,15 @@
       <button
         type="button"
         class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+        title="Duplicate block"
+        :aria-label="`Duplicate ${blockTitle(block)}`"
+        @click.stop="emit('duplicate')"
+      >
+        <AppIcon icon="content_copy" size="16" />
+      </button>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
         title="Remove block"
         :aria-label="`Remove ${blockTitle(block)}`"
         @click.stop="emit('remove')"
@@ -244,6 +253,7 @@ const blockWrapperStyle = computed(() => {
 
 const emit = defineEmits<{
   (e: 'select'): void
+  (e: 'duplicate'): void
   (e: 'remove'): void
   (e: 'move', by: -1 | 1): void
 }>()

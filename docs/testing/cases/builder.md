@@ -71,6 +71,16 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 **Expected:** The deleted block is gone. The hidden block stays in the builder, marked hidden, and isn't shown in the preview or to readers.
 
+### TC-BLD-29 Duplicate a block
+
+*Proves* BLD-2 · *Run* auto, `keyboard.spec.ts`, `blockCopy.spec.ts` · *As* author · *Today* pass
+
+1. Duplicate a paragraph with the button in its bar, then change the copy's text.
+2. Duplicate a block inside a tab, then the tabs block itself.
+3. Undo each step.
+
+**Expected:** The copy stands right after the first block, is selected and has the keyboard focus; changing it leaves the first one alone. Inside a tab the copy goes into the same tab. A copy of the tabs block has its own copies of what is inside. Undo takes each away.
+
 ## BLD-3 Settings without code
 
 ### TC-BLD-08 Every block is set up through its settings panel
