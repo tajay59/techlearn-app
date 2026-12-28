@@ -19,12 +19,14 @@
 # The deploy is deploy.sh's, backup included. Then the site is checked from
 # outside (verify_prod_readonly.sh). If the deploy or a check fails, it goes
 # back to the version that ran before. Every version is tried once; only a
-# deploy that stopped before changing anything is tried again, three times in all.
+# deploy that stopped before changing anything is tried again, at every look for
+# about an hour: the backup fails while a video is uploaded or converted.
 
 set -Eeuo pipefail
 
 CONF_DIR=${AUTO_CONF_DIR:-/etc/techlearn-deploy}
 STATE_DIR=${AUTO_STATE_DIR:-/var/lib/techlearn-deploy}
+MAX_TRIES=${AUTO_TRIES:-12}
 CHECK_TRIES=${AUTO_CHECK_TRIES:-3}
 CHECK_PAUSE=${AUTO_CHECK_PAUSE:-20}
 export DEPLOY_LOG=${DEPLOY_LOG:-/var/log/techlearn-deploy.log}
@@ -104,7 +106,7 @@ attempt() {
   else
     now=$(env_get TECHLEARN_TAG .env)
     if [ "$now" != "$new" ]; then
-      if [ "$try" -ge 3 ]; then
+      if [ "$try" -ge "$MAX_TRIES" ]; then
         state_set "$new" refused "$try" "$old"
         die "$new didn't deploy after $try attempts; $old runs unchanged. A person must look: scripts/deploy/deploy.sh $new --check"
       fi
@@ -203,7 +205,7 @@ main() {
   fi
 
   if [ "$status_only" = 1 ]; then say "$cur runs; $new would be deployed${why_off:+, but this is $why_off}"; exit 0; fi
-  if [ "$tries" -ge 3 ]; then
+  if [ "$tries" -ge "$MAX_TRIES" ]; then
     state_set "$new" refused "$tries" "$cur"
     die "$new was cut off $tries times before it changed anything. A person must look."
   fi

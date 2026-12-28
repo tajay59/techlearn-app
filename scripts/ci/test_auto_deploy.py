@@ -103,6 +103,7 @@ class AutoDeployTest(unittest.TestCase):
             "AUTO_CONF_DIR": str(self.conf),
             "AUTO_STATE_DIR": str(self.state),
             "AUTO_CHECK_PAUSE": "0",
+            "AUTO_TRIES": "3",
             "DEPLOY_LOG": str(self.log),
             "DEPLOY_LOCK": str(self.tmp / "deploy.lock"),
         }
@@ -286,12 +287,18 @@ class AutoDeployTest(unittest.TestCase):
         self.run_once()
         self.assertEqual(len(self.deploys()), calls)
 
-    def test_a_deploy_that_changed_nothing_is_tried_three_times(self):
+    def test_a_deploy_that_changed_nothing_is_tried_a_few_times(self):
         self.release("1.1.0", MARK)
         codes = [self.run_once(FAIL_1_1_0="before").returncode for _ in range(5)]
         self.assertEqual(codes, [1, 1, 1, 0, 0])
         self.assertEqual(self.deploys(), ["1.1.0 --yes"] * 3)
         self.assertEqual(self.running(), "1.0.0")
+
+    def test_a_deploy_that_changed_nothing_succeeds_at_a_later_look(self):
+        self.release("1.1.0", MARK)
+        self.assertEqual(self.run_once(FAIL_1_1_0="before").returncode, 1)
+        self.assertEqual(self.run_once().returncode, 0)
+        self.assertEqual(self.running(), "1.1.0")
 
     def test_a_run_that_was_cut_off_is_finished(self):
         self.release("1.1.0", MARK)
