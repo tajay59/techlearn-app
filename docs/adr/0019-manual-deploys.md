@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Superseded by [ADR-0032](0032-deploy-on-merge-pulled-by-the-server.md) |
 | **Implementation** | Built |
 | **Date** | 2026-12-15 |
 | **Deciders** | tajay59 (product owner) |

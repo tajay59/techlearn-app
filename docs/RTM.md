@@ -431,7 +431,7 @@ TRD [section 10](TRD.md#10-operations).
 | OPS-2 | One error tracker for the browser and every service | Dropped on 2026-12-22 | — | Built in #52, removed before it was ever switched on | P1-19 (dropped) | — | — | No case |
 | OPS-3 | Logs rotate | Met | Infrastructure 5 | `docker-compose.prod.yml` | PR #1 | The compose file | — | No case |
 | OPS-4 | An alert when the disk is 80% full | Partial | Infrastructure 12 | `scripts/backup/techlearn-diskcheck.sh` and its timer | #49 | The alert, tested once | — | No case |
-| OPS-5 | Build once, promote by tag, deploy by hand | Met | ADR-0018, ADR-0019 | `release.yml`; deployment.md | PR #1 | Release runs | — | No case |
+| OPS-5 | Build once, promote by tag, deploy a merged release | Built; automatic deploys are switched off | ADR-0018, ADR-0032 | `release.yml`, `deploy-watch.yml`, `auto-deploy.sh`; deployment.md | PR #1 | Release runs | — | No case |
 
 ### 6.8 Build and dependencies
 

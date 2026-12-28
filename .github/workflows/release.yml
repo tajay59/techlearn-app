@@ -1,5 +1,6 @@
 # ---------------------------------------------------------------------------
-# Release — publishes images to GHCR. Nothing is deployed automatically.
+# Release — publishes images to GHCR, and tags a release. It never touches the
+# production server: that fetches new versions itself (ADR-0032).
 #
 # Push to main:
 #   1. checks       the CI checks (lint, tests, type-check, secret scan)
@@ -7,14 +8,18 @@
 #   3. stack-smoke  pull exactly those images, boot the prod stack, test it, and
 #                   run the browser tests in Chromium, Firefox and WebKit
 #   4. promote      point  :main  at the tested images (re-tag, no rebuild)
+#   5. tag-release  for a release commit (chore(release): vX.Y.Z), when the
+#                   repository variable AUTO_DEPLOY is "on": tag the images
+#                   :X.Y.Z and :latest, then the commit vX.Y.Z
 #
-# Push a tag vX.Y.Z (on a release commit that already went through main):
+# Push a tag vX.Y.Z by hand (on a release commit that already went through main;
+# not needed when step 5 made it):
 #   check that CHANGELOG.md has the version's entry (and warn if changelog.d/
 #   still holds entries this release's code includes), then re-tag that
 #   commit's tested :sha-<commit> images as  :X.Y.Z  and  :latest
 #
-# Only version tags are deployed: set TECHLEARN_TAG=X.Y.Z in the server's .env
-# and pull (see "Release" and "Deploy" in docs/deployment.md).
+# Only version tags are deployed: by the server itself when the version's
+# changelog entry says it may, else by hand (docs/deployment.md, "Deploy").
 # ---------------------------------------------------------------------------
 name: Release
 
@@ -26,9 +31,11 @@ on:
 permissions:
   contents: read
 
-# Never cancel a publish halfway; queue instead.
+# Never cancel a publish halfway; queue instead. A queue keeps only its newest
+# waiting run, so a release commit gets a queue of its own: a merge right after
+# it must not push its run out.
 concurrency:
-  group: release-${{ github.ref }}
+  group: "release-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'chore(release): v') && format('-{0}', github.sha) || '' }}"
   cancel-in-progress: false
 
 jobs:
@@ -92,6 +99,8 @@ jobs:
           build-contexts: |
             ${{ matrix.image == 'frontend' && 'nginx=./nginx' || 'common=./libs/techlearn-common' }}
             ${{ matrix.image == 'frontend' && 'apidocs=./docs/api' || '' }}
+          # The site says which commit it runs (/version.json).
+          build-args: ${{ matrix.image == 'frontend' && format('GIT_SHA={0}', github.sha) || '' }}
           push: true
           tags: ${{ steps.labels.outputs.tags }}
           labels: ${{ steps.labels.outputs.labels }}
@@ -165,13 +174,62 @@ jobs:
           Images passed the stack smoke test and are tagged \`:$SHA_TAG\` and \`:main\`. Nothing is deployed.
 
           Production runs only version tags (docs/deployment.md, "Release"). If this commit is a release
-          pull request (\`chore(release): vX.Y.Z\`), tag it. The tag run checks CHANGELOG.md and shows the
-          deploy commands:
+          pull request (\`chore(release): vX.Y.Z\`), the next job tags it when AUTO_DEPLOY is on. Otherwise tag
+          it by hand. The tag run checks CHANGELOG.md and shows the deploy commands:
           \`\`\`sh
           git fetch origin && git tag -a vX.Y.Z $COMMIT -m "TechLearn X.Y.Z" && git push origin vX.Y.Z
           \`\`\`
           Otherwise its changes wait in changelog.d/ (or under *Unreleased* in CHANGELOG.md) for the next release.
           EOF
+
+  # The merge of a release pull request is the go-ahead for the release: its
+  # title was checked, its images are tested by now. The images get the version
+  # first and the commit last, so a server that sees the tag finds the images.
+  tag-release:
+    name: Tag the release
+    if: >-
+      github.ref_type == 'branch' && vars.AUTO_DEPLOY == 'on'
+      && startsWith(github.event.head_commit.message, 'chore(release): v')
+    needs: [meta, promote]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write     # push the tag
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Read the version and check its changelog entry
+        run: |
+          version=$(scripts/ci/release_version.sh subject "$(git log -1 --format=%s)")
+          [ -n "$version" ] || { echo "::error::the commit's subject isn't 'chore(release): vX.Y.Z'"; exit 1; }
+          scripts/ci/release_version.sh check "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the tested images, then the commit
+        env:
+          REGISTRY: ${{ needs.meta.outputs.registry }}
+          IMAGES: ${{ needs.meta.outputs.images }}
+          SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          scripts/ci/release_version.sh retag "$VERSION" "$SHA_TAG"
+          scripts/ci/release_version.sh tag "$VERSION" "$GITHUB_SHA"
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$(scripts/deploy/auto-deploy.sh --waits CHANGELOG.md "" "$VERSION")" ]; then
+            next="The server deploys it by itself within a few minutes. The *Deploy watch* run says when it is live."
+          else
+            next="It **waits for a person**: its *Upgrade* steps don't say it deploys by itself. On the server: \`scripts/deploy/deploy.sh $VERSION --check\`, then without \`--check\`."
+          fi
+          printf '### Released %s\n%s\n' "$VERSION" "$next" >> "$GITHUB_STEP_SUMMARY"
 
   # ── tags ────────────────────────────────────────────────────────────────
 
@@ -187,27 +245,10 @@ jobs:
       actions: read       # main's run for this commit
     steps:
       - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            CHANGELOG.md
-            changelog.d/
-          sparse-checkout-cone-mode: false
       - name: Check that CHANGELOG.md has this version's entry
         env:
           VERSION: ${{ github.ref_name }}
-        run: |
-          version="${VERSION#v}"
-          if ! grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no '## [$version] - YYYY-MM-DD' entry. Merge the release pull request (chore(release): $VERSION) first, then tag its merge commit."
-            exit 1
-          fi
-          # A pull request merged after the release pull request was prepared:
-          # its code is in this release, its entry still waits in changelog.d/.
-          left="$(find changelog.d -maxdepth 1 -name '*.md' ! -name README.md -printf '%f ' 2>/dev/null || true)"
-          if [ -n "$left" ]; then
-            echo "::warning::This release's code includes changes whose entries are still in changelog.d/ ($left). Move them into the $version entry of CHANGELOG.md in a follow-up pull request (CONTRIBUTING 4.8)."
-            echo "**Entries not collected into $version:** $left. Move them into its CHANGELOG.md entry (CONTRIBUTING 4.8)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: scripts/ci/release_version.sh check "${VERSION#v}"
       # A tag pushed as soon as the release pull request merges arrives while
       # main's run for the same commit is still building and smoke-testing its
       # images. Wait for that run to pass, not just for the images to exist:
@@ -247,16 +288,7 @@ jobs:
           SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
           IMAGES: ${{ needs.meta.outputs.images }}
           VERSION: ${{ github.ref_name }}
-        run: |
-          version="${VERSION#v}"
-          for img in $(jq -r '.[]' <<<"$IMAGES"); do
-            src="$REGISTRY/techlearn-$img:$SHA_TAG"
-            if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
-              echo "::error::$src not found. Tag a commit whose main release has finished."
-              exit 1
-            fi
-            docker buildx imagetools create -t "$REGISTRY/techlearn-$img:$version" -t "$REGISTRY/techlearn-$img:latest" "$src"
-          done
+        run: scripts/ci/release_version.sh retag "${VERSION#v}" "$SHA_TAG"
       - name: Summary
         env:
           SHA_TAG: ${{ needs.meta.outputs.sha-tag }}
