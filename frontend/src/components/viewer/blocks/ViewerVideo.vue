@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { CAPTION_LANGUAGES } from '@/utils/captions'
 import { videoEmbed } from '@/utils/safeUrl'
 
 // Vue turns an absent switch into "off"; a video has controls unless told otherwise.
@@ -17,6 +18,8 @@ const props = withDefaults(
     videoHeight?: string
     videoBorderRadius?: string
     caption?: string
+    captions?: string
+    captionsLanguage?: string
     credits?: string
     bgOverride?: string
     wrapperPadding?: string
@@ -35,6 +38,21 @@ const props = withDefaults(
     borderRadius?: string
   }>(),
   { sourceType: 'external', controls: true },
+)
+
+// The captions are text in the page; <track> wants an address
+const captionsUrl = ref<string>()
+watch(
+  () => props.captions,
+  vtt => {
+    if (captionsUrl.value) URL.revokeObjectURL(captionsUrl.value)
+    captionsUrl.value = vtt ? URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })) : undefined
+  },
+  { immediate: true },
+)
+onUnmounted(() => captionsUrl.value && URL.revokeObjectURL(captionsUrl.value))
+const language = computed(
+  () => CAPTION_LANGUAGES.find(l => l.value === props.captionsLanguage) ?? CAPTION_LANGUAGES[0],
 )
 
 const isEmbed = computed(() => props.sourceType === 'embed' || props.sourceType === 'external')
@@ -152,7 +170,18 @@ const shellStyle = computed(() => {
           :loop="loop"
           :muted="autoplay || muted"
           class="w-full h-full object-contain"
-        />
+        >
+          <!-- Keyed: a browser keeps the old captions when only the address changes -->
+          <track
+            v-if="captionsUrl"
+            :key="captionsUrl"
+            kind="captions"
+            :src="captionsUrl"
+            :srclang="language.value"
+            :label="language.label"
+            default
+          />
+        </video>
 
         <!-- Empty state -->
         <div

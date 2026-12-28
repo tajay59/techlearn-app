@@ -82,6 +82,9 @@ export interface VideoProps {
   embedUrl?: string
   assetSrc?: string
   caption?: string
+  /** WebVTT, for an uploaded video */
+  captions?: string
+  captionsLanguage?: string
   autoplay?: boolean
   controls?: boolean
   loop?: boolean

@@ -60,6 +60,16 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 **Expected:** Each plays with sound, inline on phones, and seeking works.
 
+### TC-MED-16 Captions on an uploaded video
+
+*Proves* MED-2, TRD CMP-3 · *Run* auto, `ViewerVideo.captions.spec.ts`, `CaptionsField.spec.ts` · *As* author · *Today* pass
+
+1. Place an uploaded video and open its settings. Under Captions, choose a text file without captions, then a SubRip (`.srt`) file.
+2. Set the language, save, and play the video as a reader.
+3. Remove the captions.
+
+**Expected:** The first file is refused with the reason. With the second, the settings say how many captions there are, and the player shows them from the start, with a button to turn them off. Without captions the player has no such button.
+
 ## MED-3 Video size limit
 
 ### TC-MED-07 An admin changes the largest video size

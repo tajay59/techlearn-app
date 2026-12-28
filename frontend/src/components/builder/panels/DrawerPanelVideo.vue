@@ -7,6 +7,7 @@ import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
 import { videoEmbed } from '@/utils/safeUrl'
 import ChoiceBar from './parts/ChoiceBar.vue'
+import CaptionsField from './parts/CaptionsField.vue'
 import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
@@ -165,6 +166,13 @@ const SOURCE_OPTIONS = [
                 @select="id => update('posterAssetId', id)"
               />
             </div>
+
+            <CaptionsField
+              :captions="p.captions"
+              :language="p.captionsLanguage"
+              @captions="v => update('captions', v)"
+              @language="v => update('captionsLanguage', v)"
+            />
           </template>
         </div>
 
