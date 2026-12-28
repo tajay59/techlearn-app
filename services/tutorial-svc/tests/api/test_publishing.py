@@ -467,6 +467,10 @@ async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(
     assert problem["current_status"] == "draft"
     assert problem["allowed_actions"] == []  # only its author submits a draft
     assert await status_of(db, tutorial_id) == "draft"
+    editor = tokens.user("editor")
+    own = await create(api, editor)
+    r = await act(api, own, "approve", editor)
+    assert r.json()["allowed_actions"] == ["submit"]
 
 
 async def test_request_changes_unpins_the_reviewed_version(api, db, tokens):

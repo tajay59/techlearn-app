@@ -866,7 +866,7 @@ async def push_live(
         raise HTTPException(status_code=403)
     series = await _load(db, series_id)
     if series.get("status") != "published":
-        raise refused_transition("Series", "push-live", series["status"], role)
+        raise refused_transition("Series", "push-live", series, user_id, role)
     version = await _version(db, series["_id"], oid(body.version_id))
     if not version:
         raise HTTPException(

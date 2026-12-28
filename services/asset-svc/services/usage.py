@@ -49,6 +49,8 @@ async def find_uses_of_any(
     tutorials: set[str] = set()
     places: list[str] = []
     used: set[str] = set()
+    if not needles:
+        return tutorials, places, used
     for collection, query, place in _PLACES:
         # The raw answers: nothing is decoded unless an ID is in it.
         batches = cast(

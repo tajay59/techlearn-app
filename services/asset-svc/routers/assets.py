@@ -1121,9 +1121,7 @@ async def bulk_delete_assets(
         ids: list[str] = await db.assets.distinct(
             "_id", {"_id": {"$in": body.ids}, "deleted_at": None}
         )
-        used_by, places, used = (
-            await find_uses_of_any(db, ids) if ids else (set(), [], set())
-        )
+        used_by, places, used = await find_uses_of_any(db, ids)
         # As for one file, also a use that isn't saved yet.
         refs = await db.asset_refs.find({"asset_id": {"$in": ids}}).to_list(length=1000)
         used_by |= {r["tutorial_id"] for r in refs}

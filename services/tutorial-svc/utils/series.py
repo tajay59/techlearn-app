@@ -54,7 +54,7 @@ def check_transition(
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and series["status"] != from_status:
-        raise refused_transition("Series", action, series["status"], role)
+        raise refused_transition("Series", action, series, user_id, role)
 
 
 def check_ready_for_review(content: dict) -> None:

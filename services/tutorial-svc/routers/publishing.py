@@ -92,28 +92,34 @@ async def _load(db: Database, tutorial_id: str) -> Document:
     return tutorial
 
 
-def _allowed_actions(status: str, role: str) -> list[str]:
+def _allowed_actions(status: str, role: str, own: bool) -> list[str]:
     allowed = [
         action
         for action, (from_status, to_status) in VALID_TRANSITIONS.items()
         if from_status in (None, status)
         and to_status != status
         and role in ROLE_PERMISSIONS[action]
+        # An editor submits only their own (_check_may_submit)
+        and (action != "submit" or own or role == "admin")
     ]
     if status == "published" and role in PUSH_LIVE_ROLES:
         allowed.append("push-live")
     return allowed
 
 
-def refused_transition(what: str, action: str, status: str, role: str) -> Problem:
+def refused_transition(
+    what: str, action: str, item: Document, user_id: str, role: str
+) -> Problem:
     """The answer to an action in the wrong state, for tutorials and series:
     what the state is, and what the caller may do in it (decision A-8)."""
     needed = "published" if action == "push-live" else VALID_TRANSITIONS[action][0]
+    status: str = item["status"]
+    own = str(item.get("author_id")) == user_id
     return Problem(
         "invalid-transition",
         f"{what} must be '{needed}' to perform '{action}'",
         current_status=status,
-        allowed_actions=_allowed_actions(status, role),
+        allowed_actions=_allowed_actions(status, role, own),
     )
 
 
@@ -122,7 +128,7 @@ def _check(action: str, tutorial: Document, user_id: str, role: str) -> None:
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and tutorial["status"] != from_status:
-        raise refused_transition("Tutorial", action, tutorial["status"], role)
+        raise refused_transition("Tutorial", action, tutorial, user_id, role)
 
 
 async def _check_may_submit(
@@ -373,7 +379,7 @@ async def push_live(
         raise HTTPException(status_code=403)
     tutorial = await _load(db, tutorial_id)
     if tutorial["status"] != "published":
-        raise refused_transition("Tutorial", "push-live", tutorial["status"], role)
+        raise refused_transition("Tutorial", "push-live", tutorial, user_id, role)
     version = await db.versions.find_one(
         {"_id": oid(body.version_id), "tutorial_id": tutorial["_id"]},
         {"_id": 1},
