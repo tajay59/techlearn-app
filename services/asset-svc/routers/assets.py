@@ -819,9 +819,9 @@ async def _tutorials(db: Database, ids: set[str]) -> dict[str, Document]:
 
 
 class AssetRefBody(BaseModel):
-    tutorial_id: str
-    block_id: str
-    field: str = ""
+    tutorial_id: str = Field(max_length=64)
+    block_id: str = Field(max_length=64)
+    field: str = Field("", max_length=64)
 
 
 @router.post("/{asset_id}/ref", status_code=200)
@@ -831,6 +831,15 @@ async def upsert_asset_ref(
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
+    """Recorded only by someone who may edit the tutorial, and only between a
+    file and a tutorial that exist."""
+    user_id, role = current_user
+    tutorial = (await _tutorials(db, {body.tutorial_id})).get(body.tutorial_id)
+    if not tutorial or not await db.assets.find_one({"_id": asset_id}, {"_id": 1}):
+        raise HTTPException(status_code=404)
+    if role not in ("editor", "admin") and str(tutorial.get("author_id")) != user_id:
+        raise HTTPException(status_code=403)
+
     await db.asset_refs.update_one(
         {
             "asset_id": asset_id,

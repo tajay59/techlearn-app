@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
+import { childBlocks } from '@/utils/childBlocks'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 
 const props = defineProps<{
@@ -25,13 +26,7 @@ onMounted(() => {
   }
 })
 
-function blocksForTab(tabId: string): AnyBlock[] {
-  const tab = tabs.value.find((t: any) => t.id === tabId)
-  if (!tab) return []
-  return (tab.blockIds as string[])
-    .map((id: string) => props.block.children?.find((c: AnyBlock) => c.id === id))
-    .filter(Boolean) as AnyBlock[]
-}
+const blocksIn = computed(() => childBlocks(props.block.children, tabs.value))
 
 const alignStyle = computed(() => {
   const tab = tabs.value.find((t: any) => t.id === activeTab.value)
@@ -76,14 +71,14 @@ const alignStyle = computed(() => {
 
       <!-- Tab panels -->
       <VTabsWindow v-model="activeTab">
-        <VTabsWindowItem v-for="t in tabs" :key="t.id" :value="t.id">
+        <VTabsWindowItem v-for="(t, i) in tabs" :key="t.id" :value="t.id">
           <div
             class="p-5 flex flex-col gap-4"
             :style="{ alignItems: alignStyle, minHeight: p.min_height || undefined }"
           >
-            <template v-if="blocksForTab(t.id).length">
+            <template v-if="blocksIn[i].length">
               <ViewerBlock
-                v-for="child in blocksForTab(t.id)"
+                v-for="child in blocksIn[i]"
                 :key="child.id"
                 :block="child"
                 :tutorial-id="tutorialId"

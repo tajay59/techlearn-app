@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
+import { childBlocks } from '@/utils/childBlocks'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 
 const props = defineProps<{
@@ -17,13 +18,7 @@ onMounted(() => {
   openIds.value = Array.isArray(p.value.default_open) ? [...p.value.default_open] : []
 })
 
-function blocksForItem(itemId: string): AnyBlock[] {
-  const item = items.value.find((it: any) => it.id === itemId)
-  if (!item) return []
-  return (item.blockIds as string[])
-    .map((id: string) => props.block.children?.find((c: AnyBlock) => c.id === id))
-    .filter(Boolean) as AnyBlock[]
-}
+const blocksIn = computed(() => childBlocks(props.block.children, items.value))
 
 function alignStyle(item: any): string {
   if (item.align === 'center') return 'center'
@@ -43,13 +38,13 @@ function alignStyle(item: any): string {
     </div>
 
     <VExpansionPanels v-else v-model="openIds" :multiple="p.multiple !== false">
-      <VExpansionPanel v-for="item in items" :key="item.id" :value="item.id">
+      <VExpansionPanel v-for="(item, i) in items" :key="item.id" :value="item.id">
         <VExpansionPanelTitle>{{ item.title || 'Untitled' }}</VExpansionPanelTitle>
         <VExpansionPanelText>
           <div class="flex flex-col gap-4 py-1" :style="{ alignItems: alignStyle(item) }">
-            <template v-if="blocksForItem(item.id).length">
+            <template v-if="blocksIn[i].length">
               <ViewerBlock
-                v-for="child in blocksForItem(item.id)"
+                v-for="child in blocksIn[i]"
                 :key="child.id"
                 :block="child"
                 :tutorial-id="tutorialId"
