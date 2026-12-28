@@ -10,6 +10,7 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `POST /api/v1/tutorials/{tutorial_id}/unarchive` and `POST /api/v1/series/{series_id}/unarchive`: an admin brings an archived tutorial or series back as a draft. `allowed_actions` of an archived one names it.
 - `force` in `POST /api/v1/assets/bulk-delete`.
+- `X-Page-Version` on `GET /api/v1/tutorials/{tutorial_id}/page-tree`, and `_base_version_id` in the `PUT`: send the one back as the other, and a save over a version you haven't seen answers `409` (`edited-meanwhile`) and saves nothing. Without it nothing changes.
 
 ### Changed
 

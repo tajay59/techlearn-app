@@ -9,7 +9,15 @@ import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { migratePageTree } from '@/utils/blockMigrations'
 import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
-import { problemKind } from '@/utils/apiError'
+import { apiProblem, problemKind } from '@/utils/apiError'
+
+/** A version that was saved after the page in hand was opened. */
+export interface NewerVersion {
+  id: string
+  number: number
+  savedAt: string
+  savedBy: string
+}
 
 export interface LockInfo {
   locked_by: string
@@ -42,6 +50,11 @@ export const useBuilderStore = defineStore('builder', () => {
 
   // Exposed for recovery prompt
   const pendingRecovery = ref<IDBSession | null>(null)
+
+  // The saved version that the page in hand was made from. The server refuses a
+  // save when there is a newer one: it would be replaced without anyone knowing.
+  let baseVersionId: string | undefined
+  const newerVersion = ref<NewerVersion | null>(null)
 
   // The builder page sets this while the tutorial opens or someone else holds
   // it. Edits and saves then do nothing: the page tree in hand isn't yet this
@@ -102,6 +115,7 @@ export const useBuilderStore = defineStore('builder', () => {
       undo.slice(-UNDO_LIMIT),
       pendingSnapshot ? [] : [...toRaw(redoStack.value)],
       syncedAt.value,
+      baseVersionId,
     ).catch(() => {
       /* IDB unavailable — not fatal */
     })
@@ -336,6 +350,8 @@ export const useBuilderStore = defineStore('builder', () => {
     syncedAt.value = null
     localSavedAt.value = null
     pendingRecovery.value = null
+    baseVersionId = undefined
+    newerVersion.value = null
 
     try {
       const session = await idbLoad(id)
@@ -356,6 +372,8 @@ export const useBuilderStore = defineStore('builder', () => {
   async function _loadFromServer(id: string, unwanted = () => false): Promise<boolean> {
     const res = await api.get<PageTree>(`/tutorials/${id}/page-tree`)
     if (tutorialId.value !== id || unwanted()) return false
+    baseVersionId = res.headers?.['x-page-version']
+    newerVersion.value = null
     _replaceTree(migratePageTree(res.data))
     isDirty.value = false
     syncedAt.value = Date.now()
@@ -363,9 +381,36 @@ export const useBuilderStore = defineStore('builder', () => {
     return true
   }
 
+  /** Whether the server has a version that the local copy on offer doesn't know. */
+  async function lookForNewer() {
+    const session = pendingRecovery.value
+    const id = tutorialId.value
+    if (!id || !session) return
+    let latest: { id: string; version_number: number; created_at: string; created_by: string }
+    try {
+      const res = await api.get(`/tutorials/${id}/versions`, { params: { per_page: 1 } })
+      latest = res.data?.data?.[0]
+    } catch {
+      return // the save asks the server again
+    }
+    if (!latest || pendingRecovery.value !== session) return
+    const known = session.baseVersionId
+    // A copy from before the base was kept: go by the time
+    const newer = known ? known !== latest.id : Date.parse(latest.created_at) > session.savedAt
+    if (!known) session.baseVersionId = newer ? 'unknown' : latest.id
+    if (newer)
+      newerVersion.value = {
+        id: latest.id,
+        number: latest.version_number,
+        savedAt: latest.created_at,
+        savedBy: latest.created_by,
+      }
+  }
+
   async function resumeFromIDB() {
     const session = pendingRecovery.value
     if (!session) return
+    baseVersionId = session.baseVersionId
     _replaceTree(migratePageTree(session.pageTree))
     undoStack.value = session.undoStack.map(migratePageTree)
     redoStack.value = session.redoStack.map(migratePageTree)
@@ -493,8 +538,26 @@ export const useBuilderStore = defineStore('builder', () => {
     }
   }
 
-  /** Saves a new version and returns its id. */
-  async function saveManual(label?: string): Promise<string | undefined> {
+  /** Sends the page. If the lock is gone, as when another window of the author's
+   *  gave it back, it is taken again: the base version tells whether anybody
+   *  saved meanwhile. */
+  async function _send(id: string, body: object) {
+    const put = () => api.put<{ version_id?: string }>(`/tutorials/${id}/page-tree`, body)
+    try {
+      return await put()
+    } catch (err) {
+      if (problemKind(err) !== 'lock-needed') throw err
+      const taken = await _takeLock(id).catch(why => {
+        throw problemKind(why) === 'tutorial-locked' ? why : err // who has it
+      })
+      if (!taken) throw err
+      return await put()
+    }
+  }
+
+  /** Saves a new version and returns its id. Refused, with `newerVersion` set, if
+   *  there is a newer one than the page was made from; `over` puts it on top. */
+  async function saveManual(label?: string, over = false): Promise<string | undefined> {
     const id = tutorialId.value
     if (!id || inputBlocked.value) return undefined
     _flushPendingSnapshot() // typing after the save is a new step
@@ -502,12 +565,16 @@ export const useBuilderStore = defineStore('builder', () => {
     const sent = opened.count
     savesUnderWay++
     isSaving.value = true
+    if (over && newerVersion.value) baseVersionId = newerVersion.value.id
+    newerVersion.value = null
     try {
-      const res = await api.put<{ version_id?: string }>(`/tutorials/${id}/page-tree`, {
+      const res = await _send(id, {
         ...pageTree.value,
         _save_type: 'manual',
         _label: label ?? null,
+        _base_version_id: baseVersionId,
       })
+      if (edits === opened) baseVersionId = res.data?.version_id
       // What was changed while this saved is still unsaved, here and in the
       // local copy.
       if (opened.count === sent) {
@@ -521,8 +588,18 @@ export const useBuilderStore = defineStore('builder', () => {
       if (edits === opened && opened.count === sent) {
         isDirty.value = false
         syncedAt.value = Date.now()
-      }
+      } else if (edits === opened) _persistToIDB() // made from the new version now
       return res.data?.version_id
+    } catch (err) {
+      const newer = problemKind(err) === 'edited-meanwhile' ? apiProblem(err) : undefined
+      if (newer?.version_id && edits === opened)
+        newerVersion.value = {
+          id: newer.version_id as string,
+          number: newer.version_number as number,
+          savedAt: newer.saved_at as string,
+          savedBy: newer.saved_by as string,
+        }
+      throw err
     } finally {
       savesUnderWay--
       isSaving.value = savesUnderWay > 0
@@ -544,6 +621,8 @@ export const useBuilderStore = defineStore('builder', () => {
     localSavedAt.value = null
     syncedAt.value = null
     pendingRecovery.value = null
+    baseVersionId = undefined
+    newerVersion.value = null
     useBuilderUIStore().reset()
   }
 
@@ -559,6 +638,8 @@ export const useBuilderStore = defineStore('builder', () => {
     localSavedAt,
     syncedAt,
     pendingRecovery,
+    newerVersion,
+    lookForNewer,
     inputBlocked,
     setInputBlocked,
     undo,

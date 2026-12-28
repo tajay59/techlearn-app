@@ -2,6 +2,8 @@
 restoring one without losing history (utils/access.py, routers/versions.py,
 ADR-0008), with a real MongoDB and Redis."""
 
+from datetime import datetime
+
 import pytest
 from bson import ObjectId
 
@@ -246,6 +248,41 @@ async def test_restore_adds_a_version_and_keeps_every_earlier_one(api, db, token
     assert draft.json()["layout"][0]["props"] == {"text": "First"}
     tutorial = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
     assert str(tutorial["published_version_id"]) == second
+
+
+async def test_a_save_over_a_newer_version_is_refused_and_says_whose(api, db, tokens):
+    author = tokens.user("author")
+    tutorial_id = await create(api, author)
+    await lock(api, tutorial_id, author)
+
+    async def opened() -> str:
+        r = await api.get(
+            f"{TUTORIALS}/{tutorial_id}/page-tree", headers=author.headers
+        )
+        return r.headers["X-Page-Version"]
+
+    assert await opened() == "none"
+    first = await save(api, tutorial_id, author, block("b1"), _base_version_id="none")
+    assert await opened() == first
+    second = await save(api, tutorial_id, author, block("b1"), _base_version_id=first)
+
+    for base in (first, "none", "unknown"):
+        r = await put(api, tutorial_id, author, block("b1"), _base_version_id=base)
+        problem = r.json()
+        assert (r.status_code, problem["type"].rsplit("/")[-1]) == (
+            409,
+            "edited-meanwhile",
+        )
+        assert (problem["version_id"], problem["version_number"]) == (second, 2)
+        assert problem["saved_by"] == author.id
+        assert datetime.fromisoformat(problem["saved_at"]).tzinfo
+    versions = await stored_versions(db, tutorial_id)
+    assert len(versions) == 2
+    assert "base_version_id" not in versions[1]["page_tree"]
+
+    # On top of it after all, and a client that sends none
+    await save(api, tutorial_id, author, block("b1"), _base_version_id=second)
+    await save(api, tutorial_id, author, block("b1"))
 
 
 async def test_restore_needs_the_lock(api, db, tokens):

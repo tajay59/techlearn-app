@@ -820,6 +820,78 @@ describe('saving', () => {
   })
 })
 
+describe('a newer version on the server', () => {
+  const at = (id: string, tree = onServer()) => ({ data: tree, headers: { 'x-page-version': id } })
+  const newer = refused(409, 'edited-meanwhile', 'A newer version was saved', {
+    version_id: 'v5',
+    version_number: 5,
+    saved_at: '2026-12-27T18:02:00Z',
+    saved_by: 'editor',
+  })
+  const bases = (put: Spy) => put.mock.calls.map(c => (c[1] as any)._base_version_id)
+
+  it('is not replaced without a question, and is after one', async () => {
+    vi.mocked(api.get).mockResolvedValue(at('v1'))
+    const put = spyOn('put').mockResolvedValueOnce({ data: { version_id: 'v2' } })
+    const store = await open()
+    store.addBlock('heading')
+    await store.saveManual()
+
+    put.mockRejectedValueOnce(newer)
+    store.addBlock('divider')
+    await expect(store.saveManual()).rejects.toBe(newer)
+    expect(store.newerVersion).toMatchObject({ id: 'v5', number: 5, savedBy: 'editor' })
+    expect(store).toMatchObject({ isDirty: true, isSaving: false })
+
+    put.mockResolvedValueOnce({ data: { version_id: 'v6' } })
+    expect(await store.saveManual(undefined, true)).toBe('v6')
+    expect(bases(put)).toEqual(['v1', 'v2', 'v5'])
+    expect(store).toMatchObject({ isDirty: false, newerVersion: null })
+  })
+
+  it('is noticed too when the page comes back from the local copy', async () => {
+    vi.mocked(api.get).mockResolvedValue(at('v1'))
+    const store = await open()
+    store.addBlock('heading')
+    await localCopy(s => expect(s?.baseVersionId).toBe('v1'))
+    const again = await reopen()
+    await again.resumeFromIDB()
+    const put = spyOn('put').mockResolvedValue({ data: { version_id: 'v6' } })
+    await again.saveManual()
+    expect(bases(put)).toEqual(['v1'])
+  })
+
+  it('is our own if the page changed while it was saved', async () => {
+    vi.mocked(api.get).mockResolvedValue(at('v1'))
+    const answer = answerLater<{ data: { version_id: string } }>()
+    spyOn('put').mockReturnValue(answer.promise as never)
+    const store = await open()
+    store.addBlock('heading')
+    const saving = store.saveManual()
+    store.addBlock('divider')
+    answer.arrive({ data: { version_id: 'v2' } })
+    await saving
+    await localCopy(s => expect(s).toMatchObject({ baseVersionId: 'v2', syncedAt: null }))
+  })
+
+  it('is looked for after the lock went missing and was taken again', async () => {
+    vi.mocked(api.get).mockResolvedValue(at('v1'))
+    const post = spyOn('post').mockResolvedValue({ data: {} })
+    const gone = refused(423, 'lock-needed', 'No active lock')
+    const put = spyOn('put').mockRejectedValueOnce(gone).mockRejectedValueOnce(newer)
+    const store = await open()
+    store.addBlock('heading')
+    await expect(store.saveManual()).rejects.toBe(newer)
+    expect(post).toHaveBeenCalledExactlyOnceWith(`/tutorials/${ID}/lock/acquire`)
+    expect(bases(put)).toEqual(['v1', 'v1'])
+
+    const taken = refused(423, 'tutorial-locked', 'Ada is editing')
+    put.mockRejectedValueOnce(gone)
+    post.mockRejectedValueOnce(taken)
+    await expect(store.saveManual()).rejects.toBe(taken)
+  })
+})
+
 describe('the editing lock', () => {
   const held = refused(423, 'tutorial-locked', 'Ann is editing.', {
     locked_by: 'Ann',

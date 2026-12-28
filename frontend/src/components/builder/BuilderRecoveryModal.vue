@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { useBuilderStore } from '@/stores/builder'
+import { whoSaved } from '@/utils/newerVersion'
 
 const builder = useBuilderStore()
+const auth = useAuthStore()
 
 const show = computed(() => builder.pendingRecovery !== null)
+watch(show, now => now && builder.lookForNewer(), { immediate: true })
 
 const savedAgo = computed(() => {
   const ts = builder.pendingRecovery?.savedAt
@@ -40,6 +44,12 @@ async function discard() {
             You have local edits from <strong>{{ savedAgo }}</strong> that were never synced to the
             server. Would you like to resume from where you left off, or discard them and load the
             last saved version?
+          </p>
+
+          <p v-if="builder.newerVersion" class="recovery-body recovery-newer" role="status">
+            <strong>There is a newer version on the server:</strong>
+            {{ whoSaved(builder.newerVersion, auth.user?.id) }}. Your local edits don't have what
+            changed in it. If you resume them, you are asked again before they go on top.
           </p>
 
           <p v-if="loadFailed" class="recovery-body recovery-error" role="alert">
@@ -112,6 +122,12 @@ async function discard() {
 }
 .recovery-body strong {
   color: #374151;
+}
+.recovery-newer {
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.625rem;
+  background: var(--st-warning-tint);
+  color: var(--b-ink);
 }
 .recovery-error {
   color: var(--st-danger);
