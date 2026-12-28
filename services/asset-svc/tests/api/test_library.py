@@ -430,6 +430,40 @@ async def test_deleting_for_good_removes_the_uses_of_that_file_only(
     assert stored.all() == set()
 
 
+async def test_many_files_stay_when_one_is_in_use_unless_forced(
+    api, db, stored, tokens
+):
+    editor = tokens.user("editor")
+    used, picked, free = [(await add_asset(db, stored.assets))["_id"] for _ in range(3)]
+    made = await db.tutorials.insert_one({"title": "Ohms law", "status": "published"})
+    await db.versions.insert_one(
+        {"tutorial_id": made.inserted_id, "page_tree": page_with(used), "version": 1}
+    )
+    await db.tracks.insert_one({"name": "Power", "cover": used})
+    await db.asset_refs.insert_one(
+        {"asset_id": picked, "tutorial_id": str(ObjectId()), "block_id": "b"}
+    )
+
+    async def bulk(ids, **more):
+        return await api.post(
+            f"{ASSETS}/bulk-delete", json={"ids": ids, **more}, headers=editor.headers
+        )
+
+    r = await bulk([free, used, picked])
+    problem = r.json()
+    assert (r.status_code, problem["places"]) == (409, ["a track"])
+    assert problem["type"].endswith("/file-in-use")
+    assert problem["asset_ids"] == sorted([used, picked])
+    assert problem["tutorials"] == [{"id": str(made.inserted_id), "title": "Ohms law"}]
+    assert await db.assets.count_documents({"deleted_at": None}) == 3
+
+    assert (await bulk([free])).json() == {"deleted": 1}
+    # What is in the trash already is no reason to refuse.
+    assert (await bulk([used], force=True)).json() == {"deleted": 1}
+    assert (await bulk([used])).json() == {"deleted": 0}
+    assert (await bulk([picked], force=True)).json() == {"deleted": 1}
+
+
 async def test_moving_many_files_to_the_trash(api, db, stored, tokens):
     editor = tokens.user("editor")
     long_ago = datetime(2026, 1, 1, tzinfo=UTC)

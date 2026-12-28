@@ -36,23 +36,37 @@ _PLACES: list[tuple[str, Document, str | None]] = [
 
 async def find_uses(db: Database, asset_id: str) -> tuple[set[str], list[str]]:
     """The IDs of the tutorials that use a file, and the other places."""
-    needle = asset_id.encode()
+    tutorials, places, _ = await find_uses_of_any(db, [asset_id])
+    return tutorials, places
+
+
+async def find_uses_of_any(
+    db: Database, asset_ids: list[str]
+) -> tuple[set[str], list[str], set[str]]:
+    """The same for several files, in one pass: the tutorials, the other places,
+    and which of the files they use."""
+    needles = {asset_id: asset_id.encode() for asset_id in asset_ids if asset_id}
     tutorials: set[str] = set()
     places: list[str] = []
+    used: set[str] = set()
     for collection, query, place in _PLACES:
-        # The raw answers: nothing is decoded unless the ID is in it.
+        # The raw answers: nothing is decoded unless an ID is in it.
         batches = cast(
             "AsyncIterable[bytes]",
             db[collection].find_raw_batches(query, batch_size=50),
         )
         async for batch in batches:
-            if needle not in batch:
+            found = {i: n for i, n in needles.items() if n in batch}
+            if not found:
                 continue
+            used |= found.keys()
             if place:
                 if place not in places:
                     places.append(place)
-                break
+                if len(used) == len(needles):
+                    break
+                continue
             for raw in bson.decode_all(batch, _RAW):  # pyright: ignore[reportUnknownMemberType]
-                if needle in raw.raw:
+                if any(n in raw.raw for n in found.values()):
                     tutorials.add(str(raw.get("tutorial_id") or raw["_id"]))
-    return tutorials, places
+    return tutorials, places, used
