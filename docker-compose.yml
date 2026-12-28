@@ -156,6 +156,9 @@ services:
       # as nginx does, and don't use the old one meanwhile.
       KONG_DNS_VALID_TTL: "10"
       KONG_DNS_STALE_TTL: "0"
+      # No usage statistics to Kong's makers; for these it also asks Redis for
+      # its version, which its user there may not
+      KONG_ANONYMOUS_REPORTS: "off"
       # kong.yml reads it from here, for the rate limits
       REDIS_PASSWORD_KONG: ${REDIS_PASSWORD_KONG:?run scripts/ops/gen-service-passwords.sh .env}
     volumes:
