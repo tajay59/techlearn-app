@@ -15,7 +15,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### Changed
 
-- A request's body may be at most 1 MB, and the page tree in `PUT /api/v1/tutorials/{tutorial_id}/page-tree` 2 MB (it was 16 MB). A larger one is answered with `413` and the type `payload-too-large`. Uploads (`POST /api/v1/assets`) keep their limits.
 - The first message on `/ws/mqtt`, the cached value (`cached: true`), has the time the value came in `ts`, which was always `null`.
 - `PUT /api/v1/settings` answers `422` for a theme that can't be read or isn't offered: a `brand_primary` that isn't `#rrggbb` or has less than 4.5:1 contrast with white and with the page, a `border_radius` other than `0px`, `3px`, `6px`, `10px`, `16px` or `24px`, or a `font_family` that isn't one of the five offered. What is stored already is still served.
 - The theme's `brand_secondary`, `brand_accent`, `background`, `surface`, `text_primary`, `text_secondary`, `hero_bg` and `code_theme` are still accepted, stored and served, but the site no longer uses them.
@@ -37,7 +36,15 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The contract as it is in 0.11.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+The contract as it is in 0.12.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+
+## [0.12.0] - 2026-12-28
+
+Ships with TechLearn 0.15.1. A client of 0.11.0 notices it only if it sends more than the new limits.
+
+### Changed
+
+- A request's body may be at most 1 MB, and the page tree in `PUT /api/v1/tutorials/{tutorial_id}/page-tree` 2 MB (it was 16 MB). A larger one is answered with `413` and the type `payload-too-large`. Uploads (`POST /api/v1/assets`) keep their limits.
 
 ## [0.11.0] - 2026-12-26
 
