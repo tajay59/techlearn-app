@@ -83,3 +83,30 @@ it('says when the library did not load, and tries again', async () => {
   expect(dialog.find('[role=alert]').exists()).toBe(false)
   expect(dialog.text()).toContain('picture-1.png')
 })
+
+it('sorts the whole library on the server, not only the files already here', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue(answer('next'))
+  const dialog = await open({ types: ['image', 'pdf'] })
+  const button = (text: string) => dialog.findAll('button').find(b => b.text().startsWith(text))
+  expect(button('Videos')).toBeUndefined()
+  await button('A–Z')!.trigger('click')
+  await flushPromises()
+  await button('Load more')!.trigger('click')
+  await flushPromises()
+  const lists = get.mock.calls.filter(([path]) => path === '/assets')
+  expect(lists.slice(1).map(([, o]) => o?.params.sort)).toEqual(['name', 'name'])
+})
+
+it('refuses a dropped file of another kind before it is uploaded', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(answer(null))
+  const send = vi.spyOn(XMLHttpRequest.prototype, 'send').mockReturnValue()
+  const dialog = await open({ types: ['video'] })
+  const picker = dialog.get('input[type=file]').element
+  Object.defineProperty(picker, 'files', {
+    value: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })],
+  })
+  picker.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(dialog.text()).toContain('“plan.pdf” is a PDF. Choose a video here.')
+  expect(send).not.toHaveBeenCalled()
+})

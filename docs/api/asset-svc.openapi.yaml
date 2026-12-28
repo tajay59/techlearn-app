@@ -223,7 +223,8 @@ paths:
           - type: string
           - type: 'null'
           title: Q
-        description: Whole words of the file's name, in any case.
+        description: Words or parts of words, in any case. Each must be in the file's name, its alternative
+          text or a tag. The first 10 count.
       - name: sort
         in: query
         required: false

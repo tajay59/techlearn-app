@@ -1,6 +1,7 @@
 # pyright: strict
 import asyncio
 import hashlib
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field, StringConstraints
+from pymongo.collation import Collation
 from redis.asyncio import Redis
 
 from config import settings
@@ -191,6 +193,15 @@ async def list_trash(
     return paging.answer(items, total)
 
 
+MAX_WORDS = 10  # of a search; the rest are ignored
+
+
+def _has(word: str) -> Document:
+    """The word, or a part of one, in a file's name, description or tags."""
+    found = {"$regex": re.escape(word), "$options": "i"}
+    return {"$or": [{f: found} for f in ("original_name", "alt_text", "tags")]}
+
+
 _SORT_MAP = {
     "newest": ("uploaded_at", -1),
     "oldest": ("uploaded_at", 1),
@@ -241,7 +252,7 @@ async def list_assets(
     if type and type in ("image", "video", "pdf"):
         base_query["asset_type"] = type
     if q and q.strip():
-        base_query["$text"] = {"$search": q.strip()}
+        base_query["$and"] = [_has(word) for word in q[:200].split()[:MAX_WORDS]]
     if tag and tag.strip():
         base_query["tags"] = tag.strip()
     if purpose and purpose.strip():
@@ -286,9 +297,12 @@ async def list_assets(
         {"$unset": "_refs"},
     ]
 
-    # Two queries rather than one $facet: MongoDB refuses a text search inside
-    # a $facet, and the total is of every page, not of those from here on.
-    items = await (await db.assets.aggregate(items_pipeline)).to_list()
+    # Two queries rather than one $facet: the total is of every page, not of
+    # those from here on. Names in the order of the alphabet, not capitals first.
+    collation = Collation("en") if sort_key == "original_name" else None
+    items = await (
+        await db.assets.aggregate(items_pipeline, collation=collation)
+    ).to_list()
     total = await db.assets.count_documents(base_query)
 
     has_more = len(items) > per_page

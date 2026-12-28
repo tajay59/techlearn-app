@@ -468,7 +468,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `purpose` | enum | ○ | `general`, `product`, `tutorial` |
 
 - **Indexes:**
-  - text on `original_name`;
+  - text on `original_name` (the library's search no longer uses it: it found whole words only);
   - `{content_hash: 1, deleted_at: 1}`;
   - `{deleted_at: 1, uploaded_at: -1}`: the library as it opens;
   - `{deleted_at: 1, asset_type: 1, uploaded_at: -1}`;

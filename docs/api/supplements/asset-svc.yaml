@@ -63,7 +63,7 @@ operations:
       cursor: {description: '`meta.next_cursor` from the previous page.'}
       type:
         description: 'Only this kind of file: `image`, `video`, `pdf`.'
-      q: {description: "Whole words of the file's name, in any case."}
+      q: {description: "Words or parts of words, in any case. Each must be in the file's name, its alternative text or a tag. The first 10 count."}
       sort:
         description: 'Default `newest`: `newest`, `oldest`, `largest`, `smallest`, `name`.'
       tag: {description: Only files with this tag.}
