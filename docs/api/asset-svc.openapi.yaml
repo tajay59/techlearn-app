@@ -387,8 +387,8 @@ paths:
       operationId: retry_transcode_api_v1_assets__asset_id__retry_transcode_post
       x-source: services/asset-svc/routers/assets.py:retry_transcode
       x-roles:
-      - editor
-      - admin
+      - signed-in
+      x-access: The uploader, or an editor or admin.
       x-kong-route: asset-routes
       security:
       - bearerAuth: []

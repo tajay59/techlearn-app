@@ -145,7 +145,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/assets` | The media library | signed-in | 120 a minute per user |
 | POST | `/api/v1/assets` | Upload a file | author, editor, admin | 20 a minute per user |
 | GET | `/api/v1/assets/{asset_id}/serve` | Fetch a file (signed in) | signed-in (+ rule) | — |
-| POST | `/api/v1/assets/{asset_id}/retry-transcode` | Process a failed video again | editor, admin | — |
+| POST | `/api/v1/assets/{asset_id}/retry-transcode` | Process a failed video again | signed-in (+ rule) | — |
 | POST | `/api/v1/assets/{asset_id}/events/token` | Get a token for the progress stream | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/events` | Video progress as server-sent events | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/status` | Video processing status | signed-in | — |

@@ -40,7 +40,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 *Proves* MED-2, NTF-6 · *Run* auto, J-11 · *As* author, admin · *Today* pass, with FLOW-1
 
 1. Upload a damaged video (a few random bytes renamed `.mp4`).
-2. When it shows as failed, choose Retry in Admin › Asset library.
+2. When it shows as failed, choose Retry in Admin › Asset library. As the author who uploaded it, do so in the builder's file picker.
 
 **Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. The library says in a sentence what to do. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 45 minutes.
 
