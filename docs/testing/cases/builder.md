@@ -54,7 +54,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 *Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* fail for the width (TPF-8); the order passes
 
-1. Drag the second paragraph above the first. Save, then preview.
+1. Drag the second paragraph above the first. Save with Ctrl+S (⌘S on a Mac) while the cursor is in a text field, then preview. While dragging down, the line is under the block that the dragged one will follow.
 2. Resize the first block to half the width (6 of 12 columns).
 
 **Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
@@ -204,8 +204,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
 
 1. In Versions, restore the first of the three versions.
+2. Change a block without saving, and restore another version. Choose Cancel, then restore again and choose Save and restore.
 
-**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed.
+**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed. In step 2 a question says that there are unsaved changes. Cancel changes nothing; Save and restore lists them first as "Before restoring v*n*", and no recovery dialog follows.
 
 ## BLD-9 Editing locks
 

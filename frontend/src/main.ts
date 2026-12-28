@@ -10,6 +10,7 @@ import router from './router'
 import { useThemeStore } from './stores/theme'
 import { loadExtrasFor } from './plugins/extras'
 import { useLocalIcons } from './utils/icons'
+import { watchForNewVersion } from './utils/newVersion'
 
 // The script policy (nginx.conf) doesn't allow eval, which Zod would otherwise
 // try once per page before falling back.
@@ -19,6 +20,7 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
+watchForNewVersion(router)
 // Vuetify, PrimeVue and the icon font load only for the pages that use them
 router.beforeEach(to => loadExtrasFor(app, to))
 // Start on the first page's now, not after the router's sign-in check

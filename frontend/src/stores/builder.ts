@@ -363,7 +363,7 @@ export const useBuilderStore = defineStore('builder', () => {
     localSavedAt.value = null
     notKept.value = false
     pendingRecovery.value = null
-    baseVersionId = undefined
+    baseVersionId = 'unknown' // until it is loaded: a save asks first
     newerVersion.value = null
 
     try {

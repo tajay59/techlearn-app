@@ -4,6 +4,7 @@ import api from '@/composables/useApi'
 import { allPages } from '@/utils/paging'
 import { useBuilderStore } from '@/stores/builder'
 import { apiErrorMessage } from '@/utils/apiError'
+import { useConfirm } from '@/composables/useConfirm'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import type { AnyBlock, PageTree } from '@/types/tutorial'
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const builder = useBuilderStore()
+const confirm = useConfirm()
 
 interface Version {
   id: string
@@ -137,13 +139,29 @@ async function openPreview(v: Version) {
 }
 
 async function restore(v: Version) {
+  const name = `v${v.version_number}`
+  if (builder.isDirty) {
+    const yes = await confirm({
+      title: `Restore ${name}?`,
+      message:
+        'You have changes that aren’t saved. They are saved as a version first, so that you can go back to them.',
+      accept: 'Save and restore',
+    })
+    if (!yes) return
+  }
   restoring.value = v.id
   try {
+    if (builder.isDirty) await builder.saveManual(`Before restoring ${name}`)
     await api.post(`/tutorials/${props.tutorialId}/versions/${v.id}/restore`)
-    await builder.loadTutorial(props.tutorialId)
+    try {
+      await builder.loadTutorial(props.tutorialId)
+    } catch {
+      showToast(`Restored to ${name}, but it couldn’t be loaded. Reload the page.`, 'err', 15000)
+      return
+    }
     await fetchVersions()
     previewing.value = null
-    showToast(`Restored to v${v.version_number}`, 'ok')
+    showToast(`Restored to ${name}`, 'ok')
     emit('restored')
   } catch (err) {
     // An old version can hold a setting that is refused today; the answer names it.
