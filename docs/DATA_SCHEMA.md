@@ -270,10 +270,12 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.review_version_id`, `workflow.review_version_number` | ObjectId; int | ○ | The version under review: the latest save at submission ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Removed by request changes and unpublish |
 | `workflow.changes_requested_at`, `workflow.changes_requested_by` | date; string | ○ | The latest request for changes |
 | `workflow.approved_at`, `workflow.approved_by` | date; string | ○ | The latest approval |
+| `workflow.approved_own` | bool | ○ | Whether the approver wrote or submitted it: only for an admin while no other is active. Removed by submit |
 | `workflow.approved_version_id`, `workflow.approved_version_number` | ObjectId; int | ○ | Copied from the review pin at approval. Removed by submit, request changes and unpublish |
 | `workflow.published_by` | string | ○ | Who last published |
 | `workflow.pushed_live_at`, `workflow.pushed_live_by` | date; string | ○ | The latest push live |
 | `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
+| `workflow.unarchived_at`, `workflow.unarchived_by` | date; string | ○ | Who last brought it back from the archive |
 | `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
 | `track_id` | ObjectId or null | | → `tracks` (C-2, since 0.4.0). Set with `category` when a track is chosen; cleared when the track is deleted. Older tutorials get it from `scripts/migrations/0001-tutorial-track-id.py`; until then they count for the track that has their category's name |
 | `series_id` | ObjectId or null | ○ | → `series`. A tutorial is in at most one series (PRD SER-7, C-10). Set and cleared by series saves and workflow steps (section 5.20); missing on tutorials never in a series. #83 |
@@ -1188,9 +1190,10 @@ What each role can do with each kind of data, as built at `07cb12e`. "Own" means
 | The latest (draft) page tree | No | No | Own | Any | Any |
 | Take the editing lock; save; restore | No | No | Own | Any | Any |
 | Versions: list, read, compare | No | No | Own | All | All |
-| Submit for review | No | No | Own | No (DATA-20) | Only when the author's account is deleted; otherwise no (DATA-20) |
-| Request changes, approve, push live | No | No | No | Yes | Yes |
-| Publish, unpublish, archive, delete | No | No | No | No | Yes |
+| Submit for review | No | No | Own | Own | Own; any when the author's account is deleted |
+| Approve | No | No | No | Not what they wrote or submitted | The same, unless no other admin is active |
+| Request changes, push live | No | No | No | Yes | Yes |
+| Publish, unpublish, archive, bring back, delete | No | No | No | No | Yes |
 | Tracks: create, edit / delete | No | No | No | Yes / no | Yes / yes |
 | Progress, quiz, flashcard and procedure results | In the browser only | Own | Own | Own | Own |
 | Analytics across learners | No | No | No | Read | Read |
@@ -1229,7 +1232,7 @@ Notes:
 ```mermaid
 stateDiagram-v2
   [*] --> draft : create (author, editor, admin)
-  draft --> in_review : submit (author; an admin if the author is gone)
+  draft --> in_review : submit (its author; an admin if the author is gone)
   in_review --> draft : request changes (editor, admin)
   in_review --> approved : approve (editor, admin)
   approved --> published : publish (admin)
@@ -1239,6 +1242,7 @@ stateDiagram-v2
   in_review --> archived : archive
   approved --> archived : archive
   published --> archived : archive
+  archived --> draft : bring back (admin)
   archived --> [*] : delete (admin; decided, archived only)
 ```
 
@@ -1246,11 +1250,12 @@ stateDiagram-v2
 |---|---|---|
 | submit (the tutorial's author; an admin once the author's account is deleted) | `status`, `updated_at`, `workflow.submitted_at`, `submitted_by`, and the review pin (`review_version_id`, `review_version_number`: the latest save). Removes the approved pin. Refused when nothing has been saved | `pinned_by: review` on the version (D-1) |
 | request changes | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
-| approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
+| approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, `approved_own`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
 | publish | `status`, `updated_at`, `published_version_id` = the approved pin, `published_at`, `workflow.published_by`. Refused without an approved version | `pinned_by: published`; `published_parts` |
 | push live | `published_version_id` = the version named in the request, which must belong to the tutorial; `updated_at`, `workflow.pushed_live_at`, `pushed_live_by` | `pinned_by: published`; `published_parts` |
 | unpublish | `status`, `updated_at`. Removes the review and approved pins; keeps `published_version_id` and `published_at` | |
 | archive | `status`, `updated_at`, `workflow.archived_at`, `archived_by` | |
+| bring back (`unarchive`) | `status`, `updated_at`, `workflow.unarchived_at`, `unarchived_by`. Removes the review and approved pins. A series claims its tutorials again, but for those now in another series | |
 | every transition | Applied only if the status is still the one read: of two transitions at the same moment, one gets 409 | An `audit_log` entry (D-3) |
 
 Saving is allowed in every status and never moves a pin.

@@ -31,6 +31,7 @@ export type SeriesAction =
   | 'publish'
   | 'unpublish'
   | 'archive'
+  | 'unarchive'
   | 'push-live'
 
 /**

@@ -1,17 +1,17 @@
 # Test cases: review and publishing
 
-Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review → approved → published`; request changes and unpublish go back to draft, and archive works from any status ([Data Schema](../../DATA_SCHEMA.md), `publishing.py`). Notifications that these steps send are in [notifications.md](notifications.md). The format, the seed and the meaning of *Run* and *Today* are in the [test plan](../README.md#4-the-case-catalogue). Checked against `main` at `c6ca915`.
+Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review → approved → published`; request changes and unpublish go back to draft, archive works from any status, and an archived tutorial can come back as a draft ([Data Schema](../../DATA_SCHEMA.md), `publishing.py`). Notifications that these steps send are in [notifications.md](notifications.md). The format, the seed and the meaning of *Run* and *Today* are in the [test plan](../README.md#4-the-case-catalogue). Checked against `main` at `c6ca915`.
 
 ## PUB-1 Submit for review
 
 ### TC-PUB-01 An author submits a saved draft
 
-*Proves* PUB-1 · *Run* auto, J-5 · *As* author · *Today* pass, with FLOW-8
+*Proves* PUB-1 · *Run* auto, J-5 · *As* author · *Today* pass
 
 1. As the seed author, open the seed draft in the builder, change a block and save.
 2. Choose Submit for review.
 
-**Expected:** The status becomes in review, in the builder and on the Dashboard. The version under review is the one just saved; the review page shows its number. *Changes with* APD F-6: with unsaved changes, Submit saves them first and says which version went to review; today it submits the last saved version and says nothing about later changes (FLOW-8).
+**Expected:** The status becomes in review, in the builder and on the Dashboard. The version under review is the one just saved; the review page shows its number. With unsaved changes, Submit saves them first.
 
 ### TC-PUB-02 Submitting a tutorial that was never saved
 
@@ -47,6 +47,15 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 3. As the admin, approve and publish it.
 
 **Expected:** Step 1 and the editor are refused (`403`). The admin's submit in step 2 puts the corrected version under review, and step 3 publishes it.
+
+### TC-PUB-20 Editors and admins submit their own, and someone else approves
+
+*Proves* PUB-1, PUB-2 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an editor, write a tutorial, save it and submit it. Approve it as yourself, then as another editor.
+2. As an admin, do the same while a second admin is active, then once that account is deactivated.
+
+**Expected:** The submits work. Approving your own is refused (`403`) and says that someone else has to; the only active admin may, and the tutorial records it (`workflow.approved_own`).
 
 ## PUB-2 Review
 
@@ -110,7 +119,15 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 
 1. As an admin, archive one tutorial in each status: draft, in review, approved, published.
 
-**Expected:** Each becomes archived and leaves readers' view. An archived tutorial can't be submitted, approved or published again.
+**Expected:** Admin › Tutorials asks before each. Each becomes archived and leaves readers' view. An archived tutorial can't be submitted, approved or published.
+
+### TC-PUB-21 Bring an archived tutorial back
+
+*Proves* PUB-3, PUB-4 · *Run* auto, API tests · *As* admin, editor · *Today* pass
+
+1. As an editor, then an admin, bring back a tutorial that was published when it was archived.
+
+**Expected:** The editor is refused (`403`). It becomes a draft; readers get it again only after a new review.
 
 ## PUB-4 Only reviewed content reaches readers
 

@@ -238,6 +238,19 @@ async def _unclaim(db, series_id: ObjectId, ids: list[ObjectId]) -> None:
         )
 
 
+async def _take_back(db, series_id: ObjectId, content: dict) -> list[str]:
+    """Claim the listed tutorials that are in no series, as they are after
+    archiving, and return the titles of those that another series has now."""
+    ids = [i["tutorial_id"] for i in content.get("items") or []]
+    await db.tutorials.update_many(
+        {"_id": {"$in": ids}, "series_id": None}, {"$set": {"series_id": series_id}}
+    )
+    taken = await db.tutorials.find(
+        {"_id": {"$in": ids}, "series_id": {"$nin": [series_id, None]}}, {"title": 1}
+    ).to_list(length=len(ids) or 1)
+    return [t.get("title") or "Untitled" for t in taken]
+
+
 async def _release_unlisted(db, series: dict) -> None:
     """Give back the tutorials that neither the latest version nor a pinned
     one lists any more."""
@@ -714,6 +727,12 @@ async def submit(
     if not latest:
         raise Problem("conflict", "Save the series before submitting it for review")
     rules.check_ready_for_review(latest["content"])
+    if taken := await _take_back(db, series["_id"], latest["content"]):
+        names = ", ".join(f"“{title}”" for title in taken)
+        raise Problem(
+            "conflict",
+            f"In another series by now: {names}. Take it out and save, then submit.",
+        )
     result = await _apply(
         db,
         series,
@@ -886,10 +905,31 @@ async def archive(
         "archive",
         {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
     )
-    # Archiving is final, so the tutorials are free to join another series.
+    # The tutorials are free to join another series meanwhile.
     await db.tutorials.update_many(
         {"series_id": series["_id"]}, {"$set": {"series_id": None}}
     )
+    return _workflow_out(result)
+
+
+@router.post("/{series_id}/unarchive", response_model=SeriesWorkflowOut)
+async def unarchive(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
+    """Back to draft. Its tutorials come back too, but for those that joined
+    another series meanwhile: submitting names them."""
+    user_id, role = current_user
+    series = await _load(db, series_id)
+    rules.check_transition("unarchive", series, user_id, role)
+    result = await _apply(
+        db,
+        series,
+        "unarchive",
+        {"workflow.unarchived_by": user_id, "workflow.unarchived_at": _now()},
+        _PINS,
+    )
+    if latest := await _latest(db, series["_id"]):
+        await _take_back(db, series["_id"], latest["content"])
     return _workflow_out(result)
 
 

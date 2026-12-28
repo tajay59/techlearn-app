@@ -15,6 +15,8 @@ import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage, problemKind } from '@/utils/apiError'
 import { objectId, seriesUrl, type SeriesAction } from '@/utils/seriesUrl'
+import { useConfirm } from '@/composables/useConfirm'
+import { archiveQuestion } from '@/utils/questions'
 import { setPageMeta } from '@/utils/pageMeta'
 import { useMediaUrl } from '@/composables/useMediaUrl'
 import type { Track, TutorialDifficulty } from '@/types/tutorial'
@@ -31,6 +33,7 @@ import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 const route = useRoute('/series/edit/[id]')
 const router = useRouter()
 const auth = useAuthStore()
+const confirm = useConfirm()
 const { mediaUrl } = useMediaUrl()
 
 const isNew = computed(() => route.params.id === 'new')
@@ -206,6 +209,8 @@ const actions = computed(() => {
     out.push({ action: 'push-live', label: 'Push the latest version live', primary: true })
   if (s === 'published' && isAdmin.value) out.push({ action: 'unpublish', label: 'Unpublish' })
   if (s !== 'archived' && isAdmin.value) out.push({ action: 'archive', label: 'Archive' })
+  if (s === 'archived' && isAdmin.value)
+    out.push({ action: 'unarchive', label: 'Bring back as a draft' })
   return out
 })
 
@@ -216,7 +221,7 @@ const STATUS_TEXT: Record<string, string> = {
   approved: 'Approved. An admin publishes it; until then readers can’t see it.',
   published:
     'Published. Readers see the approved version. Saving makes a new version that reaches readers only when an editor or admin pushes it live.',
-  archived: 'Archived. Readers can’t see it.',
+  archived: 'Archived. Readers can’t see it, and its tutorials are free to join another series.',
 }
 
 async function act(action: SeriesAction) {
@@ -225,6 +230,11 @@ async function act(action: SeriesAction) {
     message.value = { text: 'Save your changes first.', kind: 'err' }
     return
   }
+  if (
+    action === 'archive' &&
+    !(await confirm(archiveQuestion('series', data.value.content.title, data.value.status)))
+  )
+    return
   acting.value = action
   message.value = null
   try {
