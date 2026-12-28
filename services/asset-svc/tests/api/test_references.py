@@ -9,7 +9,8 @@ from samples import ASSETS, picture
 from config import settings
 
 pytestmark = pytest.mark.asyncio
-FORMS = pytest.mark.parametrize("stored", [str, ObjectId])
+# Not named "stored": that is the fixture that keeps tests out of the real folders.
+FORMS = pytest.mark.parametrize("as_stored", [str, ObjectId])
 
 
 async def upload(api, user) -> str:
@@ -20,10 +21,10 @@ async def upload(api, user) -> str:
 
 
 @FORMS
-async def test_an_uploader_keeps_their_file(api, db, tokens, stored):
+async def test_an_uploader_keeps_their_file(api, db, tokens, as_stored):
     ann, ben, admin = (tokens.user(r) for r in ("author", "author", "admin"))
     asset = await upload(api, ann)
-    await db.assets.update_one({}, {"$set": {"uploaded_by": stored(ann.id)}})
+    await db.assets.update_one({}, {"$set": {"uploaded_by": as_stored(ann.id)}})
     url = f"{ASSETS}/{asset}"
 
     [mine] = (await api.get(ASSETS, headers=ann.headers)).json()["data"]
@@ -36,7 +37,7 @@ async def test_an_uploader_keeps_their_file(api, db, tokens, stored):
     assert one["uploaded_by"] == ann.id
 
     assert (await api.delete(url, headers=ann.headers)).status_code == 204
-    await db.assets.update_one({}, {"$set": {"deleted_by": stored(ann.id)}})
+    await db.assets.update_one({}, {"$set": {"deleted_by": as_stored(ann.id)}})
     [trashed] = (await api.get(f"{ASSETS}/trash", headers=admin.headers)).json()["data"]
     assert (trashed["uploaded_by"], trashed["deleted_by"]) == (ann.id, ann.id)
 
