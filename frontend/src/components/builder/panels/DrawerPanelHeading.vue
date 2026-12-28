@@ -4,7 +4,7 @@ import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import TitleConfigPanel from './TitleConfigPanel.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
-import ChoiceBar from './parts/ChoiceBar.vue'
+import LevelField from './parts/LevelField.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -16,10 +16,7 @@ function update(key: string, value: unknown) {
 
 const tab = ref('component')
 
-const LEVELS = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const).map(l => ({
-  value: l,
-  label: l.toUpperCase(),
-}))
+const LEVELS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 </script>
 
 <template>
@@ -35,16 +32,7 @@ const LEVELS = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const).map(l => ({
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component" class="flex flex-col">
-        <!-- Level selector -->
-        <div class="px-4 pt-4 pb-3">
-          <div class="insp-label">Heading level</div>
-          <ChoiceBar
-            label="Heading level"
-            :model-value="p.level ?? 'h2'"
-            :options="LEVELS"
-            @update:model-value="v => update('level', v)"
-          />
-        </div>
+        <LevelField :block="block" :levels="LEVELS" />
 
         <VDivider />
 

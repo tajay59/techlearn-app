@@ -4,7 +4,14 @@ import type { SemanticTag, TextComponentConfig, TextTransform } from '@/types/bl
 import ChoiceBar from '../parts/ChoiceBar.vue'
 
 type Content = NonNullable<TextComponentConfig['content']>
-defineProps<{ label: string; text: string; content: Content }>()
+defineProps<{
+  label: string
+  text: string
+  content: Content
+  /** What it is on the page when nothing is chosen; left out where the block's
+   * heading level decides that. */
+  defaultTag?: SemanticTag
+}>()
 const emit = defineEmits<{ text: [text: string]; patch: [update: Partial<Content>] }>()
 
 const TEXT_TRANSFORM_OPTIONS: { value: TextTransform; label: string }[] = [
@@ -16,7 +23,14 @@ const TEXT_TRANSFORM_OPTIONS: { value: TextTransform; label: string }[] = [
 const WIDTHS = ['auto', '600px', '800px', '100%'].map(w => ({ value: w, label: w }))
 
 // Must cover every SemanticTag (types/blocks/textConfig.ts), or saved h5/h6 titles show a blank select.
-const SEMANTIC_TAG_OPTIONS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'] as const
+const SEMANTIC_TAGS: { value: SemanticTag; title: string }[] = [
+  ...([1, 2, 3, 4, 5, 6] as const).map(n => ({
+    value: `h${n}` as const,
+    title: `Heading, level ${n}`,
+  })),
+  { value: 'p', title: 'Paragraph' },
+  { value: 'span', title: 'Plain text' },
+]
 </script>
 
 <template>
@@ -29,9 +43,10 @@ const SEMANTIC_TAG_OPTIONS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'] a
       @update:model-value="emit('text', $event)"
     />
     <VSelect
-      :model-value="content.semanticTag ?? 'h1'"
-      :items="SEMANTIC_TAG_OPTIONS"
-      label="Semantic tag"
+      v-if="defaultTag"
+      :model-value="content.semanticTag ?? defaultTag"
+      :items="SEMANTIC_TAGS"
+      label="Screen readers and search get it as"
       @update:model-value="emit('patch', { semanticTag: $event as SemanticTag })"
     />
     <div>

@@ -2,7 +2,7 @@
 // The settings of one title or text: its words, font, space, box, animation,
 // where it shows, and its accessibility. The parts are in title-config/.
 import { ref, computed, watch } from 'vue'
-import type { TextComponentConfig, VisibilityConfig } from '@/types/blocks/textConfig'
+import type { SemanticTag, TextComponentConfig, VisibilityConfig } from '@/types/blocks/textConfig'
 import type { HeroProps } from '@/types/blocks/hero'
 import { useBuilderStore } from '@/stores/builder'
 import ChoiceBar from './parts/ChoiceBar.vue'
@@ -26,6 +26,8 @@ const props = defineProps<{
   textValue?: string
   onTextChange?: (value: string) => void
   hideContent?: boolean
+  /** See ContentSection */
+  defaultTag?: SemanticTag
 }>()
 
 const emit = defineEmits<{
@@ -38,14 +40,16 @@ const MODES = [
   { value: 'basic', label: 'Basic' },
   { value: 'advanced', label: 'Advanced' },
 ] as const
-const openSections = ref<string[]>(['typography'])
+// The words first; where the panel hasn't got them, their font
+const first = () => [props.hideContent ? 'typography' : 'content']
+const openSections = ref<string[]>(first())
 
 watch(
   () => props.blockId,
   () => {
     mode.value = 'basic'
     manualBg.value = ''
-    openSections.value = ['typography']
+    openSections.value = first()
   },
 )
 
@@ -92,19 +96,24 @@ const contrast = computed(() =>
   ),
 )
 
-// Other blocks that also use an H1
+// Other blocks that also use an H1. A block's own level counts where no tag is set.
+function isH1(p: Record<string, unknown>, key: string): boolean {
+  const tag = (p[key] as TextComponentConfig | undefined)?.content?.semanticTag
+  return (tag ?? p.level ?? p.semanticTag) === 'h1'
+}
 const h1Count = computed(() => {
-  if (content.value.semanticTag !== 'h1') return 0
-  return builder.pageTree.layout.filter(b => {
-    if (b.id === props.blockId) return false
-    const p = b.props as Record<string, unknown>
-    const tc = p[props.configKey] as TextComponentConfig | undefined
-    return (
-      tc?.content?.semanticTag === 'h1' ||
-      (p.title !== undefined && !tc && p.semanticTag === 'h1') ||
-      (!tc && (p.level === 'h1' || p.semanticTag === 'h1'))
-    )
-  }).length
+  const own = builder.blockById(props.blockId)
+  if (
+    props.hideContent ||
+    !own ||
+    !isH1({ ...own.props, [props.configKey]: cfg.value }, props.configKey)
+  )
+    return 0
+  return builder.pageTree.layout.filter(
+    b =>
+      b.id !== props.blockId &&
+      ['textConfig', 'titleConfig'].some(key => isH1(b.props as Record<string, unknown>, key)),
+  ).length
 })
 
 const effectiveText = computed(() => {
@@ -148,6 +157,7 @@ const VISIBILITY_ITEMS = [
             :label="label"
             :text="effectiveText"
             :content="content"
+            :default-tag="defaultTag"
             @text="patchHeroText"
             @patch="patch('content', $event)"
           />

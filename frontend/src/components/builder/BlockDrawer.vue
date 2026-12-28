@@ -39,6 +39,7 @@ import DrawerPanelAnnotatedCode from './panels/DrawerPanelAnnotatedCode.vue'
 import DrawerPanelSerialMonitor from './panels/DrawerPanelSerialMonitor.vue'
 import LookRow from './panels/parts/LookRow.vue'
 import { hasLook } from '@/utils/blockLook'
+import type { AnyBlock } from '@/types/tutorial'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import './inspector.css'
 
@@ -46,6 +47,17 @@ const builder = useBuilderStore()
 const ui = useBuilderUIStore()
 const block = computed(() => ui.drawerBlock!)
 const { openDrawer } = storeToRefs(ui)
+
+const place = computed(() => {
+  const order = [...builder.pageTree.layout].sort((a, b) => a.display_order - b.display_order)
+  const at = order.findIndex(b => b.id === block.value.id)
+  if (at >= 0) return `Block ${at + 1} of ${order.length}`
+  const around = order.find(b => findChild(b.children, block.value.id))
+  return around ? `Inside ${typeLabel(around.type)}` : ''
+})
+function findChild(children: AnyBlock[] | undefined, id: string): boolean {
+  return !!children?.some(c => c.id === id || findChild(c.children as AnyBlock[], id))
+}
 
 // The keyboard goes into the settings when they open, and back when they close.
 useFocusReturn(openDrawer)
@@ -80,6 +92,7 @@ const DEFAULTS = {
   VBtnToggle: { density: 'compact', rounded: 'brand' },
 }
 
+const typeLabel = (type: string) => TYPE_LABEL[type] ?? type.replace(/_/g, ' ')
 const TYPE_LABEL: Record<string, string> = {
   carousel: 'Carousel',
   flashcard_deck: 'Flashcard Deck',
@@ -162,17 +175,12 @@ const SIM_TYPES = new Set([
               tabindex="-1"
               class="truncate text-[15px] font-semibold leading-5 outline-none"
             >
-              {{ TYPE_LABEL[block.type] ?? block.type.replace(/_/g, ' ') }}
+              {{ typeLabel(block.type) }}
               <span class="sr-only">settings</span>
             </h2>
             <p class="truncate text-[12px] text-b-muted">
               <span>Properties</span>
-              <span class="ml-2 font-mono"
-                >x:{{ block.grid.x }} y:{{ block.grid.y }} w:{{ block.grid.w }} h:{{
-                  block.grid.h
-                }}
-                · order {{ block.display_order }}</span
-              >
+              · <span>{{ place }}</span>
             </p>
           </div>
           <button
