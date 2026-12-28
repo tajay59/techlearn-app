@@ -559,7 +559,8 @@ async def _serve(
     asset_id: str, variant: str, request: Request, db: Database, public: bool = False
 ):
     """A stored file. `public` is `/media/`, which asks for no sign-in: it gives
-    a picture only as a copy made for pages, never the file as uploaded."""
+    a picture or a video only as a copy made for pages, never the file as
+    uploaded."""
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
@@ -606,6 +607,10 @@ async def _serve(
                     status_code=404, detail="Thumbnail not yet available"
                 )
             media_type = "image/jpeg"
+        elif public and not asset.get("transcoded_path"):
+            # As for pictures: never the file as uploaded, which can say where
+            # it was filmed, and which many browsers can't play.
+            raise HTTPException(status_code=404, detail="The video isn't converted yet")
         else:
             path = asset.get("transcoded_path") or asset.get("storage_path")
             media_type = (

@@ -118,8 +118,13 @@ jobs:
           cache-dependency-glob: services/${{ matrix.service }}/uv.lock
       - name: System libraries
         if: matrix.service == 'asset-svc'
-        # python-magic needs libmagic (the asset-svc image installs it via apt)
-        run: ldconfig -p | grep -q libmagic.so.1 || { sudo apt-get update -q && sudo apt-get install -y -q libmagic1; }
+        # python-magic needs libmagic, and converting videos is tested with the
+        # real FFmpeg (the asset-svc image installs both via apt)
+        run: |
+          if ! ldconfig -p | grep -q libmagic.so.1 || ! command -v ffmpeg; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends libmagic1 ffmpeg
+          fi
       - name: Install dependencies
         # Exactly what uv.lock pins, as in the image, plus the dev group (pytest).
         # --frozen fails if pyproject.toml and uv.lock disagree.

@@ -96,7 +96,8 @@ operations:
     summary: Fetch a file (signed in)
     description: |
       The same file as `/media/{asset_id}`, for the uploader, editors and admins,
-      who can also fetch an image as it was uploaded. The SPA uses `/media`.
+      who can also fetch an image as it was uploaded, and a video before it is
+      converted. The SPA uses `/media`.
     roles: [signed-in]
     access: The uploader, or an editor or admin.
     errors: [403, 404, 415]
@@ -308,7 +309,8 @@ operations:
   GET /media/{asset_id}:
     summary: Fetch a file
     description: |
-      Public, no sign-in: any file not in the trash. `Cache-Control: public,
+      Public, no sign-in: any file not in the trash; 404 for a video that isn't
+      converted yet. `Cache-Control: public,
       max-age=31536000, immutable` and `ETag`, so browsers and a CDN keep it for a
       year. With S3 storage the answer is a redirect: 301 to the CDN, or 302 to a
       link signed for an hour.

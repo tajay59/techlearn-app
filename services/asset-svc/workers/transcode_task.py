@@ -1,13 +1,15 @@
 import asyncio
 import json
-from datetime import UTC
+import time
+from datetime import UTC, datetime
 
 import pymongo
 import redis as sync_redis
 import structlog
 from celery import Task
+from celery.exceptions import SoftTimeLimitExceeded
 
-from celery_app import celery_app
+from celery_app import TIME_LIMIT, celery_app
 from config import settings
 from storage import storage
 from techlearn_common.event_fields import event_key, with_event_fields
@@ -64,8 +66,6 @@ def _publish(topic: str, payload: dict) -> None:
         # Queue it in the outbox; asset-svc's producer sends it once Kafka is
         # back (kafka/producer.py, TAD RISK-14).
         logger.warning("kafka_send_failed", topic=topic, error=str(exc))
-        from datetime import datetime
-
         now = datetime.now(UTC)
         try:
             _get_db().event_outbox.insert_one(
@@ -81,6 +81,43 @@ def _publish(topic: str, payload: dict) -> None:
             logger.error("kafka_publish_failed", topic=topic, error=str(db_exc))
 
 
+# What the uploader reads; FFmpeg's own words go to the log.
+FAILED = (
+    "The video couldn't be converted. Save it as an MP4 (H.264) and upload it again."
+)
+TOO_LONG = "The video took too long to convert. Upload a shorter one."
+BROKEN = "Something went wrong on our side. An editor can try it again."
+
+BEAT = 60  # seconds between two signs of life
+
+
+def _claim(db, asset_id: str, job: str) -> bool:
+    """Whether this job converts the video. A video can be in the queue twice;
+    the first job takes it, and one that comes later finds nothing to do. A job
+    that was cut off and delivered again carries on."""
+    return bool(
+        db.assets.find_one_and_update(
+            {
+                "_id": asset_id,
+                "$or": [
+                    {"transcode_status": "pending"},
+                    {"transcode_status": "processing", "transcode_job": job},
+                ],
+            },
+            {
+                "$set": {
+                    "transcode_status": "processing",
+                    "transcode_progress": 0,
+                    "transcode_codec": "h264",
+                    "transcode_job": job,
+                    "transcode_beat_at": datetime.now(UTC),
+                }
+            },
+            projection={"_id": 1},
+        )
+    )
+
+
 @celery_app.task(
     bind=True,
     max_retries=3,
@@ -88,94 +125,106 @@ def _publish(topic: str, payload: dict) -> None:
     retry_backoff=True,
     retry_backoff_max=300,
     retry_jitter=True,
+    soft_time_limit=TIME_LIMIT,
+    time_limit=TIME_LIMIT + 300,
 )
 def transcode_video(
     self: Task, asset_id: str, storage_path: str, uploaded_by: str | None = None
 ):
     db = _get_db()
     r = _get_redis()
+    job = str(self.request.id)
+
+    def update(fields: dict, done: bool = False) -> bool:
+        """False when the video isn't this job's any more."""
+        change: dict = {"$set": fields}
+        if done:
+            change["$unset"] = {"transcode_job": "", "transcode_beat_at": ""}
+        return bool(
+            db.assets.update_one(
+                {"_id": asset_id, "transcode_job": job}, change
+            ).matched_count
+        )
+
+    def failed(sentence: str) -> None:
+        if not update(
+            {
+                "transcode_status": "failed",
+                "transcode_progress": None,
+                "error_message": sentence,
+            },
+            done=True,
+        ):
+            return
+        _publish_progress(
+            r, asset_id, {"status": "failed", "progress": None, "error": sentence}
+        )
+        _publish(
+            "asset.failed",
+            {"asset_id": asset_id, "uploaded_by": uploaded_by, "error": sentence},
+        )
+
+    last_pct = 0
+    last_beat = time.monotonic()
+
+    def progress(pct: int | None) -> None:
+        nonlocal last_pct, last_beat
+        fields: dict = {}
+        if pct is not None and pct != last_pct:
+            last_pct = fields["transcode_progress"] = pct
+            _publish_progress(r, asset_id, {"status": "processing", "progress": pct})
+        if fields or time.monotonic() - last_beat >= BEAT:
+            last_beat = time.monotonic()
+            update({**fields, "transcode_beat_at": datetime.now(UTC)})
 
     try:
-        db.assets.update_one(
-            {"_id": asset_id},
-            {
-                "$set": {
-                    "transcode_status": "processing",
-                    "transcode_progress": 0,
-                    "transcode_codec": "h264",
-                }
-            },
-        )
+        if not _claim(db, asset_id, job):
+            logger.info("transcode_skipped", asset_id=asset_id)
+            return
         _publish_progress(r, asset_id, {"status": "processing", "progress": 0})
 
-        def _progress_cb(aid: str, pct: int):
-            db.assets.update_one(
-                {"_id": aid},
-                {
-                    "$set": {
-                        "transcode_status": "processing",
-                        "transcode_progress": pct,
-                        "transcode_codec": "h264",
-                    }
-                },
-            )
-            _publish_progress(r, aid, {"status": "processing", "progress": pct})
+        success, result = run_ffmpeg(asset_id, storage_path, progress)
+        if not success:
+            logger.warning("transcode_failed", asset_id=asset_id, ffmpeg=result)
+            failed(FAILED)
+            return
 
-        success, result = run_ffmpeg(asset_id, storage_path, progress_cb=_progress_cb)
+        # Extract thumbnail before registering — S3 backend deletes local copy on register
+        update({"transcode_beat_at": datetime.now(UTC)})
+        thumb_local = extract_thumbnail(result, asset_id)
+        thumb_ref = None
+        if thumb_local:
+            try:
+                thumb_ref = storage.register(
+                    thumb_local, f"videos/thumbnails/{asset_id}.jpg"
+                )
+            except Exception as exc:
+                logger.warning("Thumbnail register failed for %s: %s", asset_id, exc)
 
-        if success:
-            # Extract thumbnail before registering — S3 backend deletes local copy on register
-            thumb_local = extract_thumbnail(result, asset_id)
-            thumb_ref = None
-            if thumb_local:
-                try:
-                    thumb_ref = storage.register(
-                        thumb_local, f"videos/thumbnails/{asset_id}.jpg"
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "Thumbnail register failed for %s: %s", asset_id, exc
-                    )
+        stored_ref = storage.register(result, f"videos/transcoded/{asset_id}.mp4")
 
-            stored_ref = storage.register(result, f"videos/transcoded/{asset_id}.mp4")
-
-            update = {
-                "transcode_status": "ready",
-                "transcode_progress": 100,
+        ready = {
+            "transcode_status": "ready",
+            "transcode_progress": 100,
+            "transcoded_path": stored_ref,
+        }
+        if thumb_ref:
+            ready["thumbnail_path"] = thumb_ref
+        if not update(ready, done=True):
+            return
+        _publish_progress(r, asset_id, {"status": "ready", "progress": 100})
+        _publish(
+            "asset.ready",
+            {
+                "asset_id": asset_id,
+                "uploaded_by": uploaded_by,
                 "transcoded_path": stored_ref,
-            }
-            if thumb_ref:
-                update["thumbnail_path"] = thumb_ref
+            },
+        )
 
-            db.assets.update_one({"_id": asset_id}, {"$set": update})
-            _publish_progress(r, asset_id, {"status": "ready", "progress": 100})
-            _publish(
-                "asset.ready",
-                {
-                    "asset_id": asset_id,
-                    "uploaded_by": uploaded_by,
-                    "transcoded_path": stored_ref,
-                },
-            )
-        else:
-            db.assets.update_one(
-                {"_id": asset_id},
-                {
-                    "$set": {
-                        "transcode_status": "failed",
-                        "transcode_progress": None,
-                        "error_message": result,
-                    }
-                },
-            )
-            _publish_progress(
-                r, asset_id, {"status": "failed", "progress": None, "error": result}
-            )
-            _publish(
-                "asset.failed",
-                {"asset_id": asset_id, "uploaded_by": uploaded_by, "error": result},
-            )
-
+    except SoftTimeLimitExceeded:
+        logger.warning("transcode_too_long", asset_id=asset_id)
+        failed(TOO_LONG)
     except Exception as exc:
         logger.error(
             "Transcode task crashed for asset %s: %s", asset_id, exc, exc_info=True
@@ -184,16 +233,7 @@ def transcode_video(
             raise self.retry(exc=exc) from exc
         # All retries exhausted — mark permanently failed
         try:
-            db.assets.update_one(
-                {"_id": asset_id},
-                {
-                    "$set": {
-                        "transcode_status": "failed",
-                        "transcode_progress": None,
-                        "error_message": str(exc),
-                    }
-                },
-            )
+            failed(BROKEN)
         except Exception:
             pass
         raise
