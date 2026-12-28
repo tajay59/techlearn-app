@@ -10,12 +10,12 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `brand_primary_dark` in the theme (`PUT /api/v1/settings`, `GET /api/v1/settings`, `GET /api/v1/settings/theme`): the brand colour of dark mode, only when an admin chose one. A client that doesn't know it needs no change. Sending `brand_primary` without it removes the stored one.
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
-- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
 - `GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}`: a published poll's results, if its author shows them to the caller, and the caller's own vote. `POST …/votes` with `{"option_ids": [...]}` votes, once: a second vote answers `409`.
 - `PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` with `{"known": [...], "learning": [...]}` replaces what is stored about a deck, for starting it over.
 
 ### Changed
 
+- A request's body may be at most 1 MB, and the page tree in `PUT /api/v1/tutorials/{tutorial_id}/page-tree` 2 MB (it was 16 MB). A larger one is answered with `413` and the type `payload-too-large`. Uploads (`POST /api/v1/assets`) keep their limits.
 - The first message on `/ws/mqtt`, the cached value (`cached: true`), has the time the value came in `ts`, which was always `null`.
 - `PUT /api/v1/settings` answers `422` for a theme that can't be read or isn't offered: a `brand_primary` that isn't `#rrggbb` or has less than 4.5:1 contrast with white and with the page, a `border_radius` other than `0px`, `3px`, `6px`, `10px`, `16px` or `24px`, or a `font_family` that isn't one of the five offered. What is stored already is still served.
 - The theme's `brand_secondary`, `brand_accent`, `background`, `surface`, `text_primary`, `text_secondary`, `hero_bg` and `code_theme` are still accepted, stored and served, but the site no longer uses them.
@@ -36,7 +36,15 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+The contract as it is in 0.11.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+
+## [0.11.0] - 2026-12-26
+
+Ships with TechLearn 0.15.0. Nothing here breaks a client of 0.10.0. The reference is public from this version on, at `/developers/api/`.
+
+### Added
+
+- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
 
 ## [0.10.0] - 2026-12-24
 

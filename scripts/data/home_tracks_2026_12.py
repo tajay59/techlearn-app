@@ -646,7 +646,7 @@ def main() -> int:
     built = []
     for t in TUTORIALS:
         tree = {
-            "schema_version": "1.0",
+            "schema_version": "1.8",
             "canvas_max_width": None,
             "layout": blocks([dict(b) for b in t["layout"]]),
         }

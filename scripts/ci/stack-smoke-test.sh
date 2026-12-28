@@ -126,6 +126,19 @@ theme_code="$(http_code "$BASE_URL/api/v1/settings/theme")"
 [[ "$theme_code" == "200" ]] || fail "GET /api/v1/settings/theme returned $theme_code (nginx -> kong -> settings-svc -> mongo)"
 pass "API reachable end to end (settings theme: 200)"
 
+# Bodies are limited before a service reads them: 1 MB, a page 2 MB. None of
+# these has a token, so a request that is let through ends in a 4xx from a service.
+sent() {  # sent <bytes> <method> <path>: the answer's status and type
+  head -c "$1" /dev/zero | tr '\0' ' ' \
+    | curl -s -o /dev/null -w '%{http_code} %{content_type}' -X "$2" \
+        -H 'Content-Type: application/json' --data-binary @- "$BASE_URL$3"
+}
+[[ "$(sent 1500000 POST /api/v1/tutorials)" == "413 application/problem+json" ]] || fail "a 1.5 MB request isn't refused as a problem"
+[[ "$(sent 2500000 PUT /api/v1/tutorials/0/page-tree)" == "413 application/problem+json" ]] || fail "a 2.5 MB page isn't refused as a problem"
+[[ "$(sent 1500000 PUT /api/v1/tutorials/0/page-tree)" =~ ^4(01|22)\  ]] || fail "a 1.5 MB page doesn't reach tutorial-svc"
+[[ "$(sent 2500000 POST /api/v1/assets)" =~ ^4(01|22)\  ]] || fail "a 2.5 MB upload doesn't reach asset-svc"
+pass "large requests are refused before a service reads them; pages and uploads have their own limits"
+
 # /media/ must reach asset-svc, not fall through to the SPA or the static rule.
 media_ct="$(content_type "$BASE_URL/media/does-not-exist")"
 [[ "$media_ct" != text/html* ]] || fail "/media/ is answered by nginx ($media_ct), not proxied to asset-svc"
