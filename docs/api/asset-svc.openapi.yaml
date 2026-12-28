@@ -276,7 +276,8 @@ paths:
         PDF. Images are optimised to WebP with a thumbnail before the answer, and
         one that can't be read is refused with 415, as an unsupported type is;
         videos are queued for processing (`status: pending`, then `asset.ready` or
-        `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB` are refused with 413. An
+        `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB`,
+        pictures over 20 MB and PDFs over 50 MB are refused with 413. An
         upload identical to a stored file isn't stored again
         (`deduplicated: true`); a video that isn't converted yet, or whose
         conversion failed, is queued again for the new ID.
@@ -1175,12 +1176,13 @@ components:
       description: The file. `Cache-Control` and `ETag` are set; the type follows the variant.
       headers:
         Cache-Control:
-          description: '`public, max-age=31536000, immutable`'
+          description: '`public, max-age=31536000, immutable`; `private` instead of `public` where a sign-in
+            is needed, and `no-store` for a video that is not converted yet'
           schema:
             type: string
         ETag:
-          description: The asset ID in quotes; for `w640`, `w960` and `w1920`, followed by `-` and the
-            variant.
+          description: Not set for a video that is not converted yet. The asset ID in quotes; for `w640`,
+            `w960` and `w1920`, followed by `-` and the variant.
           schema:
             type: string
       content:

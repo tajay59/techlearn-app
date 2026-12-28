@@ -128,7 +128,7 @@ async def get_worker_status(current_user: tuple[str, str] = Depends(get_current_
     _, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
-    return worker_status()
+    return await asyncio.to_thread(worker_status)  # it waits for the worker's answer
 
 
 # ── Step 22: storage usage ────────────────────────────────────────────────────
@@ -326,12 +326,25 @@ async def upload_asset(
             header_buf += chunk
     spool.seek(0)
 
-    size_mb = size_bytes / (1024 * 1024)
     mime = magic.from_buffer(header_buf[:2048], mime=True)
     if mime not in (ALLOWED_IMAGE_TYPES | ALLOWED_VIDEO_TYPES | ALLOWED_PDF_TYPES):
         spool.close()
         raise Problem(
             "unsupported-media-type", "Unsupported file type", accepted=ACCEPTED_TYPES
+        )
+
+    if mime in ALLOWED_VIDEO_TYPES:
+        max_mb = settings.video_max_upload_mb
+    elif mime in ALLOWED_IMAGE_TYPES:
+        max_mb = settings.image_max_upload_mb
+    else:
+        max_mb = settings.pdf_max_upload_mb
+    if size_bytes > max_mb * 1024 * 1024:
+        spool.close()
+        raise Problem(
+            "payload-too-large",
+            f"File exceeds {max_mb}MB limit",
+            max_bytes=max_mb * 1024 * 1024,
         )
 
     # ── Step 22: quota check ─────────────────────────────────────────────────
@@ -438,13 +451,6 @@ async def upload_asset(
             raise
         transcode_status = "n_a"
     elif mime in ALLOWED_VIDEO_TYPES:
-        if size_mb > settings.video_max_upload_mb:
-            spool.close()
-            raise Problem(
-                "payload-too-large",
-                f"File exceeds {settings.video_max_upload_mb}MB limit",
-                max_bytes=settings.video_max_upload_mb * 1024 * 1024,
-            )
         asset_type = "video"
         spool.seek(0)
         storage_path = await save_file(spool, asset_id, safe_name, "videos/originals")
@@ -568,15 +574,28 @@ async def _serve(
     asset_type = asset.get("asset_type")
     etag = f'"{asset_id}"' if variant not in IMAGE_WIDTHS else f'"{asset_id}-{variant}"'
 
-    if request.headers.get("if-none-match") == etag:
+    # A video's own people can fetch it as uploaded until it is converted. The same
+    # address gives the converted copy after that, so nothing may keep the first.
+    settled = (
+        asset_type != "video"
+        or variant == "thumbnail"
+        or bool(asset.get("transcoded_path"))
+    )
+
+    if settled and request.headers.get("if-none-match") == etag:
         from fastapi.responses import Response
 
         return Response(status_code=304, headers={"ETag": etag})
 
-    headers = {
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "ETag": etag,
-    }
+    # `private`: what asks for a sign-in is for that person's browser only.
+    headers = (
+        {
+            "Cache-Control": f"{'public' if public else 'private'}, max-age=31536000, immutable",
+            "ETag": etag,
+        }
+        if settled
+        else {"Cache-Control": "no-store"}
+    )
 
     if asset_type == "image":
         if variant == "original" and not public:

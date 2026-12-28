@@ -16,7 +16,10 @@ class Settings(BaseSettings):
     token_public_keys: str = Field(min_length=43)
     assets_path: str = "/var/techlearn/assets"
     videos_path: str = "/var/techlearn/videos"
+    # nginx refuses an upload over 600 MB before it gets here (nginx/nginx.conf)
     video_max_upload_mb: int = 500
+    image_max_upload_mb: int = 20
+    pdf_max_upload_mb: int = 50
     service_port: int = 8004
     storage_backend: str = "local"  # "local" | "s3"
     s3_bucket: str = ""

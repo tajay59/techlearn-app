@@ -295,14 +295,15 @@ async def test_a_large_photo_keeps_its_shape(api, db, tokens, size):
 # ---------------------------------------------------------------- sizes and quotas
 
 
-async def test_a_video_over_the_size_limit(
-    api, db, stored, kafka_events, tokens, jobs, monkeypatch
+@pytest.mark.parametrize("kind", ["video", "image", "pdf"])
+async def test_a_file_over_the_size_limit(
+    api, db, stored, kafka_events, tokens, jobs, monkeypatch, kind
 ):
     """TC-MED-05"""
-    monkeypatch.setattr(settings, "video_max_upload_mb", 1)
+    monkeypatch.setattr(settings, f"{kind}_max_upload_mb", 1)
     author = tokens.user("author")
-    mb = 1024 * 1024
-    at_the_limit = mp4(b"\0" * (mb - len(mp4())))
+    data = {"video": mp4(), "image": picture(), "pdf": pdf()}[kind]
+    at_the_limit = data + b"\0" * (1024 * 1024 - len(data))
 
     r = await upload(api, author, at_the_limit + b"\0", "long.mp4")
     assert (r.status_code, r.json()["detail"]) == (413, "File exceeds 1MB limit")

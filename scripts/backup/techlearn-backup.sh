@@ -94,7 +94,15 @@ docker exec "$MONGO_CONTAINER" sh -c \
   | encrypt "$work/mongo.archive.gz.age"
 
 log "archiving media ($media_bytes bytes)"
-media_tar tar -C /var/techlearn -czf - assets videos | encrypt "$work/media.tar.gz.age"
+# tar ends with 1 when a file changed or went while it was read: a video that is
+# being converted, an upload. The archive is whole, and the next run has the file.
+archive_media() {
+  local rc=0
+  media_tar tar -C /var/techlearn -czf - assets videos || rc=$?
+  (( rc != 1 )) || log "warning: a media file changed while it was archived" >&2
+  return $(( rc == 1 ? 0 : rc ))
+}
+archive_media | encrypt "$work/media.tar.gz.age"
 
 log "saving .env"
 encrypt "$work/env.age" < "$TECHLEARN_DIR/.env"
