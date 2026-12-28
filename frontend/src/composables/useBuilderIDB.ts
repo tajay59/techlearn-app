@@ -11,6 +11,7 @@ export interface IDBSession {
   redoStack: PageTree[]
   savedAt: number // last local write timestamp
   syncedAt: number | null // null = local changes not yet pushed to server
+  baseVersionId?: string // the saved version it was made from; not in older copies
 }
 
 let _db: IDBDatabase | null = null
@@ -48,6 +49,7 @@ export async function idbPersist(
   undoStack: PageTree[],
   redoStack: PageTree[],
   syncedAt: number | null,
+  baseVersionId?: string,
 ): Promise<void> {
   const store = await tx('readwrite')
   const session: IDBSession = {
@@ -57,6 +59,7 @@ export async function idbPersist(
     redoStack,
     savedAt: Date.now(),
     syncedAt,
+    baseVersionId,
   }
   await idbReq(store.put(session))
 }

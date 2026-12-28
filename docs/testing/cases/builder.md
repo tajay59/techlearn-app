@@ -177,6 +177,16 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 **Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so.
 
+### TC-BLD-28 A newer version isn't replaced without asking
+
+*Proves* BLD-7, BLD-9 · *Run* auto, unit and API tests; the steps by hand · *As* author, editor · *Today* pass
+
+1. As the author, open a draft in the builder and change a block. Open the same draft in a second window, change it there and save.
+2. In the first window, choose Save. Choose Not now, then Save again and Save mine on top.
+3. Change a block without saving and close the window. As an editor, change the draft and save. As the author, open it again.
+
+**Expected:** In step 2 a question says which version is newer, who saved it and when. Not now saves nothing; Save mine on top makes a new version, and the other one is still under Versions. In step 3 the recovery dialog says that there is a newer version on the server.
+
 ## BLD-8 Version history
 
 ### TC-BLD-19 Compare two versions

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { openQuestion } from '@/composables/useConfirm'
 import { useAuthStore } from '@/stores/auth'
 import { useBuilderStore } from '@/stores/builder'
 import { useFontPairingStore } from '@/stores/fontPairing'
@@ -96,6 +97,33 @@ it('nothing is submitted when the save is refused, and the reason is shown', asy
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({ summary: 'Not submitted', detail: 'The link is not allowed.' }),
   )
+})
+
+it('a newer version is replaced only if the author says so', async () => {
+  const builder = useBuilderStore()
+  const refusal = {
+    response: { data: { type: 'https://example.org/problems/edited-meanwhile', detail: 'Newer' } },
+  }
+  const refuse = async () => {
+    builder.newerVersion = {
+      id: 'v5',
+      number: 5,
+      savedAt: '2026-12-27T18:02:00Z',
+      savedBy: 'editor',
+    }
+    throw refusal
+  }
+  builder.isDirty = true
+  for (const yes of [false, true]) {
+    vi.mocked(builder.saveManual).mockClear().mockImplementationOnce(refuse)
+    await submit()
+    expect(openQuestion.value?.message).toContain('someone else saved version 5 on 27 Dec')
+    expect(calls).toEqual([])
+    openQuestion.value!.answer(yes)
+    await flushPromises()
+    expect(vi.mocked(builder.saveManual).mock.calls).toEqual(yes ? [[], [undefined, true]] : [[]])
+  }
+  expect(calls).toEqual(['save', 'submit'])
 })
 
 it('leaving on a slow connection does not empty the tutorial opened next', async () => {

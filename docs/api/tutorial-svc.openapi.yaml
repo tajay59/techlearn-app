@@ -574,7 +574,7 @@ paths:
       description: |
         The page tree of the newest version, or an empty tree if none is saved. An
         author can't read it while someone else holds the lock (423); editors and
-        admins can.
+        admins can. `X-Page-Version` names the version, for the save.
       operationId: get_page_tree_api_v1_tutorials__tutorial_id__page_tree_get
       x-source: services/tutorial-svc/routers/pages.py:get_page_tree
       x-roles:
@@ -599,6 +599,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PageTreeIn'
+          headers:
+            X-Page-Version:
+              description: |
+                The ID of the version, `none` before the first save. Send it back
+                as `_base_version_id`.
+              schema:
+                type: string
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -620,10 +627,14 @@ paths:
         (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
         address, property name, element name or block ID, or a simulation from a
         site that isn't on the list of simulation sites, or a page nested more
-        than 150 levels deep. The body may be 2 MB (413). Two extra fields in it
+        than 150 levels deep. The body may be 2 MB (413). Three extra fields in it
         set the version: `_save_type` (`manual` or `autosave`, default
         `autosave`; the builder sends `manual`; anything else is a 422) and
-        `_label` (at most 200 characters). Neither is stored in the tree, and
+        `_label` (at most 200 characters), and `_base_version_id` names the
+        version the page was made from. If that isn't the newest one, nothing is
+        saved: 409 (`edited-meanwhile`) with the newest one's `version_id`,
+        `version_number`, `saved_at` and `saved_by`. Without it there is no such
+        check. None of them is stored in the tree, and
         neither is any other top-level key: only `schema_version`,
         `canvas_max_width` and `layout` are kept. Saving is allowed in
         every status and never changes the versions pinned for review or
@@ -664,6 +675,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -3578,6 +3591,12 @@ components:
             maxLength: 200
           - type: 'null'
           title: Label
+        _base_version_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Base Version Id
       type: object
       title: PageTreeIn
     Page_SeriesCard_:

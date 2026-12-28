@@ -8,11 +8,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { loadAllFonts } from '@/utils/tutorialFonts'
+import { useConfirm } from '@/composables/useConfirm'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage, problemKind } from '@/utils/apiError'
+import { whoSaved } from '@/utils/newerVersion'
 import { objectId } from '@/utils/objectId'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
@@ -28,6 +30,7 @@ import { storeToRefs } from 'pinia'
 const route = useRoute('/builder/[[tutorialId]]')
 const router = useRouter()
 const toast = useToast()
+const confirm = useConfirm()
 const builder = useBuilderStore()
 const ui = useBuilderUIStore()
 const tutorialStore = useTutorialStore()
@@ -300,9 +303,31 @@ async function createTutorial() {
   }
 }
 
+/** Saves; if there is a newer version than the page was made from, asks first. */
+async function save(): Promise<string | undefined> {
+  const id = builder.tutorialId
+  try {
+    return await builder.saveManual()
+  } catch (err) {
+    const newer = builder.newerVersion
+    if (!newer) throw err
+    const yes = await confirm({
+      title: 'A newer version was saved',
+      message:
+        `Since you opened this page, ${whoSaved(newer, auth.user?.id)}. If you save, yours ` +
+        'becomes the newest version. The other one stays under Versions, where you can compare them.',
+      accept: 'Save mine on top',
+      cancel: 'Not now',
+      danger: true,
+    })
+    if (!yes || builder.tutorialId !== id) throw err
+    return await builder.saveManual(undefined, true)
+  }
+}
+
 async function handleSave() {
   try {
-    await builder.saveManual()
+    await save()
     toast.add({ severity: 'success', summary: 'Saved', life: 2000 })
   } catch (err: any) {
     toast.add({
@@ -347,7 +372,7 @@ async function submitForReview() {
     // saved first (APD FLOW-8). If that fails, nothing is submitted.
     await savesFinished()
     if (builder.tutorialId !== id) return
-    if (builder.isDirty) await builder.saveManual()
+    if (builder.isDirty) await save()
     await tutorialStore.transition(id, 'submit')
     toast.add({ severity: 'success', summary: 'Submitted for review', life: 3000 })
   } catch (err: any) {
@@ -370,7 +395,7 @@ async function handlePushLive() {
   isPushingLive.value = true
   try {
     // Publish exactly the version just saved, the one on screen (ADR-0009).
-    const versionId = await builder.saveManual()
+    const versionId = await save()
     if (!versionId) throw new Error('save returned no version')
     await tutorialStore.pushLive(id, versionId)
     toast.add({ severity: 'success', summary: 'Changes pushed to live site', life: 3000 })
