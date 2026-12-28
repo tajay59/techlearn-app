@@ -160,7 +160,7 @@ const SIM_TYPES = new Set([
       </div>
 
       <!-- Panel body routed by block type -->
-      <ErrorBoundary>
+      <ErrorBoundary :key="`${block.id}:${ui.drawerRefreshes}`">
         <DrawerPanelHero v-if="block.type === 'hero'" :block="block as any" />
         <DrawerPanelSectionHeading v-else-if="block.type === 'section_heading'" :block="block" />
         <DrawerPanelHeading v-else-if="block.type === 'heading'" :block="block" />

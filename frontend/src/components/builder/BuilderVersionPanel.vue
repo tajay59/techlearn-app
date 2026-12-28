@@ -536,8 +536,8 @@ async function runCompare() {
         </div>
 
         <!-- Read-only content -->
-        <div class="flex-1 overflow-y-auto px-8 py-8 space-y-6 bg-gray-50">
-          <template v-if="previewing">
+        <div class="flex-1 overflow-y-auto px-8 py-8 bg-gray-50">
+          <div v-if="previewing" class="page-content space-y-6">
             <div
               v-for="block in (previewing.tree.layout ?? [])
                 .filter((b: AnyBlock) => b.visible)
@@ -552,7 +552,7 @@ async function runCompare() {
             >
               This snapshot has no blocks.
             </div>
-          </template>
+          </div>
         </div>
 
         <!-- Modal footer -->

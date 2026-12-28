@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-152 operations in 9 services.
+154 operations in 9 services.
 
 ## auth-svc
 
@@ -54,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 69 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 71 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -77,13 +77,14 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/compare` | Compare two versions block by block | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | — |
-| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, admin (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/request-changes` | Send back to the author | editor, admin | — |
-| POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/publish` | Publish | admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/unpublish` | Unpublish | admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/push-live` | Publish a newer version without a new review | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/archive` | Archive | admin | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/unarchive` | Bring an archived tutorial back | admin | — |
 | GET | `/api/v1/tutorials/{tutorial_id}/lock` | Who holds the editing lock | signed-in | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/lock/acquire` | Take the editing lock | signed-in (+ rule) | — |
 | PUT | `/api/v1/tutorials/{tutorial_id}/lock/heartbeat` | Keep the editing lock | signed-in (+ rule) | — |
@@ -121,11 +122,12 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/series/{series_id}/preview` | A version as readers would see it | author, editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/submit` | Submit the series page for review | author, editor, admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/request-changes` | Send the series page back to its author | editor, admin | 60 a minute per client IP |
-| POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/publish` | Publish the approved version | admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/unpublish` | Take the series page away from readers | admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/push-live` | Publish a newer version without a new review | editor, admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/archive` | Archive a series | admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/unarchive` | Bring an archived series back | admin | 60 a minute per client IP |
 | GET | `/api/v1/health` | Health of tutorial-svc (the public health check) | anyone | — |
 
 ## asset-svc

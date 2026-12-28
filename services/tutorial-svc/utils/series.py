@@ -5,10 +5,9 @@ statuses, transitions and roles, and readers get only the published snapshot.
 Two differences, both because a series page is a small form, not a page tree:
 - there is no editing lock; a save names the version it started from and is
   refused if another save came first (decision C-10);
-- the series' own author submits it, whatever their role. A tutorial can be
-  submitted only by an author with the `author` role, so a series an editor
-  made could otherwise never be reviewed. As with a tutorial, an admin submits
-  it once the author's account is deleted.
+- the series' own author submits it whatever their role.
+As with a tutorial, an admin submits it once the author's account is deleted,
+and someone else approves it (`approves_own`).
 
 Membership is `tutorials.series_id`, set by a conditional update so that a
 tutorial is in one series at most (SER-7). A series keeps its claim on a
@@ -55,7 +54,7 @@ def check_transition(
         raise HTTPException(status_code=403)
     from_status, _ = VALID_TRANSITIONS[action]
     if from_status and series["status"] != from_status:
-        raise refused_transition("Series", action, series["status"], role)
+        raise refused_transition("Series", action, series, user_id, role)
 
 
 def check_ready_for_review(content: dict) -> None:

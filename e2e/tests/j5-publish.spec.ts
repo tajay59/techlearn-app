@@ -43,6 +43,13 @@ test('TC-READ-03 An unpublished tutorial is never shown', async ({ page }) => {
   await expectAccessible(page, 'tutorial not found')
 })
 
+/** Goes ahead where the page asks first. */
+async function answer(page: Page, question: string, yes: string) {
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByRole('heading', { name: question })).toBeVisible()
+  await dialog.getByRole('button', { name: yes, exact: true }).click()
+}
+
 test('TC-PUB-01 An author submits a saved draft', async ({ newPerson, newTutorial, openAs }) => {
   const author = await newPerson('author')
   const made = await newTutorial(author.api)
@@ -99,6 +106,7 @@ test('TC-PUB-05 An editor reviews and approves', async ({ newPerson, newTutorial
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expectAccessible(page, 'review')
   await page.getByRole('button', { name: 'Approve this version' }).click()
+  await answer(page, 'Approve version 1?', 'Approve')
   await expect(page.getByText('Approved. An admin can now publish this version.')).toBeVisible()
   expect(await statusOf(editor.api, made.id)).toBe('approved')
 })
@@ -118,6 +126,7 @@ test('TC-PUB-06 An action on a tutorial in the wrong status', async ({
   await first.getByRole('button', { name: 'Request changes' }).click()
   await expect(first.getByText('Sent back to the author as a draft.')).toBeVisible()
   await second.getByRole('button', { name: 'Approve this version' }).click()
+  await answer(second, 'Approve version 1?', 'Approve')
   await expect(second.getByText("Tutorial must be 'in_review' to perform 'approve'")).toBeVisible()
   expect(await statusOf(two.api, made.id)).toBe('draft')
 })
@@ -137,6 +146,7 @@ test('TC-PUB-08 An admin publishes an approved tutorial', async ({
   const admin = await openAs((await newPerson('admin')).session)
   await admin.goto(`/review/${made.id}`)
   await admin.getByRole('button', { name: 'Publish this version' }).click()
+  await answer(admin, 'Publish version 1?', 'Publish')
   await expect(admin.getByText('Published. Readers now see this version.')).toBeVisible()
 
   // Newest first, so it is on the first page.
@@ -182,6 +192,7 @@ test('TC-PUB-11 Archive from any status', async ({ page, newPerson, newTutorial,
     await admin.goto('/admin/tutorials')
     const row = admin.getByRole('row').filter({ hasText: made.title })
     await row.getByRole('button', { name: 'Archive' }).click()
+    await answer(admin, `Archive “${made.title}”?`, 'Archive')
     await expect(row.getByText('Archived', { exact: true })).toBeVisible()
     await expectNotFound(page, made.slug, 'First version.')
     for (const [who, action] of [
@@ -211,10 +222,12 @@ test('TC-PUB-12 Saving during review doesn’t change what readers get', async (
   const editor = await openAs((await newPerson('editor')).session)
   await openReview(editor, made.id, 1)
   await editor.getByRole('button', { name: 'Approve this version' }).click()
+  await answer(editor, 'Approve version 1?', 'Approve')
   await expect(editor.getByText('Approved. An admin can now publish this version.')).toBeVisible()
   const admin = await openAs((await newPerson('admin')).session)
   await admin.goto(`/review/${made.id}`)
   await admin.getByRole('button', { name: 'Publish this version' }).click()
+  await answer(admin, 'Publish version 1?', 'Publish')
   await expect(admin.getByText('Published. Readers now see this version.')).toBeVisible()
 
   await page.goto(`/tutorial/${made.slug}`)

@@ -9,6 +9,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
 import { loadFontsIn } from '@/utils/tutorialFonts'
 import { useAuthStore } from '@/stores/auth'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
@@ -17,6 +18,7 @@ import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
 const auth = useAuthStore()
+const confirm = useConfirm()
 const tutorialId = String((route.params as { id?: string }).id ?? '')
 
 const tutorial = ref<Tutorial | null>(null)
@@ -62,6 +64,20 @@ const DONE: Record<string, string> = {
   publish: 'Published. Readers now see this version.',
 }
 
+// Names the version, so that the answer is about what was just read
+const QUESTION: Record<string, { title: string; message: string; accept: string }> = {
+  approve: {
+    title: 'Approve version {n}?',
+    message: 'You have read it as readers will see it. An admin can then publish it.',
+    accept: 'Approve',
+  },
+  publish: {
+    title: 'Publish version {n}?',
+    message: 'Readers see this version at once.',
+    accept: 'Publish',
+  },
+}
+
 const COL_SPAN: Record<number, string> = {
   1: 'col-span-12 md:col-span-1',
   2: 'col-span-12 md:col-span-2',
@@ -105,6 +121,12 @@ async function load() {
 }
 
 async function act(action: string) {
+  const question = QUESTION[action]
+  if (question) {
+    const title = question.title.replace('{n}', String(versionNumber.value ?? ''))
+    const message = `“${tutorial.value?.title}”. ${question.message}`
+    if (!(await confirm({ ...question, title, message }))) return
+  }
   acting.value = action
   message.value = ''
   try {
@@ -137,7 +159,7 @@ onMounted(load)
         <button
           v-for="a in actions"
           :key="a.action"
-          :disabled="!!acting"
+          :disabled="!!acting || (a.primary && !pageTree)"
           class="rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50"
           :class="
             a.primary
@@ -159,7 +181,7 @@ onMounted(load)
 
     <main
       v-else-if="pageTree && tutorial"
-      class="mx-auto px-6 py-10"
+      class="mx-auto px-6 py-10 page-content"
       :style="{ maxWidth: pageTree.canvas_max_width ?? '56rem' }"
     >
       <div class="grid grid-cols-12 gap-x-4 gap-y-8">

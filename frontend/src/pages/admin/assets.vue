@@ -17,9 +17,12 @@ import {
 } from '@/composables/useAssets'
 import AssetDetailPanel from '@/components/admin/AssetDetailPanel.vue'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
-import { problemKind, uploadErrorMessage } from '@/utils/apiError'
+import { useConfirm } from '@/composables/useConfirm'
+import { apiErrorMessage, apiProblem, problemKind, uploadErrorMessage } from '@/utils/apiError'
+import { inUseQuestion } from '@/utils/questions'
 
 const auth = useAuthStore()
+const confirm = useConfirm()
 
 const SVG: Record<string, string> = {
   dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
@@ -707,18 +710,32 @@ function clearSelection() {
   bulkTagInput.value = ''
 }
 
+/** False when some files are in use and the person leaves them where they are. */
+async function moveToTrash(ids: string[]): Promise<boolean> {
+  try {
+    await api.post('/assets/bulk-delete', { ids })
+    return true
+  } catch (err) {
+    const problem = apiProblem(err)
+    if (problemKind(err) !== 'file-in-use' || !problem) throw err
+    if (!(await confirm(inUseQuestion(problem, ids.length)))) return false
+    await api.post('/assets/bulk-delete', { ids, force: true })
+    return true
+  }
+}
+
 async function bulkDelete() {
   if (!selectedIds.value.size) return
   bulkActioning.value = true
   try {
     const ids = [...selectedIds.value]
-    await api.post('/assets/bulk-delete', { ids })
+    if (!(await moveToTrash(ids))) return
     assets.value = assets.value.filter(a => !selectedIds.value.has(a.id))
     total.value = Math.max(0, total.value - ids.length)
     showToast(`${ids.length} asset${ids.length !== 1 ? 's' : ''} moved to trash`, 'ok')
     clearSelection()
-  } catch {
-    showToast('Bulk delete failed', 'err')
+  } catch (err) {
+    showToast(apiErrorMessage(err) ?? 'Bulk delete failed', 'err')
   } finally {
     bulkActioning.value = false
   }

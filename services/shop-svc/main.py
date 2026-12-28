@@ -6,9 +6,11 @@ from config import settings
 from db import mongodb, redis
 from routers import products as products_router
 from services.seeder import ensure_indexes, seed_products
+from techlearn_common.bodies import LargeBodiesNeedSignIn
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
+from utils.auth import decode_access_token
 
 configure_logging()
 
@@ -37,6 +39,7 @@ app = FastAPI(
     redoc_url="/redoc" if _API_DOCS else None,
     openapi_url="/openapi.json" if _API_DOCS else None,
 )
+app.add_middleware(LargeBodiesNeedSignIn, check=decode_access_token)
 app.add_middleware(SecurityHeadersMiddleware)
 add_problem_details(app)
 

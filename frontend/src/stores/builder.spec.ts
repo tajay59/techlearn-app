@@ -954,6 +954,24 @@ describe('the editing lock', () => {
     expect(put).not.toHaveBeenCalled()
   })
 
+  it('waits for its own release when the same tutorial is opened again', async () => {
+    const answer = answerLater()
+    const store = await open()
+    await store.acquireLock()
+    remove.mockReturnValueOnce(answer.promise)
+    void store.releaseLock()
+    store.reset()
+    post.mockClear()
+
+    await store.loadTutorial(ID)
+    const taking = store.acquireLock()
+    await flushPromises()
+    expect(post).not.toHaveBeenCalled()
+    answer.arrive({ data: {} })
+    expect(await taking).toBe(true)
+    expect(post).toHaveBeenCalledOnce()
+  })
+
   it('refused after the author left says nothing about the next tutorial', async () => {
     const answer = answerLater()
     post.mockReturnValueOnce(answer.promise)
@@ -1057,6 +1075,53 @@ describe('leaving the builder', () => {
       localSavedAt: null,
       syncedAt: null,
       pendingRecovery: null,
+    })
+  })
+})
+
+describe('the settings drawer', () => {
+  const field = (value: string) => ({ questions: [{ question_text: value }] })
+
+  it('follows its block through undo and redo, and starts its panel afresh', async () => {
+    const store = await open()
+    const ui = useBuilderUIStore()
+    const id = store.addBlock('quiz', field('Old'))
+    ui.showDrawer(store.pageTree.layout[0])
+    store.updateProp(id, 'questions', field('New').questions)
+    const before = ui.drawerRefreshes
+
+    store.undo()
+    expect(ui.drawerBlock).toBe(store.pageTree.layout[0])
+    expect(ui.drawerBlock?.props).toEqual(field('Old'))
+    store.redo()
+    expect(ui.drawerBlock?.props).toEqual(field('New'))
+    expect(ui.drawerRefreshes).toBe(before + 2)
+  })
+
+  it('closes when undo takes its block away', async () => {
+    const store = await open()
+    const ui = useBuilderUIStore()
+    const id = store.addBlock('quiz')
+    ui.selectBlock(id)
+    ui.showDrawer(store.pageTree.layout[0])
+    store.undo()
+    expect(ui).toMatchObject({ drawerBlock: null, openDrawer: false, selectedId: null })
+  })
+})
+
+describe('typing with a long history', () => {
+  it('copies the page, not the history, at each key press', async () => {
+    const store = await open()
+    const id = store.addBlock('paragraph', { text: '' })
+    for (let i = 0; i < 60; i++) store.addBlock('heading')
+    store.updateProp(id, 'text', 'a')
+    const copies = vi.spyOn(JSON, 'stringify')
+    store.updateProp(id, 'text', 'ab')
+    expect(copies).toHaveBeenCalledOnce()
+    copies.mockRestore()
+    await localCopy(s => {
+      expect(s?.pageTree.layout[0].props).toEqual({ text: 'ab' })
+      expect(s?.undoStack).toHaveLength(50)
     })
   })
 })

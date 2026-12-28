@@ -90,15 +90,17 @@ export const useBuilderStore = defineStore('builder', () => {
   function _persistToIDB() {
     if (!tutorialId.value) return
     localSavedAt.value = Date.now()
+    // This runs at every key press, so the history goes in as it is, read past
+    // Vue: its pages are copies already, which nothing changes any more. Copying
+    // up to 50 pages again made typing slow.
+    const undo = [...toRaw(undoStack.value)]
     // The step of typing under way counts too: recovery can undo it.
-    const undo = pendingSnapshot
-      ? [...undoStack.value, pendingSnapshot].slice(-UNDO_LIMIT)
-      : undoStack.value
+    if (pendingSnapshot) undo.push(pendingSnapshot)
     idbPersist(
       tutorialId.value,
       deepClone(pageTree.value),
-      deepClone(undo),
-      deepClone(pendingSnapshot ? [] : redoStack.value),
+      undo.slice(-UNDO_LIMIT),
+      pendingSnapshot ? [] : [...toRaw(redoStack.value)],
       syncedAt.value,
     ).catch(() => {
       /* IDB unavailable — not fatal */
@@ -112,6 +114,13 @@ export const useBuilderStore = defineStore('builder', () => {
     isDirty.value = true
     syncedAt.value = null
     _persistToIDB()
+  }
+
+  // Another page in place of the one on screen: the settings drawer goes on with
+  // the block's new copy, or closes if the block isn't in it.
+  function _replaceTree(tree: PageTree) {
+    pageTree.value = tree
+    useBuilderUIStore().refreshDrawer(id => findBlock(pageTree.value.layout, id))
   }
 
   function _pushUndo(state: PageTree) {
@@ -150,7 +159,7 @@ export const useBuilderStore = defineStore('builder', () => {
     _flushPendingSnapshot()
     if (!undoStack.value.length) return
     redoStack.value.push(deepClone(pageTree.value))
-    pageTree.value = undoStack.value.pop()!
+    _replaceTree(undoStack.value.pop()!)
     _changed()
   }
 
@@ -159,7 +168,7 @@ export const useBuilderStore = defineStore('builder', () => {
     _flushPendingSnapshot()
     if (!redoStack.value.length) return
     undoStack.value.push(deepClone(pageTree.value))
-    pageTree.value = redoStack.value.pop()!
+    _replaceTree(redoStack.value.pop()!)
     _changed()
   }
 
@@ -347,7 +356,7 @@ export const useBuilderStore = defineStore('builder', () => {
   async function _loadFromServer(id: string, unwanted = () => false): Promise<boolean> {
     const res = await api.get<PageTree>(`/tutorials/${id}/page-tree`)
     if (tutorialId.value !== id || unwanted()) return false
-    pageTree.value = migratePageTree(res.data)
+    _replaceTree(migratePageTree(res.data))
     isDirty.value = false
     syncedAt.value = Date.now()
     localSavedAt.value = Date.now()
@@ -357,7 +366,7 @@ export const useBuilderStore = defineStore('builder', () => {
   async function resumeFromIDB() {
     const session = pendingRecovery.value
     if (!session) return
-    pageTree.value = migratePageTree(session.pageTree)
+    _replaceTree(migratePageTree(session.pageTree))
     undoStack.value = session.undoStack.map(migratePageTree)
     redoStack.value = session.redoStack.map(migratePageTree)
     localSavedAt.value = session.savedAt
@@ -394,18 +403,33 @@ export const useBuilderStore = defineStore('builder', () => {
     return false
   }
 
-  async function _giveBackLock(id: string) {
-    try {
-      await api.delete(`/tutorials/${id}/lock/release`)
-    } catch {
-      /* already gone */
-    }
+  // Locks on their way back. Opening the same tutorial again waits for its own:
+  // a release that arrives late would give back the new lock.
+  const releasing = new Map<string, Promise<void>>()
+
+  function _giveBackLock(id: string): Promise<void> {
+    const release = api
+      .delete(`/tutorials/${id}/lock/release`)
+      .then(
+        () => {},
+        () => {}, // already gone
+      )
+      .finally(() => {
+        if (releasing.get(id) === release) releasing.delete(id)
+      })
+    releasing.set(id, release)
+    return release
   }
 
   async function acquireLock(): Promise<boolean> {
     const id = tutorialId.value
     if (!id) return false
     try {
+      const release = releasing.get(id)
+      if (release) {
+        await release
+        if (tutorialId.value !== id) return false
+      }
       if (!(await _takeLock(id))) return false
       _startHeartbeat(id)
       return true

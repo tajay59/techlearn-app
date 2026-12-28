@@ -34,7 +34,7 @@ from services.asset_service import (
     resize_image,
     save_file,
 )
-from services.usage import find_uses
+from services.usage import find_uses, find_uses_of_any
 from storage import storage
 from techlearn_common.mongo import Database, Document
 from techlearn_common.paging import DEFAULT_PER_PAGE, MAX_PER_PAGE, Paging
@@ -1103,6 +1103,8 @@ async def delete_asset(
 
 class BulkDeleteBody(BaseModel):
     ids: list[str] = Field(..., min_length=1, max_length=200)
+    # Also the files that are in use, once the caller has seen where
+    force: bool = False
 
 
 @router.post("/bulk-delete", status_code=200)
@@ -1114,6 +1116,30 @@ async def bulk_delete_assets(
     user_id, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
+    if not body.force:
+        # Those in the trash already don't count: nothing changes for them.
+        ids: list[str] = await db.assets.distinct(
+            "_id", {"_id": {"$in": body.ids}, "deleted_at": None}
+        )
+        used_by, places, used = await find_uses_of_any(db, ids)
+        # As for one file, also a use that isn't saved yet.
+        refs = await db.asset_refs.find({"asset_id": {"$in": ids}}).to_list(length=1000)
+        used_by |= {r["tutorial_id"] for r in refs}
+        used |= {r["asset_id"] for r in refs}
+        if used:
+            tutorials = await _tutorials(db, used_by)
+            raise Problem(
+                "file-in-use",
+                f"{len(used)} of these files are in use, so nothing was moved to the trash."
+                if len(used) > 1
+                else "One of these files is in use, so nothing was moved to the trash.",
+                asset_ids=sorted(used),
+                tutorials=[
+                    {"id": tutorial_id, "title": t.get("title", "Untitled")}
+                    for tutorial_id, t in tutorials.items()
+                ],
+                places=places,
+            )
     now = datetime.now(UTC)
     result = await db.assets.update_many(
         {"_id": {"$in": body.ids}, "deleted_at": None},

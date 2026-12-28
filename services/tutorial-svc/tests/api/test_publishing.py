@@ -190,6 +190,91 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
     assert await status_of(db, tutorial_id) == "published"
 
 
+async def written_by(api, db, tokens, role: str, *staff: str):
+    """A saved draft of someone with `role`, and an account for them and for
+    each of `staff`: (its ID, its author, the others)."""
+    author, *others = (tokens.user(r) for r in (role, *staff))
+    for user, its_role in zip((author, *others), (role, *staff), strict=True):
+        await db.users.insert_one(
+            {
+                "_id": ObjectId(user.id),
+                "username": user.id,
+                "role": its_role,
+                "is_active": True,
+            }
+        )
+    tutorial_id = await create(api, author)
+    await save(api, tutorial_id, author, "By the staff")
+    return tutorial_id, author, others
+
+
+@pytest.mark.parametrize("role", ["editor", "admin"])
+async def test_staff_submit_their_own_and_someone_else_approves(api, db, tokens, role):
+    tutorial_id, author, (admin, editor) = await written_by(
+        api, db, tokens, role, "admin", "editor"
+    )
+    r = await act(api, tutorial_id, "submit", author)
+    assert r.status_code == 200, r.text
+    r = await act(api, tutorial_id, "approve", author)
+    assert (r.status_code, r.json()["detail"]) == (
+        403,
+        "Someone else has to approve a tutorial you wrote or submitted",
+    )
+    assert await status_of(db, tutorial_id) == "in_review"
+    assert (await act(api, tutorial_id, "approve", editor)).status_code == 200
+    stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    assert stored["workflow"]["approved_own"] is False
+    assert (await act(api, tutorial_id, "publish", admin)).status_code == 200
+
+
+async def test_the_only_admin_may_approve_their_own_and_it_is_recorded(api, db, tokens):
+    """TC-PUB-20, its second step"""
+    tutorial_id, admin, (second, _) = await written_by(
+        api, db, tokens, "admin", "admin", "editor"
+    )
+    assert (await act(api, tutorial_id, "submit", admin)).status_code == 200
+    assert (await act(api, tutorial_id, "approve", admin)).status_code == 403
+    # An account that is switched off can't approve anything.
+    await db.users.update_one(
+        {"_id": ObjectId(second.id)}, {"$set": {"is_active": False}}
+    )
+    assert (await act(api, tutorial_id, "approve", admin)).status_code == 200
+    stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    assert stored["workflow"]["approved_own"] is True
+    assert stored["workflow"]["approved_by"] == admin.id
+
+
+async def test_the_only_editor_may_not_approve_their_own(api, db, tokens):
+    tutorial_id, editor, _ = await written_by(api, db, tokens, "editor")
+    assert (await act(api, tutorial_id, "submit", editor)).status_code == 200
+    assert (await act(api, tutorial_id, "approve", editor)).status_code == 403
+
+
+async def test_whoever_submits_for_a_deleted_author_does_not_approve(api, db, tokens):
+    tutorial_id, author, (admin, second) = await written_by(
+        api, db, tokens, "author", "admin", "admin"
+    )
+    await db.users.delete_one({"_id": ObjectId(author.id)})
+    assert (await act(api, tutorial_id, "submit", admin)).status_code == 200
+    assert (await act(api, tutorial_id, "approve", admin)).status_code == 403
+    assert (await act(api, tutorial_id, "approve", second)).status_code == 200
+
+
+async def test_out_of_the_archive_readers_wait_for_a_new_review(api, db, tokens):
+    """TC-PUB-21"""
+    admin = tokens.user("admin")
+    tutorial_id, _ = await tutorial_in(api, db, "published", tokens)
+    assert (await act(api, tutorial_id, "archive", admin)).status_code == 200
+    assert await reads(api, db, tutorial_id) is None
+    r = await act(api, tutorial_id, "unarchive", admin)
+    assert (r.status_code, r.json()["status"]) == (200, "draft")
+    assert r.json()["approved_version_id"] is None
+    assert await reads(api, db, tutorial_id) is None
+    assert (await act(api, tutorial_id, "publish", admin)).status_code == 409
+    stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    assert stored["workflow"]["unarchived_by"] == admin.id
+
+
 # Who may do what, from which status, where it leads and what it announces
 # (ADR-0009, PRD PUB-1 to PUB-5). Written out here, not read from the router, so
 # a rule can't change without this table changing too.
@@ -201,6 +286,7 @@ WORKFLOW: dict[str, tuple[set[str], dict[str, str], str | None]] = {
     "publish": ({"admin"}, {"approved": "published"}, "tutorial.published"),
     "unpublish": ({"admin"}, {"published": "draft"}, "tutorial.unpublished"),
     "archive": ({"admin"}, dict.fromkeys(STATUSES, "archived"), None),
+    "unarchive": ({"admin"}, {"archived": "draft"}, None),
     "push-live": (
         {"editor", "admin"},
         {"published": "published"},
@@ -381,6 +467,10 @@ async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(
     assert problem["current_status"] == "draft"
     assert problem["allowed_actions"] == []  # only its author submits a draft
     assert await status_of(db, tutorial_id) == "draft"
+    editor = tokens.user("editor")
+    own = await create(api, editor)
+    r = await act(api, own, "approve", editor)
+    assert r.json()["allowed_actions"] == ["submit"]
 
 
 async def test_request_changes_unpins_the_reviewed_version(api, db, tokens):
@@ -407,7 +497,7 @@ async def test_a_refusal_says_what_the_caller_may_do_instead(api, db, tokens):
         "draft": ["submit", "archive"],
         "in_review": ["request-changes", "approve", "archive"],
         "approved": ["publish", "archive"],
-        "archived": [],
+        "archived": ["unarchive"],
     }
     for status, actions in allowed.items():
         reached = "draft" if status == "archived" else status

@@ -280,8 +280,12 @@ operations:
 
   POST /api/v1/assets/bulk-delete:
     summary: Move up to 200 files to the trash
-    description: Doesn't check whether tutorials use them, unlike the single delete (finding API-26).
+    description: |
+      When something uses one of them, nothing is moved: 409 `file-in-use`, with
+      the files (`asset_ids`), the `tutorials` and the other `places`. `force`
+      moves them all the same.
     roles: [editor, admin]
+    errors: [409]
     responses:
       "200":
         schema:

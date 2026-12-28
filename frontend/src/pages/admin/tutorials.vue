@@ -10,9 +10,12 @@ import api from '@/composables/useApi'
 import { allPages } from '@/utils/paging'
 import type { Track } from '@/types/tutorial'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { apiErrorMessage } from '@/utils/apiError'
+import { archiveQuestion } from '@/utils/questions'
 
 const auth = useAuthStore()
+const confirm = useConfirm()
 
 const SVG: Record<string, string> = {
   dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
@@ -277,6 +280,7 @@ const ACTION_DONE: Record<string, string> = {
   publish: 'Tutorial published',
   unpublish: 'Tutorial unpublished',
   archive: 'Tutorial archived',
+  unarchive: 'Tutorial is a draft again',
 }
 
 // Actions available per status + role
@@ -294,6 +298,8 @@ function availableActions(t: Tutorial): { label: string; action: string; danger?
     actions.push({ label: 'Unpublish', action: 'unpublish' })
   if (s !== 'archived' && role === 'admin')
     actions.push({ label: 'Archive', action: 'archive', danger: true })
+  if (s === 'archived' && role === 'admin')
+    actions.push({ label: 'Back to draft', action: 'unarchive' })
   if (role === 'admin') actions.push({ label: 'Delete', action: 'delete', danger: true })
 
   return actions
@@ -322,6 +328,8 @@ async function doAction(t: Tutorial, action: string) {
     deleteConfirm.value = t.id
     return
   }
+  if (action === 'archive' && !(await confirm(archiveQuestion('tutorial', t.title, t.status))))
+    return
   actioning.value = `${t.id}:${action}`
   try {
     await api.post(`/tutorials/${t.id}/${action}`)
