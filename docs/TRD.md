@@ -34,7 +34,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Hosting | TechLearn moves to its own server, at the same provider and data centre, by 2027-03-31 and before server-built pages ship | ENV-1, CAP-4 |
 | Server-built pages | A Vue render service (PRD READ-6) | Section 2.2, PERF-2 |
 | Media storage | The server's disk for now; Cloudflare R2 with a CDN later | CAP-3 |
-| Staging | None. The CI stack test and manual deploys with rollback are enough | Section 8 |
+| Staging | None. The CI stack test and deploys with rollback are enough | Section 8 |
 | Runtimes | Python 3.15 and Node 26, in the images and in CI | DEP-1 |
 | Dependencies | A lock file for each Python service | DEP-2 |
 | Monitoring | An external uptime check | OPS-1 |
@@ -193,7 +193,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 |---|---|---|---|
 | Development | A Windows PC with Docker Desktop | The backend in Docker (`docker-compose.yml`), built from source; Vite on `:5173`, proxying to Kong on `:8000` | `.gitattributes` forces LF line endings |
 | CI | GitHub-hosted Ubuntu runners | ruff, the smoke test of each service, vue-tsc and a Vite build, gitleaks, and (from TST-3) the Playwright suite against the whole stack; on `main`, the image build and the stack smoke test on the exact release images | CI reads the Python and Node versions from the Dockerfiles (since PR #14) |
-| Production, now | A VPS shared with other projects | Three Compose layers chosen by `COMPOSE_FILE` in the server's `.env`; TechLearn's nginx behind the server's edge proxy | Deploys are manual: deployment.md |
+| Production, now | A VPS shared with other projects | Three Compose layers chosen by `COMPOSE_FILE` in the server's `.env`; TechLearn's nginx behind the server's edge proxy | The server fetches a release that may deploy by itself; the others by hand (ADR-0032): deployment.md |
 | Production, from 2027-03-31 at the latest | TechLearn's own VPS, at the same provider and data centre as the shared server | The production layer, without the shared-host layer; TechLearn terminates its own TLS | ENV-1 |
 | Staging | None (decision of 2026-12-15) | | Releases are tried by the CI stack test. Load tests run against a local stack, or against the new server before it goes live |
 
@@ -224,7 +224,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | OPS-2 | Errors from the browser and from every service go to one error tracker | Dropped on 2026-12-22 (TQ-1). Errors are in the containers' logs |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
 | OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
-| OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
+| OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Merging a release pull request tags it, and the server deploys it by itself when its changelog entry says it may, else a person does ([ADR-0032](adr/0032-deploy-on-merge-pulled-by-the-server.md)) | Built; automatic deploys are switched off |
 
 ## 11. Build and dependencies
 

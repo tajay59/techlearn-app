@@ -116,6 +116,16 @@ content_type() { curl -s -o /dev/null -w '%{content_type}' "$@"; }
 [[ "$(curl -fsS "$BASE_URL/healthz")" == "ok" ]] || fail "nginx /healthz"
 pass "nginx /healthz"
 
+# Automatic deploys wait for this commit on the live site (ADR-0032). An image
+# built here has no commit; a published one must name the commit of its tag.
+site_commit="$(curl -fsS "$BASE_URL/version.json" | sed -nE 's/^\{"commit":"([0-9a-z]+)"\}$/\1/p')"
+if [[ "$MODE" == "pull" && "$TECHLEARN_TAG" == sha-* ]]; then
+  [[ "$site_commit" == "${TECHLEARN_TAG#sha-}"* ]] || fail "/version.json names '$site_commit', not $TECHLEARN_TAG"
+else
+  [[ -n "$site_commit" ]] || fail "/version.json names no commit"
+fi
+pass "/version.json names the commit"
+
 curl -fsS "$BASE_URL/" | grep -q '<div id="app"' || fail "SPA index.html not served at /"
 pass "SPA served at /"
 

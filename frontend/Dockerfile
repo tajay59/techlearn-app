@@ -26,6 +26,11 @@ FROM nginx:1.31-alpine
 RUN apk upgrade --no-cache
 COPY --from=nginx nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+# /version.json names the commit the site runs, so the release workflow and the
+# server can see that a deploy arrived (ADR-0032). Last, so that a new commit
+# doesn't rebuild the layers above.
+ARG GIT_SHA=unknown
+RUN printf '{"commit":"%s"}\n' "$GIT_SHA" > /usr/share/nginx/html/version.json
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1/healthz || exit 1

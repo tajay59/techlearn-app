@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploy a TechLearn release on the production server, or go back to the
 # previous one. Run it by hand, as root, from the server's checkout
-# (/opt/techlearn). Nothing runs it automatically: not CI, not Claude Code.
+# (/opt/techlearn). auto-deploy.sh, on the server, runs it for releases that may
+# deploy by themselves (ADR-0032). Nothing else does: not CI, not Claude Code.
 #
 #   scripts/deploy/deploy.sh 0.3.0            deploy version 0.3.0 (git tag v0.3.0)
 #   scripts/deploy/deploy.sh 0.3.0 --check    check and download only; nothing restarts
@@ -16,8 +17,9 @@
 # What it does, in order: checks the server and the release (the tag exists,
 # its Compose files accept this .env, enough disk), downloads the release's
 # images while the running version keeps serving, takes a backup, checks out
-# the tag, sets TECHLEARN_TAG, runs `docker compose up --wait`, checks
-# /healthz, writes a line to the deploy log and removes old TechLearn images.
+# the tag, sets TECHLEARN_TAG, runs `docker compose up --wait`, restarts Kong or
+# Mosquitto if its mounted settings file changed, checks /healthz, writes a line
+# to the deploy log and removes old TechLearn images.
 # It pulls only TechLearn's images and upstream images pinned by digest: a
 # shared tag such as redis:7-alpine is never pulled, because other projects on the
 # server use it.
@@ -380,6 +382,22 @@ main() {
       || fail "not every container became healthy: docker compose ps; docker compose logs --tail 50 <service>"
   fi
 
+  # Compose recreates a container when its definition changes, not when a file
+  # mounted into it does, and Kong and Mosquitto read theirs only at start. The
+  # checkout rewrites just the files that changed, so a file newer than the
+  # container's start hasn't been read yet.
+  local pair name file id started
+  for pair in kong:kong/kong.yml mosquitto:mosquitto/mosquitto.conf; do
+    name=${pair%%:*}; file=${pair#*:}
+    id=$(docker compose ps -q "$name" 2>/dev/null || true)
+    [ -n "$id" ] && [ -f "$file" ] || continue
+    started=$(date -d "$(docker inspect "$id" --format '{{.State.StartedAt}}')" +%s) || fail "couldn't read when $name started"
+    [ "$(stat -c %Y "$file")" -ge "$started" ] || continue
+    say "Restarting $name: $file changed"
+    { docker compose restart "$name" && docker compose up -d --no-build --no-deps --no-recreate --wait --wait-timeout "$WAIT_TIMEOUT" "$name"; } \
+      || fail "$name didn't come back after its restart: docker compose logs --tail 50 $name"
+  done
+
   local url ok=0
   url=$(env_get PUBLIC_BASE_URL .env)
   if [ -n "$url" ]; then
@@ -413,7 +431,7 @@ EOF
 }
 
 log_line() {
-  printf '%s %s %s %s %s %s %ss\n' "$(date -u +%FT%TZ)" "${SUDO_USER:-$(id -un 2>/dev/null || echo unknown)}" "$ACTION" \
+  printf '%s %s %s %s %s %s %ss\n' "$(date -u +%FT%TZ)" "${DEPLOY_BY:-${SUDO_USER:-$(id -un 2>/dev/null || echo unknown)}}" "$ACTION" \
     "${CUR_TAG:-none}" "$TAG" "$1" "$(( $(date +%s) - START ))" >> "$LOG" || warn "couldn't write $LOG"
 }
 

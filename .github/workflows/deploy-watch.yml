@@ -1,0 +1,87 @@
+# ---------------------------------------------------------------------------
+# Deploy watch (ADR-0032): sees a release that deploys by itself arrive.
+#
+# The production server fetches new versions itself; GitHub has no way into it.
+# So after a release, this asks the live site which commit it runs, waits until
+# that is the release, then runs the read-only checks. If the release doesn't
+# arrive or a check fails, this run fails and GitHub e-mails its owner.
+#
+# Repository variables: AUTO_DEPLOY ("on"), PRODUCTION_URL (https://…, no last /).
+#
+# Its own workflow, not a job of Release: a deploy that fails doesn't mean main
+# is red (main-red.yml), and waiting here holds up no other release run.
+# ---------------------------------------------------------------------------
+name: Deploy watch
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-watch
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Is it a release that deploys by itself?
+    if: >-
+      vars.AUTO_DEPLOY == 'on' && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - id: which
+        run: |
+          version=$(scripts/ci/release_version.sh subject "$(git log -1 --format=%s)")
+          if [ -z "$version" ]; then echo "not a release commit"; exit 0; fi
+          waits=$(scripts/deploy/auto-deploy.sh --waits CHANGELOG.md "" "$version")
+          if [ -n "$waits" ]; then
+            echo "$version waits for a person to deploy it" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  arrive:
+    name: Wait for it on the live site, then check the site
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      BASE_URL: ${{ vars.PRODUCTION_URL }}
+      VERSION: ${{ needs.release.outputs.version }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Wait until the live site runs this commit
+        run: scripts/ci/wait_for_deploy.sh "$BASE_URL" "$COMMIT" 50
+      - name: Read-only checks
+        run: bash scripts/verify_prod_readonly.sh "$BASE_URL"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Read-only browser checks (@prod)
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run test:prod
+      - name: Summary
+        run: echo "### $VERSION is live and passed its checks" >> "$GITHUB_STEP_SUMMARY"
