@@ -14,7 +14,7 @@ export class Builder {
     this.page = page
     this.bar = page.locator('.builder-shell > header')
     this.palette = page.getByRole('navigation').filter({ hasText: 'Components' })
-    this.drawer = page.getByRole('navigation').filter({ hasText: 'Properties' })
+    this.drawer = page.getByRole('dialog', { name: /settings$/ })
     this.blocks = page.locator('.block-row')
   }
 
@@ -31,7 +31,8 @@ export class Builder {
     await expect(this.bar.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   }
 
-  /** Add a block from the palette; it goes to the end of the page. */
+  /** Add a block from the palette, with none or the last one selected; it goes
+   *  to the end of the page. */
   async add(group: string, name: string): Promise<Locator> {
     const before = await this.blocks.count()
     const item = this.palette.getByText(name, { exact: true })

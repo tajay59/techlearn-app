@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, shallowRef } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 
 export const useBuilderUIStore = defineStore('builderUI', () => {
@@ -10,6 +10,9 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
   const componentDrawer = ref(true)
   // Set by BuilderImageHotspot when user clicks an existing pin; cleared by the drawer panel after handling
   const focusedPinId = ref<string | null>(null)
+
+  // The last block taken off the page, for the page to say so and move the focus
+  const removed = shallowRef<{ next: string | null } | null>(null)
 
   function selectBlock(id: string | null) {
     selectedId.value = id
@@ -27,7 +30,9 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     openDrawer.value = false
   }
 
-  function notifyBlockRemoved(id: string) {
+  /** `next` is the block that the keyboard goes on from. */
+  function notifyBlockRemoved(id: string, next: string | null = null) {
+    removed.value = { next }
     if (drawerBlock.value?.id === id) {
       openDrawer.value = false
       drawerBlock.value = null
@@ -54,6 +59,7 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     showDrawer,
     closeDrawer,
     notifyBlockRemoved,
+    removed,
     reset,
     componentDrawer,
     focusedPinId,

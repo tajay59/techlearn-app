@@ -187,7 +187,9 @@ const PIN_COLORS = [
                   :tutorial-id="builder.tutorialId ?? undefined"
                   :block-id="block.id"
                   @select="
-                    id => {
+                    (id, alt) => {
+                      // The library's words, unless this picture has its own
+                      if (alt && (!p.alt || id !== p.asset_id)) update('alt', alt)
                       update('asset_id', id)
                       update('src', '')
                     }

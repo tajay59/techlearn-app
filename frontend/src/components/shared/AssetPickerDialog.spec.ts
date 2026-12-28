@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import api from '@/composables/useApi'
+import PickerGrid from './asset-picker/PickerGrid.vue'
 import AssetPickerDialog from './AssetPickerDialog.vue'
 
 const asset = (n: number) => ({
@@ -44,6 +45,22 @@ it('keeps to the wanted purpose when it loads more', async () => {
   const lists = get.mock.calls.filter(([path]) => path === '/assets')
   expect(lists).toHaveLength(2)
   expect(lists[1][1]?.params).toMatchObject({ cursor: 'next', purpose: 'product' })
+})
+
+it('hands over how the library describes the picture', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      data: [{ ...asset(1), alt_text: 'An Uno board' }, asset(2)],
+      meta: { total: 2, next_cursor: null },
+    },
+  })
+  const dialog = await open()
+  const grid = dialog.getComponent(PickerGrid)
+  for (const n of [1, 2]) grid.vm.$emit('choose', asset(n))
+  expect(dialog.emitted('select')).toEqual([
+    [asset(1).id, 'An Uno board'],
+    [asset(2).id, ''],
+  ])
 })
 
 it('leaves the arrow keys to the search field', async () => {

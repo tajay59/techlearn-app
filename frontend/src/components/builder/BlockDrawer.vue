@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { storeToRefs } from 'pinia'
@@ -44,11 +45,22 @@ const ui = useBuilderUIStore()
 const block = computed(() => ui.drawerBlock!)
 const { openDrawer } = storeToRefs(ui)
 
+// The keyboard goes into the settings when they open, and back when they close.
+useFocusReturn(openDrawer)
+const heading = ref<HTMLElement | null>(null)
+watch(openDrawer, async isOpen => {
+  if (!isOpen) return
+  await nextTick()
+  heading.value?.focus({ preventScroll: true })
+})
+
+// Escape closes the settings, unless it is for a list or picker open on top:
+// asked in the capture phase, before that one hears the key and is gone.
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') ui.closeDrawer()
+  if (e.key === 'Escape' && !document.querySelector('.v-overlay--active')) ui.closeDrawer()
 }
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+onMounted(() => document.addEventListener('keydown', onKeydown, true))
+onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
 
 // Every field in the settings, unless it says otherwise
 const field = { density: 'compact', hideDetails: true }
@@ -121,6 +133,11 @@ const SIM_TYPES = new Set([
   <VNavigationDrawer
     location="right"
     temporary
+    tag="section"
+    role="dialog"
+    aria-modal="true"
+    retain-focus
+    aria-labelledby="block-settings-title"
     :model-value="ui.openDrawer"
     :width="400"
     color="surface"
@@ -137,8 +154,14 @@ const SIM_TYPES = new Set([
           class="sticky top-0 z-10 flex items-center gap-1 border-b border-b-border bg-b-card py-2 pl-4 pr-2"
         >
           <div class="mr-auto min-w-0">
-            <h2 class="truncate text-[15px] font-semibold leading-5">
+            <h2
+              id="block-settings-title"
+              ref="heading"
+              tabindex="-1"
+              class="truncate text-[15px] font-semibold leading-5 outline-none"
+            >
               {{ TYPE_LABEL[block.type] ?? block.type.replace(/_/g, ' ') }}
+              <span class="sr-only">settings</span>
             </h2>
             <p class="truncate text-[12px] text-b-muted">
               <span>Properties</span>

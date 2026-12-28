@@ -29,7 +29,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [boolean]
-  select: [assetId: string]
+  /** `alt`: how the library describes it, "" when it doesn't. */
+  select: [assetId: string, alt: string]
   'select-multiple': [assets: Asset[]]
 }>()
 
@@ -273,7 +274,8 @@ function confirm() {
   if (props.tutorialId && props.blockId) {
     registerRef(selected.value, props.tutorialId, props.blockId).catch(() => {})
   }
-  emit('select', selected.value)
+  const chosen = assets.value.find(a => a.id === selected.value)
+  emit('select', selected.value, chosen?.alt_text ?? '')
   close()
 }
 

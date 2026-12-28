@@ -163,7 +163,12 @@ export const useBuilderStore = defineStore('builder', () => {
     _changed()
   }
 
-  function addBlock(type: string, props: Record<string, unknown> = {}) {
+  /** At the end of the page, or right after the block `after`. */
+  function addBlock(
+    type: string,
+    props: Record<string, unknown> = {},
+    after: string | null = null,
+  ): string {
     if (inputBlocked.value) return ''
     _snapshot()
     const block = {
@@ -175,7 +180,13 @@ export const useBuilderStore = defineStore('builder', () => {
       props: deepClone(props), // the palette passes the same object each time
       children: [],
     } as AnyBlock
-    pageTree.value.layout.push(block)
+    const layout = pageTree.value.layout
+    const place = after ? layout.findIndex(b => b.id === after) : -1
+    if (place === -1) layout.push(block)
+    else {
+      layout.splice(place + 1, 0, block)
+      layout.forEach((b, i) => (b.display_order = i))
+    }
     _changed()
     return block.id
   }
@@ -186,11 +197,13 @@ export const useBuilderStore = defineStore('builder', () => {
     if (inputBlocked.value) return
     const parent = findParent(pageTree.value.layout, id)
     if (parent) return removeChildBlock(parent.id, id)
-    if (!pageTree.value.layout.some(b => b.id === id)) return
+    const place = pageTree.value.layout.findIndex(b => b.id === id)
+    if (place === -1) return
     _snapshot()
-    pageTree.value.layout = pageTree.value.layout.filter(b => b.id !== id)
+    const left = pageTree.value.layout.filter(b => b.id !== id)
+    pageTree.value.layout = left
     _changed()
-    useBuilderUIStore().notifyBlockRemoved(id)
+    useBuilderUIStore().notifyBlockRemoved(id, (left[place] ?? left[place - 1])?.id)
   }
 
   function addChildBlock(
@@ -239,7 +252,7 @@ export const useBuilderStore = defineStore('builder', () => {
         t.blockIds = t.blockIds.filter(id => id !== childId)
       })
     _changed()
-    useBuilderUIStore().notifyBlockRemoved(childId)
+    useBuilderUIStore().notifyBlockRemoved(childId, parentId)
   }
 
   function moveBlock(fromIndex: number, toIndex: number) {

@@ -3,7 +3,7 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useFontPairingStore } from '@/stores/fontPairing'
@@ -13,7 +13,9 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage, problemKind } from '@/utils/apiError'
+import { blockKind, blockTitle } from '@/utils/blockTitle'
 import { objectId } from '@/utils/objectId'
+import type { AnyBlock } from '@/types/tutorial'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
 import BuilderVersionPanel from '@/components/builder/BuilderVersionPanel.vue'
@@ -345,9 +347,71 @@ const savedAgo = computed(() => {
   return `${Math.round(diff / 3600)}h ago`
 })
 
-function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
-  builder.addBlock(type, defaultProps)
+// ── Blocks without the mouse ─────────────────────────────────────────────────
+const spoken = ref('') // what a screen reader is told
+
+const rowOf = (id: string) =>
+  document.querySelector<HTMLElement>(`.block-row [data-block-id="${CSS.escape(id)}"]`)
+const placeOf = (id: string) => builder.pageTree.layout.findIndex(b => b.id === id)
+
+/** "Heading Wire it up", as its bar names it. */
+function nameOf(block: AnyBlock) {
+  const [kind, words] = [blockKind(block), blockTitle(block)]
+  return words === kind ? kind : `${kind} “${words.slice(0, 60)}”`
 }
+
+async function show(id: string) {
+  await nextTick()
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  rowOf(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+}
+
+/** After the selected block, or at the end; then it is selected and in view. */
+async function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
+  const id = builder.addBlock(type, defaultProps, ui.selectedId)
+  if (!id) return
+  ui.selectBlock(id)
+  const place = placeOf(id)
+  spoken.value = `${blockKind(builder.pageTree.layout[place])} added, ${place + 1} of ${builder.pageTree.layout.length}`
+  await show(id)
+}
+
+async function moveBy(id: string, by: -1 | 1) {
+  const from = placeOf(id)
+  const to = from + by
+  const count = builder.pageTree.layout.length
+  if (blocked.value || from === -1 || to < 0 || to >= count) return
+  builder.moveBlock(from, to)
+  spoken.value = `${nameOf(builder.pageTree.layout[to])} moved to ${to + 1} of ${count}`
+  await show(id)
+  // Moving it on the page takes the focus away: the same button again, or the
+  // other one at the top and the bottom.
+  const button = (way: number) =>
+    rowOf(id)?.querySelector<HTMLButtonElement>(`[data-move="${way}"]:not(:disabled)`)
+  ;(button(by) ?? button(-by))?.focus({ preventScroll: true })
+}
+
+function onBlockKey(e: KeyboardEvent, id: string) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || ui.previewMode !== 'edit') return
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const on = e.target as HTMLElement
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName) || on.isContentEditable) return
+  e.preventDefault()
+  void moveBy(id, e.key === 'ArrowUp' ? -1 : 1)
+}
+
+watch(
+  () => ui.removed,
+  async now => {
+    if (!now) return
+    spoken.value = 'Block removed. Ctrl+Z brings it back.'
+    await nextTick()
+    // After the drawer has given back the focus, if the block was removed there
+    requestAnimationFrame(() => {
+      if (now.next) rowOf(now.next)?.querySelector<HTMLElement>('[data-edit]')?.focus()
+    })
+  },
+)
 
 async function submitForReview() {
   if (!tutorialId.value) return
@@ -649,6 +713,8 @@ async function handlePushLive() {
       </button>
     </header>
 
+    <p class="sr-only" aria-live="polite">{{ spoken }}</p>
+
     <!-- Body: palette | canvas | sidebar -->
     <VLayout class="relative flex-1 overflow-hidden">
       <BuilderPalette @add-block="onBlockAdded" />
@@ -676,7 +742,9 @@ async function handlePushLive() {
               <p class="text-[15px] font-medium text-b-ink">
                 Click a component from the left panel to add it
               </p>
-              <p class="mt-1 text-[13.5px] text-b-muted">Then drag the handle to reorder</p>
+              <p class="mt-1 text-[13.5px] text-b-muted">
+                Then drag it by its bar, or use the arrows in the bar, to reorder
+              </p>
             </div>
 
             <!-- Block list -->
@@ -696,11 +764,15 @@ async function handlePushLive() {
                 @dragover="onDragOver($event, index)"
                 @drop="onDrop($event, index)"
                 @dragend="onDragEnd"
+                @keydown="onBlockKey($event, block.id)"
               >
                 <BuilderBlock
                   :block="block"
                   :selected="ui.selectedId === block.id"
                   :preview="ui.previewMode !== 'edit'"
+                  :first="index === 0"
+                  :last="index === builder.pageTree.layout.length - 1"
+                  @move="by => moveBy(block.id, by)"
                   @select="ui.selectBlock(block.id)"
                   @remove="builder.removeBlock(block.id)"
                 />

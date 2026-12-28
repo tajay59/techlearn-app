@@ -69,10 +69,13 @@ function openPicker(slideIndex: number, field: 'image' | 'avatar') {
   pickerOpen.value = true
 }
 
-function onPickerSelect(assetId: string) {
+function onPickerSelect(assetId: string, alt = '') {
   if (!pickerTarget.value) return
   const { slideIndex, field } = pickerTarget.value
   if (field === 'image') {
+    // The library's words, unless this picture has its own
+    const slide = slides.value[slideIndex]
+    if (alt && (!slide?.alt || assetId !== slide.assetId)) updateSlide(slideIndex, 'alt', alt)
     updateSlide(slideIndex, 'assetId', assetId)
     updateSlide(slideIndex, 'src', '')
   } else {

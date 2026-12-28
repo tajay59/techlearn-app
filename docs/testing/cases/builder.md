@@ -47,8 +47,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. In the builder, click a paragraph in the palette, then a callout.
 2. Open the callout's settings with its Edit block button.
+3. Close them. Select the paragraph and click a note in the palette.
 
-**Expected:** Each block appears at the end of the page, at full width, with its default text. Step 2 opens the settings of the callout.
+**Expected:** Each block appears after the selected one, or at the end of the page, at full width, with its default text; it is selected and in view. Step 2 opens the settings of the callout. The note comes between the two.
 
 ### TC-BLD-06 Resize and move blocks
 
@@ -56,8 +57,11 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Drag the second paragraph above the first. Save, then preview.
 2. Resize the first block to half the width (6 of 12 columns).
+3. Without the mouse: Tab to a block's bar and use Move up and Move down, then Alt+Up and Alt+Down.
+4. Press Enter on Edit block, Tab through the settings, then Escape.
+5. Remove a block with its button.
 
-**Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
+**Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12). In step 3 the focus stays on the block, and a screen reader is told its new place. In step 4 the focus goes into the settings, stays there, and comes back to Edit block. After step 5 it is on the next block.
 
 ### TC-BLD-07 Remove and hide blocks
 

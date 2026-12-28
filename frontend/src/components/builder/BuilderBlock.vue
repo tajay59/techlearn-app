@@ -22,17 +22,33 @@
       <AppIcon :icon="icon(block.type)" size="16" />
       <span class="mr-auto truncate text-[12.5px] font-medium">{{ blockTitle(block) }}</span>
       <button
+        v-for="way in MOVES"
+        :key="way.by"
         type="button"
-        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on disabled:cursor-default disabled:opacity-40"
+        :title="way.title"
+        :aria-label="`Move ${blockTitle(block)} ${way.by < 0 ? 'up' : 'down'}`"
+        :data-move="way.by"
+        :disabled="way.by < 0 ? first : last"
+        @click.stop="emit('move', way.by)"
+      >
+        <AppIcon :icon="way.icon" size="16" />
+      </button>
+      <button
+        type="button"
+        data-edit
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
         title="Edit block"
+        :aria-label="`Edit ${blockTitle(block)}`"
         @click.stop="ui.showDrawer(block)"
       >
         <AppIcon icon="edit" size="16" />
       </button>
       <button
         type="button"
-        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
         title="Remove block"
+        :aria-label="`Remove ${blockTitle(block)}`"
         @click.stop="emit('remove')"
       >
         <AppIcon icon="close" size="16" />
@@ -199,6 +215,8 @@ const props = defineProps<{
   block: AnyBlock
   selected: boolean
   preview: boolean
+  first?: boolean
+  last?: boolean
 }>()
 
 const droppedFonts = computed(() => droppedFontsIn([props.block.style, props.block.props]))
@@ -229,7 +247,13 @@ const blockWrapperStyle = computed(() => {
 const emit = defineEmits<{
   (e: 'select'): void
   (e: 'remove'): void
+  (e: 'move', by: -1 | 1): void
 }>()
+
+const MOVES = [
+  { by: -1, title: 'Move up (Alt+Up)', icon: 'arrow_upward' },
+  { by: 1, title: 'Move down (Alt+Down)', icon: 'arrow_downward' },
+] as const
 
 const TYPE_ICON: Record<string, string> = {
   hero: 'web_asset',
