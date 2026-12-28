@@ -960,29 +960,29 @@ Search leaves out callouts, notes, section headings, tables and most other text 
 - that block IDs aren't empty;
 - that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
 
-It doesn't check `props` or `style`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+It doesn't check `props` or `style`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422; nginx refuses a save over 2 MB before that, with a 413. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
 
 ### 6.6 Schema versions and migrations
 
-**How migrations run.** When the builder loads a tree (from the server or from IndexedDB), `frontend/src/utils/blockMigrations.ts` upgrades it, and the next save stores it at the current version. Each step changes a prop only if the old prop is there and the new one isn't. The exception is 1.5 → 1.6, which rebuilds every accordion item and empties its `blockIds`.
+**How migrations run.** When the builder loads a tree (from the server or from IndexedDB), `frontend/src/utils/blockMigrations.ts` upgrades it, and the next save stores it at the current version. Each step changes a prop only if the old prop is there and the new one isn't. The exception is 1.5 → 1.6, which rebuilds the accordion items that have no `blockIds`. After the steps, whatever the version, `image`, `video` and `code_block` get today's names back (`asset_id`, `source_type`, `embed_url`, `line_numbers`, `copy_button`, `highlight_lines`, `line_height`), in `children` too: the first step renamed them until 0.15.0, and pages were saved like that. A tree in today's shape under an older number must come through unchanged: the pages written by `seed_tutorials.py` and `home_tracks_2026_12.py` until 0.15.0 say 1.0.
 
 | From → to | Changes |
 |---|---|
-| 1.0 → 1.1 | `image`: `asset_id` → `src`. `video`: `source_type` → `sourceType`, `embed_url` → `embedUrl`. `code_block`: `line_numbers` → `lineNumbers`, `copy_button` → `showCopy`, `highlight_lines` → `highlightLines`, `line_height` → `lineHeight`. `math_equation`: `latex` → `latex_source`; `displayMode` or `display` → `display_mode`. `mermaid`: `diagram` → `diagram_source`. MQTT blocks: `broker_id` → `brokerId`, `chart_type` → `chartType`, `window_seconds` → `windowSeconds`, `decimal_places` → `decimals`, `display_mode` → `displayMode` |
+| 1.0 → 1.1 | `math_equation`: `latex` → `latex_source`; `displayMode` or `display` → `display_mode`. `mermaid`: `diagram` → `diagram_source`. MQTT blocks: `broker_id` → `brokerId`, `chart_type` → `chartType`, `window_seconds` → `windowSeconds`, `decimal_places` → `decimals`, `display_mode` → `displayMode` |
 | 1.1 → 1.2 | `quiz`: `passScore` → `pass_score`, `showAnswers` → `show_answers`, `allowRetry` → `retry` |
 | 1.2 → 1.3 | `hero`: the flat `titleStyle` and `subtitleStyle` become `titleConfig` and `subtitleConfig` (text configuration) |
 | 1.3 → 1.4 | `poll`: `showResults` → `show_results_after` |
 | 1.4 → 1.5 | `tabs`: `tab_labels` → `tabs[]` (`id`, `label`, `align`, `blockIds`); `defaultTab` → `default_tab`; `tabStyle` → `tab_style`; `children_map` dropped |
-| 1.5 → 1.6 | `accordion`: items become `{id, title, align, blockIds: []}`, and the old text bodies are dropped; `defaultOpen` → `default_open` (emptied); `flush` dropped |
+| 1.5 → 1.6 | `accordion`: items become `{id, title, align, blockIds}`, and an item's old text becomes a paragraph block; `defaultOpen` → `default_open` (emptied); `flush` dropped |
 | 1.6 → 1.7 | `timeline`: `layout` → `side`; `connectorStyle` and `showDots` dropped; event `color` → `dot_color`, `date` → `opposite`, `description` → `body` |
 | 1.7 → 1.8 | `button`: `actionType` → `action_type`, `newTab` → `new_tab`, `icon` → `icon_start`; `style` → `variant` and `color`; sizes `sm`, `md`, `lg` → `small`, `default`, `large` |
 | Planned: 1.8 → 1.9 | `poll`: `options` become `{id, text}` objects, so votes survive edits; `show_results_after: true` → `results_visibility: "voters"` and `false` → `"nobody"`; the third value, `"everyone"`, is new (PRD LRN-6, C-9) |
 
 Gaps (DATA-10):
-- Migrations upgrade only the top-level `layout`, never `children`.
+- The steps upgrade only the top-level `layout`, never `children`.
 - The viewer doesn't migrate: readers get the stored tree exactly as it was saved.
 - The server doesn't know the current version.
-- A tree with an unknown version runs every step, including the one that empties accordions.
+- A tree with an unknown version runs every step.
 
 ---
 

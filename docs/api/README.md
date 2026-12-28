@@ -5,7 +5,7 @@
 | **Product** | TechLearn: interactive engineering tutorials ([PRD](../PRD.md)) |
 | **Owner** | tajay59 |
 | **Document status** | Draft 1, 2026-12-16. Records the product owner's decisions of 2026-12-16 (section 13). No questions remain open |
-| **Contract version** | 0.11.0: the API and events as built for TechLearn 0.15.0. 1.0.0 is planned (section 11) |
+| **Contract version** | 0.12.0: the API and events as built for TechLearn 0.15.1. 1.0.0 is planned (section 11) |
 | **Describes** | `main` at `07cb12e` (2026-12-16, PR #16). Written from the code, with every route checked against `kong/kong.yml`. PR #22 (open) changes no route or event |
 | **Related** | Documentation index #5 · TAD · [Data Schema](../DATA_SCHEMA.md) · [TRD](../TRD.md) · [CLAUDE.md](../../CLAUDE.md) · [EngSpec v2](../../TechLearn_EngSpec_v2_final.md) §21 |
 
@@ -87,7 +87,7 @@ As routes gain Pydantic response models in the code, their response entries in t
 
 ## 4. Conventions
 
-These describe contract 0.11.0, the code as built. Section 11 lists what changes in 1.0.0.
+These describe contract 0.12.0, the code as built. Section 11 lists what changes in 1.0.0.
 
 ### 4.1 Base URL and routing
 
@@ -153,7 +153,7 @@ Every service has `GET /api/v1/health`. It pings the service's dependencies and 
 | `403` | Signed in, but the role or ownership rule doesn't allow it |
 | `404` | Not found, or not visible to you (an unpublished tutorial for a reader). Also Kong's "no route" (4.1) |
 | `409` | The request conflicts with the current state: a workflow action in the wrong state, the tutorial changed meanwhile, the file is used by tutorials, the name is taken |
-| `413` | The upload is too large |
+| `413` | The upload or the request is too large. A request's body may be 1 MB, a page to save 2 MB; uploads have the limits of their kind of file |
 | `415` | The file type isn't accepted |
 | `422` | The request body or parameters don't match the schema |
 | `423` | The tutorial is locked by another editor |

@@ -10,6 +10,30 @@ Every release of TechLearn that has reached production, newest first, and the ch
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-28
+
+Images `0.15.1` · [app#139], [app#141] · API and events: contract 0.12.0
+
+**Release notes.** Older pages can be edited in the builder again: accordions, pictures and videos stay as they were. A request that is too large is refused at once, with a sentence that says what to do.
+
+### Upgrade
+
+- **From 0.15.0**, which production runs: nothing to add to `.env`, and Kong needs no restart. Deploy as usual, `git fetch -q --tags && bash <(git show v0.15.1:scripts/deploy/deploy.sh) 0.15.1`. From an older version, do the *Upgrade* steps of the versions in between too.
+- The database doesn't change, so going back with `deploy.sh --rollback` works. Don't edit older pages in the builder while 0.15.0 runs again.
+- A page to save may be 2 MB from now on, any other request 1 MB, and uploads keep their limits. To see whether a stored page is larger, run this from `/opt/techlearn` before the deploy; it only reads, and should print nothing:
+
+  ```sh
+  docker exec techlearn-mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin techlearn --eval "db.versions.aggregate([{ \$project: { tutorial_id: 1, version_number: 1, bytes: { \$bsonSize: \"\$page_tree\" } } }, { \$match: { bytes: { \$gt: 1800000 } } }]).forEach(v => print(v.tutorial_id, v.version_number, v.bytes))"'
+  ```
+
+### Changed
+
+- A request's body may be at most 1 MB, and a page to save 2 MB. A larger one gets a 413 with a sentence that says so, before a service reads it. Uploads keep the limits of their kind of file.
+
+### Fixed
+
+- Opening a page made with an older version number in the builder no longer empties its accordions or loses its pictures' and videos' addresses. Opening a page that was saved like that puts its pictures, videos and code blocks right; publish it again for readers to see it. Pages that readers see were never changed by opening them.
+
 ## [0.15.0] - 2026-12-26
 
 Images `0.15.0` · [app#132], [app#133], [app#134], [app#135] · API and events: contract 0.11.0
@@ -818,7 +842,8 @@ Defaults chosen while writing, which can be changed:
 | CLD-5 | An urgent fix ([Contribution guide](docs/CONTRIBUTING.md) section 4.9) may carry its own release: the fix's pull request also moves *Unreleased* under the new version. Rolling back is still quicker |
 | CLD-6 | Dependabot's updates go into the release pull request: one line per major update, and one line for each group of minor and patch updates |
 
-[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/tajay59/techlearn-app/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/tajay59/techlearn-app/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/tajay59/techlearn-app/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/tajay59/techlearn-app/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tajay59/techlearn-app/compare/v0.12.0...v0.13.0
@@ -927,3 +952,5 @@ Defaults chosen while writing, which can be changed:
 [app#133]: https://github.com/tajay59/techlearn-app/pull/133
 [app#134]: https://github.com/tajay59/techlearn-app/pull/134
 [app#135]: https://github.com/tajay59/techlearn-app/pull/135
+[app#139]: https://github.com/tajay59/techlearn-app/pull/139
+[app#141]: https://github.com/tajay59/techlearn-app/pull/141
