@@ -122,8 +122,9 @@ operations:
     description: |
       Only a video whose processing failed (else 400). Its uploader is told how it
       ends.
-    roles: [editor, admin]
-    errors: [400, 404]
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [400, 403, 404]
     responses:
       "202":
         schema: {$ref: '#/components/schemas/Ok'}

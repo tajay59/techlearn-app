@@ -18,6 +18,7 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/assets/bulk-delete` answers `409` (`file-in-use`) and moves nothing when one of the files is in use, with `asset_ids`, `tutorials` and `places`. Send `force: true` to move them all the same.
 - `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an editor or an admin for a tutorial they wrote.
 - `POST /api/v1/tutorials/{tutorial_id}/approve` and `POST /api/v1/series/{series_id}/approve` answer `403` to the author and to whoever submitted it. The exception is an admin when no other admin is active.
+- `POST /api/v1/assets/{asset_id}/retry-transcode` works for the uploader too, not only for editors and admins.
 - `POST …/request-changes`, for tutorials and series, also works on an approved one.
 - `tutorial_count` in `GET /api/v1/series/published` leaves out tutorials that were archived or deleted.
 - `POST /api/v1/series/{series_id}/submit` answers `409` when one of the tutorials is in another series.

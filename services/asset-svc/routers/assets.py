@@ -679,12 +679,12 @@ async def retry_transcode(
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
-    _, role = current_user
-    if role not in ("admin", "editor"):
-        raise HTTPException(status_code=403)
+    user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
+    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+        raise HTTPException(status_code=403)
     if asset.get("asset_type") != "video":
         raise HTTPException(status_code=400, detail="Asset is not a video")
     if asset.get("transcode_status") != "failed":
