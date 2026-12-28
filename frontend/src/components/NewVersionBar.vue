@@ -16,17 +16,35 @@ const reload = () => location.reload()
         get the new version.
       </p>
       <div class="flex gap-2">
-        <button type="button" class="btn-primary h-9 px-4 text-[13px]" @click="reload">
-          Reload
-        </button>
-        <button
-          type="button"
-          class="btn-secondary h-9 px-3 text-[13px]"
-          @click="partMissing = false"
-        >
-          Not now
-        </button>
+        <button type="button" class="act act-main" @click="reload">Reload</button>
+        <button type="button" class="act" @click="partMissing = false">Not now</button>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.act {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--b-border-2);
+  border-radius: var(--brand-radius);
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.act:hover {
+  background: var(--b-surface);
+}
+.act-main,
+.act-main:hover {
+  border-color: transparent;
+  background: var(--brand-primary);
+  color: var(--b-card);
+}
+.act:focus-visible {
+  outline: 2px solid var(--b-ink);
+  outline-offset: 2px;
+}
+</style>
