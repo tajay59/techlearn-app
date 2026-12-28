@@ -1,0 +1,13 @@
+# Installed to /etc/systemd/system/ (docs/deployment.md, "Automatic deploys").
+[Unit]
+Description=TechLearn: deploy a new release that may deploy by itself
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/techlearn/scripts/deploy/auto-deploy.sh
+# A backup, two starts of up to 10 minutes each with a second try, and the way back.
+TimeoutStartSec=90min
+PrivateTmp=true

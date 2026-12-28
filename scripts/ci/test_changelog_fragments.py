@@ -56,6 +56,11 @@ class ParseTest(unittest.TestCase):
     def test_unknown_heading(self):
         self.assertIn("isn't a heading", parse("### Improved\n\n- X.\n")[1][0])
 
+    def test_only_a_release_says_it_deploys_by_itself(self):
+        _, problems = parse("### Upgrade\n\n- **Deploys by itself.** Nothing to do.\n")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("only the release pull request", problems[0])
+
     def test_text_before_heading(self):
         self.assertIn("before the first heading", parse("- X.\n")[1][0])
 
