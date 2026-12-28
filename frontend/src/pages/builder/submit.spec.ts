@@ -137,3 +137,23 @@ it('leaving on a slow connection does not empty the tutorial opened next', async
   await flushPromises()
   expect(builder.tutorialId).toBe('the next one')
 })
+
+it('says that changes are unsaved, for how long, and that a save failed', async () => {
+  vi.useFakeTimers({ now: Date.now() })
+  page.unmount()
+  const builder = useBuilderStore()
+  builder.$patch({ isDirty: true, syncedAt: null, localSavedAt: Date.now() })
+  page = shallowMount(BuilderPage, {
+    global: { stubs: { AppIcon: true, VLayout: { template: '<div><slot /></div>' } } },
+  })
+  await vi.advanceTimersByTimeAsync(100)
+  builder.$patch({ isDirty: true, syncedAt: null, localSavedAt: Date.now() })
+  await flushPromises()
+  expect(page.text()).toMatch(/Unsaved\s+· kept on this device just now/)
+  await vi.advanceTimersByTimeAsync(20 * 60_000)
+  expect(page.text()).toContain('kept on this device 20m ago')
+  builder.saveFailed = true
+  await flushPromises()
+  expect(page.text()).toContain('Save failed: try again')
+  vi.useRealTimers()
+})

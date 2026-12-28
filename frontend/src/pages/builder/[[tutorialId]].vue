@@ -6,6 +6,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
+import { useIntervalFn, useNow } from '@vueuse/core'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { loadAllFonts } from '@/utils/tutorialFonts'
 import { openQuestion, useConfirm } from '@/composables/useConfirm'
@@ -355,10 +356,11 @@ function handleRedo() {
   builder.redo()
 }
 
+const now = useNow({ scheduler: tick => useIntervalFn(tick, 10_000) })
 const savedAgo = computed(() => {
   const ts = builder.localSavedAt
   if (!ts) return ''
-  const diff = Math.round((Date.now() - ts) / 1000)
+  const diff = Math.round((now.value.getTime() - ts) / 1000)
   if (diff < 5) return 'just now'
   if (diff < 60) return `${diff}s ago`
   if (diff < 3600) return `${Math.round(diff / 60)}m ago`
@@ -586,12 +588,19 @@ async function handlePushLive() {
           <AppIcon icon="warning" class="text-[13px]" />Not kept on this device: save now
         </span>
         <span
-          v-else-if="builder.localSavedAt && builder.syncedAt === null"
-          class="text-xs text-amber-500 flex items-center gap-1"
-          :title="`Last local save: ${savedAgo}`"
+          v-else-if="builder.saveFailed && builder.isDirty"
+          class="shrink-0 text-xs text-red-700 flex items-center gap-1"
+          title="Your changes are kept only in this browser, on this device."
         >
-          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />Saved locally
-          {{ savedAgo }}
+          <AppIcon icon="warning" class="text-[13px]" />Save failed: try again
+        </span>
+        <span
+          v-else-if="builder.localSavedAt && builder.syncedAt === null"
+          class="shrink-0 whitespace-nowrap text-xs text-amber-700 flex items-center gap-1"
+          :title="`Not saved to the site yet. Kept only in this browser, on this device, ${savedAgo}.`"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />Unsaved
+          <span class="hidden 2xl:inline">· kept on this device {{ savedAgo }}</span>
         </span>
       </div>
 

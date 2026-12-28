@@ -762,6 +762,7 @@ describe('saving', () => {
     const store = await open()
     store.addBlock('heading')
     await expect(store.saveManual()).rejects.toBe(reason)
+    expect(store.saveFailed).toBe(true)
     expect(store).toMatchObject({ isDirty: true, isSaving: false, syncedAt: null })
     expect((await reopen()).pendingRecovery?.pageTree.layout).toHaveLength(1)
   })

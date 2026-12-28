@@ -46,6 +46,7 @@ export const useBuilderStore = defineStore('builder', () => {
   // null = never saved locally, number = timestamp of last local write
   const localSavedAt = ref<number | null>(null)
   const notKept = ref(false) // the browser refused to keep a copy
+  const saveFailed = ref(false) // the last save; until one succeeds
   // null = unsynced local changes exist, number = timestamp of last server sync
   const syncedAt = ref<number | null>(null)
 
@@ -362,6 +363,7 @@ export const useBuilderStore = defineStore('builder', () => {
     syncedAt.value = null
     localSavedAt.value = null
     notKept.value = false
+    saveFailed.value = false
     pendingRecovery.value = null
     baseVersionId = 'unknown' // until it is loaded: a save asks first
     newerVersion.value = null
@@ -603,7 +605,10 @@ export const useBuilderStore = defineStore('builder', () => {
     saves.set(id, sending)
     try {
       const res = await sending
-      if (edits === opened) baseVersionId = res.data?.version_id
+      if (edits === opened) {
+        baseVersionId = res.data?.version_id
+        saveFailed.value = false
+      }
       // What was changed while this saved is still unsaved, here and in the
       // local copy.
       if (opened.count === sent) {
@@ -620,6 +625,7 @@ export const useBuilderStore = defineStore('builder', () => {
       } else if (edits === opened) _persistToIDB() // made from the new version now
       return res.data?.version_id
     } catch (err) {
+      if (edits === opened) saveFailed.value = true
       const newer = problemKind(err) === 'edited-meanwhile' ? apiProblem(err) : undefined
       if (newer?.version_id && edits === opened)
         newerVersion.value = {
@@ -650,6 +656,7 @@ export const useBuilderStore = defineStore('builder', () => {
     lockLost.value = false
     localSavedAt.value = null
     notKept.value = false
+    saveFailed.value = false
     syncedAt.value = null
     pendingRecovery.value = null
     baseVersionId = undefined
@@ -668,6 +675,7 @@ export const useBuilderStore = defineStore('builder', () => {
     lockLost,
     localSavedAt,
     notKept,
+    saveFailed,
     syncedAt,
     pendingRecovery,
     newerVersion,
