@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it } from 'vitest'
-import { createVuetify } from 'vuetify'
 import { useBuilderStore } from '@/stores/builder'
 import type { TextComponentConfig } from '@/types/blocks/textConfig'
 import LevelField from './parts/LevelField.vue'
@@ -54,7 +53,12 @@ it('opens on the words, and warns about a second H1 made with the level', () => 
       modelValue: undefined,
       textValue: 'Ohm’s law',
     },
-    global: { ...global, plugins: [createVuetify()] },
+    global: {
+      stubs: {
+        ...global.stubs,
+        VTextarea: { props: ['modelValue'], template: '<textarea :value="modelValue" />' },
+      },
+    },
   })
   expect(panel.find('textarea').element.value).toBe('Ohm’s law')
   expect(panel.text()).not.toContain('Screen readers and search')

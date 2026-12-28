@@ -16,7 +16,15 @@ const mountDeck = () =>
       block: { id: 'b', type: 'flashcard_deck', props: { cards } } as unknown as AnyBlock,
       tutorialId: '',
     },
-    global: { plugins: [createVuetify()], stubs: { AppIcon: true } },
+    global: {
+      plugins: [createVuetify()],
+      stubs: {
+        AppIcon: true,
+        VBtn: { template: '<button><slot /></button>' },
+        VChip: { template: '<span><slot /></span>' },
+        VProgressLinear: true,
+      },
+    },
   })
 
 let deck: ReturnType<typeof mountDeck>
