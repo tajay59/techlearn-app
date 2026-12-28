@@ -78,7 +78,7 @@
             v-if="!isMobile"
             ref="bgVideoEl"
             class="absolute inset-0 w-full h-full object-cover"
-            :autoplay="bgVideoAutoplay !== false"
+            :autoplay="playVideo"
             :muted.prop="bgVideoMuted !== false"
             :loop="bgVideoLoop !== false"
             playsinline
@@ -255,6 +255,7 @@
 </template>
 
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { textTag } from '@/utils/safeTag'
 import { safeLink } from '@/utils/safeUrl'
@@ -311,6 +312,7 @@ function _onResize(entries: ResizeObserverEntry[]) {
 // ── Cleanup tracking ───────────────────────────────────────────────────────
 const triggers: ScrollTrigger[] = []
 const tweens: gsap.core.Tween[] = []
+const calm = calmMotion()
 const hoverCleanups: Array<() => void> = []
 
 function killAll() {
@@ -450,6 +452,7 @@ function initHoverEffect(
 ) {
   if (!el || !hover?.type || hover.type === 'none') return
   const type = hover.type
+  if (calm && (type === 'lift' || type === 'scale')) return
   const dur = hover.duration ?? 0.2
 
   const enter = () => {
@@ -491,7 +494,7 @@ function initDotPulse() {
 
 // ── 3. CTA magnetic hover ──────────────────────────────────────────────────
 function onCtaMove(e: MouseEvent, el: HTMLElement | null) {
-  if (!el) return
+  if (!el || calm) return
   const { left, top, width, height } = el.getBoundingClientRect()
   gsap.to(el, {
     x: (e.clientX - left - width / 2) * 0.28,
@@ -565,10 +568,12 @@ onMounted(() => {
     _ro.observe(heroEl.value)
   }
 
-  initEntrance()
-  initDotPulse()
-  initGradientDrift()
-  initBgAnimation()
+  if (!calm) {
+    initEntrance()
+    initDotPulse()
+    initGradientDrift()
+    initBgAnimation()
+  }
   initHoverEffect(titleEl.value, props.titleConfig?.interaction?.hover)
   initHoverEffect(subtitleEl.value, props.subtitleConfig?.interaction?.hover)
 })
@@ -585,10 +590,13 @@ watch(
   () => {
     tweens.forEach(t => t.kill())
     tweens.length = 0
+    if (calm) return
     initGradientDrift()
     initBgAnimation()
   },
 )
+
+const playVideo = computed(() => props.bgVideoAutoplay !== false && !calmMotion())
 
 // Fires once when the video element is mounted (ref goes null → element).
 // Needed because browsers check the DOM property `video.muted`, not the
@@ -599,7 +607,7 @@ watch(
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) v.play().catch(() => undefined)
+    if (playVideo.value) v.play().catch(() => undefined)
   },
   { flush: 'post' },
 )
@@ -612,7 +620,7 @@ watch(
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) {
+    if (playVideo.value) {
       v.play().catch(() => undefined)
     } else {
       v.pause()

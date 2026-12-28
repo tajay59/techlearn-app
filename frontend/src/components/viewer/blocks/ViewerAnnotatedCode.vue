@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { textOn } from '@/utils/cssColour'
 import { ref, computed, watch, onMounted, nextTick, useId } from 'vue'
 import gsap from 'gsap'
@@ -101,6 +102,8 @@ function stepTo(idx: number) {
   focusAnnotation(ann.id, prev !== clamped)
 }
 
+const calm = calmMotion()
+
 function focusAnnotation(id: string, animate = true) {
   const prev = activeId.value
   activeId.value = id
@@ -109,8 +112,8 @@ function focusAnnotation(id: string, animate = true) {
   nextTick(() => {
     const card = cardEls.value[sortedAnnotations.value.findIndex(a => a.id === id)]
     if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      if (animate) pulseCard(card)
+      card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+      if (animate && !calm) pulseCard(card)
     }
     // Flash code line
     const ann = sortedAnnotations.value.find(a => a.id === id)
@@ -118,7 +121,7 @@ function focusAnnotation(id: string, animate = true) {
   })
 
   // Step-through slide transition
-  if (animate && prev && prev !== id && isSidebar.value) {
+  if (animate && !calm && prev && prev !== id && isSidebar.value) {
     const fromIdx = sortedAnnotations.value.findIndex(a => a.id === prev)
     const toIdx = sortedAnnotations.value.findIndex(a => a.id === id)
     const dir = toIdx > fromIdx ? 1 : -1

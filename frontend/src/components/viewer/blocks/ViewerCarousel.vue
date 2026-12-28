@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed } from 'vue'
 
 interface CarouselSlide {
@@ -104,7 +105,7 @@ const shellStyle = computed(() => {
         :hide-delimiters="!showDelimiters"
         hide-delimiter-background
         :class="{ 'with-dots': showDelimiters }"
-        :cycle="!!cycle"
+        :cycle="!!cycle && !calmMotion()"
         :interval="interval ?? 3000"
         :progress="progressBar ? progressColor || 'var(--brand-primary)' : false"
       >

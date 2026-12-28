@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { FontStyle, TextAlignment, TypographyConfig } from '@/types/blocks/textConfig'
 import { VARIABLE_FONT_AXES } from '@/types/blocks/textConfig'
 import { WEIGHT_OPTIONS } from '@/composables/useBlockPanel'
+import type { ContrastResult } from '@/utils/accessibilityChecks'
 import FontField from '../FontField.vue'
 import ChoiceBar from '../parts/ChoiceBar.vue'
 import ColourField from '../parts/ColourField.vue'
@@ -11,7 +12,12 @@ import ResponsiveInput from './ResponsiveInput.vue'
 import TextShadowInput from './TextShadowInput.vue'
 import { applyColorOpacity, colorToBaseHex, INHERITED_TEXT, opacityOf } from './colour'
 
-const props = defineProps<{ typo: TypographyConfig }>()
+const props = defineProps<{
+  typo: TypographyConfig
+  contrast: ContrastResult
+  /** Large text may have less contrast (WCAG 1.4.3). */
+  large: boolean
+}>()
 const emit = defineEmits<{ patch: [update: Partial<TypographyConfig>] }>()
 
 const showMore = ref(false)
@@ -109,6 +115,12 @@ const FONT_STYLE_OPTIONS: { label: string; value: FontStyle }[] = [
         @update:model-value="emit('patch', { color: $event })"
         @pick="emit('patch', { color: applyColorOpacity($event, opacity) })"
       />
+      <p role="status" class="text-[12.5px] text-st-danger">
+        <template v-if="contrast.level === 'fail'">
+          <AppIcon icon="warning" class="mr-1 text-[14px]" aria-hidden="true" />Hard to read here:
+          {{ contrast.ratio?.toFixed(1) }}:1. Aim for {{ large ? '3' : '4.5' }}:1 or more.
+        </template>
+      </p>
       <div class="mt-3 flex justify-between">
         <span class="insp-label">Opacity</span>
         <span class="insp-value">{{ opacity }}%</span>

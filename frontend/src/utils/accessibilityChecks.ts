@@ -1,132 +1,112 @@
-import { contrastRatio, wcagLevel, parseRgb } from './wcagContrast'
-import type { WcagLevel } from './wcagContrast'
-import type { HeroProps } from '@/types/blocks/hero'
-
-export type ContrastSource = 'element' | 'hero' | 'fallback'
+import { opacityOf } from '@/components/builder/panels/title-config/colour'
+import type { AnyBlock } from '@/types/tutorial'
+import { contrastRatio, parseRgb, wcagLevel, type WcagLevel } from './wcagContrast'
 
 export interface ContrastResult {
-  /** Raw WCAG contrast ratio (1–21). null if the text color couldn't be parsed. */
+  /** WCAG contrast ratio (1 to 21), or null if it can't be measured. */
   ratio: number | null
-  /** Highest WCAG level achieved. null if ratio is null. */
   level: WcagLevel | null
-  /** The background color string that was used for the calculation. */
+  /** The colour behind the text that the ratio is for. */
   background: string
-  /**
-   * True when the background is an estimate (gradient first-stop, image/video overlay).
-   * The UI should prefix the ratio display with "~".
-   */
-  approximate: boolean
-  /** Which tier supplied the background. */
-  source: ContrastSource
+  /** There are several colours behind the text; this is the worst of them. */
+  worst: boolean
+  source: 'manual' | 'text' | 'block' | 'picture' | 'page'
 }
 
-// ── Internal helpers ──────────────────────────────────────────────────────────
+type Rgb = [number, number, number]
 
-/**
- * Extract the first colour stop from a CSS gradient string, e.g.
- * "linear-gradient(135deg, #ff0000 0%, #0000ff 100%)" → "#ff0000"
- * Returns null if no colour can be found.
- */
-function _firstGradientStop(gradient: string): string | null {
-  // Match the first hex or rgb/hsl token after the opening paren + optional direction
-  const m = gradient.match(/(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\))/)
-  return m ? m[1] : null
+const PAGE = '#ffffff'
+const COLOURS = /#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]+\)/gi
+
+/** The value of a theme colour such as `var(--hero-bg)`, on this page. */
+function themeValue(css: string): string {
+  const name = /^var\((--[\w-]+)\)$/.exec(css.trim())?.[1]
+  return name ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : css
+}
+
+const hex = (rgb: Rgb) => `#${rgb.map(n => Math.round(n).toString(16).padStart(2, '0')).join('')}`
+
+/** `over` at a strength of 0 to 1 on `under`. */
+function blend(over: string, strength: number, under: string): string | null {
+  const [a, b] = [parseRgb(over), parseRgb(under)]
+  if (!a || !b) return null
+  const share = Math.max(0, Math.min(1, strength))
+  return hex(a.map((n, i) => n * share + b[i] * (1 - share)) as Rgb)
+}
+
+/** A colour as it looks on `under`, which shows through a see-through one. */
+const seen = (colour: string, under: string) => blend(colour, opacityOf(colour) / 100, under)
+
+/** The colours that can be behind a block's text; none if nobody can tell. */
+function behind(block: AnyBlock | undefined): Pick<ContrastResult, 'source'> & { all: string[] } {
+  const props = (block?.props ?? {}) as Record<string, unknown>
+  const style = (block?.style ?? {}) as Record<string, unknown>
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+
+  // The hero and the section heading keep their picture and gradient in their
+  // settings, the other blocks in their style.
+  const own = block?.type === 'hero' || block?.type === 'section_heading'
+  const type = own ? text(props.bgType) : ''
+  let colour = text(style.backgroundColor)
+  let gradient = own ? text(props.bgGradient) : text(style.backgroundImage)
+  let picture = own
+    ? type === 'image' || type === 'video' || (!type && !colour && !gradient && !!props.bgImage)
+    : gradient.includes('url(')
+  if (type === 'solid' || (own && !type && colour)) gradient = ''
+  if (type === 'gradient') picture = false
+
+  if (picture) {
+    const over = own ? props.overlayColor : props._overlayColor
+    const strength = own ? props.overlayOpacity : props._overlayOpacity
+    if (!over && !strength) return { source: 'picture', all: [] }
+    // The picture may be white or black at any place
+    const at = (under: string) => blend(text(over) || 'black', Number(strength ?? 0.4), under)
+    return { source: 'picture', all: [at('#ffffff'), at('#000000')].filter(c => c !== null) }
+  }
+  const stops = gradient.match(COLOURS)
+  if (stops) {
+    return { source: 'block', all: stops.map(c => seen(c, PAGE)).filter(c => c !== null) }
+  }
+  if (!colour && block?.type === 'hero') colour = 'var(--hero-bg)'
+  if (!colour || colour === 'transparent') return { source: 'page', all: [PAGE] }
+  const solid = themeValue(colour)
+  const flat = (solid.match(COLOURS) ?? [solid]).map(c => seen(c, PAGE))
+  return { source: 'block', all: flat.filter(c => c !== null) }
 }
 
 /**
- * Blend overlayColor at overlayOpacity (0–100) onto a base colour.
- * Both must be parseable; returns the blended hex or null.
- */
-function _applyOverlay(
-  base: [number, number, number],
-  overlayColor: string,
-  overlayOpacity: number,
-): string | null {
-  const ov = parseRgb(overlayColor)
-  if (!ov) return null
-  const a = Math.max(0, Math.min(1, overlayOpacity / 100))
-  const r = Math.round(base[0] * (1 - a) + ov[0] * a)
-  const g = Math.round(base[1] * (1 - a) + ov[1] * a)
-  const b = Math.round(base[2] * (1 - a) + ov[2] * a)
-  return `rgb(${r},${g},${b})`
-}
-
-// ── Public API ────────────────────────────────────────────────────────────────
-
-const FALLBACK_BG = '#ffffff'
-
-/**
- * Resolve the effective contrast for text rendered inside a Hero block.
- *
- * Resolution order (first match wins):
- *   1. `overrideBg`  — explicit manual override from the user
- *   2. `elementBg`   — the element's own `appearance.background` (exact)
- *   3. Hero background derived from `heroProps.bgType` (may be approximate)
- *   4. White (#ffffff) fallback
- *
- * @param textColor   CSS colour string for the text
- * @param heroProps   The hero block's props (used for tier-3 derivation)
- * @param elementBg   Optional element-level background (tier-2)
- * @param overrideBg  Optional manual override colour (tier-1)
- * @param isLargeText Pass true for text ≥ 18pt / 14pt bold
+ * How well a block's text can be read on what is behind it: `overrideBg`, then
+ * the text's own background, then the block's, then the white page.
  */
 export function resolveTextContrast(
   textColor: string,
-  heroProps: HeroProps | undefined,
+  block: AnyBlock | undefined,
   elementBg?: string,
   overrideBg?: string,
   isLargeText = false,
 ): ContrastResult {
-  function _result(bg: string, approximate: boolean, source: ContrastSource): ContrastResult {
-    const ratio = contrastRatio(textColor, bg)
-    return {
-      ratio,
-      level: ratio != null ? wcagLevel(ratio, isLargeText) : null,
-      background: bg,
-      approximate,
-      source,
-    }
+  const found = behind(block)
+  const box = elementBg && elementBg !== 'transparent' ? elementBg : ''
+  const manual = overrideBg && parseRgb(overrideBg) ? overrideBg : ''
+  const all = manual
+    ? [manual]
+    : box
+      ? (found.all.length ? found.all : [PAGE]).map(c => seen(box, c)).filter(c => c !== null)
+      : found.all
+  const source = manual ? 'manual' : box ? 'text' : found.source
+
+  let result: ContrastResult = {
+    ratio: null,
+    level: null,
+    background: all[0] ?? PAGE,
+    worst: new Set(all).size > 1,
+    source,
   }
-
-  // Tier 1 — manual override
-  if (overrideBg && parseRgb(overrideBg)) {
-    return _result(overrideBg, false, 'element')
+  for (const background of all) {
+    const text = seen(textColor, background)
+    const ratio = text && contrastRatio(text, background)
+    if (ratio && (result.ratio === null || ratio < result.ratio))
+      result = { ...result, ratio, level: wcagLevel(ratio, isLargeText), background }
   }
-
-  // Tier 2 — element's own background
-  if (elementBg && parseRgb(elementBg)) {
-    return _result(elementBg, false, 'element')
-  }
-
-  // Tier 3 — derive from hero background (skipped when heroProps is absent)
-  if (!heroProps) return _result(FALLBACK_BG, false, 'fallback')
-  const { bgType, bgGradientStops, bgGradient, overlayColor, overlayOpacity } = heroProps
-
-  if (bgType === 'solid') {
-    // Solid heroes store their colour in bgGradientStops[0] or bgGradient as a plain colour
-    const stop0 = bgGradientStops?.[0]?.color
-    if (stop0 && parseRgb(stop0)) return _result(stop0, false, 'hero')
-    if (bgGradient && parseRgb(bgGradient)) return _result(bgGradient, false, 'hero')
-  }
-
-  if (bgType === 'gradient') {
-    const stop0 = bgGradientStops?.[0]?.color
-    if (stop0 && parseRgb(stop0)) return _result(stop0, true, 'hero')
-    const parsed = bgGradient ? _firstGradientStop(bgGradient) : null
-    if (parsed && parseRgb(parsed)) return _result(parsed, true, 'hero')
-  }
-
-  if (bgType === 'image' || bgType === 'video') {
-    // Best we can do is use the overlay applied on top of a mid-grey assumption
-    const baseRgb: [number, number, number] = [128, 128, 128]
-    if (overlayColor && overlayOpacity != null) {
-      const blended = _applyOverlay(baseRgb, overlayColor, overlayOpacity)
-      if (blended) return _result(blended, true, 'hero')
-    }
-    // No overlay — flag as approximate against dark background (common pattern)
-    return _result('#1a1a1a', true, 'hero')
-  }
-
-  // Tier 4 — white fallback
-  return _result(FALLBACK_BG, false, 'fallback')
+  return result
 }

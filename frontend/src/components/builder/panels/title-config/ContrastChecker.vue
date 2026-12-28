@@ -1,39 +1,30 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import type { HeroProps } from '@/types/blocks/hero'
-import { resolveTextContrast } from '@/utils/accessibilityChecks'
-import type { WcagLevel } from '@/utils/wcagContrast'
+import { computed } from 'vue'
+import type { ContrastResult } from '@/utils/accessibilityChecks'
+import { parseRgb, type WcagLevel } from '@/utils/wcagContrast'
 
-const props = defineProps<{
-  textColor: string
-  heroProps?: HeroProps
-  elementBg?: string
-  isLargeText?: boolean
-}>()
+const props = defineProps<{ textColor: string; result: ContrastResult }>()
+/** The background to measure against, if the author names one. */
+const overrideBg = defineModel<string>({ required: true })
 
-const overrideBg = ref('')
-
-const result = computed(() =>
-  resolveTextContrast(
-    props.textColor,
-    props.heroProps,
-    props.elementBg,
-    overrideBg.value || undefined,
-    props.isLargeText,
-  ),
+const ratioLabel = computed(() =>
+  props.result.ratio == null ? '?' : `${props.result.ratio.toFixed(2)}:1`,
 )
 
-const ratioLabel = computed(() => {
-  if (result.value.ratio == null) return '?'
-  const prefix = result.value.approximate ? '~' : ''
-  return `${prefix}${result.value.ratio.toFixed(2)}:1`
-})
-
+const SOURCES: Record<ContrastResult['source'], string> = {
+  manual: 'On the background you chose below.',
+  text: 'On the text’s own background.',
+  block: 'On the block’s background.',
+  picture: 'On the picture.',
+  page: 'On the white page.',
+}
 const sourceLabel = computed(() => {
-  if (overrideBg.value) return 'manual'
-  if (result.value.source === 'element') return 'element bg'
-  if (result.value.source === 'hero') return `hero ${props.heroProps?.bgType ?? ''}`
-  return 'fallback'
+  const { ratio, source, worst } = props.result
+  if (ratio != null)
+    return SOURCES[source] + (worst ? ' At the place where it is hardest to read.' : '')
+  return source === 'picture'
+    ? 'Nobody can tell on a picture alone. Add an overlay, or choose the colour behind the text below.'
+    : 'This colour can’t be measured. Choose a colour below, or check it by eye.'
 })
 
 const levelColor: Record<WcagLevel, string> = {
@@ -43,7 +34,7 @@ const levelColor: Record<WcagLevel, string> = {
 }
 
 const ratioColor = computed(() => {
-  const l = result.value.level
+  const l = props.result.level
   if (!l) return 'text-b-muted'
   return l === 'AAA' ? 'text-st-success' : l === 'AA' ? 'text-st-warning' : 'text-st-danger'
 })
@@ -85,7 +76,7 @@ const ratioColor = computed(() => {
       />
       <input
         aria-label="Override background, picker"
-        :value="overrideBg || result.background"
+        :value="parseRgb(overrideBg) ? overrideBg : result.background"
         type="color"
         class="insp-swatch"
         @input="overrideBg = ($event.target as HTMLInputElement).value"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { computed } from 'vue'
 import { safeFile, safeLink } from '@/utils/safeUrl'
 import type { AnyBlock } from '@/types/tutorial'
@@ -43,7 +44,7 @@ function onClick() {
     el => el.dataset.blockId === p.value.url,
   )
   if (!target) return
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = calmMotion()
   target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
   target.tabIndex = -1
   target.focus({ preventScroll: true })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, watch } from 'vue'
 import { textTag } from '@/utils/safeTag'
 import type { TextComponentConfig } from '@/types/blocks/textConfig'
@@ -152,13 +153,15 @@ const contentStyle = computed(() => ({
   minHeight: props.minHeight || undefined,
 }))
 
+const playVideo = computed(() => props.bgVideoAutoplay !== false && !calmMotion())
+
 watch(
   bgVideoEl,
   v => {
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) v.play().catch(() => undefined)
+    if (playVideo.value) v.play().catch(() => undefined)
   },
   { flush: 'post' },
 )
@@ -170,7 +173,7 @@ watch(
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) {
+    if (playVideo.value) {
       v.play().catch(() => undefined)
     } else {
       v.pause()
@@ -203,7 +206,7 @@ watch(
           <video
             ref="bgVideoEl"
             class="absolute inset-0 w-full h-full object-cover"
-            :autoplay="bgVideoAutoplay !== false"
+            :autoplay="playVideo"
             :muted.prop="bgVideoMuted !== false"
             :loop="bgVideoLoop !== false"
             playsinline

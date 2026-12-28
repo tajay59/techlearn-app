@@ -15,6 +15,7 @@ import AnimationPicker from './title-config/AnimationPicker.vue'
 import HoverEffectPicker from './title-config/HoverEffectPicker.vue'
 import ContrastChecker from './title-config/ContrastChecker.vue'
 import { INHERITED_TEXT } from './title-config/colour'
+import { resolveTextContrast } from '@/utils/accessibilityChecks'
 
 const props = defineProps<{
   blockId: string
@@ -43,6 +44,7 @@ watch(
   () => props.blockId,
   () => {
     mode.value = 'basic'
+    manualBg.value = ''
     openSections.value = ['typography']
   },
 )
@@ -67,6 +69,28 @@ function patch<S extends keyof TextComponentConfig>(
   emit('update:modelValue', next)
   builder.updateProp(props.blockId, props.configKey, next)
 }
+
+// ── How well it can be read ─────────────────────────────────────────────────
+const manualBg = ref('')
+// The hero's text is white unless the author says otherwise
+const textColor = computed(() => typo.value.color || (props.heroProps ? '#ffffff' : INHERITED_TEXT))
+const isLarge = computed(() => {
+  const size = typo.value.fontSize?.desktop
+  const px = parseFloat(size ?? '') * (/r?em$/.test(size ?? '') ? 16 : 1)
+  if (px) return px >= 24 || (px >= 18.66 && Number(typo.value.fontWeight) >= 700)
+  if (props.heroProps) return props.configKey === 'titleConfig'
+  const level = (builder.blockById(props.blockId)?.props as { level?: string } | undefined)?.level
+  return ['h1', 'h2'].includes(level ?? '')
+})
+const contrast = computed(() =>
+  resolveTextContrast(
+    textColor.value,
+    builder.blockById(props.blockId) ?? undefined,
+    appearance.value.background,
+    manualBg.value,
+    isLarge.value,
+  ),
+)
 
 // Other blocks that also use an H1
 const h1Count = computed(() => {
@@ -133,7 +157,13 @@ const VISIBILITY_ITEMS = [
       <VExpansionPanel value="typography">
         <VExpansionPanelTitle>Typography</VExpansionPanelTitle>
         <VExpansionPanelText>
-          <TypographySection :key="blockId" :typo="typo" @patch="patch('typography', $event)" />
+          <TypographySection
+            :key="blockId"
+            :typo="typo"
+            :contrast="contrast"
+            :large="isLarge"
+            @patch="patch('typography', $event)"
+          />
         </VExpansionPanelText>
       </VExpansionPanel>
 
@@ -205,11 +235,7 @@ const VISIBILITY_ITEMS = [
         <VExpansionPanelTitle>Accessibility</VExpansionPanelTitle>
         <VExpansionPanelText>
           <div class="space-y-4">
-            <ContrastChecker
-              :text-color="typo.color || INHERITED_TEXT"
-              :hero-props="heroProps"
-              :element-bg="appearance.background"
-            />
+            <ContrastChecker v-model="manualBg" :text-color="textColor" :result="contrast" />
             <VAlert v-if="h1Count > 0" type="warning" variant="tonal" density="compact">
               {{ h1Count }} other block{{ h1Count > 1 ? 's are' : ' is' }} also using H1
             </VAlert>

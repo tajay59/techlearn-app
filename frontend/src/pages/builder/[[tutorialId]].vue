@@ -3,6 +3,7 @@
 </route>
 
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { pageViewKey } from '@/composables/usePageView'
@@ -390,7 +391,7 @@ function nameOf(block: AnyBlock) {
 
 async function show(id: string) {
   await nextTick()
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = calmMotion()
   rowOf(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
 }
 

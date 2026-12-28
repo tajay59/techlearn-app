@@ -559,7 +559,11 @@ export const useBuilderStore = defineStore('builder', () => {
     useBuilderUIStore().reset()
   }
 
+  /** A block of the open page, nested ones too. */
+  const blockById = (id: string) => findBlock(pageTree.value.layout, id)
+
   return {
+    blockById,
     tutorialId,
     pageTree,
     undoStack,

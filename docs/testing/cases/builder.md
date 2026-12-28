@@ -269,9 +269,10 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-11 · *Run* auto, J-10 · *As* author · *Today* pass, for title blocks only
 
 1. On a heading, set light grey text on a white background.
-2. Do the same on a callout.
+2. On a hero, set a dark blue background, then black text, then white. Then set a picture without and with an overlay.
+3. Set light grey text on a callout.
 
-**Expected:** Each panel warns that the contrast fails WCAG AA and shows the ratio; choosing a darker colour clears the warning. Today only the hero, section heading, heading and paragraph panels check contrast (Design Brief DES-10; decided by DD-6).
+**Expected:** Each panel warns under the colour that the text is hard to read, with the ratio; a colour that can be read clears the warning. The hero's black text fails and its white text passes. For a picture alone the Accessibility section says that nobody can tell; with an overlay it gives the ratio at the worst place. Today only the hero, section heading, heading and paragraph panels check contrast (Design Brief DES-10; decided by DD-6).
 
 ### TC-BLD-27 Missing alt text and skipped heading levels are flagged
 
