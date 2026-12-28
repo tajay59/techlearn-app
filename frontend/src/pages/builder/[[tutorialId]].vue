@@ -3,8 +3,9 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { pageViewKey } from '@/composables/usePageView'
 import { useToast } from '@/composables/useToast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
@@ -44,6 +45,14 @@ const addressId = computed(() => route.params.tutorialId as string | undefined)
 const tutorialId = computed(() => objectId(addressId.value))
 
 const { componentDrawer } = storeToRefs(ui)
+
+provide(
+  pageViewKey,
+  computed(() => ({
+    width: ui.previewMode === 'mobile' ? 375 : undefined,
+    editing: ui.previewMode === 'edit',
+  })),
+)
 
 const themeFonts = computed(() => {
   const theme = tutorialStore.current?.theme

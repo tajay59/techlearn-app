@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // What lies behind a block: a colour, a gradient, a picture or a video.
-defineProps<{ type: string }>()
+const props = defineProps<{ type: string; noVideo?: boolean }>()
 defineEmits<{ change: [type: 'solid' | 'gradient' | 'image' | 'video'] }>()
-const TYPES = ['solid', 'gradient', 'image', 'video'] as const
+const TYPES = (['solid', 'gradient', 'image', 'video'] as const).filter(
+  t => t !== 'video' || !props.noVideo,
+)
 </script>
 
 <template>

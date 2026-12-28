@@ -34,6 +34,7 @@ import ViewerComparisonTable from './blocks/ViewerComparisonTable.vue'
 import ViewerAnnotatedCode from './blocks/ViewerAnnotatedCode.vue'
 import ViewerSerialMonitor from './blocks/ViewerSerialMonitor.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
+import { blockBox } from '@/utils/blockBox'
 import { declaredProps } from '@/utils/blockProps'
 import { simHeight } from '@/utils/simulation'
 
@@ -96,13 +97,7 @@ const HERO_PADDING_KEYS = new Set([
 ])
 
 const wrapperStyle = computed(() => {
-  if (props.block.type !== 'hero') {
-    return bgOverride.value
-      ? Object.fromEntries(
-          Object.entries(blockStyle.value).filter(([k]) => k !== 'backgroundColor'),
-        )
-      : blockStyle.value
-  }
+  if (props.block.type !== 'hero') return blockBox(props.block)
   if (heroManagesOwnBg.value) {
     return Object.fromEntries(
       Object.entries(blockStyle.value).filter(([k]) => !HERO_STRIP_KEYS.has(k)),
@@ -138,7 +133,7 @@ function simSrc(src: unknown): string {
 
 <template>
   <ErrorBoundary>
-    <div :style="wrapperStyle" :class="wrapperStyle.width ? '' : 'w-full'">
+    <div class="block-box" :style="wrapperStyle" :class="wrapperStyle.width ? '' : 'w-full'">
       <ViewerHero
         v-if="block.type === 'hero'"
         v-bind="declaredProps(ViewerHero, p)"

@@ -1,7 +1,7 @@
 <template>
   <div
     :data-block-id="block.id"
-    class="gs-block group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
+    class="gs-block block-box group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
     :class="{
       'border-brand': selected && !preview,
       'border-transparent hover:border-b-border2': !selected && !preview,
@@ -205,6 +205,7 @@ import BuilderAnnotatedCode from './blocks/BuilderAnnotatedCode.vue'
 import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 
 import { computed } from 'vue'
+import { blockBox } from '@/utils/blockBox'
 import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
 const builder = useBuilderStore()
@@ -234,12 +235,8 @@ const HERO_STRIP_KEYS = new Set([
 ])
 
 const blockWrapperStyle = computed(() => {
-  if (!props.block.style) return {}
-  const entries = Object.entries(props.block.style).filter(([, v]) => v)
-  if (props.block.type !== 'hero') {
-    // backgroundColor is handled by each block component via bgOverride — keep wrapper transparent
-    return Object.fromEntries(entries.filter(([k]) => k !== 'backgroundColor'))
-  }
+  if (props.block.type !== 'hero') return blockBox(props.block)
+  const entries = Object.entries(props.block.style ?? {}).filter(([, v]) => v)
   // Hero always manages its own background and padding — strip all from wrapper
   return Object.fromEntries(entries.filter(([k]) => !HERO_STRIP_KEYS.has(k)))
 })

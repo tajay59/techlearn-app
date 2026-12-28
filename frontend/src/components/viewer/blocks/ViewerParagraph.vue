@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { renderMarkdown } from '@/utils/markdown'
 import type { TextComponentConfig } from '@/types/blocks/textConfig'
 import { resolveResponsive } from '@/types/blocks/textConfig'
+import { usePageView } from '@/composables/usePageView'
+import { textStyle } from '@/utils/textStyle'
 
 const props = defineProps<{
   text?: string
@@ -25,55 +27,20 @@ const props = defineProps<{
   bgOverride?: string
 }>()
 
+const { screen, hides } = usePageView()
+
 // Sanitised, and escaped if sanitising isn't possible (Security model TH-13).
 const html = computed(() => renderMarkdown(props.textConfig?.content?.text ?? props.text ?? ''))
 
-function buildTextStyle(config: TextComponentConfig | undefined): Record<string, string> {
-  if (!config) return {}
-  const out: Record<string, string | undefined> = {}
-  const { typography: t, layout: l, appearance: a } = config
-  if (t) {
-    if (t.fontFamily) out.fontFamily = t.fontFamily
-    if (t.fontWeight) out.fontWeight = t.fontWeight
-    if (t.color) out.color = t.color
-    if (t.fontStyle) out.fontStyle = t.fontStyle
-    if (t.textDecoration) out.textDecoration = t.textDecoration
-    const fontSize = resolveResponsive(t.fontSize, 'desktop')
-    const lineHeight = resolveResponsive(t.lineHeight, 'desktop')
-    const letterSpacing = resolveResponsive(t.letterSpacing, 'desktop')
-    const alignment = resolveResponsive(t.alignment, 'desktop')
-    if (fontSize) out.fontSize = fontSize
-    if (lineHeight) out.lineHeight = lineHeight
-    if (letterSpacing) out.letterSpacing = letterSpacing
-    if (alignment) out.textAlign = alignment
-  }
-  if (l) {
-    const margin = resolveResponsive(l.margin, 'desktop')
-    const padding = resolveResponsive(l.padding, 'desktop')
-    const width = resolveResponsive(l.width, 'desktop')
-    if (margin) out.margin = margin
-    if (padding) out.padding = padding
-    // The author's width replaces the reading measure.
-    if (width) {
-      out.width = width
-      out['--prose-measure'] = 'none'
-    }
-  }
-  if (a) {
-    if (a.opacity !== undefined) out.opacity = String(a.opacity)
-    if (a.blendMode) out.mixBlendMode = a.blendMode
-  }
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Record<
-    string,
-    string
-  >
-}
-
 const effectiveAlignment = computed(
-  () => resolveResponsive(props.textConfig?.typography?.alignment, 'desktop') ?? props.alignment,
+  () => resolveResponsive(props.textConfig?.typography?.alignment, screen.value) ?? props.alignment,
 )
 
-const proseStyle = computed(() => buildTextStyle(props.textConfig))
+const proseStyle = computed(() => {
+  const style = textStyle(props.textConfig, screen.value)
+  // The author's width replaces the reading measure.
+  return style.width || style.maxWidth ? { ...style, '--prose-measure': 'none' } : style
+})
 
 const outerStyle = computed(() => ({
   margin:
@@ -110,7 +77,7 @@ const innerStyle = computed(() => {
 </script>
 
 <template>
-  <div :style="outerStyle">
+  <div v-if="!hides(textConfig?.responsive)" :style="outerStyle">
     <div :style="innerStyle">
       <div
         class="prose-content"

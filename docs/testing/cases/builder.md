@@ -89,8 +89,10 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. In the Component tab, set the text colour and font.
 2. Save, preview, and view it as a reader after publishing.
+3. Give a quiz a background colour, and a paragraph a background picture with an overlay.
+4. Give a heading one size for the desktop and another for the mobile, and hide a paragraph on mobile. Preview both views.
 
-**Expected:** The block shows each change in the builder, the preview and the reader page alike. Other blocks are unchanged.
+**Expected:** The block shows each change in the builder, the preview and the reader page alike. Other blocks are unchanged. In step 4 the paragraph stays on the page while it is edited, and is gone in the mobile preview.
 
 ### TC-BLD-10 The site theme is the default
 

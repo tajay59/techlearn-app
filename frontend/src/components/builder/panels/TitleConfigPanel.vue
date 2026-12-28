@@ -160,7 +160,8 @@ const VISIBILITY_ITEMS = [
         </VExpansionPanelText>
       </VExpansionPanel>
 
-      <VExpansionPanel v-if="mode === 'advanced'" value="interaction">
+      <!-- Only the hero has animations -->
+      <VExpansionPanel v-if="heroProps && mode === 'advanced'" value="interaction">
         <VExpansionPanelTitle>Interaction</VExpansionPanelTitle>
         <VExpansionPanelText>
           <div class="space-y-4">
@@ -193,6 +194,10 @@ const VISIBILITY_ITEMS = [
             :on="!!responsive[item.key]"
             @change="patch('responsive', { [item.key]: $event })"
           />
+          <p v-if="!heroProps" class="insp-hint">
+            A tablet is a window under 1024 px wide, a mobile under 768 px. While you edit, the text
+            stays on the page.
+          </p>
         </VExpansionPanelText>
       </VExpansionPanel>
 
@@ -208,18 +213,13 @@ const VISIBILITY_ITEMS = [
             <VAlert v-if="h1Count > 0" type="warning" variant="tonal" density="compact">
               {{ h1Count }} other block{{ h1Count > 1 ? 's are' : ' is' }} also using H1
             </VAlert>
+            <!-- A paragraph can't have one: screen readers read its text -->
             <VTextField
+              v-if="!hideContent"
               :model-value="a11y.ariaLabel ?? ''"
               label="ARIA label"
               placeholder="Describe this element for screen readers"
               @update:model-value="patch('accessibility', { ariaLabel: $event || undefined })"
-            />
-            <VTextField
-              :model-value="a11y.role ?? ''"
-              label="Role"
-              placeholder="e.g. heading, banner"
-              class="font-mono"
-              @update:model-value="patch('accessibility', { role: $event || undefined })"
             />
           </div>
         </VExpansionPanelText>
