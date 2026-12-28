@@ -10,6 +10,7 @@ import {
   storedOptions,
   type PollOption,
   type ResultsVisibility,
+  MAX_POLL_OPTIONS,
 } from '@/utils/poll'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
@@ -29,6 +30,7 @@ const tab = ref('component')
 // reworded.
 const localOptions = ref<PollOption[]>(pollOptions(props.block.props as PollProps))
 const newOption = ref('')
+const isFull = computed(() => localOptions.value.length >= MAX_POLL_OPTIONS)
 
 function pushOptions() {
   for (const [key, value] of Object.entries(storedOptions(localOptions.value))) update(key, value)
@@ -36,7 +38,7 @@ function pushOptions() {
 
 function addOption() {
   const text = newOption.value.trim()
-  if (!text) return
+  if (!text || isFull.value) return
   localOptions.value.push({ id: newOptionId(), text })
   newOption.value = ''
   pushOptions()
@@ -197,13 +199,14 @@ function setVisibility(value: ResultsVisibility) {
                     v-model="newOption"
                     density="compact"
                     hide-details
-                    placeholder="New option…"
+                    :placeholder="isFull ? `At most ${MAX_POLL_OPTIONS} options` : 'New option…'"
+                    :disabled="isFull"
                     class="flex-1"
                     @keydown.enter.prevent="addOption"
                   />
                   <button
                     class="px-3 py-1 rounded-brand bg-brand text-brand-on text-xs font-medium hover:bg-brand transition-colors shrink-0 disabled:opacity-40"
-                    :disabled="!newOption.trim()"
+                    :disabled="isFull || !newOption.trim()"
                     @click="addOption"
                   >
                     Add

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../tests/contracts/poll-options.json'
 import type { PollProps } from '@/types/blocks'
-import { newOptionId, pollOptions, resultsVisibility, storedOptions } from './poll'
+import {
+  MAX_POLL_OPTIONS,
+  newOptionId,
+  pollOptions,
+  resultsVisibility,
+  storedOptions,
+} from './poll'
 
 describe('a stored poll means the same as in tutorial-svc', () => {
   it.each(contract.cases)('$name', ({ props, ids, visibility }) => {
@@ -9,6 +15,13 @@ describe('a stored poll means the same as in tutorial-svc', () => {
     expect(pollOptions(stored).map(o => o.id)).toEqual(ids)
     expect(resultsVisibility(stored)).toBe(visibility)
   })
+})
+
+it('takes the first options of a poll that has too many', () => {
+  expect(MAX_POLL_OPTIONS).toBe(contract.max_options)
+  const many = Array.from({ length: 5000 }, (_, i) => `Option ${i}`)
+  const ids = pollOptions({ options: many } as PollProps).map(o => o.id)
+  expect(ids).toEqual(Array.from({ length: MAX_POLL_OPTIONS }, (_, i) => `o${i + 1}`))
 })
 
 describe('what the builder stores', () => {

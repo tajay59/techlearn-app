@@ -40,8 +40,6 @@ const alignStyle = computed(() => {
   if (tab.align === 'end') return 'flex-end'
   return 'flex-start'
 })
-
-// Vuetify VTabs color + variant based on tab_style
 </script>
 
 <template>
@@ -59,13 +57,14 @@ const alignStyle = computed(() => {
           v-model="activeTab"
           :color="colour('primary')"
           :density="tabStyle === 'pills' ? 'compact' : 'default'"
+          :hide-slider="tabStyle === 'boxed'"
           :class="[tabStyle === 'pills' ? 'rounded-brand' : '']"
         >
           <VTab
             v-for="t in tabs"
             :key="t.id"
             :value="t.id"
-            :class="tabStyle === 'pills' ? 'rounded-brand' : ''"
+            :class="{ 'rounded-brand': tabStyle === 'pills', 'boxed-tab': tabStyle === 'boxed' }"
             >{{ t.label || 'Tab' }}</VTab
           >
         </VTabs>
@@ -96,3 +95,18 @@ const alignStyle = computed(() => {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* "Boxed": the open tab is a box that joins the panel under it, instead of a
+   line under its name. */
+.boxed-tab {
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--brand-radius) var(--brand-radius) 0 0;
+}
+.boxed-tab.v-tab--selected {
+  border-color: var(--b-border);
+  background: var(--b-card);
+}
+</style>

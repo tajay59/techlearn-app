@@ -1,5 +1,6 @@
 {
   "about": "What a poll's stored settings mean, for tutorial-svc (utils/polls.py) and for the page (frontend/src/utils/poll.ts). The two must agree, or votes go to the wrong option.",
+  "max_options": 50,
   "cases": [
     {
       "name": "from before options had IDs",

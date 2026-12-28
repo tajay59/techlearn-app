@@ -22,6 +22,10 @@ type Visibility = Literal["everyone", "voters", "nobody"]
 
 RESULTS_SECONDS = 30
 QUERY_MS = 5_000
+# More are refused at save (models/page_tree.py). A poll stored before that has
+# its first ones, here and on the page (MAX_POLL_OPTIONS in poll.ts): reading a
+# poll is public, and its cost grows with the square of the options.
+MAX_OPTIONS = 50
 
 
 @dataclass(frozen=True)
@@ -70,9 +74,9 @@ def option_ids(props: Document) -> list[str]:
     replaces both, options with an ID and a text, is read already."""
     options = props.get("options")
     texts = cast("list[object]", options) if isinstance(options, list) else []
-    known = [
-        (str(c["id"]), c.get("text")) for c in _dicts(props.get("choices")) if "id" in c
-    ]
+    texts = texts[:MAX_OPTIONS]
+    choices = _dicts(props.get("choices"))[:MAX_OPTIONS]
+    known = [(str(c["id"]), c.get("text")) for c in choices if "id" in c]
     taken = {id_ for id_, _ in known}
     free = list(known)
     ids: list[str] = []
