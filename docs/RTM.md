@@ -36,16 +36,16 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 | | PRD | TRD | All |
 |---|---|---|---|
 | Requirements | 99 | 50 | 149 |
-| Verified | 12 | 1 | 13 |
+| Verified | 12 | 2 | 14 |
 | Partly automated | 18 | 1 | 19 |
 | Not yet verified | 22 | 4 | 26 |
 | By hand | 0 | 0 | 0 |
 | Failing | 29 | 2 | 31 |
-| No case | 18 | 42 | 60 |
+| No case | 18 | 41 | 59 |
 | Status in the PRD or TRD contradicted by a case | 9 | 0 | 9 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
 
-221 test cases; 110 of them have an automated test.
+222 test cases; 111 of them have an automated test.
 <!-- /rtm:summary -->
 
 - **The first journeys are verified by tests.** Since 2026-12-22 the browser tests cover J-1 to J-7 (P1-22), besides the API tests of the critical modules (P1-20, P1-21). A case of a later journey is still a prediction made by reading the code (test plan section 4.2). Rows move to Verified as the tests of waves 2 and 3 (P2-21, P3-7) carry the case IDs.
@@ -372,7 +372,7 @@ TRD [section 4](TRD.md#4-availability-and-recovery).
 | AVL-2 | At most 24 hours of data lost | Partial | Infrastructure 11 | `scripts/backup/techlearn-backup.sh`: nightly, encrypted; `pull-backups.ps1` (PC) and `pull-backups.sh` (NAS) copy them off over a read-only SFTP account (`sshd-techlearn-pull.conf`) | PR #16; #49 (the pulls); P1-16 (the NAS) | Backup job reports; the restore drill (AVL-3) | — | No case |
 | AVL-3 | Back within 4 hours | Not met | Infrastructure 8, 9 | — | P1-18 | A timed restore drill | — | No case |
 | AVL-4 | A bad release undone in 15 minutes | Not measured in production; rollbacks with the deploy script took 17 to 55 s on a local copy of the shared server on 2026-12-17 | ADR-0018, ADR-0019; deployment.md | `TECHLEARN_TAG` and pull + up | None yet (a timed rollback) | Deploy records | — | No case |
-| AVL-5 | One failing part doesn't stop reading | Not measured | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | — | No case |
+| AVL-5 | One failing part doesn't stop reading | Not measured | TAD 13.2 | — | P2-21 (the fault test) | A fault test in the stack smoke test | [TC-PLT-13](testing/cases/platform.md#tc-plt-13-an-open-tab-says-when-it-needs-a-reload) | Verified |
 
 ### 6.3 Capacity
 

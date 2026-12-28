@@ -236,12 +236,26 @@ test('TC-BLD-06 Resize and move blocks', async ({
   admin,
   newTutorial,
   openAs,
-}) => {
+}, info) => {
   const made = await newTutorial(author.api, {
     blocks: [paragraph('one', 'Block one.'), paragraph('two', 'Block two.')],
   })
   const page = await openAs(author.session)
   const builder = await Builder.open(page, made.id)
+  await builder.blocks.nth(1).dragTo(builder.blocks.nth(0))
+  await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
+
+  // Dragged down, a block lands under the one it is dropped on: so is the line
+  const [upper, lower] = [builder.blocks.nth(0), builder.blocks.nth(1)]
+  await upper.hover()
+  await page.mouse.down()
+  await lower.hover()
+  await lower.hover()
+  await expect(lower).toHaveCSS('border-bottom-width', '2px')
+  await expect(lower).toHaveCSS('border-top-width', '0px')
+  await info.attach('drop line', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.mouse.up()
+  await expect(builder.blocks).toContainText(['Block one.', 'Block two.'])
   await builder.blocks.nth(1).dragTo(builder.blocks.nth(0))
   await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
   await builder.save()
