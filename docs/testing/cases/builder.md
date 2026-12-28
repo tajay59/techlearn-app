@@ -65,7 +65,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Delete one block. Hide another (switch off its visibility), and one inside a tab. Save and preview.
 
-**Expected:** The deleted block is gone. The hidden blocks stay in the builder, marked hidden, and aren't shown in the preview or to readers.
+**Expected:** The deleted block is gone. The hidden blocks stay in the builder, marked hidden, and aren't shown in the preview or to readers. Neither the reader's page nor its page tree has their text, and once the tutorial is published a search for a word that only they have doesn't find it.
 
 ## BLD-3 Settings without code
 

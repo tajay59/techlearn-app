@@ -9,6 +9,7 @@ from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from kafka.producer import publish
 from models.page_tree import PageTreeIn
+from techlearn_common.page_tree import shown_blocks
 from techlearn_common.problems import Problem
 from utils import mqtt_access
 from utils.access import get_editable_tutorial, tutorial_locked
@@ -74,7 +75,8 @@ async def get_published_page_tree(slug: str, db=Depends(get_db)):
     version = await db.versions.find_one({"_id": tutorial["published_version_id"]})
     if not version:
         raise HTTPException(status_code=404)
-    return version["page_tree"]
+    tree = version["page_tree"]
+    return {**tree, "layout": shown_blocks(tree.get("layout"))}
 
 
 @router.get("/{tutorial_id}/page-tree")

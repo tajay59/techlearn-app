@@ -260,7 +260,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `current_version_id` | null | ✓ | Always null; nothing sets it (DATA-16) |
 | `published_version_id` | ObjectId or null | ✓ | → `versions`: what readers and search see. Publish sets it to the approved version, and push-live to the version the editor names ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Unpublish and archive don't clear it |
 | `published_at` | date or null | ✓ | Set by publish. Push-live doesn't change it, and unpublish doesn't clear it |
-| `search_text` | string | ✓ | Text that search-svc extracts from the published version (section 6.3); `""` while there is none. Left out of the public by-slug response |
+| `search_text` | string | ✓ | Text that search-svc extracts from the published version, without hidden blocks (section 6.3); `""` while there is none. Left out of the public by-slug response |
 | `created_at`, `updated_at` | date | ✓ | `updated_at` changes on metadata edits, saves and status changes, but not on restore |
 | `metadata.difficulty` | string | ○ | `beginner`, `intermediate` or `advanced` by convention; not checked |
 | `metadata.read_time_minutes` | int | ○ | |

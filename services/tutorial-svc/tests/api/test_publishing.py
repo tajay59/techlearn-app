@@ -360,6 +360,27 @@ async def reads(api, db, tutorial_id: str) -> str | None:
     return r.json()["layout"][0]["props"]["text"]
 
 
+async def test_readers_do_not_get_hidden_blocks(api, db, tokens):
+    """Only the author, editors and admins do, on the draft."""
+    admin = tokens.user("admin")
+    tutorial_id, _ = await tutorial_in(api, db, "approved", tokens)
+    assert (await act(api, tutorial_id, "publish", admin)).status_code == 200
+    tutorial = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
+    version = {"_id": tutorial["published_version_id"]}
+    tree = (await db.versions.find_one(version))["page_tree"]
+    hidden = {**tree["layout"][0], "id": "hidden", "visible": False}
+    tree["layout"].append(hidden)
+    await db.versions.update_one(version, {"$set": {"page_tree": tree}})
+
+    async def blocks(path: str, **kwargs) -> list[str]:
+        r = await api.get(f"{TUTORIALS}/{path}/page-tree", **kwargs)
+        assert r.status_code == 200, r.text
+        return [b["id"] for b in r.json()["layout"]]
+
+    assert "hidden" not in await blocks(f"by-slug/{tutorial['slug']}")
+    assert "hidden" in await blocks(tutorial_id, headers=admin.headers)
+
+
 @pytest.mark.parametrize("leave", ["unpublish", "archive"])
 async def test_readers_see_each_step_at_once(api, db, tokens, leave):
     """Learn's list is cached, so every step that changes it clears the cache."""

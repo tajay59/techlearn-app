@@ -537,7 +537,8 @@ paths:
       summary: A published tutorial's content
       description: |
         The page tree of the published version (ADR-0009): exactly what was
-        approved, or what an editor pushed live. Not the latest draft.
+        approved, or what an editor pushed live, without the blocks that the
+        author has hidden. Not the latest draft.
       operationId: get_published_page_tree_api_v1_tutorials_by_slug__slug__page_tree_get
       x-source: services/tutorial-svc/routers/pages.py:get_published_page_tree
       x-roles:
