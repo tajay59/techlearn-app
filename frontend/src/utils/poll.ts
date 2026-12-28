@@ -6,6 +6,10 @@ export interface PollOption {
 }
 export type ResultsVisibility = 'everyone' | 'voters' | 'nobody'
 
+/** tutorial-svc refuses a page with more (MAX_OPTIONS in utils/polls.py), and
+ *  counts only the first ones of a poll saved before that. */
+export const MAX_POLL_OPTIONS = 50
+
 const isOption = (value: unknown): value is PollOption =>
   typeof value === 'object' && value !== null && 'id' in value
 
@@ -18,8 +22,10 @@ const isOption = (value: unknown): value is PollOption =>
  * tests/contracts/poll-options.json holds both to them.
  */
 export function pollOptions(props: PollProps): PollOption[] {
-  const options: unknown[] = Array.isArray(props.options) ? props.options : []
-  const free = (Array.isArray(props.choices) ? props.choices : []).filter(isOption)
+  const first = (list: unknown): unknown[] =>
+    Array.isArray(list) ? list.slice(0, MAX_POLL_OPTIONS) : []
+  const options = first(props.options)
+  const free = first(props.choices).filter(isOption)
   const taken = new Set(free.map(choice => String(choice.id)))
   return options.map((option, index) => {
     if (isOption(option)) return { id: String(option.id), text: String(option.text ?? '') }

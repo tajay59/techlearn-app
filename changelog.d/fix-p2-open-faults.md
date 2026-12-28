@@ -18,3 +18,5 @@
 - Editing an MQTT bridge starts from its saved user name, QoS and reconnect delay, and an emptied user name is removed.
 - "Restored to v*n*" stays on the screen after the list of versions closes.
 - In the asset library, a tag added early stays in the file's panel, and a search is no longer replaced by an older answer.
+- A poll has at most 50 options. A page with a longer one isn't saved, and says why.
+- The tab style "Boxed" looks different from "Underline" again: the open tab is a box that joins its panel.
