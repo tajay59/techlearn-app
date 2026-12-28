@@ -24,7 +24,7 @@ A page tree is saved whole. If two people edit the same tutorial, the second sav
 Option 3, as built:
 
 - The lock is the Redis key `lock:tutorial:{id}`, holding `{locked_by_id, locked_by_name, since}`. It is set only if absent (`SET NX`) and expires after 600 seconds.
-- The builder takes the lock when it opens, renews it every 5 minutes while open (heartbeat), and releases it when the user leaves.
+- The builder takes the lock when it opens, renews it every 5 minutes while open (heartbeat), and releases it when the user leaves, after a save still under way. A renewal that fails for another reason than a lost lock, such as a lost connection, is tried again every 30 seconds.
 - Saving a page tree and restoring a version require holding the lock; otherwise the answer is 423.
 - An admin can list every lock and force-release one (PRD ADM-5).
 - The 10-minute expiry follows the open builder, not the user's activity. It replaces the EngSpec's 30-minute idle timeout.

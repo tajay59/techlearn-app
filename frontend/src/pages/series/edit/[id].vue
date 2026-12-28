@@ -145,17 +145,33 @@ watch(
 // ── Saving ───────────────────────────────────────────────────────────────────
 const saving = ref(false)
 const message = ref<{ text: string; kind: 'ok' | 'err' } | null>(null)
-const stale = ref(false)
+/** The number of the version someone else saved while this form was open. */
+const newer = ref<number | null>(null)
 let justCreated = false
 
-async function save() {
+/** What the server knows about the series now. The form stays as it is: the
+ *  author may have typed on, or may have a newer version to look at first. */
+async function refreshData() {
+  const now = (await api.get<SeriesEditorData>(url())).data
+  if (objectId(now?.id)?.toLowerCase() !== seriesId.value?.toLowerCase()) return
+  // A version saved by someone else since then is still refused at the next save
+  data.value = { ...now, version_number: data.value!.version_number }
+  const known = new Map(now.items.map(i => [i.tutorial_id, i]))
+  items.value = items.value.map(i => ({ ...i, ...known.get(i.tutorial_id) }))
+}
+
+/** `over`: on top of the newer version, after the author was told about it. */
+async function save(over = false) {
   if (!title.value.trim()) {
     message.value = { text: 'Give the series a title.', kind: 'err' }
     return
   }
   saving.value = true
   message.value = null
-  stale.value = false
+  const theirs = newer.value
+  const base = (over && theirs) || data.value?.version_number
+  newer.value = null
+  const sent = snapshot()
   try {
     if (isNew.value) {
       const body = { slug: slug.value.trim() || undefined, content: content() }
@@ -169,18 +185,52 @@ async function save() {
       message.value = { text: 'Series created as version 1.', kind: 'ok' }
     } else if (data.value) {
       const res = await api.put<{ version_number: number }>(url('content'), {
-        base_version_number: data.value.version_number,
+        base_version_number: base,
         content: content(),
       })
-      fill((await api.get<SeriesEditorData>(url())).data)
+      savedSnapshot.value = sent // what was typed meanwhile is still unsaved
+      data.value = { ...data.value, version_number: res.data.version_number }
       message.value = { text: `Saved as version ${res.data.version_number}.`, kind: 'ok' }
+      await refreshData().catch(() => {}) // it is saved, whatever this says
     }
   } catch (err) {
-    stale.value = problemKind(err) === 'edited-meanwhile'
-    message.value = { text: apiErrorMessage(err) ?? 'The series couldn’t be saved.', kind: 'err' }
+    if (problemKind(err) === 'edited-meanwhile') await foundNewer()
+    else {
+      newer.value = theirs
+      message.value = { text: apiErrorMessage(err) ?? 'The series couldn’t be saved.', kind: 'err' }
+    }
   } finally {
     saving.value = false
   }
+}
+
+async function foundNewer() {
+  try {
+    const latest = (await api.get<SeriesEditorData>(url())).data
+    newer.value = latest.version_number
+    message.value = {
+      text: `Not saved: someone saved version ${latest.version_number} meanwhile. Your changes are still in the form. “Latest saved” under Preview shows theirs.`,
+      kind: 'err',
+    }
+  } catch {
+    message.value = {
+      text: 'Not saved: someone saved this series meanwhile. Your changes are still in the form.',
+      kind: 'err',
+    }
+  }
+}
+
+async function loadNewer() {
+  const go = await confirm({
+    title: 'Load the newer version?',
+    message: 'It replaces everything in the form, and your changes are lost.',
+    accept: 'Load it',
+    danger: true,
+  })
+  if (!go) return
+  newer.value = null
+  message.value = null
+  await load()
 }
 
 // ── Workflow (the tutorial rules; see tutorial-svc utils/series.py) ──────────
@@ -374,7 +424,7 @@ onBeforeRouteLeave(() =>
         <form
           class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
           novalidate
-          @submit.prevent="save"
+          @submit.prevent="save()"
         >
           <!-- Details -->
           <fieldset
@@ -523,10 +573,25 @@ onBeforeRouteLeave(() =>
                 class="text-[15px] mr-1"
                 aria-hidden="true"
               />{{ message.text }}
-              <button v-if="stale" type="button" class="underline ml-1" @click="load">
-                Reload the latest version
-              </button>
             </p>
+            <div v-if="newer" class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn-secondary h-9 px-3 text-[13px]"
+                :disabled="saving"
+                @click="save(true)"
+              >
+                Save mine on top
+              </button>
+              <button
+                type="button"
+                class="btn-secondary h-9 px-3 text-[13px]"
+                :disabled="saving"
+                @click="loadNewer"
+              >
+                Load version {{ newer }}
+              </button>
+            </div>
           </div>
         </form>
 

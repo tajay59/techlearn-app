@@ -571,6 +571,14 @@ async function handlePushLive() {
           <AppIcon icon="cloud_done" class="text-[13px] text-green-500" />Saved
         </span>
         <span
+          v-else-if="builder.notKept && builder.isDirty"
+          class="text-xs text-red-700 flex items-center gap-1"
+          role="alert"
+          title="The browser's storage is full or switched off, so a crash would lose your changes."
+        >
+          <AppIcon icon="warning" class="text-[13px]" />Not kept on this device: save now
+        </span>
+        <span
           v-else-if="builder.localSavedAt && builder.syncedAt === null"
           class="text-xs text-amber-500 flex items-center gap-1"
           :title="`Last local save: ${savedAgo}`"

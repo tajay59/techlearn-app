@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/composables/useApi'
-import { idbClear, idbLoad, idbPersist } from '@/composables/useBuilderIDB'
+import { idbClear, idbForgetSaved, idbLoad, idbPersist } from '@/composables/useBuilderIDB'
 import type { AnyBlock, PageTree } from '@/types/tutorial'
 import type { User } from '@/types/user'
 import { useAuthStore } from './auth'
@@ -547,6 +547,43 @@ describe('unsaved work', () => {
     expect(api.get).toHaveBeenCalledTimes(requests)
   })
 
+  it('is offered only to the person who made it', async () => {
+    const auth = useAuthStore()
+    auth.user = { id: 'ann' } as never
+    const store = await open()
+    store.addBlock('paragraph', { text: 'By Ann' })
+    await vi.waitFor(async () => expect(await idbLoad(ID, 'ann')).not.toBeNull())
+    const next = async (id: string) => {
+      setActivePinia(createPinia())
+      useAuthStore().user = { id } as never
+      return (await open()).pendingRecovery?.pageTree.layout.length
+    }
+    expect(await next('bob')).toBeUndefined()
+    expect(await next('ann')).toBe(1)
+    await idbClear(ID, 'ann')
+  })
+
+  it("says so when the browser won't keep it", async () => {
+    const store = await open()
+    const full = noStorage()
+    store.addBlock('paragraph')
+    await flushPromises()
+    expect(store.notKept).toBe(true)
+    full.mockRestore()
+    store.addBlock('paragraph')
+    await vi.waitFor(() => expect(store.notKept).toBe(false))
+  })
+
+  it('stays at sign-out, and copies of saved pages go', async () => {
+    const page: PageTree = { schema_version: '1.8', layout: [] }
+    await idbPersist(ID, page, [], [], null, undefined, 'ann')
+    await idbPersist(OTHER, page, [], [], Date.now(), undefined, 'ann')
+    await idbForgetSaved()
+    expect(await idbLoad(ID, 'ann')).not.toBeNull()
+    expect(await idbLoad(OTHER, 'ann')).toBeNull()
+    await idbClear(ID, 'ann')
+  })
+
   it('is written nowhere before a tutorial is open', async () => {
     const store = useBuilderStore()
     store.addBlock('heading')
@@ -747,19 +784,19 @@ describe('saving', () => {
     })
   })
 
-  it('leaves a change made as the local copy is marked unsaved too', async () => {
+  it('leaves a change made as the local copy is deleted unsaved too', async () => {
     const store = await open()
     const id = store.addBlock('heading')
     await localCopy(s => expect(s?.pageTree.layout).toHaveLength(1))
-    const mark = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementationOnce(function (
+    const drop = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(function (
       this: IDBObjectStore,
       key,
     ) {
       store.updateProp(id, 'text', 'At the last moment')
-      return this.get(key as IDBValidKey)
+      return this.delete(key)
     })
     await store.saveManual()
-    expect(mark).toHaveBeenCalled()
+    expect(drop).toHaveBeenCalled()
     expect(store).toMatchObject({ isDirty: true, syncedAt: null })
     await typed('At the last moment')
     expect((await reopen()).pendingRecovery).not.toBeNull()
@@ -774,7 +811,7 @@ describe('saving', () => {
     vi.advanceTimersByTime(TYPING_PAUSE)
     await flushPromises()
     expect(store).toMatchObject({ isDirty: false, syncedAt: expect.any(Number) })
-    expect((await idbLoad(ID))?.syncedAt).not.toBeNull()
+    expect(await idbLoad(ID)).toBeNull()
     store.undo()
     expect(store.pageTree.layout[0].props).toEqual({ text: '' })
   })
@@ -816,7 +853,7 @@ describe('saving', () => {
     expect(await saving).toBeUndefined()
     expect(store).toMatchObject({ tutorialId: OTHER, isDirty: true, syncedAt: null })
     // The one that was saved has nothing left to recover
-    await localCopy(s => expect(s?.syncedAt).not.toBeNull())
+    await localCopy(s => expect(s).toBeNull())
   })
 })
 
@@ -898,6 +935,7 @@ describe('the editing lock', () => {
     locked_by_id: 'u2',
     since: '',
   })
+  const expired = refused(404, 'not-found', 'Lock not found')
   const lock = `/tutorials/${ID}/lock`
   let post: Spy
   let put: Spy
@@ -995,7 +1033,7 @@ describe('the editing lock', () => {
   })
 
   it('is taken again if it expired, and reported lost if someone else has it', async () => {
-    put.mockRejectedValue(new Error('expired'))
+    put.mockRejectedValue(expired)
     const store = await open()
     fakeTimers()
     await store.acquireLock()
@@ -1009,6 +1047,48 @@ describe('the editing lock', () => {
     expect(store.lockLost).toBe(true)
     await vi.advanceTimersByTimeAsync(2 * HEARTBEAT)
     expect(put).toHaveBeenCalledTimes(2) // it stopped trying
+  })
+
+  it('survives a loss of connection, and is asked for again every 30 seconds', async () => {
+    const store = await open()
+    fakeTimers()
+    await store.acquireLock()
+    put.mockRejectedValue(new Error('offline'))
+    await vi.advanceTimersByTimeAsync(HEARTBEAT + 60_000)
+    expect(put).toHaveBeenCalledTimes(3)
+    expect(store.lockLost).toBe(false)
+    put.mockReset().mockResolvedValue({ data: {} })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(put).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(HEARTBEAT)
+    expect(put).toHaveBeenCalledTimes(2) // back to its own pace
+    expect(post).toHaveBeenCalledOnce()
+  })
+
+  it("isn't lost to another window of the author's", async () => {
+    useAuthStore().user = { id: 'u2' } as never
+    put.mockRejectedValue(expired)
+    const store = await open()
+    fakeTimers()
+    await store.acquireLock()
+    post.mockRejectedValue(held)
+    await vi.advanceTimersByTimeAsync(HEARTBEAT)
+    expect(store.lockLost).toBe(false)
+  })
+
+  it('is given back only after a save under way', async () => {
+    const saving = answerLater<{ data: object }>()
+    const store = await open()
+    await store.acquireLock()
+    put.mockReturnValueOnce(saving.promise)
+    const saved = store.saveManual()
+    const left = store.releaseLock()
+    store.reset()
+    await flushPromises()
+    expect(remove).not.toHaveBeenCalled()
+    saving.arrive({ data: { version_id: 'v2' } })
+    await Promise.all([saved, left])
+    expect(remove).toHaveBeenCalledExactlyOnceWith(`${lock}/release`)
   })
 
   it('is given back if the author left before the server gave it', async () => {
@@ -1077,7 +1157,7 @@ describe('the editing lock', () => {
     it('does not take the lock again', async () => {
       const { store, beat } = await leaveDuringHeartbeat()
       await openOther(store)
-      beat.fail(refused(404, 'not-found', 'Lock not found'))
+      beat.fail(expired)
       await flushPromises()
       expect(post.mock.calls.map(c => c[0])).toEqual([
         `${lock}/acquire`,
@@ -1091,7 +1171,7 @@ describe('the editing lock', () => {
         const { store, beat } = await leaveDuringHeartbeat()
         const again = answerLater()
         post.mockReturnValueOnce(again.promise)
-        beat.fail(new Error('offline'))
+        beat.fail(expired)
         await flushPromises()
         await openOther(store)
         remove.mockClear()
