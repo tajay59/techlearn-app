@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const p = computed(() => props.block.props as Record<string, any>)
 const colour = useThemeColour()
-const tabs = computed(() => p.value.tabs ?? [])
+const tabs = computed<any[]>(() => p.value.tabs ?? [])
 const tabStyle = computed(() => p.value.tab_style ?? 'underline')
 
 const activeTab = ref<string | null>(null)

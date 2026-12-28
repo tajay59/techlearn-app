@@ -10,7 +10,7 @@ const props = defineProps<{
 }>()
 
 const p = computed(() => props.block.props as Record<string, any>)
-const items = computed(() => p.value.items ?? [])
+const items = computed<any[]>(() => p.value.items ?? [])
 
 const openIds = ref<string[]>([])
 

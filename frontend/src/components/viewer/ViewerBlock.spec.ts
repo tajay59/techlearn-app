@@ -8,7 +8,7 @@ import ViewerBlock from './ViewerBlock.vue'
 
 const show = (block: object) =>
   mount(ViewerBlock, {
-    props: { block: { id: 'b', children: [], ...block } as AnyBlock, tutorialId: 't' },
+    props: { block: { id: 'b', children: [], ...block } as unknown as AnyBlock, tutorialId: 't' },
     global: { plugins: [createPinia(), createVuetify()], stubs: { AppIcon: true } },
   })
 const text = (id: string, visible = true) => ({
