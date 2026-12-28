@@ -125,6 +125,19 @@ const updateDrawerState = (mode: 'edit' | 'preview' | 'mobile') => {
   else componentDrawer.value = false
 }
 
+// In a narrow window the list of components is shut, and opens over the page.
+const addButton = ref<HTMLButtonElement | null>(null)
+async function openPalette() {
+  componentDrawer.value = true
+  await nextTick()
+  document.querySelector<HTMLElement>('#components button')?.focus()
+  const stop = watch(componentDrawer, async () => {
+    stop()
+    await nextTick()
+    addButton.value?.focus()
+  })
+}
+
 // ── Keyboard shortcuts ───────────────────────────────────────────────────────
 function onKeydown(e: KeyboardEvent) {
   if (blocked.value) return
@@ -358,6 +371,12 @@ const savedAgo = computed(() => {
 
 // ── Blocks without the mouse ─────────────────────────────────────────────────
 const spoken = ref('') // what a screen reader is told
+/** Emptied first: the same words twice are only read once. */
+async function say(words: string) {
+  spoken.value = ''
+  await nextTick()
+  spoken.value = words
+}
 
 const rowOf = (id: string) =>
   document.querySelector<HTMLElement>(`.block-row [data-block-id="${CSS.escape(id)}"]`)
@@ -381,7 +400,9 @@ async function onBlockAdded(type: string, defaultProps: Record<string, unknown>)
   if (!id) return
   ui.selectBlock(id)
   const place = placeOf(id)
-  spoken.value = `${blockKind(builder.pageTree.layout[place])} added, ${place + 1} of ${builder.pageTree.layout.length}`
+  void say(
+    `${blockKind(builder.pageTree.layout[place])} added, ${place + 1} of ${builder.pageTree.layout.length}`,
+  )
   await show(id)
 }
 
@@ -391,7 +412,7 @@ async function moveBy(id: string, by: -1 | 1) {
   const count = builder.pageTree.layout.length
   if (blocked.value || from === -1 || to < 0 || to >= count) return
   builder.moveBlock(from, to)
-  spoken.value = `${nameOf(builder.pageTree.layout[to])} moved to ${to + 1} of ${count}`
+  void say(`${nameOf(builder.pageTree.layout[to])} moved to ${to + 1} of ${count}`)
   await show(id)
   // Moving it on the page takes the focus away: the same button again, or the
   // other one at the top and the bottom.
@@ -414,9 +435,9 @@ watch(
   async copy => {
     if (!copy) return
     const place = placeOf(copy.id)
-    spoken.value = `${nameOf(copy)} duplicated`
-    if (place === -1) return // inside another block, beside the first
-    spoken.value += `, the copy is ${place + 1} of ${builder.pageTree.layout.length}`
+    const done = `${nameOf(copy)} duplicated`
+    if (place === -1) return say(done) // inside another block, beside the first
+    void say(`${done}, the copy is ${place + 1} of ${builder.pageTree.layout.length}`)
     ui.selectBlock(copy.id)
     await show(copy.id)
     rowOf(copy.id)?.querySelector<HTMLElement>('[data-edit]')?.focus({ preventScroll: true })
@@ -427,7 +448,7 @@ watch(
   () => ui.removed,
   async now => {
     if (!now) return
-    spoken.value = 'Block removed. Ctrl+Z brings it back.'
+    void say('Block removed. Ctrl+Z brings it back.')
     await nextTick()
     // After the drawer has given back the focus, if the block was removed there
     requestAnimationFrame(() => {
@@ -566,9 +587,10 @@ async function handlePushLive() {
 
     <!-- The bar must fit a 1,280 px window (Design Brief DES-19). Below 1,536 px
          the modes show only their icons, below 1,700 px the fonts aren't named, and
-         the title is what gives way. -->
+         the title is what gives way. In a narrower window, or zoomed in, the title
+         has a line to itself and the rest wraps under it. -->
     <header
-      class="z-20 flex h-14 shrink-0 items-center gap-1 border-b border-b-border bg-b-card px-2"
+      class="z-20 flex min-h-14 shrink-0 items-center gap-1 border-b border-b-border bg-b-card px-2 py-1 max-[1200px]:flex-wrap max-[1200px]:gap-y-1.5"
     >
       <button
         type="button"
@@ -579,9 +601,11 @@ async function handlePushLive() {
         <AppIcon icon="arrow_back" size="20" />
       </button>
 
-      <div class="mr-auto flex min-w-0 items-center gap-2.5 pl-1">
+      <div
+        class="mr-auto flex min-w-0 items-center gap-2.5 pl-1 max-[1200px]:basis-[calc(100%-3rem)]"
+      >
         <h1
-          class="max-w-xs truncate text-[14px] font-semibold"
+          class="max-w-xs truncate text-[14px] font-semibold max-[1200px]:max-w-none"
           :title="tutorialStore.current?.title"
         >
           {{ tutorialStore.current?.title ?? 'Untitled' }}
@@ -615,6 +639,16 @@ async function handlePushLive() {
         </span>
       </div>
 
+      <!-- A narrow window shuts the list of components -->
+      <button
+        v-if="ui.previewMode === 'edit' && !componentDrawer"
+        ref="addButton"
+        type="button"
+        class="btn btn-sm"
+        @click="openPalette"
+      >
+        <AppIcon icon="add" size="16" />Add block
+      </button>
       <button
         type="button"
         class="btn-icon"
@@ -633,7 +667,7 @@ async function handlePushLive() {
       >
         <AppIcon icon="redo" size="20" />
       </button>
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <button
         type="button"
@@ -679,7 +713,7 @@ async function handlePushLive() {
           >{{ themeFonts.heading ?? '—' }} / {{ themeFonts.body ?? '—' }}</span
         >
       </button>
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <div class="mode flex rounded-brand bg-b-surface2 p-0.5" role="group" aria-label="View">
         <button
@@ -704,7 +738,7 @@ async function handlePushLive() {
         class="field field-sm ml-1 !w-24 font-mono"
         @input="builder.setCanvasMaxWidth(($event.target as HTMLInputElement).value)"
       />
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <button
         type="button"

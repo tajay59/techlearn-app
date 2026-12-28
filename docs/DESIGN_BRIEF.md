@@ -522,7 +522,7 @@ Colours 2–6 follow the Okabe–Ito palette's hues, which stay distinguishable 
 - **Block breakpoints** (title and text settings, the builder's preview modes) use the same names (DC-10): Mobile below 600 px, Tablet 600–1,279 px, Desktop from 1,280 px.
 - **Smallest width:** every page works at 360 px wide with no sideways scrolling, except inside code blocks and wide tables, which scroll on their own.
 - **Touch targets** are at least 24 × 24 px with space around them; primary buttons and list rows are at least 40 px tall.
-- **Builder:** needs a screen at least 960 px wide. Below that it shows "The builder needs a wider screen" with a link back to the dashboard (DC-9).
+- **Builder:** made for a computer, but it works down to 320 px, so zooming in locks nobody out (DC-9). Below 1,200 px the top bar wraps, and "Add block" opens the list of components.
 - **Admin:** works from 390 px; below 960 px its sidebar becomes a menu.
 
 ## 10. Accessibility
@@ -658,7 +658,7 @@ Made by the product owner on 2026-12-16 while this brief was written.
 | DC-6 | Text blocks cap their lines at 72 characters; code, tables, charts and images can use the full block width |
 | DC-7 | The curated tutorial font list of section 3.5 |
 | DC-8 | Icons: Material Symbols through `AppIcon`, bundled; 16, 20 and 24 px |
-| DC-9 | The builder needs at least 960 px of width; below that it says so |
+| DC-9 | The builder's top bar wraps in a narrow window. Changed by the owner on 2026-12-27; it was a "needs a wider screen" notice below 960 px, which would also have shut out people who zoom to 200% |
 | DC-10 | One set of breakpoints: Mobile below 600 px, Tablet 600–1,279 px, Desktop from 1,280 px for block settings; the grid stacks below 960 px |
 | DC-11 | The motion durations and reduced-motion rules of section 3.8 |
 | DC-12 | Vuetify gets light and dark themes from the tokens, and TechLearn's own component defaults instead of the `md3` blueprint's shapes |

@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { storeToRefs } from 'pinia'
+import { useDisplay } from 'vuetify'
 import { blockDefaults } from '@/utils/blockDefaults'
 
 const ui = useBuilderUIStore()
 const { componentDrawer } = storeToRefs(ui)
+const { mobile } = useDisplay()
 
 const emit = defineEmits<{
   (e: 'add-block', type: string, defaultProps: Record<string, unknown>): void
@@ -248,18 +250,21 @@ function toggleGroup(label: string) {
 
 function addBlock(item: ComponentDef) {
   emit('add-block', item.type, blockDefaults(item.type))
+  if (mobile.value) componentDrawer.value = false // it lies over the page there
 }
 </script>
 
 <template>
   <!-- absolute: inside the layout below the top bar, not over the bar -->
   <VNavigationDrawer
+    id="components"
     v-model="componentDrawer"
     absolute
     location="left"
     :width="232"
     color="surface"
     class="border-r border-r-border"
+    @keydown.esc="mobile && (componentDrawer = false)"
   >
     <p class="px-4 pb-1 pt-4 text-[13.5px] font-semibold">Components</p>
 

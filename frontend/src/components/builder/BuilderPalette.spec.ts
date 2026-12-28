@@ -1,9 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { expect, it, vi } from 'vitest'
 import { useBuilderStore } from '@/stores/builder'
+import { useBuilderUIStore } from '@/stores/builderUI'
 import BuilderPalette from './BuilderPalette.vue'
+
+const mobile = ref(false)
+vi.mock('vuetify', () => ({ useDisplay: () => ({ mobile }) }))
 
 // The block contract (Test Strategy section 4.3), the frontend's half: a page
 // with one block of every type the palette offers, added the way the builder
@@ -44,4 +48,19 @@ it('writes the page tree of every block type in the palette', async () => {
   expect(types.length).toBeGreaterThanOrEqual(30)
   expect(new Set(types).size).toBe(types.length)
   await expect(JSON.stringify(store.pageTree, null, 2) + '\n').toMatchFileSnapshot(CONTRACT)
+})
+
+it('shuts after a block is added only where it lies over the page', async () => {
+  setActivePinia(createPinia())
+  const ui = useBuilderUIStore()
+  const palette = mount(BuilderPalette, {
+    global: { stubs: { AppIcon: true, VNavigationDrawer: slots } },
+  })
+  const add = () => palette.get('li button').trigger('click')
+  await add()
+  expect(ui.componentDrawer).toBe(true)
+  mobile.value = true
+  await add()
+  expect(ui.componentDrawer).toBe(false)
+  expect(palette.emitted('add-block')).toHaveLength(2)
 })
