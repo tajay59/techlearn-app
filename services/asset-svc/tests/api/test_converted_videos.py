@@ -160,7 +160,7 @@ async def test_the_script_reports_and_records_itself(
     assert module.main(["--apply"]) == 1
 
 
-def test_a_file_that_is_no_video_has_no_colours(module, tmp_path):
+async def test_a_file_that_is_no_video_has_no_colours(module, tmp_path):
     broken = tmp_path / "x.mp4"
     broken.write_bytes(b"no video")
     assert module._look(broken) == (None, set())

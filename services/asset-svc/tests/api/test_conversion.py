@@ -3,6 +3,7 @@ Redis and Kafka are stood in for."""
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import pymongo
 import pytest
@@ -13,6 +14,14 @@ from config import settings
 from workers import purge_task, transcode_task
 
 pytestmark = pytest.mark.asyncio
+
+RETRIES = 3  # after the first try
+
+
+def _kept(assets, asset_id: str) -> dict:
+    doc = assets.find_one({"_id": asset_id})
+    assert doc is not None
+    return doc
 
 
 @pytest.fixture
@@ -42,7 +51,7 @@ def worker(db, stored, monkeypatch):
     )
 
     def run(asset_id: str, job: str = "job-1", retries: int = 0):
-        task = transcode_task.transcode_video
+        task: Any = transcode_task.transcode_video
         task.push_request(id=job, retries=retries, called_directly=False)
         try:
             task.run(asset_id, "/original.mov", "u1")
@@ -140,7 +149,7 @@ async def test_a_crash_fails_the_video_after_the_last_try(db, stored, worker):
     worker.convert = convert
     asset_id = await video(db, stored)
     with pytest.raises(OSError, match="disk full"):
-        worker.run(asset_id, retries=transcode_task.transcode_video.max_retries)
+        worker.run(asset_id, retries=RETRIES)
     doc = await db.assets.find_one({"_id": asset_id})
     assert (doc["transcode_status"], doc["error_message"]) == (
         "failed",
@@ -182,13 +191,13 @@ async def test_progress_and_a_sign_of_life_are_kept(db, stored, worker, monkeypa
 
     def convert(progress):
         assets = purge_task._get_db().assets
-        first = assets.find_one({"_id": asset_id})["transcode_beat_at"]
+        first = _kept(assets, asset_id)["transcode_beat_at"]
         progress(None)
-        assert assets.find_one({"_id": asset_id})["transcode_beat_at"] == first
+        assert _kept(assets, asset_id)["transcode_beat_at"] == first
         monkeypatch.setattr(transcode_task, "BEAT", 0)
         progress(None)  # the length isn't known, but it is alive
         progress(12)
-        seen.append(assets.find_one({"_id": asset_id})["transcode_progress"])
+        seen.append(_kept(assets, asset_id)["transcode_progress"])
         return True, "/x.mp4"
 
     worker.convert = convert
