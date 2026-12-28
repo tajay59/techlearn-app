@@ -282,10 +282,12 @@ services:
               error_code: 429
               error_message: "Too many requests."
 
-      # Page-tree saves, per client IP, to prevent version-collection DoS
+      # Page-tree saves and restored versions, per client IP: each makes a version
       - name: tutorial-page-tree-route
-        paths: ["~/api/v1/tutorials/[^/]+/page-tree$"]
-        methods: ["PUT"]
+        paths:
+          - "~/api/v1/tutorials/[^/]+/page-tree$"
+          - "~/api/v1/tutorials/[^/]+/versions/[^/]+/restore$"
+        methods: ["PUT", "POST"]
         strip_path: false
         plugins:
           - name: rate-limiting

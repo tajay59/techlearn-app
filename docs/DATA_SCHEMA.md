@@ -495,7 +495,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `field` | string | ✓ | Always `""` from the builder |
 
 - **Indexes:** `{asset_id: 1}`, and `{asset_id: 1, tutorial_id: 1, block_id: 1}` unique.
-- **Written** when an author picks a file in the asset picker (`POST /assets/{id}/ref`, which any signed-in user may call). Removed only when the asset is purged.
+- **Written** when an author picks a file in the asset picker (`POST /assets/{id}/ref`: the tutorial's author, or an editor or admin; the file and the tutorial must exist). Removed only when the asset is purged.
 - **Retired** once `versions.asset_ids` exists (C-6).
 
 ### 5.11 `storage_files` (to be retired)

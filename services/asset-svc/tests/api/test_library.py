@@ -328,6 +328,26 @@ async def test_the_tutorials_that_use_a_file(api, db, stored, tokens):
     assert r.json() == {"refs": []}
 
 
+async def test_a_use_needs_a_file_and_a_tutorial_that_exist(api, db, stored, tokens):
+    author = tokens.user("author")
+    doc = await add_asset(db, stored.assets, author.id)
+    made = await db.tutorials.insert_one({"title": "Mine", "author_id": author.id})
+    mine = str(made.inserted_id)
+
+    async def record(asset_id: str, **body: str) -> int:
+        use = {"tutorial_id": mine, "block_id": "b", **body}
+        r = await api.post(f"{ASSETS}/{asset_id}/ref", json=use, headers=author.headers)
+        return r.status_code
+
+    assert await record("no-such-file") == 404
+    for gone in (str(ObjectId()), "not an id"):
+        assert await record(doc["_id"], tutorial_id=gone) == 404
+    assert await record(doc["_id"], block_id="b" * 65) == 422
+    assert await record(doc["_id"], field="f" * 65) == 422
+    assert await db.asset_refs.count_documents({}) == 0
+    assert await record(doc["_id"]) == 200
+
+
 async def test_a_use_by_a_tutorial_that_is_gone(api, db, stored, tokens):
     """Deleting a tutorial leaves its uses behind (Data Schema 13.4)."""
     editor = tokens.user("editor")

@@ -186,10 +186,11 @@ operations:
   POST /api/v1/assets/{asset_id}/ref:
     summary: Record that a tutorial block uses a file
     description: |
-      Called by the builder when a file is picked. Nothing checks the caller's
-      role, that the file or tutorial exists, or that the caller may edit the
-      tutorial (finding API-15).
+      Called by the builder when a file is picked. 404 when the file or the
+      tutorial doesn't exist.
     roles: [signed-in]
+    access: The tutorial's author, or an editor or admin.
+    errors: [403, 404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Ok'}

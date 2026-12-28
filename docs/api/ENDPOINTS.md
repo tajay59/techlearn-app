@@ -76,7 +76,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/{tutorial_id}/versions` | A tutorial's versions, newest first | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/compare` | Compare two versions block by block | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
-| POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/request-changes` | Send back to the author | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin (+ rule) | — |
@@ -147,7 +147,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | POST | `/api/v1/assets/{asset_id}/events/token` | Get a token for the progress stream | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/events` | Video progress as server-sent events | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/status` | Video processing status | signed-in | — |
-| POST | `/api/v1/assets/{asset_id}/ref` | Record that a tutorial block uses a file | signed-in | — |
+| POST | `/api/v1/assets/{asset_id}/ref` | Record that a tutorial block uses a file | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/refs` | Tutorials that use a file | editor, admin | — |
 | POST | `/api/v1/assets/{asset_id}/restore` | Take a file out of the trash | admin | — |
 | DELETE | `/api/v1/assets/{asset_id}/permanent` | Delete a trashed file for good | admin | — |

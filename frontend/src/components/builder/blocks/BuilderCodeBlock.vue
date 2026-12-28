@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import { highlightLines } from '@/utils/highlightLines'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { AnyBlock } from '@/types/tutorial'
@@ -17,25 +18,11 @@ const { getHighlighter } = useShiki()
 const codeHtml = ref('')
 const codeBg = ref('')
 
-function parseHighlightLines(v: unknown): number[] {
-  if (!v) return []
-  if (Array.isArray(v)) return v as number[]
-  const result: number[] = []
-  for (const part of String(v).split(',')) {
-    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/)
-    if (!m) continue
-    const start = parseInt(m[1])
-    const end = m[2] ? parseInt(m[2]) : start
-    for (let i = start; i <= end; i++) result.push(i)
-  }
-  return result
-}
-
 async function renderCode() {
   const h = await getHighlighter()
   const theme = (p.value.theme as BundledTheme) || DEFAULT_THEME
   const lang = ((p.value.language as string) || 'text').toLowerCase()
-  const lines = parseHighlightLines(p.value.highlight_lines ?? p.value.highlightLines)
+  const lines = highlightLines(p.value.highlight_lines ?? p.value.highlightLines, p.value.code)
   codeHtml.value = highlight(h, (p.value.code as string) || '', lang, theme, lines)
   const match = codeHtml.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
   const themeIsDark = SHIKI_THEMES.find(t => t.value === theme)?.dark !== false
@@ -147,7 +134,7 @@ function onCodeInput(e: Event) {
       :line-numbers="(p.line_numbers ?? p.lineNumbers) !== false"
       :copy-button="(p.copy_button ?? p.showCopy) !== false"
       :theme="(p.theme as string) || DEFAULT_THEME"
-      :highlight-lines="parseHighlightLines(p.highlight_lines ?? p.highlightLines)"
+      :highlight-lines="highlightLines(p.highlight_lines ?? p.highlightLines, p.code)"
       :line-height="(p.line_height ?? p.lineHeight) || undefined"
     />
   </div>

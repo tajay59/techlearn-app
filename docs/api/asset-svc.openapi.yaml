@@ -555,13 +555,13 @@ paths:
       - assets
       summary: Record that a tutorial block uses a file
       description: |
-        Called by the builder when a file is picked. Nothing checks the caller's
-        role, that the file or tutorial exists, or that the caller may edit the
-        tutorial (finding API-15).
+        Called by the builder when a file is picked. 404 when the file or the
+        tutorial doesn't exist.
       operationId: upsert_asset_ref_api_v1_assets__asset_id__ref_post
       x-source: services/asset-svc/routers/assets.py:upsert_asset_ref
       x-roles:
       - signed-in
+      x-access: The tutorial's author, or an editor or admin.
       x-kong-route: asset-routes
       security:
       - bearerAuth: []
@@ -587,6 +587,10 @@ paths:
                 $ref: '#/components/schemas/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/assets/{asset_id}/refs:
@@ -1440,12 +1444,15 @@ components:
       properties:
         tutorial_id:
           type: string
+          maxLength: 64
           title: Tutorial Id
         block_id:
           type: string
+          maxLength: 64
           title: Block Id
         field:
           type: string
+          maxLength: 64
           title: Field
           default: ''
       type: object

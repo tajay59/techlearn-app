@@ -868,7 +868,9 @@ paths:
       x-roles:
       - signed-in
       x-access: Whoever may edit the tutorial, holding its lock.
-      x-kong-route: tutorial-write-routes
+      x-kong-route: tutorial-page-tree-route
+      x-rate-limit:
+      - 60 a minute per client IP
       security:
       - bearerAuth: []
       parameters:
@@ -901,6 +903,8 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/submit:
     post:
       tags:
