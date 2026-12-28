@@ -1103,7 +1103,7 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 | Name | Kind | Holds | Written | Cleared |
 |---|---|---|---|---|
-| `builder_idb`, store `builder_sessions` (key `tutorialId`) | IndexedDB, version 1 | `tutorialId`, `pageTree`, `undoStack` and `redoStack` (up to 50 trees each), `savedAt`, and `syncedAt` (null while there are unsaved changes) | On every change in the builder | When the author discards recovered work. Otherwise kept, and not tied to a user (DATA-19). Up to about 10 MB per tutorial |
+| `builder_idb`, store `builder_sessions` (key `tutorialId`) | IndexedDB, version 1 | `tutorialId` (`<user id>:<tutorial id>`, so that people who share a browser don't get each other's work; the tutorial's ID alone in copies made before 2026-12-28), `pageTree`, `undoStack` and `redoStack` (up to 50 trees each), `savedAt`, and `syncedAt` (null while there are unsaved changes) | On every change in the builder | When the page is saved, and when the author discards recovered work. Signing out deletes the copies of saved pages that older versions left; unsaved work stays, for its author only. Up to about 10 MB per tutorial |
 | `techlearn_progress` | localStorage | `{"<tutorial id>": {read_percentage, last_block_id, time_spent_seconds, last_accessed}}` | Every 15 seconds while reading, and on leaving a tutorial, for everyone | Never by the app; not tied to a user (DATA-19). Decided: cleared once copied to an account (D-12, section 5.7) |
 | `techlearn_shop_cart` | localStorage | `{"<sku>": quantity}`. An empty cart starts with two sample items | On every change | Never by the app |
 | `techlearn_visitor_id` (planned) | localStorage | A random UUID (D-10) | After the reader consents (SD-13) | When the reader clears the site's data or withdraws consent; replaced with a new ID after 13 months |
@@ -1325,7 +1325,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | A deleted account's minimal record | For ever | Section 13.3 |
 | Kafka topics | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
-| Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
+| Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). A builder session is deleted when its page is saved. Recommended: also clear progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |
 | Backups | Today: the newest 7 nightly copies of MongoDB and the files (not Redis), on the server (`scripts/backup/`). Planned off-server copies (TRD AVL-2): 7 daily, 4 weekly, 6 monthly | Erased data stays in backups for 7 days today, and up to 6 months once off-server copies exist; the Privacy Policy must say so |
 

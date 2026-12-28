@@ -169,13 +169,14 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 **Expected:** Step 2 shows "Unsaved local changes found" with when they were made; Recover brings back the change, marked unsaved; Save sends it to the server. Discard loads the last saved version and the local copy is gone.
 
-### TC-BLD-18 Recovery is per browser
+### TC-BLD-18 Recovery is per browser and person
 
-*Proves* BLD-7 · *Run* manual · *As* author · *Today* pass
+*Proves* BLD-7 · *Run* auto, unit tests for step 2; step 1 by hand · *As* author · *Today* pass
 
 1. Make an unsaved change in one browser; open the tutorial in another browser or device.
+2. In the first browser, sign out, sign in as an editor and open the tutorial. Then sign in as the author again.
 
-**Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so.
+**Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so. In step 2 the editor isn't offered the author's unsaved work; the author is.
 
 ### TC-BLD-28 A newer version isn't replaced without asking
 
@@ -224,8 +225,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Keep the builder open for more than 10 minutes without editing.
 2. As the editor, try to open it.
+3. As the author, take the browser offline for a minute when the lock is due to be renewed, then online again.
 
-**Expected:** The author still holds the lock (it is renewed every 5 minutes); the editor still sees the locked screen.
+**Expected:** The author still holds the lock (it is renewed every 5 minutes); the editor still sees the locked screen. In step 3 the author can go on editing: the renewal is tried again every 30 seconds.
 
 ### TC-BLD-23 Leaving the builder releases the lock
 

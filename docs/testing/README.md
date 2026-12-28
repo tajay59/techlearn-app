@@ -270,7 +270,7 @@ These need a person every time. Each release runs those in the areas it touched;
 |---|---|---|
 | [TC-READ-13](cases/reading.md#tc-read-13-reading-on-a-real-phone) Reading on a real phone | READ-5, TRD CMP-1, CMP-2 | A real phone's touch, zoom, rotation and inline video |
 | [TC-READ-15](cases/reading.md#tc-read-15-a-shared-link-shows-a-title-summary-and-image) A shared link shows a title, summary and image | READ-6, TRD PERF-2 | Needs a chat app's link preview and the public site |
-| [TC-BLD-18](cases/builder.md#tc-bld-18-recovery-is-per-browser) Recovery is per browser | BLD-7 | Two real browsers or devices |
+| [TC-BLD-18](cases/builder.md#tc-bld-18-recovery-is-per-browser-and-person) Recovery is per browser and person | BLD-7 | Two real browsers or devices |
 | [TC-MED-06](cases/media.md#tc-med-06-videos-play-in-every-supported-browser) Videos play in every supported browser | MED-2, TRD CMP-1 | Video playback in each browser family and on phones |
 | [TC-NTF-12](cases/notifications.md#tc-ntf-12-e-mails-reach-a-real-inbox) E-mails reach a real inbox | NTF-7 | Real inboxes and spam filters |
 | [TC-PLT-06](cases/platform.md#tc-plt-06-everything-can-be-done-with-the-keyboard) Everything can be done with the keyboard | PLT-3, TRD CMP-3 | Judging focus order and visibility by hand |

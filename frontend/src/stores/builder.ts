@@ -3,7 +3,7 @@ import { ref, toRaw } from 'vue'
 import api from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import { useBuilderUIStore } from '@/stores/builderUI'
-import { idbPersist, idbLoad, idbMarkSynced, idbClear } from '@/composables/useBuilderIDB'
+import { idbPersist, idbLoad, idbClear } from '@/composables/useBuilderIDB'
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { migratePageTree } from '@/utils/blockMigrations'
@@ -45,6 +45,7 @@ export const useBuilderStore = defineStore('builder', () => {
 
   // null = never saved locally, number = timestamp of last local write
   const localSavedAt = ref<number | null>(null)
+  const notKept = ref(false) // the browser refused to keep a copy
   // null = unsynced local changes exist, number = timestamp of last server sync
   const syncedAt = ref<number | null>(null)
 
@@ -65,7 +66,7 @@ export const useBuilderStore = defineStore('builder', () => {
     inputBlocked.value = value
   }
 
-  let heartbeatInterval: ReturnType<typeof setInterval> | null = null
+  let heartbeat: { timer?: ReturnType<typeof setTimeout> } | null = null
   let snapshotTimer: ReturnType<typeof setTimeout> | null = null
   let pendingSnapshot: PageTree | null = null
 
@@ -100,9 +101,11 @@ export const useBuilderStore = defineStore('builder', () => {
     return Math.max(-1, ...blocks.map(b => b.display_order)) + 1
   }
 
+  const _me = () => useAuthStore().user?.id
+
   function _persistToIDB() {
     if (!tutorialId.value) return
-    localSavedAt.value = Date.now()
+    const opened = edits
     // This runs at every key press, so the history goes in as it is, read past
     // Vue: its pages are copies already, which nothing changes any more. Copying
     // up to 50 pages again made typing slow.
@@ -116,9 +119,18 @@ export const useBuilderStore = defineStore('builder', () => {
       pendingSnapshot ? [] : [...toRaw(redoStack.value)],
       syncedAt.value,
       baseVersionId,
-    ).catch(() => {
-      /* IDB unavailable — not fatal */
-    })
+      _me(),
+    ).then(
+      () => {
+        if (edits !== opened) return
+        localSavedAt.value = Date.now()
+        notKept.value = false
+      },
+      () => {
+        // The browser's storage is full or switched off: only the page has it
+        if (edits === opened) notKept.value = true
+      },
+    )
   }
 
   // Every change ends here, after the page tree has it: the local copy is what
@@ -349,12 +361,13 @@ export const useBuilderStore = defineStore('builder', () => {
     isDirty.value = false
     syncedAt.value = null
     localSavedAt.value = null
+    notKept.value = false
     pendingRecovery.value = null
     baseVersionId = undefined
     newerVersion.value = null
 
     try {
-      const session = await idbLoad(id)
+      const session = await idbLoad(id, _me())
       if (tutorialId.value !== id) return // another tutorial was opened meanwhile
       if (session && session.syncedAt === null) {
         pendingRecovery.value = session
@@ -432,7 +445,7 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!(await _loadFromServer(id, () => pendingRecovery.value !== session))) return
     pendingRecovery.value = null
     try {
-      await idbClear(id)
+      await idbClear(id, _me())
     } catch {
       /* ok */
     }
@@ -451,10 +464,13 @@ export const useBuilderStore = defineStore('builder', () => {
   // Locks on their way back. Opening the same tutorial again waits for its own:
   // a release that arrives late would give back the new lock.
   const releasing = new Map<string, Promise<void>>()
+  const saves = new Map<string, Promise<unknown>>() // the last one under way
 
   function _giveBackLock(id: string): Promise<void> {
-    const release = api
-      .delete(`/tutorials/${id}/lock/release`)
+    // After a save under way, which is refused without the lock
+    const give = () => api.delete(`/tutorials/${id}/lock/release`)
+    const saving = saves.get(id)
+    const release = (saving ? saving.then(give, give) : give())
       .then(
         () => {},
         () => {}, // already gone
@@ -505,37 +521,48 @@ export const useBuilderStore = defineStore('builder', () => {
     await _giveBackLock(tutorialId.value)
   }
 
+  // The server keeps a lock for 10 minutes. A renewal that fails is tried again
+  // soon: a short loss of connection is no reason to stop the author.
+  const RENEW = 5 * 60 * 1000
+  const RETRY = 30 * 1000
+
   function _startHeartbeat(id: string) {
     _stopHeartbeat()
-    const heartbeat = setInterval(
-      async () => {
-        try {
-          await api.put(`/tutorials/${id}/lock/heartbeat`)
-        } catch {
-          // Released meanwhile: the author left, and doesn't want it back
-          if (heartbeatInterval !== heartbeat) return
-          // Lock expired or evicted — attempt silent re-acquire once
-          try {
-            await _takeLock(id)
-            // Re-acquired successfully; continue editing
-          } catch {
-            if (heartbeatInterval !== heartbeat) return
-            // Another user holds it or server error — stop editing
-            _stopHeartbeat()
-            lockLost.value = true
-          }
-        }
-      },
-      5 * 60 * 1000,
-    )
-    heartbeatInterval = heartbeat
+    const mine: typeof heartbeat = {}
+    heartbeat = mine
+    const beat = async () => {
+      const lock = await _renewLock(id, () => heartbeat !== mine)
+      // Released meanwhile: the author left, and doesn't want it back
+      if (heartbeat !== mine) return
+      if (lock === 'lost') {
+        _stopHeartbeat()
+        lockLost.value = true
+      } else mine.timer = setTimeout(beat, lock === 'kept' ? RENEW : RETRY)
+    }
+    mine.timer = setTimeout(beat, RENEW)
+  }
+
+  /** `lost` only if the server says that it isn't the author's any more. */
+  async function _renewLock(id: string, left: () => boolean): Promise<'kept' | 'later' | 'lost'> {
+    try {
+      await api.put(`/tutorials/${id}/lock/heartbeat`)
+      return 'kept'
+    } catch (err: any) {
+      if (err?.response?.status === 403) return 'lost'
+      if (err?.response?.status !== 404 || left()) return 'later'
+    }
+    try {
+      return (await _takeLock(id)) ? 'kept' : 'later' // it had run out
+    } catch (err: any) {
+      if (problemKind(err) === 'tutorial-locked')
+        return err.response.data.locked_by_id === useAuthStore().user?.id ? 'kept' : 'lost'
+      return [403, 404].includes(err?.response?.status) ? 'lost' : 'later'
+    }
   }
 
   function _stopHeartbeat() {
-    if (heartbeatInterval) {
-      clearInterval(heartbeatInterval)
-      heartbeatInterval = null
-    }
+    clearTimeout(heartbeat?.timer)
+    heartbeat = null
   }
 
   /** Sends the page. If the lock is gone, as when another window of the author's
@@ -567,19 +594,21 @@ export const useBuilderStore = defineStore('builder', () => {
     isSaving.value = true
     if (over && newerVersion.value) baseVersionId = newerVersion.value.id
     newerVersion.value = null
+    const sending = _send(id, {
+      ...pageTree.value,
+      _save_type: 'manual',
+      _label: label ?? null,
+      _base_version_id: baseVersionId,
+    })
+    saves.set(id, sending)
     try {
-      const res = await _send(id, {
-        ...pageTree.value,
-        _save_type: 'manual',
-        _label: label ?? null,
-        _base_version_id: baseVersionId,
-      })
+      const res = await sending
       if (edits === opened) baseVersionId = res.data?.version_id
       // What was changed while this saved is still unsaved, here and in the
       // local copy.
       if (opened.count === sent) {
         try {
-          await idbMarkSynced(id)
+          await idbClear(id, _me()) // the server has it: nothing to offer any more
         } catch {
           /* IDB unavailable — the server has the page */
         }
@@ -601,6 +630,7 @@ export const useBuilderStore = defineStore('builder', () => {
         }
       throw err
     } finally {
+      if (saves.get(id) === sending) saves.delete(id)
       savesUnderWay--
       isSaving.value = savesUnderWay > 0
     }
@@ -619,6 +649,7 @@ export const useBuilderStore = defineStore('builder', () => {
     lockInfo.value = null
     lockLost.value = false
     localSavedAt.value = null
+    notKept.value = false
     syncedAt.value = null
     pendingRecovery.value = null
     baseVersionId = undefined
@@ -636,6 +667,7 @@ export const useBuilderStore = defineStore('builder', () => {
     lockInfo,
     lockLost,
     localSavedAt,
+    notKept,
     syncedAt,
     pendingRecovery,
     newerVersion,

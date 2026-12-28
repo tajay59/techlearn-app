@@ -120,9 +120,10 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 *Proves* SER-6, SER-7 · *Run* auto, API tests · *As* author, editor · *Today* pass
 
-1. Open the same series in two browsers. Save in the first, then in the second.
+1. Open the same series in two browsers. Save in the first; change the title in the second and save.
+2. In the second, choose "Load version 2", then Cancel. Then choose "Save mine on top".
 
-**Expected:** The second save is refused with "Someone saved this series meanwhile; reload it and make your changes again" and offers "Reload the latest version". Nothing is lost from the first save.
+**Expected:** The second save is refused, the message names the version someone else saved, and the changed title stays in the form. Loading the newer version asks first. "Save mine on top" makes a new version; the first save stays as a version of its own.
 
 ## SER-8 Review of the series page
 
