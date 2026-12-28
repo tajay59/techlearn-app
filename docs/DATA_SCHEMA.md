@@ -269,6 +269,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.submitted_at`, `workflow.submitted_by` | date; string | ○ | The latest submission |
 | `workflow.review_version_id`, `workflow.review_version_number` | ObjectId; int | ○ | The version under review: the latest save at submission ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Removed by request changes and unpublish |
 | `workflow.changes_requested_at`, `workflow.changes_requested_by` | date; string | ○ | The latest request for changes |
+| `workflow.withdrawn_at` | date | ○ | When its author last took it back from review |
 | `workflow.approved_at`, `workflow.approved_by` | date; string | ○ | The latest approval |
 | `workflow.approved_own` | bool | ○ | Whether the approver wrote or submitted it: only for an admin while no other is active. Removed by submit |
 | `workflow.approved_version_id`, `workflow.approved_version_number` | ObjectId; int | ○ | Copied from the review pin at approval. Removed by submit, request changes and unpublish |
@@ -1235,7 +1236,8 @@ Notes:
 stateDiagram-v2
   [*] --> draft : create (author, editor, admin)
   draft --> in_review : submit (its author; an admin if the author is gone)
-  in_review --> draft : request changes (editor, admin)
+  in_review --> draft : request changes (editor, admin) or take back (its author)
+  approved --> draft : request changes (editor, admin)
   in_review --> approved : approve (editor, admin)
   approved --> published : publish (admin)
   published --> published : push live (editor, admin)
@@ -1251,7 +1253,8 @@ stateDiagram-v2
 | Transition | Fields written (since `07cb12e`) | Still planned |
 |---|---|---|
 | submit (the tutorial's author; an admin once the author's account is deleted) | `status`, `updated_at`, `workflow.submitted_at`, `submitted_by`, and the review pin (`review_version_id`, `review_version_number`: the latest save). Removes the approved pin. Refused when nothing has been saved | `pinned_by: review` on the version (D-1) |
-| request changes | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
+| take back (`withdraw`; the tutorial's author) | `status`, `updated_at`, `workflow.withdrawn_at`. Removes the review pin. | — |
+| request changes (under review or approved) | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
 | approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, `approved_own`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
 | publish | `status`, `updated_at`, `published_version_id` = the approved pin, `published_at`, `workflow.published_by`. Refused without an approved version | `pinned_by: published`; `published_parts` |
 | push live | `published_version_id` = the version named in the request, which must belong to the tutorial; `updated_at`, `workflow.pushed_live_at`, `pushed_live_by` | `pinned_by: published`; `published_parts` |
@@ -1299,7 +1302,7 @@ stateDiagram-v2
 
 - **E-mail log:** `pending` → `sent` or `error`.
 - **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`. The leader refreshes `connected` every 10 s while the connection is open, whether or not messages arrive; a missing key is reported as `disconnected`.
-- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role. Once the author's account is deleted, an admin does.
+- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it, and takes it back, whatever their role. Once the author's account is deleted, an admin does.
 
 ---
 

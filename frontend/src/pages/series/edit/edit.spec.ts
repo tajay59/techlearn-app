@@ -130,3 +130,22 @@ it('asks before the newer version replaces the text', async () => {
   await flushPromises()
   expect(title().element.value).toBe('Theirs')
 })
+
+it('the author can take it back, and hears when the form is newer than what is reviewed', async () => {
+  page.unmount()
+  const inReview = { ...series(2, 'Circuits'), status: 'in_review' }
+  server = async () => ({ data: { ...inReview, workflow: { review_version_id: 'v2' } } })
+  page = shallowMount(EditPage)
+  await flushPromises()
+  expect(page.text()).not.toContain('saved after the version')
+  page.unmount()
+
+  server = async () => ({ data: { ...inReview, workflow: { review_version_id: 'v1' } } })
+  page = shallowMount(EditPage)
+  await flushPromises()
+  expect(page.text()).toContain('saved after the version under review')
+  vi.spyOn(api, 'post').mockResolvedValue({ data: { status: 'draft' } })
+  await button('Take it back')!.trigger('click')
+  await flushPromises()
+  expect(api.post).toHaveBeenCalledWith(`/series/${ID}/withdraw`, undefined)
+})

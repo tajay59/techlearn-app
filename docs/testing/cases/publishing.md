@@ -85,6 +85,23 @@ Cases for PRD section 6.8 (PUB-1 to PUB-7). The workflow is `draft → in_review
 
 **Expected:** Every call is refused (`403`). Step 2 opens Home instead of the review page (APD section 8; *changes with* F-3: the "You don't have access" page).
 
+### TC-PUB-22 Send back an approved tutorial
+
+*Proves* PUB-2 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an editor, request changes to a tutorial that is approved but not published. As an admin, publish it.
+
+**Expected:** Step 1 makes it a draft without an approved version. The publish is refused (`409`) until it has been reviewed again.
+
+### TC-PUB-23 The author takes back what they submitted
+
+*Proves* PUB-1 · *Run* auto, API tests · *As* author, editor · *Today* pass
+
+1. As the author, submit a tutorial, then choose Take back on the Dashboard. Correct it, save it and submit it again.
+2. As an editor, approve it. As the author, take it back again (through the API).
+
+**Expected:** Step 1 makes it a draft, and the corrected version is the one under review. In step 2 the second attempt is refused (`409`): once it is approved, an editor or admin sends it back. Nobody but the author can take it back (`403`).
+
 ## PUB-3 Publish, unpublish, archive
 
 ### TC-PUB-08 An admin publishes an approved tutorial

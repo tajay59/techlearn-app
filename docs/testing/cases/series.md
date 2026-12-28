@@ -186,6 +186,14 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 ## SER-9 Tutorials still published one by one
 
+### TC-SER-21 The author takes back a series page they submitted
+
+*Proves* SER-8 · *Run* auto, unit tests · *As* author, another author, admin · *Today* pass
+
+1. As the series' author, submit it and choose Take it back. Do the same as somebody else, then as the author once it is approved.
+
+**Expected:** It becomes a draft again. Somebody else is refused (`403`), and so is the author after the approval (`409`); an editor or admin can then send it back.
+
 ### TC-SER-15 Approving and publishing a series publishes none of its tutorials
 
 *Proves* SER-9 · *Run* auto, API tests and J-18 · *As* editor, admin · *Today* pass

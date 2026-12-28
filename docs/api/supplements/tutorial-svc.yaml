@@ -241,10 +241,22 @@ operations:
       "200":
         schema: {$ref: '#/components/schemas/WorkflowState'}
 
+  POST /api/v1/tutorials/{tutorial_id}/withdraw:
+    summary: Take back from review
+    description: |
+      `in_review` → `draft`, for the author who found a mistake after submitting.
+      Clears the pinned version. Publishes nothing.
+    roles: [author, editor, admin]
+    access: Only the tutorial's author.
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
   POST /api/v1/tutorials/{tutorial_id}/request-changes:
     summary: Send back to the author
     description: |
-      `in_review` → `draft`. Clears the pinned versions. Publishes nothing, so the
+      `in_review` or `approved` → `draft`. Clears the pinned versions. Publishes nothing, so the
       author isn't told (PRD NTF-4).
     roles: [editor, admin]
     errors: [404, 409]
@@ -685,8 +697,15 @@ operations:
     roles: [author, editor, admin]
     errors: [403, 404, 409]
 
+  POST /api/v1/series/{series_id}/withdraw:
+    summary: Take the series page back from review
+    roles: [signed-in]
+    access: Only the series' author, while it is under review.
+    errors: [403, 404, 409]
+
   POST /api/v1/series/{series_id}/request-changes:
     summary: Send the series page back to its author
+    description: Under review or approved.
     roles: [editor, admin]
     errors: [403, 404, 409]
 

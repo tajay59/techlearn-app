@@ -273,13 +273,22 @@ async def _release_unlisted(db, series: dict) -> None:
 
 
 async def _snapshot_content(
-    db, body_content, series_id: str, user_id: str, role: str, previous_ids: list[str]
+    db, body_content, series_id: str, user_id: str, role: str, previous: dict | None
 ) -> dict:
     """The content to store: checked, with each tutorial's title copied in."""
     content = body_content.model_dump()
     ids = [i["tutorial_id"] for i in content["items"]]
     tutorials = await _tutorials(db, ids, {"title": 1, "author_id": 1, "series_id": 1})
-    rules.check_items(ids, previous_ids, tutorials, series_id, user_id, role)
+    listed = (previous or {}).get("items") or []
+    rules.check_items(
+        ids,
+        rules.item_ids(previous),
+        tutorials,
+        series_id,
+        user_id,
+        role,
+        {str(i["tutorial_id"]): i.get("title") or "" for i in listed},
+    )
     if content.get("track_id"):
         if not await _track(db, content["track_id"]):
             raise HTTPException(
@@ -322,6 +331,17 @@ async def list_published(
         [("published_at", -1), ("_id", -1)],
         {"slug": 1, "listing": 1, "published_at": 1},
     )
+    # Count the parts the series' page shows: not one deleted or archived since.
+    listed = {
+        i for d in docs for i in (d.get("listing") or {}).get("tutorial_ids") or []
+    }
+    shown = {
+        t["_id"]
+        for t in await db.tutorials.find(
+            {"_id": {"$in": list(listed)}, "status": {"$nin": list(rules.HIDDEN)}},
+            {"_id": 1},
+        ).to_list(length=len(listed) or 1)
+    }
     data = []
     for d in docs:
         li = d.get("listing") or {}
@@ -334,7 +354,7 @@ async def list_published(
                 "cover_asset_id": li.get("cover_asset_id"),
                 "difficulty": li.get("difficulty"),
                 "category": li.get("category"),
-                "tutorial_count": li.get("tutorial_count") or 0,
+                "tutorial_count": sum(i in shown for i in li.get("tutorial_ids") or []),
                 "published_at": d.get("published_at"),
             }
         )
@@ -478,7 +498,7 @@ async def create_series(
         )
     series_id = ObjectId()
     content = await _snapshot_content(
-        db, body.content, str(series_id), user_id, role, []
+        db, body.content, str(series_id), user_id, role, None
     )
     now = _now()
     doc = {
@@ -571,7 +591,7 @@ async def save_series(
         str(series["_id"]),
         user_id,
         role,
-        rules.item_ids(latest and latest["content"]),
+        latest and latest["content"],
     )
     claimed = await _claim(
         db, series["_id"], [str(i["tutorial_id"]) for i in content["items"]]
@@ -751,6 +771,21 @@ async def submit(
             "workflow.approved_own",
         ],
     )
+    return _workflow_out(result)
+
+
+@router.post("/{series_id}/withdraw", response_model=SeriesWorkflowOut)
+async def withdraw(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
+    """The author takes back what they submitted, before anyone approves it."""
+    user_id, role = current_user
+    series = await _load(db, series_id)
+    rules.check_transition("withdraw", series, user_id, role)
+    result = await _apply(
+        db, series, "withdraw", {"workflow.withdrawn_at": _now()}, _PINS
+    )
+    await _release_unlisted(db, result)
     return _workflow_out(result)
 
 

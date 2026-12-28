@@ -302,6 +302,16 @@ function formatDate(iso?: string | null) {
               Submit
             </button>
 
+            <!-- Take it back before anyone approves it (its author, in_review) -->
+            <button
+              v-if="t.status === 'in_review' && t.author_id === auth.user?.id"
+              :disabled="actioning === t.id + 'withdraw'"
+              class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 transition-colors"
+              @click="doTransition(t.id, 'withdraw', 'Taken back')"
+            >
+              Take back
+            </button>
+
             <!-- Review the pinned version (editor/admin; ADR-0009) -->
             <RouterLink
               v-if="
@@ -313,9 +323,12 @@ function formatDate(iso?: string | null) {
               >Review</RouterLink
             >
 
-            <!-- Request changes (editor/admin, in_review) -->
+            <!-- Request changes (editor/admin, in_review or approved) -->
             <button
-              v-if="auth.hasRole('editor', 'admin') && t.status === 'in_review'"
+              v-if="
+                auth.hasRole('editor', 'admin') &&
+                (t.status === 'in_review' || t.status === 'approved')
+              "
               :disabled="actioning === t.id + 'request-changes'"
               class="px-3 py-1.5 rounded-lg border border-yellow-200 text-yellow-700 text-xs font-medium hover:bg-yellow-50 disabled:opacity-50 transition-colors"
               @click="doTransition(t.id, 'request-changes', 'Changes requested')"

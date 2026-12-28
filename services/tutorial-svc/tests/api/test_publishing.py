@@ -281,7 +281,12 @@ async def test_out_of_the_archive_readers_wait_for_a_new_review(api, db, tokens)
 STATUSES = ("draft", "in_review", "approved", "published", "archived")
 WORKFLOW: dict[str, tuple[set[str], dict[str, str], str | None]] = {
     "submit": ({"its author"}, {"draft": "in_review"}, "tutorial.submitted"),
-    "request-changes": ({"editor", "admin"}, {"in_review": "draft"}, None),
+    "withdraw": ({"its author"}, {"in_review": "draft"}, None),
+    "request-changes": (
+        {"editor", "admin"},
+        {"in_review": "draft", "approved": "draft"},
+        None,
+    ),
     "approve": ({"editor", "admin"}, {"in_review": "approved"}, "tutorial.approved"),
     "publish": ({"admin"}, {"approved": "published"}, "tutorial.published"),
     "unpublish": ({"admin"}, {"published": "draft"}, "tutorial.unpublished"),
@@ -494,11 +499,41 @@ async def test_an_action_in_the_wrong_status_is_refused_with_the_reason(
     assert r.json()["allowed_actions"] == ["submit"]
 
 
-async def test_request_changes_unpins_the_reviewed_version(api, db, tokens):
-    tutorial_id, _ = await tutorial_in(api, db, "in_review", tokens)
+@pytest.mark.parametrize("status", ["in_review", "approved"])
+async def test_request_changes_unpins_the_reviewed_version(api, db, tokens, status):
+    """TC-PUB-22"""
+    tutorial_id, _ = await tutorial_in(api, db, status, tokens)
     r = await act(api, tutorial_id, "request-changes", tokens.user("editor"))
     assert r.status_code == 200
-    assert (r.json()["status"], r.json()["review_version_id"]) == ("draft", None)
+    after = r.json()
+    assert (after["status"], after["review_version_id"]) == ("draft", None)
+    assert after["approved_version_id"] is None
+    r = await act(api, tutorial_id, "publish", tokens.user("admin"))
+    assert (r.status_code, r.json()["detail"]) == (
+        409,
+        "Tutorial must be 'approved' to perform 'publish'",
+    )
+
+
+async def test_the_author_takes_back_what_they_submitted(api, db, tokens):
+    """TC-PUB-23"""
+    author = tokens.user("author")
+    tutorial_id = await create(api, author)
+    await save(api, tutorial_id, author, "With a mistake")
+    assert (await act(api, tutorial_id, "submit", author)).status_code == 200
+    r = await act(api, tutorial_id, "withdraw", author)
+    assert (r.status_code, r.json()["status"]) == (200, "draft")
+    assert r.json()["review_version_id"] is None
+
+    fixed = await save(api, tutorial_id, author, "Put right")
+    r = await act(api, tutorial_id, "submit", author)
+    assert (r.status_code, r.json()["review_version_id"]) == (200, fixed)
+
+    assert (
+        await act(api, tutorial_id, "approve", tokens.user("editor"))
+    ).status_code == 200
+    r = await act(api, tutorial_id, "withdraw", author)
+    assert (r.status_code, r.json()["allowed_actions"]) == (409, [])
 
 
 async def test_push_live_publishes_the_named_version(api, db, kafka_events, tokens):
@@ -517,7 +552,7 @@ async def test_a_refusal_says_what_the_caller_may_do_instead(api, db, tokens):
     allowed = {
         "draft": ["submit", "archive"],
         "in_review": ["request-changes", "approve", "archive"],
-        "approved": ["publish", "archive"],
+        "approved": ["request-changes", "publish", "archive"],
         "archived": ["unarchive"],
     }
     for status, actions in allowed.items():

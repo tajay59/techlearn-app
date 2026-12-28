@@ -9,6 +9,7 @@ Each entry says what changed for a client, and what a client must do about it.
 ### Added
 
 - `POST /api/v1/tutorials/{tutorial_id}/unarchive` and `POST /api/v1/series/{series_id}/unarchive`: an admin brings an archived tutorial or series back as a draft. `allowed_actions` of an archived one names it.
+- `POST /api/v1/tutorials/{tutorial_id}/withdraw` and `POST /api/v1/series/{series_id}/withdraw`: the author takes back what they submitted, until it is approved. `allowed_actions` can name `withdraw`.
 - `force` in `POST /api/v1/assets/bulk-delete`.
 - `X-Page-Version` on `GET /api/v1/tutorials/{tutorial_id}/page-tree`, and `_base_version_id` in the `PUT`: send the one back as the other, and a save over a version you haven't seen answers `409` (`edited-meanwhile`) and saves nothing. Without it nothing changes.
 
@@ -17,6 +18,8 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/assets/bulk-delete` answers `409` (`file-in-use`) and moves nothing when one of the files is in use, with `asset_ids`, `tutorials` and `places`. Send `force: true` to move them all the same.
 - `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an editor or an admin for a tutorial they wrote.
 - `POST /api/v1/tutorials/{tutorial_id}/approve` and `POST /api/v1/series/{series_id}/approve` answer `403` to the author and to whoever submitted it. The exception is an admin when no other admin is active.
+- `POST …/request-changes`, for tutorials and series, also works on an approved one.
+- `tutorial_count` in `GET /api/v1/series/published` leaves out tutorials that were archived or deleted.
 - `POST /api/v1/series/{series_id}/submit` answers `409` when one of the tutorials is in another series.
 - A request with a body over 64 KB answers `401` without a valid access token, before the body is checked (a `422` until now).
 - `GET /api/v1/tutorials/by-slug/{slug}/page-tree` leaves out blocks with `visible: false`, and blocks of a tab or accordion item that was removed.

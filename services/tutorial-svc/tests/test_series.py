@@ -78,6 +78,7 @@ def test_tc_ser_11_editors_and_admins_review_admins_publish():
     for role in ("editor", "admin"):
         rules.check_transition("approve", s, EDITOR, role)
         rules.check_transition("request-changes", s, EDITOR, role)
+        rules.check_transition("request-changes", series("approved"), EDITOR, role)
     assert (
         status_of(lambda: rules.check_transition("approve", s, AUTHOR, "author")) == 403
     )
@@ -95,6 +96,35 @@ def test_tc_ser_11_editors_and_admins_review_admins_publish():
         )
         == 403
     )
+
+
+def test_only_the_series_author_takes_it_back_and_only_before_approval():
+    """TC-SER-21"""
+    for role in ("author", "student"):  # their role may have changed since
+        rules.check_transition("withdraw", series("in_review"), AUTHOR, role)
+    for status, who, role, code in (
+        ("in_review", OTHER, "author", 403),
+        ("in_review", EDITOR, "admin", 403),
+        ("approved", AUTHOR, "author", 409),
+        ("draft", AUTHOR, "author", 409),
+    ):
+        s = series(status)
+        assert (
+            status_of(
+                lambda s=s, w=who, r=role: rules.check_transition("withdraw", s, w, r)
+            )
+            == code
+        )
+
+
+def test_a_deleted_tutorial_is_named_by_its_title():
+    tid = str(ObjectId())
+    with pytest.raises(HTTPException) as refused:
+        rules.check_items([tid], [tid], {}, "s", AUTHOR, "author", {tid: "Blink"})
+    assert "“Blink” has been deleted" in refused.value.detail
+    with pytest.raises(HTTPException) as refused:
+        rules.check_items([tid], [], {}, "s", AUTHOR, "author")
+    assert tid not in refused.value.detail
 
 
 def test_wrong_status_is_refused():
