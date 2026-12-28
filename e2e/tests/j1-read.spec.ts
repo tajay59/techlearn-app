@@ -503,7 +503,7 @@ test('TC-PLT-13 An open tab says when it needs a reload', async ({ page }, info)
   }
   await expect(buttons).toHaveText(['Reload', 'Not now'])
   await expect(buttons.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await expectAccessible(page, 'new version notice')
+  await expectAccessible(page, 'learn')
 
   await buttons.nth(1).click()
   await expect(buttons).toHaveCount(0)
