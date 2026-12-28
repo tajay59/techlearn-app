@@ -16,6 +16,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 | `techlearn_common.times` | none | `rfc3339`, `json_default`: times with their offset in JSON that a service writes itself, such as a cached answer |
 | `techlearn_common.narrow` | none | `is_dict`, `is_list`: `isinstance` for data of unknown shape, in a form pyright's strict mode understands (CONTRIBUTING 5.1) |
 | `techlearn_common.live_topics` | none | Which MQTT broker and topic pairs a page tree reads, for tutorial-svc's reader check and mqtt-svc's subscriber, and the Redis keys they share (Security SD-2) |
+| `techlearn_common.page_tree` | none | `shown_blocks`: a stored page's blocks without the hidden ones, for what readers get and what search finds |
 | `techlearn_common.web` | none | `SecurityHeadersMiddleware`, the headers every answer carries; `add_health`: the `GET /api/v1/health` that Docker's health check asks |
 | `techlearn_common.testing` | none: the service's dev group has what it needs | Pytest fixtures for the services' API tests (Test Strategy 4.1): `api`, `db`, `kafka_events`, `tokens`, `overtake`. Loaded by a service's `tests/conftest.py`; never imported by a service |
 

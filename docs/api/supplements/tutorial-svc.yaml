@@ -120,7 +120,8 @@ operations:
     summary: A published tutorial's content
     description: |
       The page tree of the published version (ADR-0009): exactly what was
-      approved, or what an editor pushed live. Not the latest draft.
+      approved, or what an editor pushed live, without the blocks that the
+      author has hidden. Not the latest draft.
     roles: [anyone]
     errors: [404]
     responses:

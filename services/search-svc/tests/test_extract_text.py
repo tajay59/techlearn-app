@@ -260,3 +260,12 @@ def test_plain_text_props_are_unchanged():
         ]
     }
     assert extract_text(tree) == "Getting started Wire the LED"
+
+
+def test_hidden_blocks_and_removed_tabs_cannot_be_found():
+    seen = {"id": "a", **block("paragraph", {"text": "Resistor"})}
+    gone = {"id": "b", **block("paragraph", {"text": "Leftover"})}
+    tabs = block("tabs", {"tabs": [{"id": "t", "label": "One", "blockIds": ["a"]}]})
+    hidden = {**block("heading", {"text": "Draft"}), "visible": False}
+    tree = {"layout": [hidden, {**tabs, "children": [seen, gone]}]}
+    assert words(extract_text(tree)) == {"Resistor"}
