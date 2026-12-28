@@ -246,7 +246,7 @@ test('TC-BLD-06 Resize and move blocks', async ({
   await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
   await builder.save()
   await builder.mode('preview')
-  await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
+  await expect(page.locator('[data-block-id]')).toContainText(['Block two.', 'Block one.'])
   await takeTo(author.api, admin, made.id, 'published')
   await reader.goto(`/tutorial/${made.slug}`)
   await expect(reader.locator('[data-block-id]')).toContainText(['Block two.', 'Block one.'])
@@ -290,7 +290,7 @@ test('TC-BLD-07 Remove and hide blocks', async ({
 
   await builder.mode('preview')
   await expect(page.getByText('Block to keep.')).toBeVisible()
-  await expect(page.getByText('Block to hide.')).toBeHidden()
+  await expect(page.getByText('Block to hide.')).toHaveCount(0)
 })
 
 test('TC-BLD-13 Save makes a new version', async ({ author, newTutorial, openAs }) => {

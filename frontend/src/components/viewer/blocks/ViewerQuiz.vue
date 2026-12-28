@@ -67,7 +67,7 @@ function submit() {
     questions.value.length > 0 ? Math.round((correct / questions.value.length) * 100) : 0
   submitted.value = true
 
-  if (!auth.isAuthenticated) return
+  if (!auth.isAuthenticated || !props.tutorialId) return
   api
     .post(`/progress/${props.tutorialId}/quiz`, {
       quiz_block_id: props.block.id,

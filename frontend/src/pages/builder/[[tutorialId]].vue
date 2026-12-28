@@ -20,6 +20,7 @@ import { objectId } from '@/utils/objectId'
 import type { AnyBlock } from '@/types/tutorial'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
+import PageBlocks from '@/components/viewer/PageBlocks.vue'
 import BuilderVersionPanel from '@/components/builder/BuilderVersionPanel.vue'
 import BuilderRecoveryModal from '@/components/builder/BuilderRecoveryModal.vue'
 import FontPairingExplorer from '@/components/builder/FontPairingExplorer.vue'
@@ -47,10 +48,11 @@ const tutorialId = computed(() => objectId(addressId.value))
 
 const { componentDrawer } = storeToRefs(ui)
 
+const PHONE = 375 // px, the width of a small phone
 provide(
   pageViewKey,
   computed(() => ({
-    width: ui.previewMode === 'mobile' ? 375 : undefined,
+    width: ui.previewMode === 'mobile' ? PHONE : undefined,
     editing: ui.previewMode === 'edit',
   })),
 )
@@ -780,13 +782,20 @@ async function handlePushLive() {
       <!-- Canvas -->
       <VMain class="min-w-0 flex-1 overflow-y-auto">
         <div class="p-4" @click.self="ui.selectBlock(null)">
+          <PageBlocks
+            v-if="ui.previewMode !== 'edit'"
+            as="div"
+            class="px-4 pb-14 sm:px-6"
+            :page-tree="builder.pageTree"
+            :theme="tutorialStore.current?.theme"
+            tutorial-id=""
+            :phone="ui.previewMode === 'mobile' ? PHONE : undefined"
+          />
           <div
+            v-else
             class="mx-auto tutorial-canvas"
             :style="{
-              maxWidth:
-                ui.previewMode === 'mobile'
-                  ? '375px'
-                  : (builder.pageTree.canvas_max_width ?? undefined),
+              maxWidth: builder.pageTree.canvas_max_width ?? undefined,
               '--tutorial-heading-font': tutorialStore.current?.theme?.heading_font ?? undefined,
               '--tutorial-body-font': tutorialStore.current?.theme?.body_font ?? undefined,
             }"
@@ -794,7 +803,7 @@ async function handlePushLive() {
           >
             <!-- Empty state -->
             <div
-              v-if="builder.pageTree.layout.length === 0 && ui.previewMode === 'edit'"
+              v-if="builder.pageTree.layout.length === 0"
               class="rounded-brand border border-dashed border-b-subtle px-6 py-24 text-center font-sans"
             >
               <p class="text-[15px] font-medium text-b-ink">
@@ -807,17 +816,15 @@ async function handlePushLive() {
 
             <!-- Block list -->
             <div class="space-y-2">
-              <!-- The preview leaves out hidden blocks, as readers get the page (BLD-10) -->
               <div
                 v-for="(block, index) in builder.pageTree.layout"
-                v-show="block.visible || ui.previewMode === 'edit'"
                 :key="block.id"
                 class="block-row"
                 :class="{
                   'opacity-40': dragIndex === index,
                   'drag-over': dragOverIndex === index && dragIndex !== index,
                 }"
-                :draggable="ui.previewMode === 'edit'"
+                draggable="true"
                 @dragstart="onDragStart(index)"
                 @dragover="onDragOver($event, index)"
                 @drop="onDrop($event, index)"
@@ -827,7 +834,7 @@ async function handlePushLive() {
                 <BuilderBlock
                   :block="block"
                   :selected="ui.selectedId === block.id"
-                  :preview="ui.previewMode !== 'edit'"
+                  :preview="false"
                   :first="index === 0"
                   :last="index === builder.pageTree.layout.length - 1"
                   @move="by => moveBy(block.id, by)"
