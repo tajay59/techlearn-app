@@ -83,3 +83,26 @@ async def test_a_tutorial_that_joined_another_series_stays_there(api, db, archiv
     assert (await act(api, other, "archive", admin)).status_code == 200
     assert (await act(api, series_id, "submit", admin)).status_code == 200
     assert await members(db, series_id) == ["One", "Two"]
+
+
+async def test_a_card_counts_the_parts_that_readers_see(api, db, archived):
+    """Not one that was archived or deleted after the series was published."""
+    series_id, parts, admin = archived
+    for action in ("unarchive", "submit", "approve", "publish"):
+        r = await act(api, series_id, action, admin)
+        assert r.status_code == 200, r.text
+
+    async def count() -> int:
+        r = await api.get(f"{SERIES}/published")
+        assert r.status_code == 200, r.text
+        return next(
+            s["tutorial_count"] for s in r.json()["data"] if s["id"] == series_id
+        )
+
+    assert await count() == 2
+    await db.tutorials.update_one({"_id": parts[0]}, {"$set": {"status": "draft"}})
+    assert await count() == 2  # "coming soon" is on the page too
+    await db.tutorials.update_one({"_id": parts[0]}, {"$set": {"status": "archived"}})
+    assert await count() == 1
+    await db.tutorials.delete_one({"_id": parts[1]})
+    assert await count() == 0

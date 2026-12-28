@@ -2,7 +2,8 @@
 """Review and publishing workflow (TAD section 10.3, ADR-0009).
 
     draft -> in_review -> approved -> published
-    request-changes and unpublish go back to draft; archive works from any status,
+    request-changes (from review or approved), withdraw (the author, from review)
+    and unpublish go back to draft; archive works from any status,
     and unarchive brings an archived tutorial back as a draft.
 
 What readers get is exactly what was reviewed (ADR-0009, TAD RISK-5):
@@ -47,18 +48,21 @@ from utils.auth import get_current_user
 log = structlog.get_logger()
 router = APIRouter()
 
-VALID_TRANSITIONS: dict[str, tuple[str | None, str]] = {
-    "submit": ("draft", "in_review"),
-    "request-changes": ("in_review", "draft"),
-    "approve": ("in_review", "approved"),
-    "publish": ("approved", "published"),
-    "unpublish": ("published", "draft"),
-    "archive": (None, "archived"),
-    "unarchive": ("archived", "draft"),
+# Each action: the statuses it is for (none named: any), and where it leads
+VALID_TRANSITIONS: dict[str, tuple[tuple[str, ...], str]] = {
+    "submit": (("draft",), "in_review"),
+    "withdraw": (("in_review",), "draft"),
+    "request-changes": (("in_review", "approved"), "draft"),
+    "approve": (("in_review",), "approved"),
+    "publish": (("approved",), "published"),
+    "unpublish": (("published",), "draft"),
+    "archive": ((), "archived"),
+    "unarchive": (("archived",), "draft"),
 }
 
 ROLE_PERMISSIONS = {
     "submit": ["author", "editor", "admin"],  # see _check_may_submit
+    "withdraw": ["author", "editor", "admin"],  # only what they wrote themselves
     "request-changes": ["editor", "admin"],
     "approve": ["editor", "admin"],
     "publish": ["admin"],
@@ -95,12 +99,13 @@ async def _load(db: Database, tutorial_id: str) -> Document:
 def _allowed_actions(status: str, role: str, own: bool) -> list[str]:
     allowed = [
         action
-        for action, (from_status, to_status) in VALID_TRANSITIONS.items()
-        if from_status in (None, status)
+        for action, (from_statuses, to_status) in VALID_TRANSITIONS.items()
+        if (not from_statuses or status in from_statuses)
         and to_status != status
         and role in ROLE_PERMISSIONS[action]
         # An editor submits only their own (_check_may_submit)
         and (action != "submit" or own or role == "admin")
+        and (action != "withdraw" or own)
     ]
     if status == "published" and role in PUSH_LIVE_ROLES:
         allowed.append("push-live")
@@ -112,12 +117,12 @@ def refused_transition(
 ) -> Problem:
     """The answer to an action in the wrong state, for tutorials and series:
     what the state is, and what the caller may do in it (decision A-8)."""
-    needed = "published" if action == "push-live" else VALID_TRANSITIONS[action][0]
+    needed = ("published",) if action == "push-live" else VALID_TRANSITIONS[action][0]
     status: str = item["status"]
     own = str(item.get("author_id")) == user_id
     return Problem(
         "invalid-transition",
-        f"{what} must be '{needed}' to perform '{action}'",
+        f"{what} must be {' or '.join(map(repr, needed))} to perform '{action}'",
         current_status=status,
         allowed_actions=_allowed_actions(status, role, own),
     )
@@ -126,8 +131,8 @@ def refused_transition(
 def _check(action: str, tutorial: Document, user_id: str, role: str) -> None:
     if role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
-    from_status, _ = VALID_TRANSITIONS[action]
-    if from_status and tutorial["status"] != from_status:
+    from_statuses, _ = VALID_TRANSITIONS[action]
+    if from_statuses and tutorial["status"] not in from_statuses:
         raise refused_transition("Tutorial", action, tutorial, user_id, role)
 
 
@@ -245,6 +250,26 @@ async def submit(
             "author_id": user_id,
             "version_id": str(latest["_id"]),
         },
+    )
+    return _workflow_out(result)
+
+
+@router.post("/{tutorial_id}/withdraw")
+async def withdraw(
+    tutorial_id: str,
+    current_user: tuple[str, str] = Depends(get_current_user),
+    db: Database = Depends(get_db),
+):
+    """The author takes back what they submitted, before anyone approves it."""
+    user_id, role = current_user
+    tutorial = await _load(db, tutorial_id)
+    if str(tutorial.get("author_id")) != user_id:
+        raise HTTPException(
+            status_code=403, detail="Only the tutorial's author can take it back"
+        )
+    _check("withdraw", tutorial, user_id, role)
+    result = await _apply(
+        db, tutorial, "withdraw", {"workflow.withdrawn_at": _now()}, _PINNED
     )
     return _workflow_out(result)
 

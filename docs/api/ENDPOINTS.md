@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-154 operations in 9 services.
+156 operations in 9 services.
 
 ## auth-svc
 
@@ -54,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 71 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 73 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -78,6 +78,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, editor, admin (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/withdraw` | Take back from review | author, editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/request-changes` | Send back to the author | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/publish` | Publish | admin | — |
@@ -121,6 +122,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/series/{series_id}/versions` | The series' versions, newest first | author, editor, admin | 600 a minute per client IP |
 | GET | `/api/v1/series/{series_id}/preview` | A version as readers would see it | author, editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/submit` | Submit the series page for review | author, editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/withdraw` | Take the series page back from review | signed-in (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/request-changes` | Send the series page back to its author | editor, admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/publish` | Publish the approved version | admin | 60 a minute per client IP |

@@ -951,13 +951,55 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/tutorials/{tutorial_id}/withdraw:
+    post:
+      tags:
+      - publishing
+      summary: Take back from review
+      description: |
+        `in_review` → `draft`, for the author who found a mistake after submitting.
+        Clears the pinned version. Publishes nothing.
+      operationId: withdraw_api_v1_tutorials__tutorial_id__withdraw_post
+      x-source: services/tutorial-svc/routers/publishing.py:withdraw
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-access: Only the tutorial's author.
+      x-kong-route: tutorial-write-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/tutorials/{tutorial_id}/request-changes:
     post:
       tags:
       - publishing
       summary: Send back to the author
       description: |
-        `in_review` → `draft`. Clears the pinned versions. Publishes nothing, so the
+        `in_review` or `approved` → `draft`. Clears the pinned versions. Publishes nothing, so the
         author isn't told (PRD NTF-4).
       operationId: request_changes_api_v1_tutorials__tutorial_id__request_changes_post
       x-source: services/tutorial-svc/routers/publishing.py:request_changes
@@ -2707,11 +2749,54 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/withdraw:
+    post:
+      tags:
+      - series
+      summary: Take the series page back from review
+      description: The author takes back what they submitted, before anyone approves it.
+      operationId: withdraw_api_v1_series__series_id__withdraw_post
+      x-source: services/tutorial-svc/routers/series.py:withdraw
+      x-roles:
+      - signed-in
+      x-access: Only the series' author, while it is under review.
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/request-changes:
     post:
       tags:
       - series
       summary: Send the series page back to its author
+      description: Under review or approved.
       operationId: request_changes_api_v1_series__series_id__request_changes_post
       x-source: services/tutorial-svc/routers/series.py:request_changes
       x-roles:

@@ -50,10 +50,12 @@ const actions = computed(() => {
   const list: { action: string; label: string; primary?: boolean }[] = []
   if (s === 'in_review' && (role === 'editor' || role === 'admin')) {
     list.push({ action: 'approve', label: 'Approve this version', primary: true })
-    list.push({ action: 'request-changes', label: 'Request changes' })
   }
   if (s === 'approved' && role === 'admin') {
     list.push({ action: 'publish', label: 'Publish this version', primary: true })
+  }
+  if ((s === 'in_review' || s === 'approved') && (role === 'editor' || role === 'admin')) {
+    list.push({ action: 'request-changes', label: 'Request changes' })
   }
   return list
 })

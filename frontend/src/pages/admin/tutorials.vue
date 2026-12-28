@@ -291,9 +291,10 @@ function availableActions(t: Tutorial): { label: string; action: string; danger?
 
   if (s === 'in_review' && (role === 'editor' || role === 'admin')) {
     actions.push({ label: 'Approve', action: 'approve' })
-    actions.push({ label: 'Request changes', action: 'request-changes' })
   }
   if (s === 'approved' && role === 'admin') actions.push({ label: 'Publish', action: 'publish' })
+  if ((s === 'in_review' || s === 'approved') && (role === 'editor' || role === 'admin'))
+    actions.push({ label: 'Request changes', action: 'request-changes' })
   if (s === 'published' && role === 'admin')
     actions.push({ label: 'Unpublish', action: 'unpublish' })
   if (s !== 'archived' && role === 'admin')

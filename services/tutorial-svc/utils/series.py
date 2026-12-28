@@ -43,17 +43,22 @@ def check_transition(
     action: str, series: dict, user_id: str, role: str, author_gone: bool = False
 ) -> None:
     """The tutorial rules (ROLE_PERMISSIONS), except that the series' author
-    submits it whatever their role."""
+    submits it and takes it back whatever their role."""
     if action == "submit":
         own = str(series.get("author_id")) == user_id
         if not own and not (role == "admin" and author_gone):
             raise HTTPException(
                 status_code=403, detail="Only the series' author can submit it"
             )
+    elif action == "withdraw":
+        if str(series.get("author_id")) != user_id:
+            raise HTTPException(
+                status_code=403, detail="Only the series' author can take it back"
+            )
     elif role not in ROLE_PERMISSIONS[action]:
         raise HTTPException(status_code=403)
-    from_status, _ = VALID_TRANSITIONS[action]
-    if from_status and series["status"] != from_status:
+    from_statuses, _ = VALID_TRANSITIONS[action]
+    if from_statuses and series["status"] not in from_statuses:
         raise refused_transition("Series", action, series, user_id, role)
 
 
@@ -84,10 +89,12 @@ def check_items(
     series_id: str,
     user_id: str,
     role: str,
+    previous_titles: dict[str, str] | None = None,
 ) -> None:
     """The tutorials a save names: each once, each existing, none in another
     series, and an author adds only their own (SER-7, SER-10). A tutorial that
-    the previous version already listed may stay, whoever added it."""
+    the previous version already listed may stay, whoever added it.
+    `previous_titles` names one that was deleted since."""
     if len(set(new_ids)) != len(new_ids):
         raise HTTPException(
             status_code=422, detail="A tutorial can be in the series only once"
@@ -95,7 +102,13 @@ def check_items(
     for tid in new_ids:
         tutorial = tutorials.get(tid)
         if tutorial is None:
-            raise HTTPException(status_code=422, detail=f"Tutorial {tid} doesn't exist")
+            title = (previous_titles or {}).get(tid)
+            raise HTTPException(
+                status_code=422,
+                detail=f"“{title}” has been deleted. Take it out of the list, then save"
+                if title
+                else "A tutorial in the list doesn't exist any more. Take it out, then save",
+            )
         other = tutorial.get("series_id")
         if other and str(other) != series_id:
             raise Problem(

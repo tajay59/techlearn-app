@@ -26,6 +26,7 @@ export type SeriesAction =
   | 'versions'
   | 'preview'
   | 'submit'
+  | 'withdraw'
   | 'request-changes'
   | 'approve'
   | 'publish'

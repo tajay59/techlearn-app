@@ -14,6 +14,7 @@ vi.mock('vue-router', async original => ({
 
 let page: VueWrapper
 let version: (answer: object) => void
+let status = 'in_review'
 
 beforeEach(async () => {
   setActivePinia(createPinia())
@@ -26,8 +27,8 @@ beforeEach(async () => {
           data: {
             id: ID,
             title: 'Ohm',
-            status: 'in_review',
-            workflow: { review_version_id: 'v' },
+            status,
+            workflow: { review_version_id: 'v', approved_version_id: 'v' },
           },
         })) as never)
   page = shallowMount(ReviewPage)
@@ -65,4 +66,16 @@ it('approving asks first, and names the version', async () => {
 it('what the author wrote is drawn in its own box', async () => {
   await loaded()
   expect(page.find('main').classes()).toContain('page-content')
+})
+
+it('an approved one can still be sent back', async () => {
+  page.unmount()
+  status = 'approved'
+  page = shallowMount(ReviewPage)
+  await flushPromises()
+  await loaded()
+  await button('Request changes').trigger('click')
+  await flushPromises()
+  expect(api.post).toHaveBeenCalledWith(`/tutorials/${ID}/request-changes`)
+  status = 'in_review'
 })

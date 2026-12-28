@@ -244,6 +244,18 @@ const latestIsLive = computed(
   () => !!data.value && data.value.version_id === data.value.workflow.published_version_id,
 )
 
+// The form shows the latest save, which isn't always what a review step is about
+const newerThanReviewed = computed(() => {
+  const wf = data.value?.workflow
+  const pin =
+    status.value === 'in_review'
+      ? wf?.review_version_id
+      : status.value === 'approved'
+        ? wf?.approved_version_id
+        : null
+  return !!pin && pin !== data.value?.version_id
+})
+
 const actions = computed(() => {
   const s = status.value
   const out: { action: SeriesAction; label: string; primary?: boolean }[] = []
@@ -251,10 +263,12 @@ const actions = computed(() => {
     out.push({ action: 'submit', label: 'Submit for review', primary: true })
   if (s === 'in_review' && isEditor.value) {
     out.push({ action: 'approve', label: 'Approve the version under review', primary: true })
-    out.push({ action: 'request-changes', label: 'Request changes' })
   }
   if (s === 'approved' && isAdmin.value)
     out.push({ action: 'publish', label: 'Publish the series page', primary: true })
+  if ((s === 'in_review' || s === 'approved') && isEditor.value)
+    out.push({ action: 'request-changes', label: 'Request changes' })
+  if (s === 'in_review' && isAuthor.value) out.push({ action: 'withdraw', label: 'Take it back' })
   if (s === 'published' && isEditor.value && !latestIsLive.value)
     out.push({ action: 'push-live', label: 'Push the latest version live', primary: true })
   if (s === 'published' && isAdmin.value) out.push({ action: 'unpublish', label: 'Unpublish' })
@@ -403,6 +417,11 @@ onBeforeRouteLeave(() =>
             >{{ STATUS_TEXT[data.status] }}
           </p>
           <p class="font-mono text-[11px] text-b-muted mb-3">/series/{{ data.slug }}</p>
+          <p v-if="newerThanReviewed" class="text-[13px] text-b-ink mb-3 max-w-[640px]">
+            The form below was saved after the version
+            {{ status === 'approved' ? 'that was approved' : 'under review' }}. To read that
+            version, choose “Under review” in the preview.
+          </p>
           <div v-if="actions.length" class="flex flex-wrap gap-2">
             <button
               v-for="a in actions"
