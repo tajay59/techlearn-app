@@ -116,3 +116,14 @@ Cases for PRD section 6.13 (PLT-1 to PLT-4), and the browser checks of TRD CMP-1
 2. Before a major release, run the manual pass (Test Strategy section 9.4) once in each browser family: Chrome or Edge, Firefox, Safari on a Mac, Safari on an iPhone, and Samsung Internet or Chrome on Android.
 
 **Expected:** The suite passes in all three engines. In the manual pass nothing is broken or unusable in any family, from 360 px wide up.
+
+## Updates of the site
+
+### TC-PLT-13 An open tab says when it needs a reload
+
+*Proves* TRD AVL-5 · *Run* auto, J-1 · *As* anonymous · *Today* pass
+
+1. With a page open, have the browser fail to load a part of the app, as it does after an update of the site.
+2. Look at the notice at 1,280, 390 and 320 px wide. Choose "Not now", then let it happen again and choose "Reload".
+
+**Expected:** A notice at the bottom says that part of the page couldn't be loaded and offers a reload. It fits every width, and its buttons are at least 44 px high. "Not now" closes it; "Reload" loads the page again.
