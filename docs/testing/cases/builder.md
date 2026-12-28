@@ -115,6 +115,17 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 **Expected:** The unstyled block follows the theme and shows the new brand colour after step 3. A block with its own colour keeps it. After step 4 the block follows the theme again.
 
+### TC-BLD-30 Take a look to other blocks
+
+*Proves* BLD-4 · *Run* auto, `blockLook.spec.ts`, `LookRow.spec.ts` · *As* author · *Today* pass
+
+1. Give a callout a background, a border and an accent at the top. In its settings, choose Copy beside Look.
+2. Open another callout, of another variant, and choose Paste. Do the same on a picture.
+3. Choose Reset on the second callout, then undo.
+4. Press each of the three buttons with the keyboard.
+
+**Expected:** The second callout looks like the first and keeps its variant, label and text. The picture takes the background, border and space only, and the row says so. Reset gives the look of a new block, and one Undo brings the look back. The focus stays on the button that was pressed.
+
 ## BLD-5 A tutorial's own theme
 
 ### TC-BLD-11 Give one tutorial its own fonts

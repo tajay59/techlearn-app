@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, nextTick, shallowRef } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
+import type { BlockLook } from '@/utils/blockLook'
 
 export const useBuilderUIStore = defineStore('builderUI', () => {
   const selectedId = ref<string | null>(null)
@@ -16,6 +17,9 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
 
   // The last copy made of a block, for the same reason
   const copied = shallowRef<AnyBlock | null>(null)
+
+  // The look taken with Copy, for other blocks and other tutorials too
+  const copiedLook = shallowRef<BlockLook | null>(null)
 
   function notifyBlockCopied(copy: AnyBlock) {
     copied.value = copy
@@ -68,6 +72,7 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     notifyBlockCopied,
     notifyBlockRemoved,
     copied,
+    copiedLook,
     removed,
     reset,
     componentDrawer,

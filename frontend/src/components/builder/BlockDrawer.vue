@@ -37,6 +37,8 @@ import DrawerPanelImageHotspot from './panels/DrawerPanelImageHotspot.vue'
 import DrawerPanelComparisonTable from './panels/DrawerPanelComparisonTable.vue'
 import DrawerPanelAnnotatedCode from './panels/DrawerPanelAnnotatedCode.vue'
 import DrawerPanelSerialMonitor from './panels/DrawerPanelSerialMonitor.vue'
+import LookRow from './panels/parts/LookRow.vue'
+import { hasLook } from '@/utils/blockLook'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import './inspector.css'
 
@@ -194,6 +196,7 @@ const SIM_TYPES = new Set([
             <AppIcon icon="close" size="20" />
           </button>
         </header>
+        <LookRow v-if="hasLook(block.type)" :block="block" />
 
         <!-- Panel body routed by block type -->
         <ErrorBoundary>

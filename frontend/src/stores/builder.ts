@@ -7,6 +7,7 @@ import { idbPersist, idbLoad, idbMarkSynced, idbClear } from '@/composables/useB
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
 import { copyBlock } from '@/utils/blockCopy'
+import { withLook, type BlockLook } from '@/utils/blockLook'
 import { migratePageTree } from '@/utils/blockMigrations'
 import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
@@ -309,6 +310,16 @@ export const useBuilderStore = defineStore('builder', () => {
     _changed()
   }
 
+  /** Gives a block another look, in one step for Undo. */
+  function setLook(id: string, look: BlockLook) {
+    if (inputBlocked.value) return
+    const block = findBlock(pageTree.value.layout, id)
+    if (!block) return
+    _snapshot()
+    Object.assign(block, withLook(block, look))
+    _changed()
+  }
+
   function updateGrid(id: string, grid: Partial<AnyBlock['grid']>) {
     if (inputBlocked.value) return
     const block = findBlock(pageTree.value.layout, id)
@@ -587,6 +598,7 @@ export const useBuilderStore = defineStore('builder', () => {
     moveBlock,
     updateProp,
     updateStyle,
+    setLook,
     updateGrid,
     setCanvasMaxWidth,
     setSimulationType,
