@@ -118,7 +118,13 @@ async def _process(topic: str, payload: dict) -> None:
 
 
 events = EventConsumer(
-    settings.kafka_bootstrap_servers, get_db, "notif-svc", TOPICS, _process
+    settings.kafka_bootstrap_servers,
+    get_db,
+    "notif-svc",
+    TOPICS,
+    _process,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
 )
 start = events.start
 stop = events.stop

@@ -35,13 +35,13 @@ Generated from the PRD, the TRD, the case files and the automated tests:
 <!-- rtm:summary -->
 | | PRD | TRD | All |
 |---|---|---|---|
-| Requirements | 99 | 50 | 149 |
+| Requirements | 99 | 52 | 151 |
 | Verified | 28 | 5 | 33 |
 | Partly automated | 16 | 1 | 17 |
 | Not yet verified | 14 | 1 | 15 |
 | By hand | 0 | 0 | 0 |
 | Failing | 24 | 2 | 26 |
-| No case | 17 | 41 | 58 |
+| No case | 17 | 43 | 60 |
 | Status in the PRD or TRD contradicted by a case | 8 | 0 | 8 |
 | Not done, with no roadmap item | 3 | 3 | 6 |
 
@@ -411,6 +411,8 @@ TRD [section 7](TRD.md#7-security). The threats and controls behind these are in
 | SEC-8 | Secrets only in `.env`; gitleaks | Partial | Security 7.8 | gitleaks in CI | P1-12 (TH-51) | gitleaks on every pull request | — | No case |
 | SEC-9 | Admins confirm sign-in with TOTP | Partial | Security SD-10 | — | P1-8 | API tests | [TC-ACC-24](testing/cases/accounts.md#tc-acc-24-an-admin-or-editor-without-an-app-sets-it-up-at-sign-in), [TC-ACC-25](testing/cases/accounts.md#tc-acc-25-sign-in-with-a-code), [TC-ACC-26](testing/cases/accounts.md#tc-acc-26-a-challenge-works-once-and-expires), [TC-ACC-27](testing/cases/accounts.md#tc-acc-27-a-code-works-once-with-a-little-clock-difference), [TC-ACC-28](testing/cases/accounts.md#tc-acc-28-wrong-codes-are-limited), [TC-ACC-29](testing/cases/accounts.md#tc-acc-29-recovery-codes), [TC-ACC-30](testing/cases/accounts.md#tc-acc-30-a-role-that-needs-it-cant-do-without-it), [TC-ACC-31](testing/cases/accounts.md#tc-acc-31-password-reset-doesnt-get-round-it), [TC-ACC-33](testing/cases/accounts.md#tc-acc-33-lost-phone-reset-by-an-admin-or-on-the-server), [TC-ACC-34](testing/cases/accounts.md#tc-acc-34-nothing-secret-leaves) | Verified |
 | SEC-10 | Password hashing within the memory limits | Partial | Security 7.1 | `utils/passwords.py` (2 at once); `docker-compose.shared-host.yml` (320 MB) | P1-9 | A load test of sign-in | — | No case |
+| SEC-11 | Containers with only the rights they need | Met | Security SD-8 | `docker-compose.yml` (`x-hardened`) | P2-19 | The stack smoke test | — | No case |
+| SEC-12 | Each service its own user in MongoDB, Redis and Kafka | Met | ADR-0033; Security SD-8 | `mongo/init/`; `redis/`; `kafka/start.sh` | P2-19 | Every API test (`techlearn_common.testing`); `test_kafka_login.py`; the stack smoke test (`kafka_login_check.py`) | — | No case |
 
 ### 6.6 Environments
 

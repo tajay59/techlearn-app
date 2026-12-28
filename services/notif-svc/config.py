@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     mongo_uri: str = "mongodb://mongodb:27017"
     mongo_db_name: str = "techlearn"
     kafka_bootstrap_servers: str = "kafka:9092"
+    # This service's own user in Kafka (ADR-0033). Without a name: no sign-in.
+    kafka_username: str = ""
+    kafka_password: str = ""
     service_port: int = 8008
 
     # FastMail SMTP (same env var names as PrintIt)

@@ -123,7 +123,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` and `collMod` on the collections it owns, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
-| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited`; the services' Kafka users | The `kafka_data` volume; each service signs in as its own user ([ADR-0033](adr/0033-a-user-for-each-service-on-redis-and-kafka.md)) | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
@@ -1015,6 +1015,8 @@ Which instance each service uses:
 - tutorial-svc: durable for locks and socket tickets, cache for everything else.
 - settings-svc, shop-svc, mqtt-svc and Kong: cache only.
 - user-svc, search-svc and notif-svc: none.
+
+Each signs in as its own user, which may use its own keys only ([ADR-0033](adr/0033-a-user-for-each-service-on-redis-and-kafka.md)). A new key needs a line in `redis/redis.users` or `redis/redis-cache.users` as well as one in this table.
 
 | Key | Instance | Owner | Value | Expires |
 |---|---|---|---|---|

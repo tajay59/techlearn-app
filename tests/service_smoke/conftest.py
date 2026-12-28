@@ -23,6 +23,8 @@ _SMOKE_ENV = {
     "MONGO_URI": "mongodb://127.0.0.1:1/techlearn-smoke",
     "REDIS_URL": "redis://127.0.0.1:1/0",
     "KAFKA_BOOTSTRAP_SERVERS": "127.0.0.1:1",
+    "KAFKA_USERNAME": "smoke",
+    "KAFKA_PASSWORD": "smoke",
     # notif-svc validates this at import; its built-in default (*.local) is rejected
     # by current email-validator, so production must always set MAIL_FROM.
     "MAIL_FROM": "noreply@example.com",

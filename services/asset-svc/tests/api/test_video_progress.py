@@ -7,7 +7,7 @@ import json
 import pytest
 from samples import ASSETS, add_asset
 
-from db.redis import get_redis
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -124,30 +124,31 @@ async def test_the_stream_relays_the_worker_until_the_video_is_done(
     doc = await add_video(db, stored, "processing", author.id)
     token = await stream_token(api, doc["_id"], author)
     channel = f"asset:{doc['_id']}:progress"
-    redis = get_redis()
 
-    async def listeners() -> int:
-        return (await redis.pubsub_numsub(channel))[0][1]
+    async with any_redis() as redis:
 
-    reading = asyncio.create_task(stream(api, doc["_id"], token))
-    try:
-        async with asyncio.timeout(10):
-            # Redis says when the stream listens; there is no event to wait for.
-            while not await listeners():  # noqa: ASYNC110
-                await asyncio.sleep(0.01)
-            sent = [
-                {"status": "processing", "progress": 50},
-                {"status": "ready", "progress": 100},
-                {"status": "processing", "progress": 1},  # after the end
-            ]
-            for event in sent:
-                await redis.publish(channel, json.dumps(event))
-            r = await reading
-            # And the subscription is given back.
-            while await listeners():  # noqa: ASYNC110
-                await asyncio.sleep(0.01)
-    finally:
-        reading.cancel()
+        async def listeners() -> int:
+            return (await redis.pubsub_numsub(channel))[0][1]
+
+        reading = asyncio.create_task(stream(api, doc["_id"], token))
+        try:
+            async with asyncio.timeout(10):
+                # Redis says when the stream listens; there is no event to wait for.
+                while not await listeners():  # noqa: ASYNC110
+                    await asyncio.sleep(0.01)
+                sent = [
+                    {"status": "processing", "progress": 50},
+                    {"status": "ready", "progress": 100},
+                    {"status": "processing", "progress": 1},  # after the end
+                ]
+                for event in sent:
+                    await redis.publish(channel, json.dumps(event))
+                r = await reading
+                # And the subscription is given back.
+                while await listeners():  # noqa: ASYNC110
+                    await asyncio.sleep(0.01)
+        finally:
+            reading.cancel()
     assert events(r) == sent[:2]
 
 
@@ -158,7 +159,8 @@ async def test_a_stream_token_works_once_for_one_file_and_not_for_long(
     doc, other = [await add_video(db, stored, "ready") for _ in range(2)]
 
     token = await stream_token(api, doc["_id"], editor)
-    assert 0 < await get_redis().ttl(f"sse_token:{token}") <= 30
+    async with any_redis() as redis:
+        assert 0 < await redis.ttl(f"sse_token:{token}") <= 30
     assert (await stream(api, doc["_id"], token)).status_code == 200
     assert (await stream(api, doc["_id"], token)).status_code == 401
 

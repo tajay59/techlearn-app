@@ -95,6 +95,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -116,6 +118,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -137,6 +141,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -157,6 +163,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -177,6 +185,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -197,6 +207,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -217,6 +229,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -237,6 +251,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -284,6 +300,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -303,6 +321,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -328,6 +348,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -348,6 +370,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -465,6 +489,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip
@@ -484,6 +510,8 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
               redis_timeout: 500
               limit_by: ip

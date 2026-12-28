@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     mongo_db_name: str = "techlearn"
     redis_url: str = "redis://redis:6379"
     kafka_bootstrap_servers: str = "kafka:9092"
+    # This service's own user in Kafka (ADR-0033). Without a name: no sign-in.
+    kafka_username: str = ""
+    kafka_password: str = ""
     # The Ed25519 private key that signs access tokens: only this service holds
     # it (ADR-0029). base64url of the 32 raw bytes (scripts/ops/gen-token-keys.sh).
     # Required.

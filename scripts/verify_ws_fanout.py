@@ -261,7 +261,9 @@ def main():
         help="WebSocket URL for replica 2 (optional — cross-replica fan-out test)",
     )
     parser.add_argument(
-        "--redis", required=True, help="Redis URL, e.g. redis://localhost:6379"
+        "--redis",
+        required=True,
+        help="Redis URL, e.g. redis://:password@localhost:6379",
     )
     parser.add_argument("--token", required=True, help="Valid JWT access token")
     parser.add_argument(

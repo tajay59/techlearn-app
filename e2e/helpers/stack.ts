@@ -14,7 +14,10 @@ const compose = (...args: string[]) =>
  * a test. The pattern is the key's prefix and the person, never a bare `*`.
  */
 export async function expireNow(pattern: string): Promise<void> {
-  const redis = (...args: string[]) => compose('exec', '-T', 'redis', 'redis-cli', ...args)
+  // Signed in as the user for people; the password stays inside the container.
+  const cli = 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN exec redis-cli "$@"'
+  const redis = (...args: string[]) =>
+    compose('exec', '-T', 'redis', 'sh', '-c', cli, 'sh', ...args)
   const { stdout } = await redis('--scan', '--pattern', pattern)
   const keys = stdout.split(/\r?\n/).filter(Boolean)
   if (!keys.length) throw new Error(`Redis has no key like ${pattern}`)

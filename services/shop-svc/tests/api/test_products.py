@@ -4,7 +4,7 @@ shows at once although the lists and counts are cached."""
 import pytest
 from bson import ObjectId
 
-from db.redis import get_redis
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -111,10 +111,11 @@ async def test_one_product_is_read_by_its_id(api, db):
 
 async def test_a_damaged_cache_entry_is_read_again_from_the_database(api):
     fresh = await seen(api)
-    keys = await get_redis().keys("shop:*")
-    assert len(keys) == 3
-    for key in keys:
-        await get_redis().set(key, "{")
+    async with any_redis() as redis:
+        keys = await redis.keys("shop:*")
+        assert len(keys) == 3
+        for key in keys:
+            await redis.set(key, "{")
     assert await seen(api) == fresh
 
 

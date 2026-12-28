@@ -82,6 +82,7 @@ set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
 set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
 bash scripts/ops/gen-token-keys.sh .env   # a throwaway Ed25519 pair (ADR-0029)
 bash scripts/ops/gen-mfa-key.sh .env      # and a throwaway second-factor key (ADR-0031)
+bash scripts/ops/gen-service-passwords.sh .env   # and a password for each service in Redis and Kafka (ADR-0033)
 set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
 set_env MONGO_ROOT_USERNAME "smoke_admin"
 set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
@@ -209,6 +210,18 @@ for svc in auth-svc user-svc tutorial-svc asset-svc asset-celery-worker settings
 done
 pass "services run as non-root and use their own MongoDB users"
 
+# No container can write to its own file system, gain rights, or hold a
+# capability while it runs. Only nginx's master process keeps the few named in
+# docker-compose.yml.
+for svc in $("${COMPOSE[@]}" config --services); do
+  rights="$("${COMPOSE[@]}" exec -T "$svc" sh -c \
+    'awk "/^(CapEff|NoNewPrivs):/ {printf \"%s \", \$2}" /proc/1/status; (: > /smoke-test) 2>/dev/null && echo writable || echo read-only')"
+  want="0000000000000000 1 read-only"
+  [[ "$svc" == nginx ]] && want="00000000000004c1 1 read-only"
+  [[ "$rights" == "$want" ]] || fail "$svc has more rights than it needs ('$rights', expected '$want')"
+done
+pass "every container has a read-only file system and no spare rights"
+
 # Access rules and the review workflow, end to end (ADR-0009).
 log "Workflow checks"
 "${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
@@ -224,6 +237,19 @@ warnings="$("${COMPOSE[@]}" logs --no-color mongodb | grep -c 'Document would fa
 unset_schemas="$("${COMPOSE[@]}" logs --no-color | grep -cE 'schemas_not_allowed|schemas_failed' || true)"
 [[ "$unset_schemas" == 0 ]] || fail "a service could not set the schemas of its collections"
 pass "stored documents fit their collections' schemas"
+
+# Redis answers nobody without a password, and refused no service anything while
+# all of the above ran: each has the rights it needs (redis/*.users).
+for redis in redis redis-cache; do
+  grep -q NOAUTH <<<"$("${COMPOSE[@]}" exec -T "$redis" redis-cli dbsize 2>&1)" || fail "$redis answers without a password"
+  refused="$("${COMPOSE[@]}" exec -T "$redis" sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN redis-cli acl log 20')"
+  [[ -z "${refused//[[:space:]]/}" ]] || fail "$redis refused a service something it asked for: $refused"
+done
+pass "each service has its own Redis user, with the rights it needs"
+
+# Kafka too (kafka/start.sh).
+"${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/kafka_login_check.py || fail "Kafka's sign-in"
+pass "Kafka lets a service in with its own password only"
 
 # Only nginx may publish ports to the host in production.
 exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"

@@ -31,7 +31,7 @@ from samples import (
 )
 
 from config import settings
-from db.redis import get_redis
+from techlearn_common.testing import empty_redis
 from workers.purge_task import recover_stuck_pending
 from workers.transcode_task import transcode_video
 
@@ -368,7 +368,7 @@ async def test_files_in_the_trash_do_not_count_against_the_quota(
     first = await uploaded(api, author, pdf(b"1"))
     assert (await upload(api, author, pdf(b"2"))).status_code == 507
     await api.delete(f"{ASSETS}/{first}", headers=tokens.user("editor").headers)
-    await get_redis().flushdb()  # the sums are kept for a minute: a minute passes
+    await empty_redis()  # the sums are kept for a minute: a minute passes
     assert (await upload(api, author, pdf(b"2"))).status_code == 202
 
 
