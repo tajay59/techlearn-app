@@ -5,14 +5,16 @@ Copies TechLearn's encrypted backups off the server to this Windows PC.
 .DESCRIPTION
 Run by a Task Scheduler task, daily and at logon (scripts/backup/README.md).
 Over SFTP, read-only, as the server's techlearn-pull account. Of the server's
-runs and the copies here together it keeps the newest -Keep. It copies each
-of those this PC doesn't have into a .partial- folder, checks every file
-against the run's SHA256SUMS, and only then gives it its name. It removes the
-older copies only when every copy this time checked out. The copies stay encrypted: the backup key is not
-needed here.
+runs and the copies here together it keeps what the server keeps: the newest
+of each of the last -KeepDays days that have one, and the -KeepNewest newest.
+It copies each of those this PC doesn't have into a .partial- folder, checks
+every file against the run's SHA256SUMS, and only then gives it its name. It
+removes the other copies only when every copy this time checked out. The
+copies stay encrypted: the backup key is not needed here.
 
-With -PingUrlFile, Healthchecks.io is told how it went. The file holds the
-check's ping URL, which is a secret, so it isn't passed on the command line.
+With -PingUrlFile, Healthchecks.io or an Uptime Kuma push monitor is told how
+it went. The file holds its address, which is a secret, so it isn't passed on
+the command line.
 
 Windows PowerShell 5.1 and the OpenSSH client that comes with Windows.
 
@@ -26,7 +28,8 @@ param(
     [int]$Port = 22,
     [string]$Key = '',
     [string]$KnownHosts = '',
-    [ValidateRange(1, 1000)][int]$Keep = 7,
+    [ValidateRange(1, 1000)][int]$KeepDays = 7,
+    [ValidateRange(0, 1000)][int]$KeepNewest = 2,
     [int]$MaxAgeHours = 72,
     [string]$PingUrlFile = ''
 )
@@ -45,21 +48,32 @@ function Write-Log([string]$Message) {
 $PingUrl = ''
 if ($PingUrlFile) { $PingUrl = (Get-Content -Raw -Path $PingUrlFile).Trim() }
 
-# Healthchecks.io: '' = success, 'start', 'fail'. Never fails the run, never prints the URL.
-function Send-Ping([string]$Suffix, [string]$Body) {
+# How it went: '' = a good copy, 'start', 'fail', 'offline' (no connection to
+# the server, but a recent copy is here). Never fails the run, never prints the
+# URL.
+function Send-Ping([string]$What, [string]$Body) {
     if (-not $PingUrl) { return }
-    $u = $PingUrl.TrimEnd('/')
-    if ($Suffix) { $u = "$u/$Suffix" }
+    if ($PingUrl -match '^(.+/api/push/[^/?]+)') {
+        # A laptop is often without a connection, so 'offline' says nothing.
+        if ($What -eq 'start' -or $What -eq 'offline') { return }
+        $status = if ($What) { 'down' } else { 'up' }
+        $u = '{0}?status={1}&msg={2}' -f $Matches[1], $status, [uri]::EscapeDataString($Body)
+    } else {
+        # Healthchecks.io
+        if ($What -eq 'offline') { $What = 'fail' }
+        $u = $PingUrl.TrimEnd('/')
+        if ($What) { $u = "$u/$What" }
+    }
     try {
         Invoke-WebRequest -Uri $u -Method Post -Body $Body -UseBasicParsing -TimeoutSec 10 | Out-Null
     } catch {
-        Write-Log "warning: couldn't reach Healthchecks.io"
+        Write-Log "warning: couldn't report how it went"
     }
 }
 
-function Stop-Run([string]$Message) {
+function Stop-Run([string]$Message, [string]$What = 'fail') {
     Write-Log "ERROR: $Message"
-    Send-Ping 'fail' $Message
+    Send-Ping $What $Message
     exit 1
 }
 
@@ -100,16 +114,43 @@ function Get-LocalRuns {
     @(Get-ChildItem -LiteralPath $Dest -Directory | Where-Object { $_.Name -match $RunRe } | Sort-Object Name | ForEach-Object { $_.Name })
 }
 
+function Get-AgeHours([string]$Run) {
+    $time = [DateTime]::ParseExact($Run, "yyyyMMdd'T'HHmmss'Z'", [Globalization.CultureInfo]::InvariantCulture,
+        [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)
+    return [int][Math]::Floor(([DateTime]::UtcNow - $time).TotalHours)
+}
+
+# Of these runs, those to keep. A day is the UTC date in a run's name.
+function Select-RunsToKeep([string[]]$Runs) {
+    $days = @{}
+    $n = 0
+    foreach ($run in @($Runs | Sort-Object -Unique -Descending)) {
+        $n++
+        $day = $run.Substring(0, 8)
+        $newDay = -not $days.ContainsKey($day)
+        $days[$day] = $true
+        if ($n -le $KeepNewest -or ($newDay -and $days.Count -le $KeepDays)) { $run }
+    }
+}
+
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 Send-Ping 'start' ''
 
 $list = Invoke-SftpBatch @('ls -1')
-if ($list.Code -ne 0) { Stop-Run "couldn't list the server's backups: $($list.Out | Select-Object -Last 1)" }
+if ($list.Code -ne 0) {
+    $msg = "couldn't list the server's backups: $($list.Out | Select-Object -Last 1)"
+    $local = @(Get-LocalRuns)
+    if ($local.Count -eq 0) { Stop-Run "$msg. No copy is here yet" }
+    $ageH = Get-AgeHours $local[-1]
+    $msg += ". The newest copy here is $ageH h old"
+    if ($ageH -le $MaxAgeHours) { Stop-Run $msg 'offline' }
+    Stop-Run $msg
+}
 $remote = @($list.Out | ForEach-Object { $_.Trim() -replace '^\./', '' } | Where-Object { $_ -match $RunRe } | Sort-Object)
 if ($remote.Count -eq 0) { Stop-Run 'the server lists no backups' }
 
-# The newest -Keep of the server's runs and the copies here together.
-$keepSet = @(@($remote) + @(Get-LocalRuns) | Sort-Object -Unique | Select-Object -Last $Keep)
+# What to keep, of the server's runs and the copies here together.
+$keepSet = @(Select-RunsToKeep (@($remote) + @(Get-LocalRuns)))
 
 Get-ChildItem -LiteralPath $Dest -Directory -Filter '.partial-*' | Remove-Item -Recurse -Force
 $pulled = 0
@@ -136,9 +177,7 @@ foreach ($run in $remote) {
 $local = Get-LocalRuns
 if ($local.Count -eq 0) { Stop-Run "no copy here after the run ($failed failed)" }
 $newest = $local[-1]
-$newestTime = [DateTime]::ParseExact($newest, "yyyyMMdd'T'HHmmss'Z'", [Globalization.CultureInfo]::InvariantCulture,
-    [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)
-$ageH = [int][Math]::Floor(([DateTime]::UtcNow - $newestTime).TotalHours)
+$ageH = Get-AgeHours $newest
 
 $removed = 0
 if ($failed -eq 0) {
