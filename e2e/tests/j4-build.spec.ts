@@ -319,7 +319,11 @@ test('TC-BLD-13 Save makes a new version', async ({ author, newTutorial, openAs 
   await expect(builder.blocks.first()).toContainText('Second version.')
 })
 
-test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial, openAs }) => {
+test('TC-BLD-25 Preview on a computer and a phone', async ({
+  author,
+  newTutorial,
+  openAs,
+}, info) => {
   const made = await newTutorial(author.api)
   const page = await openAs(author.session)
   const builder = await Builder.open(page, made.id)
@@ -335,14 +339,16 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial
     await expect(page.getByText('First version.')).toBeVisible()
     if (width) await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(width)
     await expectAccessible(page, `builder: ${mode}`)
+    await info.attach(mode, { body: await page.screenshot(), contentType: 'image/png' })
   }
   await builder.mode('edit')
   await expect(page.getByTitle('Edit block')).toHaveCount(1)
   await expect(builder.bar.getByText('Saved', { exact: true })).toBeVisible()
   await expect(builder.bar.getByTitle('Undo (Ctrl+Z)')).toBeDisabled()
 
-  // The top bar fits a small laptop's window, with its last button in sight.
-  for (const width of [1280, 1366, 1536]) {
+  // The top bar fits the window, with its last button in sight: beside each
+  // other on a small laptop, on more lines in a narrower window.
+  for (const width of [1280, 1366, 1536, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     await expect
       .poll(() => builder.bar.evaluate(bar => bar.scrollWidth - innerWidth), `bar at ${width} px`)
@@ -351,6 +357,10 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial
       ratio: 1,
     })
     expect((await builder.bar.getByTitle(made.title).boundingBox())!.width).toBeGreaterThan(100)
+    await info.attach(`bar ${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   }
 })
 

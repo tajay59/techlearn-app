@@ -520,8 +520,8 @@ function onKeydown(e: KeyboardEvent) {
         <input
           v-model="search"
           type="search"
-          aria-label="Search by filename"
-          placeholder="Search by filename…"
+          aria-label="Search files by name, description or tag"
+          placeholder="Name, description or tag…"
           class="field field-sm !w-56 max-sm:!w-full"
         />
         <div v-if="showTypeTabs" class="flex gap-1" role="group" aria-label="Type">
