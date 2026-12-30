@@ -738,7 +738,7 @@ async function handlePushLive() {
         placeholder="max-width…"
         title="Tutorial canvas max width (e.g. 860px, 70ch)"
         aria-label="Canvas max width"
-        class="field field-sm ml-1 !w-24 font-mono"
+        class="field field-sm ml-1 !w-24 font-mono max-[1200px]:ml-0"
         @input="builder.setCanvasMaxWidth(($event.target as HTMLInputElement).value)"
       />
       <span class="bar-line max-[1200px]:hidden" />
@@ -756,7 +756,7 @@ async function handlePushLive() {
           auth.hasRole('author', 'editor', 'admin') && tutorialStore.current?.status === 'draft'
         "
         type="button"
-        class="btn ml-1"
+        class="btn ml-1 max-[1200px]:ml-0"
         @click="submitForReview"
       >
         Submit for Review
@@ -764,7 +764,7 @@ async function handlePushLive() {
       <button
         v-if="tutorialStore.current?.status === 'published'"
         type="button"
-        class="btn ml-1"
+        class="btn ml-1 max-[1200px]:ml-0"
         :disabled="isPushingLive"
         :aria-busy="isPushingLive"
         @click="handlePushLive"

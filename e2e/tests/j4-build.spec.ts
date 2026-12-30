@@ -357,6 +357,14 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({
       ratio: 1,
     })
     expect((await builder.bar.getByTitle(made.title).boundingBox())!.width).toBeGreaterThan(100)
+    if (width < 1200) {
+      // The list of components shuts, and leaves nothing lying over the page
+      await expect(builder.palette).not.toBeInViewport()
+      await expect(page.locator('.v-navigation-drawer__scrim')).toHaveCount(0, { timeout: 2_000 })
+      await builder.edit(builder.blocks.first())
+      await builder.closeDrawer()
+      await expect(page.locator('.v-navigation-drawer__scrim')).toHaveCount(0, { timeout: 2_000 })
+    }
     await info.attach(`bar ${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
