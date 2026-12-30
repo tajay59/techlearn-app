@@ -464,3 +464,39 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   expect(watchOf(page).outside).toEqual([])
   expect(refused).toEqual([])
 })
+
+test('TC-PLT-13 An open tab says when it needs a reload', async ({ page }, info) => {
+  await page.goto('/learn')
+  await expect(page.getByRole('heading', { level: 1, name: 'Tutorials' })).toBeVisible()
+  // What Vite reports when a file of the old version is gone from the server
+  const miss = () => page.evaluate(() => window.dispatchEvent(new Event('vite:preloadError')))
+  await miss()
+  const bar = page.getByRole('status').filter({ hasText: 'reload the page' })
+  const buttons = bar.getByRole('button')
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    await expect(bar.getByText('Part of this page couldn’t be loaded.')).toBeInViewport({
+      ratio: 1,
+    })
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 })
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    await info.attach(`new version ${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  }
+  await expect(buttons).toHaveText(['Reload', 'Not now'])
+  await expect(buttons.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expectAccessible(page, 'learn')
+
+  await buttons.nth(1).click()
+  await expect(buttons).toHaveCount(0)
+  await miss()
+  const loaded = page.waitForEvent('load')
+  await buttons.first().click()
+  await loaded
+  await expect(page.getByRole('heading', { level: 1, name: 'Tutorials' })).toBeVisible()
+  await expect(buttons).toHaveCount(0)
+})

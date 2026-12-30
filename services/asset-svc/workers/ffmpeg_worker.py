@@ -1,5 +1,7 @@
 import re
 import subprocess
+from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -50,19 +52,51 @@ def _probe_duration(input_path: str) -> float | None:
         return None
 
 
-def run_ffmpeg(asset_id: str, input_path: str, progress_cb=None) -> tuple[bool, str]:
+# At most 1920 x 1080, or 1080 x 1920 for a film taken upright; never larger than
+# it was. H.264 in 4:2:0 needs an even width and height.
+_FIT = (
+    "scale=w='if(gte(iw,ih),min(1920,iw),min(1080,iw))'"
+    ":h='if(gte(iw,ih),min(1080,ih),min(1920,ih))'"
+    ":force_original_aspect_ratio=decrease:force_divisible_by=2"
+)
+
+
+def run_ffmpeg(
+    asset_id: str, input_path: str, progress_cb: Callable[[int | None], None]
+) -> tuple[bool, str]:
+    """Convert a video to an MP4 that every browser plays: (True, its path) or
+    (False, FFmpeg's last lines). `progress_cb` is called about twice a second
+    with the percentage done, None when the length isn't known.
+
+    It is written under another name and renamed when it is whole, so a reader
+    never gets half of it."""
     out_dir = Path(settings.videos_path) / "transcoded"
     out_dir.mkdir(parents=True, exist_ok=True)
-    output_path = str(out_dir / f"{asset_id}.mp4")
+    output_path = out_dir / f"{asset_id}.mp4"
+    part = out_dir / f"{asset_id}.part.mp4"
 
     duration = _probe_duration(input_path)
 
     cmd = [
         "ffmpeg",
+        "-hide_banner",
+        "-nostats",
+        "-loglevel",
+        "error",
         "-i",
         input_path,
+        # What a camera writes into a film: where and when it was taken
+        "-map_metadata",
+        "-1",
+        "-map_metadata:s",
+        "-1",
         "-c:v",
         "libx264",
+        "-vf",
+        _FIT,
+        # Phones film in 10 bits and screens in 4:4:4, which browsers don't play
+        "-pix_fmt",
+        "yuv420p",
         "-crf",
         "23",
         "-preset",
@@ -80,37 +114,41 @@ def run_ffmpeg(asset_id: str, input_path: str, progress_cb=None) -> tuple[bool, 
         "-progress",
         "pipe:2",
         "-y",
-        output_path,
+        str(part),
     ]
     try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)  # noqa: S603 - no shell; this service builds each path
+        proc = subprocess.Popen(  # noqa: S603 - no shell; this service builds each path
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+        )
     except FileNotFoundError:
         return False, "ffmpeg binary not found on this host"
 
-    time_re = re.compile(r"out_time_ms=(\d+)")
-    last_pct = 0
-
-    for line in proc.stderr:
-        if duration and progress_cb:
-            m = time_re.search(line)
-            if m:
-                elapsed_s = int(m.group(1)) / 1_000_000
-                pct = min(int(elapsed_s / duration * 100), 99)
-                if pct != last_pct:
-                    last_pct = pct
-                    progress_cb(asset_id, pct)
-
-    proc.wait()
-
-    if proc.returncode == 0:
-        return True, output_path
-    stderr_tail = ""
-    if proc.stderr:
-        try:
-            stderr_tail = proc.stderr.read()[-1000:]
-        except Exception:
-            pass
-    return False, stderr_tail
+    said: deque[str] = deque(maxlen=20)  # its errors, without the progress lines
+    try:
+        for line in proc.stderr or ():
+            if not (m := re.match(r"(\w+)=(.*)", line)):
+                said.append(line)
+            elif m[1] == "out_time_ms":  # microseconds, or N/A at the start
+                done = m[2].strip()
+                progress_cb(
+                    min(int(int(done) / 1_000_000 / duration * 100), 99)
+                    if duration and done.isdecimal()
+                    else None
+                )
+        proc.wait()
+        if proc.returncode == 0:
+            part.replace(output_path)
+            return True, str(output_path)
+        return False, "".join(said)[-1000:] or f"ffmpeg ended with {proc.returncode}"
+    finally:  # also when the task's time is up
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        part.unlink(missing_ok=True)
 
 
 def extract_thumbnail(input_path: str, asset_id: str) -> str | None:

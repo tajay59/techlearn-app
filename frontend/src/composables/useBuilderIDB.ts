@@ -5,12 +5,13 @@ const DB_VERSION = 1
 const STORE = 'builder_sessions'
 
 export interface IDBSession {
-  tutorialId: string
+  tutorialId: string // the key: see `keyOf`
   pageTree: PageTree
   undoStack: PageTree[]
   redoStack: PageTree[]
   savedAt: number // last local write timestamp
   syncedAt: number | null // null = local changes not yet pushed to server
+  baseVersionId?: string // the saved version it was made from; not in older copies
 }
 
 let _db: IDBDatabase | null = null
@@ -42,39 +43,53 @@ function idbReq<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
+// Each person has copies of their own: a browser may be shared. Older copies
+// don't say whose they are, and have the tutorial's ID alone.
+const keyOf = (tutorialId: string, userId?: string) =>
+  userId ? `${userId}:${tutorialId}` : tutorialId
+
 export async function idbPersist(
   tutorialId: string,
   pageTree: PageTree,
   undoStack: PageTree[],
   redoStack: PageTree[],
   syncedAt: number | null,
+  baseVersionId?: string,
+  userId?: string,
 ): Promise<void> {
   const store = await tx('readwrite')
   const session: IDBSession = {
-    tutorialId,
+    tutorialId: keyOf(tutorialId, userId),
     pageTree,
     undoStack,
     redoStack,
     savedAt: Date.now(),
     syncedAt,
+    baseVersionId,
   }
   await idbReq(store.put(session))
 }
 
-export async function idbLoad(tutorialId: string): Promise<IDBSession | null> {
+export async function idbLoad(tutorialId: string, userId?: string): Promise<IDBSession | null> {
   const store = await tx('readonly')
-  const result = await idbReq<IDBSession | undefined>(store.get(tutorialId))
-  return result ?? null
+  const own = await idbReq<IDBSession | undefined>(store.get(keyOf(tutorialId, userId)))
+  return own ?? (await idbReq<IDBSession | undefined>(store.get(tutorialId))) ?? null
 }
 
-export async function idbMarkSynced(tutorialId: string): Promise<void> {
+export async function idbClear(tutorialId: string, userId?: string): Promise<void> {
   const store = await tx('readwrite')
-  const session = await idbReq<IDBSession | undefined>(store.get(tutorialId))
-  if (!session) return
-  await idbReq(store.put({ ...session, syncedAt: Date.now() }))
+  await Promise.all([
+    idbReq(store.delete(keyOf(tutorialId, userId))),
+    idbReq(store.delete(tutorialId)),
+  ])
 }
 
-export async function idbClear(tutorialId: string): Promise<void> {
+/** Copies of pages that the server has, which older versions of the builder
+ *  left behind. Unsaved work stays: it is offered to its author again. */
+export async function idbForgetSaved(): Promise<void> {
   const store = await tx('readwrite')
-  await idbReq(store.delete(tutorialId))
+  const all = await idbReq<IDBSession[]>(store.getAll())
+  await Promise.all(
+    all.filter(s => s.syncedAt !== null).map(s => idbReq(store.delete(s.tutorialId))),
+  )
 }

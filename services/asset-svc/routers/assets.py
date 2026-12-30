@@ -34,7 +34,7 @@ from services.asset_service import (
     resize_image,
     save_file,
 )
-from services.usage import find_uses
+from services.usage import find_uses, find_uses_of_any
 from storage import storage
 from techlearn_common.audit import record
 from techlearn_common.mongo import Database, Document, either_form
@@ -155,7 +155,7 @@ async def get_worker_status(current_user: tuple[str, str] = Depends(get_current_
     _, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
-    return worker_status()
+    return await asyncio.to_thread(worker_status)  # it waits for the worker's answer
 
 
 # ── Step 22: storage usage ────────────────────────────────────────────────────
@@ -351,12 +351,25 @@ async def upload_asset(
             header_buf += chunk
     spool.seek(0)
 
-    size_mb = size_bytes / (1024 * 1024)
     mime = magic.from_buffer(header_buf[:2048], mime=True)
     if mime not in (ALLOWED_IMAGE_TYPES | ALLOWED_VIDEO_TYPES | ALLOWED_PDF_TYPES):
         spool.close()
         raise Problem(
             "unsupported-media-type", "Unsupported file type", accepted=ACCEPTED_TYPES
+        )
+
+    if mime in ALLOWED_VIDEO_TYPES:
+        max_mb = await _max_video_mb(db)
+    elif mime in ALLOWED_IMAGE_TYPES:
+        max_mb = settings.image_max_upload_mb
+    else:
+        max_mb = settings.pdf_max_upload_mb
+    if size_bytes > max_mb * 1024 * 1024:
+        spool.close()
+        raise Problem(
+            "payload-too-large",
+            f"File exceeds {max_mb}MB limit",
+            max_bytes=max_mb * 1024 * 1024,
         )
 
     # ── Step 22: quota check ─────────────────────────────────────────────────
@@ -461,14 +474,6 @@ async def upload_asset(
             raise
         transcode_status = "n_a"
     elif mime in ALLOWED_VIDEO_TYPES:
-        max_mb = await _max_video_mb(db)
-        if size_mb > max_mb:
-            spool.close()
-            raise Problem(
-                "payload-too-large",
-                f"File exceeds {max_mb}MB limit",
-                max_bytes=max_mb * 1024 * 1024,
-            )
         asset_type = "video"
         spool.seek(0)
         storage_path = await save_file(spool, asset_id, safe_name, "videos/originals")
@@ -581,7 +586,8 @@ async def _serve(
     asset_id: str, variant: str, request: Request, db: Database, public: bool = False
 ):
     """A stored file. `public` is `/media/`, which asks for no sign-in: it gives
-    a picture only as a copy made for pages, never the file as uploaded."""
+    a picture or a video only as a copy made for pages, never the file as
+    uploaded."""
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
@@ -589,15 +595,28 @@ async def _serve(
     asset_type = asset.get("asset_type")
     etag = f'"{asset_id}"' if variant not in IMAGE_WIDTHS else f'"{asset_id}-{variant}"'
 
-    if request.headers.get("if-none-match") == etag:
+    # A video's own people can fetch it as uploaded until it is converted. The same
+    # address gives the converted copy after that, so nothing may keep the first.
+    settled = (
+        asset_type != "video"
+        or variant == "thumbnail"
+        or bool(asset.get("transcoded_path"))
+    )
+
+    if settled and request.headers.get("if-none-match") == etag:
         from fastapi.responses import Response
 
         return Response(status_code=304, headers={"ETag": etag})
 
-    headers = {
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "ETag": etag,
-    }
+    # `private`: what asks for a sign-in is for that person's browser only.
+    headers = (
+        {
+            "Cache-Control": f"{'public' if public else 'private'}, max-age=31536000, immutable",
+            "ETag": etag,
+        }
+        if settled
+        else {"Cache-Control": "no-store"}
+    )
 
     if asset_type == "image":
         if variant == "original" and not public:
@@ -628,6 +647,10 @@ async def _serve(
                     status_code=404, detail="Thumbnail not yet available"
                 )
             media_type = "image/jpeg"
+        elif public and not asset.get("transcoded_path"):
+            # As for pictures: never the file as uploaded, which can say where
+            # it was filmed, and which many browsers can't play.
+            raise HTTPException(status_code=404, detail="The video isn't converted yet")
         else:
             path = asset.get("transcoded_path") or asset.get("storage_path")
             media_type = (
@@ -677,12 +700,12 @@ async def retry_transcode(
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
-    _, role = current_user
-    if role not in ("admin", "editor"):
-        raise HTTPException(status_code=403)
+    user_id, role = current_user
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
+    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+        raise HTTPException(status_code=403)
     if asset.get("asset_type") != "video":
         raise HTTPException(status_code=400, detail="Asset is not a video")
     if asset.get("transcode_status") != "failed":
@@ -836,9 +859,9 @@ async def _tutorials(db: Database, ids: set[str]) -> dict[str, Document]:
 
 
 class AssetRefBody(BaseModel):
-    tutorial_id: str
-    block_id: str
-    field: str = ""
+    tutorial_id: str = Field(max_length=64)
+    block_id: str = Field(max_length=64)
+    field: str = Field("", max_length=64)
 
 
 @router.post("/{asset_id}/ref", status_code=200)
@@ -848,6 +871,15 @@ async def upsert_asset_ref(
     current_user: tuple[str, str] = Depends(get_current_user),
     db: Database = Depends(get_db),
 ):
+    """Recorded only by someone who may edit the tutorial, and only between a
+    file and a tutorial that exist."""
+    user_id, role = current_user
+    tutorial = (await _tutorials(db, {body.tutorial_id})).get(body.tutorial_id)
+    if not tutorial or not await db.assets.find_one({"_id": asset_id}, {"_id": 1}):
+        raise HTTPException(status_code=404)
+    if role not in ("editor", "admin") and str(tutorial.get("author_id")) != user_id:
+        raise HTTPException(status_code=403)
+
     await db.asset_refs.update_one(
         {
             "asset_id": asset_id,
@@ -1126,6 +1158,8 @@ async def delete_asset(
 
 class BulkDeleteBody(BaseModel):
     ids: list[str] = Field(..., min_length=1, max_length=200)
+    # Also the files that are in use, once the caller has seen where
+    force: bool = False
 
 
 @router.post("/bulk-delete", status_code=200)
@@ -1137,6 +1171,30 @@ async def bulk_delete_assets(
     user_id, role = current_user
     if role not in ("admin", "editor"):
         raise HTTPException(status_code=403)
+    if not body.force:
+        # Those in the trash already don't count: nothing changes for them.
+        ids: list[str] = await db.assets.distinct(
+            "_id", {"_id": {"$in": body.ids}, "deleted_at": None}
+        )
+        used_by, places, used = await find_uses_of_any(db, ids)
+        # As for one file, also a use that isn't saved yet.
+        refs = await db.asset_refs.find({"asset_id": {"$in": ids}}).to_list(length=1000)
+        used_by |= {r["tutorial_id"] for r in refs}
+        used |= {r["asset_id"] for r in refs}
+        if used:
+            tutorials = await _tutorials(db, used_by)
+            raise Problem(
+                "file-in-use",
+                f"{len(used)} of these files are in use, so nothing was moved to the trash."
+                if len(used) > 1
+                else "One of these files is in use, so nothing was moved to the trash.",
+                asset_ids=sorted(used),
+                tutorials=[
+                    {"id": tutorial_id, "title": t.get("title", "Untitled")}
+                    for tutorial_id, t in tutorials.items()
+                ],
+                places=places,
+            )
     now = datetime.now(UTC)
     result = await db.assets.update_many(
         {"_id": {"$in": body.ids}, "deleted_at": None},

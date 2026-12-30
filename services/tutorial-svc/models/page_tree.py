@@ -138,6 +138,8 @@ class PageTreeIn(BaseModel):
     # "published", the type the version panel shows for a published version.
     save_type: Literal["autosave", "manual"] = Field("autosave", alias="_save_type")
     label: str | None = Field(None, alias="_label", max_length=200)
+    # The version this page was made from, as X-Page-Version named it
+    base_version_id: str | None = Field(None, alias="_base_version_id", max_length=64)
 
     # Any other top-level key is dropped, not stored: the readers get only the
     # three keys above, whatever a client sends (Security model TH-65).
@@ -145,7 +147,7 @@ class PageTreeIn(BaseModel):
 
     def tree_doc(self) -> dict[str, Any]:
         """The tree as it is stored in a version."""
-        return self.model_dump(exclude={"save_type", "label"})
+        return self.model_dump(exclude={"save_type", "label", "base_version_id"})
 
     @field_validator("layout", mode="before")
     @classmethod

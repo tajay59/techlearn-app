@@ -207,7 +207,7 @@ async def test_a_theme_saved_before_the_rules_is_served_and_can_be_changed(
         {"site_name": "x" * 201},
         {"site_description": "x" * 501},
         {"video_max_upload_mb": 0},
-        {"video_max_upload_mb": 2001},
+        {"video_max_upload_mb": 591},
     ],
 )
 async def test_settings_out_of_range_are_refused(api, db, admin, body):

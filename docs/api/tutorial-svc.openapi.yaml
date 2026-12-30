@@ -541,7 +541,8 @@ paths:
       summary: A published tutorial's content
       description: |
         The page tree of the published version (ADR-0009): exactly what was
-        approved, or what an editor pushed live. Not the latest draft.
+        approved, or what an editor pushed live, without the blocks that the
+        author has hidden. Not the latest draft.
       operationId: get_published_page_tree_api_v1_tutorials_by_slug__slug__page_tree_get
       x-source: services/tutorial-svc/routers/pages.py:get_published_page_tree
       x-roles:
@@ -578,7 +579,7 @@ paths:
       description: |
         The page tree of the newest version, or an empty tree if none is saved. An
         author can't read it while someone else holds the lock (423); editors and
-        admins can.
+        admins can. `X-Page-Version` names the version, for the save.
       operationId: get_page_tree_api_v1_tutorials__tutorial_id__page_tree_get
       x-source: services/tutorial-svc/routers/pages.py:get_page_tree
       x-roles:
@@ -603,6 +604,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PageTreeIn'
+          headers:
+            X-Page-Version:
+              description: |
+                The ID of the version, `none` before the first save. Send it back
+                as `_base_version_id`.
+              schema:
+                type: string
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -624,10 +632,14 @@ paths:
         (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
         address, property name, element name or block ID, or a simulation from a
         site that isn't on the list of simulation sites, or a page nested more
-        than 150 levels deep. The body may be 2 MB (413). Two extra fields in it
+        than 150 levels deep. The body may be 2 MB (413). Three extra fields in it
         set the version: `_save_type` (`manual` or `autosave`, default
         `autosave`; the builder sends `manual`; anything else is a 422) and
-        `_label` (at most 200 characters). Neither is stored in the tree, and
+        `_label` (at most 200 characters), and `_base_version_id` names the
+        version the page was made from. If that isn't the newest one, nothing is
+        saved: 409 (`edited-meanwhile`) with the newest one's `version_id`,
+        `version_number`, `saved_at` and `saved_by`. Without it there is no such
+        check. None of them is stored in the tree, and
         neither is any other top-level key: only `schema_version`,
         `canvas_max_width` and `layout` are kept. Saving is allowed in
         every status and never changes the versions pinned for review or
@@ -668,6 +680,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -859,7 +873,9 @@ paths:
       x-roles:
       - signed-in
       x-access: Whoever may edit the tutorial, holding its lock.
-      x-kong-route: tutorial-write-routes
+      x-kong-route: tutorial-page-tree-route
+      x-rate-limit:
+      - 60 a minute per client IP
       security:
       - bearerAuth: []
       parameters:
@@ -892,6 +908,8 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '423':
           $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/tutorials/{tutorial_id}/submit:
     post:
       tags:
@@ -906,9 +924,52 @@ paths:
       x-source: services/tutorial-svc/routers/publishing.py:submit
       x-roles:
       - author
+      - editor
       - admin
-      x-access: Only the tutorial's author, and only with the `author` role (DATA-20). An admin may once
+      x-access: Only the tutorial's author, whether an author, an editor or an admin. An admin may once
         the author's account is deleted.
+      x-kong-route: tutorial-write-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/tutorials/{tutorial_id}/withdraw:
+    post:
+      tags:
+      - publishing
+      summary: Take back from review
+      description: |
+        `in_review` → `draft`, for the author who found a mistake after submitting.
+        Clears the pinned version. Publishes nothing.
+      operationId: withdraw_api_v1_tutorials__tutorial_id__withdraw_post
+      x-source: services/tutorial-svc/routers/publishing.py:withdraw
+      x-roles:
+      - author
+      - editor
+      - admin
+      x-access: Only the tutorial's author.
       x-kong-route: tutorial-write-routes
       security:
       - bearerAuth: []
@@ -942,7 +1003,7 @@ paths:
       - publishing
       summary: Send back to the author
       description: |
-        `in_review` → `draft`. Clears the pinned versions. Publishes nothing, so the
+        `in_review` or `approved` → `draft`. Clears the pinned versions. Publishes nothing, so the
         author isn't told (PRD NTF-4).
       operationId: request_changes_api_v1_tutorials__tutorial_id__request_changes_post
       x-source: services/tutorial-svc/routers/publishing.py:request_changes
@@ -983,13 +1044,14 @@ paths:
       summary: Approve
       description: |
         `in_review` → `approved`. The version under review becomes the approved
-        version. Publishes `tutorial.approved`. An editor may approve their own
-        tutorial.
+        version. Publishes `tutorial.approved`.
       operationId: approve_api_v1_tutorials__tutorial_id__approve_post
       x-source: services/tutorial-svc/routers/publishing.py:approve
       x-roles:
       - editor
       - admin
+      x-access: Not the author, nor whoever submitted it. An admin may when there is no other active admin;
+        the tutorial's `workflow.approved_own` records it.
       x-kong-route: tutorial-write-routes
       security:
       - bearerAuth: []
@@ -1149,6 +1211,45 @@ paths:
       description: Any status → `archived`. Publishes nothing, so the author isn't told.
       operationId: archive_api_v1_tutorials__tutorial_id__archive_post
       x-source: services/tutorial-svc/routers/publishing.py:archive
+      x-roles:
+      - admin
+      x-kong-route: tutorial-write-routes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tutorial_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tutorial Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/tutorials/{tutorial_id}/unarchive:
+    post:
+      tags:
+      - publishing
+      summary: Bring an archived tutorial back
+      description: |
+        `archived` → `draft`, whatever it was before. Clears the pinned versions, so
+        it reaches readers again only through review. Publishes nothing.
+      operationId: unarchive_api_v1_tutorials__tutorial_id__unarchive_post
+      x-source: services/tutorial-svc/routers/publishing.py:unarchive
       x-roles:
       - admin
       x-kong-route: tutorial-write-routes
@@ -2766,7 +2867,7 @@ paths:
         Pins the latest version for review (SER-8). Only the series' own author,
         whatever their role, or an admin once the author's account is deleted
         (`author_gone`). The version needs a title, a summary and at least one
-        tutorial (422).
+        tutorial, and none of them may be in another series (409).
       operationId: submit_api_v1_series__series_id__submit_post
       x-source: services/tutorial-svc/routers/series.py:submit
       x-roles:
@@ -2804,11 +2905,54 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/withdraw:
+    post:
+      tags:
+      - series
+      summary: Take the series page back from review
+      description: The author takes back what they submitted, before anyone approves it.
+      operationId: withdraw_api_v1_series__series_id__withdraw_post
+      x-source: services/tutorial-svc/routers/series.py:withdraw
+      x-roles:
+      - signed-in
+      x-access: Only the series' author, while it is under review.
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/series/{series_id}/request-changes:
     post:
       tags:
       - series
       summary: Send the series page back to its author
+      description: Under review or approved.
       operationId: request_changes_api_v1_series__series_id__request_changes_post
       x-source: services/tutorial-svc/routers/series.py:request_changes
       x-roles:
@@ -2856,6 +3000,8 @@ paths:
       x-roles:
       - editor
       - admin
+      x-access: Not the author, nor whoever submitted it. An admin may when there is no other active admin;
+        the series' `workflow.approved_own` records it.
       x-kong-route: series-write-routes
       x-rate-limit:
       - 60 a minute per client IP
@@ -3022,10 +3168,54 @@ paths:
       tags:
       - series
       summary: Archive a series
-      description: Final. The series' tutorials are given back, free to join another series; the series
-        can't be saved any more.
+      description: The series' tutorials are given back, free to join another series; the series can't
+        be saved until it is brought back.
       operationId: archive_api_v1_series__series_id__archive_post
       x-source: services/tutorial-svc/routers/series.py:archive
+      x-roles:
+      - admin
+      x-kong-route: series-write-routes
+      x-rate-limit:
+      - 60 a minute per client IP
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Series Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesWorkflowOut'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/series/{series_id}/unarchive:
+    post:
+      tags:
+      - series
+      summary: Bring an archived series back
+      description: |
+        `archived` → `draft`. Its tutorials come back into it, but for those that
+        joined another series meanwhile; submitting it then answers 409 and names
+        them.
+      operationId: unarchive_api_v1_series__series_id__unarchive_post
+      x-source: services/tutorial-svc/routers/series.py:unarchive
       x-roles:
       - admin
       x-kong-route: series-write-routes
@@ -3090,20 +3280,24 @@ paths:
             items:
               enum:
               - tutorial.submit
+              - tutorial.withdraw
               - tutorial.request_changes
               - tutorial.approve
               - tutorial.publish
               - tutorial.push_live
               - tutorial.unpublish
               - tutorial.archive
+              - tutorial.unarchive
               - tutorial.delete
               - series.submit
+              - series.withdraw
               - series.request_changes
               - series.approve
               - series.publish
               - series.push_live
               - series.unpublish
               - series.archive
+              - series.unarchive
               - series.delete
               - user.invite
               - user.role_change
@@ -3567,20 +3761,24 @@ components:
           type: string
           enum:
           - tutorial.submit
+          - tutorial.withdraw
           - tutorial.request_changes
           - tutorial.approve
           - tutorial.publish
           - tutorial.push_live
           - tutorial.unpublish
           - tutorial.archive
+          - tutorial.unarchive
           - tutorial.delete
           - series.submit
+          - series.withdraw
           - series.request_changes
           - series.approve
           - series.publish
           - series.push_live
           - series.unpublish
           - series.archive
+          - series.unarchive
           - series.delete
           - user.invite
           - user.role_change
@@ -4002,6 +4200,12 @@ components:
             maxLength: 200
           - type: 'null'
           title: Label
+        _base_version_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Base Version Id
       type: object
       title: PageTreeIn
     Page_AuditEntry_:

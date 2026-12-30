@@ -5,6 +5,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useIntervalFn, useNow } from '@vueuse/core'
+import { openQuestion, useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
@@ -13,6 +15,7 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage, problemKind } from '@/utils/apiError'
+import { whoSaved } from '@/utils/newerVersion'
 import { objectId } from '@/utils/objectId'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
@@ -29,6 +32,7 @@ import { storeToRefs } from 'pinia'
 const route = useRoute('/builder/[[tutorialId]]')
 const router = useRouter()
 const toast = useToast()
+const confirm = useConfirm()
 const builder = useBuilderStore()
 const ui = useBuilderUIStore()
 const tutorialStore = useTutorialStore()
@@ -116,6 +120,13 @@ const updateDrawerState = (mode: 'edit' | 'preview' | 'mobile') => {
 
 // ── Keyboard shortcuts ───────────────────────────────────────────────────────
 function onKeydown(e: KeyboardEvent) {
+  // Everywhere on the page, text fields included, instead of the browser's own
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    const can = tutorialId.value && !blocked.value && !builder.isSaving && !openQuestion.value
+    if (can && !e.repeat) handleSave()
+    return
+  }
   if (blocked.value) return
   const tag = (e.target as HTMLElement).tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return
@@ -210,15 +221,14 @@ function savesFinished(): Promise<void> {
   })
 }
 
-onBeforeUnmount(async () => {
+onBeforeUnmount(() => {
   opening++
-  // Before the await: a builder opened next sets its own.
   builder.setInputBlocked(false)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', releaseLockOnLeaving)
-  if (!locked.value && !isNew.value) {
-    await builder.releaseLock()
-  }
+  // Not awaited: on a slow connection the next tutorial is open by the time the
+  // answer comes, and the reset would empty it.
+  if (!locked.value && !isNew.value) void builder.releaseLock()
   builder.reset()
 })
 
@@ -312,9 +322,31 @@ async function createTutorial() {
   }
 }
 
+/** Saves; if there is a newer version than the page was made from, asks first. */
+async function save(): Promise<string | undefined> {
+  const id = builder.tutorialId
+  try {
+    return await builder.saveManual()
+  } catch (err) {
+    const newer = builder.newerVersion
+    if (!newer) throw err
+    const yes = await confirm({
+      title: 'A newer version was saved',
+      message:
+        `Since you opened this page, ${whoSaved(newer, auth.user?.id)}. If you save, yours ` +
+        'becomes the newest version. The other one stays under Versions, where you can compare them.',
+      accept: 'Save mine on top',
+      cancel: 'Not now',
+      danger: true,
+    })
+    if (!yes || builder.tutorialId !== id) throw err
+    return await builder.saveManual(undefined, true)
+  }
+}
+
 async function handleSave() {
   try {
-    await builder.saveManual()
+    await save()
     toast.add({ severity: 'success', summary: 'Saved', life: 2000 })
   } catch (err: any) {
     toast.add({
@@ -335,10 +367,11 @@ function handleRedo() {
   builder.redo()
 }
 
+const now = useNow({ scheduler: tick => useIntervalFn(tick, 10_000) })
 const savedAgo = computed(() => {
   const ts = builder.localSavedAt
   if (!ts) return ''
-  const diff = Math.round((Date.now() - ts) / 1000)
+  const diff = Math.round((now.value.getTime() - ts) / 1000)
   if (diff < 5) return 'just now'
   if (diff < 60) return `${diff}s ago`
   if (diff < 3600) return `${Math.round(diff / 60)}m ago`
@@ -349,13 +382,29 @@ function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
   builder.addBlock(type, defaultProps)
 }
 
+const submitting = ref(false)
 async function submitForReview() {
-  if (!tutorialId.value) return
+  const id = tutorialId.value // the tutorial on screen, as in handlePushLive
+  if (!id || submitting.value) return
+  submitting.value = true
   try {
-    await tutorialStore.transition(tutorialId.value, 'submit')
+    // The server submits the latest saved version, so what is on screen is
+    // saved first (APD FLOW-8). If that fails, nothing is submitted.
+    await savesFinished()
+    if (builder.tutorialId !== id) return
+    if (builder.isDirty) await save()
+    await tutorialStore.transition(id, 'submit')
     toast.add({ severity: 'success', summary: 'Submitted for review', life: 3000 })
-  } catch {
-    toast.add({ severity: 'error', summary: 'Submit failed', life: 3000 })
+  } catch (err: any) {
+    const reason = apiErrorMessage(err)
+    toast.add({
+      severity: 'error',
+      summary: 'Not submitted',
+      detail: reason ?? 'Your changes are kept in this browser. Try again.',
+      life: 8000,
+    })
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -366,7 +415,7 @@ async function handlePushLive() {
   isPushingLive.value = true
   try {
     // Publish exactly the version just saved, the one on screen (ADR-0009).
-    const versionId = await builder.saveManual()
+    const versionId = await save()
     if (!versionId) throw new Error('save returned no version')
     await tutorialStore.pushLive(id, versionId)
     toast.add({ severity: 'success', summary: 'Changes pushed to live site', life: 3000 })
@@ -518,12 +567,27 @@ async function handlePushLive() {
             <AppIcon icon="cloud_done" size="15" class="text-st-success" />Saved
           </span>
           <span
-            v-else-if="builder.localSavedAt && builder.syncedAt === null"
-            class="flex min-w-0 items-center gap-1.5 text-[12.5px] text-st-warning"
-            :title="`Last local save: ${savedAgo}`"
+            v-else-if="builder.notKept && builder.isDirty"
+            class="flex items-center gap-1 text-[12.5px] text-st-danger"
+            role="alert"
+            title="The browser's storage is full or switched off, so a crash would lose your changes."
           >
-            <span class="size-1.5 shrink-0 rounded-full bg-st-warning" />Saved locally
-            {{ savedAgo }}
+            <AppIcon icon="warning" size="14" />Not kept on this device: save now
+          </span>
+          <span
+            v-else-if="builder.saveFailed && builder.isDirty"
+            class="flex shrink-0 items-center gap-1 text-[12.5px] text-st-danger"
+            title="Your changes are kept only in this browser, on this device."
+          >
+            <AppIcon icon="warning" size="14" />Save failed: try again
+          </span>
+          <span
+            v-else-if="builder.localSavedAt && builder.syncedAt === null"
+            class="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12.5px] text-st-warning"
+            :title="`Not saved to the site yet. Kept only in this browser, on this device, ${savedAgo}.`"
+          >
+            <span class="size-1.5 shrink-0 rounded-full bg-st-warning" />Unsaved
+            <span class="hidden 2xl:inline">· kept on this device {{ savedAgo }}</span>
           </span>
         </span>
       </div>
@@ -633,6 +697,7 @@ async function handlePushLive() {
         "
         type="button"
         class="btn ml-1"
+        :disabled="submitting"
         @click="submitForReview"
       >
         Submit for Review
@@ -655,7 +720,7 @@ async function handlePushLive() {
 
       <!-- Canvas -->
       <VMain class="min-w-0 flex-1 overflow-y-auto">
-        <div class="p-4" @click.self="ui.selectBlock(null)">
+        <div class="p-4 page-content" @click.self="ui.selectBlock(null)">
           <div
             class="mx-auto tutorial-canvas"
             :style="{
@@ -690,6 +755,7 @@ async function handlePushLive() {
                 :class="{
                   'opacity-40': dragIndex === index,
                   'drag-over': dragOverIndex === index && dragIndex !== index,
+                  'drag-below': dragIndex !== null && dragIndex < index,
                 }"
                 :draggable="ui.previewMode === 'edit'"
                 @dragstart="onDragStart(index)"
@@ -754,5 +820,12 @@ header [aria-pressed='true'] {
 .block-row.drag-over {
   margin-top: -2px;
   border-top: 2px solid var(--brand-primary);
+}
+/* A block dragged down lands under the one it is dropped on */
+.block-row.drag-over.drag-below {
+  margin-top: 0;
+  margin-bottom: -2px;
+  border-top: 0;
+  border-bottom: 2px solid var(--brand-primary);
 }
 </style>

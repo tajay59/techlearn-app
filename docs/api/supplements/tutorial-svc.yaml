@@ -122,7 +122,8 @@ operations:
     summary: A published tutorial's content
     description: |
       The page tree of the published version (ADR-0009): exactly what was
-      approved, or what an editor pushed live. Not the latest draft.
+      approved, or what an editor pushed live, without the blocks that the
+      author has hidden. Not the latest draft.
     roles: [anyone]
     errors: [404]
     responses:
@@ -134,12 +135,18 @@ operations:
     description: |
       The page tree of the newest version, or an empty tree if none is saved. An
       author can't read it while someone else holds the lock (423); editors and
-      admins can.
+      admins can. `X-Page-Version` names the version, for the save.
     roles: [signed-in]
     access: Whoever may edit the tutorial.
     errors: [403, 404, 423]
     responses:
       "200":
+        headers:
+          X-Page-Version:
+            description: |
+              The ID of the version, `none` before the first save. Send it back
+              as `_base_version_id`.
+            schema: {type: string}
         schema: {$ref: '#/components/schemas/PageTreeIn'}
 
   PUT /api/v1/tutorials/{tutorial_id}/page-tree:
@@ -149,17 +156,21 @@ operations:
       (`models/page_tree.py`); an unknown type is a 422, and so is an unsafe
       address, property name, element name or block ID, or a simulation from a
       site that isn't on the list of simulation sites, or a page nested more
-      than 150 levels deep. The body may be 2 MB (413). Two extra fields in it
+      than 150 levels deep. The body may be 2 MB (413). Three extra fields in it
       set the version: `_save_type` (`manual` or `autosave`, default
       `autosave`; the builder sends `manual`; anything else is a 422) and
-      `_label` (at most 200 characters). Neither is stored in the tree, and
+      `_label` (at most 200 characters), and `_base_version_id` names the
+      version the page was made from. If that isn't the newest one, nothing is
+      saved: 409 (`edited-meanwhile`) with the newest one's `version_id`,
+      `version_number`, `saved_at` and `saved_by`. Without it there is no such
+      check. None of them is stored in the tree, and
       neither is any other top-level key: only `schema_version`,
       `canvas_max_width` and `layout` are kept. Saving is allowed in
       every status and never changes the versions pinned for review or
       publishing. Publishes `tutorial.saved`.
     roles: [signed-in]
     access: Whoever may edit the tutorial, holding its lock.
-    errors: [403, 404, 413, 423]
+    errors: [403, 404, 409, 413, 423]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/SaveResult'}
@@ -225,8 +236,20 @@ operations:
       publishes `tutorial.submitted`. A tutorial in the wrong status, or with no
       saved version, answers 409, and so does one changed by someone else
       meanwhile; `type` tells them apart.
-    roles: [author, admin]
-    access: Only the tutorial's author, and only with the `author` role (DATA-20). An admin may once the author's account is deleted.
+    roles: [author, editor, admin]
+    access: Only the tutorial's author, whether an author, an editor or an admin. An admin may once the author's account is deleted.
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/withdraw:
+    summary: Take back from review
+    description: |
+      `in_review` → `draft`, for the author who found a mistake after submitting.
+      Clears the pinned version. Publishes nothing.
+    roles: [author, editor, admin]
+    access: Only the tutorial's author.
     errors: [404, 409]
     responses:
       "200":
@@ -235,7 +258,7 @@ operations:
   POST /api/v1/tutorials/{tutorial_id}/request-changes:
     summary: Send back to the author
     description: |
-      `in_review` → `draft`. Clears the pinned versions. Publishes nothing, so the
+      `in_review` or `approved` → `draft`. Clears the pinned versions. Publishes nothing, so the
       author isn't told (PRD NTF-4).
     roles: [editor, admin]
     errors: [404, 409]
@@ -247,9 +270,9 @@ operations:
     summary: Approve
     description: |
       `in_review` → `approved`. The version under review becomes the approved
-      version. Publishes `tutorial.approved`. An editor may approve their own
-      tutorial.
+      version. Publishes `tutorial.approved`.
     roles: [editor, admin]
+    access: Not the author, nor whoever submitted it. An admin may when there is no other active admin; the tutorial's `workflow.approved_own` records it.
     errors: [404, 409]
     responses:
       "200":
@@ -292,6 +315,17 @@ operations:
     summary: Archive
     description: |
       Any status → `archived`. Publishes nothing, so the author isn't told.
+    roles: [admin]
+    errors: [404, 409]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/WorkflowState'}
+
+  POST /api/v1/tutorials/{tutorial_id}/unarchive:
+    summary: Bring an archived tutorial back
+    description: |
+      `archived` → `draft`, whatever it was before. Clears the pinned versions, so
+      it reaches readers again only through review. Publishes nothing.
     roles: [admin]
     errors: [404, 409]
     responses:
@@ -714,12 +748,19 @@ operations:
       Pins the latest version for review (SER-8). Only the series' own author,
       whatever their role, or an admin once the author's account is deleted
       (`author_gone`). The version needs a title, a summary and at least one
-      tutorial (422).
+      tutorial, and none of them may be in another series (409).
     roles: [author, editor, admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/withdraw:
+    summary: Take the series page back from review
+    roles: [signed-in]
+    access: Only the series' author, while it is under review.
     errors: [403, 404, 409]
 
   POST /api/v1/series/{series_id}/request-changes:
     summary: Send the series page back to its author
+    description: Under review or approved.
     roles: [editor, admin]
     errors: [403, 404, 409]
 
@@ -727,6 +768,7 @@ operations:
     summary: Approve the version under review
     description: Approves the series page only; no tutorial in it changes status (SER-9).
     roles: [editor, admin]
+    access: Not the author, nor whoever submitted it. An admin may when there is no other active admin; the series' `workflow.approved_own` records it.
     errors: [403, 404, 409]
 
   POST /api/v1/series/{series_id}/publish:
@@ -748,7 +790,16 @@ operations:
 
   POST /api/v1/series/{series_id}/archive:
     summary: Archive a series
-    description: Final. The series' tutorials are given back, free to join another series; the series can't be saved any more.
+    description: The series' tutorials are given back, free to join another series; the series can't be saved until it is brought back.
+    roles: [admin]
+    errors: [403, 404, 409]
+
+  POST /api/v1/series/{series_id}/unarchive:
+    summary: Bring an archived series back
+    description: |
+      `archived` → `draft`. Its tutorials come back into it, but for those that
+      joined another series meanwhile; submitting it then answers 409 and names
+      them.
     roles: [admin]
     errors: [403, 404, 409]
 

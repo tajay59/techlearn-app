@@ -17,8 +17,10 @@ import StatusChip from '@/components/shared/StatusChip.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { apiErrorMessage } from '@/utils/apiError'
+import { archiveQuestion } from '@/utils/questions'
 
 const auth = useAuthStore()
+const confirm = useConfirm()
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -45,7 +47,6 @@ const statusFilter = ref<string>('all')
 const search = ref('')
 const actioning = ref<string | null>(null)
 const toast = useToast()
-const confirm = useConfirm()
 
 // ── Tab ───────────────────────────────────────────────────────────────────────
 
@@ -120,6 +121,7 @@ const ACTION_DONE: Record<string, string> = {
   publish: 'Tutorial published',
   unpublish: 'Tutorial unpublished',
   archive: 'Tutorial archived',
+  unarchive: 'Tutorial is a draft again',
 }
 
 // Actions available per status + role
@@ -130,12 +132,15 @@ function availableActions(t: Tutorial): { label: string; action: string; danger?
 
   if (s === 'in_review' && (role === 'editor' || role === 'admin')) {
     actions.push({ label: 'Approve', action: 'approve' })
-    actions.push({ label: 'Request changes', action: 'request-changes' })
   }
   if (s === 'approved' && role === 'admin') actions.push({ label: 'Publish', action: 'publish' })
+  if ((s === 'in_review' || s === 'approved') && (role === 'editor' || role === 'admin'))
+    actions.push({ label: 'Request changes', action: 'request-changes' })
   if (s === 'published' && role === 'admin')
     actions.push({ label: 'Unpublish', action: 'unpublish' })
   if (s !== 'archived' && role === 'admin') actions.push({ label: 'Archive', action: 'archive' })
+  if (s === 'archived' && role === 'admin')
+    actions.push({ label: 'Back to draft', action: 'unarchive' })
   // Deleting is for good, so it takes two steps: only what is archived can go.
   if (s === 'archived' && role === 'admin')
     actions.push({ label: 'Delete', action: 'delete', danger: true })
@@ -162,6 +167,8 @@ async function doAction(t: Tutorial, action: string) {
   if (action === 'delete') {
     return deleteTutorial(t.id)
   }
+  if (action === 'archive' && !(await confirm(archiveQuestion('tutorial', t.title, t.status))))
+    return
   actioning.value = `${t.id}:${action}`
   try {
     await api.post(`/tutorials/${t.id}/${action}`)

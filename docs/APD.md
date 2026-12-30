@@ -268,7 +268,7 @@ flowchart TD
   save -->|"200"| saved["Toast: Saved; a new version"] --> edit
   save -->|"fails (lock lost, offline)"| silent["Toast: Not saved, with the server's reason"]
   edit -->|"Submit for review (draft only)"| submit{"POST …/submit"}
-  submit -->|"200"| inreview["Status: in review. The last saved version is under review (FLOW-8)"]
+  submit -->|"200"| inreview["Status: in review. What was on screen is saved and under review"]
   submit -->|"fails"| sfail["Toast: Submit failed"]
   edit -->|"lock lost"| banner["Red banner: session expired, refresh (FLOW-10)"]
   class inreview,banner broken
@@ -311,7 +311,7 @@ flowchart TD
   classDef planned stroke-dasharray:5 5
 ```
 
-- **Who does what** (PRD PUB-1 to PUB-5): the author submits (an admin, once the author's account is deleted); an editor or admin approves or requests changes; only an admin publishes, unpublishes or archives; an editor or admin pushes fixes to a published tutorial live.
+- **Who does what** (PRD PUB-1 to PUB-5): the author submits, whatever their role (an admin, once the author's account is deleted); another editor or admin approves or requests changes; only an admin publishes, unpublishes, archives or brings back from the archive; an editor or admin pushes fixes to a published tutorial live.
 - **Where the actions are.** Approve and Request changes: the review page, the Dashboard and Admin › Tutorials. Publish: the review page, the Dashboard and Admin › Tutorials. Unpublish, Archive and Delete: the Dashboard (Delete only) and Admin › Tutorials, for admins.
 - **Delete** is offered for an archived tutorial only: archive it first. It removes the tutorial for good with everything linked to it, all its versions included, and can't be undone (Data Schema 13.4, D-5). A series is the same.
 - **A wrong state** (for example approving a tutorial someone else already sent back) shows the server's message in a toast.
@@ -507,7 +507,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Layout:** sidebar (4.1), shown in full to editors (FLOW-4).
 - **Overview** (admins): counts of tutorials, users and files; active editing locks with Force release.
 - **Tutorials** (editors, admins): tabs Tutorials (by status), Tracks, Locks; New tutorial → `/builder/new`; per tutorial Edit, Review, View and the workflow actions (5.5).
-- **Asset library** (editors, admins): files with filters, details panel with "used in", bulk delete (API-26), trash, video processing state.
+- **Asset library** (editors, admins): files with filters, details panel with "used in", bulk delete, which asks when a file is in use, trash, video processing state.
 - **Products, Users, Audit log, MQTT brokers, Theme, Settings, Analytics** (admins): section 5.9.
 - **States:** failures shown as toasts on most pages; Analytics shows its empty state on failure.
 

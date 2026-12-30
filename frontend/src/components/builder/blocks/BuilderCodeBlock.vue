@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { highlightLines } from '@/utils/highlightLines'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
 import type { AnyBlock } from '@/types/tutorial'
-import { useShiki, highlight, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
+import { highlightCode, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
 import type { BundledTheme } from 'shiki'
 import ViewerCodeBlock from '@/components/viewer/blocks/ViewerCodeBlock.vue'
 
@@ -13,32 +14,20 @@ const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
 
 const codeEditMode = ref<'edit' | 'preview'>('edit')
-const { getHighlighter } = useShiki()
 const codeHtml = ref('')
 // The colours of the chosen code theme, for the box the code is typed in
 const codeBg = ref('var(--b-card)')
 const codeInk = ref('var(--b-ink)')
 
-function parseHighlightLines(v: unknown): number[] {
-  if (!v) return []
-  if (Array.isArray(v)) return v as number[]
-  const result: number[] = []
-  for (const part of String(v).split(',')) {
-    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/)
-    if (!m) continue
-    const start = parseInt(m[1])
-    const end = m[2] ? parseInt(m[2]) : start
-    for (let i = start; i <= end; i++) result.push(i)
-  }
-  return result
-}
-
+let latest = 0
 async function renderCode() {
-  const h = await getHighlighter()
+  const mine = ++latest
   const theme = (p.value.theme as BundledTheme) || DEFAULT_THEME
   const lang = ((p.value.language as string) || 'text').toLowerCase()
-  const lines = parseHighlightLines(p.value.highlight_lines ?? p.value.highlightLines)
-  codeHtml.value = highlight(h, (p.value.code as string) || '', lang, theme, lines)
+  const lines = highlightLines(p.value.highlight_lines ?? p.value.highlightLines, p.value.code)
+  const coloured = await highlightCode((p.value.code as string) || '', lang, theme, lines)
+  if (mine !== latest) return // changed meanwhile
+  codeHtml.value = coloured
   const colours = codeHtml.value.match(/background-color:([^;"]+);\s*color:([^;"]+)/)
   if (colours) [, codeBg.value, codeInk.value] = colours
 }
@@ -127,7 +116,7 @@ function onCodeInput(e: Event) {
       :line-numbers="(p.line_numbers ?? p.lineNumbers) !== false"
       :copy-button="(p.copy_button ?? p.showCopy) !== false"
       :theme="(p.theme as string) || DEFAULT_THEME"
-      :highlight-lines="parseHighlightLines(p.highlight_lines ?? p.highlightLines)"
+      :highlight-lines="highlightLines(p.highlight_lines ?? p.highlightLines, p.code)"
       :line-height="(p.line_height ?? p.lineHeight) || undefined"
     />
   </div>

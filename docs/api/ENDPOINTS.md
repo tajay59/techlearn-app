@@ -7,7 +7,7 @@ in this folder. Do not edit; see [README.md](README.md) for the conventions.
 Further rules (owner only, status) are in each operation's `x-access`.
 **Limit** is Kong's rate limit for the route, then any limit the service applies itself.
 
-156 operations in 9 services.
+160 operations in 9 services.
 
 ## auth-svc
 
@@ -54,7 +54,7 @@ Further rules (owner only, status) are in each operation's `x-access`.
 
 ## tutorial-svc
 
-[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 73 operations.
+[tutorial-svc.openapi.yaml](tutorial-svc.openapi.yaml): 77 operations.
 
 | Method | Path | Summary | Who | Limit |
 |---|---|---|---|---|
@@ -76,14 +76,16 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/tutorials/{tutorial_id}/versions` | A tutorial's versions, newest first | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/compare` | Compare two versions block by block | signed-in (+ rule) | 600 a minute per client IP |
 | GET | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}` | One version, with its page tree | signed-in (+ rule) | 600 a minute per client IP |
-| POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | — |
-| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, admin (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` | Restore a version | signed-in (+ rule) | 60 a minute per client IP |
+| POST | `/api/v1/tutorials/{tutorial_id}/submit` | Submit for review | author, editor, admin (+ rule) | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/withdraw` | Take back from review | author, editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/request-changes` | Send back to the author | editor, admin | — |
-| POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/approve` | Approve | editor, admin (+ rule) | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/publish` | Publish | admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/unpublish` | Unpublish | admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/push-live` | Publish a newer version without a new review | editor, admin | — |
 | POST | `/api/v1/tutorials/{tutorial_id}/archive` | Archive | admin | — |
+| POST | `/api/v1/tutorials/{tutorial_id}/unarchive` | Bring an archived tutorial back | admin | — |
 | GET | `/api/v1/tutorials/{tutorial_id}/polls/{block_id}` | A poll's results, and the caller's vote | anyone | 600 a minute per client IP |
 | POST | `/api/v1/tutorials/{tutorial_id}/polls/{block_id}/votes` | Vote in a poll | signed-in | — |
 | GET | `/api/v1/tutorials/{tutorial_id}/lock` | Who holds the editing lock | signed-in | 600 a minute per client IP |
@@ -123,12 +125,14 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/series/{series_id}/versions` | The series' versions, newest first | author, editor, admin | 600 a minute per client IP |
 | GET | `/api/v1/series/{series_id}/preview` | A version as readers would see it | author, editor, admin | 600 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/submit` | Submit the series page for review | author, editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/withdraw` | Take the series page back from review | signed-in (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/request-changes` | Send the series page back to its author | editor, admin | 60 a minute per client IP |
-| POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/approve` | Approve the version under review | editor, admin (+ rule) | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/publish` | Publish the approved version | admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/unpublish` | Take the series page away from readers | admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/push-live` | Publish a newer version without a new review | editor, admin | 60 a minute per client IP |
 | POST | `/api/v1/series/{series_id}/archive` | Archive a series | admin | 60 a minute per client IP |
+| POST | `/api/v1/series/{series_id}/unarchive` | Bring an archived series back | admin | 60 a minute per client IP |
 | GET | `/api/v1/audit-log` | Who did what, and when | admin | — |
 | GET | `/api/v1/health` | Health of tutorial-svc (the public health check) | anyone | — |
 
@@ -145,11 +149,11 @@ Further rules (owner only, status) are in each operation's `x-access`.
 | GET | `/api/v1/assets` | The media library | signed-in | 120 a minute per user |
 | POST | `/api/v1/assets` | Upload a file | author, editor, admin | 20 a minute per user |
 | GET | `/api/v1/assets/{asset_id}/serve` | Fetch a file (signed in) | signed-in (+ rule) | — |
-| POST | `/api/v1/assets/{asset_id}/retry-transcode` | Process a failed video again | editor, admin | — |
+| POST | `/api/v1/assets/{asset_id}/retry-transcode` | Process a failed video again | signed-in (+ rule) | — |
 | POST | `/api/v1/assets/{asset_id}/events/token` | Get a token for the progress stream | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/events` | Video progress as server-sent events | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/status` | Video processing status | signed-in | — |
-| POST | `/api/v1/assets/{asset_id}/ref` | Record that a tutorial block uses a file | signed-in | — |
+| POST | `/api/v1/assets/{asset_id}/ref` | Record that a tutorial block uses a file | signed-in (+ rule) | — |
 | GET | `/api/v1/assets/{asset_id}/refs` | Tutorials that use a file | editor, admin | — |
 | POST | `/api/v1/assets/{asset_id}/restore` | Take a file out of the trash | admin | — |
 | DELETE | `/api/v1/assets/{asset_id}/permanent` | Delete a trashed file for good | admin | — |

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { idbForgetSaved } from '@/composables/useBuilderIDB'
 import type { User, Role } from '@/types/user'
 import type { SecondStep } from '@/types/secondFactor'
 
@@ -191,6 +192,7 @@ export const useAuthStore = defineStore('auth', () => {
       await axios.post('/api/v1/auth/logout', {}, { withCredentials: true })
     } finally {
       clear()
+      void idbForgetSaved().catch(() => {}) // the next person may use this browser
     }
   }
 
@@ -206,6 +208,7 @@ export const useAuthStore = defineStore('auth', () => {
       },
     )
     clear()
+    void idbForgetSaved().catch(() => {})
   }
 
   return {

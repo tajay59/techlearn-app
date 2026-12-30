@@ -35,6 +35,7 @@ import ViewerAnnotatedCode from './blocks/ViewerAnnotatedCode.vue'
 import ViewerSerialMonitor from './blocks/ViewerSerialMonitor.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import { declaredProps } from '@/utils/blockProps'
+import { highlightLines } from '@/utils/highlightLines'
 import { simHeight } from '@/utils/simulation'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
@@ -42,20 +43,6 @@ const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 // Author data: each component below is given only the props it declares
 // (declaredProps), never the rest as HTML attributes (Security model TH-63).
 const p = computed(() => props.block.props as Record<string, any>)
-
-function parseHighlightLines(v: unknown): number[] {
-  if (!v) return []
-  if (Array.isArray(v)) return v as number[]
-  const result: number[] = []
-  for (const part of String(v).split(',')) {
-    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/)
-    if (!m) continue
-    const start = parseInt(m[1])
-    const end = m[2] ? parseInt(m[2]) : start
-    for (let i = start; i <= end; i++) result.push(i)
-  }
-  return result
-}
 
 const blockStyle = computed(() =>
   props.block.style
@@ -199,7 +186,7 @@ function simSrc(src: unknown): string {
         :line-numbers="(p.line_numbers ?? p.lineNumbers) !== false"
         :copy-button="(p.copy_button ?? p.showCopy) !== false"
         :theme="p.theme"
-        :highlight-lines="parseHighlightLines(p.highlight_lines ?? p.highlightLines)"
+        :highlight-lines="highlightLines(p.highlight_lines ?? p.highlightLines, p.code)"
         :line-height="p.line_height ?? p.lineHeight"
       />
 

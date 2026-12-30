@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from bson import ObjectId
 from samples import ASSETS, add_asset, picture
 
 from techlearn_common.testing import mint_access_token
@@ -21,6 +22,7 @@ def answering(statuses: tuple, success: int) -> tuple:
     return tuple(success if s == 200 else s for s in statuses)
 
 
+TUTORIAL = ObjectId()  # the uploader wrote it
 LIVE = {}
 TRASHED = {"deleted_at": datetime(2026, 3, 1, tzinfo=UTC)}
 FAILED_VIDEO = {"asset_type": "video", "transcode_status": "failed"}
@@ -35,12 +37,24 @@ RULES = [
     ("GET", "/{id}/serve", None, LIVE, OWNER_OR_EDITOR),
     ("GET", "/{id}/refs", None, LIVE, EDITORS),
     ("GET", "/{id}/status", None, LIVE, SIGNED_IN),  # finding API-27
-    ("POST", "/{id}/ref", {"tutorial_id": "t", "block_id": "b"}, LIVE, SIGNED_IN),
+    (
+        "POST",
+        "/{id}/ref",
+        {"tutorial_id": str(TUTORIAL), "block_id": "b"},
+        LIVE,
+        OWNER_OR_EDITOR,
+    ),
     ("PATCH", "/{id}", {"alt_text": "A board"}, LIVE, OWNER_OR_EDITOR),
     ("POST", "/{id}/tags", {"tag": "wiring"}, LIVE, OWNER_OR_EDITOR),
     ("DELETE", "/{id}/tags/old", None, LIVE, OWNER_OR_EDITOR),
     ("POST", "/{id}/events/token", None, LIVE, OWNER_OR_EDITOR),
-    ("POST", "/{id}/retry-transcode", None, FAILED_VIDEO, answering(EDITORS, 202)),
+    (
+        "POST",
+        "/{id}/retry-transcode",
+        None,
+        FAILED_VIDEO,
+        answering(OWNER_OR_EDITOR, 202),
+    ),
     ("DELETE", "/{id}", None, LIVE, answering(OWNER_OR_EDITOR, 204)),
     ("POST", "/bulk-delete", {"ids": ["{id}"]}, LIVE, EDITORS),
     ("POST", "/{id}/restore", None, TRASHED, ADMIN_ONLY),
@@ -71,6 +85,7 @@ async def test_each_route_answers_only_those_it_is_for(
         tokens.user("editor"),
         tokens.user("admin"),
     ]
+    await db.tutorials.insert_one({"_id": TUTORIAL, "author_id": owner.id})
     got = []
     for user in users:
         doc = await add_asset(db, stored.assets, owner.id, tags=["old"], **state)

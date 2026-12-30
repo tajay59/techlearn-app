@@ -16,7 +16,8 @@ import AssetTrash from '@/components/admin/assets/AssetTrash.vue'
 import UploadQueue from '@/components/admin/assets/UploadQueue.vue'
 import AssetDetailPanel from '@/components/admin/AssetDetailPanel.vue'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
-import { problemKind } from '@/utils/apiError'
+import { apiErrorMessage, apiProblem, problemKind } from '@/utils/apiError'
+import { inUseQuestion } from '@/utils/questions'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -478,18 +479,32 @@ function clearSelection() {
   bulkTagInput.value = ''
 }
 
+/** False when some files are in use and the person leaves them where they are. */
+async function moveAllToTrash(ids: string[]): Promise<boolean> {
+  try {
+    await api.post('/assets/bulk-delete', { ids })
+    return true
+  } catch (err) {
+    const problem = apiProblem(err)
+    if (problemKind(err) !== 'file-in-use' || !problem) throw err
+    if (!(await confirm(inUseQuestion(problem, ids.length)))) return false
+    await api.post('/assets/bulk-delete', { ids, force: true })
+    return true
+  }
+}
+
 async function bulkDelete() {
   if (!selectedIds.value.size) return
   bulkActioning.value = true
   try {
     const ids = [...selectedIds.value]
-    await api.post('/assets/bulk-delete', { ids })
+    if (!(await moveAllToTrash(ids))) return
     assets.value = assets.value.filter(a => !selectedIds.value.has(a.id))
     total.value = Math.max(0, total.value - ids.length)
     showToast(`${ids.length} asset${ids.length !== 1 ? 's' : ''} moved to trash`, 'ok')
     clearSelection()
-  } catch {
-    showToast('Bulk delete failed', 'err')
+  } catch (err) {
+    showToast(apiErrorMessage(err) ?? 'Bulk delete failed', 'err')
   } finally {
     bulkActioning.value = false
   }

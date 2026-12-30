@@ -34,7 +34,7 @@ operations:
       font that isn't offered (`theme` in the schema). A `brand_primary` without a
       `brand_primary_dark` removes the stored dark colour, which is then derived
       from the light one again. Publishes `settings.theme_updated` when the theme changes.
-      `video_max_upload_mb`, 1 to 2000, is the largest video that may be uploaded
+      `video_max_upload_mb`, 1 to 590, is the largest video that may be uploaded
       from then on.
     roles: [admin]
     responses:

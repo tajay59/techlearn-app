@@ -12,7 +12,8 @@ export class TranscodeTimeoutError extends Error {
   }
 }
 
-export const VIDEO_MAX_MB = 500
+// The most an admin can allow; the server refuses what is over the limit set now
+export const VIDEO_MAX_MB = 590
 export const IMAGE_MAX_MB = 20
 
 export interface Asset {
@@ -143,6 +144,15 @@ export function useAssets() {
     await fetchPage({ ...opts, cursor: nextCursor.value, sort: opts.sort })
   }
 
+  async function addToList(id: string) {
+    try {
+      const { data } = await api.get<Asset>(`/assets/${id}`)
+      assets.value = [data, ...assets.value.filter(a => a.id !== id)]
+    } catch {
+      /* it is there the next time the list is fetched */
+    }
+  }
+
   async function uploadAsset(file: File): Promise<Asset> {
     uploading.value = true
     uploadProgress.value = 0
@@ -177,6 +187,8 @@ export function useAssets() {
             assets.value = [asset, ...assets.value.filter(a => a.id !== asset_id)]
             resolve(asset)
           } catch (e) {
+            // Stored, only not converted yet: list it, so that it can be used
+            if (e instanceof TranscodeTimeoutError) await addToList(e.assetId)
             reject(e)
           } finally {
             uploading.value = false

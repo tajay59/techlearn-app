@@ -53,6 +53,13 @@ function remove(index: number) {
 
 const titleOf = (it: SeriesItemState) => it.current_title ?? it.title
 
+// What readers get for a part that isn't published (public_parts in tutorial-svc)
+function forReaders(it: SeriesItemState): string {
+  if (!it.status) return 'take it out before you save'
+  if (it.status === 'archived') return 'left out of the series page'
+  return it.status === 'published' ? '' : 'readers see “coming soon”'
+}
+
 // ── Adding ───────────────────────────────────────────────────────────────────
 const query = ref('')
 const addable = ref<AddableTutorial[]>([])
@@ -129,7 +136,7 @@ defineExpose({ loadAddable })
           <p class="font-mono text-[11px] text-b-muted flex flex-wrap gap-x-2">
             <span>{{ it.status ? (STATUS_LABEL[it.status] ?? it.status) : 'Deleted' }}</span>
             <span v-if="it.author_name">· {{ it.author_name }}</span>
-            <span v-if="it.status && it.status !== 'published'">· readers see “coming soon”</span>
+            <span v-if="forReaders(it)">· {{ forReaders(it) }}</span>
           </p>
         </div>
         <div class="flex items-center gap-1 shrink-0">

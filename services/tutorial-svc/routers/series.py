@@ -10,6 +10,7 @@ changes a tutorial's status.
 import re
 from datetime import UTC, datetime
 
+import structlog
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
@@ -32,6 +33,7 @@ from models.series import (
 )
 from routers.publishing import (
     VALID_TRANSITIONS,
+    approves_own,
     refused_transition,
     version_details,
     version_gone,
@@ -46,6 +48,7 @@ from utils.auth import get_current_user
 from utils.retention import new_pins, pin
 from utils.slug import MAX_SLUG_LENGTH
 
+log = structlog.get_logger()
 router = APIRouter()
 
 MAX_LIST = 200
@@ -246,6 +249,19 @@ async def _unclaim(db, series_id: ObjectId, ids: list[ObjectId]) -> None:
         )
 
 
+async def _take_back(db, series_id: ObjectId, content: dict) -> list[str]:
+    """Claim the listed tutorials that are in no series, as they are after
+    archiving, and return the titles of those that another series has now."""
+    ids = [i["tutorial_id"] for i in content.get("items") or []]
+    await db.tutorials.update_many(
+        {"_id": {"$in": ids}, "series_id": None}, {"$set": {"series_id": series_id}}
+    )
+    taken = await db.tutorials.find(
+        {"_id": {"$in": ids}, "series_id": {"$nin": [series_id, None]}}, {"title": 1}
+    ).to_list(length=len(ids) or 1)
+    return [t.get("title") or "Untitled" for t in taken]
+
+
 async def _release_unlisted(db, series: dict) -> None:
     """Give back the tutorials that neither the latest version nor a pinned
     one lists any more."""
@@ -266,13 +282,22 @@ async def _release_unlisted(db, series: dict) -> None:
 
 
 async def _snapshot_content(
-    db, body_content, series_id: str, user_id: str, role: str, previous_ids: list[str]
+    db, body_content, series_id: str, user_id: str, role: str, previous: dict | None
 ) -> dict:
     """The content to store: checked, with each tutorial's title copied in."""
     content = body_content.model_dump()
     ids = [i["tutorial_id"] for i in content["items"]]
     tutorials = await _tutorials(db, ids, {"title": 1, "author_id": 1, "series_id": 1})
-    rules.check_items(ids, previous_ids, tutorials, series_id, user_id, role)
+    listed = (previous or {}).get("items") or []
+    rules.check_items(
+        ids,
+        rules.item_ids(previous),
+        tutorials,
+        series_id,
+        user_id,
+        role,
+        {str(i["tutorial_id"]): i.get("title") or "" for i in listed},
+    )
     if content.get("track_id"):
         if not await _track(db, content["track_id"]):
             raise HTTPException(
@@ -315,6 +340,17 @@ async def list_published(
         [("published_at", -1), ("_id", -1)],
         {"slug": 1, "listing": 1, "published_at": 1},
     )
+    # Count the parts the series' page shows: not one deleted or archived since.
+    listed = {
+        i for d in docs for i in (d.get("listing") or {}).get("tutorial_ids") or []
+    }
+    shown = {
+        t["_id"]
+        for t in await db.tutorials.find(
+            {"_id": {"$in": list(listed)}, "status": {"$nin": list(rules.HIDDEN)}},
+            {"_id": 1},
+        ).to_list(length=len(listed) or 1)
+    }
     data = []
     for d in docs:
         li = d.get("listing") or {}
@@ -327,7 +363,7 @@ async def list_published(
                 "cover_asset_id": li.get("cover_asset_id"),
                 "difficulty": li.get("difficulty"),
                 "category": li.get("category"),
-                "tutorial_count": li.get("tutorial_count") or 0,
+                "tutorial_count": sum(i in shown for i in li.get("tutorial_ids") or []),
                 "published_at": d.get("published_at"),
             }
         )
@@ -469,7 +505,7 @@ async def create_series(
         )
     series_id = ObjectId()
     content = await _snapshot_content(
-        db, body.content, str(series_id), user_id, role, []
+        db, body.content, str(series_id), user_id, role, None
     )
     now = _now()
     doc = {
@@ -562,7 +598,7 @@ async def save_series(
         str(series["_id"]),
         user_id,
         role,
-        rules.item_ids(latest and latest["content"]),
+        latest and latest["content"],
     )
     claimed = await _claim(
         db, series["_id"], [str(i["tutorial_id"]) for i in content["items"]]
@@ -668,11 +704,13 @@ async def preview(
 
 _RECORDED_AS: dict[str, Action] = {
     "submit": "series.submit",
+    "withdraw": "series.withdraw",
     "request-changes": "series.request_changes",
     "approve": "series.approve",
     "publish": "series.publish",
     "unpublish": "series.unpublish",
     "archive": "series.archive",
+    "unarchive": "series.unarchive",
 }
 
 
@@ -747,6 +785,12 @@ async def submit(
     if not latest:
         raise Problem("conflict", "Save the series before submitting it for review")
     rules.check_ready_for_review(latest["content"])
+    if taken := await _take_back(db, series["_id"], latest["content"]):
+        names = ", ".join(f"“{title}”" for title in taken)
+        raise Problem(
+            "conflict",
+            f"In another series by now: {names}. Take it out and save, then submit.",
+        )
     if not await pin(db, "series_versions", latest["_id"], "review"):
         raise version_gone("series")
     result = await _apply(
@@ -761,8 +805,34 @@ async def submit(
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
-        ["workflow.approved_version_id", "workflow.approved_version_number"],
+        [
+            "workflow.approved_version_id",
+            "workflow.approved_version_number",
+            "workflow.approved_own",
+        ],
     )
+    return _workflow_out(result)
+
+
+@router.post("/{series_id}/withdraw", response_model=SeriesWorkflowOut)
+async def withdraw(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
+    """The author takes back what they submitted, before anyone approves it."""
+    user_id, role = current_user
+    series = await _load(db, series_id)
+    rules.check_transition("withdraw", series, user_id, role)
+    wf = series.get("workflow") or {}
+    result = await _apply(
+        db,
+        series,
+        "withdraw",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
+        {"workflow.withdrawn_at": _now()},
+        _PINS,
+    )
+    await _release_unlisted(db, result)
     return _workflow_out(result)
 
 
@@ -806,6 +876,7 @@ async def approve(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
         )
+    own = await approves_own(db, "series", series, user_id, role)
     result = await _apply(
         db,
         series,
@@ -813,12 +884,15 @@ async def approve(
         current_user,
         version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
+            "workflow.approved_own": own,
             "workflow.approved_by": reference(user_id),
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
         },
     )
+    if own:
+        log.warning("own_series_approved", series_id=series_id, admin_id=user_id)
     return _workflow_out(result)
 
 
@@ -894,7 +968,7 @@ async def push_live(
         raise HTTPException(status_code=403)
     series = await _load(db, series_id)
     if series.get("status") != "published":
-        raise refused_transition("Series", "push-live", series["status"], role)
+        raise refused_transition("Series", "push-live", series, user_id, role)
     version = await _version(db, series["_id"], oid(body.version_id))
     if not version:
         raise HTTPException(
@@ -957,10 +1031,36 @@ async def archive(
         {},
         {"workflow.archived_by": reference(user_id), "workflow.archived_at": _now()},
     )
-    # Archiving is final, so the tutorials are free to join another series.
+    # The tutorials are free to join another series meanwhile.
     await db.tutorials.update_many(
         {"series_id": series["_id"]}, {"$set": {"series_id": None}}
     )
+    return _workflow_out(result)
+
+
+@router.post("/{series_id}/unarchive", response_model=SeriesWorkflowOut)
+async def unarchive(
+    series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
+):
+    """Back to draft. Its tutorials come back too, but for those that joined
+    another series meanwhile: submitting names them."""
+    user_id, role = current_user
+    series = await _load(db, series_id)
+    rules.check_transition("unarchive", series, user_id, role)
+    result = await _apply(
+        db,
+        series,
+        "unarchive",
+        current_user,
+        {},
+        {
+            "workflow.unarchived_by": reference(user_id),
+            "workflow.unarchived_at": _now(),
+        },
+        _PINS,
+    )
+    if latest := await _latest(db, series["_id"]):
+        await _take_back(db, series["_id"], latest["content"])
     return _workflow_out(result)
 
 
@@ -970,12 +1070,12 @@ async def delete_series(
 ):
     """Admins only, and only an archived series. Its tutorials stay, out of any
     series; they aren't changed otherwise."""
-    _, role = current_user
+    user_id, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
     series = await _load(db, series_id)
     if series["status"] != "archived":
-        raise refused_transition("Series", "delete", series["status"], role)
+        raise refused_transition("Series", "delete", series, user_id, role)
     title = await _title(db, series)
     # What belongs to it first: if this stops part way, deleting it again
     # finishes the work.

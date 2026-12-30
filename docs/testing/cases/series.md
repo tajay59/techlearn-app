@@ -120,9 +120,10 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 *Proves* SER-6, SER-7 · *Run* auto, API tests · *As* author, editor · *Today* pass
 
-1. Open the same series in two browsers. Save in the first, then in the second.
+1. Open the same series in two browsers. Save in the first; change the title in the second and save.
+2. In the second, choose "Load version 2", then Cancel. Then choose "Save mine on top".
 
-**Expected:** The second save is refused with "Someone saved this series meanwhile; reload it and make your changes again" and offers "Reload the latest version". Nothing is lost from the first save.
+**Expected:** The second save is refused, the message names the version someone else saved, and the changed title stays in the form. Loading the newer version asks first. "Save mine on top" makes a new version; the first save stays as a version of its own.
 
 ## SER-8 Review of the series page
 
@@ -165,7 +166,33 @@ The cases need one addition to the seed: a published series, "the seed series", 
 
 **Expected:** Step 1: "There’s no page at this address." Step 2: the author is refused (403); the editor's approval succeeds. Step 3: the editor is refused (403); after the admin's, readers see the version that was submitted. Step 4: readers still see the old summary; the editor says changes reach readers when an editor or admin pushes them live. Step 5: readers see the new summary.
 
+### TC-SER-19 An archived series comes back
+
+*Proves* SER-7, SER-8 · *Run* auto, API tests · *As* admin, editor · *Today* pass
+
+1. As an admin, archive a series of two tutorials and put one of them in another series. Bring the first series back, as an editor and then as an admin.
+2. Submit it. Then take the tutorial out of the other series and submit again.
+
+**Expected:** The editor is refused (`403`). The series becomes a draft with the tutorial that was still free. The first submit is refused (409) and names the other one; the second works.
+
+### TC-SER-20 Nobody approves their own series
+
+*Proves* SER-8 · *Run* auto, API tests · *As* editor, admin · *Today* pass
+
+1. As an editor, create a series, submit it and approve it. Approve it as another editor.
+2. As an admin, do the same while a second admin is active, then once that account is deactivated.
+
+**Expected:** Approving your own is refused (`403`) and says that someone else has to; the only active admin may, and the series records it (`workflow.approved_own`).
+
 ## SER-9 Tutorials still published one by one
+
+### TC-SER-21 The author takes back a series page they submitted
+
+*Proves* SER-8 · *Run* auto, unit tests · *As* author, another author, admin · *Today* pass
+
+1. As the series' author, submit it and choose Take it back. Do the same as somebody else, then as the author once it is approved.
+
+**Expected:** It becomes a draft again. Somebody else is refused (`403`), and so is the author after the approval (`409`); an editor or admin can then send it back.
 
 ### TC-SER-15 Approving and publishing a series publishes none of its tutorials
 

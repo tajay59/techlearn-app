@@ -1,3 +1,4 @@
+import asyncio
 import io
 import os
 import subprocess
@@ -32,7 +33,8 @@ async def save_file(
     # Cut short: with the ID in front, a file name can't pass 255 bytes.
     ext = Path(original_name).suffix.lower()[:16]
     key = f"{subdir}/{asset_id}{ext}"
-    return storage.save_stream(stream, key)
+    # In a thread: this process also serves every picture and video on the site
+    return await asyncio.to_thread(storage.save_stream, stream, key)
 
 
 def _upright(img: Image.Image) -> Image.Image:

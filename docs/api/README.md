@@ -221,7 +221,7 @@ Content-Type: application/problem+json
 | `not-found` | 404 | No such record, or not visible to the caller; also a malformed ID | |
 | `invalid-transition` | 409 | A workflow action in the wrong state (decision A-8) | `current_status`, `allowed_actions[]`, when the status is the reason |
 | `conflict` | 409 | The current state doesn't allow it, for another reason: something must be saved or filled in first | |
-| `edited-meanwhile` | 409 | Someone else changed the record since the caller read it | |
+| `edited-meanwhile` | 409 | Someone else changed the record since the caller read it | `version_id`, `version_number`, `saved_at`, `saved_by` of the newest version, when saving a page tree |
 | `file-in-use` | 409 | Deleting a file that something uses | `tutorials[]: {id, title}`, `places[]` |
 | `already-exists` | 409 | A unique value is taken (e-mail, username, SKU, slug) | `field` |
 | `payload-too-large` | 413 | The upload is too large | `max_bytes` |

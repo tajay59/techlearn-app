@@ -206,7 +206,7 @@ test.afterEach(() => startParts(...PARTS.map(([part]) => part)))
 
 for (const [part, tasks, patience = PATIENCE] of PARTS)
   test(
-    `TC-PLT-13 Readers go on reading without ${part}`,
+    `TC-PLT-14 Readers go on reading without ${part}`,
     { tag: '@faults' },
     async ({ admin, newPerson, newTutorial, openAs }) => {
       const author = await newPerson('author')

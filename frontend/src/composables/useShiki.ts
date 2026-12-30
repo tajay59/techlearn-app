@@ -1,4 +1,3 @@
-import { ref, shallowRef } from 'vue'
 import type { HighlighterGeneric, BundledLanguage, BundledTheme } from 'shiki'
 
 // ── Supported languages ───────────────────────────────────────────────────────
@@ -73,59 +72,66 @@ export const SHIKI_THEMES: ThemeOption[] = [
 
 export const DEFAULT_THEME: BundledTheme = 'dark-plus'
 
-// ── Singleton highlighter (created once, reused everywhere) ───────────────────
+// ── One highlighter, which fetches a language or theme when a block needs it ───
 type H = HighlighterGeneric<BundledLanguage, BundledTheme>
 
-const highlighter = shallowRef<H | null>(null)
-const loading = ref(false)
-let initPromise: Promise<H> | null = null
+let highlighter: Promise<H> | null = null
 
-async function getHighlighter(): Promise<H> {
-  if (highlighter.value) return highlighter.value
-  if (initPromise) return initPromise
-
-  loading.value = true
-  initPromise = (async () => {
-    const { createHighlighter } = await import('shiki')
-    const h = await createHighlighter({
-      themes: SHIKI_THEMES.map(t => t.value),
-      langs: SHIKI_LANGS,
+function getHighlighter(): Promise<H> {
+  highlighter ??= import('shiki')
+    .then(shiki => shiki.createHighlighter({ themes: [], langs: [] }))
+    .catch(err => {
+      highlighter = null // the next block tries again
+      throw err
     })
-    highlighter.value = h
-    loading.value = false
-    return h
-  })()
-
-  return initPromise
+  return highlighter
 }
 
-// ── Main composable ───────────────────────────────────────────────────────────
-export function useShiki() {
-  return { getHighlighter, highlighter, loading }
+const isLang = (lang: string): lang is BundledLanguage => (SHIKI_LANGS as string[]).includes(lang)
+
+function languagesIn(code: string, lang: string): BundledLanguage[] {
+  // Markdown colours the code in its fences by their own languages
+  const fenced = lang === 'markdown' ? [...code.matchAll(/^\s*```(\w+)/gm)].map(m => m[1]) : []
+  return [lang, ...fenced].filter(isLang)
 }
 
-// ── Standalone helper — call after getHighlighter() resolves ──────────────────
-export function highlight(
-  h: H,
+const ESCAPED: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+
+/** The code without colours, in the same elements as Shiki's. */
+function plain(code: string, highlightLines: number[], dark: boolean): string {
+  const colours = dark ? '#1e1e1e;color:#d4d4d4' : '#ffffff;color:#1f2937'
+  const lines = code.split(/\r?\n/).map((text, i) => {
+    const mark = highlightLines.includes(i + 1) ? ' data-highlighted=""' : ''
+    const safe = text.replace(/[&<>]/g, c => ESCAPED[c])
+    return `<span class="line" data-line="${i + 1}"${mark}>${safe}</span>`
+  })
+  return `<pre class="shiki" style="background-color:${colours}" tabindex="0"><code>${lines.join('\n')}</code></pre>`
+}
+
+/** The code as coloured HTML; without colours if they can't be fetched. */
+export async function highlightCode(
   code: string,
   lang: string,
-  theme: BundledTheme,
+  theme: string,
   highlightLines: number[] = [],
-): string {
-  const safeLang = (SHIKI_LANGS as string[]).includes(lang) ? lang : 'text'
-
-  return h.codeToHtml(code || '', {
-    lang: safeLang as BundledLanguage,
-    theme,
-    transformers: [
-      {
-        line(node, line) {
-          node.properties['data-line'] = line
-          if (highlightLines.includes(line)) {
-            node.properties['data-highlighted'] = ''
-          }
+): Promise<string> {
+  const known = SHIKI_THEMES.find(t => t.value === theme) ?? SHIKI_THEMES[0]
+  try {
+    const h = await getHighlighter()
+    await Promise.all([h.loadTheme(known.value), h.loadLanguage(...languagesIn(code, lang))])
+    return h.codeToHtml(code, {
+      lang: isLang(lang) ? lang : 'text',
+      theme: known.value,
+      transformers: [
+        {
+          line(node, line) {
+            node.properties['data-line'] = line
+            if (highlightLines.includes(line)) node.properties['data-highlighted'] = ''
+          },
         },
-      },
-    ],
-  })
+      ],
+    })
+  } catch {
+    return plain(code, highlightLines, known.dark)
+  }
 }

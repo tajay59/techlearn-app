@@ -82,7 +82,8 @@ operations:
       one that can't be read is refused with 415, as an unsupported type is;
       videos are queued for processing (`status: pending`, then `asset.ready` or
       `asset.failed`). Videos over the size that admins set
-      (`video_max_upload_mb` in the settings) are refused with 413. An
+      (`video_max_upload_mb` in the settings), pictures over 20 MB and PDFs
+      over 50 MB are refused with 413. An
       upload identical to a stored file isn't stored again
       (`deduplicated: true`); a video that isn't converted yet, or whose
       conversion failed, is queued again for the new ID.
@@ -97,7 +98,8 @@ operations:
     summary: Fetch a file (signed in)
     description: |
       The same file as `/media/{asset_id}`, for the uploader, editors and admins,
-      who can also fetch an image as it was uploaded. The SPA uses `/media`.
+      who can also fetch an image as it was uploaded, and a video before it is
+      converted. The SPA uses `/media`.
     roles: [signed-in]
     access: The uploader, or an editor or admin.
     errors: [403, 404, 415]
@@ -121,8 +123,9 @@ operations:
     description: |
       Only a video whose processing failed (else 400). Its uploader is told how it
       ends.
-    roles: [editor, admin]
-    errors: [400, 404]
+    roles: [signed-in]
+    access: The uploader, or an editor or admin.
+    errors: [400, 403, 404]
     responses:
       "202":
         schema: {$ref: '#/components/schemas/Ok'}
@@ -186,10 +189,11 @@ operations:
   POST /api/v1/assets/{asset_id}/ref:
     summary: Record that a tutorial block uses a file
     description: |
-      Called by the builder when a file is picked. Nothing checks the caller's
-      role, that the file or tutorial exists, or that the caller may edit the
-      tutorial (finding API-15).
+      Called by the builder when a file is picked. 404 when the file or the
+      tutorial doesn't exist.
     roles: [signed-in]
+    access: The tutorial's author, or an editor or admin.
+    errors: [403, 404]
     responses:
       "200":
         schema: {$ref: '#/components/schemas/Ok'}
@@ -281,8 +285,12 @@ operations:
 
   POST /api/v1/assets/bulk-delete:
     summary: Move up to 200 files to the trash
-    description: Doesn't check whether tutorials use them, unlike the single delete (finding API-26).
+    description: |
+      When something uses one of them, nothing is moved: 409 `file-in-use`, with
+      the files (`asset_ids`), the `tutorials` and the other `places`. `force`
+      moves them all the same.
     roles: [editor, admin]
+    errors: [409]
     responses:
       "200":
         schema:
@@ -305,7 +313,8 @@ operations:
   GET /media/{asset_id}:
     summary: Fetch a file
     description: |
-      Public, no sign-in: any file not in the trash. `Cache-Control: public,
+      Public, no sign-in: any file not in the trash; 404 for a video that isn't
+      converted yet. `Cache-Control: public,
       max-age=31536000, immutable` and `ETag`, so browsers and a CDN keep it for a
       year. With S3 storage the answer is a redirect: 301 to the CDN, or 302 to a
       link signed for an hour.
@@ -327,10 +336,10 @@ responses:
     description: The file. `Cache-Control` and `ETag` are set; the type follows the variant.
     headers:
       Cache-Control:
-        description: '`public, max-age=31536000, immutable`'
+        description: '`public, max-age=31536000, immutable`; `private` instead of `public` where a sign-in is needed, and `no-store` for a video that is not converted yet'
         schema: {type: string}
       ETag:
-        description: The asset ID in quotes; for `w640`, `w960` and `w1920`, followed by `-` and the variant.
+        description: Not set for a video that is not converted yet. The asset ID in quotes; for `w640`, `w960` and `w1920`, followed by `-` and the variant.
         schema: {type: string}
     content:
       image/webp: {schema: {type: string, format: binary}}

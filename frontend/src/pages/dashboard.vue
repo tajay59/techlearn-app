@@ -201,9 +201,23 @@ function formatDate(iso?: string | null) {
                 Submit
               </button>
 
-              <!-- Request changes (editor/admin, in_review) -->
+              <!-- Take it back before anyone approves it (its author, in_review) -->
               <button
-                v-if="auth.hasRole('editor', 'admin') && t.status === 'in_review'"
+                v-if="t.status === 'in_review' && t.author_id === auth.user?.id"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'withdraw'"
+                @click="doTransition(t.id, 'withdraw', 'Taken back')"
+              >
+                Take back
+              </button>
+
+              <!-- Request changes (editor/admin, in_review or approved) -->
+              <button
+                v-if="
+                  auth.hasRole('editor', 'admin') &&
+                  (t.status === 'in_review' || t.status === 'approved')
+                "
                 type="button"
                 class="btn btn-sm"
                 :disabled="actioning === t.id + 'request-changes'"

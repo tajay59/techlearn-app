@@ -7,6 +7,9 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
   const previewMode = ref<'edit' | 'preview' | 'mobile'>('edit')
   const drawerBlock = ref<AnyBlock | null>(null)
   const openDrawer = ref(false)
+  // Counts the times the drawer's block was replaced by another copy of it. The
+  // panels keep lists of their own while open, so each time they start afresh.
+  const drawerRefreshes = ref(0)
   const componentDrawer = ref(true)
   // Set by BuilderImageHotspot when user clicks an existing pin; cleared by the drawer panel after handling
   const focusedPinId = ref<string | null>(null)
@@ -37,6 +40,17 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     }
   }
 
+  /** After undo, redo or a reload: every block on the page is a new object. */
+  function refreshDrawer(find: (id: string) => AnyBlock | null) {
+    const id = drawerBlock.value?.id
+    const block = id ? find(id) : null
+    if (block) {
+      drawerBlock.value = block
+      drawerRefreshes.value++
+    } else if (id) notifyBlockRemoved(id)
+    if (selectedId.value && !find(selectedId.value)) selectedId.value = null
+  }
+
   function reset() {
     selectedId.value = null
     previewMode.value = 'edit'
@@ -50,6 +64,8 @@ export const useBuilderUIStore = defineStore('builderUI', () => {
     previewMode,
     drawerBlock,
     openDrawer,
+    drawerRefreshes,
+    refreshDrawer,
     selectBlock,
     showDrawer,
     closeDrawer,

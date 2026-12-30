@@ -54,7 +54,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 *Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* fail for the width (TPF-8); the order passes
 
-1. Drag the second paragraph above the first. Save, then preview.
+1. Drag the second paragraph above the first. Save with Ctrl+S (⌘S on a Mac) while the cursor is in a text field, then preview. While dragging down, the line is under the block that the dragged one will follow.
 2. Resize the first block to half the width (6 of 12 columns).
 
 **Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
@@ -63,9 +63,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 *Proves* BLD-2 · *Run* auto, J-4 · *As* author · *Today* pass
 
-1. Delete one block. Hide another (switch off its visibility). Save and preview.
+1. Delete one block. Hide another (switch off its visibility), and one inside a tab. Save and preview.
 
-**Expected:** The deleted block is gone. The hidden block stays in the builder, marked hidden, and isn't shown in the preview or to readers.
+**Expected:** The deleted block is gone. The hidden blocks stay in the builder, marked hidden, and aren't shown in the preview or to readers. Neither the reader's page nor its page tree has their text, and once the tutorial is published a search for a word that only they have doesn't find it.
 
 ## BLD-3 Settings without code
 
@@ -169,13 +169,24 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 **Expected:** Step 2 shows "Unsaved local changes found" with when they were made; resuming brings back the change, marked unsaved; Save sends it to the server. Discarding loads the last saved version and the local copy is gone.
 
-### TC-BLD-18 Recovery is per browser
+### TC-BLD-18 Recovery is per browser and person
 
-*Proves* BLD-7 · *Run* manual · *As* author · *Today* pass
+*Proves* BLD-7 · *Run* auto, unit tests for step 2; step 1 by hand · *As* author · *Today* pass
 
 1. Make an unsaved change in one browser; open the tutorial in another browser or device.
+2. In the first browser, sign out, sign in as an editor and open the tutorial. Then sign in as the author again.
 
-**Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so.
+**Expected:** The other browser shows the last saved version with no recovery dialog; the first browser still offers recovery. This is as decided (APD F-7) and the builder says so. In step 2 the editor isn't offered the author's unsaved work; the author is.
+
+### TC-BLD-28 A newer version isn't replaced without asking
+
+*Proves* BLD-7, BLD-9 · *Run* auto, unit and API tests; the steps by hand · *As* author, editor · *Today* pass
+
+1. As the author, open a draft in the builder and change a block. Open the same draft in a second window, change it there and save.
+2. In the first window, choose Save. Choose Not now, then Save again and Save mine on top.
+3. Change a block without saving and close the window. As an editor, change the draft and save. As the author, open it again.
+
+**Expected:** In step 2 a question says which version is newer, who saved it and when. Not now saves nothing; Save mine on top makes a new version, and the other one is still under Versions. In step 3 the recovery dialog says that there is a newer version on the server.
 
 ## BLD-8 Version history
 
@@ -193,8 +204,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-8 · *Run* auto, J-8 · *As* author · *Today* pass
 
 1. In Versions, restore the first of the three versions.
+2. Change a block without saving, and restore another version. Choose Cancel, then restore again and choose Save and restore.
 
-**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed.
+**Expected:** "Restored to v*n*"; the page shows that version's content; a new version is added on top, and every earlier version is still listed. In step 2 a question says that there are unsaved changes. Cancel changes nothing; Save and restore lists them first as "Before restoring v*n*", and no recovery dialog follows.
 
 ## BLD-9 Editing locks
 
@@ -214,8 +226,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Keep the builder open for more than 10 minutes without editing.
 2. As the editor, try to open it.
+3. As the author, take the browser offline for a minute when the lock is due to be renewed, then online again.
 
-**Expected:** The author still holds the lock (it is renewed every 5 minutes); the editor still sees the locked screen.
+**Expected:** The author still holds the lock (it is renewed every 5 minutes); the editor still sees the locked screen. In step 3 the author can go on editing: the renewal is tried again every 30 seconds.
 
 ### TC-BLD-23 Leaving the builder releases the lock
 

@@ -33,22 +33,23 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 2. Keep working; wait for it to be ready.
 3. Save, publish and play it as a reader.
 
-**Expected:** The upload returns at once and the library shows the video as processing; the builder stays usable. Within a few minutes it shows as ready, and the uploader gets a "video ready" notification (TC-NTF-08). The reader's player plays the converted MP4 with sound, and seeking works.
+**Expected:** The upload returns at once and the library shows the video as processing; the builder stays usable. Within a few minutes it shows as ready, and the uploader gets a "video ready" notification (TC-NTF-08). The reader's player plays the converted MP4 with sound, and seeking works. A reader who comes before it is ready is told to try again in a few minutes. The converted file says nothing of where or when it was filmed.
 
 ### TC-MED-04 A video that fails, and its retry
 
 *Proves* MED-2, NTF-6 · *Run* auto, J-11; the stopped worker: auto, API tests · *As* author, admin · *Today* pass, with FLOW-1
 
 1. Upload a damaged video (a few random bytes renamed `.mp4`).
-2. When it shows as failed, choose Retry in Admin › Asset library.
+2. When it shows as failed, choose Retry in Admin › Asset library. As the author who uploaded it, do so in the builder's file picker.
 
-**Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 15 minutes.
+**Expected:** The video ends as failed, not stuck in processing, and the uploader gets a "video failed" notification. The library says in a sentence what to do. Retry starts processing again and ends as failed again (the file is still damaged). A video whose processing stopped (the worker restarted) is picked up again within 45 minutes.
 
-### TC-MED-05 A video over the size limit
+### TC-MED-05 A file over the size limit
 
 *Proves* MED-2, MED-3 · *Run* auto, API tests · *As* author · *Today* pass
 
 1. Upload a video just over the limit (500 MB unless an admin changed it; the test lowers it to keep the file small).
+2. Do the same with a picture (20 MB) and a PDF (50 MB).
 
 **Expected:** Refused with "File exceeds *n*MB limit" (`413`); nothing is stored.
 

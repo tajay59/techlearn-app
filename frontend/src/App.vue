@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { confirmUsed } from './composables/useConfirm'
 import { toastsUsed } from './composables/useToast'
+import NewVersionBar from './components/NewVersionBar.vue'
 
 // Both use Vuetify, and load with the first page that needs them
 const ToastHost = defineAsyncComponent(() => import('./components/shared/ToastHost.vue'))
@@ -25,6 +26,7 @@ const viewKey = computed(() => (REMOUNT_ON_PATH.has(String(route.name)) ? route.
 <template>
   <ToastHost v-if="toastsUsed" />
   <ConfirmHost v-if="confirmUsed" />
+  <NewVersionBar />
   <!-- <AppHeader v-if="showHeader" /> -->
   <main :class="showHeader ? 'app-main' : ''">
     <RouterView v-slot="{ Component }">

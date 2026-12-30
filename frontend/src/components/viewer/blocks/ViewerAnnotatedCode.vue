@@ -2,7 +2,7 @@
 import { textOn } from '@/utils/cssColour'
 import { ref, computed, watch, onMounted, nextTick, useId } from 'vue'
 import gsap from 'gsap'
-import { useShiki, highlight, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
+import { highlightCode, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
 import type { BundledTheme } from 'shiki'
 import type { CodeAnnotation } from '@/types/blocks'
 
@@ -16,8 +16,6 @@ const props = defineProps<{
   annotationStyle?: 'inline' | 'sidebar'
   lineHeight?: number
 }>()
-
-const { getHighlighter } = useShiki()
 
 const activeTheme = ref<BundledTheme>((props.theme as BundledTheme) || DEFAULT_THEME)
 watch(
@@ -62,10 +60,13 @@ const sortedAnnotations = computed<CodeAnnotation[]>(() =>
     .sort((a, b) => a.line_start - b.line_start),
 )
 
+let latest = 0
 async function render() {
-  const h = await getHighlighter()
+  const mine = ++latest
   const lang = (props.language || 'text').toLowerCase()
-  html.value = highlight(h, props.code || '', lang, activeTheme.value, [])
+  const coloured = await highlightCode(props.code || '', lang, activeTheme.value)
+  if (mine !== latest) return // changed meanwhile
+  html.value = coloured
   const match = html.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
   codeBg.value = match ? match[1] : ''
   ready.value = true

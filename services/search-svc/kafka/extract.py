@@ -2,6 +2,7 @@
 from typing import Any
 
 from techlearn_common.narrow import is_dict, is_list
+from techlearn_common.page_tree import shown_blocks
 
 TEXT_BEARING_PROPS = {
     "hero": ["title", "subtitle"],
@@ -20,8 +21,9 @@ TEXT_BEARING_PROPS = {
 
 
 def extract_text(page_tree: dict[str, Any]) -> str:
+    """The words a reader can find on the page."""
     parts: list[str] = []
-    for block in page_tree.get("layout", []):
+    for block in shown_blocks(page_tree.get("layout")):
         _extract_block(block, parts)
     return " ".join(parts)
 

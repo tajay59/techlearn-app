@@ -63,3 +63,20 @@ jobs:
           CHANGED_FILES="$(git diff --name-only HEAD^1 HEAD)"
           export CHANGED_FILES
           python3 scripts/ci/pr_checks.py changelog
+      # On a release pull request, say what merging it does (ADR-0032).
+      - name: Does this release deploy by itself?
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          AUTO_DEPLOY: ${{ vars.AUTO_DEPLOY }}
+        run: |
+          version=$(scripts/ci/release_version.sh subject "$PR_TITLE")
+          if [ -z "$version" ]; then exit 0; fi
+          if [ "$AUTO_DEPLOY" != on ]; then
+            text="Merging doesn't deploy $version: automatic deploys are switched off."
+          elif [ -z "$(scripts/deploy/auto-deploy.sh --waits CHANGELOG.md "" "$version")" ]; then
+            text="MERGING DEPLOYS $version to production, once its images have passed their tests."
+          else
+            text="Merging tags $version, and it waits for a person to deploy it: its Upgrade steps have no 'Deploys by itself'."
+          fi
+          echo "::notice title=Release $version::$text"
+          echo "$text" >> "$GITHUB_STEP_SUMMARY"

@@ -9,7 +9,7 @@ import {
 } from '@/composables/useAssets'
 import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useAuthStore } from '@/stores/auth'
-import { problemKind } from '@/utils/apiError'
+import { apiErrorMessage, problemKind } from '@/utils/apiError'
 import PickerDetail from './asset-picker/PickerDetail.vue'
 import PickerGrid from './asset-picker/PickerGrid.vue'
 import PickerList from './asset-picker/PickerList.vue'
@@ -414,6 +414,8 @@ async function onRetry() {
       transcode_progress: null,
       error_message: null,
     }
+  } catch (err) {
+    uploadError.value = apiErrorMessage(err) ?? 'The video wasn’t started again. Please try again.'
   } finally {
     retrying.value = false
   }
@@ -584,8 +586,8 @@ function onKeydown(e: KeyboardEvent) {
         </div>
         <div v-if="transcodeTimeout" class="notice bg-st-warning-tint text-st-warning">
           <span class="flex-1"
-            >Still processing — this may take a few minutes for large files. We'll notify you when
-            it's ready.</span
+            >The video is stored and still being converted. It is in the list below, and you can use
+            it already: readers can play it once it is ready.</span
           >
           <button
             type="button"

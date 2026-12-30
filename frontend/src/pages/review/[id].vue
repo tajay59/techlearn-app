@@ -9,6 +9,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
 import { loadFontsIn } from '@/utils/tutorialFonts'
 import { safeCssValue } from '@/utils/safeCssValue'
 import { useAuthStore } from '@/stores/auth'
@@ -20,6 +21,7 @@ import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
 const auth = useAuthStore()
+const confirm = useConfirm()
 const tutorialId = String((route.params as { id?: string }).id ?? '')
 
 const tutorial = ref<Tutorial | null>(null)
@@ -51,10 +53,12 @@ const actions = computed(() => {
   const list: { action: string; label: string; primary?: boolean }[] = []
   if (s === 'in_review' && (role === 'editor' || role === 'admin')) {
     list.push({ action: 'approve', label: 'Approve this version', primary: true })
-    list.push({ action: 'request-changes', label: 'Request changes' })
   }
   if (s === 'approved' && role === 'admin') {
     list.push({ action: 'publish', label: 'Publish this version', primary: true })
+  }
+  if ((s === 'in_review' || s === 'approved') && (role === 'editor' || role === 'admin')) {
+    list.push({ action: 'request-changes', label: 'Request changes' })
   }
   return list
 })
@@ -63,6 +67,20 @@ const DONE: Record<string, string> = {
   approve: 'Approved. An admin can now publish this version.',
   'request-changes': 'Sent back to the author as a draft.',
   publish: 'Published. Readers now see this version.',
+}
+
+// Names the version, so that the answer is about what was just read
+const QUESTION: Record<string, { title: string; message: string; accept: string }> = {
+  approve: {
+    title: 'Approve version {n}?',
+    message: 'You have read it as readers will see it. An admin can then publish it.',
+    accept: 'Approve',
+  },
+  publish: {
+    title: 'Publish version {n}?',
+    message: 'Readers see this version at once.',
+    accept: 'Publish',
+  },
 }
 
 const COL_SPAN: Record<number, string> = {
@@ -108,6 +126,12 @@ async function load() {
 }
 
 async function act(action: string) {
+  const question = QUESTION[action]
+  if (question) {
+    const title = question.title.replace('{n}', String(versionNumber.value ?? ''))
+    const message = `“${tutorial.value?.title}”. ${question.message}`
+    if (!(await confirm({ ...question, title, message }))) return
+  }
   acting.value = action
   message.value = ''
   try {
@@ -149,7 +173,7 @@ onMounted(load)
             type="button"
             class="btn"
             :class="a.primary && 'btn-primary'"
-            :disabled="!!acting"
+            :disabled="!!acting || (a.primary && !pageTree)"
             @click="act(a.action)"
           >
             {{ acting === a.action ? '…' : a.label }}
@@ -170,7 +194,7 @@ onMounted(load)
     <!-- The page as readers will see it (pages/tutorial/[slug].vue) -->
     <main
       v-else-if="pageTree && tutorial"
-      class="tutorial-canvas mx-auto px-4 py-10 sm:px-6"
+      class="tutorial-canvas page-content mx-auto px-4 py-10 sm:px-6"
       :style="{
         maxWidth: pageTree.canvas_max_width ?? '56rem',
         '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,

@@ -43,6 +43,7 @@ STEPS = [
     "published_by",
     "pushed_live_by",
     "archived_by",
+    "unarchived_by",
 ]
 FIELDS = {
     "tutorials": ["author_id", *(f"workflow.{step}" for step in STEPS)],

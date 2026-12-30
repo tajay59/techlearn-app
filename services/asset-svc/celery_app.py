@@ -13,6 +13,12 @@ def _log_like_the_services(**_):
     configure_logging()
 
 
+# The longest a conversion may take, in seconds. Redis gives a job that wasn't
+# finished to a worker again after the visibility timeout (an hour unless set), so
+# that is longer than any job can run. A job cut off by a restart doesn't wait for
+# it: recover_stuck_pending puts its video in the queue again.
+TIME_LIMIT = 6 * 3600
+
 celery_app = Celery(
     "asset-svc",
     broker=settings.redis_url,
@@ -21,6 +27,7 @@ celery_app = Celery(
 )
 
 celery_app.conf.update(
+    broker_transport_options={"visibility_timeout": TIME_LIMIT + 1800},
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,

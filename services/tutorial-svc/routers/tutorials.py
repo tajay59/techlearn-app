@@ -468,20 +468,20 @@ async def delete_tutorial(
     that belongs to it.
 
     What belongs to it goes first. If that stops part way, the tutorial is still
-    there, archived, and deleting it again finishes the work; archiving is final,
-    so nothing can need its versions by then. What was written meanwhile goes in
-    a second pass, or is taken back by whoever wrote it, who finds the tutorial
-    gone (routers/pages.py, versions.py and progress.py, kafka/consumer.py)."""
-    _, role = current_user
+    there, archived, and deleting it again finishes the work. What was written
+    meanwhile goes in a second pass, or is taken back by whoever wrote it, who
+    finds the tutorial gone (routers/pages.py, versions.py and progress.py,
+    kafka/consumer.py)."""
+    user_id, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
     tutorial = await db.tutorials.find_one(
-        {"_id": oid(tutorial_id)}, {"status": 1, "title": 1}
+        {"_id": oid(tutorial_id)}, {"status": 1, "title": 1, "author_id": 1}
     )
     if tutorial is None:
         raise HTTPException(status_code=404)
     if tutorial["status"] != "archived":
-        raise refused_transition("Tutorial", "delete", tutorial["status"], role)
+        raise refused_transition("Tutorial", "delete", tutorial, user_id, role)
     await _delete_what_belongs_to(db, redis, tutorial["_id"])
     result = await db.tutorials.delete_one({"_id": tutorial["_id"]})
     if not result.deleted_count:

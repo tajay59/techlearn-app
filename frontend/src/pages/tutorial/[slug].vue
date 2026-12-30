@@ -391,7 +391,7 @@ function colSpan(w: number) {
 
       <!-- ── Content blocks ────────────────────────────────────────────────────── -->
       <main
-        class="tutorial-canvas mx-auto px-4 pt-2 pb-14 sm:px-6"
+        class="tutorial-canvas page-content mx-auto px-4 pt-2 pb-14 sm:px-6"
         :style="{
           maxWidth: pageTree?.canvas_max_width ?? '56rem',
           '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,

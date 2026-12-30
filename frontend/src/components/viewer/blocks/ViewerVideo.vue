@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { videoEmbed } from '@/utils/safeUrl'
 
 const props = defineProps<{
@@ -41,6 +41,13 @@ const playerUrl = computed(() => (isEmbed.value ? videoEmbed(props.embedUrl) : u
 const isYoutube = computed(() => !!playerUrl.value?.startsWith('https://www.youtube-nocookie.com/'))
 const isVimeo = computed(() => !!playerUrl.value?.startsWith('https://player.vimeo.com/'))
 const isUnsupported = computed(() => isEmbed.value && !!props.embedUrl?.trim() && !playerUrl.value)
+
+// The file can't be fetched or played, such as while it is still being converted
+const failed = ref(false)
+watch(
+  () => props.assetId,
+  () => (failed.value = false),
+)
 
 // The players need their own scripts and storage; they run on their own
 // origin, never TechLearn's (ADR-0010 is about author code).
@@ -138,6 +145,19 @@ const shellStyle = computed(() => {
           >
         </div>
 
+        <!-- The file isn't there yet, or this browser can't play it -->
+        <div
+          v-else-if="isAsset && assetId && failed"
+          role="status"
+          class="w-full h-full flex flex-col items-center justify-center gap-2 text-white px-4 text-center"
+        >
+          <AppIcon icon="videocam_off" class="text-4xl opacity-60" />
+          <span class="text-[13px]"
+            >This video can't be played at the moment. If it's new, try again in a few
+            minutes.</span
+          >
+        </div>
+
         <!-- Self-hosted asset video -->
         <video
           v-else-if="isAsset && assetId"
@@ -148,6 +168,7 @@ const shellStyle = computed(() => {
           :loop="loop"
           :muted="autoplay || muted"
           class="w-full h-full object-contain"
+          @error="failed = true"
         />
 
         <!-- Empty state -->

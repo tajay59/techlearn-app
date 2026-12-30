@@ -56,6 +56,7 @@ async def test_everyone_gets_a_pictures_web_copy_and_its_people_the_upload(
         f"{ASSETS}/{asset_id}/serve?variant=original", headers=author.headers
     )
     assert (r.content, r.headers["content-type"]) == (data, "image/png")
+    assert r.headers["cache-control"] == "private, max-age=31536000, immutable"
 
 
 async def test_a_picture_without_a_web_copy_gets_one_when_asked_for(
@@ -151,14 +152,21 @@ async def test_its_people_get_an_old_picture_without_a_web_copy_as_uploaded(
 # ---------------------------------------------------------------- videos and PDFs
 
 
-async def test_a_video_is_served_as_uploaded_until_it_is_converted(
-    api, db, stored, tokens
-):
+async def test_readers_get_a_video_once_it_is_converted(api, db, stored, tokens):
+    author = tokens.user("author")
     data = mp4(b"original")
-    asset_id = await upload(api, tokens.user("author"), data)
+    asset_id = await upload(api, author, data)
     await db.assets.update_one({"_id": asset_id}, {"$set": {"mime_type": "video/webm"}})
     r = await media(api, asset_id)
+    assert (r.status_code, r.json()["detail"]) == (404, "The video isn't converted yet")
+    assert "cache-control" not in r.headers
+    # Its author gets it as uploaded, and no browser keeps that.
+    r = await api.get(
+        f"{ASSETS}/{asset_id}/serve",
+        headers=author.headers | {"if-none-match": f'"{asset_id}"'},
+    )
     assert (r.content, r.headers["content-type"]) == (data, "video/webm")
+    assert r.headers["cache-control"] == "no-store"
     r = await media(api, asset_id, "thumbnail")
     assert (r.status_code, r.json()["detail"]) == (404, "Thumbnail not yet available")
 
@@ -177,9 +185,14 @@ async def test_a_video_is_served_as_uploaded_until_it_is_converted(
     assert (await media(api, asset_id, "thumbnail")).status_code == 404
 
 
-async def test_a_player_can_fetch_part_of_a_video(api, tokens):
+async def test_a_player_can_fetch_part_of_a_video(api, db, stored, tokens):
     data = mp4(bytes(range(256)) * 8)
     asset_id = await upload(api, tokens.user("author"), data)
+    converted = stored.videos / "converted.mp4"
+    converted.write_bytes(data)
+    await db.assets.update_one(
+        {"_id": asset_id}, {"$set": {"transcoded_path": str(converted)}}
+    )
     size = len(data)
     r = await media(api, asset_id)
     assert r.headers["accept-ranges"] == "bytes"

@@ -1,32 +1,32 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from './useApi'
-import { useAssets } from './useAssets'
+import { TranscodeTimeoutError, useAssets } from './useAssets'
 
 // Answers come when the test says so, in any order
 let waiting: { q?: string; answer: (names: string[]) => void; fail: () => void }[]
-beforeEach(() => {
-  setActivePinia(createPinia())
-  waiting = []
-  vi.spyOn(api, 'get').mockImplementation(
-    (_url, config) =>
-      new Promise((resolve, reject) => {
-        waiting.push({
-          q: (config?.params as { q?: string }).q,
-          answer: ids =>
-            resolve({
-              data: {
-                data: ids.map(id => ({ id })),
-                meta: { total: ids.length, next_cursor: null },
-              },
-            } as never),
-          fail: () => reject(new Error('late')),
-        })
-      }),
-  )
-})
-
 describe('the asset list', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    waiting = []
+    vi.spyOn(api, 'get').mockImplementation(
+      (_url, config) =>
+        new Promise((resolve, reject) => {
+          waiting.push({
+            q: (config?.params as { q?: string }).q,
+            answer: ids =>
+              resolve({
+                data: {
+                  data: ids.map(id => ({ id })),
+                  meta: { total: ids.length, next_cursor: null },
+                },
+              } as never),
+            fail: () => reject(new Error('late')),
+          })
+        }),
+    )
+  })
+
   it('keeps the newest search when an older answer comes later', async () => {
     const { assets, loading, total, fetchAssets } = useAssets()
     const first = fetchAssets()
@@ -50,5 +50,44 @@ describe('the asset list', () => {
     waiting[1].fail()
     await expect(second).rejects.toThrow('late')
     expect(loading.value).toBe(false)
+  })
+})
+
+class Upload {
+  status = 202
+  responseText = JSON.stringify({ asset_id: 'v1' })
+  upload = {}
+  onload?: () => void
+  open() {}
+  setRequestHeader() {}
+  send() {
+    this.onload?.()
+  }
+}
+
+describe('an upload', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.useFakeTimers()
+    vi.stubGlobal('XMLHttpRequest', Upload)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('lists a video that takes long to convert, so that it can be used', async () => {
+    vi.spyOn(api, 'get').mockImplementation(((url: string) =>
+      Promise.resolve({
+        data: url.endsWith('/status')
+          ? { transcode_status: 'processing' }
+          : { id: 'v1', transcode_status: 'processing' },
+      })) as never)
+    const { assets, uploadAsset } = useAssets()
+    const upload = uploadAsset(new File(['x'], 'long.mp4', { type: 'video/mp4' }))
+    const failed = expect(upload).rejects.toBeInstanceOf(TranscodeTimeoutError)
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    await failed
+    expect(assets.value.map(a => a.id)).toEqual(['v1'])
   })
 })

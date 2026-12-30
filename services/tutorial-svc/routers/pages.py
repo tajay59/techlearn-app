@@ -1,13 +1,14 @@
 import json
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pymongo.errors import DocumentTooLarge, WriteError
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
 from kafka.producer import publish
 from models.page_tree import PageTreeIn
+from techlearn_common.page_tree import shown_blocks
 from techlearn_common.problems import Problem
 from utils import mqtt_access, retention
 from utils.access import get_editable_tutorial, tutorial_locked
@@ -22,6 +23,10 @@ router = APIRouter()
 
 LOCK_PREFIX = "lock:tutorial:"
 
+# On the draft's page tree: the ID of its version, "none" before the first save.
+# A client sends it back as `_base_version_id` when it saves.
+VERSION_HEADER = "X-Page-Version"
+
 
 @router.get("/by-slug/{slug}/page-tree")
 async def get_published_page_tree(slug: str, db=Depends(get_db)):
@@ -33,12 +38,14 @@ async def get_published_page_tree(slug: str, db=Depends(get_db)):
     version = await db.versions.find_one({"_id": tutorial["published_version_id"]})
     if not version:
         raise HTTPException(status_code=404)
-    return version["page_tree"]
+    tree = version["page_tree"]
+    return {**tree, "layout": shown_blocks(tree.get("layout"))}
 
 
 @router.get("/{tutorial_id}/page-tree")
 async def get_page_tree(
     tutorial_id: str,
+    response: Response,
     current_user: tuple = Depends(get_current_user),
     db=Depends(get_db),
     redis=Depends(get_redis),
@@ -58,6 +65,7 @@ async def get_page_tree(
         {"tutorial_id": tutorial["_id"]},
         sort=[("version_number", -1)],
     )
+    response.headers[VERSION_HEADER] = str(version["_id"]) if version else "none"
     if not version:
         return {"schema_version": "1.0", "layout": []}
     return version["page_tree"]
@@ -96,6 +104,17 @@ async def save_page_tree(
         {"tutorial_id": tutorial["_id"]},
         sort=[("version_number", -1)],
     )
+    # The lock belongs to a person, not to a page: another window of theirs, or
+    # somebody else while it had expired, may have saved since this was opened.
+    if last and body.base_version_id not in (None, str(last["_id"])):
+        raise Problem(
+            "edited-meanwhile",
+            "A newer version was saved since you opened this page",
+            version_id=str(last["_id"]),
+            version_number=last["version_number"],
+            saved_at=last["created_at"].isoformat(),
+            saved_by=str(last["created_by"]),
+        )
     next_num = (last["version_number"] + 1) if last else 1
 
     try:

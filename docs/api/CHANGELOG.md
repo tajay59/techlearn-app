@@ -12,6 +12,10 @@ Each entry says what changed for a client, and what a client must do about it.
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
 - `GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}`: a published poll's results, if its author shows them to the caller, and the caller's own vote. `POST …/votes` with `{"option_ids": [...]}` votes, once: a second vote answers `409`.
 - `PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` with `{"known": [...], "learning": [...]}` replaces what is stored about a deck, for starting it over.
+- `POST /api/v1/tutorials/{tutorial_id}/unarchive` and `POST /api/v1/series/{series_id}/unarchive`: an admin brings an archived tutorial or series back as a draft. `allowed_actions` of an archived one names it.
+- `POST /api/v1/tutorials/{tutorial_id}/withdraw` and `POST /api/v1/series/{series_id}/withdraw`: the author takes back what they submitted, until it is approved. `allowed_actions` can name `withdraw`.
+- `force` in `POST /api/v1/assets/bulk-delete`.
+- `X-Page-Version` on `GET /api/v1/tutorials/{tutorial_id}/page-tree`, and `_base_version_id` in the `PUT`: send the one back as the other, and a save over a version you haven't seen answers `409` (`edited-meanwhile`) and saves nothing. Without it nothing changes.
 
 ### Changed
 
@@ -23,8 +27,21 @@ Each entry says what changed for a client, and what a client must do about it.
 - E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
 - There is one reader role, `viewer`: signing up gives it, and accounts that were `student` answer with it. `student` is still accepted wherever a role is sent, and means `viewer`. A client that looks for `student` should look for `viewer`.
 - `PUT` and `POST` under `/api/v1/progress/{tutorial_id}` take progress in published tutorials only, and answer `404` for any other. A quiz score above `max_score`, and an ID longer than 128 characters, answer `422`.
-- The size limit for a video that an admin saves (`video_max_upload_mb` in `PUT /api/v1/settings`) counts at once for `POST /api/v1/assets`: a larger video answers `413`. It can be at most 2000, what the site lets through in one request; more answers `422`.
+- The size limit for a video that an admin saves (`video_max_upload_mb` in `PUT /api/v1/settings`) counts at once for `POST /api/v1/assets`: a larger video answers `413`. It can be at most 590, what the site lets through in one request; more answers `422`.
 - `public_url` of a file is worked out for each answer, so it follows a change of CDN.
+- `POST /api/v1/assets/bulk-delete` answers `409` (`file-in-use`) and moves nothing when one of the files is in use, with `asset_ids`, `tutorials` and `places`. Send `force: true` to move them all the same.
+- `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an editor or an admin for a tutorial they wrote.
+- `POST /api/v1/tutorials/{tutorial_id}/approve` and `POST /api/v1/series/{series_id}/approve` answer `403` to the author and to whoever submitted it. The exception is an admin when no other admin is active.
+- `POST /api/v1/assets/{asset_id}/retry-transcode` works for the uploader too, not only for editors and admins.
+- `POST …/request-changes`, for tutorials and series, also works on an approved one.
+- `tutorial_count` in `GET /api/v1/series/published` leaves out tutorials that were archived or deleted.
+- `POST /api/v1/series/{series_id}/submit` answers `409` when one of the tutorials is in another series.
+- A request with a body over 64 KB answers `401` without a valid access token, before the body is checked (a `422` until now).
+- `GET /api/v1/tutorials/by-slug/{slug}/page-tree` leaves out blocks with `visible: false`, and blocks of a tab or accordion item that was removed.
+- `GET /api/v1/assets/{asset_id}/serve` sends `Cache-Control: private` instead of `public`, and `no-store` without an `ETag` for a video that isn't converted yet.
+- `POST /api/v1/assets` answers `413` for a picture over 20 MB and a PDF over 50 MB, with `max_bytes`; an upload over 600 MB is refused before it is read (it was 2 GB).
+- `POST /api/v1/assets/{asset_id}/ref` answers `404` when the file or the tutorial doesn't exist, `403` to someone who may not edit the tutorial, and `422` for a `block_id`, `tutorial_id` or `field` over 64 characters.
+- `POST /api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` counts with page saves: 60 a minute per client IP.
 
 ### Removed
 

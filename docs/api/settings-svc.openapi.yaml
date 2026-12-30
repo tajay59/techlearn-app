@@ -87,7 +87,7 @@ paths:
         font that isn't offered (`theme` in the schema). A `brand_primary` without a
         `brand_primary_dark` removes the stored dark colour, which is then derived
         from the light one again. Publishes `settings.theme_updated` when the theme changes.
-        `video_max_upload_mb`, 1 to 2000, is the largest video that may be uploaded
+        `video_max_upload_mb`, 1 to 590, is the largest video that may be uploaded
         from then on.
       operationId: update_settings_api_v1_settings_put
       x-source: services/settings-svc/routers/settings.py:update_settings
@@ -711,7 +711,7 @@ components:
         video_max_upload_mb:
           anyOf:
           - type: integer
-            maximum: 2000.0
+            maximum: 590.0
             exclusiveMinimum: 0.0
           - type: 'null'
           title: Video Max Upload Mb

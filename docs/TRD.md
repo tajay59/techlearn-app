@@ -34,7 +34,7 @@ Every requirement has an ID (`PERF-3`, `AVL-2`, …), a target, the way it is me
 | Hosting | TechLearn moves to its own server, at the same provider and data centre, by 2027-03-31 and before server-built pages ship | ENV-1, CAP-4 |
 | Server-built pages | A Vue render service (PRD READ-6) | Section 2.2, PERF-2 |
 | Media storage | The server's disk for now; Cloudflare R2 with a CDN later | CAP-3 |
-| Staging | None. The CI stack test and manual deploys with rollback are enough | Section 8 |
+| Staging | None. The CI stack test and deploys with rollback are enough | Section 8 |
 | Runtimes | Python 3.15 and Node 26, in the images and in CI | DEP-1 |
 | Dependencies | A lock file for each Python service | DEP-2 |
 | Monitoring | An external uptime check | OPS-1 |
@@ -89,7 +89,7 @@ Live data reaches the browser over a WebSocket to tutorial-svc (`/ws/mqtt`), so 
 | Cache, pub/sub, locks, rate-limit counters | Redis | `redis:7-alpine` |
 | Events between services | Kafka in KRaft mode: one node, broker and controller, no ZooKeeper (ADR-0023); topics created automatically; data on the `kafka_data` volume | `confluentinc/cp-kafka:7.9.11` |
 | Internal MQTT broker | Eclipse Mosquitto | `eclipse-mosquitto:2` |
-| Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, request bodies up to 2 GB | `nginx:1.27-alpine` |
+| Web server | nginx: serves the app and media, proxies `/api`, `/media` and the WebSockets, gzip, hashed files cached for a year, uploads up to 600 MB | `nginx:1.27-alpine` |
 | API gateway | Kong, DB-less (`kong/kong.yml`): routes by path and applies Redis-backed rate limits. It does not check tokens | `kong:3.9` |
 | TLS | Terminated by the shared server's edge nginx, with Let's Encrypt certificates renewed by webroot | (host) |
 
@@ -179,7 +179,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | SEC-1 | Access tokens are JWTs signed with Ed25519 (EdDSA) by auth-svc, the only service with the private key; the others check them with the public key named in `kid` and accept no other algorithm ([ADR-0029](adr/0029-ed25519-token-signing.md)). They are valid for 15 minutes. Each sign-in is a session record in MongoDB ([ADR-0030](adr/0030-session-records-and-short-access-tokens.md)), which ends 30 days after the sign-in or after 7 days without use. Refresh tokens travel only in an httponly, `SameSite=strict`, secure cookie and are replaced on use, atomically. For 30 seconds a replaced token is answered with its replacement (two tabs, a reload); used again later, it ends the session. Signing out ends the session; a password reset, a role change, a deactivation and "Sign out everywhere" end all of the person's sessions | Met | ACC-3 |
 | SEC-2 | Passwords are hashed with Argon2id: 64 MiB of memory, 3 passes and 4 lanes (RFC 9106's second recommended profile), wherever a password is set: sign-up, password reset, and accounts an admin creates in user-svc. An existing bcrypt hash is checked once and replaced with an Argon2id hash at the user's next successful login. The dummy hash that evens out login timing for unknown e-mail addresses is Argon2id too. Ten failed logins lock the account; the count expires after 15 minutes. Sign-up and password-reset codes expire after 15 minutes | Met: Argon2id in auth-svc, user-svc and `scripts/seed-admin.py` (`utils/passwords.py`); a bcrypt hash is replaced at its owner's next sign-in, and accounts whose owners don't sign in keep theirs. `PASSWORD_HASH=bcrypt` keeps writing bcrypt, for a deploy that must be able to go back. The lockout and code expiry are met | ACC-1, ACC-4, ACC-5 |
 | SEC-3 | Kong limits requests from each client per minute: login 10, start of sign-up 5, forgotten password 5, code check 10, password reset 10, tutorial reads 60, page-tree saves 30, shop reads 120, shop changes 30 | Met | ACC-5 |
-| SEC-4 | Uploads are checked by their content, not their name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM and PDF only. Videos are at most the size the admin sets; nginx refuses bodies over 2 GB | Met | MED-3 |
+| SEC-4 | Uploads are checked by their content, not their name: JPEG, PNG, GIF, WebP, MP4, QuickTime, AVI, Matroska, WebM and PDF only. Videos are at most the size the admin sets; pictures at most 20 MB, PDFs 50 MB; nginx refuses uploads over 600 MB | Met | MED-3 |
 | SEC-5 | Broker passwords are encrypted with Fernet (`FERNET_KEY`) and never returned by the API | Met | LIVE-1 |
 | SEC-6 | All public traffic uses HTTPS, and certificates renew without stopping any site | Met | |
 | SEC-7 | Embedded content is isolated: simulation and HTML-embed frames never get both `allow-scripts` and `allow-same-origin`, and authors can't switch the sandbox off | Not met | PLT-2 |
@@ -195,7 +195,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 |---|---|---|---|
 | Development | A Windows PC with Docker Desktop | The backend in Docker (`docker-compose.yml`), built from source; Vite on `:5173`, proxying to Kong on `:8000` | `.gitattributes` forces LF line endings |
 | CI | GitHub-hosted Ubuntu runners | ruff, the smoke test of each service, vue-tsc and a Vite build, gitleaks, and (from TST-3) the Playwright suite against the whole stack; on `main`, the image build and the stack smoke test on the exact release images | CI reads the Python and Node versions from the Dockerfiles (since PR #14) |
-| Production, now | A VPS shared with other projects | Three Compose layers chosen by `COMPOSE_FILE` in the server's `.env`; TechLearn's nginx behind the server's edge proxy | Deploys are manual: deployment.md |
+| Production, now | A VPS shared with other projects | Three Compose layers chosen by `COMPOSE_FILE` in the server's `.env`; TechLearn's nginx behind the server's edge proxy | The server fetches a release that may deploy by itself; the others by hand (ADR-0032): deployment.md |
 | Production, from 2027-03-31 at the latest | TechLearn's own VPS, at the same provider and data centre as the shared server | The production layer, without the shared-host layer; TechLearn terminates its own TLS | ENV-1 |
 | Staging | None (decision of 2026-12-15) | | Releases are tried by the CI stack test. Load tests run against a local stack, or against the new server before it goes live |
 
@@ -226,7 +226,7 @@ These are the settings in the code today, as requirements to keep. The Security 
 | OPS-2 | Errors from the browser and from every service go to one error tracker | Dropped on 2026-12-22 (TQ-1). Errors are in the containers' logs |
 | OPS-3 | Container logs rotate at 10 MB, keeping 5 files per container, so logs can't fill the disk | Met (`docker-compose.prod.yml`) |
 | OPS-4 | An alert when the server's disk is 80% full | Partial: `techlearn-diskcheck.timer` pings Healthchecks.io hourly, and reports a failure above 80% (#49); the owner installs it |
-| OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Deploys are by hand, never automatic | Met |
+| OPS-5 | Every merge to `main` builds the images once, smoke-tests those images and promotes them to `:main`. Merging a release pull request tags it, and the server deploys it by itself when its changelog entry says it may, else a person does ([ADR-0032](adr/0032-deploy-on-merge-pulled-by-the-server.md)) | Built; automatic deploys are switched off |
 
 ## 11. Build and dependencies
 

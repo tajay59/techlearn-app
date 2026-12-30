@@ -32,6 +32,7 @@ from samples import (
 
 from config import settings
 from techlearn_common.testing import empty_redis
+from workers import purge_task
 from workers.purge_task import recover_stuck_pending
 from workers.transcode_task import transcode_video
 
@@ -294,19 +295,19 @@ async def test_a_large_photo_keeps_its_shape(api, db, tokens, size):
 # ---------------------------------------------------------------- sizes and quotas
 
 
-@pytest.mark.parametrize("set_by", ["an admin", "the server's settings"])
-async def test_a_video_over_the_size_limit(
-    api, db, stored, kafka_events, tokens, jobs, monkeypatch, set_by
+@pytest.mark.parametrize("kind", ["video", "image", "pdf", "video, by an admin"])
+async def test_a_file_over_the_size_limit(
+    api, db, stored, kafka_events, tokens, jobs, monkeypatch, kind
 ):
-    """TC-MED-05. An admin sets the limit (PRD MED-3); the server's own is for a
-    database without settings."""
-    admins = set_by == "an admin"
+    """TC-MED-05. An admin sets the limit for videos (PRD MED-3); the server's
+    own is for a database without settings."""
+    kind, _, admins = kind.partition(", ")
     if admins:
         await db.platform_settings.insert_one({"video_max_upload_mb": 1})
-    monkeypatch.setattr(settings, "video_max_upload_mb", 500 if admins else 1)
+    monkeypatch.setattr(settings, f"{kind}_max_upload_mb", 500 if admins else 1)
     author = tokens.user("author")
-    mb = 1024 * 1024
-    at_the_limit = mp4(b"\0" * (mb - len(mp4())))
+    data = {"video": mp4(), "image": picture(), "pdf": pdf()}[kind]
+    at_the_limit = data + b"\0" * (1024 * 1024 - len(data))
 
     r = await upload(api, author, at_the_limit + b"\0", "long.mp4")
     assert (r.status_code, r.json()["detail"]) == (413, "File exceeds 1MB limit")
@@ -434,5 +435,9 @@ async def test_a_video_that_could_not_be_queued_is_picked_up_later(
     await db.assets.update_one(
         {}, {"$set": {"uploaded_at": datetime.now(UTC) - timedelta(minutes=16)}}
     )
+    monkeypatch.setattr(purge_task, "_jobs_waiting", lambda: 1)
+    recover_stuck_pending()
+    assert jobs == []  # it may be one of those in the queue
+    monkeypatch.setattr(purge_task, "_jobs_waiting", lambda: 0)
     recover_stuck_pending()
     assert jobs == [(doc["_id"], doc["storage_path"], author.id)]

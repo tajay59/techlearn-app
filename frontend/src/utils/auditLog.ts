@@ -24,12 +24,14 @@ export interface AuditEntry {
 
 const WORKFLOW = {
   submit: 'Submitted for review',
+  withdraw: 'Took back from review',
   request_changes: 'Requested changes',
   approve: 'Approved',
   publish: 'Published',
   push_live: 'Pushed live',
   unpublish: 'Unpublished',
   archive: 'Archived',
+  unarchive: 'Brought back from the archive',
   delete: 'Deleted',
 }
 

@@ -19,8 +19,7 @@ vi.mock('vue-router', () => ({
 // The colours of code need WebAssembly, and aren't what is tested here.
 vi.mock('@/composables/useShiki', async original => ({
   ...(await original<object>()),
-  useShiki: () => ({ getHighlighter: async () => ({}) }),
-  highlight: () => '',
+  highlightCode: async () => '',
 }))
 
 // The builder's store gives a block a new `props` object on every change; the

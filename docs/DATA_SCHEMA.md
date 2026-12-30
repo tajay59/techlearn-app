@@ -267,7 +267,7 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `status` | enum | ✓ | `draft`, `in_review`, `approved`, `published`, `archived` (section 12.1) |
 | `published_version_id` | ObjectId or null | ✓ | → `versions`: what readers and search see. Publish sets it to the approved version, and push-live to the version the editor names ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Unpublish and archive don't clear it |
 | `published_at` | date or null | ○ | Missing on some samples that were never published. Set by publish. Push-live doesn't change it, and unpublish doesn't clear it |
-| `search_text` | string | ✓ | Text that search-svc extracts from the published version (section 6.3); `""` while there is none. Left out of the public by-slug response |
+| `search_text` | string | ✓ | Text that search-svc extracts from the published version, without hidden blocks (section 6.3); `""` while there is none. Left out of the public by-slug response |
 | `created_at`, `updated_at` | date | ✓ | `updated_at` changes on metadata edits, saves and status changes, but not on restore |
 | `metadata.difficulty` | string | ○ | `beginner`, `intermediate` or `advanced` by convention; not checked |
 | `metadata.read_time_minutes` | int | ○ | |
@@ -276,11 +276,14 @@ One document per tutorial. The page content is in `versions`; this document hold
 | `workflow.submitted_at`, `workflow.submitted_by` | date; string | ○ | The latest submission |
 | `workflow.review_version_id`, `workflow.review_version_number` | ObjectId; int | ○ | The version under review: the latest save at submission ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). Removed by request changes and unpublish |
 | `workflow.changes_requested_at`, `workflow.changes_requested_by` | date; string | ○ | The latest request for changes |
+| `workflow.withdrawn_at` | date | ○ | When its author last took it back from review |
 | `workflow.approved_at`, `workflow.approved_by` | date; string | ○ | The latest approval |
+| `workflow.approved_own` | bool | ○ | Whether the approver wrote or submitted it: only for an admin while no other is active. Removed by submit |
 | `workflow.approved_version_id`, `workflow.approved_version_number` | ObjectId; int | ○ | Copied from the review pin at approval. Removed by submit, request changes and unpublish |
 | `workflow.published_by` | string | ○ | Who last published |
 | `workflow.pushed_live_at`, `workflow.pushed_live_by` | date; string | ○ | The latest push live |
 | `workflow.archived_at`, `workflow.archived_by` | date; string | ○ | |
+| `workflow.unarchived_at`, `workflow.unarchived_by` | date; string | ○ | Who last brought it back from the archive |
 | `interactivity_rules` | array | ✓ | Always `[]`; reserved for PRD BLD-12 |
 | `track_id` | ObjectId or null | | → `tracks` (C-2, since 0.4.0). Set with `category` when a track is chosen; cleared when the track is deleted. Older tutorials get it from `scripts/migrations/0001-tutorial-track-id.py`; until then they count for the track that has their category's name |
 | `series_id` | ObjectId or null | ○ | → `series`. A tutorial is in at most one series (PRD SER-7, C-10). Set and cleared by series saves and workflow steps (section 5.20); missing on tutorials never in a series. #83 |
@@ -452,11 +455,13 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `optimized_path` | string or null | ✓ | Images: WebP, at most 1920 × 1920 |
 | `sized_paths` | object | | Images: narrower WebP copies by variant (`w640`, `w960`, `w1920`), each added when first requested |
 | `thumbnail_path` | string or null | ✓ | Images: 200 px WebP. PDFs: the first page, 400 px wide, WebP. Videos: a JPEG frame from 10 % into the video, set when transcoding ends |
-| `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264) |
+| `transcoded_path` | string or null | ✓ | Videos: MP4 (H.264, 8 bits, 4:2:0), at most 1920 × 1080 or 1080 × 1920, metadata removed |
 | `transcode_status` | enum | ✓ | `pending`, `processing`, `ready`, `failed`; `n_a` for images and PDFs (section 12.2) |
 | `transcode_progress` | int or null | ✓ | 0–100 while processing |
 | `transcode_codec` | string or null | ✓ | `h264` once processing starts |
-| `error_message` | string or null | ✓ | FFmpeg's error, on failure |
+| `transcode_job` | string | | The job that converts the video. Only it may change the status; removed when it ends |
+| `transcode_beat_at` | date | | Set at least once a minute while it is converted; removed when it ends. After 30 minutes of silence the video is queued again |
+| `error_message` | string or null | ✓ | On failure, a sentence for the uploader. FFmpeg's own words are in the worker's log |
 | `uploaded_by` | string | ✓ | → `users`; text until a later release (3.2) |
 | `uploaded_at` | date | ✓ | |
 | `deleted_at`, `deleted_by` | date and string, or null | ✓ | Set when the asset is moved to the trash (section 8.4) |
@@ -492,7 +497,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `field` | string | ✓ | Always `""` from the builder |
 
 - **Index:** `{asset_id: 1, tutorial_id: 1, block_id: 1}`, unique.
-- **Written** when an author picks a file in the asset picker (`POST /assets/{id}/ref`, which any signed-in user may call). Removed when the asset is purged, and with a deleted tutorial.
+- **Written** when an author picks a file in the asset picker (`POST /assets/{id}/ref`: the tutorial's author, or an editor or admin; the file and the tutorial must exist). Removed when the asset is purged, and with a deleted tutorial.
 - **Retired** once `versions.asset_ids` exists (C-6).
 
 ### 5.11 `storage_files` (to be retired)
@@ -513,7 +518,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `theme.font_family` | string | ✓ | One of five CSS font-family values, default `Geist, system-ui, sans-serif`. Older documents have `Inter`, which nobody chose; it is read as the default |
 | `theme.border_radius` | string | ✓ | `0px`, `3px`, `6px` (default), `10px`, `16px` or `24px`. Older documents have `8px`, read as `6px` |
 | `theme.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg`, `.code_theme` | string | ✓ | No longer used. Kept because releases up to 0.14 read them |
-| `video_max_upload_mb` | int | ✓ | 1 to 2000. The largest video asset-svc accepts (PRD MED-3). Without a settings document it uses its own `VIDEO_MAX_UPLOAD_MB` |
+| `video_max_upload_mb` | int | ✓ | 1 to 590. The largest video asset-svc accepts (PRD MED-3). Without a settings document it uses its own `VIDEO_MAX_UPLOAD_MB` |
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |
@@ -647,7 +652,7 @@ Who did what, and when (decision D-3). Built in P2-10.
 - `details.name` is what a tutorial, series, track, font pairing, broker or product was called at the time, so that its entries can still be read once it is gone. A person or a file has none: the entry holds only the ID, and the API adds a person's present name when it is read.
 
 Actions:
-- **Workflow**, for tutorials and series: `tutorial.submit`, `tutorial.request_changes`, `tutorial.approve`, `tutorial.publish`, `tutorial.push_live`, `tutorial.unpublish`, `tutorial.archive`, `tutorial.delete`, and the same names under `series.`.
+- **Workflow**, for tutorials and series: `tutorial.submit`, `tutorial.withdraw`, `tutorial.request_changes`, `tutorial.approve`, `tutorial.publish`, `tutorial.push_live`, `tutorial.unpublish`, `tutorial.archive`, `tutorial.unarchive`, `tutorial.delete`, and the same names under `series.`.
 - **Users:** `user.invite`, `user.role_change`, `user.activate`, `user.deactivate`, `user.second_factor_reset` (by an admin, or by the command on the server, without an actor), `user.delete`.
 - **Platform:** `settings.update`, `theme.update`, `banners.update`; also, under default C-7, `track.*`, `font_pairing.*` and `product.*` for create, update and delete.
 - **Live data:** `broker.create`, `broker.update`, `broker.delete`. A password change is recorded as a changed field, never with the value.
@@ -698,7 +703,7 @@ Decision D-6. Built in #83, not deployed yet. Series are stored the way tutorial
 | `status` | enum | ✓ | The same five values as tutorials |
 | `published_version_id` | ObjectId or null | ✓ | → `series_versions` |
 | `published_at` | date or null | ✓ | |
-| `workflow` | object | ✓ | Empty until the first submit; then `submitted_at`, `submitted_by`, `review_version_id`, `approved_at`, `approved_by`, `approved_version_id` |
+| `workflow` | object | ✓ | Empty until the first submit; then `submitted_at`, `submitted_by`, `review_version_id`, `approved_at`, `approved_by`, `approved_own` (as for tutorials), `approved_version_id` |
 | `listing` | object or null | ✓ | A copy of the published snapshot's `title`, `summary`, `cover_asset_id`, `difficulty` and `track_id`, plus `category` (the track's name, for search's track filter; a track rename rewrites it), `tutorial_ids` (the published order, to find a tutorial's series) and `tutorial_count`. Written on publish and push-live; used for lists, search (PRD SER-4) and the series bar (SER-2) |
 | `created_at`, `updated_at` | date | ✓ | |
 
@@ -1091,9 +1096,9 @@ With the local backend (the default), files are on two volumes mounted in asset-
   - Headers: `Cache-Control: public, max-age=31536000, immutable`, and an ETag equal to the ID (with `-w640`, `-w960` or `-w1920` for those variants).
   - `?variant=`:
     - images: `optimized` (the default), or `w640`, `w960` and `w1920`, copies at most that wide, made on the first request and kept in `sized_paths`. `original` gives the optimised copy too;
-    - videos: the transcoded file (or the original until it exists), or `thumbnail`;
+    - videos: the transcoded file (404 until it exists), or `thumbnail`;
     - PDFs: the original, or `thumbnail`, its first page.
-- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins. Here `original` is an image as it was uploaded.
+- **`GET /api/v1/assets/{id}/serve`:** the same files, signed in, for the uploader, editors and admins. Here `original` is an image as it was uploaded, and a video that isn't converted yet is given as it was uploaded.
 - **Decided** (D-13): `/media/{id}` stays public for every file not in the trash, including files that only unpublished tutorials use. The IDs are random UUIDs and can't be guessed, so only someone who has the link can fetch a file. To be revisited if private or paid content is ever added.
 
 ### 8.3 De-duplication
@@ -1118,7 +1123,7 @@ With the local backend (the default), files are on two volumes mounted in asset-
 
 | Name | Kind | Holds | Written | Cleared |
 |---|---|---|---|---|
-| `builder_idb`, store `builder_sessions` (key `tutorialId`) | IndexedDB, version 1 | `tutorialId`, `pageTree`, `undoStack` and `redoStack` (up to 50 trees each), `savedAt`, and `syncedAt` (null while there are unsaved changes) | On every change in the builder | When the author discards recovered work. Otherwise kept, and not tied to a user (DATA-19). Up to about 10 MB per tutorial |
+| `builder_idb`, store `builder_sessions` (key `tutorialId`) | IndexedDB, version 1 | `tutorialId` (`<user id>:<tutorial id>`, so that people who share a browser don't get each other's work; the tutorial's ID alone in copies made before 2026-12-28), `pageTree`, `undoStack` and `redoStack` (up to 50 trees each), `savedAt`, and `syncedAt` (null while there are unsaved changes) | On every change in the builder | When the page is saved, and when the author discards recovered work. Signing out deletes the copies of saved pages that older versions left; unsaved work stays, for its author only. Up to about 10 MB per tutorial |
 | `techlearn_progress` | localStorage | `{"<tutorial id>": {read_percentage, last_block_id, time_spent_seconds, last_accessed}}` | Every 15 seconds while reading, and on leaving a tutorial, for everyone | Never by the app; not tied to a user (DATA-19). Decided: cleared once copied to an account (D-12, section 5.7) |
 | `techlearn_shop_cart` | localStorage | `{"<sku>": quantity}`. An empty cart starts with two sample items | On every change | Never by the app |
 | `techlearn_visitor_id` (planned) | localStorage | A random UUID (D-10) | After the reader consents (SD-13) | When the reader clears the site's data or withdraws consent; replaced with a new ID after 13 months |
@@ -1207,9 +1212,10 @@ What each role can do with each kind of data, as built at `07cb12e`. "Own" means
 | The latest (draft) page tree | No | No | Own | Any | Any |
 | Take the editing lock; save; restore | No | No | Own | Any | Any |
 | Versions: list, read, compare | No | No | Own | All | All |
-| Submit for review | No | No | Own | No (DATA-20) | Only when the author's account is deleted; otherwise no (DATA-20) |
-| Request changes, approve, push live | No | No | No | Yes | Yes |
-| Publish, unpublish, archive, delete | No | No | No | No | Yes |
+| Submit for review | No | No | Own | Own | Own; any when the author's account is deleted |
+| Approve | No | No | No | Not what they wrote or submitted | The same, unless no other admin is active |
+| Request changes, push live | No | No | No | Yes | Yes |
+| Publish, unpublish, archive, bring back, delete | No | No | No | No | Yes |
 | Tracks: create, edit / delete | No | No | No | Yes / no | Yes / yes |
 | Progress, quiz, flashcard and procedure results | In the browser only | Own | Own | Own | Own |
 | Votes in polls | Totals, if the poll shows them to everyone | Own; totals as the poll allows | Same | Same | Same |
@@ -1248,8 +1254,9 @@ Notes:
 ```mermaid
 stateDiagram-v2
   [*] --> draft : create (author, editor, admin)
-  draft --> in_review : submit (author; an admin if the author is gone)
-  in_review --> draft : request changes (editor, admin)
+  draft --> in_review : submit (its author; an admin if the author is gone)
+  in_review --> draft : request changes (editor, admin) or take back (its author)
+  approved --> draft : request changes (editor, admin)
   in_review --> approved : approve (editor, admin)
   approved --> published : publish (admin)
   published --> published : push live (editor, admin)
@@ -1258,18 +1265,21 @@ stateDiagram-v2
   in_review --> archived : archive
   approved --> archived : archive
   published --> archived : archive
+  archived --> draft : bring back (admin)
   archived --> [*] : delete (admin; decided, archived only)
 ```
 
 | Transition | Fields written (since `07cb12e`) | Still planned |
 |---|---|---|
 | submit (the tutorial's author; an admin once the author's account is deleted) | `status`, `updated_at`, `workflow.submitted_at`, `submitted_by`, and the review pin (`review_version_id`, `review_version_number`: the latest save). Removes the approved pin. Refused when nothing has been saved | `pinned_by: review` on the version (D-1) |
-| request changes | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
-| approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
+| take back (`withdraw`; the tutorial's author) | `status`, `updated_at`, `workflow.withdrawn_at`. Removes the review pin. | — |
+| request changes (under review or approved) | `status`, `updated_at`, `workflow.changes_requested_at`, `changes_requested_by`. Removes the review and approved pins | Notify the author (PRD NTF-4) |
+| approve | `status`, `updated_at`, `workflow.approved_at`, `approved_by`, `approved_own`, and the approved pin, copied from the review pin. Refused without a review pin | `pinned_by: approved` |
 | publish | `status`, `updated_at`, `published_version_id` = the approved pin, `published_at`, `workflow.published_by`. Refused without an approved version | `pinned_by: published`; `published_parts` |
 | push live | `published_version_id` = the version named in the request, which must belong to the tutorial; `updated_at`, `workflow.pushed_live_at`, `pushed_live_by` | `pinned_by: published`; `published_parts` |
 | unpublish | `status`, `updated_at`. Removes the review and approved pins; keeps `published_version_id` and `published_at` | |
 | archive | `status`, `updated_at`, `workflow.archived_at`, `archived_by` | |
+| bring back (`unarchive`) | `status`, `updated_at`, `workflow.unarchived_at`, `unarchived_by`. Removes the review and approved pins. A series claims its tutorials again, but for those now in another series | |
 | every transition | Applied only if the status is still the one read: of two transitions at the same moment, one gets 409 | An `audit_log` entry (D-3) |
 
 Saving is allowed in every status and never moves a pin.
@@ -1282,10 +1292,11 @@ An archived tutorial keeps its `published_version_id`. Readers can't reach it, b
 stateDiagram-v2
   [*] --> n_a : image or PDF uploaded
   [*] --> pending : video uploaded
-  pending --> pending : queued again after 15 minutes
+  pending --> pending : queued again after 15 minutes, if the queue is empty
   pending --> processing : the worker starts
   processing --> ready : FFmpeg succeeds
-  processing --> failed : FFmpeg fails, or 3 retries are used up
+  processing --> failed : FFmpeg fails, 6 hours pass, or 3 retries are used up
+  processing --> pending : 30 minutes without a sign of life
   failed --> pending : retry (editor, admin)
 ```
 
@@ -1310,7 +1321,7 @@ stateDiagram-v2
 
 - **E-mail log:** `pending` → `sent` or `error`.
 - **Broker connection** (Redis, `mqtt:bridge:{id}:state`): `connected`, `reconnecting`, `disconnected`, `invalid_url`, `refused_address`, `idle`. The leader refreshes `connected` every 10 s while the connection is open, whether or not messages arrive; a missing key is reported as `disconnected`.
-- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it whatever their role. Once the author's account is deleted, an admin does.
+- **Series** (#83): the same states and transitions as tutorials, except that the series' own author submits it, and takes it back, whatever their role. Once the author's account is deleted, an admin does.
 
 ---
 
@@ -1336,7 +1347,7 @@ Decided on 2026-12-15 (D-1, D-4):
 | A deleted account's minimal record | For ever | Section 13.3 |
 | Kafka topics | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | Set by the producers at startup (`ENSURE_TOPICS`) |
 | Redis | Each key's expiry (section 7). The durable instance's append-only file keeps keys on disk until Redis rewrites it | |
-| Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). Recommended: also clear builder sessions and progress at sign-out (DATA-19) | |
+| Browser storage | Until the browser or the person clears it. Reading progress is cleared once it is copied to an account (D-12). A builder session is deleted when its page is saved. Recommended: also clear progress at sign-out (DATA-19) | |
 | Container logs | 5 × 10 MB per container | Docker log rotation |
 | Backups | Today: the newest 7 nightly copies of MongoDB and the files (not Redis), on the server (`scripts/backup/`). Planned off-server copies (TRD AVL-2): 7 daily, 4 weekly, 6 monthly | Erased data stays in backups for 7 days today, and up to 6 months once off-server copies exist; the Privacy Policy must say so |
 
@@ -1470,6 +1481,7 @@ Startup code runs in every uvicorn worker, so it must be safe when two workers r
 12. Argon2id needs no batch run: each hash is replaced at the next sign-in (TRD SEC-2).
 13. Remove the versions, progress, votes, notifications and `asset_refs` of tutorials deleted while a deletion still left them behind: `scripts/migrations/0002-tutorial-orphans.py`. It can be run again at any time, and should be whenever tutorial-svc logs `tutorial_cleanup_failed`.
 14. Make the web copies of photos uploaded before 0.13.0 again, the way the photo was taken: `scripts/migrations/0003-photo-rotation.py`, after deploying 0.13.0. It can be run again at any time.
+15. Take the camera's notes out of the videos converted earlier, and queue those that failed or that some browsers can't play: `scripts/migrations/0011-converted-videos.py`, after the deploy. It can be run again at any time.
 
 ### 13.8 Change history
 
@@ -1576,7 +1588,7 @@ These follow from the code, the decisions above or common practice. Any of them 
 | C-11 | `tutorials.published_parts` is worked out by tutorial-svc from the published version | The shop and series pages read parts without opening page trees (D-9) | 5.4 |
 | C-12 | `analytics_events` stores no IP address or user-agent string | The least personal data that meets M-4 (D-10) | 5.17 |
 | C-13 | New page-tree props are snake_case | Matches the database and most recent blocks | 3.4 |
-| C-14 | Data migrations are idempotent scripts in `scripts/migrations/`, run by hand and recorded in `schema_migrations` | Deploys are manual ([ADR-0019](adr/0019-manual-deploys.md)); a script must never run twice by accident | 13.7 |
+| C-14 | Data migrations are idempotent scripts in `scripts/migrations/`, run by hand and recorded in `schema_migrations` | A release with a data script is deployed by hand ([ADR-0032](adr/0032-deploy-on-merge-pulled-by-the-server.md)); a script must never run twice by accident | 13.7 |
 
 ### 16.3 Open
 

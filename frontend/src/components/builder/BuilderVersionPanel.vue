@@ -4,6 +4,7 @@ import api from '@/composables/useApi'
 import { allPages } from '@/utils/paging'
 import { useBuilderStore } from '@/stores/builder'
 import { apiErrorMessage } from '@/utils/apiError'
+import { useConfirm } from '@/composables/useConfirm'
 import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useToast } from '@/composables/useToast'
 import StatusChip from '@/components/shared/StatusChip.vue'
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 
 const builder = useBuilderStore()
 const pageToast = useToast() // for messages that outlive this panel
+const confirm = useConfirm()
 
 interface Version {
   id: string
@@ -151,17 +153,29 @@ async function openPreview(v: Version) {
 }
 
 async function restore(v: Version) {
+  const name = `v${v.version_number}`
+  if (builder.isDirty) {
+    const yes = await confirm({
+      title: `Restore ${name}?`,
+      message:
+        'You have changes that aren’t saved. They are saved as a version first, so that you can go back to them.',
+      accept: 'Save and restore',
+    })
+    if (!yes) return
+  }
   restoring.value = v.id
   try {
+    if (builder.isDirty) await builder.saveManual(`Before restoring ${name}`)
     await api.post(`/tutorials/${props.tutorialId}/versions/${v.id}/restore`)
-    await builder.loadTutorial(props.tutorialId)
+    try {
+      await builder.loadTutorial(props.tutorialId)
+    } catch {
+      showToast(`Restored to ${name}, but it couldn’t be loaded. Reload the page.`, 'err', 15000)
+      return
+    }
     await fetchVersions()
     previewing.value = null
-    pageToast.add({
-      severity: 'success',
-      summary: `Restored to v${v.version_number}`,
-      life: 5000,
-    })
+    pageToast.add({ severity: 'success', summary: `Restored to ${name}`, life: 5000 })
     emit('restored')
   } catch (err) {
     // An old version can hold a setting that is refused today; the answer names it.
@@ -465,8 +479,8 @@ async function runCompare() {
           <AppIcon icon="close" size="20" />
         </button>
       </div>
-      <div class="min-h-40 space-y-6 overflow-y-auto bg-b-surface px-4 py-6 sm:px-8" tabindex="0">
-        <template v-if="previewing">
+      <div class="min-h-40 overflow-y-auto bg-b-surface px-4 py-6 sm:px-8" tabindex="0">
+        <div v-if="previewing" class="page-content space-y-6">
           <div
             v-for="block in (previewing.tree.layout ?? [])
               .filter((b: AnyBlock) => b.visible)
@@ -478,7 +492,7 @@ async function runCompare() {
           <p v-if="!previewing.tree.layout?.length" class="py-8 text-[14px] text-b-muted">
             This snapshot has no blocks.
           </p>
-        </template>
+        </div>
       </div>
       <div
         v-if="previewing"
