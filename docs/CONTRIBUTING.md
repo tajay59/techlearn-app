@@ -183,6 +183,8 @@ cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
 docker compose -f tests/compose.test.yml down        # from the repository root
 ```
 
+A test's app signs in to Redis as the service's own user, with the rights in `redis/*.users`. `NoPermissionError` means that the code uses a key or a command that isn't there yet: add it. What only a test does (look at all keys, let time pass) goes through `any_redis()` from `techlearn_common.testing`.
+
 In PowerShell, set them with `$env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018"` and the same for `TEST_REDIS_URL`. Never point them at a database you want to keep: each test drops its own database and empties Redis. Without them the API tests are skipped. Run one service at a time, because they share Redis. To see what CI's coverage check sees, add `--cov --cov-report=` to the service's whole test run, then run `uv run --frozen python ../../scripts/ci/coverage_gate.py tutorial-svc`.
 
 To give a service its first API tests, copy `tests/conftest.py` and the shape of `tests/api/` from user-svc. The fixtures are described at the top of `libs/techlearn-common/src/techlearn_common/testing.py`.
@@ -429,6 +431,7 @@ Each document says what it describes. A pull request that changes one of these t
 | A PRD or TRD requirement, a test case, a test that carries a case ID, or where a requirement is built or which roadmap item changes it | [RTM.md](RTM.md): run `python scripts/docs/rtm.py`, and update the row's Built in and Work cells by hand |
 | How to install, run or check the stack, or a port | The [root README](../README.md) and [CLAUDE.md](../CLAUDE.md) |
 | A service's purpose, routes, collections, Redis keys, events or special needs | That service's `README.md` |
+| A Redis key, channel or command that a service didn't use | `redis/redis.users` or `redis/redis-cache.users`, and [DATA_SCHEMA.md](DATA_SCHEMA.md), section 7 |
 | The frontend's structure, stores, routing or builder | [frontend/README.md](../frontend/README.md) |
 | Commands, architecture or rules that every session needs | [CLAUDE.md](../CLAUDE.md), and this guide |
 | A finding in any document | That finding's status: "Fixed YYYY-MM-DD by #PR" |

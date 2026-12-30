@@ -10,7 +10,6 @@ Each entry says what changed for a client, and what a client must do about it.
 
 - `brand_primary_dark` in the theme (`PUT /api/v1/settings`, `GET /api/v1/settings`, `GET /api/v1/settings/theme`): the brand colour of dark mode, only when an admin chose one. A client that doesn't know it needs no change. Sending `brand_primary` without it removes the stored one.
 - `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
-- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
 - `GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}`: a published poll's results, if its author shows them to the caller, and the caller's own vote. `POST …/votes` with `{"option_ids": [...]}` votes, once: a second vote answers `409`.
 - `PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` with `{"known": [...], "learning": [...]}` replaces what is stored about a deck, for starting it over.
 
@@ -25,6 +24,7 @@ Each entry says what changed for a client, and what a client must do about it.
 - E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
 - There is one reader role, `viewer`: signing up gives it, and accounts that were `student` answer with it. `student` is still accepted wherever a role is sent, and means `viewer`. A client that looks for `student` should look for `viewer`.
 - `PUT` and `POST` under `/api/v1/progress/{tutorial_id}` take progress in published tutorials only, and answer `404` for any other. A quiz score above `max_score`, and an ID longer than 128 characters, answer `422`.
+- The size limit for a video that an admin saves (`video_max_upload_mb` in `PUT /api/v1/settings`) counts at once for `POST /api/v1/assets`: a larger video answers `413`. It can be at most 2000, what the site lets through in one request; more answers `422`.
 - `public_url` of a file is worked out for each answer, so it follows a change of CDN.
 
 ### Removed
@@ -37,7 +37,23 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### 1.0.0 (planned)
 
-The contract as it is in 0.10.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+The contract as it is in 0.12.0, published at `/developers/api/`, after which the public-API policy applies (decisions A-4 and A-5).
+
+## [0.12.0] - 2026-12-28
+
+Ships with TechLearn 0.15.1. A client of 0.11.0 notices it only if it sends more than the new limits.
+
+### Changed
+
+- A request's body may be at most 1 MB, and the page tree in `PUT /api/v1/tutorials/{tutorial_id}/page-tree` 2 MB (it was 16 MB). A larger one is answered with `413` and the type `payload-too-large`. Uploads (`POST /api/v1/assets`) keep their limits.
+
+## [0.11.0] - 2026-12-26
+
+Ships with TechLearn 0.15.0. Nothing here breaks a client of 0.10.0. The reference is public from this version on, at `/developers/api/`.
+
+### Added
+
+- `tutorial` in each record of `GET /api/v1/progress`: the slug, title, track (`category`) and difficulty of a published tutorial, `null` for any other. A learner can't read a tutorial by its ID, so the list alone was no use to them.
 
 ## [0.10.0] - 2026-12-24
 

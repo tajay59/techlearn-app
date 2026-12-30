@@ -6,6 +6,7 @@ Code shared by TechLearn's Python services, instead of a copy in each one ([ADR-
 |---|---|---|
 | `techlearn_common.auth` | `auth` | `AccessTokenVerifier`: the access-token check with auth-svc's public keys (EdDSA only, [ADR-0029](../../docs/adr/0029-ed25519-token-signing.md)) and the `get_current_user` dependency; `require_admin`; reading the Ed25519 keys and computing their IDs |
 | `techlearn_common.events` | `kafka` | `EventProducer`: the Kafka producer with its `event_outbox` fallback (TAD RISK-14); `start`, `stop`, `publish` (never raises), `drain_once` |
+| `techlearn_common.kafka` | none | `connection`: the options with which a service signs in to Kafka as its own user ([ADR-0033](../../docs/adr/0033-a-user-for-each-service-on-redis-and-kafka.md)) |
 | `techlearn_common.event_fields` | none | What every event carries (`event_id`, `occurred_at`, `schema_version`) and its message key; the producer adds them |
 | `techlearn_common.consumer` | `kafka` | `EventConsumer`: runs a service's event handler in the background: drop an event already handled (`handled_events`), commit after handling, three retries, then `event_dead_letters` without secret fields (TAD RISK-14); `start`, `stop` |
 | `techlearn_common.logs` | none | `configure_logging`: every log line, uvicorn's, Celery's and the libraries' included, as one JSON object on stdout, without secrets or personal data (CONTRIBUTING 5.9). The images give its `log_config.json` to uvicorn |
@@ -67,7 +68,13 @@ from db.mongodb import get_db
 
 ENSURE_TOPICS = {"email.otp": {"retention.ms": str(60 * 60 * 1000)}}
 
-events = EventProducer(settings.kafka_bootstrap_servers, get_db, ENSURE_TOPICS)
+events = EventProducer(
+    settings.kafka_bootstrap_servers,
+    get_db,
+    ENSURE_TOPICS,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
+)
 start = events.start
 stop = events.stop
 publish = events.publish
@@ -86,7 +93,13 @@ async def _handle(topic: str, payload: dict) -> None: ...
 
 
 events = EventConsumer(
-    settings.kafka_bootstrap_servers, get_db, "search-svc", TOPICS, _handle
+    settings.kafka_bootstrap_servers,
+    get_db,
+    "search-svc",
+    TOPICS,
+    _handle,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
 )
 start = events.start
 stop = events.stop

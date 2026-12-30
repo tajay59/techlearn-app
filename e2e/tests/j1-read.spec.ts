@@ -4,19 +4,12 @@
 import { expectAccessible } from '../helpers/a11y.ts'
 import { Api } from '../helpers/api.ts'
 import { expectClip } from '../helpers/media.ts'
+import { block, openTutorial, progress, readTo } from '../helpers/reading.ts'
 import { expect, test, watchOf, type Page } from '../helpers/test.ts'
 
 const TUTORIAL = { slug: 'seed-published-tutorial', title: 'Seed published tutorial' }
 const EVERY_BLOCK = { slug: 'seed-every-block', title: 'Seed every block' }
 const LIVE = { slug: 'seed-live-data', title: 'Seed live data' }
-
-const block = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`)
-const progress = (page: Page) => page.getByRole('progressbar', { name: /^Reading progress/ })
-
-async function openTutorial(page: Page, { slug, title }: { slug: string; title: string }) {
-  await page.goto(`/tutorial/${slug}`)
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-}
 
 /** Every published tutorial, newest first, as the API lists them. */
 async function published(): Promise<{ slug: string; title: string; category: string }[]> {
@@ -304,15 +297,8 @@ test('TC-READ-14 Each page has its own title', async ({ page }) => {
   await expect(page).toHaveTitle(`${TUTORIAL.title} · techlearn`)
 })
 
-/** Read the long tutorial as far as its fifth part, about halfway. */
-async function readHalf(page: Page): Promise<number> {
-  await openTutorial(page, TUTORIAL)
-  for (const n of [2, 3, 4, 5]) await block(page, `part-${n}`).scrollIntoViewIfNeeded()
-  await expect
-    .poll(async () => Number(await progress(page).getAttribute('aria-valuenow')))
-    .toBeGreaterThanOrEqual(50)
-  return Number(await progress(page).getAttribute('aria-valuenow'))
-}
+/** Read the seed's long tutorial about halfway. */
+const readHalf = (page: Page) => readTo(page, TUTORIAL, 5)
 
 test('TC-LRN-01 An anonymous reader resumes where they stopped @phone', async ({ page }) => {
   const read = await readHalf(page)
@@ -448,10 +434,17 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   refused.length = 0 // from here on, only the reference's own pages
   await page.getByRole('link', { name: 'Auth Service' }).click()
   // Redoc draws an operation when a reader gets to it.
-  await page.getByRole('link', { name: 'auth', exact: true }).click({ timeout: 20_000 })
+  const operations = page.getByRole('link', { name: 'auth', exact: true })
+  await expect(operations).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter')
+  await expect(page.locator('#main')).toBeFocused()
+  await expect(page).toHaveURL('/developers/api/auth-svc/')
+  await operations.click()
   await page.getByRole('link', { name: 'Sign in post' }).click()
   await expect(page.getByRole('heading', { level: 3, name: /Sign in$/ })).toBeVisible()
-  await expect(page.getByText('anyone, no sign-in needed').first()).toBeVisible()
+  // A click on a text leaves the focus there, so Tab goes on from it.
+  await page.getByText('anyone, no sign-in needed').first().click()
+  await expect(page.locator('#main')).not.toBeFocused()
 
   const bar = page.getByRole('navigation', { name: 'API reference' })
   await bar.getByRole('link', { name: 'Events' }).click()
@@ -461,6 +454,12 @@ test('TC-PLT-12 The API reference is public and loads nothing from other sites',
   await expectAccessible(page, 'api-guide')
   await bar.getByRole('link', { name: 'Changelog' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Changelog' })).toBeVisible()
+
+  // A shortened address leads to the overview.
+  for (const address of ['/developers', '/developers/']) {
+    await page.goto(address)
+    await expect(page).toHaveURL('/developers/api/')
+  }
 
   expect(watchOf(page).outside).toEqual([])
   expect(refused).toEqual([])

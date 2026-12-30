@@ -2,7 +2,7 @@
 
 [Playwright](https://playwright.dev) tests of TechLearn's journeys, against the whole stack in its production images. What they cover and why is in the [Test Strategy](../docs/TEST_STRATEGY.md) (sections 4.4 to 7); the steps of each case are in [docs/testing/cases/](../docs/testing/cases/). A test's title starts with its case's ID.
 
-CI runs them inside the *Stack smoke test* job: in Chromium, on a computer's and a phone's screen, for every pull request, and in Firefox and WebKit too on `main`, before the images are promoted.
+CI runs them inside the *Stack smoke test* job: in Chromium, on a computer's and a phone's screen, for every pull request, and in Firefox and WebKit too on `main`, before the images are promoted. The slow tests tagged `@main` don't run for a pull request.
 
 ## Run them on your PC
 
@@ -37,7 +37,20 @@ The site is at `https://localhost:8181` (its certificate is the test stack's own
 - **Wait for what a person would see**, never for a time.
 - **Call `expectAccessible(page, 'name')`** once a page or dialog shows. A fault that isn't in `a11y-known.json` fails the test; an entry that no longer occurs fails the run, so the list only shrinks. Each entry names its [Design Brief](../docs/DESIGN_BRIEF.md#12-findings) finding.
 - **A known fault in the product:** carry out the steps up to it, then `test.fail(true, 'FLOW-7: …')` just before the check that fails, and list the case in section 9 of the [test plan](../docs/testing/README.md#9-expected-to-fail-today). The test fails when the fault is fixed, so that the mark is taken out.
-- **Tag a reader's journey `@phone`** to run it on a phone's screen as well.
+- **Tag a reader's journey `@phone`** to run it on a phone's screen as well, and a test of more than half a minute that no pull request needs to wait for `@main`. `scripts/ci/browser-tests.sh chromium` leaves those out; `all`, or Playwright itself, runs them.
+- **Upload with `freshFile`** (`helpers/files.ts`), not the seed's own file, if the test is about the upload: TechLearn stores the same bytes once, and a clip it knows is ready at once.
+- **A setting of the whole site** (the theme, the size limit for videos) is seen by every test that runs beside yours. Change one that no other test looks at, keep it short, and put the old value back in a `finally`.
+
+## The fault test
+
+`tests/faults.spec.ts` stops one part of the stack at a time (Kafka, the search service, Redis and so on), reads a published tutorial without it, starts it again, and checks that what the part does works again, including what people did meanwhile (TRD AVL-5). It runs as a project of its own, because nothing else may use the stack meanwhile:
+
+```sh
+npx playwright test --project=faults --workers=1
+npx playwright test --project=faults --workers=1 -g search-svc   # one part
+```
+
+`scripts/ci/browser-tests.sh` runs it after the others on `main` (`all`), and not for a pull request, because it takes a quarter of an hour or more. After each test every part is started again, also when the test failed. If you interrupt a run, do it yourself: `docker compose start`.
 
 ## After a deploy
 

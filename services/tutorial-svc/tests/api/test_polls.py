@@ -11,6 +11,7 @@ from redis.exceptions import ConnectionError as RedisDown
 
 from db.redis import get_cache
 from kafka.consumer import _dispatch
+from techlearn_common.testing import any_redis, empty_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -31,7 +32,7 @@ async def publish(db, tutorial_id, *blocks):
         {"$set": {"status": "published", "published_version_id": made.inserted_id}},
         upsert=True,
     )
-    await get_cache().flushdb()
+    await empty_redis()
 
 
 @pytest_asyncio.fixture
@@ -94,7 +95,7 @@ async def test_a_vote_is_kept_and_counted(db, reader, vote, look, tutorial):
     assert await look(first, "one") == r.json()
 
     await vote(second, "one", "o2")
-    await get_cache().flushdb()  # the 30 seconds are over
+    await empty_redis()  # the 30 seconds are over
     assert (await look(first, "one"))["results"] == totals(2, o1=1, o2=1)
     stored = await db.poll_votes.find_one({"user_id": ObjectId(first.id)})
     assert stored["tutorial_id"] == tutorial and stored["block_id"] == "one"
@@ -124,7 +125,7 @@ async def test_the_author_decides_who_sees_the_results(reader, vote, look):
     voter, other = await reader(), await reader()
     for block in ("one", "many", "silent"):
         assert (await vote(voter, block, "o1")).status_code == 201
-    await get_cache().flushdb()
+    await empty_redis()
     seen = {
         block: [
             (await look(who, block))["results"] is not None
@@ -279,7 +280,8 @@ async def test_a_vote_for_an_option_added_since_the_count(
 ):
     user = await reader()
     await look(user, "one")  # counted, and cached for 30 seconds
-    [key] = await get_cache().keys("poll:*")
+    async with any_redis() as redis:
+        [key] = await redis.keys("poll:*")
     earlier = await get_cache().get(key)
     assert earlier
     await publish(db, tutorial, poll("one", {**ONE, "options": ["Yes", "No", "Both"]}))

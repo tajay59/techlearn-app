@@ -269,7 +269,13 @@ _HANDLERS = {
 
 
 events = EventConsumer(
-    settings.kafka_bootstrap_servers, get_db, "tutorial-svc", TOPICS, _dispatch
+    settings.kafka_bootstrap_servers,
+    get_db,
+    "tutorial-svc",
+    TOPICS,
+    _dispatch,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
 )
 start = events.start
 stop = events.stop

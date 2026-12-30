@@ -5,7 +5,7 @@ import pytest
 from pymongo.errors import DuplicateKeyError
 
 from config import settings
-from db.redis import get_redis
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -19,9 +19,10 @@ async def test_the_app_is_healthy(api):
 async def test_each_test_starts_empty(api, db, run):
     assert db.name == settings.mongo_db_name and db.name.startswith("test_")
     assert await db.tutorials.count_documents({}) == 0
-    assert await get_redis().dbsize() == 0
+    async with any_redis() as redis:
+        assert await redis.dbsize() == 0
+        await redis.set("left", "behind")
     await db.tutorials.insert_one({"left": "behind"})
-    await get_redis().set("left", "behind")
 
 
 async def test_startup_created_the_indexes(api, db):

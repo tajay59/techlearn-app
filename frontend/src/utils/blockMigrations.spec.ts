@@ -4,6 +4,7 @@ import { migratePageTree } from './blockMigrations'
 
 type Props = Record<string, unknown>
 const CURRENT = '1.8'
+const FILE = '6f1f0c1e-9c6f-4b0e-8a55-0d5f3c2b1a90'
 
 function tree(version: string, type: string, props: Props): PageTree {
   return {
@@ -31,18 +32,33 @@ function migrated(version: string, type: string, props: Props): Props {
 // One block of each type a migration changes: [the version it was saved in,
 // type, the old props, the props now].
 const CASES: [string, string, Props, Props][] = [
-  ['1.0', 'image', { asset_id: 'a1', alt: 'x' }, { src: 'a1', alt: 'x' }],
+  ['1.0', 'image', { asset_id: 'a1', alt: 'x' }, { asset_id: 'a1', alt: 'x' }],
+  // Saved after an earlier release had renamed them:
+  ['1.8', 'image', { src: FILE, alt: 'x' }, { asset_id: FILE, alt: 'x' }],
+  ['1.8', 'image', { src: 'https://i', alt: 'x' }, { src: 'https://i', alt: 'x' }],
   [
     '1.0',
     'video',
     { source_type: 'external', embed_url: 'https://v' },
-    { sourceType: 'external', embedUrl: 'https://v' },
+    { source_type: 'external', embed_url: 'https://v' },
   ],
   [
-    '1.0',
+    '1.8',
+    'video',
+    { sourceType: 'external', embedUrl: 'https://v' },
+    { source_type: 'external', embed_url: 'https://v' },
+  ],
+  [
+    '1.8',
+    'video',
+    { sourceType: 'external', source_type: 'asset', asset_id: FILE },
+    { source_type: 'asset', asset_id: FILE },
+  ],
+  [
+    '1.8',
     'code_block',
-    { line_numbers: true, copy_button: false, highlight_lines: [1], line_height: 1.6 },
     { lineNumbers: true, showCopy: false, highlightLines: [1], lineHeight: 1.6 },
+    { line_numbers: true, copy_button: false, highlight_lines: [1], line_height: 1.6 },
   ],
   [
     '1.0',
@@ -85,7 +101,7 @@ const CASES: [string, string, Props, Props][] = [
   [
     '1.5',
     'accordion',
-    { items: [{ id: 'i1', title: 'One', body: 'text' }], defaultOpen: 0, flush: true },
+    { items: [{ id: 'i1', title: 'One' }], defaultOpen: 0, flush: true },
     { items: [{ id: 'i1', title: 'One', align: 'start', blockIds: [] }], default_open: [] },
   ],
   [
@@ -174,6 +190,33 @@ describe('migratePageTree', () => {
     })
   })
 
+  it("keeps an accordion's text, as a paragraph in its item", () => {
+    const out = migratePageTree(
+      tree('1.5', 'accordion', {
+        items: [
+          { id: 'i1', title: 'One', body: 'First' },
+          { title: 'Two', body: ' ' },
+        ],
+      }),
+    ).layout[0]
+    const items = (out.props as { items: { blockIds: string[] }[] }).items
+    expect(out.children!.map(c => [c.type, c.props])).toEqual([['paragraph', { text: 'First' }]])
+    expect(items.map(i => i.blockIds)).toEqual([[out.children![0].id], []])
+  })
+
+  it("leaves today's accordion alone in a page marked with the first version", () => {
+    const page = tree('1.0', 'accordion', {
+      items: [{ id: 'i1', title: 'One', blockIds: ['c1'] }],
+      multiple: true,
+    })
+    page.layout[0].children = [{ ...page.layout[0], id: 'c1', type: 'video' } as never]
+    page.layout[0].children[0].props = { sourceType: 'asset' } as never
+    const out = migratePageTree(page).layout[0]
+    expect(out.props).toEqual(page.layout[0].props)
+    // Blocks inside it get their names back too
+    expect(out.children!.map(c => [c.id, c.props])).toEqual([['c1', { source_type: 'asset' }]])
+  })
+
   it('turns the hero title and subtitle styles into text settings', () => {
     const props = migrated('1.2', 'hero', {
       title: 'Hello',
@@ -235,5 +278,13 @@ describe('migratePageTree', () => {
       },
       subtitleConfig: {},
     })
+  })
+
+  // TPF-13: blocks inside tabs or an accordion are skipped. Only the page’s own
+  // blocks are upgraded.
+  it.fails('upgrades the blocks inside a container too', () => {
+    const page = tree('1.6', 'tabs', { tabs: [] })
+    page.layout[0].children = tree('1.6', 'timeline', { layout: 'left' }).layout
+    expect(migratePageTree(page).layout[0].children?.[0].props).toEqual({ side: 'start' })
   })
 })

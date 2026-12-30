@@ -91,6 +91,13 @@ async def _get_used_bytes(
     return used
 
 
+async def _max_video_mb(db: Database) -> int:
+    """The largest video, in MB, that admins allow (PRD MED-3). Without settings
+    in the database, the server's own."""
+    site = await db.platform_settings.find_one({}, {"video_max_upload_mb": 1})
+    return int((site or {}).get("video_max_upload_mb") or settings.video_max_upload_mb)
+
+
 async def _forget_usage(redis: Redis, user_id: str) -> None:
     await redis.delete(QUOTA_CACHE_KEY, _quota_key(user_id))
 
@@ -468,12 +475,13 @@ async def upload_asset(
             raise
         transcode_status = "n_a"
     elif mime in ALLOWED_VIDEO_TYPES:
-        if size_mb > settings.video_max_upload_mb:
+        max_mb = await _max_video_mb(db)
+        if size_mb > max_mb:
             spool.close()
             raise Problem(
                 "payload-too-large",
-                f"File exceeds {settings.video_max_upload_mb}MB limit",
-                max_bytes=settings.video_max_upload_mb * 1024 * 1024,
+                f"File exceeds {max_mb}MB limit",
+                max_bytes=max_mb * 1024 * 1024,
             )
         asset_type = "video"
         spool.seek(0)

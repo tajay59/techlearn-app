@@ -27,6 +27,12 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "5"
 
+# These containers read files from the checkout (kong.yml, redis/, kafka/), and
+# Compose doesn't notice when one changes. The version in a label makes it start
+# them again with every deploy, so they always run with that version's files.
+x-reads-checkout: &reads-checkout
+  techlearn.version: ${TECHLEARN_TAG}
+
 services:
 
   nginx:
@@ -37,7 +43,8 @@ services:
         nginx: ./nginx
         apidocs: ./docs/api
     # SPA and nginx.conf are baked into the image; no host mounts.
-    volumes: !reset []
+    volumes: !override
+      - nginx_cache:/var/cache/nginx   # uploads on their way through
     # Every address, as before: DEV_BIND is for development only. HTTP_BIND
     # narrows it ("127.0.0.1:80"); the shared server's file replaces it.
     ports: !override
@@ -45,6 +52,7 @@ services:
     logging: *default-logging
 
   kong:
+    labels: *reads-checkout
     # 8000 is published in dev for the Vite proxy only; nginx reaches Kong
     # over the internal network.
     ports: !reset []
@@ -114,13 +122,16 @@ services:
     logging: *default-logging
 
   redis:
+    labels: *reads-checkout
     ports: !reset []
     logging: *default-logging
 
   redis-cache:
+    labels: *reads-checkout
     logging: *default-logging
 
   kafka:
+    labels: *reads-checkout
     logging: *default-logging
 
   mosquitto:

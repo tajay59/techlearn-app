@@ -11,6 +11,7 @@ from bson import ObjectId
 
 from db.redis import get_redis
 from routers.locks import LOCK_PREFIX, LOCK_TTL
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -49,11 +50,12 @@ async def state(api, tutorial_id: str, user) -> dict:
 
 async def minutes_pass(tutorial_id: str, minutes: int) -> None:
     key = f"{LOCK_PREFIX}{tutorial_id}"
-    left = await get_redis().ttl(key) - minutes * 60
-    if left > 0:
-        await get_redis().expire(key, left)
-    else:
-        await get_redis().delete(key)
+    async with any_redis() as redis:
+        left = await redis.ttl(key) - minutes * 60
+        if left > 0:
+            await redis.expire(key, left)
+        else:
+            await redis.delete(key)
 
 
 async def test_a_second_editor_is_told_who_holds_the_lock_and_since_when(
@@ -145,7 +147,8 @@ async def test_the_lock_lasts_while_the_builder_renews_it(api, tokens):
         await minutes_pass(tutorial_id, 5)
         r = await heartbeat(api, tutorial_id, author)
         assert (r.status_code, r.json()) == (200, {"extended": True})
-    left = await get_redis().ttl(f"{LOCK_PREFIX}{tutorial_id}")
+    async with any_redis() as redis:
+        left = await redis.ttl(f"{LOCK_PREFIX}{tutorial_id}")
     assert LOCK_TTL - 5 <= left <= LOCK_TTL == 600
     assert (await acquire(api, tutorial_id, editor)).status_code == 423
 

@@ -82,6 +82,7 @@ set_env IMAGE_REGISTRY      "$IMAGE_REGISTRY"
 set_env TECHLEARN_TAG       "$TECHLEARN_TAG"
 bash scripts/ops/gen-token-keys.sh .env   # a throwaway Ed25519 pair (ADR-0029)
 bash scripts/ops/gen-mfa-key.sh .env      # and a throwaway second-factor key (ADR-0031)
+bash scripts/ops/gen-service-passwords.sh .env   # and a password for each service in Redis and Kafka (ADR-0033)
 set_env FERNET_KEY          "$(openssl rand -base64 32 | tr '+/' '-_')"
 set_env MONGO_ROOT_USERNAME "smoke_admin"
 set_env MONGO_ROOT_PASSWORD "$MONGO_PW"
@@ -125,6 +126,19 @@ pass "SPA history-mode fallback"
 theme_code="$(http_code "$BASE_URL/api/v1/settings/theme")"
 [[ "$theme_code" == "200" ]] || fail "GET /api/v1/settings/theme returned $theme_code (nginx -> kong -> settings-svc -> mongo)"
 pass "API reachable end to end (settings theme: 200)"
+
+# Bodies are limited before a service reads them: 1 MB, a page 2 MB. None of
+# these has a token, so a request that is let through ends in a 4xx from a service.
+sent() {  # sent <bytes> <method> <path>: the answer's status and type
+  head -c "$1" /dev/zero | tr '\0' ' ' \
+    | curl -s -o /dev/null -w '%{http_code} %{content_type}' -X "$2" \
+        -H 'Content-Type: application/json' --data-binary @- "$BASE_URL$3"
+}
+[[ "$(sent 1500000 POST /api/v1/tutorials)" == "413 application/problem+json" ]] || fail "a 1.5 MB request isn't refused as a problem"
+[[ "$(sent 2500000 PUT /api/v1/tutorials/0/page-tree)" == "413 application/problem+json" ]] || fail "a 2.5 MB page isn't refused as a problem"
+[[ "$(sent 1500000 PUT /api/v1/tutorials/0/page-tree)" =~ ^4(01|22)\  ]] || fail "a 1.5 MB page doesn't reach tutorial-svc"
+[[ "$(sent 2500000 POST /api/v1/assets)" =~ ^4(01|22)\  ]] || fail "a 2.5 MB upload doesn't reach asset-svc"
+pass "large requests are refused before a service reads them; pages and uploads have their own limits"
 
 # /media/ must reach asset-svc, not fall through to the SPA or the static rule.
 media_ct="$(content_type "$BASE_URL/media/does-not-exist")"
@@ -196,6 +210,18 @@ for svc in auth-svc user-svc tutorial-svc asset-svc asset-celery-worker settings
 done
 pass "services run as non-root and use their own MongoDB users"
 
+# No container can write to its own file system, gain rights, or hold a
+# capability while it runs. Only nginx's master process keeps the few named in
+# docker-compose.yml.
+for svc in $("${COMPOSE[@]}" config --services); do
+  rights="$("${COMPOSE[@]}" exec -T "$svc" sh -c \
+    'awk "/^(CapEff|NoNewPrivs):/ {printf \"%s \", \$2}" /proc/1/status; (: > /smoke-test) 2>/dev/null && echo writable || echo read-only')"
+  want="0000000000000000 1 read-only"
+  [[ "$svc" == nginx ]] && want="00000000000004c1 1 read-only"
+  [[ "$rights" == "$want" ]] || fail "$svc has more rights than it needs ('$rights', expected '$want')"
+done
+pass "every container has a read-only file system and no spare rights"
+
 # Access rules and the review workflow, end to end (ADR-0009).
 log "Workflow checks"
 "${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/seed_smoke_users.py
@@ -211,6 +237,26 @@ warnings="$("${COMPOSE[@]}" logs --no-color mongodb | grep -c 'Document would fa
 unset_schemas="$("${COMPOSE[@]}" logs --no-color | grep -cE 'schemas_not_allowed|schemas_failed' || true)"
 [[ "$unset_schemas" == 0 ]] || fail "a service could not set the schemas of its collections"
 pass "stored documents fit their collections' schemas"
+
+# asset-svc can ask the video worker what it is busy with (the media page does).
+"${COMPOSE[@]}" exec -T asset-svc python -c '
+from celery_app import celery_app
+assert celery_app.control.inspect(timeout=5).active(), "no worker answered"
+' || fail "the video worker didn't answer asset-svc"
+pass "the video worker answers asset-svc"
+
+# Redis answers nobody without a password, and refused no service anything while
+# all of the above ran: each has the rights it needs (redis/*.users).
+for redis in redis redis-cache; do
+  grep -q NOAUTH <<<"$("${COMPOSE[@]}" exec -T "$redis" redis-cli dbsize 2>&1)" || fail "$redis answers without a password"
+  refused="$("${COMPOSE[@]}" exec -T "$redis" sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD_ADMIN redis-cli acl log 20')"
+  [[ -z "${refused//[[:space:]]/}" ]] || fail "$redis refused a service something it asked for: $refused"
+done
+pass "each service has its own Redis user, with the rights it needs"
+
+# Kafka too (kafka/start.sh).
+"${COMPOSE[@]}" exec -T auth-svc python - < scripts/ci/kafka_login_check.py || fail "Kafka's sign-in"
+pass "Kafka lets a service in with its own password only"
 
 # Only nginx may publish ports to the host in production.
 exposed="$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)"

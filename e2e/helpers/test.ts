@@ -72,6 +72,8 @@ interface WorkerFixtures {
   admin: Api
 }
 
+export type Fixtures = TestFixtures & WorkerFixtures
+
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   extraHTTPHeaders: async ({}, use) => use({ 'X-Forwarded-For': clientAddress() }),
 

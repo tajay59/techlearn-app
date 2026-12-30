@@ -5,10 +5,10 @@
 # (libs/techlearn-common, problems.py) and from Kong (kong/kong.yml): README
 # section 5, decision A-2.
 
-contract_version: 0.10.0
+contract_version: 0.12.0
 
 footer: |
-  **Contract version** 0.10.0 describes the code as released in 0.14.0. Conventions,
+  **Contract version** 0.12.0 describes the code as released in 0.15.1. Conventions,
   authentication, rate limits and the change policy are in
   [docs/api/README.md](README.md); events and WebSockets are in
   [events.asyncapi.yaml](events.asyncapi.yaml).
@@ -82,7 +82,7 @@ responses:
           status: 401
           detail: Invalid token
   Forbidden:
-    description: The caller's role, or a rule in `x-access`, doesn't allow this.
+    description: The caller's role, or the operation's own rule, doesn't allow this.
     content:
       application/problem+json:
         schema: {$ref: '#/components/schemas/Problem'}
@@ -135,7 +135,7 @@ responses:
         schema: {$ref: '#/components/schemas/LockedProblem'}
   TooManyRequests:
     description: |
-      A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+      A rate limit was reached: Kong's or the service's own. The type
       is `rate-limited`, or `account-locked` after too many failed sign-ins.
     headers:
       Retry-After:

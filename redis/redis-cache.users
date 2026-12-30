@@ -1,0 +1,14 @@
+# Who may do what in the cache Redis (redis/start.sh); redis.users says how.
+
+# Rate limits. Kong counts with small scripts, which may use only these too.
+kong ~ratelimit:* +get +eval +exists +incr +incrby +expire +expireat
+
+# Lists and counts of the reader, live values, and messages to open pages
+tutorial_svc ~tutorials:published:* ~tutorials:public_stats ~tracks:list ~poll:* ~mqtt:public_topics ~mqtt:topics:rev ~mqtt:topics:requested %R~mqtt:latest:* &notifications:* &sessions:ended:* &mqtt:* &ws:hub:* +get +set +setex +ttl +incrby +expire +exists +del +scan +sadd +sismember +zadd +multi +exec +subscribe +unsubscribe +publish
+
+settings_svc ~cache:theme ~cache:banners +get +setex +del
+
+shop_svc ~shop:* +get +setex +scan +unlink
+
+# Live values and the state of each broker
+mqtt_svc ~mqtt:* &mqtt:* +get +set +del +incrby +expire +keys +lrange +lpush +ltrim +zrevrange +zremrangebyscore +eval +publish +multi +exec

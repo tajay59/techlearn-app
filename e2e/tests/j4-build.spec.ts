@@ -375,7 +375,10 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
         await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
         await b.drawer.getByLabel('Subtitle text').fill('With one resistor')
         await b.drawer.getByRole('tab', { name: 'Container' }).click()
-        await b.drawer.getByRole('button', { name: 'Image', exact: true }).click()
+        await b.drawer
+          .getByRole('group', { name: 'Background', exact: true })
+          .getByRole('button', { name: 'image', exact: true })
+          .click()
         await b.upload(
           b.drawer.getByRole('button', { name: 'Choose from library' }).first(),
           file('resistor.png'),
@@ -638,11 +641,8 @@ test('TC-BLK-05 Annotated code', async ({ roundTrip }) => {
           ['1', 'The pin'],
           ['2', 'Show it'],
         ]) {
-          await b.drawer
-            .getByRole('button', { name: /^Annotations/ })
-            .getByRole('button', { name: 'Add' })
-            .click()
-          await b.field('Start line').filter({ visible: true }).fill(line)
+          await b.sectionButton(/^Annotations/, 'Add').click()
+          await b.field('Start line').fill(line)
           await b.fill('Short title', note)
         }
       },
@@ -700,7 +700,8 @@ test('TC-BLK-06 Quiz, poll, tabs, accordion, timeline and procedure', async ({ r
           await expect(add).toHaveCount(1)
           await add.click()
           const choices = b.page
-            .locator('.v-overlay--active')
+            .getByText('Choose block type')
+            .locator('..')
             .getByRole('button', { name: 'Paragraph' })
             .filter({ visible: true })
           await choices.click()
@@ -814,22 +815,14 @@ test('TC-BLK-07 Flashcard deck, image hotspot and comparison table', async ({ ro
       name: 'Comparison Table',
       set: async b => {
         await b.fill('e.g. Microcontroller Comparison', 'Two boards')
-        const add = (name: RegExp) =>
-          b.drawer.getByRole('button', { name }).getByRole('button', { name: 'Add' }).click()
         for (const n of [1, 2]) {
-          await add(/^Columns/)
-          await b.drawer
-            .getByText(`Column ${n}`, { exact: true })
-            .locator('xpath=following::button[1]')
-            .click()
+          await b.sectionButton(/^Columns/, 'Add').click()
+          await b.drawer.getByRole('button', { name: 'Column settings' }).last().click()
           await b.fill('e.g. ATmega328P', `Board ${n}`)
         }
         for (const n of [1, 2, 3]) {
-          await add(/^Rows/)
-          await b.drawer
-            .getByText(`Row ${n}`, { exact: true })
-            .locator('xpath=following::button[1]')
-            .click()
+          await b.sectionButton(/^Rows/, 'Add').click()
+          await b.drawer.getByRole('button', { name: 'Row settings' }).last().click()
           await b.fill('e.g. Clock Speed', `Measure ${n}`)
           await b.fill('Value (markdown supported)', `value ${n}`)
         }

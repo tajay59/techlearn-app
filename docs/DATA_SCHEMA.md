@@ -123,7 +123,7 @@ Dates are BSON dates in UTC, in fields named `…_at`. Values outside MongoDB ar
 | MongoDB 9.0, database `techlearn` | All records (section 5). Each service signs in as its own user (`auth_svc`, `user_svc`, …) with `readWrite` on `techlearn` and `collMod` on the collections it owns, created by `mongo/init/10-service-users.js` | Volume `mongodb_data` | Journaled; a single node, no replica | Nightly, encrypted; the newest 7 kept on the same server |
 | Redis 7, durable (`redis`) | Locks, codes, socket tickets, asset-svc's counters, the video job queue (section 7) | Volume `redis_data` | An append-only file, written every second. Never evicts: when full (128 MB in development, 32 MB on the shared server), writes fail | No |
 | Redis 7, cache (`redis-cache`) | Caches, Kong's rate-limit counters, live MQTT values, pub/sub channels (section 7) | Memory only | Lost on restart. Evicts the least recently used keys when full (128 MB in development, 64 MB on the shared server) | No, by design |
-| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited` | Container storage | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
+| Kafka | Events in flight, including one-time codes on `email.otp` and invitation links on `email.user_invited`; the services' Kafka users | The `kafka_data` volume; each service signs in as its own user ([ADR-0033](adr/0033-a-user-for-each-service-on-redis-and-kafka.md)) | `email.otp` 1 hour; `email.account_notice` and `email.user_invited` 1 day; other topics 7 days (the broker's default) | No, by design |
 | File storage | Uploaded originals, optimised images, thumbnails, transcoded videos (section 8) | Volumes `techlearn_assets` and `techlearn_videos`, or an S3/R2 bucket (`STORAGE_BACKEND=s3`, [ADR-0015](adr/0015-pluggable-file-storage.md)) | Disk | The volumes: nightly, encrypted, with MongoDB |
 | Mosquitto | Nothing yet: it refuses every client until device credentials are built ([ADR-0013](adr/0013-internal-mosquitto-broker-with-device-credentials.md)). Then the credentials and retained messages | Volume `mosquitto_data` | Disk | No |
 | Browser | Unsaved builder work, reading progress, the shop cart, the refresh-token cookie, the access token (section 9) | Each person's browser | Until cleared | Not applicable |
@@ -513,7 +513,7 @@ A single document, `_id: "platform"`. Every read and write uses the filter `{}`.
 | `theme.font_family` | string | ✓ | One of five CSS font-family values, default `Geist, system-ui, sans-serif`. Older documents have `Inter`, which nobody chose; it is read as the default |
 | `theme.border_radius` | string | ✓ | `0px`, `3px`, `6px` (default), `10px`, `16px` or `24px`. Older documents have `8px`, read as `6px` |
 | `theme.brand_secondary`, `.brand_accent`, `.background`, `.surface`, `.text_primary`, `.text_secondary`, `.hero_bg`, `.code_theme` | string | ✓ | No longer used. Kept because releases up to 0.14 read them |
-| `video_max_upload_mb` | int | ✓ | Greater than 0. Saved but not used: asset-svc checks its own `VIDEO_MAX_UPLOAD_MB` setting instead (PRD MED-3) |
+| `video_max_upload_mb` | int | ✓ | 1 to 2000. The largest video asset-svc accepts (PRD MED-3). Without a settings document it uses its own `VIDEO_MAX_UPLOAD_MB` |
 | `open_registration` | bool | ✓ | Read by auth-svc at sign-up |
 | `site_name` | string | ✓ | 1–200 characters |
 | `site_description` | string | ✓ | Up to 500 characters |
@@ -978,29 +978,29 @@ Search leaves out callouts, notes, section headings, tables and most other text 
 - that block IDs aren't empty;
 - that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
 
-It leaves out what `style` may not set, and checks only the names, addresses and element names in `props`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+It leaves out what `style` may not set, and checks only the names, addresses and element names in `props`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422; nginx refuses a save over 2 MB before that, with a 413. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
 
 ### 6.6 Schema versions and migrations
 
-**How migrations run.** When the builder loads a tree (from the server or from IndexedDB), `frontend/src/utils/blockMigrations.ts` upgrades it, and the next save stores it at the current version. Each step changes a prop only if the old prop is there and the new one isn't. The exception is 1.5 → 1.6, which rebuilds every accordion item and empties its `blockIds`.
+**How migrations run.** When the builder loads a tree (from the server or from IndexedDB), `frontend/src/utils/blockMigrations.ts` upgrades it, and the next save stores it at the current version. Each step changes a prop only if the old prop is there and the new one isn't. The exception is 1.5 → 1.6, which rebuilds the accordion items that have no `blockIds`. After the steps, whatever the version, `image`, `video` and `code_block` get today's names back (`asset_id`, `source_type`, `embed_url`, `line_numbers`, `copy_button`, `highlight_lines`, `line_height`), in `children` too: the first step renamed them until 0.15.0, and pages were saved like that. A tree in today's shape under an older number must come through unchanged: the pages written by `seed_tutorials.py` and `home_tracks_2026_12.py` until 0.15.0 say 1.0.
 
 | From → to | Changes |
 |---|---|
-| 1.0 → 1.1 | `image`: `asset_id` → `src`. `video`: `source_type` → `sourceType`, `embed_url` → `embedUrl`. `code_block`: `line_numbers` → `lineNumbers`, `copy_button` → `showCopy`, `highlight_lines` → `highlightLines`, `line_height` → `lineHeight`. `math_equation`: `latex` → `latex_source`; `displayMode` or `display` → `display_mode`. `mermaid`: `diagram` → `diagram_source`. MQTT blocks: `broker_id` → `brokerId`, `chart_type` → `chartType`, `window_seconds` → `windowSeconds`, `decimal_places` → `decimals`, `display_mode` → `displayMode` |
+| 1.0 → 1.1 | `math_equation`: `latex` → `latex_source`; `displayMode` or `display` → `display_mode`. `mermaid`: `diagram` → `diagram_source`. MQTT blocks: `broker_id` → `brokerId`, `chart_type` → `chartType`, `window_seconds` → `windowSeconds`, `decimal_places` → `decimals`, `display_mode` → `displayMode` |
 | 1.1 → 1.2 | `quiz`: `passScore` → `pass_score`, `showAnswers` → `show_answers`, `allowRetry` → `retry` |
 | 1.2 → 1.3 | `hero`: the flat `titleStyle` and `subtitleStyle` become `titleConfig` and `subtitleConfig` (text configuration) |
 | 1.3 → 1.4 | `poll`: `showResults` → `show_results_after` |
 | 1.4 → 1.5 | `tabs`: `tab_labels` → `tabs[]` (`id`, `label`, `align`, `blockIds`); `defaultTab` → `default_tab`; `tabStyle` → `tab_style`; `children_map` dropped |
-| 1.5 → 1.6 | `accordion`: items become `{id, title, align, blockIds: []}`, and the old text bodies are dropped; `defaultOpen` → `default_open` (emptied); `flush` dropped |
+| 1.5 → 1.6 | `accordion`: items become `{id, title, align, blockIds}`, and an item's old text becomes a paragraph block; `defaultOpen` → `default_open` (emptied); `flush` dropped |
 | 1.6 → 1.7 | `timeline`: `layout` → `side`; `connectorStyle` and `showDots` dropped; event `color` → `dot_color`, `date` → `opposite`, `description` → `body` |
 | 1.7 → 1.8 | `button`: `actionType` → `action_type`, `newTab` → `new_tab`, `icon` → `icon_start`; `style` → `variant` and `color`; sizes `sm`, `md`, `lg` → `small`, `default`, `large` |
 | Planned: 1.8 → 1.9 | `poll`: `options` and `choices` become one list of `{id, text}`; `show_results_after` goes (C-9). It waits a release: release 0.14.0 shows options as texts, and empties accordions in a tree whose version it doesn't know. This release reads the new form already |
 
 Gaps (DATA-10):
-- Migrations upgrade only the top-level `layout`, never `children`.
+- The steps upgrade only the top-level `layout`, never `children`.
 - The viewer doesn't migrate: readers get the stored tree exactly as it was saved.
 - The server doesn't know the current version.
-- A tree without a version, or with an unknown one, runs every step, including the one that empties accordions. One of a later version than the builder knows is left as it is.
+- A tree without a version, or with an unknown one, runs every step. One of a later version than the builder knows is left as it is.
 
 ---
 
@@ -1015,6 +1015,8 @@ Which instance each service uses:
 - tutorial-svc: durable for locks and socket tickets, cache for everything else.
 - settings-svc, shop-svc, mqtt-svc and Kong: cache only.
 - user-svc, search-svc and notif-svc: none.
+
+Each signs in as its own user, which may use its own keys only ([ADR-0033](adr/0033-a-user-for-each-service-on-redis-and-kafka.md)). A new key needs a line in `redis/redis.users` or `redis/redis-cache.users` as well as one in this table.
 
 | Key | Instance | Owner | Value | Expires |
 |---|---|---|---|---|

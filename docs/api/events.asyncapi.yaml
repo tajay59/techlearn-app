@@ -7,13 +7,13 @@ asyncapi: 3.1.0
 id: urn:techlearn:events
 info:
   title: TechLearn Events and Real-Time API
-  version: 0.10.0
+  version: 0.12.0
   description: |
     Everything TechLearn sends that is not a plain HTTP request and response: Kafka
     events between services, Redis pub/sub channels, the two WebSockets, the video
     progress stream (server-sent events) and MQTT.
 
-    **Contract version** 0.10.0 describes the code as released in 0.14.0, as the
+    **Contract version** 0.12.0 describes the code as released in 0.15.1, as the
     OpenAPI files in this folder do. The conventions, findings (`API-n`), decisions
     (`A-n`) and the change policy are in [README.md](README.md).
 
@@ -21,7 +21,7 @@ info:
 
     | Transport | Where | Who uses it |
     |---|---|---|
-    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (17 topics) |
+    | Kafka | `kafka:9092`, internal network only; each service signs in as its own user (ADR-0033) | Services tell each other what happened (17 topics) |
     | Redis pub/sub | `redis-cache` and `redis`, internal | Live messages on their way to browsers |
     | WebSocket | `/ws/notifications`, `/ws/mqtt` | Browsers: in-app notifications and live MQTT values |
     | Server-sent events | `/api/v1/assets/{asset_id}/events` | Browsers: video transcoding progress |
@@ -99,7 +99,8 @@ servers:
     protocolVersion: '3.9'
     description: |
       Confluent Platform 7.9 (Kafka 3.9) in KRaft mode: one node, broker and
-      controller, without ZooKeeper (ADR-0023). Plain text on the internal Docker
+      controller, without ZooKeeper (ADR-0023). Each service signs in with
+      SCRAM-SHA-512 as its own user (ADR-0033). Plain text on the internal Docker
       network. Not reachable from outside.
     tags:
       - name: kafka

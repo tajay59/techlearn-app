@@ -4,13 +4,13 @@
 openapi: 3.1.0
 info:
   title: TechLearn Settings Service API
-  version: 0.10.0
+  version: 0.12.0
   description: |
     Platform settings (one document), the global theme, the home page's banner
     slides, and font pairings for the builder. Prefixes `/api/v1/settings` and
     `/api/v1/font-pairings`.
 
-    **Contract version** 0.10.0 describes the code as released in 0.14.0. Conventions,
+    **Contract version** 0.12.0 describes the code as released in 0.15.1. Conventions,
     authentication, rate limits and the change policy are in
     [docs/api/README.md](README.md); events and WebSockets are in
     [events.asyncapi.yaml](events.asyncapi.yaml).
@@ -87,8 +87,8 @@ paths:
         font that isn't offered (`theme` in the schema). A `brand_primary` without a
         `brand_primary_dark` removes the stored dark colour, which is then derived
         from the light one again. Publishes `settings.theme_updated` when the theme changes.
-        `video_max_upload_mb` is stored and shown, but uploads are limited by
-        asset-svc's own `VIDEO_MAX_UPLOAD_MB` (finding API-9).
+        `video_max_upload_mb`, 1 to 2000, is the largest video that may be uploaded
+        from then on.
       operationId: update_settings_api_v1_settings_put
       x-source: services/settings-svc/routers/settings.py:update_settings
       x-roles:
@@ -362,7 +362,7 @@ components:
             status: 401
             detail: Invalid token
     Forbidden:
-      description: The caller's role, or a rule in `x-access`, doesn't allow this.
+      description: The caller's role, or the operation's own rule, doesn't allow this.
       content:
         application/problem+json:
           schema:
@@ -422,7 +422,7 @@ components:
             $ref: '#/components/schemas/LockedProblem'
     TooManyRequests:
       description: |
-        A rate limit was reached: Kong's (`x-rate-limit`) or the service's own. The type
+        A rate limit was reached: Kong's or the service's own. The type
         is `rate-limited`, or `account-locked` after too many failed sign-ins.
       headers:
         Retry-After:
@@ -651,7 +651,7 @@ components:
           description: When false, sign-up answers 403.
         video_max_upload_mb:
           type: integer
-          description: Has no effect (finding API-9).
+          description: The largest video that may be uploaded, in MB.
         theme:
           $ref: '#/components/schemas/ThemeUpdate'
         banners:
@@ -711,6 +711,7 @@ components:
         video_max_upload_mb:
           anyOf:
           - type: integer
+            maximum: 2000.0
             exclusiveMinimum: 0.0
           - type: 'null'
           title: Video Max Upload Mb
