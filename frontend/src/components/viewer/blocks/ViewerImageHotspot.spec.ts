@@ -28,6 +28,13 @@ beforeEach(() => {
 })
 afterEach(() => wrapper.unmount())
 
+it('has the number that it shows in its name', async () => {
+  const props = { ...block.props, pin_style: 'numbered' }
+  await wrapper.setProps({ block: { ...block, props } as unknown as AnyBlock })
+  expect(pin(0).text()).toBe('1')
+  expect(pin(0).attributes('aria-label')).toBe('1. Reset')
+})
+
 it('names each pin, and opens its card with a tap or a click', async () => {
   expect(pin(0).attributes('aria-label')).toBe('Reset')
   expect(pin(1).attributes('aria-label')).toBe('Point 2')

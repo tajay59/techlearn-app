@@ -45,6 +45,7 @@ test('TC-BLD-09 Style a block', async ({ page: reader, newPerson, newTutorial, o
   await expectAccessible(page, 'builder: box settings')
 
   await builder.edit(builder.blocks.nth(1))
+  await builder.section('Typography')
   await builder.field('Text color').fill('#7a1fa2')
   await drawer.getByRole('combobox', { name: 'Font family' }).fill('Lora')
   await page.getByRole('option', { name: 'Lora', exact: true }).click()
@@ -100,8 +101,8 @@ test('TC-BLD-10 The site theme is the default', async ({
   })
   const page = await openAs(author.session)
   const builder = await Builder.open(page, made.id)
-  const plain = builder.blocks.nth(0).getByRole('button', { name: 'Plain' })
-  const coloured = builder.blocks.nth(1).getByRole('button', { name: 'Coloured' })
+  const plain = builder.blocks.nth(0).getByRole('button', { name: 'Plain', exact: true })
+  const coloured = builder.blocks.nth(1).getByRole('button', { name: 'Coloured', exact: true })
   const own = 'rgb(176, 0, 32)'
   const themed = 'rgb(11, 79, 58)'
   await expect(plain).toBeVisible()
@@ -196,8 +197,10 @@ test('TC-BLD-26 Poor text contrast is flagged', async ({ newPerson, newTutorial,
   const builder = await Builder.open(page, made.id)
   const { drawer } = builder
   await builder.edit(builder.blocks.nth(0))
+  await builder.section('Typography')
   await builder.field('Text color').fill('#cccccc')
-  await drawer.getByRole('button', { name: 'Accessibility', exact: true }).click()
+  await expect(drawer.getByText('Hard to read here')).toBeVisible()
+  await builder.section('Accessibility')
   await expect(drawer.getByText('1.61:1')).toBeVisible()
   await expect(drawer.getByText('fail', { exact: true })).toBeVisible()
   await expectAccessible(page, 'builder: contrast')

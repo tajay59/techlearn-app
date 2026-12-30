@@ -226,7 +226,7 @@ test('TC-BLD-05 Add blocks to the page', async ({ author, newTutorial, openAs })
   await expect(builder.blocks.nth(0)).toContainText('Your paragraph text here…')
   await expect(builder.blocks.nth(1)).toContainText('Add your note here.')
   await builder.edit(builder.blocks.nth(1))
-  await expect(builder.drawer.getByText('Callout', { exact: true })).toBeVisible()
+  await expect(builder.drawer.getByRole('heading', { name: 'Callout settings' })).toBeVisible()
   await expectAccessible(page, 'builder: settings')
 })
 
@@ -368,11 +368,8 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       group: 'Content',
       name: 'Hero',
       set: async b => {
-        await b.drawer.getByRole('button', { name: 'Title', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).first().click()
         await b.drawer.getByLabel('Title text').fill('Light an LED')
-        await b.drawer.getByRole('button', { name: 'Subtitle', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
+        await b.section('Subtitle')
         await b.drawer.getByLabel('Subtitle text').fill('With one resistor')
         await b.drawer.getByRole('tab', { name: 'Container' }).click()
         await b.drawer
@@ -394,7 +391,6 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       name: 'Section Heading',
       set: async b => {
         await b.drawer.getByRole('button', { name: 'H3', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
         await b.drawer.getByLabel('Section title text').fill('The parts')
       },
       shows: async block => {
@@ -406,7 +402,6 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       name: 'Heading',
       set: async b => {
         await b.drawer.getByRole('button', { name: 'H4', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
         await b.drawer.getByLabel('Heading text').fill('The circuit')
       },
       shows: async block => {
@@ -714,7 +709,9 @@ test('TC-BLK-06 Quiz, poll, tabs, accordion, timeline and procedure', async ({ r
         await third.focus()
         await page.keyboard.press('Enter')
         await expect(third).toHaveAttribute('aria-selected', 'true')
-        await expect(block.getByText('New paragraph.').filter({ visible: true })).toHaveCount(1)
+        await expect(
+          block.getByText('Your paragraph text here…').filter({ visible: true }),
+        ).toHaveCount(1)
       },
     },
     {

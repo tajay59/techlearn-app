@@ -44,6 +44,12 @@ function onFocus(e: FocusEvent, pin: HotspotPin) {
   }
 }
 
+/** With the number, where the pin shows it: people who speak to their computer say what they see. */
+function pinName(pin: HotspotPin, idx: number): string {
+  if (!pin.label) return `Point ${idx + 1}`
+  return pinStyle.value === 'numbered' ? `${idx + 1}. ${pin.label}` : pin.label
+}
+
 function onClick(e: MouseEvent, pin: HotspotPin) {
   const byKeyboard = e.detail === 0
   if (pinnedId.value === pin.id || (byKeyboard && openId.value === pin.id)) return close()
@@ -123,7 +129,7 @@ onUnmounted(() => {
             backgroundColor: pin.color || 'var(--brand-primary)',
             color: textOn(pin.color || 'var(--brand-primary)', 'white'),
           }"
-          :aria-label="pin.label || `Point ${idx + 1}`"
+          :aria-label="pinName(pin, idx)"
           :aria-expanded="openId === pin.id"
           :aria-controls="openId === pin.id ? `${block.id}-${pin.id}` : undefined"
           @focus="onFocus($event, pin)"

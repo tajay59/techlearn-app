@@ -75,6 +75,13 @@ export class Builder {
     }
   }
 
+  /** Open a section of the settings, unless it is open already. */
+  async section(name: string): Promise<void> {
+    const button = this.drawer.getByRole('button', { name, exact: true })
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+  }
+
   /** The box with this name in the settings, in sight. A colour has two: this is
    *  its text, not the swatch beside it. */
   field(name: string): Locator {
@@ -102,7 +109,7 @@ export class Builder {
   /** Open the asset library from a block's settings, or from the top bar. */
   async openLibrary(open = this.bar.getByTitle('Asset library')): Promise<Locator> {
     await open.click()
-    const library = this.page.getByRole('dialog').filter({ hasText: 'Asset library' })
+    const library = this.page.getByRole('dialog', { name: 'Asset library' })
     await expect(library.getByRole('button', { name: 'Upload', exact: true })).toBeVisible()
     return library
   }

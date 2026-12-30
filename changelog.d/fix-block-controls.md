@@ -15,3 +15,4 @@
 - A block hidden inside tabs or an accordion isn't shown to readers.
 - Blocks added inside tabs or an accordion start with the same settings as on the page. A video or carousel without them has its controls, arrows and dots.
 - The settings of a table and a button show "Striped rows" and "Open in new tab" as readers get them.
+- A numbered pin of an image hotspot has its number in its name, for people who use a screen reader or speak to their computer.
