@@ -106,6 +106,8 @@ services:
       # as nginx does, and don't use the old one meanwhile.
       KONG_DNS_VALID_TTL: "10"
       KONG_DNS_STALE_TTL: "0"
+      # No usage statistics (request counts, versions) to Kong's makers
+      KONG_ANONYMOUS_REPORTS: "off"
     volumes:
       - ./kong/kong.yml:/kong/kong.yml:ro
     depends_on:
