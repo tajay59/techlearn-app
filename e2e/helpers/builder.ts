@@ -16,6 +16,8 @@ export class Builder {
   readonly versions: Locator
   /** Says that the last change is only in this browser. */
   readonly onlyHere: Locator
+  /** Says so after a save that failed, until one succeeds. */
+  readonly saveFailed: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -26,7 +28,8 @@ export class Builder {
     this.undo = this.bar.getByRole('button', { name: /^Undo/ })
     this.redo = this.bar.getByRole('button', { name: /^Redo/ })
     this.versions = page.getByRole('complementary').filter({ hasText: 'Version History' })
-    this.onlyHere = this.bar.getByText(/^Saved locally/)
+    this.onlyHere = this.bar.getByText(/^Unsaved/)
+    this.saveFailed = this.bar.getByText('Save failed: try again')
   }
 
   /** Open a tutorial and wait until it can be changed. */

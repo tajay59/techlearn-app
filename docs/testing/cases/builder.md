@@ -149,7 +149,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 1. Save, then change a block.
 2. Try to leave the builder.
 
-**Expected:** After step 1 the indicator says "Unsaved changes". Step 2 warns that there are unsaved changes kept only on this device. Today the indicator shows nothing and there is no warning (FLOW-9; decided by APD F-7).
+**Expected:** After step 1 the indicator says "Unsaved". Step 2 warns that there are unsaved changes kept only on this device. Today there is no warning (FLOW-9; decided by APD F-7).
 
 ### TC-BLD-16 A failed save is reported
 
@@ -157,7 +157,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Change a block, take the browser offline, and choose Save.
 
-**Expected:** An error says the save failed and the changes are still on this device; going back online and saving works. Today the message says "Not saved" and the reason, but not that the changes are still on this device (FLOW-9).
+**Expected:** An error says the save failed and the changes are still on this device, and the indicator says "Save failed: try again" until a save succeeds; going back online and saving works. Today the message says "Not saved" and the reason, but not that the changes are still on this device (FLOW-9).
 
 ### TC-BLD-17 Get unsaved work back after a crash
 
