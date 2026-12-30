@@ -94,7 +94,10 @@ it('sorts the whole library on the server, not only the files already here', asy
   await button('Load more')!.trigger('click')
   await flushPromises()
   const lists = get.mock.calls.filter(([path]) => path === '/assets')
-  expect(lists.slice(1).map(([, o]) => o?.params.sort)).toEqual(['name', 'name'])
+  expect(lists.slice(1).map(([, o]) => (o?.params as { sort?: string }).sort)).toEqual([
+    'name',
+    'name',
+  ])
 })
 
 it('refuses a dropped file of another kind before it is uploaded', async () => {

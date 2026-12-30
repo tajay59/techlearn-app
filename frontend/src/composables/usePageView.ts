@@ -20,7 +20,7 @@ window.addEventListener('resize', () => (windowWidth.value = window.innerWidth))
  *  there. By the page's width, not the block's: a text in a tab is narrow on a
  *  computer too. */
 export function usePageView() {
-  const view = inject(pageViewKey, ref({}))
+  const view = inject(pageViewKey, ref<PageView>({}))
   const screen: ComputedRef<Breakpoint> = computed(() => {
     const width = view.value.width ?? windowWidth.value
     return width <= MOBILE ? 'mobile' : width <= TABLET ? 'tablet' : 'desktop'

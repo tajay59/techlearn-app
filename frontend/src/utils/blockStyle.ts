@@ -58,7 +58,7 @@ export function blockStyle(style: unknown): Record<string, string> {
   return Object.fromEntries(
     Object.entries(style ?? {}).filter(
       ([name, value]) =>
-        Object.hasOwn(NAMES, name) &&
+        BLOCK_STYLE_NAMES.includes(name) &&
         (typeof value === 'number' || (typeof value === 'string' && value !== '')),
     ),
   )
