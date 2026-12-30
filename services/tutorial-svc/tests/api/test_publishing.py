@@ -245,7 +245,7 @@ async def test_the_only_admin_may_approve_their_own_and_it_is_recorded(api, db, 
     assert (await act(api, tutorial_id, "approve", admin)).status_code == 200
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
     assert stored["workflow"]["approved_own"] is True
-    assert stored["workflow"]["approved_by"] == admin.id
+    assert stored["workflow"]["approved_by"] == ObjectId(admin.id)
 
 
 async def test_the_only_editor_may_not_approve_their_own(api, db, tokens):
@@ -276,7 +276,7 @@ async def test_out_of_the_archive_readers_wait_for_a_new_review(api, db, tokens)
     assert await reads(api, db, tutorial_id) is None
     assert (await act(api, tutorial_id, "publish", admin)).status_code == 409
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
-    assert stored["workflow"]["unarchived_by"] == admin.id
+    assert stored["workflow"]["unarchived_by"] == ObjectId(admin.id)
 
 
 # Who may do what, from which status, where it leads and what it announces

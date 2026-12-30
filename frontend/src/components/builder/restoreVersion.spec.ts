@@ -55,7 +55,7 @@ it('restores at once when everything is saved', async () => {
   await restore()
   expect(openQuestion.value).toBeNull()
   expect(calls).toEqual(['post restore'])
-  expect(toastQueue.value.at(-1)?.summary).toBe('Restored to v3')
+  expect(toastQueue.value[toastQueue.value.length - 1]?.summary).toBe('Restored to v3')
 })
 
 it('asks about unsaved changes, and saves them as a version first', async () => {
