@@ -316,7 +316,7 @@ jobs:
     # Only spend ~10 minutes building images once the quick checks pass.
     needs: [python-lint, pre-commit, python-test, common-test, frontend, secret-scan, dependency-scan]
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -326,6 +326,6 @@ jobs:
           KEEP_STACK: "1"   # the browser tests use it next (TC-3)
       - uses: ./.github/actions/browser-tests
         with:
-          browsers: chromium
+          browsers: all   # for this test pull request only
       - name: Scan the images (Trivy; fails on High or Critical with a fix)
         run: scripts/ci/scan-images.sh
