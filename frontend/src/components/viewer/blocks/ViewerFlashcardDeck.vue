@@ -50,12 +50,13 @@ const isComplete = computed(
   () => known.value.size === allCards.value.length && allCards.value.length > 0,
 )
 
-function go(delta: number) {
-  if (!deck.value.length) return
-  currentIdx.value = (currentIdx.value + delta + deck.value.length) % deck.value.length
+function show(index: number) {
+  const n = deck.value.length
+  currentIdx.value = n ? (index + n) % n : 0
   isFlipped.value = false
   showHint.value = false
 }
+const go = (delta: number) => show(currentIdx.value + delta)
 
 function flip() {
   if (!currentCard.value) return
@@ -92,8 +93,8 @@ function markKnown(card: FlashCard) {
   known.value.add(card.id)
   learning.value.delete(card.id)
   saveProgress({ card_id: card.id, known: true })
-  if (currentIdx.value >= deck.value.length - 1) currentIdx.value = 0
-  else go(1)
+  // "Review only" has just dropped this card, so the next one is in its place
+  show(reviewOnly.value ? currentIdx.value : currentIdx.value + 1)
 }
 
 function markLearning(card: FlashCard) {
@@ -236,23 +237,20 @@ async function saveProgress(
 
       <template v-else-if="currentCard">
         <!-- Card scene (3D flip) -->
-        <div class="card-scene w-full mb-4" style="perspective: 1000px; min-height: 220px">
+        <!-- The faces share one place, so the card is as tall as the longer one.
+             A new card is a new element: turning the old one back would show
+             the next answer on its way. -->
+        <div ref="cardRef" class="card-scene mb-4 w-full">
           <div
-            ref="cardRef"
+            :key="currentCard.id"
             class="card w-full cursor-pointer"
             :class="{ flipped: isFlipped }"
-            style="
-              transform-style: preserve-3d;
-              transition: transform 0.5s;
-              position: relative;
-              min-height: 220px;
-            "
             @click="flip"
           >
             <!-- Front -->
             <div
               class="card-face rounded-brand border border-b-border2 bg-b-card flex flex-col items-center justify-center p-6 text-center"
-              style="backface-visibility: hidden; position: absolute; inset: 0"
+              :inert="isFlipped || undefined"
             >
               <!-- Tag -->
               <VChip
@@ -288,13 +286,8 @@ async function saveProgress(
 
             <!-- Back -->
             <div
-              class="card-face rounded-brand border border-brand bg-b-card flex flex-col items-center justify-center p-6 text-center"
-              style="
-                backface-visibility: hidden;
-                position: absolute;
-                inset: 0;
-                transform: rotateY(180deg);
-              "
+              class="card-face card-back rounded-brand border border-brand bg-b-card flex flex-col items-center justify-center p-6 text-center"
+              :inert="!isFlipped || undefined"
             >
               <VChip
                 v-if="p.show_tags !== false && currentCard.tag"
@@ -384,7 +377,28 @@ async function saveProgress(
 </template>
 
 <style scoped>
-.card.flipped {
+.card-scene {
+  perspective: 1000px;
+}
+.card {
+  display: grid;
+  min-height: 220px;
+  transform-style: preserve-3d;
+  transition: transform 0.5s;
+}
+.card-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  backface-visibility: hidden;
+}
+.card.flipped,
+.card-back {
   transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }
 </style>

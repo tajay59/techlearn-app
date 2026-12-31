@@ -95,7 +95,7 @@ async def test_authors_see_their_own_files_and_editors_everyones(
         ("oldest", ["board wiring.png", "Lab tour.mp4", "resistor codes.pdf", "wiring guide.pdf"]),
         ("largest", ["Lab tour.mp4", "board wiring.png", "wiring guide.pdf", "resistor codes.pdf"]),
         ("smallest", ["resistor codes.pdf", "wiring guide.pdf", "board wiring.png", "Lab tour.mp4"]),
-        ("name", ["Lab tour.mp4", "board wiring.png", "resistor codes.pdf", "wiring guide.pdf"]),
+        ("name", ["board wiring.png", "Lab tour.mp4", "resistor codes.pdf", "wiring guide.pdf"]),
     ],
 )  # fmt: skip
 async def test_each_order_holds_across_pages(api, library, tokens, sort, expected):
@@ -126,6 +126,11 @@ async def test_files_alike_are_each_listed_once_across_pages(
         ({"q": "WIRING"}, {"board wiring.png", "wiring guide.pdf"}),
         ({"q": "wiring", "type": "pdf"}, {"wiring guide.pdf"}),
         ({"q": "transistor"}, set()),
+        ({"q": "wir pdf"}, {"wiring guide.pdf"}),  # each word, and part of one
+        ({"q": "breadboard"}, {"Lab tour.mp4"}),  # its description
+        ({"q": "benc"}, {"Lab tour.mp4", "wiring guide.pdf"}),  # a tag
+        ({"q": "w.ring"}, set()),
+        ({"q": "("}, set()),
         ({"tag": " bench "}, {"Lab tour.mp4", "wiring guide.pdf"}),
         ({"tag": "ben"}, set()),
         ({"purpose": "product"}, {"resistor codes.pdf"}),
@@ -138,6 +143,9 @@ async def test_filters_and_search(api, db, library, tokens, params, expected):
         )
     await db.assets.update_one(
         {"original_name": "resistor codes.pdf"}, {"$set": {"purpose": "product"}}
+    )
+    await db.assets.update_one(
+        {"original_name": "Lab tour.mp4"}, {"$set": {"alt_text": "A Breadboard"}}
     )
     page = await listed(api, tokens.user("editor"), **params)
     assert {a["original_name"] for a in page["data"]} == expected

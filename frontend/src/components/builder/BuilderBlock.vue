@@ -1,6 +1,7 @@
 <template>
   <div
-    class="gs-block group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
+    :data-block-id="block.id"
+    class="gs-block block-box group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
     :class="{
       'border-brand': selected && !preview,
       'border-transparent hover:border-b-border2': !selected && !preview,
@@ -19,19 +20,44 @@
     >
       <AppIcon icon="drag_indicator" size="16" />
       <AppIcon :icon="icon(block.type)" size="16" />
-      <span class="mr-auto truncate text-[12.5px] font-medium">{{ label(block) }}</span>
+      <span class="mr-auto truncate text-[12.5px] font-medium">{{ blockTitle(block) }}</span>
+      <button
+        v-for="way in MOVES"
+        :key="way.by"
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on disabled:cursor-default disabled:opacity-40"
+        :title="way.title"
+        :aria-label="`Move ${blockTitle(block)} ${way.by < 0 ? 'up' : 'down'}`"
+        :data-move="way.by"
+        :disabled="way.by < 0 ? first : last"
+        @click.stop="emit('move', way.by)"
+      >
+        <AppIcon :icon="way.icon" size="16" />
+      </button>
       <button
         type="button"
-        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        data-edit
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
         title="Edit block"
+        :aria-label="`Edit ${blockTitle(block)}`"
         @click.stop="ui.showDrawer(block)"
       >
         <AppIcon icon="edit" size="16" />
       </button>
       <button
         type="button"
-        class="grid size-7 cursor-pointer place-items-center rounded-chip outline-offset-[-3px] outline-brand-on hover:bg-brand-on/15"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+        title="Duplicate block"
+        :aria-label="`Duplicate ${blockTitle(block)}`"
+        @click.stop="emit('duplicate')"
+      >
+        <AppIcon icon="content_copy" size="16" />
+      </button>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
         title="Remove block"
+        :aria-label="`Remove ${blockTitle(block)}`"
         @click.stop="emit('remove')"
       >
         <AppIcon icon="close" size="16" />
@@ -149,6 +175,7 @@
 
 <script setup lang="ts">
 import type { AnyBlock } from '@/types/tutorial'
+import { blockTitle } from '@/utils/blockTitle'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
@@ -187,6 +214,8 @@ import BuilderAnnotatedCode from './blocks/BuilderAnnotatedCode.vue'
 import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 
 import { computed } from 'vue'
+import { blockBox } from '@/utils/blockBox'
+import { blockStyle } from '@/utils/blockStyle'
 import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
 const builder = useBuilderStore()
@@ -197,6 +226,8 @@ const props = defineProps<{
   block: AnyBlock
   selected: boolean
   preview: boolean
+  first?: boolean
+  last?: boolean
 }>()
 
 const droppedFonts = computed(() => droppedFontsIn([props.block.style, props.block.props]))
@@ -214,20 +245,23 @@ const HERO_STRIP_KEYS = new Set([
 ])
 
 const blockWrapperStyle = computed(() => {
-  if (!props.block.style) return {}
-  const entries = Object.entries(props.block.style).filter(([, v]) => v)
-  if (props.block.type !== 'hero') {
-    // backgroundColor is handled by each block component via bgOverride — keep wrapper transparent
-    return Object.fromEntries(entries.filter(([k]) => k !== 'backgroundColor'))
-  }
+  if (props.block.type !== 'hero') return blockBox(props.block)
+  const entries = Object.entries(blockStyle(props.block.style))
   // Hero always manages its own background and padding — strip all from wrapper
   return Object.fromEntries(entries.filter(([k]) => !HERO_STRIP_KEYS.has(k)))
 })
 
 const emit = defineEmits<{
   (e: 'select'): void
+  (e: 'duplicate'): void
   (e: 'remove'): void
+  (e: 'move', by: -1 | 1): void
 }>()
+
+const MOVES = [
+  { by: -1, title: 'Move up (Alt+Up)', icon: 'arrow_upward' },
+  { by: 1, title: 'Move down (Alt+Down)', icon: 'arrow_downward' },
+] as const
 
 const TYPE_ICON: Record<string, string> = {
   hero: 'web_asset',
@@ -278,11 +312,6 @@ const TYPE_ICON: Record<string, string> = {
 
 function icon(type: string) {
   return TYPE_ICON[type] ?? 'widgets'
-}
-
-function label(block: AnyBlock) {
-  const bp = block.props as Record<string, unknown>
-  return (bp.title || bp.text || bp.label || bp.topic || block.type) as string
 }
 
 const SIM_TYPES = [

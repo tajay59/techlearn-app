@@ -7,14 +7,12 @@ import type { AnyBlock, BlockStyle } from '@/types/tutorial'
 import ColorAlphaPicker from '@/components/shared/ColorAlphaPicker.vue'
 import BackgroundType from './parts/BackgroundType.vue'
 import BorderFields from './parts/BorderFields.vue'
-import ContentLayoutFields from './parts/ContentLayoutFields.vue'
 import GradientFields, { type GradientStop } from './parts/GradientFields.vue'
 import OverlayFields from './parts/OverlayFields.vue'
 import PickedMedia from './parts/PickedMedia.vue'
 import SidesFields, { type Side } from './parts/SidesFields.vue'
-import VideoFields from './parts/VideoFields.vue'
 
-const props = defineProps<{ block: AnyBlock; showContentLayout?: boolean }>()
+const props = defineProps<{ block: AnyBlock }>()
 
 const builder = useBuilderStore()
 const p = computed(() => props.block.props as Record<string, any>)
@@ -35,7 +33,13 @@ const DEFAULT_STOPS: GradientStop[] = [
   { color: '#1e1b4b', position: 0 },
   { color: '#4c1d95', position: 100 },
 ]
-const bgType = computed(() => (p.value._bgType as string) ?? 'solid')
+// Pages may have "video" from before: nothing ever played it
+const bgType = computed(() => {
+  const type = p.value._bgType as string | undefined
+  return type && type !== 'video' ? type : 'solid'
+})
+/** They fill their box, so what is behind them shows only in the space around. */
+const COVERED = /^(sim_|code_block|annotated_code|serial_monitor|image_hotspot|button|accordion)/
 const stops = computed(
   () => (p.value._bgGradientStops as GradientStop[] | undefined) ?? DEFAULT_STOPS,
 )
@@ -58,9 +62,7 @@ function setBgType(type: string) {
     updateStyle('backgroundColor', '')
   } else if (type === 'image') {
     updateStyle('backgroundColor', '')
-  } else if (type === 'video') {
-    updateStyle('backgroundColor', '')
-    updateStyle('backgroundImage', '')
+    showImage(p.value._bgImage ?? '')
   }
 }
 function setStops(value: GradientStop[]) {
@@ -72,15 +74,15 @@ function setAngle(value: number) {
   writeGradient(stops.value, value)
 }
 
-function pickImage(id: string) {
-  updateProp('_bgImage', `/media/${id}`)
-  updateStyle('backgroundImage', `url('/media/${id}')`)
-  updateStyle('backgroundSize', 'cover')
+function showImage(address: string) {
+  updateStyle('backgroundImage', address ? `url('${address}')` : '')
+  if (!address) return
+  updateStyle('backgroundSize', (p.value._bgFit as string) ?? 'cover')
   updateStyle('backgroundPosition', 'center')
 }
-function typeImage(address: string) {
+function setImage(address: string) {
   updateProp('_bgImage', address)
-  updateStyle('backgroundImage', address ? `url('${address}')` : '')
+  showImage(address)
 }
 function setFit(fit: string) {
   updateProp('_bgFit', fit)
@@ -94,12 +96,6 @@ const BORDER = {
   style: 'borderStyle',
   color: 'borderColor',
   radius: 'borderRadius',
-} as const
-const FLEX = {
-  justify: '_justifyContent',
-  align: '_alignItems',
-  wrap: '_flexWrap',
-  gap: '_gap',
 } as const
 const SIZES = [
   { key: 'width', label: 'Width', placeholder: '100%' },
@@ -115,7 +111,10 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
       <VExpansionPanelTitle>Background</VExpansionPanelTitle>
       <VExpansionPanelText>
         <div class="space-y-4">
-          <BackgroundType :type="bgType" @change="setBgType" />
+          <BackgroundType :type="bgType" no-video @change="setBgType" />
+          <p v-if="COVERED.test(block.type)" class="insp-hint">
+            This shows around the block: give it some padding under Layout.
+          </p>
 
           <div v-if="bgType === 'solid'">
             <ColorAlphaPicker
@@ -150,8 +149,8 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
               :current="
                 p._bgImage?.startsWith('/media/') ? p._bgImage.replace('/media/', '') : undefined
               "
-              @select="pickImage"
-              @remove="updateProp('_bgImage', '')"
+              @select="id => setImage(`/media/${id}`)"
+              @remove="setImage('')"
             />
             <div>
               <div class="insp-label">Or enter URL</div>
@@ -159,7 +158,7 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
                 :model-value="p._bgImage ?? ''"
                 placeholder="https://…"
                 aria-label="Image URL"
-                @update:model-value="typeImage"
+                @update:model-value="setImage"
               />
             </div>
             <div role="group" aria-label="Image fit">
@@ -179,23 +178,8 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
             </div>
           </template>
 
-          <VideoFields
-            v-else-if="bgType === 'video'"
-            :block-id="block.id"
-            :video="p._bgVideoAssetId"
-            :poster="p._bgVideoPosterAssetId"
-            :autoplay="p._bgVideoAutoplay !== false"
-            :muted="p._bgVideoMuted !== false"
-            :loop="p._bgVideoLoop !== false"
-            @video="id => updateProp('_bgVideoAssetId', id)"
-            @poster="id => updateProp('_bgVideoPosterAssetId', id)"
-            @autoplay="v => updateProp('_bgVideoAutoplay', v)"
-            @muted="v => updateProp('_bgVideoMuted', v)"
-            @loop="v => updateProp('_bgVideoLoop', v)"
-          />
-
           <OverlayFields
-            v-if="bgType === 'image' || bgType === 'video'"
+            v-if="bgType === 'image'"
             :color="p._overlayColor ?? ''"
             :opacity="p._overlayOpacity ?? 0.4"
             @color="v => updateProp('_overlayColor', v)"
@@ -247,16 +231,6 @@ const sideKey = (name: 'padding' | 'margin', side: Side) =>
             :set="(side, v) => updateStyle(sideKey('margin', side), v)"
           />
         </div>
-      </VExpansionPanelText>
-    </VExpansionPanel>
-
-    <VExpansionPanel v-if="showContentLayout" value="c-flex">
-      <VExpansionPanelTitle>Content Layout</VExpansionPanelTitle>
-      <VExpansionPanelText>
-        <ContentLayoutFields
-          :value="part => p[FLEX[part]] ?? ''"
-          :set="(part, v) => updateProp(FLEX[part], v)"
-        />
       </VExpansionPanelText>
     </VExpansionPanel>
   </VExpansionPanels>

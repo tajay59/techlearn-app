@@ -231,7 +231,7 @@ test('TC-LIVE-05 Place a chart, value, gauge and sensor feed', async ({
   await shows(reader.locator('[data-block-id]'))
 
   await builder.mode('preview')
-  await shows(builder.blocks)
+  await shows(page.locator('[data-block-id]'))
   await builder.mode('edit')
   await builder.edit(builder.blocks.nth(0))
   test.fail(true, 'FLOW-6: the broker is asked for by its ID')

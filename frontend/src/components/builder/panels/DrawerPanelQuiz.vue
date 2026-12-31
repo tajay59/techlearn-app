@@ -5,6 +5,8 @@ import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -58,17 +60,8 @@ function removeQuestion(qi: number) {
   pushUpdate()
 }
 
-function moveUp(qi: number) {
-  if (qi === 0) return
-  const [q] = localQuestions.value.splice(qi, 1)
-  localQuestions.value.splice(qi - 1, 0, q)
-  pushUpdate()
-}
-
-function moveDown(qi: number) {
-  if (qi >= localQuestions.value.length - 1) return
-  const [q] = localQuestions.value.splice(qi, 1)
-  localQuestions.value.splice(qi + 1, 0, q)
+function move(i: number, by: -1 | 1) {
+  localQuestions.value = moved(localQuestions.value, i, by)
   pushUpdate()
 }
 
@@ -241,26 +234,11 @@ const QUESTION_TYPES = [
                     />
 
                     <div class="ml-auto flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        class="insp-icon"
-                        title="Move up"
-                        aria-label="Move up"
-                        :disabled="qi === 0"
-                        @click="moveUp(qi)"
-                      >
-                        <AppIcon icon="arrow_upward" size="16" />
-                      </button>
-                      <button
-                        type="button"
-                        class="insp-icon"
-                        title="Move down"
-                        aria-label="Move down"
-                        :disabled="qi === localQuestions.length - 1"
-                        @click="moveDown(qi)"
-                      >
-                        <AppIcon icon="arrow_downward" size="16" />
-                      </button>
+                      <MoveButtons
+                        :index="qi"
+                        :count="localQuestions.length"
+                        @move="by => move(qi, by)"
+                      />
                       <button
                         type="button"
                         class="insp-icon insp-remove"

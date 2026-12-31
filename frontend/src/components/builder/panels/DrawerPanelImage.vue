@@ -100,7 +100,9 @@ const POS_ICONS: Record<string, string> = {
             :tutorial-id="builder.tutorialId ?? undefined"
             :block-id="block.id"
             @select="
-              id => {
+              (id, alt) => {
+                // The library's words, unless this picture has its own
+                if (alt && (!p.alt || id !== p.asset_id)) update('alt', alt)
                 update('asset_id', id)
                 update('src', '')
               }
@@ -149,6 +151,9 @@ const POS_ICONS: Record<string, string> = {
               placeholder="Describe the image"
               @update:model-value="v => update('alt', v)"
             />
+            <p v-if="hasSource && !p.alt" class="mt-1 text-[12px] leading-snug text-b-muted">
+              Left empty, screen readers skip the picture. That is right only for decoration.
+            </p>
           </div>
           <div>
             <div class="insp-label">Caption</div>

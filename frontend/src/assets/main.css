@@ -37,6 +37,8 @@
   --b-surface: #f8f9fb;
   --b-surface-2: #ededed;
   --b-card: #ffffff;
+  /* The same, for a block inside one whose card has another colour */
+  --page-card: var(--b-card);
   --b-ink: #0e1116;
   --b-ink-2: #2b323d;
   --b-muted: #5b6573;
@@ -251,4 +253,9 @@ samp,
 :where(.v-field, .v-selection-control) :where(input, textarea, select):focus-visible,
 [tabindex='-1']:focus-visible {
   outline: none;
+}
+
+/* ── A block's box (utils/blockBox.ts) ─────────────────────────────────────── */
+.block-box {
+  --b-card: var(--page-card);
 }

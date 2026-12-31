@@ -78,12 +78,6 @@ function removeThreshold(i: number) {
   )
 }
 
-const QOS_OPTIONS = [
-  { value: 0, label: 'QoS 0 — At most once' },
-  { value: 1, label: 'QoS 1 — At least once' },
-  { value: 2, label: 'QoS 2 — Exactly once' },
-]
-
 const CHART_TYPES = [
   { value: 'line', icon: 'show_chart', label: 'Line' },
   { value: 'bar', icon: 'bar_chart', label: 'Bar' },
@@ -124,20 +118,6 @@ const TOPIC_MODE_OPTIONS = [
                       class="font-mono"
                       placeholder="broker-uuid"
                       @update:model-value="v => update('brokerId', v)"
-                    />
-                  </div>
-
-                  <div>
-                    <div class="insp-label">QoS</div>
-                    <VSelect
-                      aria-label="QoS"
-                      :model-value="p.qos ?? 0"
-                      :items="QOS_OPTIONS"
-                      item-title="label"
-                      item-value="value"
-                      density="compact"
-                      hide-details
-                      @update:model-value="v => update('qos', Number(v))"
                     />
                   </div>
                 </div>

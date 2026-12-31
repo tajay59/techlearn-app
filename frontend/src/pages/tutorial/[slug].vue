@@ -5,10 +5,9 @@ import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
 import { objectId } from '@/utils/seriesUrl'
 import { loadFontsIn } from '@/utils/tutorialFonts'
-import { safeCssValue } from '@/utils/safeCssValue'
 import { setPageMeta } from '@/utils/pageMeta'
 import type { Tutorial, Block, PageTree } from '@/types/tutorial'
-import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
+import PageBlocks from '@/components/viewer/PageBlocks.vue'
 import PageNotFound from '@/components/PageNotFound.vue'
 import SiteLogo from '@/components/SiteLogo.vue'
 import SeriesBar from '@/components/series/SeriesBar.vue'
@@ -241,25 +240,6 @@ function formatDate(iso?: string | null) {
     year: 'numeric',
   })
 }
-
-// Grid column span → Tailwind class (must be static strings for purge-safety)
-const COL_SPAN: Record<number, string> = {
-  1: 'col-span-12 md:col-span-1',
-  2: 'col-span-12 md:col-span-2',
-  3: 'col-span-12 md:col-span-3',
-  4: 'col-span-12 md:col-span-4',
-  5: 'col-span-12 md:col-span-5',
-  6: 'col-span-12 md:col-span-6',
-  7: 'col-span-12 md:col-span-7',
-  8: 'col-span-12 md:col-span-8',
-  9: 'col-span-12 md:col-span-9',
-  10: 'col-span-12 md:col-span-10',
-  11: 'col-span-12 md:col-span-11',
-  12: 'col-span-12 md:col-span-12',
-}
-function colSpan(w: number) {
-  return COL_SPAN[Math.max(1, Math.min(12, w))] ?? 'col-span-12'
-}
 </script>
 
 <template>
@@ -390,26 +370,13 @@ function colSpan(w: number) {
       </header>
 
       <!-- ── Content blocks ────────────────────────────────────────────────────── -->
-      <main
-        class="tutorial-canvas page-content mx-auto px-4 pt-2 pb-14 sm:px-6"
-        :style="{
-          maxWidth: pageTree?.canvas_max_width ?? '56rem',
-          '--tutorial-heading-font': safeCssValue(tutorial.theme?.heading_font) ?? undefined,
-          '--tutorial-body-font': safeCssValue(tutorial.theme?.body_font) ?? undefined,
-        }"
-      >
-        <div class="grid grid-cols-12 gap-x-4 gap-y-8">
-          <div
-            v-for="(block, index) in blocks"
-            :key="block.id"
-            :data-block-id="block.id"
-            :data-order="index"
-            :class="colSpan(block.grid.w)"
-          >
-            <ViewerBlock :block="block" :tutorial-id="tutorial.id" />
-          </div>
-        </div>
-      </main>
+      <PageBlocks
+        v-if="pageTree"
+        class="px-4 pt-2 pb-14 sm:px-6"
+        :page-tree="pageTree"
+        :theme="tutorial.theme"
+        :tutorial-id="tutorial.id"
+      />
 
       <!-- ── Completion footer ───────────────────────────────────────────────── -->
       <footer class="border-t border-b-border bg-b-surface">

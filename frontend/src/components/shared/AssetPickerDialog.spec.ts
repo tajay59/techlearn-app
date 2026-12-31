@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import api from '@/composables/useApi'
+import PickerGrid from './asset-picker/PickerGrid.vue'
 import AssetPickerDialog from './AssetPickerDialog.vue'
 
 const asset = (n: number) => ({
@@ -46,6 +47,22 @@ it('keeps to the wanted purpose when it loads more', async () => {
   expect(lists[1][1]?.params).toMatchObject({ cursor: 'next', purpose: 'product' })
 })
 
+it('hands over how the library describes the picture', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      data: [{ ...asset(1), alt_text: 'An Uno board' }, asset(2)],
+      meta: { total: 2, next_cursor: null },
+    },
+  })
+  const dialog = await open()
+  const grid = dialog.getComponent(PickerGrid)
+  for (const n of [1, 2]) grid.vm.$emit('choose', asset(n))
+  expect(dialog.emitted('select')).toEqual([
+    [asset(1).id, 'An Uno board'],
+    [asset(2).id, ''],
+  ])
+})
+
 it('leaves the arrow keys to the search field', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(answer(null))
   const dialog = await open()
@@ -65,4 +82,34 @@ it('says when the library did not load, and tries again', async () => {
   await flushPromises()
   expect(dialog.find('[role=alert]').exists()).toBe(false)
   expect(dialog.text()).toContain('picture-1.png')
+})
+
+it('sorts the whole library on the server, not only the files already here', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue(answer('next'))
+  const dialog = await open({ types: ['image', 'pdf'] })
+  const button = (text: string) => dialog.findAll('button').find(b => b.text().startsWith(text))
+  expect(button('Videos')).toBeUndefined()
+  await button('A–Z')!.trigger('click')
+  await flushPromises()
+  await button('Load more')!.trigger('click')
+  await flushPromises()
+  const lists = get.mock.calls.filter(([path]) => path === '/assets')
+  expect(lists.slice(1).map(([, o]) => (o?.params as { sort?: string }).sort)).toEqual([
+    'name',
+    'name',
+  ])
+})
+
+it('refuses a dropped file of another kind before it is uploaded', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(answer(null))
+  const send = vi.spyOn(XMLHttpRequest.prototype, 'send').mockReturnValue()
+  const dialog = await open({ types: ['video'] })
+  const picker = dialog.get('input[type=file]').element
+  Object.defineProperty(picker, 'files', {
+    value: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })],
+  })
+  picker.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(dialog.text()).toContain('“plan.pdf” is a PDF. Choose a video here.')
+  expect(send).not.toHaveBeenCalled()
 })

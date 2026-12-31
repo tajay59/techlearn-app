@@ -63,7 +63,6 @@ const seriesColor = computed(() =>
     </div>
     <div class="flex items-center gap-3 font-mono text-[12px] text-b-muted">
       <span>{{ p.windowSeconds ?? 60 }}s window</span>
-      <span>QoS {{ p.qos ?? 0 }}</span>
       <span v-if="p.yLabel" class="ml-auto">{{ p.yLabel }}</span>
     </div>
   </div>

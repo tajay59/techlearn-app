@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
 import { storeToRefs } from 'pinia'
@@ -36,6 +37,9 @@ import DrawerPanelImageHotspot from './panels/DrawerPanelImageHotspot.vue'
 import DrawerPanelComparisonTable from './panels/DrawerPanelComparisonTable.vue'
 import DrawerPanelAnnotatedCode from './panels/DrawerPanelAnnotatedCode.vue'
 import DrawerPanelSerialMonitor from './panels/DrawerPanelSerialMonitor.vue'
+import LookRow from './panels/parts/LookRow.vue'
+import { hasLook } from '@/utils/blockLook'
+import type { AnyBlock } from '@/types/tutorial'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
 import './inspector.css'
 
@@ -44,11 +48,33 @@ const ui = useBuilderUIStore()
 const block = computed(() => ui.drawerBlock!)
 const { openDrawer } = storeToRefs(ui)
 
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') ui.closeDrawer()
+const place = computed(() => {
+  const order = [...builder.pageTree.layout].sort((a, b) => a.display_order - b.display_order)
+  const at = order.findIndex(b => b.id === block.value.id)
+  if (at >= 0) return `Block ${at + 1} of ${order.length}`
+  const around = order.find(b => findChild(b.children, block.value.id))
+  return around ? `Inside ${typeLabel(around.type)}` : ''
+})
+function findChild(children: AnyBlock[] | undefined, id: string): boolean {
+  return !!children?.some(c => c.id === id || findChild(c.children as AnyBlock[], id))
 }
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+
+// The keyboard goes into the settings when they open, and back when they close.
+useFocusReturn(openDrawer)
+const heading = ref<HTMLElement | null>(null)
+watch(openDrawer, async isOpen => {
+  if (!isOpen) return
+  await nextTick()
+  heading.value?.focus({ preventScroll: true })
+})
+
+// Escape closes the settings, unless it is for a list or picker open on top:
+// asked in the capture phase, before that one hears the key and is gone.
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !document.querySelector('.v-overlay--active')) ui.closeDrawer()
+}
+onMounted(() => document.addEventListener('keydown', onKeydown, true))
+onUnmounted(() => document.removeEventListener('keydown', onKeydown, true))
 
 // Every field in the settings, unless it says otherwise
 const field = { density: 'compact', hideDetails: true }
@@ -66,6 +92,7 @@ const DEFAULTS = {
   VBtnToggle: { density: 'compact', rounded: 'brand' },
 }
 
+const typeLabel = (type: string) => TYPE_LABEL[type] ?? type.replace(/_/g, ' ')
 const TYPE_LABEL: Record<string, string> = {
   carousel: 'Carousel',
   flashcard_deck: 'Flashcard Deck',
@@ -121,6 +148,11 @@ const SIM_TYPES = new Set([
   <VNavigationDrawer
     location="right"
     temporary
+    tag="section"
+    role="dialog"
+    aria-modal="true"
+    retain-focus
+    aria-labelledby="block-settings-title"
     :model-value="ui.openDrawer"
     :width="400"
     color="surface"
@@ -137,17 +169,18 @@ const SIM_TYPES = new Set([
           class="sticky top-0 z-10 flex items-center gap-1 border-b border-b-border bg-b-card py-2 pl-4 pr-2"
         >
           <div class="mr-auto min-w-0">
-            <h2 class="truncate text-[15px] font-semibold leading-5">
-              {{ TYPE_LABEL[block.type] ?? block.type.replace(/_/g, ' ') }}
+            <h2
+              id="block-settings-title"
+              ref="heading"
+              tabindex="-1"
+              class="truncate text-[15px] font-semibold leading-5 outline-none"
+            >
+              {{ typeLabel(block.type) }}
+              <span class="sr-only">settings</span>
             </h2>
             <p class="truncate text-[12px] text-b-muted">
               <span>Properties</span>
-              <span class="ml-2 font-mono"
-                >x:{{ block.grid.x }} y:{{ block.grid.y }} w:{{ block.grid.w }} h:{{
-                  block.grid.h
-                }}
-                · order {{ block.display_order }}</span
-              >
+              · <span>{{ place }}</span>
             </p>
           </div>
           <button
@@ -171,6 +204,7 @@ const SIM_TYPES = new Set([
             <AppIcon icon="close" size="20" />
           </button>
         </header>
+        <LookRow v-if="hasLook(block.type)" :block="block" />
 
         <!-- Panel body routed by block type -->
         <ErrorBoundary :key="`${block.id}:${ui.drawerRefreshes}`">

@@ -2,6 +2,8 @@
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
+import { blockKind, blockTitle } from '@/utils/blockTitle'
+import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
 import SwitchRow from './parts/SwitchRow.vue'
@@ -14,6 +16,31 @@ function update(key: string, value: unknown) {
 }
 
 const tab = ref('component')
+
+const action = computed<string>(() => p.value.action_type ?? 'url')
+const assetPickerOpen = ref(false)
+
+/** `url` holds an address, or the ID of the block to scroll to: neither is of
+ *  use as the other. */
+function setAction(to: string) {
+  if (to === action.value) return
+  if (p.value.url && (to === 'scroll' || action.value === 'scroll')) update('url', '')
+  update('action_type', to)
+}
+
+// The page's own blocks: one inside a closed tab or accordion can't be shown.
+const targets = computed(() =>
+  builder.pageTree.layout
+    .filter(b => b.visible && b.id !== props.block.id)
+    .map(b => {
+      const words = blockTitle(b)
+      const short = words.length > 60 ? `${words.slice(0, 60).trimEnd()}…` : words
+      return {
+        value: b.id,
+        title: words === blockKind(b) ? short : `${short} (${blockKind(b).toLowerCase()})`,
+      }
+    }),
+)
 
 const VARIANTS = [
   { value: 'elevated', label: 'Elevated' },
@@ -92,32 +119,73 @@ const ALIGNMENTS = [
                       type="button"
                       v-for="at in ACTION_TYPES"
                       :key="at.value"
-                      :aria-pressed="(p.action_type ?? 'url') === at.value"
-                      @click="update('action_type', at.value)"
+                      :aria-pressed="action === at.value"
+                      @click="setAction(at.value)"
                     >
                       {{ at.label }}
                     </button>
                   </div>
                 </div>
 
-                <div>
-                  <div class="insp-label">
-                    {{ (p.action_type ?? 'url') === 'scroll' ? 'Target block ID' : 'URL' }}
-                  </div>
-                  <VTextField
-                    :model-value="p.url ?? ''"
-                    density="compact"
-                    hide-details
-                    :placeholder="(p.action_type ?? 'url') === 'scroll' ? 'block-id' : 'https://'"
+                <div v-if="action === 'scroll'">
+                  <div class="insp-label">Scroll to</div>
+                  <VSelect
+                    aria-label="Scroll to"
+                    :model-value="targets.some(t => t.value === p.url) ? p.url : null"
+                    :items="targets"
+                    placeholder="Choose a block on this page"
+                    no-data-text="Add another block to this page first"
                     @update:model-value="v => update('url', v)"
                   />
-                  <AddressWarning v-if="p.action_type !== 'scroll'" :value="p.url" kind="link" />
+                  <p
+                    v-if="p.url && !targets.some(t => t.value === p.url)"
+                    role="alert"
+                    class="mt-1 text-[12px] leading-snug text-st-danger"
+                  >
+                    The block this button led to is no longer on the page, or it is hidden.
+                  </p>
+                </div>
+
+                <div v-else>
+                  <div class="insp-label">{{ action === 'download' ? 'File' : 'URL' }}</div>
+                  <div class="flex items-center gap-2">
+                    <VTextField
+                      :aria-label="action === 'download' ? 'File address' : 'URL'"
+                      :model-value="p.url ?? ''"
+                      density="compact"
+                      hide-details
+                      placeholder="https://"
+                      @update:model-value="v => update('url', v)"
+                    />
+                    <button
+                      v-if="action === 'download'"
+                      type="button"
+                      class="btn btn-sm shrink-0"
+                      @click="assetPickerOpen = true"
+                    >
+                      Browse
+                    </button>
+                  </div>
+                  <AddressWarning :value="p.url" :kind="action === 'download' ? 'file' : 'link'" />
+                  <p
+                    v-if="action === 'download'"
+                    class="mt-1 text-[12px] leading-snug text-b-muted"
+                  >
+                    A file from another site may open instead of being saved.
+                  </p>
+                  <AssetPickerDialog
+                    v-if="action === 'download'"
+                    v-model="assetPickerOpen"
+                    :tutorial-id="builder.tutorialId ?? undefined"
+                    :block-id="block.id"
+                    @select="id => update('url', `/media/${id}?variant=original`)"
+                  />
                 </div>
 
                 <SwitchRow
-                  v-if="(p.action_type ?? 'url') === 'url'"
+                  v-if="action === 'url'"
                   label="Open in new tab"
-                  :on="p.new_tab !== false"
+                  :on="!!p.new_tab"
                   @change="v => update('new_tab', v)"
                 />
               </div>

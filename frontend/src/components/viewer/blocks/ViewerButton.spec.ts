@@ -63,3 +63,44 @@ describe('ViewerButton corners', () => {
     expect(corners()).toBe('')
   })
 })
+
+describe('ViewerButton action', () => {
+  const link = {
+    props: ['href', 'target', 'download'],
+    template: '<a :href="href" :target="target" :download="download"><slot /></a>',
+  }
+  const button = (props: object) =>
+    mount(ViewerButton, {
+      props: { block: { id: 'b', type: 'button', props } } as never,
+      global: { stubs: { ...stubs, VBtn: link } },
+      attachTo: document.body,
+    }).get('a')
+
+  it('saves a file, from an address that is safe', () => {
+    const file = button({ action_type: 'download', url: '/media/a1?variant=original' })
+    expect(file.attributes()).toMatchObject({ href: '/media/a1?variant=original', download: '' })
+    const unsafe = button({ action_type: 'download', url: 'javascript:alert(1)' })
+    expect(unsafe.attributes('href')).toBeUndefined()
+    expect(unsafe.attributes('download')).toBeUndefined()
+  })
+
+  it('opens a link in the same tab unless told otherwise', () => {
+    expect(button({ url: '/learn' }).attributes('target')).toBeUndefined()
+    expect(button({ url: '/learn', new_tab: true }).attributes('target')).toBe('_blank')
+  })
+
+  it('goes to another block of the page, and takes the keyboard along', async () => {
+    const target = document.createElement('div')
+    target.dataset.blockId = 'steps'
+    target.scrollIntoView = vi.fn()
+    document.body.append(target)
+    const scroll = button({ action_type: 'scroll', url: 'steps' })
+    expect(scroll.attributes('href')).toBeUndefined()
+    await scroll.trigger('click')
+    expect(target.scrollIntoView).toHaveBeenCalled()
+    expect(document.activeElement).toBe(target)
+
+    await button({ action_type: 'scroll', url: 'gone' }).trigger('click') // nothing happens
+    target.remove()
+  })
+})

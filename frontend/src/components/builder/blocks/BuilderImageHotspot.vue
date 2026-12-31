@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { gsap } from 'gsap'
 import { textOn } from '@/utils/cssColour'
@@ -91,6 +92,7 @@ function setPulseRef(el: HTMLElement | null, pinId: string) {
 function startPulses() {
   tweens.forEach(t => t.kill())
   tweens.length = 0
+  if (calmMotion()) return
   pins.value.forEach((pin, i) => {
     const el = pulseRefs.value[pin.id]
     if (!el) return

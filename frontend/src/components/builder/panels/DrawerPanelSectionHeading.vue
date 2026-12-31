@@ -11,16 +11,7 @@
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component" class="flex flex-col">
-        <!-- Level selector (standalone, affects whole block) -->
-        <div class="px-4 pt-4 pb-3">
-          <div class="insp-label">Heading level</div>
-          <ChoiceBar
-            label="Heading level"
-            :model-value="p.level ?? 'h2'"
-            :options="HEADING_LEVEL_OPTIONS"
-            @update:model-value="v => update('level', v)"
-          />
-        </div>
+        <LevelField :block="block" :levels="LEVELS" />
 
         <VDivider />
 
@@ -34,6 +25,7 @@
                 :blockId="block.id"
                 configKey="numberConfig"
                 label="Number"
+                defaultTag="span"
                 :modelValue="p.numberConfig"
                 :textValue="p.number ?? '01'"
                 :onTextChange="(v: string) => update('number', v)"
@@ -76,7 +68,7 @@ import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import TitleConfigPanel from './TitleConfigPanel.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
-import ChoiceBar from './parts/ChoiceBar.vue'
+import LevelField from './parts/LevelField.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -88,10 +80,7 @@ function update(key: string, value: unknown) {
 
 // ── Tab & accordion state ──────────────────────────────────────────────────
 const tab = ref('component')
-const openSections = ref<string[]>(['number', 'title'])
+const openSections = ref<string[]>(['title'])
 
-const HEADING_LEVEL_OPTIONS = [
-  { value: 'h2', label: 'H2' },
-  { value: 'h3', label: 'H3' },
-] as const
+const LEVELS = ['h2', 'h3'] as const
 </script>

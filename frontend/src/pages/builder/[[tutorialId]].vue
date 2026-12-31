@@ -3,10 +3,12 @@
 </route>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { calmMotion } from '@/utils/calmMotion'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useNow } from '@vueuse/core'
 import { openQuestion, useConfirm } from '@/composables/useConfirm'
+import { pageViewKey } from '@/composables/usePageView'
 import { useToast } from '@/composables/useToast'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { droppedFont, fontName, loadAllFonts } from '@/utils/tutorialFonts'
@@ -16,9 +18,12 @@ import { useTutorialStore } from '@/stores/tutorial'
 import { useAuthStore } from '@/stores/auth'
 import { apiErrorMessage, problemKind } from '@/utils/apiError'
 import { whoSaved } from '@/utils/newerVersion'
+import { blockKind, blockTitle } from '@/utils/blockTitle'
 import { objectId } from '@/utils/objectId'
+import type { AnyBlock } from '@/types/tutorial'
 import BuilderPalette from '@/components/builder/BuilderPalette.vue'
 import BuilderBlock from '@/components/builder/BuilderBlock.vue'
+import PageBlocks from '@/components/viewer/PageBlocks.vue'
 import BuilderVersionPanel from '@/components/builder/BuilderVersionPanel.vue'
 import BuilderRecoveryModal from '@/components/builder/BuilderRecoveryModal.vue'
 import FontPairingExplorer from '@/components/builder/FontPairingExplorer.vue'
@@ -46,6 +51,15 @@ const addressId = computed(() => route.params.tutorialId as string | undefined)
 const tutorialId = computed(() => objectId(addressId.value))
 
 const { componentDrawer } = storeToRefs(ui)
+
+const PHONE = 375 // px, the width of a small phone
+provide(
+  pageViewKey,
+  computed(() => ({
+    width: ui.previewMode === 'mobile' ? PHONE : undefined,
+    editing: ui.previewMode === 'edit',
+  })),
+)
 
 const themeFonts = computed(() => {
   const theme = tutorialStore.current?.theme
@@ -116,6 +130,19 @@ const updateDrawerState = (mode: 'edit' | 'preview' | 'mobile') => {
 
   if (mode == 'edit') componentDrawer.value = true
   else componentDrawer.value = false
+}
+
+// In a narrow window the list of components is shut, and opens over the page.
+const addButton = ref<HTMLButtonElement | null>(null)
+async function openPalette() {
+  componentDrawer.value = true
+  await nextTick()
+  document.querySelector<HTMLElement>('#components button')?.focus()
+  const stop = watch(componentDrawer, async () => {
+    stop()
+    await nextTick()
+    addButton.value?.focus()
+  })
 }
 
 // ── Keyboard shortcuts ───────────────────────────────────────────────────────
@@ -378,11 +405,95 @@ const savedAgo = computed(() => {
   return `${Math.round(diff / 3600)}h ago`
 })
 
-function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
-  builder.addBlock(type, defaultProps)
+// ── Blocks without the mouse ─────────────────────────────────────────────────
+const spoken = ref('') // what a screen reader is told
+/** Emptied first: the same words twice are only read once. */
+async function say(words: string) {
+  spoken.value = ''
+  await nextTick()
+  spoken.value = words
 }
 
 const submitting = ref(false)
+const rowOf = (id: string) =>
+  document.querySelector<HTMLElement>(`.block-row [data-block-id="${CSS.escape(id)}"]`)
+const placeOf = (id: string) => builder.pageTree.layout.findIndex(b => b.id === id)
+
+/** "Heading Wire it up", as its bar names it. */
+function nameOf(block: AnyBlock) {
+  const [kind, words] = [blockKind(block), blockTitle(block)]
+  return words === kind ? kind : `${kind} “${words.slice(0, 60)}”`
+}
+
+async function show(id: string) {
+  await nextTick()
+  const calm = calmMotion()
+  rowOf(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+}
+
+/** After the selected block, or at the end; then it is selected and in view. */
+async function onBlockAdded(type: string, defaultProps: Record<string, unknown>) {
+  const id = builder.addBlock(type, defaultProps, ui.selectedId)
+  if (!id) return
+  ui.selectBlock(id)
+  const place = placeOf(id)
+  void say(
+    `${blockKind(builder.pageTree.layout[place])} added, ${place + 1} of ${builder.pageTree.layout.length}`,
+  )
+  await show(id)
+}
+
+async function moveBy(id: string, by: -1 | 1) {
+  const from = placeOf(id)
+  const to = from + by
+  const count = builder.pageTree.layout.length
+  if (blocked.value || from === -1 || to < 0 || to >= count) return
+  builder.moveBlock(from, to)
+  void say(`${nameOf(builder.pageTree.layout[to])} moved to ${to + 1} of ${count}`)
+  await show(id)
+  // Moving it on the page takes the focus away: the same button again, or the
+  // other one at the top and the bottom.
+  const button = (way: number) =>
+    rowOf(id)?.querySelector<HTMLButtonElement>(`[data-move="${way}"]:not(:disabled)`)
+  ;(button(by) ?? button(-by))?.focus({ preventScroll: true })
+}
+
+function onBlockKey(e: KeyboardEvent, id: string) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || ui.previewMode !== 'edit') return
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const on = e.target as HTMLElement
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName) || on.isContentEditable) return
+  e.preventDefault()
+  void moveBy(id, e.key === 'ArrowUp' ? -1 : 1)
+}
+
+watch(
+  () => ui.copied,
+  async copy => {
+    if (!copy) return
+    const place = placeOf(copy.id)
+    const done = `${nameOf(copy)} duplicated`
+    if (place === -1) return say(done) // inside another block, beside the first
+    void say(`${done}, the copy is ${place + 1} of ${builder.pageTree.layout.length}`)
+    ui.selectBlock(copy.id)
+    await show(copy.id)
+    rowOf(copy.id)?.querySelector<HTMLElement>('[data-edit]')?.focus({ preventScroll: true })
+  },
+)
+
+watch(
+  () => ui.removed,
+  async now => {
+    if (!now) return
+    void say('Block removed. Ctrl+Z brings it back.')
+    await nextTick()
+    // After the drawer has given back the focus, if the block was removed there
+    requestAnimationFrame(() => {
+      if (now.next) rowOf(now.next)?.querySelector<HTMLElement>('[data-edit]')?.focus()
+    })
+  },
+)
+
 async function submitForReview() {
   const id = tutorialId.value // the tutorial on screen, as in handlePushLive
   if (!id || submitting.value) return
@@ -528,9 +639,10 @@ async function handlePushLive() {
 
     <!-- The bar must fit a 1,280 px window (Design Brief DES-19). Below 1,536 px
          the modes show only their icons, below 1,700 px the fonts aren't named, and
-         the title is what gives way. -->
+         the title is what gives way. In a narrower window, or zoomed in, the title
+         has a line to itself and the rest wraps under it. -->
     <header
-      class="z-20 flex h-14 shrink-0 items-center gap-1 border-b border-b-border bg-b-card px-2"
+      class="z-20 flex min-h-14 shrink-0 items-center gap-1 border-b border-b-border bg-b-card px-2 py-1 max-[1200px]:flex-wrap max-[1200px]:gap-y-1.5"
     >
       <button
         type="button"
@@ -541,9 +653,11 @@ async function handlePushLive() {
         <AppIcon icon="arrow_back" size="20" />
       </button>
 
-      <div class="mr-auto flex min-w-0 items-center gap-2.5 pl-1">
+      <div
+        class="mr-auto flex min-w-0 items-center gap-2.5 pl-1 max-[1200px]:basis-[calc(100%-3rem)]"
+      >
         <h1
-          class="max-w-xs truncate text-[14px] font-semibold"
+          class="max-w-xs truncate text-[14px] font-semibold max-[1200px]:max-w-none"
           :title="tutorialStore.current?.title"
         >
           {{ tutorialStore.current?.title ?? 'Untitled' }}
@@ -592,6 +706,16 @@ async function handlePushLive() {
         </span>
       </div>
 
+      <!-- A narrow window shuts the list of components -->
+      <button
+        v-if="ui.previewMode === 'edit' && !componentDrawer"
+        ref="addButton"
+        type="button"
+        class="btn btn-sm"
+        @click="openPalette"
+      >
+        <AppIcon icon="add" size="16" />Add block
+      </button>
       <button
         type="button"
         class="btn-icon"
@@ -610,7 +734,7 @@ async function handlePushLive() {
       >
         <AppIcon icon="redo" size="20" />
       </button>
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <button
         type="button"
@@ -656,7 +780,7 @@ async function handlePushLive() {
           >{{ themeFonts.heading ?? '—' }} / {{ themeFonts.body ?? '—' }}</span
         >
       </button>
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <div class="mode flex rounded-brand bg-b-surface2 p-0.5" role="group" aria-label="View">
         <button
@@ -678,10 +802,10 @@ async function handlePushLive() {
         placeholder="max-width…"
         title="Tutorial canvas max width (e.g. 860px, 70ch)"
         aria-label="Canvas max width"
-        class="field field-sm ml-1 !w-24 font-mono"
+        class="field field-sm ml-1 !w-24 font-mono max-[1200px]:ml-0"
         @input="builder.setCanvasMaxWidth(($event.target as HTMLInputElement).value)"
       />
-      <span class="bar-line" />
+      <span class="bar-line max-[1200px]:hidden" />
 
       <button
         type="button"
@@ -696,7 +820,7 @@ async function handlePushLive() {
           auth.hasRole('author', 'editor', 'admin') && tutorialStore.current?.status === 'draft'
         "
         type="button"
-        class="btn ml-1"
+        class="btn ml-1 max-[1200px]:ml-0"
         :disabled="submitting"
         @click="submitForReview"
       >
@@ -705,7 +829,7 @@ async function handlePushLive() {
       <button
         v-if="tutorialStore.current?.status === 'published'"
         type="button"
-        class="btn ml-1"
+        class="btn ml-1 max-[1200px]:ml-0"
         :disabled="isPushingLive"
         :aria-busy="isPushingLive"
         @click="handlePushLive"
@@ -714,6 +838,8 @@ async function handlePushLive() {
       </button>
     </header>
 
+    <p class="sr-only" aria-live="polite">{{ spoken }}</p>
+
     <!-- Body: palette | canvas | sidebar -->
     <VLayout class="relative flex-1 overflow-hidden">
       <BuilderPalette @add-block="onBlockAdded" />
@@ -721,13 +847,20 @@ async function handlePushLive() {
       <!-- Canvas -->
       <VMain class="min-w-0 flex-1 overflow-y-auto">
         <div class="p-4 page-content" @click.self="ui.selectBlock(null)">
+          <PageBlocks
+            v-if="ui.previewMode !== 'edit'"
+            as="div"
+            class="px-4 pb-14 sm:px-6"
+            :page-tree="builder.pageTree"
+            :theme="tutorialStore.current?.theme"
+            tutorial-id=""
+            :phone="ui.previewMode === 'mobile' ? PHONE : undefined"
+          />
           <div
+            v-else
             class="mx-auto tutorial-canvas"
             :style="{
-              maxWidth:
-                ui.previewMode === 'mobile'
-                  ? '375px'
-                  : (builder.pageTree.canvas_max_width ?? undefined),
+              maxWidth: builder.pageTree.canvas_max_width ?? undefined,
               '--tutorial-heading-font': tutorialStore.current?.theme?.heading_font ?? undefined,
               '--tutorial-body-font': tutorialStore.current?.theme?.body_font ?? undefined,
             }"
@@ -735,21 +868,21 @@ async function handlePushLive() {
           >
             <!-- Empty state -->
             <div
-              v-if="builder.pageTree.layout.length === 0 && ui.previewMode === 'edit'"
+              v-if="builder.pageTree.layout.length === 0"
               class="rounded-brand border border-dashed border-b-subtle px-6 py-24 text-center font-sans"
             >
               <p class="text-[15px] font-medium text-b-ink">
                 Click a component from the left panel to add it
               </p>
-              <p class="mt-1 text-[13.5px] text-b-muted">Then drag the handle to reorder</p>
+              <p class="mt-1 text-[13.5px] text-b-muted">
+                Then drag it by its bar, or use the arrows in the bar, to reorder
+              </p>
             </div>
 
             <!-- Block list -->
             <div class="space-y-2">
-              <!-- The preview leaves out hidden blocks, as readers get the page (BLD-10) -->
               <div
                 v-for="(block, index) in builder.pageTree.layout"
-                v-show="block.visible || ui.previewMode === 'edit'"
                 :key="block.id"
                 class="block-row"
                 :class="{
@@ -757,17 +890,22 @@ async function handlePushLive() {
                   'drag-over': dragOverIndex === index && dragIndex !== index,
                   'drag-below': dragIndex !== null && dragIndex < index,
                 }"
-                :draggable="ui.previewMode === 'edit'"
+                draggable="true"
                 @dragstart="onDragStart(index)"
                 @dragover="onDragOver($event, index)"
                 @drop="onDrop($event, index)"
                 @dragend="onDragEnd"
+                @keydown="onBlockKey($event, block.id)"
               >
                 <BuilderBlock
                   :block="block"
                   :selected="ui.selectedId === block.id"
-                  :preview="ui.previewMode !== 'edit'"
+                  :preview="false"
+                  :first="index === 0"
+                  :last="index === builder.pageTree.layout.length - 1"
+                  @move="by => moveBy(block.id, by)"
                   @select="ui.selectBlock(block.id)"
+                  @duplicate="builder.duplicateBlock(block.id)"
                   @remove="builder.removeBlock(block.id)"
                 />
               </div>

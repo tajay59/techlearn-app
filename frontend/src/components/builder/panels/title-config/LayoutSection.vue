@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The space around a title and its size; the rest shows in the advanced mode.
-import type { LayoutConfig, Overflow, Position } from '@/types/blocks/textConfig'
+import type { LayoutConfig, Overflow } from '@/types/blocks/textConfig'
 import ChoiceBar from '../parts/ChoiceBar.vue'
 import ResponsiveInput from './ResponsiveInput.vue'
 
@@ -10,12 +10,6 @@ const emit = defineEmits<{ patch: [update: Partial<LayoutConfig>]; more: [] }>()
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const
 const side = (box: 'margin' | 'padding', name: (typeof SIDES)[number]) => `${box}${name}` as const
 
-const POSITION_OPTIONS: { label: string; value: Position }[] = [
-  { label: 'Static', value: 'static' },
-  { label: 'Relative', value: 'relative' },
-  { label: 'Absolute', value: 'absolute' },
-  { label: 'Sticky', value: 'sticky' },
-]
 const OVERFLOW_OPTIONS: { label: string; value: Overflow }[] = [
   { label: 'Visible', value: 'visible' },
   { label: 'Hidden', value: 'hidden' },
@@ -84,23 +78,6 @@ const OVERFLOW_OPTIONS: { label: string; value: Overflow }[] = [
           @update:model-value="emit('patch', { maxHeight: { desktop: $event || undefined } })"
         />
       </div>
-      <div>
-        <div class="insp-label">Position</div>
-        <ChoiceBar
-          :model-value="layout.position ?? 'static'"
-          label="Position"
-          :options="POSITION_OPTIONS"
-          @update:model-value="emit('patch', { position: $event })"
-        />
-      </div>
-      <VNumberInput
-        :model-value="layout.zIndex ?? null"
-        label="Z-index"
-        :min="-999"
-        :max="9999"
-        control-variant="split"
-        @update:model-value="emit('patch', { zIndex: $event ?? undefined })"
-      />
       <div>
         <div class="insp-label">Overflow</div>
         <ChoiceBar

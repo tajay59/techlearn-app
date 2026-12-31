@@ -118,6 +118,7 @@ function onCodeInput(e: Event) {
       :theme="(p.theme as string) || DEFAULT_THEME"
       :highlight-lines="highlightLines(p.highlight_lines ?? p.highlightLines, p.code)"
       :line-height="(p.line_height ?? p.lineHeight) || undefined"
+      :wrap="!!p.wrap"
     />
   </div>
 </template>

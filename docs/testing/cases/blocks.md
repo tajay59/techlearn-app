@@ -71,21 +71,22 @@ Every case below follows the same steps, with the block-specific settings named 
 
 *Proves* BLK-1 · *Run* auto, J-4 · *As* author, anonymous · *Today* pass
 
-- Quiz: two questions, one right answer each, a pass mark.
+- Quiz: a question with one right answer and one with two ("Multi"), a pass mark.
+- Button: one that downloads a file from the library, one that scrolls to the quiz.
 - Poll: a question and three options.
 - Tabs: three tabs with text. Accordion: three sections.
 - Timeline: four dated events.
 - Step-by-step procedure: five steps.
 
-**Expected:** As above. Tabs switch, accordion sections open and close, and each works with the keyboard. The learner's side of quizzes, polls and procedures is in [learning.md](learning.md).
+**Expected:** As above. Tabs switch, accordion sections open and close, and each works with the keyboard. A block hidden inside a tab or a section stays in the builder, marked, and isn't shown in the preview or to readers. The question with two right answers says "Choose all that apply" and is right only with both and no other. The buttons save the file and go to the quiz. The learner's side of quizzes, polls and procedures is in [learning.md](learning.md).
 
 ### TC-BLK-07 Flashcard deck, image hotspot and comparison table
 
 *Proves* BLK-1 · *Run* auto, J-4 · *As* author · *Today* pass since PR #60
 
-- Flashcard deck: three cards. Image hotspot: an image with two hotspots. Comparison table: two columns and three rows.
+- Flashcard deck: three cards. Image hotspot: an image with two hotspots, one near its edge. Comparison table: two columns and three rows.
 
-**Expected:** As above, one block at a time.
+**Expected:** As above, one block at a time. A hotspot's card opens with the mouse, a tap and the keyboard, stays within the picture's sides, and closes with Escape.
 
 ## BLK-1 Live data and simulations
 

@@ -87,7 +87,6 @@
       "visible": true,
       "props": {
         "variant": "note",
-        "header": "NOTE",
         "body": "Add your note here."
       },
       "children": []
@@ -105,7 +104,6 @@
       "visible": true,
       "props": {
         "variant": "note",
-        "badge": "NOTE",
         "subtitle": "",
         "body": "Add your note here."
       },
@@ -569,7 +567,6 @@
       "props": {
         "broker_id": "",
         "topic": "",
-        "qos": 1,
         "chart_type": "line",
         "window_seconds": 60
       },

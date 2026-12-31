@@ -6,6 +6,8 @@ import { useBuilderStore } from '@/stores/builder'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -54,13 +56,8 @@ function removeStep(idx: number) {
   pushSteps()
 }
 
-function moveStep(idx: number, dir: -1 | 1) {
-  const target = idx + dir
-  if (target < 0 || target >= localSteps.value.length) return
-  ;[localSteps.value[idx], localSteps.value[target]] = [
-    localSteps.value[target],
-    localSteps.value[idx],
-  ]
+function move(i: number, by: -1 | 1) {
+  localSteps.value = moved(localSteps.value, i, by)
   pushSteps()
 }
 
@@ -385,26 +382,11 @@ const DENSITIES = [
                         <!-- Step actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move up"
-                              aria-label="Move up"
-                              :disabled="idx === 0"
-                              @click="moveStep(idx, -1)"
-                            >
-                              <AppIcon icon="arrow_upward" size="16" />
-                            </button>
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move down"
-                              aria-label="Move down"
-                              :disabled="idx === localSteps.length - 1"
-                              @click="moveStep(idx, 1)"
-                            >
-                              <AppIcon icon="arrow_downward" size="16" />
-                            </button>
+                            <MoveButtons
+                              :index="idx"
+                              :count="localSteps.length"
+                              @move="by => move(idx, by)"
+                            />
                           </div>
                           <button
                             type="button"

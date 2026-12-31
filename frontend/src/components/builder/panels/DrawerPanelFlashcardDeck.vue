@@ -5,6 +5,8 @@ import type { FlashCard } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -42,13 +44,8 @@ function removeCard(idx: number) {
   pushCards()
 }
 
-function moveCard(idx: number, dir: -1 | 1) {
-  const target = idx + dir
-  if (target < 0 || target >= localCards.value.length) return
-  ;[localCards.value[idx], localCards.value[target]] = [
-    localCards.value[target],
-    localCards.value[idx],
-  ]
+function move(i: number, by: -1 | 1) {
+  localCards.value = moved(localCards.value, i, by)
   pushCards()
 }
 
@@ -198,26 +195,11 @@ const cardCount = computed(() => localCards.value.length)
                         <!-- Card actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move up"
-                              aria-label="Move up"
-                              :disabled="idx === 0"
-                              @click="moveCard(idx, -1)"
-                            >
-                              <AppIcon icon="arrow_upward" size="16" />
-                            </button>
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move down"
-                              aria-label="Move down"
-                              :disabled="idx === localCards.length - 1"
-                              @click="moveCard(idx, 1)"
-                            >
-                              <AppIcon icon="arrow_downward" size="16" />
-                            </button>
+                            <MoveButtons
+                              :index="idx"
+                              :count="localCards.length"
+                              @move="by => move(idx, by)"
+                            />
                           </div>
                           <button
                             type="button"
