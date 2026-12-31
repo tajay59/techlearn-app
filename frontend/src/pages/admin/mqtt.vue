@@ -190,15 +190,13 @@ async function saveBroker() {
     }
     if (form.value.password) payload.password = form.value.password
 
-    if (editingId.value) {
-      await api.put(`/mqtt/brokers/${editingId.value}`, payload)
-      showToast('Bridge updated', 'ok')
-    } else {
-      await api.post('/mqtt/brokers', payload)
-      showToast('Bridge added', 'ok')
-    }
-    showModal.value = false
+    const editing = editingId.value
+    if (editing) await api.put(`/mqtt/brokers/${editing}`, payload)
+    else await api.post('/mqtt/brokers', payload)
+    // The list first: Edit, pressed at once, would open the values from before
     await fetchAll()
+    showModal.value = false
+    showToast(editing ? 'Bridge updated' : 'Bridge added', 'ok')
   } catch (err: any) {
     showToast(apiErrorMessage(err) ?? 'Save failed', 'err')
   } finally {
