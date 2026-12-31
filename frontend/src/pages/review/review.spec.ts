@@ -16,6 +16,9 @@ let page: VueWrapper
 let version: (answer: object) => void
 let status = 'in_review'
 
+// With the real box around the blocks
+const open = () => shallowMount(ReviewPage, { global: { stubs: { PageBlocks: false } } })
+
 beforeEach(async () => {
   setActivePinia(createPinia())
   useAuthStore().$patch({ user: { role: 'admin' } } as never)
@@ -31,7 +34,7 @@ beforeEach(async () => {
             workflow: { review_version_id: 'v', approved_version_id: 'v' },
           },
         })) as never)
-  page = shallowMount(ReviewPage)
+  page = open()
   await flushPromises()
 })
 afterEach(() => page.unmount())
@@ -71,7 +74,7 @@ it('what the author wrote is drawn in its own box', async () => {
 it('an approved one can still be sent back', async () => {
   page.unmount()
   status = 'approved'
-  page = shallowMount(ReviewPage)
+  page = open()
   await flushPromises()
   await loaded()
   await button('Request changes').trigger('click')
