@@ -6,6 +6,7 @@
 // explains them.
 import { computed, reactive, ref, watch } from 'vue'
 import api from '@/composables/useApi'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 import { useAuthStore } from '@/stores/auth'
 import { useTutorialStore, type TutorialUpdate } from '@/stores/tutorial'
 import { slugify } from '@/utils/slugify'
@@ -13,6 +14,7 @@ import type { Track, Tutorial, TutorialDifficulty } from '@/types/tutorial'
 import { apiProblem } from '@/utils/apiError'
 
 const open = defineModel<boolean>({ required: true })
+useFocusReturn(open)
 
 const auth = useAuthStore()
 const tutorialStore = useTutorialStore()

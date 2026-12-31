@@ -20,6 +20,15 @@
   min-height: calc(var(--line-height, 1.6) * 1em);
   padding: 0 16px;
 }
+/* The author's choice; a long word, such as an address, breaks as well */
+.wrap-lines .shiki-output pre code {
+  width: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wrap-lines .shiki-output .line {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .shiki-output .line[data-highlighted] {
   background-color: var(--code-mark);
   box-shadow: inset 2px 0 var(--code-mark-edge);

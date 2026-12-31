@@ -5,6 +5,8 @@ import type { AccordionItem } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -58,15 +60,8 @@ function setAlign(i: number, align: 'start' | 'center' | 'end') {
   pushItems()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localItems.value[i - 1], localItems.value[i]] = [localItems.value[i], localItems.value[i - 1]]
-  pushItems()
-}
-
-function moveDown(i: number) {
-  if (i >= localItems.value.length - 1) return
-  ;[localItems.value[i], localItems.value[i + 1]] = [localItems.value[i + 1], localItems.value[i]]
+function move(i: number, by: -1 | 1) {
+  localItems.value = moved(localItems.value, i, by)
   pushItems()
 }
 
@@ -126,26 +121,7 @@ function toggleDefaultOpen(id: string) {
                       class="flex-1"
                       @update:model-value="v => renameItem(i, v)"
                     />
-                    <button
-                      type="button"
-                      class="insp-icon"
-                      title="Move up"
-                      aria-label="Move up"
-                      :disabled="i === 0"
-                      @click="moveUp(i)"
-                    >
-                      <AppIcon icon="arrow_upward" size="16" />
-                    </button>
-                    <button
-                      type="button"
-                      class="insp-icon"
-                      title="Move down"
-                      aria-label="Move down"
-                      :disabled="i === localItems.length - 1"
-                      @click="moveDown(i)"
-                    >
-                      <AppIcon icon="arrow_downward" size="16" />
-                    </button>
+                    <MoveButtons :index="i" :count="localItems.length" @move="by => move(i, by)" />
                     <button
                       type="button"
                       class="insp-icon insp-remove"

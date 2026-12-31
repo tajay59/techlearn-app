@@ -7,6 +7,8 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -65,10 +67,8 @@ function removePin(idx: number) {
   pushPins()
 }
 
-function movePin(idx: number, dir: -1 | 1) {
-  const target = idx + dir
-  if (target < 0 || target >= localPins.value.length) return
-  ;[localPins.value[idx], localPins.value[target]] = [localPins.value[target], localPins.value[idx]]
+function move(i: number, by: -1 | 1) {
+  localPins.value = moved(localPins.value, i, by)
   pushPins()
 }
 
@@ -187,7 +187,9 @@ const PIN_COLORS = [
                   :tutorial-id="builder.tutorialId ?? undefined"
                   :block-id="block.id"
                   @select="
-                    id => {
+                    (id, alt) => {
+                      // The library's words, unless this picture has its own
+                      if (alt && (!p.alt || id !== p.asset_id)) update('alt', alt)
                       update('asset_id', id)
                       update('src', '')
                     }
@@ -408,26 +410,11 @@ const PIN_COLORS = [
                         <!-- Actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move up"
-                              aria-label="Move up"
-                              :disabled="idx === 0"
-                              @click="movePin(idx, -1)"
-                            >
-                              <AppIcon icon="arrow_upward" size="16" />
-                            </button>
-                            <button
-                              type="button"
-                              class="insp-icon"
-                              title="Move down"
-                              aria-label="Move down"
-                              :disabled="idx === localPins.length - 1"
-                              @click="movePin(idx, 1)"
-                            >
-                              <AppIcon icon="arrow_downward" size="16" />
-                            </button>
+                            <MoveButtons
+                              :index="idx"
+                              :count="localPins.length"
+                              @move="by => move(idx, by)"
+                            />
                           </div>
                           <button
                             type="button"

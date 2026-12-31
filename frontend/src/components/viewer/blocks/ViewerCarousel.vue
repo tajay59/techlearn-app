@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed } from 'vue'
 
 interface CarouselSlide {
@@ -13,32 +14,36 @@ interface CarouselSlide {
   avatarAssetId?: string
 }
 
-const props = defineProps<{
-  slides?: CarouselSlide[]
-  direction?: 'horizontal' | 'vertical'
-  carouselHeight?: string
-  showArrows?: boolean
-  showDelimiters?: boolean
-  progressBar?: boolean
-  progressColor?: string
-  cycle?: boolean
-  interval?: number
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; these two are on unless turned off.
+const props = withDefaults(
+  defineProps<{
+    slides?: CarouselSlide[]
+    direction?: 'horizontal' | 'vertical'
+    carouselHeight?: string
+    showArrows?: boolean
+    showDelimiters?: boolean
+    progressBar?: boolean
+    progressColor?: string
+    cycle?: boolean
+    interval?: number
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { showArrows: true, showDelimiters: true },
+)
 
 const currentIndex = ref(0)
 
@@ -96,11 +101,11 @@ const shellStyle = computed(() => {
         v-model="currentIndex"
         :direction="direction ?? 'horizontal'"
         :height="carouselHeight ?? '400px'"
-        :show-arrows="showArrows !== false"
-        :hide-delimiters="showDelimiters === false"
+        :show-arrows="showArrows"
+        :hide-delimiters="!showDelimiters"
         hide-delimiter-background
-        :class="{ 'with-dots': showDelimiters !== false }"
-        :cycle="!!cycle"
+        :class="{ 'with-dots': showDelimiters }"
+        :cycle="!!cycle && !calmMotion()"
         :interval="interval ?? 3000"
         :progress="progressBar ? progressColor || 'var(--brand-primary)' : false"
       >

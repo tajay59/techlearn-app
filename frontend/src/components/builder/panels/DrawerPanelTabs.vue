@@ -4,6 +4,8 @@ import type { AnyBlock } from '@/types/tutorial'
 import type { TabItem } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -57,15 +59,8 @@ function setAlign(i: number, align: 'start' | 'center' | 'end') {
   pushTabs()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localTabs.value[i - 1], localTabs.value[i]] = [localTabs.value[i], localTabs.value[i - 1]]
-  pushTabs()
-}
-
-function moveDown(i: number) {
-  if (i >= localTabs.value.length - 1) return
-  ;[localTabs.value[i], localTabs.value[i + 1]] = [localTabs.value[i + 1], localTabs.value[i]]
+function move(i: number, by: -1 | 1) {
+  localTabs.value = moved(localTabs.value, i, by)
   pushTabs()
 }
 </script>
@@ -112,26 +107,7 @@ function moveDown(i: number) {
                       class="flex-1"
                       @update:model-value="v => renameTab(i, v)"
                     />
-                    <button
-                      type="button"
-                      class="insp-icon"
-                      title="Move up"
-                      aria-label="Move up"
-                      :disabled="i === 0"
-                      @click="moveUp(i)"
-                    >
-                      <AppIcon icon="arrow_upward" size="16" />
-                    </button>
-                    <button
-                      type="button"
-                      class="insp-icon"
-                      title="Move down"
-                      aria-label="Move down"
-                      :disabled="i === localTabs.length - 1"
-                      @click="moveDown(i)"
-                    >
-                      <AppIcon icon="arrow_downward" size="16" />
-                    </button>
+                    <MoveButtons :index="i" :count="localTabs.length" @move="by => move(i, by)" />
                     <button
                       type="button"
                       class="insp-icon insp-remove"

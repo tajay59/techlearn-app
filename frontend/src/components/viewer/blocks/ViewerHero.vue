@@ -78,7 +78,7 @@
             v-if="!isMobile"
             ref="bgVideoEl"
             class="absolute inset-0 w-full h-full object-cover"
-            :autoplay="bgVideoAutoplay !== false"
+            :autoplay="playVideo"
             :muted.prop="bgVideoMuted !== false"
             :loop="bgVideoLoop !== false"
             playsinline
@@ -255,6 +255,7 @@
 </template>
 
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { textTag } from '@/utils/safeTag'
 import { safeLink } from '@/utils/safeUrl'
@@ -262,17 +263,21 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import type { HeroProps } from '@/types/blocks/hero'
 import type { ElementStyle } from '@/types/tutorial'
-import { resolveResponsive, DEFAULT_BREAKPOINTS } from '@/types/blocks/textConfig'
-import type {
-  TextComponentConfig,
-  Breakpoint,
-  EntranceAnimation,
-  AnimationEasing,
-} from '@/types/blocks/textConfig'
+import { DEFAULT_BREAKPOINTS } from '@/types/blocks/textConfig'
+import { textStyle } from '@/utils/textStyle'
+import type { Breakpoint, EntranceAnimation, AnimationEasing } from '@/types/blocks/textConfig'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const props = defineProps<HeroProps & { bgOverride?: string }>()
+const props = withDefaults(defineProps<HeroProps & { bgOverride?: string }>(), {
+  // Vue turns an absent switch into "off"; these are on unless told otherwise,
+  // as the settings show them.
+  subtitleVisible: true,
+  ctaVisible: true,
+  bgVideoAutoplay: true,
+  bgVideoMuted: true,
+  bgVideoLoop: true,
+})
 
 // ── Template refs ──────────────────────────────────────────────────────────
 const heroEl = ref<HTMLElement | null>(null)
@@ -307,6 +312,7 @@ function _onResize(entries: ResizeObserverEntry[]) {
 // ── Cleanup tracking ───────────────────────────────────────────────────────
 const triggers: ScrollTrigger[] = []
 const tweens: gsap.core.Tween[] = []
+const calm = calmMotion()
 const hoverCleanups: Array<() => void> = []
 
 function killAll() {
@@ -446,6 +452,7 @@ function initHoverEffect(
 ) {
   if (!el || !hover?.type || hover.type === 'none') return
   const type = hover.type
+  if (calm && (type === 'lift' || type === 'scale')) return
   const dur = hover.duration ?? 0.2
 
   const enter = () => {
@@ -487,7 +494,7 @@ function initDotPulse() {
 
 // ── 3. CTA magnetic hover ──────────────────────────────────────────────────
 function onCtaMove(e: MouseEvent, el: HTMLElement | null) {
-  if (!el) return
+  if (!el || calm) return
   const { left, top, width, height } = el.getBoundingClientRect()
   gsap.to(el, {
     x: (e.clientX - left - width / 2) * 0.28,
@@ -561,10 +568,12 @@ onMounted(() => {
     _ro.observe(heroEl.value)
   }
 
-  initEntrance()
-  initDotPulse()
-  initGradientDrift()
-  initBgAnimation()
+  if (!calm) {
+    initEntrance()
+    initDotPulse()
+    initGradientDrift()
+    initBgAnimation()
+  }
   initHoverEffect(titleEl.value, props.titleConfig?.interaction?.hover)
   initHoverEffect(subtitleEl.value, props.subtitleConfig?.interaction?.hover)
 })
@@ -581,10 +590,13 @@ watch(
   () => {
     tweens.forEach(t => t.kill())
     tweens.length = 0
+    if (calm) return
     initGradientDrift()
     initBgAnimation()
   },
 )
+
+const playVideo = computed(() => props.bgVideoAutoplay !== false && !calmMotion())
 
 // Fires once when the video element is mounted (ref goes null → element).
 // Needed because browsers check the DOM property `video.muted`, not the
@@ -595,7 +607,7 @@ watch(
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) v.play().catch(() => undefined)
+    if (playVideo.value) v.play().catch(() => undefined)
   },
   { flush: 'post' },
 )
@@ -608,7 +620,7 @@ watch(
     if (!v) return
     v.muted = props.bgVideoMuted !== false
     v.loop = props.bgVideoLoop !== false
-    if (props.bgVideoAutoplay !== false) {
+    if (playVideo.value) {
       v.play().catch(() => undefined)
     } else {
       v.pause()
@@ -629,94 +641,8 @@ const alignClass = {
   right: 'items-end text-right',
 }
 
-// ── TextComponentConfig → CSS object ───────────────────────────────────────
-
-function buildTextStyle(
-  config: TextComponentConfig | undefined,
-  bp: Breakpoint,
-): Record<string, string> {
-  if (!config) return {}
-  const out: Record<string, string | undefined> = {}
-  const { typography: t, layout: l, appearance: a, content: c } = config
-
-  if (t) {
-    if (t.fontFamily) out.fontFamily = t.fontFamily
-    if (t.fontWeight) out.fontWeight = t.fontWeight
-    if (t.color) out.color = t.color
-    if (t.fontStyle) out.fontStyle = t.fontStyle
-    if (t.textDecoration) out.textDecoration = t.textDecoration
-    const fontSize = resolveResponsive(t.fontSize, bp)
-    const lineHeight = resolveResponsive(t.lineHeight, bp)
-    const letterSpacing = resolveResponsive(t.letterSpacing, bp)
-    const alignment = resolveResponsive(t.alignment, bp)
-    const wordSpacing = resolveResponsive(t.wordSpacing, bp)
-    if (fontSize) out.fontSize = fontSize
-    if (lineHeight) out.lineHeight = lineHeight
-    if (letterSpacing) out.letterSpacing = letterSpacing
-    if (alignment) out.textAlign = alignment
-    if (wordSpacing) out.wordSpacing = wordSpacing
-    if (t.textShadow) {
-      const s = t.textShadow
-      out.textShadow = `${s.x}px ${s.y}px ${s.blur}px ${s.color}`
-    }
-    if (t.textStroke) {
-      out['-webkit-text-stroke'] = `${t.textStroke.width} ${t.textStroke.color}`
-    }
-    if (t.variableFontAxes && Object.keys(t.variableFontAxes).length) {
-      out.fontVariationSettings = Object.entries(t.variableFontAxes)
-        .map(([axis, val]) => `"${axis}" ${val}`)
-        .join(', ')
-    }
-  }
-
-  if (c) {
-    if (c.textTransform) out.textTransform = c.textTransform
-    if (c.maxWidth) out.maxWidth = c.maxWidth
-  }
-
-  if (l) {
-    const margin = resolveResponsive(l.margin, bp)
-    const padding = resolveResponsive(l.padding, bp)
-    const width = resolveResponsive(l.width, bp)
-    if (margin) {
-      out.margin = margin
-    } else {
-      if (l.marginTop) out.marginTop = l.marginTop
-      if (l.marginRight) out.marginRight = l.marginRight
-      if (l.marginBottom) out.marginBottom = l.marginBottom
-      if (l.marginLeft) out.marginLeft = l.marginLeft
-    }
-    if (padding) {
-      out.padding = padding
-    } else {
-      if (l.paddingTop) out.paddingTop = l.paddingTop
-      if (l.paddingRight) out.paddingRight = l.paddingRight
-      if (l.paddingBottom) out.paddingBottom = l.paddingBottom
-      if (l.paddingLeft) out.paddingLeft = l.paddingLeft
-    }
-    if (width) out.width = width
-  }
-
-  if (a) {
-    if (a.background) out.background = a.background
-    if (a.borderWidth) out.borderWidth = a.borderWidth
-    if (a.borderStyle) out.borderStyle = a.borderStyle
-    if (a.borderColor) out.borderColor = a.borderColor
-    if (a.borderRadius) out.borderRadius = a.borderRadius
-    if (a.opacity !== undefined) out.opacity = String(a.opacity)
-    if (a.blendMode) out.mixBlendMode = a.blendMode
-  }
-
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Record<
-    string,
-    string
-  >
-}
-
-const titleCssStyle = computed(() => buildTextStyle(props.titleConfig, currentBreakpoint.value))
-const subtitleCssStyle = computed(() =>
-  buildTextStyle(props.subtitleConfig, currentBreakpoint.value),
-)
+const titleCssStyle = computed(() => textStyle(props.titleConfig, currentBreakpoint.value))
+const subtitleCssStyle = computed(() => textStyle(props.subtitleConfig, currentBreakpoint.value))
 
 const titleText = computed(() => props.titleConfig?.content?.text ?? props.title ?? '')
 const subtitleText = computed(() => props.subtitleConfig?.content?.text ?? props.subtitle ?? '')

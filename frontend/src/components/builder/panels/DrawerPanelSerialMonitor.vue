@@ -7,6 +7,8 @@ import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -28,6 +30,11 @@ function pushLines() {
 
 function addLine() {
   lines.value.push({ id: crypto.randomUUID(), text: '', delay_ms: 0 })
+  pushLines()
+}
+
+function move(i: number, by: -1 | 1) {
+  lines.value = moved(lines.value, i, by)
   pushLines()
 }
 
@@ -332,7 +339,7 @@ const CURSOR_STYLE_OPTIONS = [
                         </div>
                       </div>
 
-                      <!-- Remove -->
+                      <MoveButtons :index="idx" :count="lines.length" @move="by => move(idx, by)" />
                       <button
                         type="button"
                         class="insp-icon insp-remove"

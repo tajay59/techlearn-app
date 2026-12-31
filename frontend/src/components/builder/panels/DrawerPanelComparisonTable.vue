@@ -8,6 +8,8 @@ import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import ChoiceBar from './parts/ChoiceBar.vue'
 import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -369,6 +371,11 @@ const BADGE_COLOR_OPTIONS = [
                         <span class="flex-1 text-xs text-b-ink2 truncate font-medium">{{
                           col.label || 'Untitled'
                         }}</span>
+                        <MoveButtons
+                          :index="ci"
+                          :count="columns.length"
+                          @move="by => (columns = moved(columns, ci, by))"
+                        />
                         <button
                           type="button"
                           class="insp-icon"
@@ -568,6 +575,11 @@ const BADGE_COLOR_OPTIONS = [
                               >({{ row.unit }})</span
                             >
                           </span>
+                          <MoveButtons
+                            :index="ri"
+                            :count="rows.length"
+                            @move="by => (rows = moved(rows, ri, by))"
+                          />
                           <button
                             type="button"
                             class="insp-icon"

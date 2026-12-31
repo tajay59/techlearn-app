@@ -4,6 +4,8 @@ import type { AnyBlock } from '@/types/tutorial'
 import type { TimelineEvent } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -42,21 +44,8 @@ function removeEvent(i: number) {
   pushEvents()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localEvents.value[i - 1], localEvents.value[i]] = [
-    localEvents.value[i],
-    localEvents.value[i - 1],
-  ]
-  pushEvents()
-}
-
-function moveDown(i: number) {
-  if (i >= localEvents.value.length - 1) return
-  ;[localEvents.value[i], localEvents.value[i + 1]] = [
-    localEvents.value[i + 1],
-    localEvents.value[i],
-  ]
+function move(i: number, by: -1 | 1) {
+  localEvents.value = moved(localEvents.value, i, by)
   pushEvents()
 }
 
@@ -155,26 +144,11 @@ function isActive(key: string, value: string | undefined): boolean {
                       </div></VExpansionPanelTitle
                     >
                     <div class="insp-actions">
-                      <button
-                        type="button"
-                        class="insp-icon"
-                        title="Move up"
-                        aria-label="Move up"
-                        :disabled="i === 0"
-                        @click="moveUp(i)"
-                      >
-                        <AppIcon icon="arrow_upward" size="16" />
-                      </button>
-                      <button
-                        type="button"
-                        class="insp-icon"
-                        title="Move down"
-                        aria-label="Move down"
-                        :disabled="i === localEvents.length - 1"
-                        @click="moveDown(i)"
-                      >
-                        <AppIcon icon="arrow_downward" size="16" />
-                      </button>
+                      <MoveButtons
+                        :index="i"
+                        :count="localEvents.length"
+                        @move="by => move(i, by)"
+                      />
                       <button
                         type="button"
                         class="insp-icon insp-remove"

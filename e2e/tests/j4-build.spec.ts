@@ -226,7 +226,7 @@ test('TC-BLD-05 Add blocks to the page', async ({ author, newTutorial, openAs })
   await expect(builder.blocks.nth(0)).toContainText('Your paragraph text here…')
   await expect(builder.blocks.nth(1)).toContainText('Add your note here.')
   await builder.edit(builder.blocks.nth(1))
-  await expect(builder.drawer.getByText('Callout', { exact: true })).toBeVisible()
+  await expect(builder.drawer.getByRole('heading', { name: 'Callout settings' })).toBeVisible()
   await expectAccessible(page, 'builder: settings')
 })
 
@@ -260,7 +260,7 @@ test('TC-BLD-06 Resize and move blocks', async ({
   await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
   await builder.save()
   await builder.mode('preview')
-  await expect(builder.blocks).toContainText(['Block two.', 'Block one.'])
+  await expect(page.locator('[data-block-id]')).toContainText(['Block two.', 'Block one.'])
   await takeTo(author.api, admin, made.id, 'published')
   await reader.goto(`/tutorial/${made.slug}`)
   await expect(reader.locator('[data-block-id]')).toContainText(['Block two.', 'Block one.'])
@@ -304,7 +304,7 @@ test('TC-BLD-07 Remove and hide blocks', async ({
 
   await builder.mode('preview')
   await expect(page.getByText('Block to keep.')).toBeVisible()
-  await expect(page.getByText('Block to hide.')).toBeHidden()
+  await expect(page.getByText('Block to hide.')).toHaveCount(0)
 })
 
 test('TC-BLD-13 Save makes a new version', async ({ author, newTutorial, openAs }) => {
@@ -333,7 +333,11 @@ test('TC-BLD-13 Save makes a new version', async ({ author, newTutorial, openAs 
   await expect(builder.blocks.first()).toContainText('Second version.')
 })
 
-test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial, openAs }) => {
+test('TC-BLD-25 Preview on a computer and a phone', async ({
+  author,
+  newTutorial,
+  openAs,
+}, info) => {
   const made = await newTutorial(author.api)
   const page = await openAs(author.session)
   const builder = await Builder.open(page, made.id)
@@ -349,14 +353,16 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial
     await expect(page.getByText('First version.')).toBeVisible()
     if (width) await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(width)
     await expectAccessible(page, `builder: ${mode}`)
+    await info.attach(mode, { body: await page.screenshot(), contentType: 'image/png' })
   }
   await builder.mode('edit')
   await expect(page.getByTitle('Edit block')).toHaveCount(1)
   await expect(builder.bar.getByText('Saved', { exact: true })).toBeVisible()
   await expect(builder.bar.getByTitle('Undo (Ctrl+Z)')).toBeDisabled()
 
-  // The top bar fits a small laptop's window, with its last button in sight.
-  for (const width of [1280, 1366, 1536]) {
+  // The top bar fits the window, with its last button in sight: beside each
+  // other on a small laptop, on more lines in a narrower window.
+  for (const width of [1280, 1366, 1536, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     await expect
       .poll(() => builder.bar.evaluate(bar => bar.scrollWidth - innerWidth), `bar at ${width} px`)
@@ -365,6 +371,18 @@ test('TC-BLD-25 Preview on a computer and a phone', async ({ author, newTutorial
       ratio: 1,
     })
     expect((await builder.bar.getByTitle(made.title).boundingBox())!.width).toBeGreaterThan(100)
+    if (width < 1200) {
+      // The list of components shuts, and leaves nothing lying over the page
+      await expect(builder.palette).not.toBeInViewport()
+      await expect(page.locator('.v-navigation-drawer__scrim')).toHaveCount(0, { timeout: 2_000 })
+      await builder.edit(builder.blocks.first())
+      await builder.closeDrawer()
+      await expect(page.locator('.v-navigation-drawer__scrim')).toHaveCount(0, { timeout: 2_000 })
+    }
+    await info.attach(`bar ${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   }
 })
 
@@ -382,11 +400,8 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       group: 'Content',
       name: 'Hero',
       set: async b => {
-        await b.drawer.getByRole('button', { name: 'Title', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).first().click()
         await b.drawer.getByLabel('Title text').fill('Light an LED')
-        await b.drawer.getByRole('button', { name: 'Subtitle', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
+        await b.section('Subtitle')
         await b.drawer.getByLabel('Subtitle text').fill('With one resistor')
         await b.drawer.getByRole('tab', { name: 'Container' }).click()
         await b.drawer
@@ -408,7 +423,6 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       name: 'Section Heading',
       set: async b => {
         await b.drawer.getByRole('button', { name: 'H3', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
         await b.drawer.getByLabel('Section title text').fill('The parts')
       },
       shows: async block => {
@@ -420,7 +434,6 @@ test('TC-BLK-01 Text and layout blocks', async ({ roundTrip }) => {
       name: 'Heading',
       set: async b => {
         await b.drawer.getByRole('button', { name: 'H4', exact: true }).click()
-        await b.drawer.getByRole('button', { name: 'Content', exact: true }).last().click()
         await b.drawer.getByLabel('Heading text').fill('The circuit')
       },
       shows: async block => {
@@ -728,7 +741,9 @@ test('TC-BLK-06 Quiz, poll, tabs, accordion, timeline and procedure', async ({ r
         await third.focus()
         await page.keyboard.press('Enter')
         await expect(third).toHaveAttribute('aria-selected', 'true')
-        await expect(block.getByText('New paragraph.').filter({ visible: true })).toHaveCount(1)
+        await expect(
+          block.getByText('Your paragraph text here…').filter({ visible: true }),
+        ).toHaveCount(1)
       },
     },
     {

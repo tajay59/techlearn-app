@@ -1,111 +1,69 @@
-import { describe, expect, it } from 'vitest'
-import type { HeroProps } from '@/types/blocks/hero'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { AnyBlock } from '@/types/tutorial'
 import { resolveTextContrast } from './accessibilityChecks'
-import { contrastRatio } from './wcagContrast'
 
-const hero = (props: Partial<HeroProps>) => props as HeroProps
-const WHITE = '#ffffff'
+const block = (type: string, props: object = {}, style: object = {}) =>
+  ({ id: 'b', type, props, style, children: [] }) as unknown as AnyBlock
+const check = (colour: string, b?: AnyBlock, ...more: [string?, string?, boolean?]) => {
+  const r = resolveTextContrast(colour, b, ...more)
+  return [r.ratio && Math.round(r.ratio * 10) / 10, r.level, r.source]
+}
 
-describe('the background that text in a hero is measured against', () => {
-  it('is white when nothing says otherwise', () => {
-    for (const props of [
-      undefined,
-      hero({}),
-      hero({ bgType: 'solid' }),
-      hero({ bgType: 'gradient' }),
+afterEach(() => document.documentElement.removeAttribute('style'))
+
+describe('what is behind the text', () => {
+  it("is a solid hero's own colour", () => {
+    const hero = block('hero', { bgType: 'solid' }, { backgroundColor: '#10243f' })
+    expect(check('#ffffff', hero)).toEqual([15.6, 'AAA', 'block'])
+    expect(check('#0e1116', hero)[1]).toBe('fail')
+  })
+
+  it("is the theme's colour for a hero without one", () => {
+    document.documentElement.style.setProperty('--hero-bg', '#000000')
+    expect(check('#ffffff', block('hero'))).toEqual([21, 'AAA', 'block'])
+  })
+
+  it('is the colour of a heading or a paragraph, else the white page', () => {
+    expect(check('#ffffff', block('paragraph', {}, { backgroundColor: '#000' }))[0]).toBe(21)
+    expect(check('#ffffff', block('paragraph'))).toEqual([1, 'fail', 'page'])
+    expect(check('#ffffff')).toEqual([1, 'fail', 'page'])
+  })
+
+  it('is the worst colour of a gradient', () => {
+    const own = block('hero', { bgType: 'gradient', bgGradient: 'linear-gradient(#000, #fff)' })
+    expect(check('#ffffff', own)).toEqual([1, 'fail', 'block'])
+    const boxed = block('heading', {}, { backgroundImage: 'linear-gradient(90deg, #000, #333)' })
+    expect(check('#ffffff', boxed)).toEqual([12.6, 'AAA', 'block'])
+  })
+
+  it('is a picture: the overlay counts at its strength of 0 to 1', () => {
+    const picture = (more: object) => block('hero', { bgType: 'image', bgImage: '/p', ...more })
+    expect(check('#ffffff', picture({ overlayColor: '#000000', overlayOpacity: 0.8 }))).toEqual([
+      12.6,
+      'AAA',
+      'picture',
     ])
-      expect(resolveTextContrast('#767676', props)).toEqual({
-        ratio: contrastRatio('#767676', WHITE),
-        level: 'AA',
-        background: WHITE,
-        approximate: false,
-        source: 'fallback',
-      })
+    expect(check('#ffffff', picture({ overlayOpacity: 0.1 }))[1]).toBe('fail')
+    expect(check('#ffffff', picture({}))).toEqual([null, null, 'picture'])
   })
 
-  it('is the colour typed by hand first, then the text’s own, then the hero’s', () => {
-    const navy = hero({ bgType: 'solid', bgGradientStops: [{ color: '#000080', position: 0 }] })
-    const seen = (own?: string, typed?: string) => {
-      const { background, source } = resolveTextContrast(WHITE, navy, own, typed)
-      return [background, source]
-    }
-    expect(seen('#111111', '#222222')).toEqual(['#222222', 'element'])
-    expect(seen('#111111')).toEqual(['#111111', 'element'])
-    expect(seen()).toEqual(['#000080', 'hero'])
-    // A colour half typed, or one that can't be read, is passed over.
-    expect(seen('var(--ink)', '#2')).toEqual(['#000080', 'hero'])
-  })
-
-  it.each<[string, Partial<HeroProps>, string, boolean]>([
-    ['a solid colour', { bgType: 'solid', bgGradient: '#123456' }, '#123456', false],
-    [
-      'a gradient’s first stop',
-      {
-        bgType: 'gradient',
-        bgGradient: 'linear-gradient(90deg, #aaaaaa, #bbbbbb)',
-        bgGradientStops: [
-          { color: '#112233', position: 0 },
-          { color: '#ffffff', position: 100 },
-        ],
-      },
-      '#112233',
-      true,
-    ],
-    [
-      'the first colour in a gradient’s CSS',
-      { bgType: 'gradient', bgGradient: 'linear-gradient(135deg, rgb(10, 20, 30) 0%, #fff 100%)' },
-      'rgb(10, 20, 30)',
-      true,
-    ],
-    [
-      'an image under its overlay',
-      { bgType: 'image', overlayColor: '#000000', overlayOpacity: 50 },
-      'rgb(64,64,64)',
-      true,
-    ],
-    [
-      'a video hidden by its overlay',
-      { bgType: 'video', overlayColor: '#0a141e', overlayOpacity: 100 },
-      'rgb(10,20,30)',
-      true,
-    ],
-    [
-      'an image under an overlay that lets everything through',
-      { bgType: 'image', overlayColor: '#000000', overlayOpacity: 0 },
-      'rgb(128,128,128)',
-      true,
-    ],
-    ['an image alone, taken as dark', { bgType: 'image' }, '#1a1a1a', true],
-    [
-      'an image whose overlay can’t be read',
-      { bgType: 'image', overlayColor: 'nonsense', overlayOpacity: 50 },
-      '#1a1a1a',
-      true,
-    ],
-  ])('is %s', (_, props, background, approximate) => {
-    expect(resolveTextContrast(WHITE, hero(props))).toMatchObject({
-      background,
-      approximate,
-      source: 'hero',
-      ratio: contrastRatio(WHITE, background),
-    })
+  it("is the text's own box, or what the author says", () => {
+    const hero = block('hero', { bgType: 'image', bgImage: '/p' })
+    expect(check('#ffffff', hero, '#000000')).toEqual([21, 'AAA', 'text'])
+    expect(check('#ffffff', hero, '#000000', '#ffffff')).toEqual([1, 'fail', 'manual'])
   })
 })
 
-describe('the level of text in a hero', () => {
-  it('fails pale grey on white, and passes a darker one', () => {
-    expect(resolveTextContrast('#cccccc', undefined).level).toBe('fail')
-    expect(resolveTextContrast('#595959', undefined).level).toBe('AAA')
-  })
+it('counts the opacity of the text', () => {
+  expect(check('rgba(0, 0, 0, 0.3)')[1]).toBe('fail')
+  expect(check('#0000004d')[1]).toBe('fail')
+})
 
-  it('asks less of large text', () => {
-    const level = (large?: boolean) =>
-      resolveTextContrast('#949494', undefined, undefined, undefined, large).level
-    expect(level()).toBe('fail')
-    expect(level(true)).toBe('AA')
-  })
+it('asks less of large text', () => {
+  expect(check('#888888')[1]).toBe('fail')
+  expect(check('#888888', undefined, undefined, undefined, true)[1]).toBe('AA')
+})
 
-  it('is unknown, not a pass, for a colour that can’t be read', () => {
-    expect(resolveTextContrast('var(--ink)', undefined)).toMatchObject({ ratio: null, level: null })
-  })
+it("says that it can't tell for a colour it can't read", () => {
+  expect(check('var(--ink)')).toEqual([null, null, 'page'])
 })

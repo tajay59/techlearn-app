@@ -473,7 +473,7 @@ Uploaded files: their metadata and processing state. The files themselves are de
 | `purpose` | enum | ○ | `general`, `product`, `tutorial` |
 
 - **Indexes:**
-  - text on `original_name`;
+  - text on `original_name` (the library's search no longer uses it: it found whole words only);
   - `{content_hash: 1, deleted_at: 1}`;
   - `{deleted_at: 1, uploaded_at: -1}`: the library as it opens;
   - `{deleted_at: 1, asset_type: 1, uploaded_at: -1}`;
@@ -907,7 +907,7 @@ The server stores only these three keys. It reads the save request's `_save_type
 | `grid.h` | int | ✓ | 1 or more |
 | `display_order` | int | ✓ | 0 or more. The reading order, used when a phone shows the grid as one column |
 | `visible` | bool | ○ | Default true |
-| `style` | object or null | ○ | Overrides for this block: about 45 CSS properties as strings (`BlockStyle` in `frontend/src/types/tutorial.ts`), covering size, font, colour, background, borders and radii, padding, margin and flex layout. Stored as sent |
+| `style` | object or null | ○ | Overrides for this block: about 45 CSS properties as strings (`BlockStyle` in `frontend/src/types/tutorial.ts`), covering size, font, colour, background, borders and radii, padding, margin and flex layout. Any other name is left out on save (`models/block_style.py`) |
 | `props` | object | ○ | Depends on the type (section 6.3). Default `{}`. Stored as sent; every prop is optional |
 | `children` | array of block | ○ | Default `[]`. Used by `tabs` and `accordion`, which assign each child to a tab or item through `blockIds` |
 
@@ -932,7 +932,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `pdf_viewer` | ✓ | `assetId`, `src`, `initialPage`, `height`, `fillContainer`, `zoom`, `showToolbar`, `allowDownload`, `caption` | No |
 | `download` | ✓ | `assetId`, `src`, `label`, `description`, `filename`, `sizeHint` | No |
 | `carousel` | ✗ | `slides[]` (`id`, `assetId`, `src`, `alt`, `caption`, `overlayEnabled`, `authorName`, `authorSubtitle`, `avatarAssetId`); `direction`, `carouselHeight`; arrows, dots and a progress bar; `cycle`, `interval` | No |
-| `button` | ✓ | `label`, `action_type` (url, download or scroll), `url`, `new_tab`, `variant`, `color`, `size`, `rounded`, `icon_start`, `icon_end`, `block`, `alignment`, `elevation` | No |
+| `button` | ✓ | `label`, `action_type` (url, download or scroll), `url` (for `scroll`: the ID of a block of the same page), `new_tab`, `variant`, `color`, `size`, `rounded`, `icon_start`, `icon_end`, `block`, `alignment`, `elevation` | No |
 | **Technical** | | | |
 | `code_block` | ✓ | `language`, `theme`, `code`, `filename`, `highlightLines`, `lineHeight`, `fontSize`, `lineNumbers`, `showCopy`, `wrap` | `code` |
 | `annotated_code` | ✗ | `code`, `language`, `filename`, `theme`, `line_numbers`; `annotations[]` (`id`, `line_start`, `line_end`, `label`, `description`, `color`); `annotation_style`, `line_height` | No |
@@ -943,7 +943,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `comparison_table` | ✗ | `title`, `title_text_config`; `columns[]` (`id`, `label`, `subtitle`, `image_asset_id`, `badge`, `badge_color`); `rows[]` (`id`, `label`, `unit`, and `cells[]` of `value` and `highlight`); display options | No |
 | `image_hotspot` | ✗ | `asset_id`, `src`, `alt`; `pins[]` (`id`; `x` and `y` as a percentage of the image; `label`, `description`, `color`, `image_asset_id`); `pin_style`, `tooltip_side`, `tooltip_text_config` | No |
 | **Interactive** | | | |
-| `quiz` | ✓ | `title`, `pass_score`, `show_answers`, `retry`, `randomise`; `questions[]` (`id`, `question_text`, `type` (single or multiple), `options[]` of `id`, `text` and `correct`, `explanation`) | `questions`: each question's string values, IDs included; option texts are missed |
+| `quiz` | ✓ | `title`, `pass_score`, `show_answers`, `retry`, `randomise`; `questions[]` (`id`, `question_text`, `type` (single or multiple; with multiple, all the right options and no other), `options[]` of `id`, `text` and `correct`, `explanation`) | `questions`: each question's string values, IDs included; option texts are missed |
 | `poll` | ✓ | `question`, `options` (strings, at most 50), `choices[]` (`id`, `text`: the same options with their IDs), `multiple`, `results_visibility` (`everyone`, `voters` or `nobody`), `show_results_after` (for the previous release). An option without an ID has `o1`, `o2` … by its place; both sides are held to that by `tests/contracts/poll-options.json`. Planned in 1.9: `options[]` of `id` and `text` | No |
 | `flashcard_deck` | ✗ | `cards[]` (`id`, `front`, `back`, `hint`, `tag`); `title`, `shuffle`, `show_progress`, `show_tags` | No |
 | `procedure` | ✓ | `title`; `steps[]` (`id`, `title`, `body`, `callout_type`, `callout_text`, `image_asset_id`, `image_caption`); numbering and connector styling; `allow_check_off`, `require_in_order`, `show_progress`, `persist_progress` | No |
@@ -951,7 +951,7 @@ The full prop types are in `frontend/src/types/blocks/` (`index.ts`, `hero.ts`, 
 | `accordion` | ✓ | `items[]` (`id`, `title`, `align`, `blockIds`); `multiple`, `default_open` | No |
 | `timeline` | ✓ | `events[]` (`id`, `title`, `body`, `opposite`, dot styling, `icon`); `direction`, `side`, `align`, `density`; line and card styling | `events`: every string value, colours and icon names included |
 | **Live data** | | | |
-| `mqtt_chart` | ✓ | `brokerId`, `topic`, `chartType`, `qos`, `windowSeconds`, `yLabel`, `title`; `thresholds[]` (`value`, `color`, `label`) | No |
+| `mqtt_chart` | ✓ | `brokerId`, `topic`, `chartType`, `windowSeconds`, `yLabel`, `title`; `thresholds[]` (`value`, `color`, `label`) | No |
 | `mqtt_value` | ✓ | `brokerId`, `topic`, `label`, `unit`, `decimals`, `thresholds[]` | No |
 | `mqtt_gauge` | ✓ | `brokerId`, `topic`, `label`, `unit`, `min`, `max`, `decimals`, `colorLow`, `colorMid`, `colorHigh` | No |
 | `sensor_feed` | ✓ | `brokerId`, `topics`, `displayMode`, `maxMessages`, `showTimestamps` | No |
@@ -983,7 +983,7 @@ Search leaves out callouts, notes, section headings, tables and most other text 
 - that block IDs aren't empty;
 - that `type` is one of `KNOWN_BLOCK_TYPES` (33 types).
 
-It doesn't check `props` or `style`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422; nginx refuses a save over 2 MB before that, with a 413. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
+It leaves out what `style` may not set, and checks only the names, addresses and element names in `props`. A page nested more than 150 levels deep, or too large for MongoDB's 16 MB per document, is refused with a 422; nginx refuses a save over 2 MB before that, with a 413. The frontend knows 38 types, and the 5 marked ✗ in section 6.3 are refused.
 
 ### 6.6 Schema versions and migrations
 

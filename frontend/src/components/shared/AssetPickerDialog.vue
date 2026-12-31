@@ -29,7 +29,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [boolean]
-  select: [assetId: string]
+  /** `alt`: how the library describes it, "" when it doesn't. */
+  select: [assetId: string, alt: string]
   'select-multiple': [assets: Asset[]]
 }>()
 
@@ -135,39 +136,17 @@ const acceptAttr = computed(() => {
 // Whether to show type filter tabs (only when caller allows >1 type)
 const showTypeTabs = computed(() => !props.types?.length || props.types.length > 1)
 
-// Counts per type for the tab labels
-const typeCounts = computed(() => {
-  const base = props.types?.length
+const typeTabs = computed(() =>
+  TYPES.filter(([key]) => key === 'all' || !props.types?.length || props.types.includes(key)),
+)
+
+// The server filters and sorts, over the whole library. A caller that takes
+// two kinds gets a list of every kind, so the third is left out here.
+const displayList = computed(() =>
+  props.types?.length
     ? assets.value.filter(a => props.types!.includes(a.asset_type))
-    : assets.value
-  return {
-    all: base.length,
-    image: base.filter(a => a.asset_type === 'image').length,
-    video: base.filter(a => a.asset_type === 'video').length,
-    pdf: base.filter(a => a.asset_type === 'pdf').length,
-  }
-})
-
-// Filtered + sorted list.
-// Type and search filtering is now backend-powered; this computed only applies
-// caller-type restriction (safety) and the client-side sort on loaded items.
-const displayList = computed(() => {
-  let list = assets.value
-
-  // Restrict to caller-allowed types (backend should already filter, but belt-and-braces)
-  if (props.types?.length) {
-    list = list.filter(a => props.types!.includes(a.asset_type))
-  }
-
-  // Sort loaded items (backend always returns newest-first; re-sort here for other orders)
-  const arr = [...list]
-  if (sortOrder.value === 'newest') arr.sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at))
-  else if (sortOrder.value === 'oldest')
-    arr.sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at))
-  else arr.sort((a, b) => a.original_name.localeCompare(b.original_name))
-
-  return arr
-})
+    : assets.value,
+)
 
 // Feature 12 — contextual empty message
 const emptyMessage = computed(() => {
@@ -192,7 +171,7 @@ async function _fetchCurrent() {
   const q = search.value.trim() || null
   failed.value = false
   try {
-    await fetchPage({ type, q, purpose: props.purpose ?? null })
+    await fetchPage({ type, q, sort: sortOrder.value, purpose: props.purpose ?? null })
   } catch {
     failed.value = true
   }
@@ -202,6 +181,7 @@ function loadMore() {
   fetchMore({
     type: activeTypeFilter.value !== 'all' ? activeTypeFilter.value : null,
     q: search.value.trim() || null,
+    sort: sortOrder.value,
     purpose: props.purpose ?? null,
   })
 }
@@ -241,8 +221,7 @@ watch(search, () => {
   _searchTimer = setTimeout(_fetchCurrent, 300)
 })
 
-// Backend type filter
-watch(activeTypeFilter, _fetchCurrent)
+watch([activeTypeFilter, sortOrder], _fetchCurrent)
 
 // Feature 10 — clipboard paste: register when dialog opens
 watch(
@@ -273,7 +252,8 @@ function confirm() {
   if (props.tutorialId && props.blockId) {
     registerRef(selected.value, props.tutorialId, props.blockId).catch(() => {})
   }
-  emit('select', selected.value)
+  const chosen = assets.value.find(a => a.id === selected.value)
+  emit('select', selected.value, chosen?.alt_text ?? '')
   close()
 }
 
@@ -314,12 +294,28 @@ function openDetail(asset: Asset) {
 
 // ── Upload ───────────────────────────────────────────────────────────────────
 
+const KINDS: Record<string, string> = { image: 'a picture', video: 'a video', pdf: 'a PDF' }
+const kindOf = (mime: string) => (mime === 'application/pdf' ? 'pdf' : mime.split('/')[0])
+
+/** Why a file of this kind can't be used here; empty if it can, or if the
+ *  browser doesn't know the kind and the server has to look. */
+function unwanted(name: string, kind: string): string {
+  if (!props.types?.length || !KINDS[kind] || props.types.includes(kind)) return ''
+  const wanted = props.types.map(t => KINDS[t] ?? t).join(' or ')
+  return `“${name}” is ${KINDS[kind]}. Choose ${wanted} here.`
+}
+
 async function handleFiles(files: FileList | File[]) {
   const arr = Array.from(files)
   if (!arr.length) return
   uploadError.value = null // Step 1: always clear previous error before new attempt
 
   for (const file of arr) {
+    const refused = unwanted(file.name, kindOf(file.type))
+    if (refused) {
+      uploadError.value = refused
+      continue
+    }
     // Step 3: reject oversized files before touching the network
     const sizeMb = file.size / (1024 * 1024)
     if (file.type.startsWith('video/') && sizeMb > VIDEO_MAX_MB) {
@@ -334,9 +330,11 @@ async function handleFiles(files: FileList | File[]) {
     uploadPhase.value = 'sending'
     try {
       const asset = await uploadAsset(file)
+      uploadPhase.value = 'idle'
+      uploadError.value = unwanted(file.name, asset.asset_type) || null
+      if (uploadError.value) continue
       selected.value = asset.id
       detailAsset.value = asset
-      uploadPhase.value = 'idle'
     } catch (err: any) {
       uploadPhase.value = 'idle'
       if (err instanceof TranscodeTimeoutError) {
@@ -386,6 +384,7 @@ async function onPaste(e: ClipboardEvent) {
   if (!imageItem) return
   const file = imageItem.getAsFile()
   if (!file) return
+  if (unwanted(file.name, 'image')) return void handleFiles([file])
   pasteToast.value = true
   setTimeout(() => {
     pasteToast.value = false
@@ -523,20 +522,20 @@ function onKeydown(e: KeyboardEvent) {
         <input
           v-model="search"
           type="search"
-          aria-label="Search by filename"
-          placeholder="Search by filename…"
+          aria-label="Search files by name, description or tag"
+          placeholder="Name, description or tag…"
           class="field field-sm !w-56 max-sm:!w-full"
         />
         <div v-if="showTypeTabs" class="flex gap-1" role="group" aria-label="Type">
           <button
-            v-for="[key, label] in TYPES"
+            v-for="[key, label] in typeTabs"
             :key="key"
             type="button"
             class="pick"
             :aria-pressed="activeTypeFilter === key"
             @click="activeTypeFilter = key"
           >
-            {{ label }} <span class="count">{{ typeCounts[key] }}</span>
+            {{ label }}
           </button>
         </div>
         <div class="ml-auto flex items-center gap-3 text-[13px]">

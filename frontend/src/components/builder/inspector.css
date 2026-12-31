@@ -65,6 +65,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.insp-action[aria-disabled='true'] {
+  color: var(--b-faint);
+  text-decoration: none;
+  cursor: default;
+}
 
 /* A colour, as the browser's own picker shows it */
 .insp-swatch {

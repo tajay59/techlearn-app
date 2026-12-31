@@ -21,8 +21,7 @@ BUILDER = Path("frontend/src/components/builder")
 # accordion or tabs block can hold.
 SOURCES = [
     BUILDER / "BuilderPalette.vue",
-    BUILDER / "blocks/BuilderAccordion.vue",
-    BUILDER / "blocks/BuilderTabs.vue",
+    BUILDER / "blocks/parts/AddBlockMenu.vue",
 ]
 TYPE_ENTRY = re.compile(r"""\btype:\s*['"]([^'"]+)['"]""")
 

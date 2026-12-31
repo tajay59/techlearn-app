@@ -12,6 +12,7 @@ const props = defineProps<{
   theme?: string
   highlightLines?: number[]
   lineHeight?: number
+  wrap?: boolean
 }>()
 
 const activeTheme = ref<BundledTheme>((props.theme as BundledTheme) || DEFAULT_THEME)
@@ -138,7 +139,7 @@ const showCopyButton = computed(() => props.copyButton !== false)
     <!-- ── Code area ──────────────────────────────────────────────────────── -->
     <div
       class="shiki-wrapper overflow-x-auto bg-(--code-panel)"
-      :class="showLineNumbers ? 'show-line-numbers' : ''"
+      :class="{ 'show-line-numbers': showLineNumbers, 'wrap-lines': wrap }"
       :style="{ '--line-height': lineHeight ?? 1.6 }"
       tabindex="0"
       role="region"

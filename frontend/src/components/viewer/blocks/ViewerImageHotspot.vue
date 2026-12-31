@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { textOn } from '@/utils/cssColour'
-import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { gsap } from 'gsap'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import type { HotspotPin } from '@/types/blocks'
 
@@ -27,41 +26,68 @@ function resolvedTooltipSide(pin: HotspotPin): 'top' | 'bottom' {
   return pin.y > 50 ? 'top' : 'bottom'
 }
 
-const hoveredPinId = ref<string | null>(null)
+// A card opens under the pointer or on keyboard focus, and stays open after a
+// click or a tap. Escape closes it, wherever the focus is.
+const pointedId = ref<string | null>(null)
+const pinnedId = ref<string | null>(null)
+const openId = computed(() => pinnedId.value ?? pointedId.value)
 
-// ── GSAP pulse rings ───────────────────────────────────────────────────────────
-
-const pulseRefs = ref<Record<string, HTMLElement>>({})
-const tweens: gsap.core.Tween[] = []
-
-function setPulseRef(el: HTMLElement | null, pinId: string) {
-  if (el) pulseRefs.value[pinId] = el
+function close() {
+  pointedId.value = null
+  pinnedId.value = null
 }
 
+function onFocus(e: FocusEvent, pin: HotspotPin) {
+  if ((e.target as HTMLElement).matches(':focus-visible')) {
+    pinnedId.value = null
+    pointedId.value = pin.id
+  }
+}
+
+/** With the number, where the pin shows it: people who speak to their computer say what they see. */
+function pinName(pin: HotspotPin, idx: number): string {
+  if (!pin.label) return `Point ${idx + 1}`
+  return pinStyle.value === 'numbered' ? `${idx + 1}. ${pin.label}` : pin.label
+}
+
+function onClick(e: MouseEvent, pin: HotspotPin) {
+  const byKeyboard = e.detail === 0
+  if (pinnedId.value === pin.id || (byKeyboard && openId.value === pin.id)) return close()
+  pinnedId.value = pin.id
+}
+
+/** A click or a tap elsewhere closes the card. */
+function onPointerDown(e: PointerEvent) {
+  if (pinnedId.value && !(e.target as HTMLElement).closest?.('[data-hotspot]')) close()
+}
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && openId.value) close()
+}
+
+// The pins draw the eye once, when the picture comes into view
+const picture = ref<HTMLElement | null>(null)
+const seen = ref(false)
+let observer: IntersectionObserver | undefined
+
 onMounted(() => {
-  // Stagger start times so all pins don't pulse in sync
-  pins.value.forEach((pin, i) => {
-    const el = pulseRefs.value[pin.id]
-    if (!el) return
-    const tween = gsap.fromTo(
-      el,
-      { scale: 1, opacity: 0.6 },
-      {
-        scale: 2.4,
-        opacity: 0,
-        duration: 1.8,
-        ease: 'power2.out',
-        repeat: -1,
-        delay: i * 0.4,
-      },
-    )
-    tweens.push(tween)
-  })
+  document.addEventListener('pointerdown', onPointerDown)
+  document.addEventListener('keydown', onKeydown)
+  if (!picture.value || !('IntersectionObserver' in window)) return
+  observer = new IntersectionObserver(
+    entries => {
+      if (!entries.some(e => e.isIntersecting)) return
+      seen.value = true
+      observer?.disconnect()
+    },
+    { threshold: 0.4 },
+  )
+  observer.observe(picture.value)
 })
 
 onUnmounted(() => {
-  tweens.forEach(t => t.kill())
-  tweens.length = 0
+  document.removeEventListener('pointerdown', onPointerDown)
+  document.removeEventListener('keydown', onKeydown)
+  observer?.disconnect()
 })
 </script>
 
@@ -78,11 +104,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Image + pins -->
-    <div
-      v-else
-      class="relative w-full select-none overflow-visible"
-      style="display: inline-block; width: 100%"
-    >
+    <div v-else ref="picture" class="relative w-full select-none">
       <img
         :src="resolvedSrc"
         :alt="p.alt || ''"
@@ -90,71 +112,72 @@ onUnmounted(() => {
         draggable="false"
       />
 
-      <!-- Pins -->
       <div
         v-for="(pin, idx) in pins"
         :key="pin.id"
-        class="absolute"
-        style="transform: translate(-50%, -50%); z-index: 10"
-        :style="{ left: pin.x + '%', top: pin.y + '%' }"
-        @mouseenter="hoveredPinId = pin.id"
-        @mouseleave="hoveredPinId = null"
+        data-hotspot
+        class="contents"
+        @mouseenter="pointedId = pin.id"
+        @mouseleave="pointedId = null"
       >
-        <!-- Tooltip (shown while this pin is hovered) -->
+        <button
+          type="button"
+          class="pin absolute z-10 grid size-[26px] -translate-1/2 cursor-pointer place-items-center rounded-full text-[12px] font-bold shadow-md ring-2 ring-white"
+          :style="{
+            left: pin.x + '%',
+            top: pin.y + '%',
+            backgroundColor: pin.color || 'var(--brand-primary)',
+            color: textOn(pin.color || 'var(--brand-primary)', 'white'),
+          }"
+          :aria-label="pinName(pin, idx)"
+          :aria-expanded="openId === pin.id"
+          :aria-controls="openId === pin.id ? `${block.id}-${pin.id}` : undefined"
+          @focus="onFocus($event, pin)"
+          @blur="pointedId = null"
+          @click="onClick($event, pin)"
+        >
+          <span
+            v-if="seen"
+            class="pulse absolute inset-0 rounded-full"
+            :style="{
+              backgroundColor: pin.color || 'var(--brand-primary)',
+              animationDelay: `${Math.min(idx, 5) * 0.2}s`,
+            }"
+          />
+          <span v-if="pinStyle === 'numbered'" class="relative">{{ idx + 1 }}</span>
+          <span v-else class="relative size-2 rounded-full bg-current" />
+        </button>
+
+        <!-- Beside its pin, and never past the picture's sides. The padding joins
+             the two, so the pointer can move onto the card. -->
         <div
-          v-if="pin.label"
-          class="absolute pointer-events-none transition-opacity duration-150"
-          :class="[
-            resolvedTooltipSide(pin) === 'top' ? 'bottom-full mb-3' : 'top-full mt-3',
-            hoveredPinId === pin.id ? 'opacity-100' : 'opacity-0',
-          ]"
-          style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px"
+          v-if="openId === pin.id && (pin.label || pin.description)"
+          :id="`${block.id}-${pin.id}`"
+          class="card absolute z-20"
+          :class="resolvedTooltipSide(pin) === 'top' ? 'pb-2' : 'pt-2'"
+          :style="{
+            '--x': pin.x + '%',
+            ...(resolvedTooltipSide(pin) === 'top'
+              ? { bottom: `calc(${100 - pin.y}% + 13px)` }
+              : { top: `calc(${pin.y}% + 13px)` }),
+          }"
         >
           <div
-            class="bg-b-card rounded-brand shadow-lg border border-b-border overflow-hidden text-left"
-            style="max-width: 200px"
+            class="overflow-hidden rounded-brand border border-b-border bg-b-card text-left shadow-lg"
           >
             <img
               v-if="pin.image_asset_id"
               :src="`/media/${pin.image_asset_id}`"
               alt=""
-              style="width: 200px; max-height: 120px; object-fit: cover; display: block"
+              class="block max-h-[120px] w-full object-cover"
             />
             <div class="px-3 py-2">
-              <p class="text-[13px] font-semibold leading-tight text-b-ink">{{ pin.label }}</p>
-              <p v-if="pin.description" class="text-[12px] text-b-muted mt-0.5 leading-snug">
+              <p class="text-[14px] font-semibold leading-tight text-b-ink">{{ pin.label }}</p>
+              <p v-if="pin.description" class="mt-0.5 text-[13px] leading-snug text-b-ink2">
                 {{ pin.description }}
               </p>
             </div>
           </div>
-          <div
-            class="absolute left-1/2 -translate-x-1/2 w-0 h-0"
-            :class="
-              resolvedTooltipSide(pin) === 'top'
-                ? 'top-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-b-card'
-                : 'bottom-full border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-b-card'
-            "
-          />
-        </div>
-
-        <!-- Pin dot / number -->
-        <div
-          class="relative flex items-center justify-center rounded-full text-[12px] font-bold shadow-md ring-2 ring-white cursor-pointer"
-          :style="{
-            width: '26px',
-            height: '26px',
-            backgroundColor: pin.color || 'var(--brand-primary)',
-            color: textOn(pin.color || 'var(--brand-primary)', 'white'),
-          }"
-        >
-          <span v-if="pinStyle === 'numbered'">{{ idx + 1 }}</span>
-          <span v-else class="w-2 h-2 rounded-full bg-b-card block" />
-          <span
-            :ref="el => setPulseRef(el as HTMLElement | null, pin.id)"
-            class="absolute inset-0 rounded-full pointer-events-none"
-            style="will-change: transform, opacity"
-            :style="{ backgroundColor: pin.color || 'var(--brand-primary)' }"
-          />
         </div>
       </div>
     </div>
@@ -165,3 +188,38 @@ onUnmounted(() => {
     </p>
   </div>
 </template>
+
+<style scoped>
+.card {
+  --w: min(220px, 100%);
+  width: var(--w);
+  left: clamp(0px, calc(var(--x) - var(--w) / 2), calc(100% - var(--w)));
+}
+
+/* Easier to hit with a finger than it looks */
+.pin::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px;
+}
+
+.pulse {
+  animation: pin-pulse 1.6s ease-out 2 both;
+}
+@keyframes pin-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    display: none;
+  }
+}
+</style>

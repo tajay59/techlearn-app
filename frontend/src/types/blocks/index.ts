@@ -82,6 +82,9 @@ export interface VideoProps {
   embedUrl?: string
   assetSrc?: string
   caption?: string
+  /** WebVTT, for an uploaded video */
+  captions?: string
+  captionsLanguage?: string
   autoplay?: boolean
   controls?: boolean
   loop?: boolean
@@ -283,7 +286,6 @@ export interface MqttChartProps {
   brokerId?: string
   topic?: string
   chartType?: 'line' | 'bar' | 'scatter'
-  qos?: 0 | 1 | 2
   windowSeconds?: number
   yLabel?: string
   title?: string

@@ -54,7 +54,7 @@ test('TC-READ-01 Read a published tutorial without an account @phone', async ({ 
   await expectAccessible(page, 'tutorial')
 })
 
-test('TC-READ-02 Every block type renders for a reader @phone', async ({ page }) => {
+test('TC-READ-02 Every block type renders for a reader @phone', async ({ page }, info) => {
   test.slow()
   await openTutorial(page, EVERY_BLOCK)
 
@@ -115,6 +115,11 @@ test('TC-READ-02 Every block type renders for a reader @phone', async ({ page })
   ).toBeVisible()
   await shows('comparison', 'Two boards', 'Uno', 'Nano', '32')
   await shows('flashcards', 'Symbols', 'Ω')
+  const cards = block(page, 'flashcards')
+  await info.attach('flashcard', { body: await cards.screenshot(), contentType: 'image/png' })
+  await cards.getByRole('button', { name: 'Reveal answer' }).click()
+  await expect(cards.getByRole('button', { name: 'Got it' })).toBeVisible()
+  await info.attach('its answer', { body: await cards.screenshot(), contentType: 'image/png' })
   await shows('procedure', 'Light the LED', 'Place the resistor')
   await shows('tabs', 'Windows', 'run the installer')
   await shows('accordion', 'Why a resistor?')

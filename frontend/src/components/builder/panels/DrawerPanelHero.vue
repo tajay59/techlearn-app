@@ -31,7 +31,7 @@ const updateStyle = (key: keyof BlockStyle, value: string) =>
 
 // One group open at a time
 const tab = ref('component')
-const openSections = ref<string | undefined>('badge')
+const openSections = ref<string | undefined>('title')
 const openButton = ref<string | undefined>(undefined)
 const openContainerSections = ref<string | undefined>('c-bg')
 
@@ -124,6 +124,7 @@ const sideKey = (name: 'wrapperPadding' | 'wrapperMargin', side: Side) =>
                 :blockId="block.id"
                 configKey="titleConfig"
                 label="Title"
+                defaultTag="h2"
                 :modelValue="p.titleConfig"
                 :heroProps="p"
               />
@@ -143,6 +144,7 @@ const sideKey = (name: 'wrapperPadding' | 'wrapperMargin', side: Side) =>
                 :blockId="block.id"
                 configKey="subtitleConfig"
                 label="Subtitle"
+                defaultTag="p"
                 :modelValue="p.subtitleConfig"
                 :heroProps="p"
               />

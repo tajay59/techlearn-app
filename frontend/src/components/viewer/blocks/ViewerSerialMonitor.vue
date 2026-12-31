@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import type { SerialLine } from '@/types/blocks'
 
@@ -49,7 +50,8 @@ const cancelled = ref(false)
 
 const charDelay = computed(() => props.charDelayMs ?? 18)
 const lineDelay = computed(() => props.lineDelayMs ?? 80)
-const isTypewriter = computed(() => props.typewriter !== false)
+const calm = calmMotion()
+const isTypewriter = computed(() => props.typewriter !== false && !calm)
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -67,6 +69,7 @@ let cursorTimer: ReturnType<typeof setInterval> | null = null
 
 function startCursor() {
   cursorVisible.value = true
+  if (calm) return
   cursorTimer = setInterval(() => {
     cursorVisible.value = !cursorVisible.value
   }, 500)
@@ -119,7 +122,7 @@ async function runReplay() {
 
   if (cancelled.value) return
 
-  if (props.loop) {
+  if (props.loop && !calm) {
     displayLines.value.push({ text: '' })
     await scrollBottom()
     await sleep(600)
