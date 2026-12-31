@@ -6,5 +6,8 @@ defineProps<{ block: AnyBlock; preview: boolean }>()
 </script>
 
 <template>
-  <ViewerButton :block="block" />
+  <!-- It leads nowhere while the page is edited; a click selects the block -->
+  <div :inert="!preview">
+    <ViewerButton :block="block" />
+  </div>
 </template>

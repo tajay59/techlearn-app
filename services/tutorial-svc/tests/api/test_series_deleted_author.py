@@ -1,6 +1,8 @@
 """A deleted author's series can still go through review (DATA_SCHEMA 13.3,
 PRD SER-8), with a real MongoDB."""
 
+from datetime import UTC, datetime
+
 import pytest
 from bson import ObjectId
 
@@ -38,7 +40,9 @@ async def test_an_admin_submits_once_the_series_author_is_gone(api, db, tokens):
         return (await api.post(f"{url}/submit", headers=user.headers)).status_code
 
     assert await submit(admin) == 403
-    await db.users.delete_one({"_id": account["_id"]})
+    await db.users.update_one(
+        {"_id": account["_id"]}, {"$set": {"deleted_at": datetime.now(UTC)}}
+    )
     r = await api.get(url, headers=admin.headers)
     assert r.json()["author_gone"] is True
     assert await submit(editor) == 403
@@ -48,5 +52,5 @@ async def test_an_admin_submits_once_the_series_author_is_gone(api, db, tokens):
         assert r.status_code == 200, r.text
     stored = await db.series.find_one()
     assert stored["status"] == "published"
-    assert stored["workflow"]["submitted_by"] == admin.id
+    assert stored["workflow"]["submitted_by"] == ObjectId(admin.id)
     assert str(stored["author_id"]) == author.id

@@ -50,6 +50,28 @@ async def test_failed_events_with_the_persons_id_go_too(db, process):
     assert [(d["topic"], d["payload"]) for d in left] == events[3:]
 
 
+async def test_emails_that_kafka_hasnt_taken_yet_go_too(db, process):
+    events = [
+        ("email.user_invited", {"email": GONE, "invite_token": "t"}),
+        ("email.user_invited", {"email": OTHER, "invite_token": "t"}),
+        ("tutorial.submitted", {"author_id": "u1"}),
+        # The deletion itself, still waiting for the other services
+        ("user.deleted", {"user_id": "u1", "email": GONE}),
+    ]
+    await db.event_outbox.insert_many(
+        [{"topic": topic, "payload": payload} for topic, payload in events]
+    )
+    await process("user.deleted", {"user_id": "u1", "email": GONE})
+    left = await db.event_outbox.find().to_list(length=None)
+    assert [(d["topic"], d["payload"]) for d in left] == events[1:]
+
+
+async def test_an_email_to_an_account_being_deleted_is_not_sent(db, process, sent):
+    await db.users.insert_one({"email": GONE, "deleted_at": "2026-12-24T00:00:00Z"})
+    await process("email.account_notice", {"kind": "account_exists", "email": GONE})
+    assert sent == []
+
+
 @pytest.fixture
 def sent(monkeypatch):
     import handlers

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
+import { textOn } from '@/utils/cssColour'
 import { ref, computed, watch, onMounted, nextTick, useId } from 'vue'
 import gsap from 'gsap'
 import { highlightCode, SHIKI_THEMES, DEFAULT_THEME } from '@/composables/useShiki'
@@ -48,7 +50,7 @@ function cleanAnnotation(a: CodeAnnotation): CodeAnnotation | null {
     ...a,
     line_start: start,
     line_end: end !== undefined && Number.isInteger(end) && end >= start ? end : undefined,
-    color: HEX_COLOUR.test(String(a.color)) ? a.color : '#3b82f6',
+    color: HEX_COLOUR.test(String(a.color)) ? a.color : '#1f5fcc',
   }
 }
 
@@ -67,7 +69,7 @@ async function render() {
   if (mine !== latest) return // changed meanwhile
   html.value = coloured
   const match = html.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
-  codeBg.value = match ? match[1] : isDark.value ? '#1e1e1e' : '#ffffff'
+  codeBg.value = match ? match[1] : ''
   ready.value = true
 }
 
@@ -101,6 +103,8 @@ function stepTo(idx: number) {
   focusAnnotation(ann.id, prev !== clamped)
 }
 
+const calm = calmMotion()
+
 function focusAnnotation(id: string, animate = true) {
   const prev = activeId.value
   activeId.value = id
@@ -109,8 +113,8 @@ function focusAnnotation(id: string, animate = true) {
   nextTick(() => {
     const card = cardEls.value[sortedAnnotations.value.findIndex(a => a.id === id)]
     if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      if (animate) pulseCard(card)
+      card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+      if (animate && !calm) pulseCard(card)
     }
     // Flash code line
     const ann = sortedAnnotations.value.find(a => a.id === id)
@@ -118,7 +122,7 @@ function focusAnnotation(id: string, animate = true) {
   })
 
   // Step-through slide transition
-  if (animate && prev && prev !== id && isSidebar.value) {
+  if (animate && !calm && prev && prev !== id && isSidebar.value) {
     const fromIdx = sortedAnnotations.value.findIndex(a => a.id === prev)
     const toIdx = sortedAnnotations.value.findIndex(a => a.id === id)
     const dir = toIdx > fromIdx ? 1 : -1
@@ -223,29 +227,18 @@ watch(activeId, id => {
     <div :class="isSidebar ? 'flex flex-col gap-4 @xl:flex-row @xl:items-start' : 'block'">
       <!-- ── Code panel ─────────────────────────────────────────────────────── -->
       <div
-        class="rounded-xl overflow-hidden shrink-0"
-        :class="
-          isSidebar && sortedAnnotations.length ? 'w-full @xl:w-auto @xl:flex-1 min-w-0' : 'w-full'
-        "
-        :style="{ border: isDark ? '1px solid #374151' : '1px solid #e5e7eb' }"
+        class="shrink-0 overflow-hidden rounded-brand border border-(--code-line)"
+        :class="[
+          isDark ? 'code-dark' : 'code-light',
+          isSidebar && sortedAnnotations.length ? 'w-full @xl:w-auto @xl:flex-1 min-w-0' : 'w-full',
+        ]"
+        :style="codeBg ? { '--code-panel': codeBg } : undefined"
       >
         <!-- Header bar -->
         <div
-          class="flex items-center px-4 py-2 border-b gap-3"
-          :style="{
-            backgroundColor: codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-            borderBottomColor: isDark ? '#374151' : '#e5e7eb',
-          }"
+          class="flex min-h-10 items-center gap-3 border-b border-(--code-line) bg-(--code-panel) py-1 pr-2 pl-4 font-mono text-[12px]"
         >
-          <div class="flex gap-1.5 shrink-0">
-            <span class="w-3 h-3 rounded-full" style="background: #ef4444" />
-            <span class="w-3 h-3 rounded-full" style="background: #f59e0b" />
-            <span class="w-3 h-3 rounded-full" style="background: #22c55e" />
-          </div>
-          <span
-            class="text-xs font-mono truncate flex-1"
-            :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
-          >
+          <span class="min-w-0 flex-1 truncate text-(--code-ink)">
             {{ filename || language || 'code' }}
           </span>
 
@@ -257,23 +250,22 @@ watch(activeId, id => {
             <VBtn
               size="x-small"
               variant="text"
+              class="text-(--code-ink)"
+              aria-label="Previous note"
               :disabled="stepIndex === 0"
-              :style="{ color: isDark ? '#9ca3af' : '#6b7280' }"
               @click="stepTo(stepIndex - 1)"
             >
               <AppIcon icon="chevron_left" class="text-[14px]" />
             </VBtn>
-            <span
-              class="text-[11px] font-mono tabular-nums"
-              :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
-            >
+            <span class="tabular-nums text-(--code-muted)">
               {{ activeId ? stepIndex + 1 : '–' }}/{{ sortedAnnotations.length }}
             </span>
             <VBtn
               size="x-small"
               variant="text"
+              class="text-(--code-ink)"
+              aria-label="Next note"
               :disabled="stepIndex === sortedAnnotations.length - 1 && !!activeId"
-              :style="{ color: isDark ? '#9ca3af' : '#6b7280' }"
               @click="stepTo(activeId ? stepIndex + 1 : 0)"
             >
               <AppIcon icon="chevron_right" class="text-[14px]" />
@@ -283,7 +275,7 @@ watch(activeId, id => {
           <VChip
             v-else-if="sortedAnnotations.length"
             size="x-small"
-            class="shrink-0"
+            class="shrink-0 text-(--code-ink)"
             variant="tonal"
           >
             {{ sortedAnnotations.length }} annotation{{ sortedAnnotations.length !== 1 ? 's' : '' }}
@@ -293,20 +285,18 @@ watch(activeId, id => {
         <!-- Code area -->
         <div
           ref="codeWrapEl"
-          class="overflow-x-auto shiki-wrapper annotated-code-block"
+          class="annotated-code-block shiki-wrapper overflow-x-auto bg-(--code-panel)"
           :class="showLineNumbers ? 'show-line-numbers' : ''"
-          :style="{
-            backgroundColor: codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-            '--code-bg': codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-            '--line-height': lh,
-          }"
+          :style="{ '--line-height': lh }"
+          tabindex="0"
+          role="region"
+          :aria-label="`Code: ${filename || language || 'code'}`"
         >
           <div v-if="!ready" class="px-4 py-3 space-y-1.5">
             <div
               v-for="i in 6"
               :key="i"
-              class="h-3 rounded animate-pulse"
-              :class="isDark ? 'bg-gray-700' : 'bg-gray-200'"
+              class="h-3 animate-pulse rounded-chip bg-(--code-chip)"
               :style="`width: ${55 + ((i * 17) % 40)}%`"
             />
           </div>
@@ -322,7 +312,7 @@ watch(activeId, id => {
                 :key="ann.id"
                 class="absolute right-3 pointer-events-auto z-10"
                 :style="{
-                  top: `calc(0.75rem + ${(ann.line_start - 1) * lh * 0.8125}rem + ${lh * 0.8125 * 0.1}rem)`,
+                  top: `calc(0.75rem + ${(ann.line_start - 1) * lh * 0.84375}rem + ${lh * 0.84375 * 0.1}rem)`,
                 }"
               >
                 <div
@@ -331,22 +321,17 @@ watch(activeId, id => {
                   @mouseleave="tooltipAnn = null"
                 >
                   <span
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-default select-none shadow-sm transition-transform hover:scale-105"
-                    :style="{ backgroundColor: ann.color, color: '#fff' }"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold cursor-default select-none transition-transform hover:scale-105"
+                    :style="{ backgroundColor: ann.color, color: textOn(ann.color, 'white') }"
                   >
-                    <AppIcon icon="label" class="text-[10px]" />
+                    <AppIcon icon="label" class="text-[12px]" />
                     {{ ann.label }}
                   </span>
                   <div
                     v-if="tooltipAnn?.id === ann.id && ann.description"
-                    class="absolute right-0 top-full mt-1.5 z-20 w-52 rounded-xl shadow-xl border text-[11px] px-3 py-2 leading-relaxed"
-                    :style="{
-                      backgroundColor: isDark ? '#1f2937' : '#fff',
-                      borderColor: isDark ? '#374151' : '#e5e7eb',
-                      color: isDark ? '#d1d5db' : '#374151',
-                    }"
+                    class="absolute right-0 top-full mt-1.5 z-20 w-52 rounded-brand border border-(--code-line) bg-(--code-panel) px-3 py-2 font-sans text-[13px] leading-relaxed text-(--code-ink) shadow-xl"
                   >
-                    <p class="font-semibold mb-0.5" :style="{ color: ann.color }">
+                    <p class="mb-0.5 font-semibold">
                       {{ ann.label }}
                     </p>
                     {{ ann.description }}
@@ -367,76 +352,29 @@ watch(activeId, id => {
           v-for="(ann, idx) in sortedAnnotations"
           :key="ann.id"
           :ref="el => setCardEl(idx, el)"
-          class="relative rounded-xl border px-3 py-2.5 cursor-pointer transition-colors duration-150 select-none overflow-hidden"
+          class="cursor-pointer select-none rounded-brand border bg-b-card px-3.5 py-3 transition-colors"
           :style="{
             borderColor:
-              activeId === ann.id
-                ? ann.color
-                : hoveredId === ann.id
-                  ? ann.color + '88'
-                  : isDark
-                    ? '#374151'
-                    : '#e5e7eb',
-            backgroundColor:
-              activeId === ann.id
-                ? ann.color + '1e'
-                : hoveredId === ann.id
-                  ? ann.color + '0d'
-                  : isDark
-                    ? '#111827'
-                    : '#fff',
-            boxShadow:
-              activeId === ann.id
-                ? `0 0 0 1px ${ann.color}40, 0 4px 12px ${ann.color}20`
-                : hoveredId === ann.id
-                  ? '0 2px 8px rgba(0,0,0,0.08)'
-                  : '0 1px 3px rgba(0,0,0,0.06)',
+              activeId === ann.id || hoveredId === ann.id ? ann.color : 'var(--b-border)',
           }"
           @mouseenter="hoveredId = ann.id"
           @mouseleave="hoveredId = null"
           @click="focusAnnotation(ann.id)"
         >
-          <!-- Colored left accent bar -->
-          <div
-            class="absolute left-0 top-2 bottom-2 w-0.5 rounded-full transition-all duration-200"
-            :style="{
-              backgroundColor: ann.color,
-              opacity: activeId === ann.id ? 1 : 0.4,
-              width: activeId === ann.id ? '3px' : '2px',
-            }"
-          />
-
-          <div class="flex items-center gap-1.5 mb-1.5 pl-2">
-            <!-- Colored dot badge with number -->
+          <div class="mb-1.5 flex items-center gap-2">
             <span
-              class="w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 text-white shadow-sm"
-              :style="{ backgroundColor: ann.color }"
+              class="grid size-5 shrink-0 place-items-center rounded-full font-mono text-[12px] font-semibold"
+              :style="{ backgroundColor: ann.color, color: textOn(ann.color, 'white') }"
               >{{ idx + 1 }}</span
             >
-            <!-- Line range badge -->
-            <span
-              class="text-[9px] font-mono px-1.5 py-0.5 rounded-md"
-              :style="{
-                backgroundColor: ann.color + '22',
-                color: ann.color,
-              }"
-            >
+            <span class="font-mono text-[12px] text-b-muted">
               L{{ ann.line_start
               }}{{ ann.line_end && ann.line_end !== ann.line_start ? `–${ann.line_end}` : '' }}
             </span>
           </div>
 
-          <p
-            class="text-[12px] font-semibold leading-snug mb-1 pl-2"
-            :style="{ color: isDark ? '#f3f4f6' : '#111827', opacity: 1 }"
-          >
-            {{ ann.label }}
-          </p>
-          <p
-            v-if="ann.description"
-            class="text-[11px] leading-relaxed pl-2"
-            :style="{ color: isDark ? '#9ca3af' : '#4b5563', opacity: 1 }"
-          >
+          <p class="text-[14px] font-semibold leading-snug text-b-ink">{{ ann.label }}</p>
+          <p v-if="ann.description" class="mt-1 text-[13px] leading-relaxed text-b-ink2">
             {{ ann.description }}
           </p>
         </div>
@@ -445,61 +383,9 @@ watch(activeId, id => {
   </div>
 </template>
 
+<style src="./code.css"></style>
 <style scoped>
-.annotated-code-root {
-  position: relative;
-}
-
-.annotated-code-root :deep(.shiki-output) pre {
-  margin: 0;
-  padding: 0.75rem 0;
-  font-size: 0.8125rem;
-  line-height: var(--line-height, 1.65);
-  font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
-  overflow-x: auto;
-  background: transparent !important;
-}
-.annotated-code-root :deep(.shiki-output) pre code {
-  display: block;
-  width: max-content;
-  min-width: 100%;
-}
 .annotated-code-root :deep(.shiki-output) .line {
-  display: block;
-  padding: 0 1rem;
-  transition:
-    background 0.2s,
-    border-left-width 0.15s;
-}
-.annotated-code-root :deep(.shiki-output) .line:empty::after {
-  content: '\200B';
-  line-height: var(--line-height, 1.65);
-}
-
-/* Line numbers */
-.annotated-code-root :deep(.show-line-numbers .shiki-output) pre code {
-  counter-reset: shiki-line;
-}
-.annotated-code-root :deep(.show-line-numbers .shiki-output) .line {
-  counter-increment: shiki-line;
-  padding-left: 4.5rem;
-  position: relative;
-}
-.annotated-code-root :deep(.show-line-numbers .shiki-output) .line::before {
-  content: counter(shiki-line);
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3rem;
-  text-align: right;
-  padding-right: 0.75rem;
-  line-height: var(--line-height, 1.65);
-  color: #4a5568;
-  user-select: none;
-  pointer-events: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  font-variant-numeric: tabular-nums;
-  box-sizing: border-box;
+  transition: background 0.2s;
 }
 </style>

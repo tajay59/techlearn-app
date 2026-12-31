@@ -14,6 +14,9 @@ What readers get is exactly what was reviewed (ADR-0009, TAD RISK-5):
   it publishes: the one the editor previewed.
 Saving stays allowed in every status and never moves these pointers.
 
+Each of these versions is pinned first, so that it is kept for ever
+(utils/retention.py).
+
 Only the author submits, whether they are an author, an editor or an admin. When
 the author's account has been deleted, an admin does (utils/access.py,
 author_gone).
@@ -24,7 +27,8 @@ single admin could never publish what they write. It is recorded, in
 `workflow.approved_own` and in the log.
 
 Each transition updates the tutorial only if it is still in the status it was
-read in, so two transitions at the same moment can't both succeed (409).
+read in, so two transitions at the same moment can't both succeed (409). Each
+one that succeeds is recorded in the audit log (Data Schema 5.18).
 """
 
 from datetime import UTC, datetime
@@ -39,11 +43,13 @@ from redis.asyncio import Redis
 from db.mongodb import get_db
 from db.redis import get_cache
 from kafka.producer import publish as kafka_publish
-from routers.tutorials import invalidate_published_cache
-from techlearn_common.mongo import Database, Document
+from techlearn_common.audit import Action, Version, record
+from techlearn_common.mongo import Database, Document, reference
 from techlearn_common.problems import Problem
 from utils.access import author_gone, oid
 from utils.auth import get_current_user
+from utils.published_cache import invalidate_published_cache
+from utils.retention import pin
 
 log = structlog.get_logger()
 router = APIRouter()
@@ -73,6 +79,21 @@ ROLE_PERMISSIONS = {
 
 PUSH_LIVE_ROLES = ("editor", "admin")
 
+# What isn't a transition, and the status it needs. Only what is archived can
+# be deleted (decision D-5): deleting takes the versions with it.
+_NEEDED = {"push-live": ("published",), "delete": ("archived",)}
+
+_RECORDED_AS: dict[str, Action] = {
+    "submit": "tutorial.submit",
+    "withdraw": "tutorial.withdraw",
+    "request-changes": "tutorial.request_changes",
+    "approve": "tutorial.approve",
+    "publish": "tutorial.publish",
+    "unpublish": "tutorial.unpublish",
+    "archive": "tutorial.archive",
+    "unarchive": "tutorial.unarchive",
+}
+
 _PINNED = [
     "workflow.review_version_id",
     "workflow.review_version_number",
@@ -83,6 +104,16 @@ _PINNED = [
 
 class PushLiveIn(BaseModel):
     version_id: str
+
+
+def version_details(version_id: object, number: int | None) -> Version:
+    """The version an action was about, for its audit entry."""
+    details: Version = {}
+    if version_id:
+        details["version_id"] = str(version_id)
+    if number is not None:
+        details["version_number"] = number
+    return details
 
 
 def _now() -> datetime:
@@ -109,6 +140,8 @@ def _allowed_actions(status: str, role: str, own: bool) -> list[str]:
     ]
     if status == "published" and role in PUSH_LIVE_ROLES:
         allowed.append("push-live")
+    if status == "archived" and role == "admin":
+        allowed.append("delete")
     return allowed
 
 
@@ -117,7 +150,7 @@ def refused_transition(
 ) -> Problem:
     """The answer to an action in the wrong state, for tutorials and series:
     what the state is, and what the caller may do in it (decision A-8)."""
-    needed = ("published",) if action == "push-live" else VALID_TRANSITIONS[action][0]
+    needed = _NEEDED.get(action) or VALID_TRANSITIONS[action][0]
     status: str = item["status"]
     own = str(item.get("author_id")) == user_id
     return Problem(
@@ -125,6 +158,13 @@ def refused_transition(
         f"{what} must be {' or '.join(map(repr, needed))} to perform '{action}'",
         current_status=status,
         allowed_actions=_allowed_actions(status, role, own),
+    )
+
+
+def version_gone(what: str) -> Problem:
+    """The nightly run deleted the version a moment ago (utils/retention.py)."""
+    return Problem(
+        "edited-meanwhile", f"The {what} changed meanwhile; reload and try again"
     )
 
 
@@ -172,10 +212,13 @@ async def _apply(
     db: Database,
     tutorial: Document,
     action: str,
+    current_user: tuple[str, str],
+    version: Version,
     set_fields: Document | None = None,
     unset_fields: list[str] | None = None,
 ) -> Document:
-    """Move the tutorial to the action's status, only if nobody moved it first."""
+    """Move the tutorial to the action's status, only if nobody moved it first,
+    and record who did it, to which version."""
     _, to_status = VALID_TRANSITIONS[action]
     update: Document = {
         "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
@@ -191,6 +234,16 @@ async def _apply(
         raise Problem(
             "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        _RECORDED_AS[action],
+        tutorial["_id"],
+        name=tutorial.get("title") or "",
+        from_status=tutorial["status"],
+        to_status=to_status,
+        **version,
+    )
     return result
 
 
@@ -227,13 +280,17 @@ async def submit(
     )
     if not latest:
         raise Problem("conflict", "Save the tutorial before submitting it for review")
+    if not await pin(db, "versions", latest["_id"], "review"):
+        raise version_gone("tutorial")
     result = await _apply(
         db,
         tutorial,
         "submit",
+        current_user,
+        version_details(latest["_id"], latest["version_number"]),
         {
             "workflow.submitted_at": _now(),
-            "workflow.submitted_by": user_id,
+            "workflow.submitted_by": reference(user_id),
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
@@ -268,8 +325,15 @@ async def withdraw(
             status_code=403, detail="Only the tutorial's author can take it back"
         )
     _check("withdraw", tutorial, user_id, role)
+    wf: Document = tutorial.get("workflow") or {}
     result = await _apply(
-        db, tutorial, "withdraw", {"workflow.withdrawn_at": _now()}, _PINNED
+        db,
+        tutorial,
+        "withdraw",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
+        {"workflow.withdrawn_at": _now()},
+        _PINNED,
     )
     return _workflow_out(result)
 
@@ -283,13 +347,16 @@ async def request_changes(
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("request-changes", tutorial, user_id, role)
+    wf: Document = tutorial.get("workflow") or {}
     result = await _apply(
         db,
         tutorial,
         "request-changes",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
         {
             "workflow.changes_requested_at": _now(),
-            "workflow.changes_requested_by": user_id,
+            "workflow.changes_requested_by": reference(user_id),
         },
         _PINNED,
     )
@@ -306,7 +373,9 @@ async def approve(
     tutorial = await _load(db, tutorial_id)
     _check("approve", tutorial, user_id, role)
     wf: Document = tutorial.get("workflow") or {}
-    if not wf.get("review_version_id"):
+    if not wf.get("review_version_id") or not await pin(
+        db, "versions", wf["review_version_id"], "approved"
+    ):
         raise Problem(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
@@ -316,9 +385,11 @@ async def approve(
         db,
         tutorial,
         "approve",
+        current_user,
+        version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
             "workflow.approved_own": own,
-            "workflow.approved_by": user_id,
+            "workflow.approved_by": reference(user_id),
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
@@ -349,8 +420,12 @@ async def publish_tutorial(
     _check("publish", tutorial, user_id, role)
     wf: Document = tutorial.get("workflow") or {}
     approved_id = wf.get("approved_version_id")
-    if not approved_id or not await db.versions.find_one(
-        {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
+    if (
+        not approved_id
+        or not await db.versions.find_one(
+            {"_id": approved_id, "tutorial_id": tutorial["_id"]}, {"_id": 1}
+        )
+        or not await pin(db, "versions", approved_id, "published")
     ):
         raise Problem(
             "invalid-transition",
@@ -360,10 +435,12 @@ async def publish_tutorial(
         db,
         tutorial,
         "publish",
+        current_user,
+        version_details(approved_id, wf.get("approved_version_number")),
         {
             "published_version_id": approved_id,
             "published_at": _now(),
-            "workflow.published_by": user_id,
+            "workflow.published_by": reference(user_id),
         },
     )
     await invalidate_published_cache(cache)
@@ -383,7 +460,20 @@ async def unpublish(
     user_id, role = current_user
     tutorial = await _load(db, tutorial_id)
     _check("unpublish", tutorial, user_id, role)
-    result = await _apply(db, tutorial, "unpublish", None, _PINNED)
+    published = await db.versions.find_one(
+        {"_id": tutorial.get("published_version_id")}, {"version_number": 1}
+    )
+    result = await _apply(
+        db,
+        tutorial,
+        "unpublish",
+        current_user,
+        version_details(published["_id"], published["version_number"])
+        if published
+        else {},
+        None,
+        _PINNED,
+    )
     await invalidate_published_cache(cache)
     await kafka_publish("tutorial.unpublished", {"tutorial_id": tutorial_id})
     return _workflow_out(result)
@@ -407,19 +497,21 @@ async def push_live(
         raise refused_transition("Tutorial", "push-live", tutorial, user_id, role)
     version = await db.versions.find_one(
         {"_id": oid(body.version_id), "tutorial_id": tutorial["_id"]},
-        {"_id": 1},
+        {"_id": 1, "version_number": 1},
     )
     if not version:
         raise HTTPException(
             status_code=422, detail="That version doesn't belong to this tutorial"
         )
+    if not await pin(db, "versions", version["_id"], "published"):
+        raise version_gone("tutorial")
     result = await db.tutorials.find_one_and_update(
         {"_id": tutorial["_id"], "status": "published"},
         {
             "$set": {
                 "published_version_id": version["_id"],
                 "updated_at": _now(),
-                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_by": reference(user_id),
                 "workflow.pushed_live_at": _now(),
             }
         },
@@ -429,6 +521,16 @@ async def push_live(
         raise Problem(
             "edited-meanwhile", "The tutorial changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        "tutorial.push_live",
+        tutorial["_id"],
+        name=tutorial.get("title") or "",
+        from_status="published",
+        to_status="published",
+        **version_details(version["_id"], version["version_number"]),
+    )
     await invalidate_published_cache(cache)
     await kafka_publish(
         "tutorial.published", {"tutorial_id": tutorial_id, "slug": tutorial["slug"]}
@@ -450,7 +552,9 @@ async def archive(
         db,
         tutorial,
         "archive",
-        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+        current_user,
+        {},
+        {"workflow.archived_by": reference(user_id), "workflow.archived_at": _now()},
     )
     if tutorial["status"] == "published":
         await invalidate_published_cache(cache)
@@ -472,7 +576,12 @@ async def unarchive(
         db,
         tutorial,
         "unarchive",
-        {"workflow.unarchived_by": user_id, "workflow.unarchived_at": _now()},
+        current_user,
+        {},
+        {
+            "workflow.unarchived_by": reference(user_id),
+            "workflow.unarchived_at": _now(),
+        },
         _PINNED,
     )
     return _workflow_out(result)

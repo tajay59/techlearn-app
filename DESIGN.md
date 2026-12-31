@@ -73,8 +73,6 @@ typography:
 rounded:
   sm: "4px"
   brand: "6px"
-  lg: "8px"
-  xl: "12px"
   full: "9999px"
 spacing:
   xs: "8px"
@@ -140,7 +138,7 @@ components:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.brand}"
     padding: "14px 16px"
     height: "51px"
 ---
@@ -155,7 +153,7 @@ TechLearn looks like a well-kept engineering notebook: ruled, dense and calm, wi
 
 Colour is quiet and cool. Deep navy does the work of ink and action, sky marks the passage worth noticing, and pale mauve sets a featured panel apart from the ruled page. The rest stays neutral, so code, diagrams and live readings are the most vivid things on a tutorial page.
 
-**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. The admin, builder, tutorial and sign-in pages still carry some older greys and blues. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
+**Status of this file.** The colour palette was chosen on 2026-12-20 and is in the design tokens, the home page, the Learn page and the shop. Every screen uses the tokens. A site whose settings already store a brand colour keeps it until an admin picks navy on the Theme page. Type, spacing, shapes and component structure were measured from the running code the same day. `docs/DESIGN_BRIEF.md` holds changes that are decided but not built.
 
 **Key Characteristics:**
 - Full-width bands closed by thin lines, not floating sections
@@ -234,16 +232,14 @@ The system is flat. Depth comes from the white and off-white bands and from 1px 
 
 ### Shadow Vocabulary
 - **Card hover** (`box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): appears with the stronger border when a card is hovered.
-- **Field focus** (`box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15)`): the ring on sign-in fields today. Its blue is not in this palette.
+- **Floating** (Vuetify elevation 3): dialogs, menus and short messages, which lie over the page.
 
 ### Named Rules
 **The Flat at Rest Rule.** Nothing on the page has a shadow until someone points at it.
 
 ## Shapes
 
-Corners are small and consistent on public pages: 6px for buttons, cards, banners and panels, set by one brand radius. Tags use 4px. Filter pills and status dots are fully round. The header's search box and small page buttons use 8px, and sign-in fields and buttons 12px.
-
-The builder and admin pages mostly use 8px and 12px corners, which belong to an older style. New public screens use 6px.
+Corners are small and the same everywhere: one brand radius (6px unless an admin picks another of 0, 3, 10, 16 or 24px) for buttons, cards, fields, banners and panels, on public, account, admin and builder pages alike. Tags and chips use the smaller of that radius and 4px. Filter pills and status dots are fully round.
 
 Every container has a 1px border. Product and banner spaces without a picture show a fine diagonal hatch, like the shaded part of a technical drawing.
 
@@ -254,7 +250,7 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 ### Buttons
 - **Shape:** small corners (6px)
 - **Primary:** navy with white text, 10px 18px padding, 40px tall, often with a 13px arrow after the label
-- **Hover / Focus:** the primary button has no hover change today, and focus uses the browser's default ring
+- **Hover / Focus:** a slightly lighter navy on hover; on keyboard focus a 2px ring in the brand colour, 2px away, the same on every control of the site
 - **Secondary:** white with ink text and a hairline border; the background changes to notebook page on hover
 
 ### Chips
@@ -270,9 +266,9 @@ Components are plain and precise: a thin edge, small corners and no decoration t
 - **Internal Padding:** 12px on tutorial and hardware cards and 18px on track cards
 
 ### Inputs / Fields
-- **Style:** 1px grey border, 12px corners, 14px text, 51px tall on sign-in pages
+- **Style:** 1px grey border, brand-radius corners, 14px text, 51px tall on sign-in pages
 - **Focus:** the border changes colour and a soft 3px ring appears
-- **Search:** the header's search is a small mono button, 8px corners, that opens a full-width field below the header
+- **Search:** the header's search is a small mono button, brand-radius corners, that opens a full-width field below the header
 
 ### Navigation
 - **Header:** a 48px white bar that stays at the top, closed by a hairline
@@ -296,7 +292,7 @@ A band on the grey page colour at the top of the home page, opened by a plain "F
 - **Do** put navy or ink text on sky, mauve, blue-grey and tab grey.
 - **Do** set part numbers, topics, units and dates in JetBrains Mono.
 - **Do** close each band with a 1px hairline.
-- **Do** use 6px corners on new public screens.
+- **Do** take corners from the brand radius, never a number of your own.
 - **Do** check every text pair against WCAG AA, 4.5:1 for normal text.
 
 ### Don't:

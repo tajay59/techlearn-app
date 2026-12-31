@@ -64,7 +64,7 @@ For the secret: the existing `FERNET_KEY`, or a key of its own that only auth-sv
 - A restored backup brings back the second factors and recovery codes of that moment, used codes included.
 - The server's clock must be right: codes are accepted within 30 seconds either way.
 - Rolling back to a version without this ignores `users.mfa`: password alone again, while it lasts. The data stays, and the next deploy uses it again.
-- The audit log (Data Schema D-3) isn't built yet. Resets are in the service log, with who did them, until it is.
+- The audit log (Data Schema D-3) wasn't built yet when this was decided. Since it is (P2-10), resets are in it as `user.second_factor_reset`, and in the service log as before.
 - Not built: remembering a device, WebAuthn or passkeys, a list of sessions per device.
 
 ### Decided by the product owner, 2026-12-21

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/composables/useApi'
 import type { Tutorial } from '@/types/tutorial'
 import { setPageMeta } from '@/utils/pageMeta'
+import SiteLogo from '@/components/SiteLogo.vue'
 import SeriesCard from '@/components/series/SeriesCard.vue'
 import type { SeriesCardData } from '@/types/series'
 
@@ -224,155 +225,118 @@ function formatDate(iso?: string | null) {
     year: 'numeric',
   })
 }
-
-const DIFF_CLASSES: Record<string, string> = {
-  beginner: 'bg-green-50 text-green-700 border-green-200',
-  intermediate: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-  advanced: 'bg-red-50 text-red-700 border-red-200',
-}
 </script>
 
 <template>
-  <div class="min-h-screen" style="background: var(--background)">
-    <!-- ── Search header ──────────────────────────────────────────────────────── -->
-    <header class="border-b border-gray-200 bg-white sticky top-0 z-20">
-      <div class="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
+  <div class="min-h-screen bg-b-surface font-sans text-b-ink">
+    <!-- ── The search and its filters ───────────────────────────────────────── -->
+    <header class="border-b border-b-border bg-b-card md:sticky md:top-0 md:z-20">
+      <div
+        class="mx-auto flex max-w-4xl items-center gap-3 px-4 pt-4 pb-3 sm:gap-4 sm:px-5 md:px-7"
+      >
         <RouterLink
           to="/"
           aria-label="Home"
-          class="shrink-0 text-gray-500 hover:text-gray-800 transition-colors"
+          class="grid size-10 shrink-0 place-items-center rounded-brand no-underline max-sm:-ml-2"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-            />
-          </svg>
+          <SiteLogo :size="26" :word="false" />
         </RouterLink>
-        <form class="flex-1 flex items-center gap-2" @submit.prevent="submitSearch">
-          <div class="relative flex-1">
+        <form class="flex flex-1 items-center gap-2" @submit.prevent="submitSearch">
+          <div class="relative min-w-0 flex-1">
             <AppIcon
               icon="search"
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-[20px]"
+              size="18"
+              class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-b-muted"
             />
             <input
               v-model="inputValue"
               type="text"
+              enterkeyhint="search"
               placeholder="Search tutorials…"
               aria-label="Search tutorials"
               autofocus
-              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 text-sm placeholder:text-gray-500 transition-all"
+              class="field h-11 pl-9 text-[16px] md:h-10 md:text-[14px]"
             />
           </div>
-          <button
-            type="submit"
-            class="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-medium hover:bg-gray-700 transition-colors shrink-0"
-          >
-            Search
-          </button>
+          <button type="submit" class="btn btn-primary h-11 md:h-10">Search</button>
         </form>
       </div>
 
-      <!-- ── Filter bar ──────────────────────────────────────────────────────── -->
-      <div class="max-w-4xl mx-auto px-6 pb-3 flex flex-wrap items-center gap-2">
-        <!-- Category pills -->
-        <button
-          v-for="cat in categories"
-          :key="cat"
-          class="px-3 py-1 rounded-full text-xs font-medium border transition-colors"
-          :class="
-            category === cat
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-          "
-          @click="setCategory(cat)"
+      <!-- On a phone the filters are one row that scrolls, so the results stay in sight -->
+      <div class="mx-auto max-w-4xl">
+        <div
+          class="filters flex items-center gap-2 px-4 pb-3 max-md:overflow-x-auto sm:px-5 md:flex-wrap md:px-7"
         >
-          {{ cat }}
-        </button>
-
-        <!-- Difficulty pills -->
-        <template v-for="diff in ['beginner', 'intermediate', 'advanced']" :key="diff">
           <button
-            class="px-3 py-1 rounded-full text-xs font-medium border transition-colors capitalize"
-            :class="
-              difficulty === diff
-                ? DIFF_CLASSES[diff]
-                : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-            "
+            v-for="cat in categories"
+            :key="cat"
+            type="button"
+            class="filter"
+            :class="{ 'filter--on': category === cat }"
+            :aria-pressed="category === cat"
+            @click="setCategory(cat)"
+          >
+            {{ cat }}
+          </button>
+          <button
+            v-for="diff in ['beginner', 'intermediate', 'advanced']"
+            :key="diff"
+            type="button"
+            class="filter"
+            :class="{ 'filter--on': difficulty === diff }"
+            :aria-pressed="difficulty === diff"
             @click="setDifficulty(diff)"
           >
             {{ diff }}
           </button>
-        </template>
-
-        <!-- Tag pills -->
-        <button
-          v-for="tag in allTags.slice(0, 20)"
-          :key="tag"
-          class="px-2.5 py-1 rounded-full text-xs border transition-colors"
-          :class="
-            selectedTags.includes(tag)
-              ? 'bg-gray-900 text-white border-gray-900'
-              : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-          "
-          @click="toggleTag(tag)"
-        >
-          #{{ tag }}
-        </button>
-
-        <!-- Clear all -->
-        <button
-          v-if="hasActiveFilters"
-          class="ml-auto flex items-center gap-1 text-xs text-b-subtle hover:text-gray-800 transition-colors"
-          @click="clearAll"
-        >
-          <AppIcon icon="close" class="text-[14px]" />
-          Clear
-        </button>
+          <button
+            v-for="tag in allTags.slice(0, 20)"
+            :key="tag"
+            type="button"
+            class="filter font-mono"
+            :class="{ 'filter--on': selectedTags.includes(tag) }"
+            :aria-pressed="selectedTags.includes(tag)"
+            @click="toggleTag(tag)"
+          >
+            #{{ tag }}
+          </button>
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            class="btn btn-sm btn-quiet shrink-0 md:ml-auto"
+            @click="clearAll"
+          >
+            <AppIcon icon="close" size="14" />Clear
+          </button>
+        </div>
       </div>
     </header>
 
-    <div class="max-w-4xl mx-auto px-6 py-10">
+    <div class="mx-auto max-w-4xl px-4 pt-6 pb-16 sm:px-5 md:px-7 md:pt-8">
       <h1 class="sr-only">Search tutorials</h1>
 
-      <!-- Active filters summary -->
-      <div
+      <!-- What was asked, and how much there is -->
+      <p
         v-if="hasActiveFilters && !loading && !busy && !failed"
-        class="mb-6 flex items-center gap-2 flex-wrap"
+        class="mb-4 flex flex-wrap items-baseline gap-x-2 text-[14px] text-b-muted"
       >
-        <p class="text-sm text-gray-500">
-          <template v-if="total > 0">
-            <span class="font-semibold text-gray-900"
+        <template v-if="total > 0">
+          <span>
+            <span class="font-semibold text-b-ink"
               >{{ total.toLocaleString() }}{{ totalCapped ? '+' : '' }}</span
             >
             result{{ total === 1 && !totalCapped ? '' : 's' }}
             <template v-if="query">
-              for <span class="font-semibold text-gray-900">"{{ query }}"</span></template
+              for <span class="font-semibold text-b-ink">"{{ query }}"</span></template
             >
-          </template>
-          <template v-else>No results</template>
-        </p>
-        <span
-          v-if="category"
-          class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100"
-          >{{ category }}</span
-        >
-        <span
-          v-if="difficulty"
-          class="text-xs px-2 py-0.5 rounded-full capitalize"
-          :class="DIFF_CLASSES[difficulty]"
-          >{{ difficulty }}</span
-        >
-        <span
-          v-for="tag in selectedTags"
-          :key="tag"
-          class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600"
-          >#{{ tag }}</span
-        >
-      </div>
-      <div v-else-if="loading" class="mb-6 h-5 w-48 bg-gray-100 animate-pulse rounded" />
+          </span>
+        </template>
+        <template v-else>No results</template>
+        <span v-if="category || difficulty || selectedTags.length" class="font-mono text-[12px]">{{
+          [category, difficulty, ...selectedTags.map(t => `#${t}`)].filter(Boolean).join(' · ')
+        }}</span>
+      </p>
+      <div v-else-if="loading" class="skeleton mb-4 h-5 w-48 animate-pulse" aria-hidden="true" />
 
       <!-- Series that match, above the tutorials (PRD SER-4) -->
       <section
@@ -380,57 +344,51 @@ const DIFF_CLASSES: Record<string, string> = {
         class="mb-8"
         aria-labelledby="search-series-heading"
       >
-        <h2 id="search-series-heading" class="display text-[20px] font-semibold text-b-ink mb-3">
-          Series
-        </h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <h2 id="search-series-heading" class="display mb-3 text-[20px] font-semibold">Series</h2>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SeriesCard v-for="s in seriesResults" :key="s.id" :series="s" />
         </div>
-        <h2 v-if="results.length" class="display text-[20px] font-semibold text-b-ink mt-8">
-          Tutorials
-        </h2>
+        <h2 v-if="results.length" class="display mt-8 text-[20px] font-semibold">Tutorials</h2>
       </section>
 
-      <!-- Empty initial state -->
-      <div v-if="!hasActiveFilters && !loading" class="text-center py-24">
-        <AppIcon icon="manage_search" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-b-subtle">Enter a search term or pick a filter above</p>
-      </div>
+      <!-- Nothing asked yet -->
+      <p v-if="!hasActiveFilters && !loading" class="text-[14px] text-b-muted">
+        Enter a search term or pick a filter above
+      </p>
 
-      <!-- Loading skeletons -->
-      <div v-else-if="loading" class="space-y-4">
-        <div v-for="n in 5" :key="n" class="rounded-2xl border border-gray-100 p-6 animate-pulse">
-          <div class="h-4 w-24 bg-gray-100 rounded mb-3" />
-          <div class="h-5 w-3/4 bg-gray-200 rounded mb-2" />
-          <div class="h-4 w-full bg-gray-100 rounded mb-1" />
-          <div class="h-4 w-2/3 bg-gray-100 rounded" />
+      <div
+        v-else-if="loading"
+        class="divide-y divide-b-border rounded-brand border border-b-border bg-b-card"
+        aria-hidden="true"
+      >
+        <div v-for="n in 5" :key="n" class="px-4 py-5 sm:px-5">
+          <div class="skeleton h-5 w-3/5 animate-pulse" />
+          <div class="skeleton mt-3 h-4 w-full animate-pulse" />
+          <div class="skeleton mt-3 h-3 w-2/5 animate-pulse" />
         </div>
       </div>
 
       <!-- Busy (too many searches at once), or the search failed -->
-      <div v-else-if="busy || failed" class="text-center py-24" role="alert">
-        <AppIcon
-          :icon="busy ? 'hourglass_top' : 'error_outline'"
-          class="text-5xl text-gray-200 block mb-4"
-        />
-        <p class="text-gray-500 font-medium">
+      <div
+        v-else-if="busy || failed"
+        class="rounded-brand border border-b-border bg-b-card px-5 py-8"
+        role="alert"
+      >
+        <p class="text-[14px] font-semibold">
           {{ busy ? 'Search is busy' : 'The search didn’t work' }}
         </p>
-        <p class="text-gray-500 text-sm mt-1">
+        <p class="mt-1 text-[14px] text-b-muted">
           {{ busy ? 'Try again in a moment.' : 'Check your connection, then try again.' }}
         </p>
-        <button class="mt-4 text-blue-700 text-sm hover:underline" @click="doSearch">
-          Try again
-        </button>
+        <button type="button" class="btn mt-5" @click="doSearch">Try again</button>
       </div>
 
       <!-- No results -->
       <div
         v-else-if="results.length === 0 && seriesResults.length === 0 && hasActiveFilters"
-        class="text-center py-24"
+        class="rounded-brand border border-b-border bg-b-card px-5 py-8"
       >
-        <AppIcon icon="search_off" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-gray-500 font-medium">
+        <p class="text-[14px] font-semibold">
           {{
             totalCapped
               ? 'No more results listed'
@@ -439,7 +397,7 @@ const DIFF_CLASSES: Record<string, string> = {
                 : 'No tutorials found'
           }}
         </p>
-        <p class="text-gray-500 text-sm mt-1">
+        <p class="mt-1 text-[14px] text-b-muted">
           {{
             totalCapped
               ? 'Only the first 1,000 matches are listed. Add words or filters to narrow the search.'
@@ -448,89 +406,59 @@ const DIFF_CLASSES: Record<string, string> = {
                 : 'Try different keywords or remove some filters.'
           }}
         </p>
-        <button class="mt-4 text-blue-700 text-sm hover:underline" @click="clearAll">
-          Clear all filters
-        </button>
+        <button type="button" class="btn mt-5" @click="clearAll">Clear all filters</button>
       </div>
 
-      <!-- Results list -->
-      <div v-else class="space-y-4">
+      <!-- Results -->
+      <div
+        v-else
+        class="divide-y divide-b-border overflow-hidden rounded-brand border border-b-border bg-b-card"
+      >
         <RouterLink
           v-for="r in results"
           :key="r.id"
           :to="`/tutorial/${r.slug}`"
-          class="group block rounded-2xl border border-gray-200 bg-white hover:border-gray-300 hover:shadow-md transition-all p-6"
+          class="result group block px-4 py-4 text-b-ink no-underline transition-colors hover:bg-b-surface sm:px-5"
         >
-          <!-- Category + difficulty + tags -->
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span
-              v-if="r.category"
-              class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700"
-            >
-              {{ r.category }}
-            </span>
-            <span
-              v-if="(r as any).metadata?.difficulty"
-              class="text-xs font-medium px-2.5 py-0.5 rounded-full capitalize"
-              :class="DIFF_CLASSES[(r as any).metadata.difficulty] ?? 'bg-gray-100 text-gray-600'"
-              >{{ (r as any).metadata.difficulty }}</span
-            >
-            <span
-              v-for="tag in (r.tags ?? []).slice(0, 3)"
-              :key="tag"
-              class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600"
-              >#{{ tag }}</span
-            >
-          </div>
-
           <h2
-            class="text-lg font-semibold text-gray-900 group-hover:text-blue-600 transition-colors mb-1"
+            class="display text-[17px] font-semibold leading-snug decoration-1 underline-offset-2 group-hover:underline"
           >
             {{ r.title }}
           </h2>
-          <p v-if="r.subtitle" class="text-sm text-gray-600 mb-1">{{ r.subtitle }}</p>
-          <p class="text-sm text-gray-500 line-clamp-2">{{ r.description }}</p>
-
-          <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
-            <span class="text-xs text-b-subtle">{{ formatDate(r.published_at) }}</span>
-            <span
-              class="text-xs font-medium text-blue-600 flex items-center gap-1 group-hover:gap-2 transition-all"
-            >
-              Read
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                />
-              </svg>
-            </span>
-          </div>
+          <p v-if="r.subtitle" class="mt-0.5 text-[14px] text-b-ink2">{{ r.subtitle }}</p>
+          <p class="mt-1 line-clamp-2 max-w-[72ch] text-[14px] leading-[1.55] text-b-muted">
+            {{ r.description }}
+          </p>
+          <p class="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[12px] text-b-muted">
+            <span v-if="r.category" class="text-b-ink2">{{ r.category }}</span>
+            <span v-if="r.metadata?.difficulty">{{ r.metadata.difficulty }}</span>
+            <span v-if="r.published_at">{{ formatDate(r.published_at) }}</span>
+            <span v-for="tag in (r.tags ?? []).slice(0, 3)" :key="tag">#{{ tag }}</span>
+          </p>
         </RouterLink>
       </div>
 
-      <!-- Pagination -->
-      <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 mt-10">
-        <button
-          :disabled="page === 1"
-          class="px-4 py-2 rounded-xl text-sm border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition-colors"
-          @click="changePage(page - 1)"
-        >
+      <nav
+        v-if="totalPages > 1"
+        aria-label="Pages"
+        class="mt-6 flex items-center justify-center gap-3"
+      >
+        <button type="button" class="btn" :disabled="page === 1" @click="changePage(page - 1)">
           Previous
         </button>
-        <span class="text-sm text-gray-500"
+        <span class="text-[13px] tabular-nums text-b-muted"
           >Page {{ page }} of {{ totalPages }}{{ totalCapped ? '+' : '' }}</span
         >
         <button
+          type="button"
+          class="btn"
           :disabled="page >= totalPages"
-          class="px-4 py-2 rounded-xl text-sm border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition-colors"
           @click="changePage(page + 1)"
         >
           Next
         </button>
-      </div>
-      <p v-if="totalCapped && totalPages > 1" class="text-center text-xs text-b-subtle mt-3">
+      </nav>
+      <p v-if="totalCapped && totalPages > 1" class="mt-3 text-center text-[13px] text-b-muted">
         Only the first 1,000 matches are listed. Add words or filters to narrow the search.
       </p>
     </div>
@@ -538,22 +466,42 @@ const DIFF_CLASSES: Record<string, string> = {
 </template>
 
 <style scoped>
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+/* The tracks on the Learn page look the same */
+.filter {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--b-border);
+  border-radius: 9999px;
+  background: var(--b-card);
+  color: var(--b-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    border-color 120ms ease-out,
+    color 120ms ease-out;
 }
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
+.filter:hover {
+  border-color: var(--b-border-2);
+  color: var(--b-ink);
 }
-.animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
+.filter--on,
+.filter--on:hover {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+  color: var(--brand-on);
+}
+.filters {
+  scrollbar-width: none;
+}
+/* Inside the list, which cuts off what sticks out */
+.result:focus-visible {
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .filter {
+    min-height: 40px;
+  }
 }
 </style>

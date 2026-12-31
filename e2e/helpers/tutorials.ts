@@ -15,6 +15,7 @@ export interface Block {
   type: string
   props: Record<string, unknown>
   visible?: boolean
+  children?: Block[]
 }
 
 export const paragraph = (id: string, text: string): Block => ({
@@ -23,17 +24,27 @@ export const paragraph = (id: string, text: string): Block => ({
   props: { text, alignment: 'left' },
 })
 
-/** A page tree with the blocks one under another. */
-export const pageTree = (blocks: Block[]) => ({
-  schema_version: '1.8',
-  layout: blocks.map((b, i) => ({
+/** Ten parts, each longer than half a screen, so that each is a tenth of the way. */
+export const longPage = (): Block[] =>
+  Array.from({ length: 10 }, (_, i) =>
+    paragraph(
+      `part-${i + 1}`,
+      `This is part ${i + 1}. ${'Read the value, then check it. '.repeat(40)}`,
+    ),
+  )
+
+/** The blocks one under another, and those inside them too. */
+const stacked = (blocks: Block[]): object[] =>
+  blocks.map((b, i) => ({
     grid: { x: 0, y: i * 4, w: 12, h: 4 },
     display_order: i,
     visible: true,
-    children: [],
     ...b,
-  })),
-})
+    children: stacked(b.children ?? []),
+  }))
+
+/** A page tree with these blocks. */
+export const pageTree = (blocks: Block[]) => ({ schema_version: '1.8', layout: stacked(blocks) })
 
 /** Save a new version through the API, holding the lock only meanwhile. */
 export async function savePage(api: Api, id: string, blocks: Block[]): Promise<void> {

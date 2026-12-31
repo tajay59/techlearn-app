@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import type { SerialLine } from '@/types/blocks'
 
@@ -19,37 +20,14 @@ const props = defineProps<{
 
 // ── Theme ─────────────────────────────────────────────────────────────────────
 
+// The looks an author may choose. A terminal keeps its own colours in both modes.
 const THEMES = {
-  dark: {
-    bg: '#0d1117',
-    surface: '#161b22',
-    border: '#30363d',
-    text: '#e6edf3',
-    dim: '#8b949e',
-    accent: '#58a6ff',
-    toolbar: '#161b22',
-  },
-  light: {
-    bg: '#f6f8fa',
-    surface: '#ffffff',
-    border: '#d0d7de',
-    text: '#1f2328',
-    dim: '#656d76',
-    accent: '#0969da',
-    toolbar: '#f6f8fa',
-  },
-  matrix: {
-    bg: '#000000',
-    surface: '#0a0a0a',
-    border: '#003300',
-    text: '#00ff41',
-    dim: '#007a1e',
-    accent: '#00ff41',
-    toolbar: '#0a0a0a',
-  },
+  dark: 'code-dark serial-dark',
+  light: 'code-light',
+  matrix: 'code-dark serial-matrix',
 }
 
-const th = computed(() => THEMES[props.theme ?? 'dark'])
+const look = computed(() => THEMES[props.theme ?? 'dark'] ?? THEMES.dark)
 
 // ── Replay state machine ───────────────────────────────────────────────────────
 // idle → playing → paused → done
@@ -72,7 +50,8 @@ const cancelled = ref(false)
 
 const charDelay = computed(() => props.charDelayMs ?? 18)
 const lineDelay = computed(() => props.lineDelayMs ?? 80)
-const isTypewriter = computed(() => props.typewriter !== false)
+const calm = calmMotion()
+const isTypewriter = computed(() => props.typewriter !== false && !calm)
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -90,6 +69,7 @@ let cursorTimer: ReturnType<typeof setInterval> | null = null
 
 function startCursor() {
   cursorVisible.value = true
+  if (calm) return
   cursorTimer = setInterval(() => {
     cursorVisible.value = !cursorVisible.value
   }, 500)
@@ -142,7 +122,7 @@ async function runReplay() {
 
   if (cancelled.value) return
 
-  if (props.loop) {
+  if (props.loop && !calm) {
     displayLines.value.push({ text: '' })
     await scrollBottom()
     await sleep(600)
@@ -224,31 +204,23 @@ const showBar = computed(() => props.showToolbar !== false)
 
 <template>
   <div
-    class="rounded-xl overflow-hidden not-prose"
-    :style="{
-      border: `1px solid ${th.border}`,
-      fontFamily: `'Fira Code','Cascadia Code','JetBrains Mono',ui-monospace,monospace`,
-    }"
+    class="not-prose overflow-hidden rounded-brand border border-(--code-line) font-mono"
+    :class="look"
   >
     <!-- ── Toolbar ──────────────────────────────────────────────────────────── -->
     <div
       v-if="showBar"
-      class="flex items-center justify-between px-4 py-2 border-b gap-3"
-      :style="{ backgroundColor: th.toolbar, borderBottomColor: th.border }"
+      class="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-(--code-line) bg-(--code-panel) py-1 pr-2 pl-4 text-[12px]"
     >
-      <!-- Left: dot + label -->
+      <!-- Left: name and speed -->
       <div class="flex items-center gap-2">
-        <span class="text-sm select-none" :style="{ color: th.dim }">●</span>
-        <span class="text-xs font-semibold" :style="{ color: th.text }">Serial Monitor</span>
-        <span
-          class="text-[11px] px-1.5 py-0.5 rounded font-mono"
-          :style="{ backgroundColor: th.border, color: th.dim }"
-          >{{ baudLabel }}</span
-        >
+        <span class="font-semibold text-(--code-ink)">Serial Monitor</span>
+        <span class="rounded-chip bg-(--code-chip) px-1.5 py-0.5 text-(--code-muted)">{{
+          baudLabel
+        }}</span>
         <span
           v-if="state === 'done'"
-          class="text-[11px] px-1.5 py-0.5 rounded font-mono"
-          :style="{ backgroundColor: th.border, color: th.accent }"
+          class="rounded-chip bg-(--code-chip) px-1.5 py-0.5 text-(--code-ink)"
           >DONE</span
         >
       </div>
@@ -257,28 +229,19 @@ const showBar = computed(() => props.showToolbar !== false)
       <div class="flex items-center gap-1">
         <button
           v-if="state !== 'playing'"
-          class="flex items-center gap-1 text-[11px] px-2 py-1 rounded transition-colors"
-          :style="{ color: th.accent, backgroundColor: th.accent + '20' }"
+          type="button"
+          class="serial-btn font-semibold"
           :disabled="!(lines ?? []).length"
           @click="play"
         >
           <AppIcon icon="play_arrow" class="text-[13px]" />
           {{ state === 'paused' ? 'Resume' : 'Play' }}
         </button>
-        <button
-          v-else
-          class="flex items-center gap-1 text-[11px] px-2 py-1 rounded transition-colors"
-          :style="{ color: th.dim, backgroundColor: th.border + '80' }"
-          @click="pause"
-        >
+        <button v-else type="button" class="serial-btn" @click="pause">
           <AppIcon icon="pause" class="text-[13px]" />
           Pause
         </button>
-        <button
-          class="flex items-center gap-1 text-[11px] px-2 py-1 rounded transition-colors"
-          :style="{ color: th.dim, backgroundColor: th.border + '80' }"
-          @click="reset"
-        >
+        <button type="button" class="serial-btn" aria-label="Start over" @click="reset">
           <AppIcon icon="restart_alt" class="text-[13px]" />
         </button>
       </div>
@@ -287,9 +250,8 @@ const showBar = computed(() => props.showToolbar !== false)
     <!-- ── Terminal body ────────────────────────────────────────────────────── -->
     <div
       ref="termRef"
-      class="overflow-y-auto p-4 select-text"
+      class="overflow-y-auto bg-(--code-panel) p-4 text-(--code-ink) select-text"
       :style="{
-        backgroundColor: th.bg,
         height: height ?? '300px',
         fontSize: (fontSize ?? 13) + 'px',
         lineHeight: '1.6',
@@ -298,11 +260,10 @@ const showBar = computed(() => props.showToolbar !== false)
       <!-- Empty state -->
       <div
         v-if="displayLines.length === 0 && state === 'idle'"
-        class="h-full flex flex-col items-center justify-center gap-2 select-none"
-        :style="{ color: th.dim }"
+        class="h-full flex flex-col items-center justify-center gap-2 text-(--code-muted) select-none"
       >
-        <AppIcon icon="terminal" class="text-3xl" style="{ color: th.border }" />
-        <span class="text-[11px]">
+        <AppIcon icon="terminal" size="28" />
+        <span class="font-sans text-[13px]">
           {{ (lines ?? []).length ? 'Press Play to start' : 'No output configured' }}
         </span>
       </div>
@@ -313,16 +274,49 @@ const showBar = computed(() => props.showToolbar !== false)
           v-for="(line, i) in displayLines"
           :key="i"
           class="whitespace-pre-wrap break-all leading-relaxed"
-          :style="{ color: line.color || th.text, minHeight: '1.6em' }"
+          :style="{ color: line.color || undefined, minHeight: '1.6em' }"
         >
           {{ line.text
-          }}<span
-            v-if="i === displayLines.length - 1 && state === 'playing' && cursorVisible"
-            :style="{ color: th.accent }"
-            >{{ cursorChar }}</span
-          >
+          }}<span v-if="i === displayLines.length - 1 && state === 'playing' && cursorVisible">{{
+            cursorChar
+          }}</span>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.serial-dark {
+  --code-panel: #0d1117;
+}
+.serial-matrix {
+  --code-panel: #000000;
+  --code-line: #0b4d1c;
+  --code-chip: #06290f;
+  --code-ink: #00ff41;
+  --code-muted: #00b32d;
+}
+.serial-btn {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--chip-radius);
+  color: var(--code-ink);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+}
+.serial-btn:hover:not(:disabled) {
+  background-color: var(--code-chip);
+}
+.serial-btn:disabled {
+  color: var(--code-muted);
+  cursor: not-allowed;
+}
+.serial-btn:focus-visible {
+  outline-color: var(--code-ink);
+  outline-offset: -2px;
+}
+</style>

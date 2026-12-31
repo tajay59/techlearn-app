@@ -2,8 +2,11 @@
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
+import { blockKind, blockTitle } from '@/utils/blockTitle'
+import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -13,6 +16,31 @@ function update(key: string, value: unknown) {
 }
 
 const tab = ref('component')
+
+const action = computed<string>(() => p.value.action_type ?? 'url')
+const assetPickerOpen = ref(false)
+
+/** `url` holds an address, or the ID of the block to scroll to: neither is of
+ *  use as the other. */
+function setAction(to: string) {
+  if (to === action.value) return
+  if (p.value.url && (to === 'scroll' || action.value === 'scroll')) update('url', '')
+  update('action_type', to)
+}
+
+// The page's own blocks: one inside a closed tab or accordion can't be shown.
+const targets = computed(() =>
+  builder.pageTree.layout
+    .filter(b => b.visible && b.id !== props.block.id)
+    .map(b => {
+      const words = blockTitle(b)
+      const short = words.length > 60 ? `${words.slice(0, 60).trimEnd()}…` : words
+      return {
+        value: b.id,
+        title: words === blockKind(b) ? short : `${short} (${blockKind(b).toLowerCase()})`,
+      }
+    }),
+)
 
 const VARIANTS = [
   { value: 'elevated', label: 'Elevated' },
@@ -56,7 +84,7 @@ const ALIGNMENTS = [
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -71,71 +99,95 @@ const ALIGNMENTS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Button</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Label</div>
+                  <div class="insp-label">Label</div>
                   <VTextField
+                    aria-label="Label"
                     :model-value="p.label ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Click here"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('label', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Action type</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Action type</div>
+                  <div class="insp-toggle" role="group" aria-label="Action type">
                     <button
+                      type="button"
                       v-for="at in ACTION_TYPES"
                       :key="at.value"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.action_type ?? 'url') === at.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
-                      @click="update('action_type', at.value)"
+                      :aria-pressed="action === at.value"
+                      @click="setAction(at.value)"
                     >
                       {{ at.label }}
                     </button>
                   </div>
                 </div>
 
-                <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    {{ (p.action_type ?? 'url') === 'scroll' ? 'Target block ID' : 'URL' }}
-                  </div>
-                  <VTextField
-                    :model-value="p.url ?? ''"
-                    density="compact"
-                    variant="solo-inverted"
-                    flat
-                    hide-details
-                    :placeholder="(p.action_type ?? 'url') === 'scroll' ? 'block-id' : 'https://'"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
+                <div v-if="action === 'scroll'">
+                  <div class="insp-label">Scroll to</div>
+                  <VSelect
+                    aria-label="Scroll to"
+                    :model-value="targets.some(t => t.value === p.url) ? p.url : null"
+                    :items="targets"
+                    placeholder="Choose a block on this page"
+                    no-data-text="Add another block to this page first"
                     @update:model-value="v => update('url', v)"
                   />
-                  <AddressWarning v-if="p.action_type !== 'scroll'" :value="p.url" kind="link" />
+                  <p
+                    v-if="p.url && !targets.some(t => t.value === p.url)"
+                    role="alert"
+                    class="mt-1 text-[12px] leading-snug text-st-danger"
+                  >
+                    The block this button led to is no longer on the page, or it is hidden.
+                  </p>
                 </div>
 
-                <div
-                  v-if="(p.action_type ?? 'url') === 'url'"
-                  class="flex items-center justify-between py-1"
-                >
-                  <span class="text-[13px] text-gray-700">Open in new tab</span>
-                  <VSwitch
-                    :model-value="p.new_tab !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('new_tab', v)"
-                    inset
+                <div v-else>
+                  <div class="insp-label">{{ action === 'download' ? 'File' : 'URL' }}</div>
+                  <div class="flex items-center gap-2">
+                    <VTextField
+                      :aria-label="action === 'download' ? 'File address' : 'URL'"
+                      :model-value="p.url ?? ''"
+                      density="compact"
+                      hide-details
+                      placeholder="https://"
+                      @update:model-value="v => update('url', v)"
+                    />
+                    <button
+                      v-if="action === 'download'"
+                      type="button"
+                      class="btn btn-sm shrink-0"
+                      @click="assetPickerOpen = true"
+                    >
+                      Browse
+                    </button>
+                  </div>
+                  <AddressWarning :value="p.url" :kind="action === 'download' ? 'file' : 'link'" />
+                  <p
+                    v-if="action === 'download'"
+                    class="mt-1 text-[12px] leading-snug text-b-muted"
+                  >
+                    A file from another site may open instead of being saved.
+                  </p>
+                  <AssetPickerDialog
+                    v-if="action === 'download'"
+                    v-model="assetPickerOpen"
+                    :tutorial-id="builder.tutorialId ?? undefined"
+                    :block-id="block.id"
+                    @select="id => update('url', `/media/${id}?variant=original`)"
                   />
                 </div>
+
+                <SwitchRow
+                  v-if="action === 'url'"
+                  label="Open in new tab"
+                  :on="!!p.new_tab"
+                  @change="v => update('new_tab', v)"
+                />
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -144,20 +196,16 @@ const ALIGNMENTS = [
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Appearance</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- Variant -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Variant</div>
-                  <div class="grid grid-cols-3 gap-1">
+                  <div class="insp-label">Variant</div>
+                  <div class="insp-toggle !grid grid-cols-3" role="group" aria-label="Variant">
                     <button
+                      type="button"
                       v-for="v in VARIANTS"
                       :key="v.value"
-                      class="py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.variant ?? 'elevated') === v.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.variant ?? 'elevated') === v.value"
                       @click="update('variant', v.value)"
                     >
                       {{ v.label }}
@@ -167,15 +215,13 @@ const ALIGNMENTS = [
 
                 <!-- Colour -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Colour</div>
+                  <div class="insp-label">Colour</div>
                   <VTextField
+                    aria-label="Colour"
                     :model-value="p.color ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="primary"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('color', v || undefined)"
                   >
                     <template v-if="p.color" #append-inner>
@@ -193,17 +239,13 @@ const ALIGNMENTS = [
 
                 <!-- Size -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Size</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Size</div>
+                  <div class="insp-toggle" role="group" aria-label="Size">
                     <button
+                      type="button"
                       v-for="sz in SIZES"
                       :key="sz.value"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.size ?? 'default') === sz.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.size ?? 'default') === sz.value"
                       @click="update('size', sz.value)"
                     >
                       {{ sz.label }}
@@ -213,17 +255,13 @@ const ALIGNMENTS = [
 
                 <!-- Rounded -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Rounded</div>
-                  <div class="flex gap-1 flex-wrap">
+                  <div class="insp-label">Rounded</div>
+                  <div class="insp-toggle flex-wrap" role="group" aria-label="Rounded">
                     <button
+                      type="button"
                       v-for="r in ROUNDEDS"
                       :key="r.value"
-                      class="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.rounded ?? '') === r.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.rounded ?? '') === r.value"
                       @click="update('rounded', p.rounded === r.value ? undefined : r.value)"
                     >
                       {{ r.label }}
@@ -233,18 +271,16 @@ const ALIGNMENTS = [
 
                 <!-- Elevation -->
                 <div v-if="(p.variant ?? 'elevated') === 'elevated'">
-                  <div class="text-[11px] text-gray-500 mb-1">Elevation</div>
+                  <div class="insp-label">Elevation</div>
                   <VTextField
+                    aria-label="Elevation"
                     :model-value="p.elevation ?? ''"
                     type="number"
                     min="0"
                     max="24"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="2"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('elevation', v !== '' ? Number(v) : undefined)"
                   />
                 </div>
@@ -254,36 +290,32 @@ const ALIGNMENTS = [
                 <!-- Icons -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Icon (start)</div>
+                    <div class="insp-label">Icon (start)</div>
                     <VTextField
+                      aria-label="Icon (start)"
                       :model-value="p.icon_start ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
                       placeholder="e.g. download"
-                      class="border rounded-lg border-neutral-300 overflow-hidden"
                       @update:model-value="v => update('icon_start', v || undefined)"
                     >
                       <template v-if="p.icon_start" #append-inner>
-                        <AppIcon :icon="p.icon_start" class="text-[14px] text-gray-500" />
+                        <AppIcon :icon="p.icon_start" class="text-[14px] text-b-muted" />
                       </template>
                     </VTextField>
                   </div>
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Icon (end)</div>
+                    <div class="insp-label">Icon (end)</div>
                     <VTextField
+                      aria-label="Icon (end)"
                       :model-value="p.icon_end ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
                       placeholder="e.g. arrow_forward"
-                      class="border rounded-lg border-neutral-300 overflow-hidden"
                       @update:model-value="v => update('icon_end', v || undefined)"
                     >
                       <template v-if="p.icon_end" #append-inner>
-                        <AppIcon :icon="p.icon_end" class="text-[14px] text-gray-500" />
+                        <AppIcon :icon="p.icon_end" class="text-[14px] text-b-muted" />
                       </template>
                     </VTextField>
                   </div>
@@ -293,39 +325,29 @@ const ALIGNMENTS = [
 
                 <!-- Alignment -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Alignment</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Alignment</div>
+                  <div class="insp-toggle" role="group" aria-label="Alignment">
                     <button
+                      type="button"
                       v-for="a in ALIGNMENTS"
                       :key="a.value"
-                      class="flex-1 h-8 flex items-center justify-center rounded-lg border transition-colors"
-                      :class="
-                        (p.alignment ?? 'left') === a.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.alignment ?? 'left') === a.value"
                       @click="update('alignment', a.value)"
+                      :aria-label="String(a.value)"
+                      :title="String(a.value)"
                     >
-                      <AppIcon :icon="a.icon" class="text-[16px]" />
+                      <AppIcon :icon="a.icon" size="18" />
                     </button>
                   </div>
                 </div>
 
                 <!-- Full width -->
-                <div class="flex items-center justify-between py-1">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Full width</span>
-                    <p class="text-[10px] text-gray-400">Button spans the full container width</p>
-                  </div>
-                  <VSwitch
-                    :model-value="!!p.block"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('block', v || undefined)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Full width"
+                  hint="Button spans the full container width"
+                  :on="!!p.block"
+                  @change="v => update('block', v || undefined)"
+                />
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>

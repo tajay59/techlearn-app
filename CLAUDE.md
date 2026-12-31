@@ -11,7 +11,7 @@ Docs: docs/DOCUMENTATION_INDEX.md lists every document and its status. Where doc
 ### Run locally
 
 ```sh
-cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
+cp .env.example .env        # scripts/ops/gen-token-keys.sh .env makes the token key pair, scripts/ops/gen-mfa-key.sh .env the MFA key, scripts/ops/gen-service-passwords.sh .env the Redis and Kafka passwords; set FERNET_KEY, MONGO_ROOT_PASSWORD (same value inside MONGO_URI), MONGO_PASSWORD_*_SVC
 docker compose up -d --build                 # whole stack, built from source
 docker compose up -d --build tutorial-svc    # rebuild one service after editing it
 cd frontend && npm ci && npm run dev         # http://localhost:5173
@@ -85,7 +85,7 @@ browser ─► nginx :80 ─┬─ /            SPA (history-mode fallback to in
 | Service | Port | Responsibility |
 |---|---|---|
 | auth-svc | 8001 | login, refresh, logout, `/me`, registration with e-mail OTP, password reset, account lockout |
-| user-svc | 8002 | user CRUD and roles, editor preferences; creates most Mongo indexes (`db/indexes.py`) |
+| user-svc | 8002 | user CRUD and roles, editor preferences |
 | tutorial-svc | 8003 | tutorials, page tree, versions, editing locks, publishing workflow, tracks, progress, notifications, both WebSockets |
 | asset-svc | 8004 | uploads, Pillow, FFmpeg transcoding through Celery (worker and beat run from the same image), local or S3/R2 storage (`STORAGE_BACKEND`), `/media/` |
 | settings-svc | 8005 | platform settings and global theme, banners, font pairings |
@@ -108,11 +108,12 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 
 ### Events and real time
 
-- **Kafka** (aiokafka). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through the shared `EventConsumer` (`kafka/consumer.py` configures it): commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
+- **Kafka** (aiokafka). Each service signs in as its own user, which `kafka/start.sh` makes (ADR-0033). Topics are created automatically; producers also create theirs at startup with retention settings (`ENSURE_TOPICS` in `kafka/producer.py`, which configures the shared `EventProducer` from `libs/techlearn-common`). Publish only after the database write has succeeded. `publish()` never raises: if Kafka doesn't take the event within 5 s it goes to the `event_outbox` collection, and a background task in that service sends it later. Consumers run through the shared `EventConsumer` (`kafka/consumer.py` configures it): commit after handling, three retries, then `event_dead_letters`. Handlers must be safe to run twice. Flows:
   - `tutorial.saved` / `tutorial.published` → search-svc
   - `tutorial.submitted|approved|published|unpublished` and `asset.ready|failed` → tutorial-svc consumer (in-app notifications)
   - `email.otp|user_created|user_invited` → notif-svc
 - **Two Redis instances** (ADR-0027). `redis` is durable (`noeviction`, append-only file): locks, codes, socket tickets, the Celery queue. `redis-cache` may lose anything (`allkeys-lru`): caches, Kong rate limits, pub/sub, MQTT values. tutorial-svc has both (`get_redis()`, `get_cache()`); settings-svc, shop-svc and mqtt-svc use only the cache; user-svc uses none.
+- **Each service has its own Redis user** (ADR-0033). A new key, channel or command needs a line in `redis/redis.users` or `redis/redis-cache.users`; the API tests run with those rules.
 - **Redis pub/sub** (on `redis-cache`) carries everything that reaches browsers live:
   - Notifications: tutorial-svc `websockets/hub.py` holds one subscription per worker and routes in memory; channels `notifications:{user_id}` and `notifications:role:{role}`.
   - MQTT: mqtt-svc subscribes, on every active external broker (TLS for `mqtts://`), only to the topics in use, never to `#` (SD-2; `techlearn_common.live_topics`, shared with tutorial-svc, which raises `mqtt:topics:rev` when they may have changed), from one worker only (leader key `mqtt:subscriber:leader`). It caches the latest value (`mqtt:latest:{broker}:{topic}`) and publishes to `mqtt:{broker_id}:{topic}`. tutorial-svc `/ws/mqtt` fans that out to browsers.
@@ -122,13 +123,14 @@ Every service has the same layout: `main.py` (app, lifespan connecting Mongo, Re
 ### Data
 
 - One MongoDB database (`techlearn`) shared by all services, each signed in as its own user with `readWrite` on it. Connections use PyMongo's `AsyncMongoClient` with explicit timeouts.
-- **Startup code runs in every uvicorn worker** (`UVICORN_WORKERS`, default 2), so seeding and index creation must be safe when two workers race. Follow the seeders in shop-svc and settings-svc: `insert_many(ordered=False)` and ignore only duplicate-key errors (11000); give singletons a fixed `_id`.
+- **Startup code runs in every uvicorn worker** (`UVICORN_WORKERS`, default 2), so seeding and index creation must be safe when two workers race. Follow the seeders in shop-svc and settings-svc: `insert_many(ordered=False)` and ignore only duplicate-key errors (11000); give singletons a fixed `_id`. Each service lists the indexes of its own collections in `db/indexes.py`. The shape of every collection is in `techlearn_common/schemas.py`: change it together with what a service stores, or the API tests fail.
+- A reference to a user or tutorial is an ObjectId: store it with `reference()`, look it up with `either_form()` (`techlearn_common.mongo`). Some are still text, because the previous release reads only that (Data Schema 3.2). E-mail addresses are stored in small letters, and accounts are found with `find_by_email()` (`techlearn_common.emails`).
 
 ### Frontend (`frontend/`)
 
-- Stack: Vue 3 `<script setup lang="ts">`, Vite 8, Pinia, Vuetify 4 (md3 blueprint, auto-import), PrimeVue 4 (Aura) and Tailwind 4 used together. CSS layer order is set in `src/styles/layers.css`. Import with the `@/` alias.
+- Stack: Vue 3 `<script setup lang="ts">`, Vite 8, Pinia, Vuetify 4 (md3 blueprint, auto-import) and Tailwind 4 used together; no other component library. CSS layer order is set in `src/styles/layers.css`. Vuetify loads only for the pages that use it (`plugins/extras.ts`). Short messages go through `useToast`, and questions before something that can't be undone through `useConfirm` (`composables/`); the app shell shows both. Import with the `@/` alias.
 - File-based routing (unplugin-vue-router): pages live in `src/pages/`. Route guards come from a `<route lang="json">` block at the top of a page, e.g. `{ "meta": { "requiresAuth": true, "roles": ["admin"] } }`. `src/typed-router.d.ts` is generated.
-- Theme: admins set it in settings-svc, and `stores/theme.ts` loads it at boot into CSS custom properties.
+- Theme: admins set it in settings-svc, and `stores/theme.ts` loads it at boot into four source tokens (`--brand-light`, `--brand-dark`, `--brand-radius`, `--brand-font`); `assets/main.css` makes the rest from them. Its rules are in `utils/brandTheme.ts` and settings-svc's `models/theme.py`, held together by `tests/contracts/theme.json`.
 - `frontend/.npmrc` has `legacy-peer-deps=true` because `@vee-validate/zod` still declares a peer of zod 3. A clean `npm ci` fails without it.
 
 ### Page builder and blocks

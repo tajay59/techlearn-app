@@ -4,19 +4,12 @@
 import { expectAccessible } from '../helpers/a11y.ts'
 import { Api } from '../helpers/api.ts'
 import { expectClip } from '../helpers/media.ts'
+import { block, openTutorial, progress, readTo } from '../helpers/reading.ts'
 import { expect, test, watchOf, type Page } from '../helpers/test.ts'
 
 const TUTORIAL = { slug: 'seed-published-tutorial', title: 'Seed published tutorial' }
 const EVERY_BLOCK = { slug: 'seed-every-block', title: 'Seed every block' }
 const LIVE = { slug: 'seed-live-data', title: 'Seed live data' }
-
-const block = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`)
-const progress = (page: Page) => page.getByRole('progressbar', { name: /^Reading progress/ })
-
-async function openTutorial(page: Page, { slug, title }: { slug: string; title: string }) {
-  await page.goto(`/tutorial/${slug}`)
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-}
 
 /** Every published tutorial, newest first, as the API lists them. */
 async function published(): Promise<{ slug: string; title: string; category: string }[]> {
@@ -61,7 +54,7 @@ test('TC-READ-01 Read a published tutorial without an account @phone', async ({ 
   await expectAccessible(page, 'tutorial')
 })
 
-test('TC-READ-02 Every block type renders for a reader @phone', async ({ page }) => {
+test('TC-READ-02 Every block type renders for a reader @phone', async ({ page }, info) => {
   test.slow()
   await openTutorial(page, EVERY_BLOCK)
 
@@ -122,6 +115,11 @@ test('TC-READ-02 Every block type renders for a reader @phone', async ({ page })
   ).toBeVisible()
   await shows('comparison', 'Two boards', 'Uno', 'Nano', '32')
   await shows('flashcards', 'Symbols', 'Ω')
+  const cards = block(page, 'flashcards')
+  await info.attach('flashcard', { body: await cards.screenshot(), contentType: 'image/png' })
+  await cards.getByRole('button', { name: 'Reveal answer' }).click()
+  await expect(cards.getByRole('button', { name: 'Got it' })).toBeVisible()
+  await info.attach('its answer', { body: await cards.screenshot(), contentType: 'image/png' })
   await shows('procedure', 'Light the LED', 'Place the resistor')
   await shows('tabs', 'Windows', 'run the installer')
   await shows('accordion', 'Why a resistor?')
@@ -304,15 +302,8 @@ test('TC-READ-14 Each page has its own title', async ({ page }) => {
   await expect(page).toHaveTitle(`${TUTORIAL.title} · techlearn`)
 })
 
-/** Read the long tutorial as far as its fifth part, about halfway. */
-async function readHalf(page: Page): Promise<number> {
-  await openTutorial(page, TUTORIAL)
-  for (const n of [2, 3, 4, 5]) await block(page, `part-${n}`).scrollIntoViewIfNeeded()
-  await expect
-    .poll(async () => Number(await progress(page).getAttribute('aria-valuenow')))
-    .toBeGreaterThanOrEqual(50)
-  return Number(await progress(page).getAttribute('aria-valuenow'))
-}
+/** Read the seed's long tutorial about halfway. */
+const readHalf = (page: Page) => readTo(page, TUTORIAL, 5)
 
 test('TC-LRN-01 An anonymous reader resumes where they stopped @phone', async ({ page }) => {
   const read = await readHalf(page)

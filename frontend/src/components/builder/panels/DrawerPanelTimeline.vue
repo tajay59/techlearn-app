@@ -4,6 +4,8 @@ import type { AnyBlock } from '@/types/tutorial'
 import type { TimelineEvent } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -42,21 +44,8 @@ function removeEvent(i: number) {
   pushEvents()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localEvents.value[i - 1], localEvents.value[i]] = [
-    localEvents.value[i],
-    localEvents.value[i - 1],
-  ]
-  pushEvents()
-}
-
-function moveDown(i: number) {
-  if (i >= localEvents.value.length - 1) return
-  ;[localEvents.value[i], localEvents.value[i + 1]] = [
-    localEvents.value[i + 1],
-    localEvents.value[i],
-  ]
+function move(i: number, by: -1 | 1) {
+  localEvents.value = moved(localEvents.value, i, by)
   pushEvents()
 }
 
@@ -113,7 +102,7 @@ function isActive(key: string, value: string | undefined): boolean {
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -128,13 +117,13 @@ function isActive(key: string, value: string | undefined): boolean {
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>
               Events
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+              <span class="ml-2 text-[12px] text-b-muted font-normal">{{
                 localEvents.length
               }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
-                <p v-if="!localEvents.length" class="text-xs text-gray-400 italic text-center py-3">
+              <div class="space-y-3">
+                <p v-if="!localEvents.length" class="text-xs text-b-muted italic text-center py-3">
                   No events yet — add one below.
                 </p>
 
@@ -152,72 +141,60 @@ function isActive(key: string, value: string | undefined): boolean {
                           }"
                         />
                         <span class="truncate text-[13px]">{{ ev.title || `Event ${i + 1}` }}</span>
-                      </div>
-                      <div class="flex gap-1 shrink-0 ml-2" @click.stop>
-                        <button
-                          class="w-5 h-5 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30"
-                          :disabled="i === 0"
-                          @click="moveUp(i)"
-                        >
-                          <AppIcon icon="arrow_upward" class="text-[12px]" />
-                        </button>
-                        <button
-                          class="w-5 h-5 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30"
-                          :disabled="i === localEvents.length - 1"
-                          @click="moveDown(i)"
-                        >
-                          <AppIcon icon="arrow_downward" class="text-[12px]" />
-                        </button>
-                        <button
-                          class="w-5 h-5 flex items-center justify-center rounded text-red-300 hover:text-red-600 hover:bg-red-50"
-                          @click="removeEvent(i)"
-                        >
-                          <AppIcon icon="close" class="text-[12px]" />
-                        </button>
-                      </div>
-                    </VExpansionPanelTitle>
+                      </div></VExpansionPanelTitle
+                    >
+                    <div class="insp-actions">
+                      <MoveButtons
+                        :index="i"
+                        :count="localEvents.length"
+                        @move="by => move(i, by)"
+                      />
+                      <button
+                        type="button"
+                        class="insp-icon insp-remove"
+                        title="Remove event"
+                        aria-label="Remove event"
+                        @click="removeEvent(i)"
+                      >
+                        <AppIcon icon="close" size="16" />
+                      </button>
+                    </div>
 
                     <VExpansionPanelText>
-                      <div class="space-y-2 pb-1">
+                      <div class="space-y-2">
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Title</div>
+                          <div class="insp-label">Title</div>
                           <VTextField
+                            aria-label="Title"
                             :model-value="ev.title"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="Event title"
-                            class="border rounded-lg border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateEvent(i, 'title', v)"
                           />
                         </div>
 
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Opposite (date / label)</div>
+                          <div class="insp-label">Opposite (date / label)</div>
                           <VTextField
+                            aria-label="Opposite (date / label)"
                             :model-value="ev.opposite"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="e.g. Jan 2024"
-                            class="border rounded-lg border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateEvent(i, 'opposite', v)"
                           />
                         </div>
 
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Body</div>
+                          <div class="insp-label">Body</div>
                           <VTextarea
+                            aria-label="Body"
                             :model-value="ev.body"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             placeholder="Event description…"
-                            class="border rounded-lg border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateEvent(i, 'body', v)"
                           />
                         </div>
@@ -226,55 +203,50 @@ function isActive(key: string, value: string | undefined): boolean {
 
                         <div class="grid grid-cols-2 gap-2">
                           <div>
-                            <div class="text-[11px] text-gray-500 mb-1">Dot colour</div>
+                            <div class="insp-label">Dot colour</div>
                             <VTextField
+                              aria-label="Dot colour"
                               :model-value="ev.dot_color"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
                               placeholder="primary"
-                              class="border rounded-lg border-neutral-300 overflow-hidden"
                               @update:model-value="v => updateEvent(i, 'dot_color', v || undefined)"
                             />
                           </div>
                           <div>
-                            <div class="text-[11px] text-gray-500 mb-1">Dot size</div>
+                            <div class="insp-label">Dot size</div>
                             <VSelect
+                              aria-label="Dot size"
                               :model-value="ev.dot_size || 'small'"
                               :items="DOT_SIZES"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
-                              class="border rounded-lg border-neutral-300 overflow-hidden"
                               @update:model-value="v => updateEvent(i, 'dot_size', v)"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Icon (material symbol)</div>
+                          <div class="insp-label">Icon (material symbol)</div>
                           <VTextField
+                            aria-label="Icon (material symbol)"
                             :model-value="ev.icon"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="e.g. star"
-                            class="border rounded-lg border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateEvent(i, 'icon', v || undefined)"
                           >
                             <template v-if="ev.icon" #append-inner>
-                              <AppIcon :icon="ev.icon" class="text-[16px] text-gray-500" />
+                              <AppIcon :icon="ev.icon" class="text-[16px] text-b-muted" />
                             </template>
                           </VTextField>
                         </div>
 
                         <div class="flex gap-4">
                           <div class="flex items-center justify-between flex-1">
-                            <span class="text-[12px] text-gray-700">Fill dot</span>
+                            <span class="text-[12px] text-b-ink2">Fill dot</span>
                             <VSwitch
+                              aria-label="Fill dot"
                               :model-value="!!ev.fill_dot"
                               density="compact"
                               hide-details
@@ -284,8 +256,9 @@ function isActive(key: string, value: string | undefined): boolean {
                             />
                           </div>
                           <div class="flex items-center justify-between flex-1">
-                            <span class="text-[12px] text-gray-700">Hide dot</span>
+                            <span class="text-[12px] text-b-ink2">Hide dot</span>
                             <VSwitch
+                              aria-label="Hide dot"
                               :model-value="!!ev.hide_dot"
                               density="compact"
                               hide-details
@@ -300,12 +273,8 @@ function isActive(key: string, value: string | undefined): boolean {
                   </VExpansionPanel>
                 </VExpansionPanels>
 
-                <button
-                  class="w-full py-2 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-1.5"
-                  @click="addEvent"
-                >
-                  <AppIcon icon="add" class="text-[14px]" />
-                  Add event
+                <button type="button" class="add-row" @click="addEvent">
+                  <AppIcon icon="add" size="16" />Add event
                 </button>
               </div>
             </VExpansionPanelText>
@@ -315,20 +284,16 @@ function isActive(key: string, value: string | undefined): boolean {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Layout &amp; Style</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- Direction -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Direction</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Direction</div>
+                  <div class="insp-toggle" role="group" aria-label="Direction">
                     <button
+                      type="button"
                       v-for="opt in DIRECTIONS"
                       :key="String(opt.value)"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('direction', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('direction', opt.value)"
                       @click="toggle('direction', opt.value)"
                     >
                       {{ opt.label }}
@@ -338,17 +303,13 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Side -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Side</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Side</div>
+                  <div class="insp-toggle" role="group" aria-label="Side">
                     <button
+                      type="button"
                       v-for="opt in SIDES"
                       :key="String(opt.value)"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('side', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('side', opt.value)"
                       @click="toggle('side', opt.value)"
                     >
                       {{ opt.label }}
@@ -358,17 +319,13 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Align -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Align</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Align</div>
+                  <div class="insp-toggle" role="group" aria-label="Align">
                     <button
+                      type="button"
                       v-for="opt in ALIGNS"
                       :key="String(opt.value)"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('align', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('align', opt.value)"
                       @click="toggle('align', opt.value)"
                     >
                       {{ opt.label }}
@@ -378,17 +335,13 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Density -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Density</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Density</div>
+                  <div class="insp-toggle" role="group" aria-label="Density">
                     <button
+                      type="button"
                       v-for="opt in DENSITIES"
                       :key="String(opt.value)"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('density', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('density', opt.value)"
                       @click="toggle('density', opt.value)"
                     >
                       {{ opt.label }}
@@ -398,17 +351,13 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Truncate line -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Truncate line</div>
-                  <div class="flex gap-1 flex-wrap">
+                  <div class="insp-label">Truncate line</div>
+                  <div class="insp-toggle flex-wrap" role="group" aria-label="Truncate line">
                     <button
+                      type="button"
                       v-for="opt in TRUNCATES"
                       :key="String(opt.value)"
-                      class="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('truncate_line', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('truncate_line', opt.value)"
                       @click="toggle('truncate_line', opt.value)"
                     >
                       {{ opt.label }}
@@ -418,32 +367,28 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Line inset -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Line inset (px)</div>
+                  <div class="insp-label">Line inset (px)</div>
                   <VTextField
+                    aria-label="Line inset (px)"
                     :model-value="p.line_inset ?? ''"
                     type="number"
                     min="0"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="0"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('line_inset', v ? Number(v) : undefined)"
                   />
                 </div>
 
                 <!-- Line colour -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Line colour</div>
+                  <div class="insp-label">Line colour</div>
                   <VTextField
+                    aria-label="Line colour"
                     :model-value="p.line_color ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. primary, #cccccc"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('line_color', v || undefined)"
                   />
                 </div>
@@ -452,17 +397,13 @@ function isActive(key: string, value: string | undefined): boolean {
 
                 <!-- Card style -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Card style</div>
-                  <div class="grid grid-cols-2 gap-1">
+                  <div class="insp-label">Card style</div>
+                  <div class="insp-toggle !grid grid-cols-2" role="group" aria-label="Card style">
                     <button
+                      type="button"
                       v-for="opt in CARD_STYLES"
                       :key="String(opt.value)"
-                      class="py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        isActive('card_style', opt.value)
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="isActive('card_style', opt.value)"
                       @click="toggle('card_style', opt.value)"
                     >
                       {{ opt.label }}

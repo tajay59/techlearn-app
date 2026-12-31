@@ -2,6 +2,7 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import SiteLogo from '@/components/SiteLogo.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -75,25 +76,7 @@ async function handleLogout() {
     >
       <!-- Logo -->
       <RouterLink to="/" class="flex items-center gap-2.5 min-h-6 shrink-0 no-underline">
-        <svg width="22" height="22" viewBox="0 0 22 22">
-          <rect
-            x="1"
-            y="1"
-            width="20"
-            height="20"
-            rx="4"
-            :style="{ fill: 'var(--brand-primary)' }"
-          />
-          <path
-            d="M6 11 L10 15 L16 7"
-            fill="none"
-            stroke="white"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span class="display font-semibold text-[15px] tracking-tight text-b-ink">techlearn</span>
+        <SiteLogo />
       </RouterLink>
 
       <!-- Nav links — RouterLink handles active state automatically -->
@@ -120,19 +103,7 @@ async function handleLogout() {
         :aria-expanded="showSearch"
         @click="toggleSearch"
       >
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <AppIcon icon="search" size="12" />
         search the platform…
         <kbd class="px-1 py-px rounded border border-b-border bg-b-card text-[11px] leading-none"
           >⌘K</kbd
@@ -154,24 +125,12 @@ async function handleLogout() {
             >Dashboard</RouterLink
           >
           <button
-            class="w-8 h-8 flex items-center justify-center rounded-lg text-b-muted hover:text-red-500 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100"
+            class="w-8 h-8 flex items-center justify-center rounded-lg text-b-muted hover:text-b-ink hover:bg-b-surface2 transition-colors"
             title="Sign out"
             aria-label="Sign out"
             @click="handleLogout"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
-            </svg>
+            <AppIcon icon="logout" size="18" />
           </button>
         </template>
         <template v-else>
@@ -182,8 +141,7 @@ async function handleLogout() {
           >
           <RouterLink
             to="/register"
-            class="px-3 py-1.5 rounded-brand border border-transparent text-[12.5px] font-semibold text-white no-underline whitespace-nowrap"
-            :style="{ background: 'var(--brand-primary)' }"
+            class="px-3 py-1.5 rounded-brand border border-transparent text-[12.5px] font-semibold bg-brand text-brand-on no-underline whitespace-nowrap"
             >Sign up</RouterLink
           >
         </template>
@@ -197,20 +155,7 @@ async function handleLogout() {
         :aria-expanded="showSearch"
         @click="toggleSearch"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-4-4" />
-        </svg>
+        <AppIcon icon="search" size="22" />
       </button>
       <button
         ref="menuButton"
@@ -221,19 +166,7 @@ async function handleLogout() {
         aria-controls="site-menu"
         @click="toggleMenu"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path :d="showMenu ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'" />
-        </svg>
+        <AppIcon :icon="showMenu ? 'close' : 'menu'" size="22" />
       </button>
     </div>
 
@@ -282,8 +215,7 @@ async function handleLogout() {
         >
         <RouterLink
           to="/register"
-          class="site-menu-action border-transparent text-white"
-          :style="{ background: 'var(--brand-primary)' }"
+          class="site-menu-action border-transparent bg-brand text-brand-on"
           >Sign up</RouterLink
         >
       </div>
@@ -292,20 +224,7 @@ async function handleLogout() {
     <!-- Inline search bar -->
     <div v-if="showSearch" class="bg-b-card border-t border-b-surface2 px-4 sm:px-5 md:px-7 py-2.5">
       <div class="max-w-content mx-auto flex items-center gap-2.5">
-        <svg
-          width="14"
-          height="14"
-          class="text-b-subtle shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <AppIcon icon="search" size="14" class="text-b-subtle shrink-0" />
         <input
           ref="searchInput"
           v-model="searchQuery"
@@ -313,7 +232,7 @@ async function handleLogout() {
           enterkeyhint="search"
           aria-label="Search tutorials, tracks and tags"
           placeholder="search tutorials, tracks, tags…"
-          class="site-nav-search flex-1 min-w-0 min-h-11 md:min-h-0 bg-transparent border-none font-mono text-[16px] md:text-[13px] text-b-ink placeholder-b-faint"
+          class="site-nav-search flex-1 min-w-0 min-h-11 md:min-h-0 bg-transparent border-none font-mono text-[16px] md:text-[13px] text-b-ink placeholder-b-muted"
           @keyup.enter="submitSearch"
           @keyup.escape="showSearch = false"
         />
@@ -332,17 +251,17 @@ async function handleLogout() {
 <style scoped>
 .site-nav-link {
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--brand-radius);
   font-size: 13px;
-  color: var(--color-muted, #6b7280);
+  color: var(--b-muted);
   text-decoration: none;
   transition:
     color 0.15s,
     background 0.15s;
 }
 .site-nav-link:hover {
-  color: var(--color-ink, #111827);
-  background: var(--color-surface2, #f3f4f6);
+  color: var(--b-ink);
+  background: var(--b-surface-2);
 }
 .site-nav-link--active {
   font-weight: 600;

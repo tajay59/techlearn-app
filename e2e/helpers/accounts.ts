@@ -32,7 +32,8 @@ const SEED_SECRET = Buffer.from('12345678901234567890') // gitleaks:allow (throw
 
 /** A user of the seed (tests/seed/seed.py). Tests share them, so don't change them. */
 export function seedPerson(name: Role | 'second-student'): Person {
-  const role = name === 'second-student' ? 'student' : name
+  // The two students are readers: `viewer` is the one role for them (ACC-9).
+  const role = name === 'second-student' || name === 'student' ? 'viewer' : name
   return {
     email: `smoke-${name}@example.com`,
     username: `smoke_${name.replace('-', '_')}`,
@@ -96,7 +97,7 @@ export async function createPerson(admin: Api, role: Role): Promise<Person> {
     role,
   })
   person.id = userId
-  const mail = await mailTo(person.email, "You've been invited to TechLearn")
+  const mail = await mailTo(person.email, "You're invited to TechLearn")
   const token = /accept-invite\?token=([\w-]+)/.exec(mail.text)?.[1]
   const visitor = await Api.as()
   await visitor.post('/auth/invite/accept', { token, password: person.password })
@@ -121,7 +122,7 @@ export async function signInOnPage(page: Page, person: Person): Promise<void> {
 
 /** Type an e-mailed code into its eight boxes. */
 export async function enterCode(page: Page, code: string): Promise<void> {
-  const boxes = page.locator('main input[inputmode="numeric"]')
+  const boxes = page.getByRole('textbox', { name: /^Digit \d$/ })
   await expect(boxes).toHaveCount(code.length)
   for (const [i, digit] of [...code].entries()) await boxes.nth(i).fill(digit)
 }

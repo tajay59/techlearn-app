@@ -2,7 +2,20 @@
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
+import type { PollProps } from '@/types/blocks'
+import {
+  newOptionId,
+  pollOptions,
+  resultsVisibility,
+  storedOptions,
+  type PollOption,
+  type ResultsVisibility,
+  MAX_POLL_OPTIONS,
+} from '@/utils/poll'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -15,17 +28,20 @@ const tab = ref('component')
 
 // ── Options state ──────────────────────────────────────────────────────────────
 
-const localOptions = ref<string[]>(JSON.parse(JSON.stringify(p.value.options ?? [])))
+// Every option keeps its ID, so that votes stay with it when it is moved or
+// reworded.
+const localOptions = ref<PollOption[]>(pollOptions(props.block.props as PollProps))
 const newOption = ref('')
+const isFull = computed(() => localOptions.value.length >= MAX_POLL_OPTIONS)
 
 function pushOptions() {
-  update('options', [...localOptions.value])
+  for (const [key, value] of Object.entries(storedOptions(localOptions.value))) update(key, value)
 }
 
 function addOption() {
   const text = newOption.value.trim()
-  if (!text) return
-  localOptions.value.push(text)
+  if (!text || isFull.value) return
+  localOptions.value.push({ id: newOptionId(), text })
   newOption.value = ''
   pushOptions()
 }
@@ -35,34 +51,34 @@ function removeOption(i: number) {
   pushOptions()
 }
 
-function moveUp(i: number) {
-  if (i === 0) return
-  ;[localOptions.value[i - 1], localOptions.value[i]] = [
-    localOptions.value[i],
-    localOptions.value[i - 1],
-  ]
-  pushOptions()
-}
-
-function moveDown(i: number) {
-  if (i >= localOptions.value.length - 1) return
-  ;[localOptions.value[i], localOptions.value[i + 1]] = [
-    localOptions.value[i + 1],
-    localOptions.value[i],
-  ]
+function move(i: number, by: -1 | 1) {
+  localOptions.value = moved(localOptions.value, i, by)
   pushOptions()
 }
 
 function updateOption(i: number, text: string) {
-  localOptions.value[i] = text
+  localOptions.value[i].text = text
   pushOptions()
+}
+
+// ── Results ────────────────────────────────────────────────────────────────────
+
+const VISIBILITY = [
+  { value: 'everyone', title: 'Everyone' },
+  { value: 'voters', title: 'People who have voted' },
+  { value: 'nobody', title: 'Nobody' },
+]
+
+function setVisibility(value: ResultsVisibility) {
+  update('results_visibility', value)
+  update('show_results_after', value !== 'nobody') // for the previous release
 }
 </script>
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -77,18 +93,16 @@ function updateOption(i: number, text: string) {
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Poll</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Question</div>
+                  <div class="insp-label">Question</div>
                   <VTextarea
+                    aria-label="Question"
                     :model-value="(p.question as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     rows="3"
                     placeholder="What do you think?"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('question', v)"
                   />
                 </div>
@@ -96,32 +110,21 @@ function updateOption(i: number, text: string) {
                 <VDivider />
 
                 <div class="space-y-1">
-                  <div class="flex items-center justify-between py-1">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Show results after voting</span>
-                      <p class="text-[10px] text-gray-400">Display vote percentages on submit</p>
-                    </div>
-                    <VSwitch
-                      :model-value="(p.show_results_after ?? true) !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('show_results_after', v)"
-                      inset
-                    />
-                  </div>
+                  <div class="insp-label">Who sees the results</div>
+                  <VSelect
+                    aria-label="Who sees the results"
+                    :model-value="resultsVisibility(block.props as PollProps)"
+                    :items="VISIBILITY"
+                    density="compact"
+                    hide-details
+                    @update:model-value="setVisibility"
+                  />
 
-                  <div class="flex items-center justify-between py-1">
-                    <span class="text-[13px] text-gray-700">Allow multiple selection</span>
-                    <VSwitch
-                      :model-value="!!p.multiple"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('multiple', v)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Allow multiple selection"
+                    :on="!!p.multiple"
+                    @change="v => update('multiple', v)"
+                  />
                 </div>
               </div>
             </VExpansionPanelText>
@@ -131,51 +134,43 @@ function updateOption(i: number, text: string) {
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
               Options
-              <span class="ml-2 text-[11px] text-gray-400 font-normal">{{
+              <span class="ml-2 text-[12px] text-b-muted font-normal">{{
                 localOptions.length
               }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2">
+              <div class="space-y-2">
                 <!-- Empty state -->
                 <p
                   v-if="localOptions.length === 0"
-                  class="text-xs text-gray-400 italic text-center py-3"
+                  class="text-xs text-b-muted italic text-center py-3"
                 >
                   No options yet — add one below.
                 </p>
 
                 <!-- Option rows -->
-                <div v-for="(opt, i) in localOptions" :key="i" class="flex items-center gap-1.5">
+                <div
+                  v-for="(opt, i) in localOptions"
+                  :key="opt.id"
+                  class="flex items-center gap-1.5"
+                >
                   <VTextField
-                    :model-value="opt"
+                    :model-value="opt.text"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     :placeholder="`Option ${i + 1}`"
-                    class="flex-1 border rounded-lg border-neutral-300 overflow-hidden"
+                    class="flex-1"
                     @update:model-value="v => updateOption(i, v)"
                   />
+                  <MoveButtons :index="i" :count="localOptions.length" @move="by => move(i, by)" />
                   <button
-                    class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30 transition-colors"
-                    :disabled="i === 0"
-                    @click="moveUp(i)"
-                  >
-                    <AppIcon icon="arrow_upward" class="text-[13px]" />
-                  </button>
-                  <button
-                    class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-30 transition-colors"
-                    :disabled="i === localOptions.length - 1"
-                    @click="moveDown(i)"
-                  >
-                    <AppIcon icon="arrow_downward" class="text-[13px]" />
-                  </button>
-                  <button
-                    class="w-6 h-6 flex items-center justify-center rounded text-red-300 hover:text-red-600 hover:bg-red-50 transition-colors"
+                    type="button"
+                    class="insp-icon insp-remove"
+                    title="Remove option"
+                    aria-label="Remove option"
                     @click="removeOption(i)"
                   >
-                    <AppIcon icon="close" class="text-[13px]" />
+                    <AppIcon icon="close" size="16" />
                   </button>
                 </div>
 
@@ -184,16 +179,15 @@ function updateOption(i: number, text: string) {
                   <VTextField
                     v-model="newOption"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    placeholder="New option…"
-                    class="flex-1 border rounded-lg border-neutral-300 overflow-hidden"
+                    :placeholder="isFull ? `At most ${MAX_POLL_OPTIONS} options` : 'New option…'"
+                    :disabled="isFull"
+                    class="flex-1"
                     @keydown.enter.prevent="addOption"
                   />
                   <button
-                    class="px-3 py-1 rounded-lg bg-blue-500 text-white text-xs font-medium hover:bg-blue-600 transition-colors shrink-0 disabled:opacity-40"
-                    :disabled="!newOption.trim()"
+                    class="px-3 py-1 rounded-brand bg-brand text-brand-on text-xs font-medium hover:bg-brand transition-colors shrink-0 disabled:opacity-40"
+                    :disabled="isFull || !newOption.trim()"
                     @click="addOption"
                   >
                     Add

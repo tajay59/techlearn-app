@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { textTag } from '@/utils/safeTag'
 import type { TextComponentConfig } from '@/types/blocks/textConfig'
-import { resolveResponsive } from '@/types/blocks/textConfig'
+import { usePageView } from '@/composables/usePageView'
+import { textStyle } from '@/utils/textStyle'
 
 const props = defineProps<{
   text?: string
@@ -25,75 +26,7 @@ const props = defineProps<{
   bgOverride?: string
 }>()
 
-function buildTextStyle(config: TextComponentConfig | undefined): Record<string, string> {
-  if (!config) return {}
-  const out: Record<string, string | undefined> = {}
-  const { typography: t, layout: l, appearance: a, content: c } = config
-  if (t) {
-    if (t.fontFamily) out.fontFamily = t.fontFamily
-    if (t.fontWeight) out.fontWeight = t.fontWeight
-    if (t.color) out.color = t.color
-    if (t.fontStyle) out.fontStyle = t.fontStyle
-    if (t.textDecoration) out.textDecoration = t.textDecoration
-    const fontSize = resolveResponsive(t.fontSize, 'desktop')
-    const lineHeight = resolveResponsive(t.lineHeight, 'desktop')
-    const letterSpacing = resolveResponsive(t.letterSpacing, 'desktop')
-    const alignment = resolveResponsive(t.alignment, 'desktop')
-    if (fontSize) out.fontSize = fontSize
-    if (lineHeight) out.lineHeight = lineHeight
-    if (letterSpacing) out.letterSpacing = letterSpacing
-    if (alignment) out.textAlign = alignment
-    if (t.textShadow) {
-      const s = t.textShadow
-      out.textShadow = `${s.x}px ${s.y}px ${s.blur}px ${s.color}`
-    }
-    if (t.textStroke) {
-      out['-webkit-text-stroke'] = `${t.textStroke.width} ${t.textStroke.color}`
-    }
-    if (t.variableFontAxes && Object.keys(t.variableFontAxes).length) {
-      out.fontVariationSettings = Object.entries(t.variableFontAxes)
-        .map(([axis, val]) => `"${axis}" ${val}`)
-        .join(', ')
-    }
-  }
-  if (c) {
-    if (c.textTransform) out.textTransform = c.textTransform
-    if (c.maxWidth) out.maxWidth = c.maxWidth
-  }
-  if (l) {
-    const margin = resolveResponsive(l.margin, 'desktop')
-    const padding = resolveResponsive(l.padding, 'desktop')
-    const width = resolveResponsive(l.width, 'desktop')
-    if (margin) out.margin = margin
-    else {
-      if (l.marginTop) out.marginTop = l.marginTop
-      if (l.marginRight) out.marginRight = l.marginRight
-      if (l.marginBottom) out.marginBottom = l.marginBottom
-      if (l.marginLeft) out.marginLeft = l.marginLeft
-    }
-    if (padding) out.padding = padding
-    else {
-      if (l.paddingTop) out.paddingTop = l.paddingTop
-      if (l.paddingRight) out.paddingRight = l.paddingRight
-      if (l.paddingBottom) out.paddingBottom = l.paddingBottom
-      if (l.paddingLeft) out.paddingLeft = l.paddingLeft
-    }
-    if (width) out.width = width
-  }
-  if (a) {
-    if (a.background) out.background = a.background
-    if (a.borderWidth) out.borderWidth = a.borderWidth
-    if (a.borderStyle) out.borderStyle = a.borderStyle
-    if (a.borderColor) out.borderColor = a.borderColor
-    if (a.borderRadius) out.borderRadius = a.borderRadius
-    if (a.opacity !== undefined) out.opacity = String(a.opacity)
-    if (a.blendMode) out.mixBlendMode = a.blendMode
-  }
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Record<
-    string,
-    string
-  >
-}
+const { screen, hides } = usePageView()
 
 const DEFAULT_FONT_SIZE: Record<string, string> = {
   h1: '2.25rem',
@@ -110,11 +43,12 @@ const headingTag = computed(() =>
 )
 
 const headingStyle = computed(() => ({
-  fontWeight: '700',
-  lineHeight: '1.25',
-  color: '#111827',
+  fontWeight: '600',
+  letterSpacing: '-0.02em',
+  lineHeight: '1.2',
+  color: 'var(--b-ink)',
   fontSize: DEFAULT_FONT_SIZE[props.level || 'h2'] ?? '1.875rem',
-  ...buildTextStyle(props.textConfig),
+  ...textStyle(props.textConfig, screen.value),
 }))
 
 const headingText = computed(() => props.textConfig?.content?.text ?? props.text ?? '')
@@ -148,15 +82,20 @@ const innerStyle = computed(() => {
     borderRadius: props.borderRadius || undefined,
     borderWidth: props.borderWidth || undefined,
     borderStyle: props.borderWidth ? (props.borderStyle ?? 'solid') : undefined,
-    borderColor: props.borderWidth ? (props.borderColor ?? '#000000') : undefined,
+    borderColor: props.borderWidth ? (props.borderColor ?? 'var(--b-ink)') : undefined,
   }
 })
 </script>
 
 <template>
-  <div :style="outerStyle">
+  <div v-if="!hides(textConfig?.responsive)" :style="outerStyle">
     <div :style="innerStyle">
-      <component :is="headingTag" :style="headingStyle">{{ headingText }}</component>
+      <component
+        :is="headingTag"
+        :style="headingStyle"
+        :aria-label="textConfig?.accessibility?.ariaLabel || undefined"
+        >{{ headingText }}</component
+      >
     </div>
   </div>
 </template>

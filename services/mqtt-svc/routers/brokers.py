@@ -10,6 +10,7 @@ from db.redis import get_redis
 from services.broker_address import BrokerAddressError, check_broker_host
 from services.broker_url import connection_args
 from services.crypto import decrypt, encrypt
+from techlearn_common.audit import changed_fields, record
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Paging
 from utils.auth import get_current_user, require_admin
@@ -25,7 +26,6 @@ class BrokerCreate(BaseModel):
     password: str | None = None
     qos_default: int = 1
     reconnect_delay_ms: int = 3000
-    bridge_enabled: bool = False
     active: bool = True
 
     @field_validator("url")
@@ -42,7 +42,6 @@ class BrokerUpdate(BaseModel):
     password: str | None = None
     qos_default: int | None = None
     reconnect_delay_ms: int | None = None
-    bridge_enabled: bool | None = None
     active: bool | None = None
 
     @field_validator("url")
@@ -57,6 +56,7 @@ class BrokerUpdate(BaseModel):
 def _serialise(broker: dict) -> dict:
     broker["id"] = str(broker.pop("_id"))
     broker.pop("password_encrypted", None)
+    broker.pop("bridge_enabled", None)  # on older ones; nothing used it (DATA-16)
     if "created_by" in broker and broker["created_by"]:
         broker["created_by"] = str(broker["created_by"])
     return broker
@@ -103,13 +103,15 @@ async def create_broker(
         "password_encrypted": encrypt(body.password) if body.password else None,
         "qos_default": body.qos_default,
         "reconnect_delay_ms": body.reconnect_delay_ms,
-        "bridge_enabled": body.bridge_enabled,
         "active": body.active,
         "created_by": ObjectId(user_id) if user_id else None,
         "created_at": datetime.now(UTC),
     }
     result = await db.mqtt_brokers.insert_one(doc)
     doc["_id"] = result.inserted_id
+    await record(
+        db, current_user, "broker.create", result.inserted_id, name=doc["name"]
+    )
     return _serialise(doc)
 
 
@@ -123,18 +125,33 @@ async def update_broker(
     _, role = current_user
     require_admin(role)
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
+    if updates.get("username") == "":
+        updates["username"] = None  # an empty field takes the name away
     if "url" in updates:
         await _require_public_address(updates["url"])
-    if "password" in updates:
+    new_password = "password" in updates
+    if new_password:
         updates["password_encrypted"] = encrypt(updates.pop("password"))
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-    result = await db.mqtt_brokers.update_one(
+    before = await db.mqtt_brokers.find_one_and_update(
         {"_id": object_id(broker_id)}, {"$set": updates}
     )
-    if result.matched_count == 0:
+    if before is None:
         raise HTTPException(status_code=404)
-    broker = await db.mqtt_brokers.find_one({"_id": object_id(broker_id)})
+    broker = {**before, **updates}
+    # A new password is recorded as such, never with its value.
+    updates.pop("password_encrypted", None)
+    changed = changed_fields(before, updates) + ["password"] * new_password
+    if changed:
+        await record(
+            db,
+            current_user,
+            "broker.update",
+            broker["_id"],
+            name=broker["name"],
+            changed_fields=changed,
+        )
     return _serialise(broker)
 
 
@@ -151,7 +168,11 @@ async def delete_broker(
         raise HTTPException(status_code=404)
     if broker.get("type") == "internal":
         raise HTTPException(status_code=400, detail="Cannot delete the internal broker")
-    await db.mqtt_brokers.delete_one({"_id": object_id(broker_id)})
+    result = await db.mqtt_brokers.delete_one({"_id": broker["_id"]})
+    if result.deleted_count:
+        await record(
+            db, current_user, "broker.delete", broker["_id"], name=broker["name"]
+        )
 
 
 @broker_router.post("/{broker_id}/test")
@@ -239,17 +260,17 @@ async def get_bridge_states(
         state_raw = await redis.get(f"mqtt:bridge:{bid}:state")
         topics_raw = await redis.get(f"mqtt:bridge:{bid}:topics")
         tput_raw = await redis.get(f"mqtt:bridge:{bid}:throughput_pm")
-        tls_raw = await redis.get(f"mqtt:bridge:{bid}:tls_version")
         result.append(
             {
                 "id": bid,
                 "name": b["name"],
                 "url": b["url"],
-                "bridge_enabled": b.get("bridge_enabled", False),
+                "username": b.get("username"),
+                "qos_default": b.get("qos_default", 1),
+                "reconnect_delay_ms": b.get("reconnect_delay_ms", 3000),
                 "active": b.get("active", True),
                 "state": (state_raw or "disconnected").lower(),
-                "tls_version": tls_raw
-                or ("TLS" if b["url"].startswith("mqtts") else None),
+                "tls_version": "TLS" if b["url"].startswith("mqtts") else None,
                 "topics": int(topics_raw or 0),
                 "throughput_pm": float(tput_raw or 0.0),
             }

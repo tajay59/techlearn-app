@@ -2,32 +2,36 @@
 import { ref, shallowRef, computed, watch } from 'vue'
 import { safeFile } from '@/utils/safeUrl'
 
-const props = defineProps<{
-  assetId?: string
-  src?: string
-  initialPage?: number
-  height?: string
-  fillContainer?: boolean
-  zoom?: number
-  showToolbar?: boolean
-  allowDownload?: boolean
-  caption?: string
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; these two are on unless turned off.
+const props = withDefaults(
+  defineProps<{
+    assetId?: string
+    src?: string
+    initialPage?: number
+    height?: string
+    fillContainer?: boolean
+    zoom?: number
+    showToolbar?: boolean
+    allowDownload?: boolean
+    caption?: string
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { showToolbar: true, allowDownload: true },
+)
 
 // ── PDF source ─────────────────────────────────────────────────────────────────
 
@@ -156,53 +160,61 @@ const shellStyle = computed(() => {
       <!-- Empty state -->
       <div
         v-if="!pdfSrc"
-        class="flex flex-col items-center justify-center gap-2 bg-gray-50 rounded-xl py-12"
+        class="flex flex-col items-center justify-center gap-2 bg-b-surface rounded-brand py-12"
       >
-        <AppIcon icon="picture_as_pdf" size="48" class="text-red-300" />
-        <span class="text-xs text-gray-600">No PDF selected</span>
+        <AppIcon icon="picture_as_pdf" size="48" class="text-st-danger" />
+        <span class="text-xs text-b-muted">No PDF selected</span>
       </div>
 
       <template v-else>
         <!-- Toolbar -->
         <div
-          v-if="showToolbar !== false"
-          class="flex items-center gap-1 px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-xl mb-2"
+          v-if="showToolbar"
+          class="flex items-center gap-1 rounded-t-brand border border-b-0 border-b-border bg-b-surface px-2 py-1"
         >
           <!-- Page navigation -->
           <button
-            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            class="btn-icon"
             :disabled="currentPage <= 1 || isLoading"
+            type="button"
+            aria-label="Previous page"
             @click="prevPage"
           >
             <AppIcon icon="chevron_left" size="18" />
           </button>
-          <span class="text-xs text-gray-600 min-w-16 text-center select-none">
+          <span class="min-w-16 select-none text-center font-mono text-[12px] text-b-muted">
             {{ isLoading ? '…' : `${currentPage} / ${pageCount || '?'}` }}
           </span>
           <button
-            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            class="btn-icon"
             :disabled="!pageCount || currentPage >= pageCount || isLoading"
+            type="button"
+            aria-label="Next page"
             @click="nextPage"
           >
             <AppIcon icon="chevron_right" size="18" />
           </button>
 
-          <div class="w-px h-5 bg-gray-200 mx-1" />
+          <div class="w-px h-5 bg-b-surface2 mx-1" />
 
           <!-- Zoom -->
           <button
-            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 transition-colors"
+            class="btn-icon"
             :disabled="localZoom <= 25"
+            type="button"
+            aria-label="Zoom out"
             @click="zoomOut"
           >
             <AppIcon icon="remove" size="18" />
           </button>
-          <span class="text-xs text-gray-600 min-w-10 text-center select-none"
+          <span class="min-w-10 select-none text-center font-mono text-[12px] text-b-muted"
             >{{ localZoom }}%</span
           >
           <button
-            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 transition-colors"
+            class="btn-icon"
             :disabled="localZoom >= 400"
+            type="button"
+            aria-label="Zoom in"
             @click="zoomIn"
           >
             <AppIcon icon="add" size="18" />
@@ -213,8 +225,9 @@ const shellStyle = computed(() => {
             v-if="allowDownload && downloadUrl"
             :href="downloadUrl"
             download
-            class="ml-auto w-7 h-7 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-200 hover:text-gray-700 transition-colors"
+            class="btn-icon ml-auto"
             title="Download PDF"
+            aria-label="Download PDF"
           >
             <AppIcon icon="download" size="18" />
           </a>
@@ -222,7 +235,11 @@ const shellStyle = computed(() => {
 
         <!-- PDF content area -->
         <div
-          class="relative overflow-auto rounded-xl border border-gray-200 bg-gray-100"
+          tabindex="0"
+          role="region"
+          aria-label="PDF pages"
+          class="relative overflow-auto border border-b-border bg-b-surface2"
+          :class="showToolbar ? 'rounded-b-brand' : 'rounded-brand'"
           :style="{ height: containerHeight }"
         >
           <!-- PDF render — always in DOM; margin:auto centres when zoom <100%, overflows when >100% -->
@@ -238,7 +255,7 @@ const shellStyle = computed(() => {
               v-if="VuePdfEmbed"
               :source="pdfSrc"
               :page="currentPage"
-              class="shadow-md"
+              class="border border-b-border"
               @loaded="onLoaded"
               @rendered="onRendered"
               @loading-failed="onLoadError"
@@ -248,7 +265,7 @@ const shellStyle = computed(() => {
           <!-- Loading overlay — sits on top until @rendered fires -->
           <div
             v-if="isLoading"
-            class="absolute inset-0 flex items-center justify-center gap-2 text-gray-600 bg-gray-100 z-10"
+            class="absolute inset-0 flex items-center justify-center gap-2 text-b-muted bg-b-surface2 z-10"
           >
             <AppIcon icon="progress_activity" size="24" class="animate-spin" />
             <span class="text-sm">Loading PDF…</span>
@@ -257,15 +274,15 @@ const shellStyle = computed(() => {
           <!-- Error overlay -->
           <div
             v-if="hasError"
-            class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gray-100 z-10"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-b-surface2 z-10"
           >
-            <AppIcon icon="error" size="36" class="text-red-400" />
-            <span class="text-sm text-gray-500">Failed to load PDF</span>
+            <AppIcon icon="error" size="36" class="text-st-danger" />
+            <span class="text-sm text-b-muted">Failed to load PDF</span>
           </div>
         </div>
 
         <!-- Caption -->
-        <p v-if="caption" class="text-xs text-gray-500 italic mt-2 text-center px-1">
+        <p v-if="caption" class="mt-2.5 text-center text-[13px] text-b-muted">
           {{ caption }}
         </p>
       </template>

@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/composables/useApi'
@@ -11,6 +11,7 @@ const auth = useAuthStore()
 
 interface Question {
   question_text: string
+  type?: 'single' | 'multiple'
   options: { text: string; correct?: boolean }[]
   explanation?: string
 }
@@ -21,30 +22,52 @@ const questions = computed<Question[]>(() => p.value.questions ?? [])
 const passScore = computed<number>(() => p.value.pass_score ?? 70)
 const showAnswers = computed<boolean>(() => p.value.show_answers !== false)
 
-const selected = ref<Record<number, number>>({})
+// The options chosen for each question, by their places in the author's order
+const selected = ref<Record<number, number[]>>({})
 const submitted = ref(false)
 const score = ref(0)
 
-const allAnswered = computed(() => questions.value.every((_, i) => selected.value[i] !== undefined))
+const allAnswered = computed(() => questions.value.every((_, i) => selected.value[i]?.length))
+const isChosen = (qi: number, oi: number) => !!selected.value[qi]?.includes(oi)
 
-function choose(qIdx: number, optIdx: number) {
+// The questions in the order they are asked in
+const order = ref<number[]>([])
+function putInOrder() {
+  const places = questions.value.map((_, i) => i)
+  if (p.value.randomise) {
+    for (let i = places.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[places[i], places[j]] = [places[j], places[i]]
+    }
+  }
+  order.value = places
+}
+watch([() => questions.value.length, () => p.value.randomise], putInOrder, { immediate: true })
+
+function choose(qi: number, oi: number) {
   if (submitted.value) return
-  selected.value[qIdx] = optIdx
+  if (questions.value[qi].type !== 'multiple') selected.value[qi] = [oi]
+  else if (isChosen(qi, oi)) selected.value[qi] = selected.value[qi].filter(i => i !== oi)
+  else selected.value[qi] = [...(selected.value[qi] ?? []), oi]
+}
+
+/** With several right answers, all of them and no other. */
+function isRight(q: Question, qi: number): boolean {
+  if (q.type !== 'multiple') return q.options.some((o, oi) => o.correct && isChosen(qi, oi))
+  return (
+    q.options.some(o => o.correct) && q.options.every((o, oi) => !!o.correct === isChosen(qi, oi))
+  )
 }
 
 // Anyone can answer and see their result: most readers never sign in
 // (PRODUCT.md). Only a signed-in learner's score is saved.
 function submit() {
-  let correct = 0
-  questions.value.forEach((q, i) => {
-    const chosen = selected.value[i]
-    if (chosen !== undefined && q.options[chosen]?.correct) correct++
-  })
+  const correct = questions.value.filter(isRight).length
   score.value =
     questions.value.length > 0 ? Math.round((correct / questions.value.length) * 100) : 0
   submitted.value = true
 
-  if (!auth.isAuthenticated) return
+  if (!auth.isAuthenticated || !props.tutorialId) return
   api
     .post(`/progress/${props.tutorialId}/quiz`, {
       quiz_block_id: props.block.id,
@@ -59,83 +82,100 @@ function retry() {
   selected.value = {}
   submitted.value = false
   score.value = 0
+  putInOrder()
 }
 
 const passed = computed(() => score.value >= passScore.value)
+
+function optionLook(qi: number, oi: number, correct: boolean): string {
+  const chosen = isChosen(qi, oi)
+  if (submitted.value && showAnswers.value) {
+    if (correct) return 'border-st-success bg-st-success-tint'
+    if (chosen) return 'border-st-danger bg-st-danger-tint'
+    return 'border-b-border'
+  }
+  if (chosen) return 'border-brand bg-brand/8'
+  return submitted.value ? 'border-b-border' : 'border-b-border2 hover:bg-b-surface'
+}
 </script>
 
 <template>
-  <div class="rounded-2xl border border-gray-200 overflow-hidden">
+  <div class="overflow-hidden rounded-brand border border-b-border bg-b-card">
     <!-- Header -->
-    <div
-      class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"
-      style="background: var(--surface)"
-    >
-      <AppIcon icon="quiz" class="text-[20px] text-gray-500" />
-      <span class="font-semibold text-gray-900 text-sm">{{ p.title || 'Quiz' }}</span>
-      <span class="ml-auto text-xs text-gray-600"
+    <div class="flex items-center gap-2 border-b border-b-border bg-b-surface px-4 py-2.5 sm:px-5">
+      <AppIcon icon="quiz" size="18" class="text-b-muted" />
+      <span class="text-[14px] font-semibold text-b-ink">{{ p.title || 'Quiz' }}</span>
+      <span class="ml-auto shrink-0 font-mono text-[12px] text-b-muted"
         >{{ questions.length }} question{{ questions.length === 1 ? '' : 's' }}</span
       >
     </div>
 
     <!-- No questions -->
-    <div v-if="questions.length === 0" class="px-6 py-8 text-center text-gray-600 text-sm">
+    <div v-if="questions.length === 0" class="px-5 py-8 text-center text-[14px] text-b-muted">
       No questions configured yet.
     </div>
 
     <!-- Questions -->
-    <div v-else class="px-6 py-5 space-y-6">
+    <div v-else class="space-y-7 px-4 py-5 sm:px-5">
       <div
-        v-for="(q, qi) in questions"
+        v-for="(qi, place) in order.filter(i => questions[i])"
         :key="qi"
         role="group"
         :aria-labelledby="`${block.id}-q${qi}`"
+        :aria-describedby="
+          questions[qi].type === 'multiple' ? `${block.id}-q${qi}-hint` : undefined
+        "
       >
-        <p :id="`${block.id}-q${qi}`" class="font-medium text-gray-900 text-sm mb-3">
-          {{ qi + 1 }}. {{ q.question_text }}
+        <p
+          :id="`${block.id}-q${qi}`"
+          class="max-w-(--reading-measure) text-[16px] font-semibold leading-snug text-b-ink"
+        >
+          {{ place + 1 }}. {{ questions[qi].question_text }}
         </p>
-        <div class="space-y-2">
+        <p
+          v-if="questions[qi].type === 'multiple'"
+          :id="`${block.id}-q${qi}-hint`"
+          class="mt-1 text-[14px] text-b-muted"
+        >
+          Choose all that apply.
+        </p>
+        <div class="mt-3 space-y-2">
           <button
-            v-for="(opt, oi) in q.options"
+            v-for="(opt, oi) in questions[qi].options"
             :key="oi"
-            class="w-full text-left px-4 py-2.5 rounded-xl border text-sm transition-all"
-            :class="[
-              selected[qi] === oi && !submitted ? 'border-blue-400 bg-blue-50 text-blue-900' : '',
-              submitted && showAnswers && opt.correct
-                ? 'border-green-400 bg-green-50 text-green-900'
-                : '',
-              submitted && showAnswers && selected[qi] === oi && !opt.correct
-                ? 'border-red-300 bg-red-50 text-red-800'
-                : '',
-              submitted && !showAnswers && selected[qi] === oi
-                ? 'border-gray-400 bg-gray-100 text-gray-800'
-                : '',
-              !submitted && selected[qi] !== oi
-                ? 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700'
-                : '',
-            ]"
+            class="flex min-h-11 w-full items-center gap-3 rounded-brand border px-3.5 py-2 text-left text-[15px] text-b-ink transition-colors"
+            :class="optionLook(qi, oi, !!opt.correct)"
             type="button"
-            :aria-pressed="selected[qi] === oi"
+            :aria-pressed="isChosen(qi, oi)"
             :disabled="submitted"
             @click="choose(qi, oi)"
           >
-            <span class="flex items-center gap-2">
-              <span
-                class="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center text-[10px]"
-                :class="
-                  selected[qi] === oi ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300'
-                "
-                >{{ selected[qi] === oi ? '✓' : '' }}</span
-              >
-              {{ opt.text }}
+            <span
+              class="grid size-4.5 shrink-0 place-items-center border"
+              :class="[
+                questions[qi].type === 'multiple' ? 'rounded-[4px]' : 'rounded-full',
+                isChosen(qi, oi) ? 'border-brand bg-brand text-brand-on' : 'border-b-subtle',
+              ]"
+            >
+              <AppIcon v-if="isChosen(qi, oi)" icon="check" size="14" />
+            </span>
+            <span class="min-w-0 flex-1">{{ opt.text }}</span>
+            <!-- In words and with an icon: colour is never the only signal -->
+            <span
+              v-if="submitted && showAnswers && (opt.correct || isChosen(qi, oi))"
+              class="flex shrink-0 items-center gap-1 text-[13px] font-medium"
+              :class="opt.correct ? 'text-st-success' : 'text-st-danger'"
+            >
+              <AppIcon :icon="opt.correct ? 'check_circle' : 'cancel'" size="16" />
+              {{ opt.correct ? 'Correct' : 'Not quite' }}
             </span>
           </button>
         </div>
         <p
-          v-if="submitted && showAnswers && q.explanation"
-          class="mt-2 px-1 text-sm text-gray-700 leading-relaxed max-w-[75ch]"
+          v-if="submitted && showAnswers && questions[qi].explanation"
+          class="mt-3 max-w-(--reading-measure) text-[15px] leading-relaxed text-b-ink2"
         >
-          {{ q.explanation }}
+          {{ questions[qi].explanation }}
         </p>
       </div>
     </div>
@@ -143,40 +183,35 @@ const passed = computed(() => score.value >= passScore.value)
     <!-- Result -->
     <div
       v-if="submitted"
-      class="px-6 py-4 border-t text-sm flex items-center justify-between"
-      :class="passed ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'"
+      class="flex flex-wrap items-center justify-between gap-3 border-t border-b-border px-4 py-3 sm:px-5"
+      :class="passed ? 'bg-st-success-tint' : 'bg-st-danger-tint'"
     >
-      <span :class="passed ? 'text-green-700' : 'text-red-700'" class="font-medium">
-        {{ passed ? '✓ Passed' : '✗ Failed' }} — {{ score }}% (pass mark: {{ passScore }}%)
-      </span>
-      <button
-        v-if="p.retry !== false"
-        class="text-xs text-gray-700 hover:text-gray-900 underline transition-colors"
-        @click="retry"
+      <span
+        class="flex items-center gap-2 text-[14px] font-semibold"
+        :class="passed ? 'text-st-success' : 'text-st-danger'"
       >
+        <AppIcon :icon="passed ? 'check_circle' : 'cancel'" size="18" />
+        <span>{{ passed ? 'Passed' : 'Failed' }} — {{ score }}% (pass mark: {{ passScore }}%)</span>
+      </span>
+      <button v-if="p.retry !== false" type="button" class="btn btn-sm" @click="retry">
         Try again
       </button>
     </div>
 
     <!-- Submit: open to everyone; signing in only saves the score -->
-    <div v-if="!submitted" class="px-6 pb-5">
+    <div v-if="!submitted" class="px-4 pb-5 sm:px-5">
       <button
         type="button"
         :disabled="!allAnswered"
-        class="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
-        :class="
-          allAnswered
-            ? 'bg-gray-900 text-white hover:bg-gray-700'
-            : 'bg-gray-100 text-gray-500 cursor-not-allowed'
-        "
+        class="btn btn-primary min-h-10"
         @click="submit"
       >
         Check answers
       </button>
-      <p v-if="!auth.isAuthenticated" class="mt-2 text-center text-xs text-gray-600">
+      <p v-if="!auth.isAuthenticated" class="mt-3 text-[13px] text-b-muted">
         <RouterLink
           :to="{ path: '/login', query: { redirect: router.currentRoute.value.fullPath } }"
-          class="underline underline-offset-2 hover:text-gray-900"
+          class="link"
           >Sign in</RouterLink
         >
         to save your score.

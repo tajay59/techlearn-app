@@ -39,6 +39,7 @@ async def main() -> None:
     try:
         from argon2 import PasswordHasher, profiles
         from pymongo import AsyncMongoClient
+        from pymongo.collation import Collation
         from pymongo.errors import PyMongoError
     except ImportError:
         sys.exit(
@@ -63,7 +64,7 @@ async def main() -> None:
 
     username = input("Admin username: ").strip()
     full_name = input(f"Full name [{username}]: ").strip() or username
-    email = input("Admin email (used to log in): ").strip()
+    email = input("Admin email (used to log in): ").strip().lower()
     password = getpass("Admin password: ")
 
     if not username or not email or not password:
@@ -73,9 +74,10 @@ async def main() -> None:
     # As services/auth-svc/utils/passwords.py: Argon2id, RFC 9106's second profile (TRD SEC-2).
     hashed = PasswordHasher.from_parameters(profiles.RFC_9106_LOW_MEMORY).hash(password)
 
+    # Addresses are compared without case (techlearn_common.emails).
     existing = await db.users.find_one(
-        {"$or": [{"email": email}, {"username": username}]}
-    )
+        {"email": email}, collation=Collation(locale="en", strength=2)
+    ) or await db.users.find_one({"username": username})
     if existing:
         await client.close()
         sys.exit(
@@ -92,7 +94,6 @@ async def main() -> None:
         "created_at": datetime.now(UTC),
         "updated_at": datetime.now(UTC),
         "last_login": None,
-        "preferences": {},
     }
 
     result = await db.users.insert_one(doc)

@@ -36,10 +36,10 @@ USERS = [
     ("editor", "editor", True),
     ("author", "author", True),
     ("viewer", "viewer", True),
-    ("student", "student", True),
-    ("second-student", "student", True),
+    ("student", "viewer", True),
+    ("second-student", "student", True),  # as someone who signed up before 0010
     ("new-editor", "editor", True),
-    ("inactive", "student", False),
+    ("inactive", "viewer", False),
 ]
 
 client = MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=10000)
@@ -58,7 +58,6 @@ for name, role, is_active in USERS:
         "is_active": is_active,
         "updated_at": now,
         "last_login": None,
-        "preferences": {},
     }
     update = {"$set": user, "$setOnInsert": {"created_at": now}}
     if second_factor.is_required(role) and name != "new-editor":

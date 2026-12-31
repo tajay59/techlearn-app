@@ -21,7 +21,13 @@ ENSURE_TOPICS: dict[str, dict[str, str]] = {
     "user.created": {},
 }
 
-events = EventProducer(settings.kafka_bootstrap_servers, get_db, ENSURE_TOPICS)
+events = EventProducer(
+    settings.kafka_bootstrap_servers,
+    get_db,
+    ENSURE_TOPICS,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
+)
 start = events.start
 stop = events.stop
 publish = events.publish

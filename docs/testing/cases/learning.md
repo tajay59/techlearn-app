@@ -102,10 +102,10 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 *Proves* LRN-4 · *Run* auto, J-12 · *As* student · *Today* pass
 
-1. After TC-LRN-10, choose Retry, answer every question correctly and submit.
+1. After TC-LRN-10, choose "Try again", answer every question correctly and submit.
 2. In the builder, as the author, turn off retries for the quiz, save and push it live (or republish). As the student, reload and open the quiz.
 
-**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no Retry after a submission.
+**Expected:** Step 1 clears the answers and shows the new score. Step 2 offers no "Try again" after a submission.
 
 ## LRN-5 Signed-out readers on quizzes and polls
 
@@ -120,23 +120,23 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 
 ### TC-LRN-13 A signed-out reader sees "Log in to participate" on a poll
 
-*Proves* LRN-5 · *Run* auto, J-12 · *As* anonymous · *Today* fail (TPF-3)
+*Proves* LRN-5 · *Run* auto, J-12 · *As* anonymous · *Today* pass
 
 1. Signed out, open the every-block tutorial and go to the poll.
 
-**Expected:** The poll shows "Log in to participate" and its options can't be submitted. Today a signed-out reader can vote, and the vote is kept only in the open page (TPF-3).
+**Expected:** The poll shows "Log in to participate" and its options can't be chosen. The link returns to the tutorial after signing in.
 
 ## LRN-6 Polls
 
 ### TC-LRN-14 Vote in a poll and see how everyone voted
 
-*Proves* LRN-6 · *Run* auto, J-12 · *As* student, a second student · *Today* fail (LRN-6 partial, TPF-3)
+*Proves* LRN-6 · *Run* auto, J-12 · *As* student, a second student · *Today* pass
 
-1. The poll's settings show results to everyone. As the seed student, vote for option A.
+1. The poll's settings show results to everyone ("Who sees the results" in the builder). As the seed student, vote for option A.
 2. As a second student, in another browser, vote for option B.
 3. Reload both pages.
 
-**Expected:** Each voter sees the totals of both votes (A 1, B 1, or 50% each), and the totals survive a reload. A second vote by the same student is refused (Data Schema: the first vote is final). With results set to "voters only", a signed-out reader sees no totals; with "nobody", no one does. Today each page shows only its own vote, nothing is saved, and "Vote again" lets the reader vote repeatedly.
+**Expected:** Each voter sees the totals of both votes (A 1, B 1, or 50% each) within 30 seconds, and the totals survive a reload. The poll offers no second vote (the first is final). With results set to "People who have voted", a signed-out reader sees no totals; with "Nobody", no one does.
 
 ## LRN-7 Flashcards and procedures
 
@@ -156,4 +156,4 @@ Cases for PRD section 6.2 (LRN-1 to LRN-7). The format, the seed and the meaning
 1. As the seed author, add a flashcard deck to a tutorial and save.
 2. Publish it through the workflow. As the seed student, mark one card "known" and one "learning", then reload.
 
-**Expected:** Step 1 saves. Step 2 keeps both cards' state after the reload and on another device.
+**Expected:** Step 1 saves. Step 2 keeps both cards' state after the reload and on another device, and so does "Start over".

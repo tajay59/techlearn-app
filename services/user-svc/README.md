@@ -13,7 +13,8 @@ Users for admins (list, create, edit, deactivate, delete) and invitations; each 
 
 ## Worth knowing
 
-- **Most of the database's indexes are created here at start-up** (`db/indexes.py`): for `users`, `tutorials` (including the weighted text index), `versions`, `assets`, `progress`, `analytics_events` (2-year expiry), `notifications` (12 months), `email_logs` (90 days) and `mqtt_brokers`. The code must stay safe when two workers run it at once.
+- **A deleted account leaves a minimal record** (`utils/erasure.py`): the ID, the name and two dates, so that bylines keep a name. Everything else is erased, here and in the other services. A deletion that was interrupted is finished at the next start.
+- **E-mail addresses are stored in small letters** and found whatever their capitals (`techlearn_common.emails`), so one person can't get two accounts by typing theirs another way.
 - An invitation creates an inactive user and e-mails a link valid for `INVITE_VALID_DAYS` (7). Only a hash of the link's token is stored. auth-svc's `/api/v1/auth/invite/accept` sets the password and activates the account.
 - `users.mfa` belongs to auth-svc ([ADR-0031](../../docs/adr/0031-second-factor-for-admins-and-editors.md)). The user API returns only `second_factor`, whether there is one; never the secret or the recovery codes.
 

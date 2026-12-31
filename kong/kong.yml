@@ -18,7 +18,7 @@ _transform: true
 # itself works. scripts/ci/stack-smoke-test.sh checks each prefix.
 #
 # Rate-limit counters live in redis-cache (allkeys-lru): losing one only resets
-# a window, so they stay out of the durable Redis (ADR-0027).
+# a window, so they stay out of the durable Redis (ADR-0027). redis_timeout is in ms.
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
@@ -95,7 +95,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -115,7 +118,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -135,7 +141,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -154,7 +163,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -173,7 +185,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -192,7 +207,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -211,7 +229,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -230,7 +251,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -276,7 +300,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -296,7 +323,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -320,7 +350,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -339,7 +372,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -349,6 +385,13 @@ services:
       - name: track-routes
         paths: ["~/api/v1/tracks"]
         methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+
+      # The audit log: admins read it (tutorial-svc checks the role); no route
+      # changes or deletes an entry.
+      - name: audit-log-routes
+        paths: ["~/api/v1/audit-log$"]
+        methods: ["GET"]
         strip_path: false
 
       # Health of the core path (nginx -> Kong -> tutorial-svc -> MongoDB, Redis),
@@ -448,7 +491,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429
@@ -466,7 +512,10 @@ services:
               policy: redis
               redis_host: redis-cache
               redis_port: 6379
+              redis_username: kong
+              redis_password: '{vault://env/redis-password-kong}'
               redis_database: 0
+              redis_timeout: 500
               limit_by: ip
               hide_client_headers: false
               error_code: 429

@@ -82,6 +82,9 @@ export interface VideoProps {
   embedUrl?: string
   assetSrc?: string
   caption?: string
+  /** WebVTT, for an uploaded video */
+  captions?: string
+  captionsLanguage?: string
   autoplay?: boolean
   controls?: boolean
   loop?: boolean
@@ -212,7 +215,11 @@ export interface QuizProps {
 export interface PollProps {
   question?: string
   options?: string[]
+  /** The same options with the IDs that votes are counted by (utils/poll.ts). */
+  choices?: { id: string; text: string }[]
   multiple?: boolean
+  results_visibility?: 'everyone' | 'voters' | 'nobody'
+  /** What results_visibility replaces; still written for the previous release. */
   show_results_after?: boolean
 }
 
@@ -279,7 +286,6 @@ export interface MqttChartProps {
   brokerId?: string
   topic?: string
   chartType?: 'line' | 'bar' | 'scatter'
-  qos?: 0 | 1 | 2
   windowSeconds?: number
   yLabel?: string
   title?: string

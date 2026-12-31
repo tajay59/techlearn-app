@@ -9,8 +9,10 @@ from routers import font_pairings as font_pairings_router
 from routers import settings as settings_router
 from services.seeder import seed_defaults
 from techlearn_common.bodies import LargeBodiesNeedSignIn
+from techlearn_common.indexes import EVENT_INDEXES, ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
+from techlearn_common.schemas import apply_schemas
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
 from utils.auth import decode_access_token
 
@@ -20,6 +22,8 @@ configure_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await mongodb.connect()
+    await apply_schemas(mongodb.get_db(), "settings-svc")
+    await ensure_indexes(mongodb.get_db(), EVENT_INDEXES)
     await redis.connect()
     await producer.start()
     await seed_defaults()

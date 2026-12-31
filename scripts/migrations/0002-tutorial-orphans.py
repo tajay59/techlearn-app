@@ -1,8 +1,9 @@
 """Remove what deleted tutorials left behind (DATA_SCHEMA 13.4, D-5).
 
 Deleting a tutorial used to remove only the tutorial: its versions, readers'
-progress and the notifications about it stayed, pointing at nothing. Deleting
-one now removes them too; this removes those that earlier deletions left.
+progress and poll votes, the notifications about it and the list of files picked for it
+(`asset_refs`) stayed, pointing at nothing. Deleting one now removes them too;
+this removes those that earlier deletions left.
 
 Run it after deploying the release that brings it, from /opt/techlearn:
 
@@ -11,7 +12,8 @@ Run it after deploying the release that brings it, from /opt/techlearn:
 
 Without --apply it only prints what it would remove. It can be run again at
 any time and removes only what is left: run it again whenever tutorial-svc
-logs `tutorial_cleanup_failed`, a delete whose clean-up stopped part way. A
+logs `tutorial_cleanup_failed`, and once after the release that added
+`asset_refs` to it. A
 tutorial's editing lock is not its business: a lock left behind expires by
 itself (LOCK_TTL in services/tutorial-svc/routers/locks.py). Each tutorial is
 looked up again just before its documents are removed, so a tutorial created
@@ -31,7 +33,7 @@ from config import settings  # noqa: E402
 
 NAME = "0002-tutorial-orphans"
 # The collections whose documents each belong to one tutorial, by `tutorial_id`.
-COLLECTIONS = ("versions", "progress", "notifications")
+COLLECTIONS = ("versions", "progress", "notifications", "asset_refs", "poll_votes")
 
 
 def _forms(value) -> list:

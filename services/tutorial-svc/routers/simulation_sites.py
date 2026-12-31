@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from db.mongodb import get_db
+from techlearn_common.audit import PLATFORM, record
+from techlearn_common.mongo import reference
 from utils import simulation_sites as sim
 from utils.auth import get_current_user
 
@@ -43,15 +45,24 @@ async def put_simulation_sites(
         sites = sim.normalise_sites(body.sites)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    before, _ = await sim.load_sites(db)
     await db[sim.COLLECTION].update_one(
         {"_id": sim.DOC_ID},
         {
             "$set": {
                 "sites": sites,
                 "updated_at": datetime.now(UTC),
-                "updated_by": user_id,
+                "updated_by": reference(user_id),
             }
         },
         upsert=True,
     )
+    if sites != before:
+        await record(
+            db,
+            current_user,
+            "settings.update",
+            PLATFORM,
+            changed_fields=["simulation_sites"],
+        )
     return {"sites": sites, "is_default": False}

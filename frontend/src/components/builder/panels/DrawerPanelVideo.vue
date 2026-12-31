@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
@@ -6,6 +6,9 @@ import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
 import AddressWarning from './AddressWarning.vue'
 import { videoEmbed } from '@/utils/safeUrl'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import CaptionsField from './parts/CaptionsField.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -41,6 +44,11 @@ const ASPECT_OPTIONS = [
   { value: '1:1', label: '1:1' },
   { value: 'custom', label: 'Free' },
 ]
+
+const SOURCE_OPTIONS = [
+  { value: 'embed', label: 'Embed URL' },
+  { value: 'asset', label: 'Asset Library' },
+] as const
 </script>
 
 <template>
@@ -58,30 +66,20 @@ const ASPECT_OPTIONS = [
       <VTabsWindowItem value="component" class="flex flex-col">
         <!-- Source type -->
         <div class="px-4 pt-3 pb-2 space-y-2">
-          <div class="text-[11px] text-gray-500">Source</div>
-          <VBtnToggle
+          <div class="insp-label">Source</div>
+          <ChoiceBar
+            label="Source"
             :model-value="sourceType"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            rounded="lg"
-            class="w-full"
+            :options="SOURCE_OPTIONS"
             @update:model-value="v => update('source_type', v)"
-          >
-            <VBtn value="embed" class="flex-1 text-xs">Embed URL</VBtn>
-            <VBtn value="asset" class="flex-1 text-xs">Asset Library</VBtn>
-          </VBtnToggle>
+          />
 
           <!-- Embed URL -->
           <template v-if="sourceType === 'embed'">
             <VTextField
               :model-value="(p.embed_url as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="https://www.youtube.com/embed/… or https://player.vimeo.com/…"
               @update:model-value="v => update('embed_url', v)"
             />
@@ -91,7 +89,7 @@ const ASPECT_OPTIONS = [
                 class="w-2 h-2 rounded-full shrink-0"
                 :style="{ background: detectedPlatform.color }"
               />
-              <span class="text-[11px] text-gray-400">{{ detectedPlatform.label }} detected</span>
+              <span class="insp-label">{{ detectedPlatform.label }} detected</span>
             </div>
           </template>
 
@@ -99,36 +97,31 @@ const ASPECT_OPTIONS = [
           <template v-else>
             <!-- Video asset -->
             <div class="space-y-1.5">
-              <div class="text-[10px] text-gray-400">Video file</div>
+              <div class="insp-label">Video file</div>
               <div
                 v-if="p.asset_id"
-                class="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-900 flex items-center justify-center"
+                class="relative rounded-brand overflow-hidden border border-b-border bg-brand flex items-center justify-center"
                 style="height: 80px"
               >
-                <AppIcon icon="play_circle" class="text-3xl text-gray-500" />
-                <span class="text-[10px] text-gray-400 ml-2 font-mono truncate max-w-40">{{
+                <AppIcon icon="play_circle" class="text-3xl text-b-muted" />
+                <span class="text-[12px] text-b-muted ml-2 font-mono truncate max-w-40">{{
                   p.asset_id
                 }}</span>
-                <VBtn
-                  icon
-                  size="x-small"
-                  variant="elevated"
-                  class="absolute top-1.5 right-1.5 bg-white! text-gray-500"
+                <button
+                  type="button"
+                  class="insp-icon insp-remove absolute top-1.5 right-1.5 bg-b-card"
                   title="Clear"
+                  aria-label="Clear"
                   @click="update('asset_id', '')"
                 >
-                  <AppIcon icon="close" class="text-[14px]" />
-                </VBtn>
+                  <AppIcon icon="close" size="16" />
+                </button>
               </div>
-              <VBtn
-                variant="outlined"
-                size="small"
-                class="w-full border-neutral-300 text-gray-600 justify-start"
-                @click="assetPickerOpen = true"
-              >
-                <AppIcon icon="videocam" class="text-[16px] mr-2" />
-                {{ p.asset_id ? 'Change video…' : 'Choose from library…' }}
-              </VBtn>
+              <button type="button" class="btn btn-sm w-full" @click="assetPickerOpen = true">
+                <AppIcon icon="videocam" size="16" />{{
+                  p.asset_id ? 'Change video…' : 'Choose from library…'
+                }}
+              </button>
               <AssetPickerDialog
                 v-model="assetPickerOpen"
                 :types="['video']"
@@ -141,34 +134,29 @@ const ASPECT_OPTIONS = [
 
             <!-- Poster image -->
             <div class="space-y-1.5 pt-1">
-              <div class="text-[10px] text-gray-400">
-                Poster image <span class="text-gray-300">(shown before play)</span>
+              <div class="insp-label">
+                Poster image <span class="text-b-muted">(shown before play)</span>
               </div>
               <div
                 v-if="p.posterAssetId"
-                class="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+                class="relative rounded-brand overflow-hidden border border-b-border bg-b-surface"
               >
                 <img :src="`/media/${p.posterAssetId}`" class="w-full h-20 object-cover" alt="" />
-                <VBtn
-                  icon
-                  size="x-small"
-                  variant="elevated"
-                  class="absolute top-1.5 right-1.5 bg-white! text-gray-500"
+                <button
+                  type="button"
+                  class="insp-icon insp-remove absolute top-1.5 right-1.5 bg-b-card"
                   title="Clear poster"
+                  aria-label="Clear poster"
                   @click="update('posterAssetId', '')"
                 >
-                  <AppIcon icon="close" class="text-[14px]" />
-                </VBtn>
+                  <AppIcon icon="close" size="16" />
+                </button>
               </div>
-              <VBtn
-                variant="outlined"
-                size="small"
-                class="w-full border-neutral-300 text-gray-600 justify-start"
-                @click="posterPickerOpen = true"
-              >
-                <AppIcon icon="image" class="text-[16px] mr-2" />
-                {{ p.posterAssetId ? 'Change poster…' : 'Choose poster image…' }}
-              </VBtn>
+              <button type="button" class="btn btn-sm w-full" @click="posterPickerOpen = true">
+                <AppIcon icon="image" size="16" />{{
+                  p.posterAssetId ? 'Change poster…' : 'Choose poster image…'
+                }}
+              </button>
               <AssetPickerDialog
                 v-model="posterPickerOpen"
                 :types="['image']"
@@ -178,6 +166,13 @@ const ASPECT_OPTIONS = [
                 @select="id => update('posterAssetId', id)"
               />
             </div>
+
+            <CaptionsField
+              :captions="p.captions"
+              :language="p.captionsLanguage"
+              @captions="v => update('captions', v)"
+              @language="v => update('captionsLanguage', v)"
+            />
           </template>
         </div>
 
@@ -185,91 +180,48 @@ const ASPECT_OPTIONS = [
 
         <!-- Playback -->
         <div class="px-4 pt-3 pb-2 space-y-1">
-          <div class="text-[11px] text-gray-500 mb-1">Playback</div>
-          <VSwitch
-            :model-value="p.controls !== false"
+          <div class="insp-group">Playback</div>
+          <SwitchRow
             label="Show controls"
-            density="compact"
-            hide-details
-            color="primary"
-            @update:model-value="v => update('controls', v)"
-            inset
+            :on="p.controls !== false"
+            @change="v => update('controls', v)"
           />
-          <VSwitch
-            :model-value="!!p.autoplay"
-            label="Autoplay"
-            density="compact"
-            hide-details
-            color="primary"
-            @update:model-value="v => update('autoplay', v)"
-            inset
-          />
+          <SwitchRow label="Autoplay" :on="!!p.autoplay" @change="v => update('autoplay', v)" />
           <div v-if="p.autoplay && !p.muted" class="flex items-center gap-1.5 pl-1 py-0.5">
-            <AppIcon icon="warning" class="text-[14px] text-amber-500" />
-            <span class="text-[10px] text-amber-600"
+            <AppIcon icon="warning" class="text-[14px] text-st-warning" />
+            <span class="text-[12px] text-st-warning"
               >Muted is required for autoplay in most browsers</span
             >
           </div>
-          <VSwitch
-            :model-value="!!p.loop"
-            label="Loop"
-            density="compact"
-            hide-details
-            color="primary"
-            @update:model-value="v => update('loop', v)"
-            inset
-          />
-          <VSwitch
-            :model-value="!!p.muted"
-            label="Muted"
-            density="compact"
-            hide-details
-            color="primary"
-            @update:model-value="v => update('muted', v)"
-            inset
-          />
+          <SwitchRow label="Loop" :on="!!p.loop" @change="v => update('loop', v)" />
+          <SwitchRow label="Muted" :on="!!p.muted" @change="v => update('muted', v)" />
         </div>
 
         <VDivider />
 
         <!-- Display -->
         <div class="px-4 pt-3 pb-2 space-y-2">
-          <div class="text-[11px] text-gray-500">Display</div>
+          <div class="insp-group">Display</div>
 
           <!-- Aspect ratio -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Aspect ratio</div>
-            <VBtnToggle
+            <div class="insp-label">Aspect ratio</div>
+            <ChoiceBar
+              label="Aspect ratio"
               :model-value="(p.aspectRatio as string) ?? '16:9'"
-              mandatory
-              density="compact"
-              variant="outlined"
-              divided
-              rounded="lg"
-              class="w-full"
+              :options="ASPECT_OPTIONS"
               @update:model-value="v => update('aspectRatio', v)"
-            >
-              <VBtn
-                v-for="opt in ASPECT_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-                class="flex-1 text-xs"
-              >
-                {{ opt.label }}
-              </VBtn>
-            </VBtnToggle>
+            />
           </div>
 
           <!-- Custom height -->
           <div v-if="(p.aspectRatio as string) === 'custom'">
-            <div class="text-[10px] text-gray-400 mb-1">Height</div>
+            <div class="insp-label">Height</div>
             <VTextField
+              aria-label="Height"
               :model-value="(p.videoHeight as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="360px"
               @update:model-value="v => update('videoHeight', v)"
             />
@@ -277,14 +229,12 @@ const ASPECT_OPTIONS = [
 
           <!-- Video border radius -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Video border radius</div>
+            <div class="insp-label">Video border radius</div>
             <VTextField
+              aria-label="Video border radius"
               :model-value="(p.videoBorderRadius as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="0px"
               @update:model-value="v => update('videoBorderRadius', v)"
             />
@@ -292,14 +242,12 @@ const ASPECT_OPTIONS = [
 
           <!-- Caption -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Caption</div>
+            <div class="insp-label">Caption</div>
             <VTextField
+              aria-label="Caption"
               :model-value="(p.caption as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="Video caption (optional)"
               @update:model-value="v => update('caption', v)"
             />
@@ -307,14 +255,12 @@ const ASPECT_OPTIONS = [
 
           <!-- Credits -->
           <div>
-            <div class="text-[10px] text-gray-400 mb-1">Credits</div>
+            <div class="insp-label">Credits</div>
             <VTextField
+              aria-label="Credits"
               :model-value="(p.credits as string) ?? ''"
               density="compact"
-              variant="solo-inverted"
-              flat
               hide-details
-              class="border rounded-xl border-neutral-300 overflow-hidden"
               placeholder="© Author / Source"
               @update:model-value="v => update('credits', v)"
             />

@@ -5,6 +5,8 @@ A test that carries out all of a catalogued case names it
 (docs/testing/cases/publishing.md).
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from bson import ObjectId
 
@@ -169,7 +171,9 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
     await db.users.update_one({"_id": author_id}, {"$set": {"is_active": False}})
     assert (await act(api, tutorial_id, "submit", admin)).status_code == 403
 
-    await db.users.delete_one({"_id": author_id})
+    await db.users.update_one(
+        {"_id": author_id}, {"$set": {"deleted_at": datetime.now(UTC)}}
+    )
     for other in (editor, tokens.user("author"), tokens.user("student")):
         assert (await act(api, tutorial_id, "submit", other)).status_code == 403
     assert await status_of(db, tutorial_id) == "draft"
@@ -182,8 +186,8 @@ async def test_an_admin_submits_once_the_author_is_gone(api, db, kafka_events, t
         {"tutorial_id": tutorial_id, "author_id": admin.id, "version_id": corrected}
     ]
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
-    assert stored["workflow"]["submitted_by"] == admin.id
-    assert stored["author_id"] == str(author_id)  # the tutorial stays the author's
+    assert stored["workflow"]["submitted_by"] == ObjectId(admin.id)
+    assert str(stored["author_id"]) == str(author_id)  # the tutorial stays the author's
 
     for action in ("approve", "publish"):
         assert (await act(api, tutorial_id, action, admin)).status_code == 200
@@ -241,7 +245,7 @@ async def test_the_only_admin_may_approve_their_own_and_it_is_recorded(api, db, 
     assert (await act(api, tutorial_id, "approve", admin)).status_code == 200
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
     assert stored["workflow"]["approved_own"] is True
-    assert stored["workflow"]["approved_by"] == admin.id
+    assert stored["workflow"]["approved_by"] == ObjectId(admin.id)
 
 
 async def test_the_only_editor_may_not_approve_their_own(api, db, tokens):
@@ -272,7 +276,7 @@ async def test_out_of_the_archive_readers_wait_for_a_new_review(api, db, tokens)
     assert await reads(api, db, tutorial_id) is None
     assert (await act(api, tutorial_id, "publish", admin)).status_code == 409
     stored = await db.tutorials.find_one({"_id": ObjectId(tutorial_id)})
-    assert stored["workflow"]["unarchived_by"] == admin.id
+    assert stored["workflow"]["unarchived_by"] == ObjectId(admin.id)
 
 
 # Who may do what, from which status, where it leads and what it announces
@@ -553,7 +557,7 @@ async def test_a_refusal_says_what_the_caller_may_do_instead(api, db, tokens):
         "draft": ["submit", "archive"],
         "in_review": ["request-changes", "approve", "archive"],
         "approved": ["request-changes", "publish", "archive"],
-        "archived": ["unarchive"],
+        "archived": ["unarchive", "delete"],
     }
     for status, actions in allowed.items():
         reached = "draft" if status == "archived" else status

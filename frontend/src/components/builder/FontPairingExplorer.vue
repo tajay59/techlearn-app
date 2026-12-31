@@ -1,143 +1,16 @@
-<template>
-  <v-dialog
-    :model-value="modelValue"
-    max-width="860"
-    scrollable
-    @update:model-value="emit('update:modelValue', $event)"
-  >
-    <v-card class="fpe-card">
-      <!-- Header -->
-      <v-card-title class="fpe-header">
-        <AppIcon icon="font_download" class="fpe-icon" />
-        <span class="fpe-title">Font Pairing Explorer</span>
-        <v-spacer />
-        <v-btn icon density="compact" variant="text" @click="emit('update:modelValue', false)">
-          <AppIcon icon="close" size="18" />
-        </v-btn>
-      </v-card-title>
-
-      <v-divider />
-
-      <!-- Fonts aren't versioned; the server applies the rule (utils/details.py) -->
-      <VAlert
-        v-if="readOnly"
-        type="info"
-        color="#1d4ed8"
-        variant="tonal"
-        density="compact"
-        class="mx-5 my-3 flex-none"
-      >
-        This tutorial has been submitted, so only editors and admins can change its fonts.
-      </VAlert>
-      <VAlert
-        v-else-if="tutorialStore.current?.status === 'published'"
-        type="warning"
-        color="#b45309"
-        variant="tonal"
-        density="compact"
-        class="mx-5 my-3 flex-none"
-      >
-        This tutorial is published. Readers see new fonts as soon as you apply them.
-      </VAlert>
-
-      <!-- Controls -->
-      <div class="fpe-controls">
-        <v-autocomplete
-          v-model="selectedFont"
-          :items="FONT_OPTIONS.filter(f => f.value)"
-          item-title="label"
-          item-value="value"
-          placeholder="Select a font…"
-          density="compact"
-          variant="solo-inverted"
-          hide-details
-          class="fpe-select border-b"
-          flat
-        >
-          <template #item="{ props, item }">
-            <v-list-item v-bind="props" :style="{ fontFamily: item.value }" />
-          </template>
-          <template #selection="{ item }">
-            <span :style="{ fontFamily: item.value }">{{ item.label }}</span>
-          </template>
-        </v-autocomplete>
-
-        <div class="fpe-filter-wrap">
-          <label class="fpe-filter-label">Min score</label>
-          <input
-            v-model.number="minScore"
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            class="fpe-slider"
-          />
-          <span class="fpe-score-val">{{ minScore }}+</span>
-        </div>
-      </div>
-
-      <v-divider />
-
-      <!-- Applied indicator -->
-      <div v-if="applied" class="fpe-applied-banner">
-        <AppIcon icon="check_circle" size="14" />
-        Applied — <strong>{{ applied.heading.split(',')[0].replace(/'/g, '') }}</strong> (heading) +
-        <strong>{{ applied.body.split(',')[0].replace(/'/g, '') }}</strong> (body)
-      </div>
-
-      <!-- Results (scrollable) -->
-      <v-card-text class="fpe-body">
-        <template v-if="!selectedFont">
-          <div class="fpe-empty">
-            <AppIcon icon="typography" class="fpe-empty-icon" />
-            <p class="fpe-empty-text">Select a font to see its pairings</p>
-          </div>
-        </template>
-
-        <template v-else-if="results.length === 0">
-          <div class="fpe-empty">
-            <AppIcon icon="search_off" class="fpe-empty-icon" />
-            <p class="fpe-empty-text">No pairings found above score {{ minScore }}</p>
-            <button class="fpe-clear-btn" @click="minScore = 0">Clear filter</button>
-          </div>
-        </template>
-
-        <div v-else class="fpe-grid">
-          <FontPairCard
-            v-for="(r, i) in results"
-            :key="r.font + i"
-            :selected-font="selectedFont"
-            :paired-font="fontCssMap.get(r.font) ?? r.font"
-            :score="r.score"
-            :flipped="flippedSet.has(r.font)"
-            :selected="false"
-            @apply="onApply"
-            @flip="toggleFlip(r.font)"
-          />
-        </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
-
-  <VSnackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000" location="bottom end">
-    {{ snackbar.text }}
-  </VSnackbar>
-</template>
-
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useFontPairingStore } from '@/stores/fontPairing'
 import { useTutorialStore } from '@/stores/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import { useAuthStore } from '@/stores/auth'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 import { apiErrorMessage } from '@/utils/apiError'
-import { FONT_OPTIONS } from '@/composables/useBlockPanel'
+import { FONT_OPTIONS, droppedFont, fontName } from '@/utils/tutorialFonts'
 import FontPairCard from './FontPairCard.vue'
 
-defineProps<{ modelValue: boolean }>()
-const emit = defineEmits<{
-  (e: 'update:modelValue', val: boolean): void
-}>()
+const open = defineModel<boolean>({ required: true })
+useFocusReturn(open)
 
 const pairingStore = useFontPairingStore()
 const tutorialStore = useTutorialStore()
@@ -159,6 +32,12 @@ const applied = computed(() => {
   const theme = tutorialStore.current?.theme
   if (!theme?.heading_font && !theme?.body_font) return null
   return { heading: theme.heading_font ?? '', body: theme.body_font ?? '' }
+})
+
+const appliedDropped = computed(() => {
+  const names = [applied.value?.heading, applied.value?.body].flatMap(f => droppedFont(f) ?? [])
+  const unique = [...new Set(names)]
+  return unique.length ? `${unique.join(' and ')} ${unique.length > 1 ? 'are' : 'is'}` : ''
 })
 
 // FONT_OPTIONS values are CSS stacks ("Inter, sans-serif") but the pairing map
@@ -197,107 +76,132 @@ async function onApply(heading: string, body: string) {
 }
 </script>
 
-<style scoped>
-.fpe-card {
-  display: flex;
-  flex-direction: column;
-  max-height: 90vh;
-}
+<template>
+  <VDialog v-model="open" max-width="900" scrollable aria-labelledby="font-explorer-title">
+    <VCard class="!text-b-ink">
+      <div class="flex items-center gap-3 pb-1 pl-6 pr-3 pt-4">
+        <h2 id="font-explorer-title" class="display flex-1 text-[17px] font-semibold">
+          Font Pairing Explorer
+        </h2>
+        <button type="button" class="btn-icon" aria-label="Close" @click="open = false">
+          <AppIcon icon="close" size="20" />
+        </button>
+      </div>
 
-.fpe-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 20px !important;
-}
-.fpe-icon {
-  font-size: 18px;
-  color: #6366f1;
-}
-.fpe-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #111827;
-}
+      <!-- Fonts aren't versioned; the server applies the rule (utils/details.py) -->
+      <VAlert
+        v-if="readOnly"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mx-6 mb-2 flex-none"
+      >
+        This tutorial has been submitted, so only editors and admins can change its fonts.
+      </VAlert>
+      <VAlert
+        v-else-if="tutorialStore.current?.status === 'published'"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        class="mx-6 mb-2 flex-none"
+      >
+        This tutorial is published. Readers see new fonts as soon as you apply them.
+      </VAlert>
 
-.fpe-controls {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
-  flex-shrink: 0;
-}
-.fpe-select {
-  flex: 1;
-}
-.fpe-filter-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.fpe-filter-label {
-  font-size: 12px;
-  color: #6b7280;
-  white-space: nowrap;
-}
-.fpe-slider {
-  width: 100px;
-  accent-color: #6366f1;
-}
-.fpe-score-val {
-  font-size: 12px;
-  font-weight: 600;
-  color: #374151;
-  min-width: 30px;
-}
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 pb-4 pt-2">
+        <VAutocomplete
+          :model-value="selectedFont || null"
+          :items="FONT_OPTIONS.filter(f => f.value)"
+          item-title="label"
+          item-value="value"
+          aria-label="Font"
+          placeholder="Select a font…"
+          density="compact"
+          hide-details
+          class="min-w-56 flex-1"
+          @update:model-value="v => (selectedFont = v ?? '')"
+        >
+          <template #item="{ props, item }">
+            <VListItem v-bind="props" :style="{ fontFamily: item.value }" />
+          </template>
+          <template #selection="{ item }">
+            <span :style="{ fontFamily: item.value }">{{ item.label }}</span>
+          </template>
+        </VAutocomplete>
+        <div class="flex items-center gap-2.5 text-[13px]">
+          <label for="font-min-score" class="text-b-ink2">Min score</label>
+          <input
+            id="font-min-score"
+            v-model.number="minScore"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            class="w-28 accent-brand"
+          />
+          <span class="w-9 font-mono text-[13px]">{{ minScore }}+</span>
+        </div>
+      </div>
 
-.fpe-applied-banner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 20px;
-  background: #f0fdf4;
-  border-bottom: 1px solid #bbf7d0;
-  font-size: 12px;
-  color: #166534;
-  flex-shrink: 0;
-}
+      <p
+        v-if="applied"
+        class="flex items-center gap-2 border-t border-b-border px-6 py-2.5 text-[13px] text-b-ink2"
+      >
+        <AppIcon icon="check_circle" size="16" class="flex-none text-st-success" />
+        <span
+          >Applied —
+          <strong class="font-semibold">{{ fontName(applied.heading) || 'none' }}</strong> (heading)
+          +
+          <strong class="font-semibold">{{ fontName(applied.body) || 'none' }}</strong> (body)</span
+        >
+      </p>
+      <p
+        v-if="appliedDropped"
+        class="flex items-start gap-2 bg-st-warning-tint px-6 py-2.5 text-[13px] leading-5 text-st-warning"
+      >
+        <AppIcon icon="warning_outline" size="16" class="mt-0.5 flex-none" />
+        <span>
+          {{ appliedDropped }} no longer offered, so readers see a standard font instead. Apply
+          another pair to replace {{ applied && appliedDropped.includes(' and ') ? 'them' : 'it' }}.
+        </span>
+      </p>
 
-.fpe-body {
-  padding: 16px 20px !important;
-}
+      <div class="min-h-52 overflow-y-auto border-t border-b-border bg-b-surface p-6">
+        <p v-if="!selectedFont" class="py-12 text-center text-[14px] text-b-muted">
+          Select a font to see its pairings
+        </p>
+        <div
+          v-else-if="results.length === 0"
+          class="mx-auto max-w-md py-12 text-center text-[14px] leading-6 text-b-muted"
+        >
+          <template v-if="pairingStore.lookup(selectedFontName).length">
+            <p>No pairings found above score {{ minScore }}</p>
+            <button type="button" class="btn btn-sm mt-3" @click="minScore = 0">
+              Clear filter
+            </button>
+          </template>
+          <p v-else>
+            No pairings for {{ selectedFontName }} yet. An admin can add them under Settings, Font
+            Pairings.
+          </p>
+        </div>
+        <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-4">
+          <FontPairCard
+            v-for="(r, i) in results"
+            :key="r.font + i"
+            :selected-font="selectedFont"
+            :paired-font="fontCssMap.get(r.font) ?? r.font"
+            :score="r.score"
+            :flipped="flippedSet.has(r.font)"
+            @apply="onApply"
+            @flip="toggleFlip(r.font)"
+          />
+        </div>
+      </div>
+    </VCard>
+  </VDialog>
 
-.fpe-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  text-align: center;
-}
-.fpe-empty-icon {
-  font-size: 2.25rem;
-  color: #e5e7eb;
-}
-.fpe-empty-text {
-  font-size: 0.875rem;
-  color: #9ca3af;
-  margin-top: 8px;
-}
-.fpe-clear-btn {
-  font-size: 0.75rem;
-  color: #6366f1;
-  margin-top: 4px;
-  text-decoration: underline;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.fpe-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-}
-</style>
+  <VSnackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000" location="bottom end">
+    {{ snackbar.text }}
+  </VSnackbar>
+</template>

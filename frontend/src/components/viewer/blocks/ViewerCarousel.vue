@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { ref, computed } from 'vue'
 
 interface CarouselSlide {
@@ -13,32 +14,36 @@ interface CarouselSlide {
   avatarAssetId?: string
 }
 
-const props = defineProps<{
-  slides?: CarouselSlide[]
-  direction?: 'horizontal' | 'vertical'
-  carouselHeight?: string
-  showArrows?: boolean
-  showDelimiters?: boolean
-  progressBar?: boolean
-  progressColor?: string
-  cycle?: boolean
-  interval?: number
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; these two are on unless turned off.
+const props = withDefaults(
+  defineProps<{
+    slides?: CarouselSlide[]
+    direction?: 'horizontal' | 'vertical'
+    carouselHeight?: string
+    showArrows?: boolean
+    showDelimiters?: boolean
+    progressBar?: boolean
+    progressColor?: string
+    cycle?: boolean
+    interval?: number
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { showArrows: true, showDelimiters: true },
+)
 
 const currentIndex = ref(0)
 
@@ -84,11 +89,11 @@ const shellStyle = computed(() => {
       <!-- Empty state -->
       <div
         v-if="resolvedSlides.length === 0"
-        class="flex flex-col items-center justify-center gap-2 bg-gray-100 rounded-xl"
+        class="flex flex-col items-center justify-center gap-2 bg-b-surface2 rounded-brand"
         :style="{ height: carouselHeight || '400px' }"
       >
-        <AppIcon icon="slideshow" class="text-5xl text-gray-300" />
-        <span class="text-xs text-gray-600">No slides added</span>
+        <AppIcon icon="slideshow" class="text-5xl text-b-faint" />
+        <span class="text-xs text-b-muted">No slides added</span>
       </div>
 
       <VCarousel
@@ -96,12 +101,13 @@ const shellStyle = computed(() => {
         v-model="currentIndex"
         :direction="direction ?? 'horizontal'"
         :height="carouselHeight ?? '400px'"
-        :show-arrows="showArrows !== false"
-        :hide-delimiters="showDelimiters === false"
+        :show-arrows="showArrows"
+        :hide-delimiters="!showDelimiters"
         hide-delimiter-background
-        :cycle="!!cycle"
+        :class="{ 'with-dots': showDelimiters }"
+        :cycle="!!cycle && !calmMotion()"
         :interval="interval ?? 3000"
-        :progress="progressBar ? progressColor || '#ef4444' : false"
+        :progress="progressBar ? progressColor || 'var(--brand-primary)' : false"
       >
         <VCarouselItem v-for="(slide, i) in resolvedSlides" :key="slide.id">
           <!-- Background image -->
@@ -112,15 +118,15 @@ const shellStyle = computed(() => {
             height="100%"
             cover
           />
-          <div v-else class="w-full h-full flex items-center justify-center bg-gray-200">
-            <AppIcon icon="image" class="text-5xl text-gray-400" />
+          <div v-else class="w-full h-full flex items-center justify-center bg-b-surface2">
+            <AppIcon icon="image" class="text-5xl text-b-muted" />
           </div>
 
-          <!-- Slide counter chip -->
-          <div class="absolute top-3 right-3 z-10">
-            <VChip size="small" color="white" variant="tonal">
-              {{ i + 1 }} / {{ resolvedSlides.length }}
-            </VChip>
+          <!-- Slide counter: its own dark ground, as any picture may be behind it -->
+          <div
+            class="absolute top-3 right-3 z-10 rounded-chip bg-black/70 px-2 py-0.5 font-mono text-[12px] tabular-nums text-white"
+          >
+            {{ i + 1 }} / {{ resolvedSlides.length }}
           </div>
 
           <!-- Author overlay -->
@@ -151,8 +157,7 @@ const shellStyle = computed(() => {
                     </div>
                     <div
                       v-if="slide.authorSubtitle"
-                      class="text-xs leading-tight"
-                      style="color: rgba(255, 255, 255, 0.7)"
+                      class="text-[12px] leading-tight text-white/80"
                     >
                       {{ slide.authorSubtitle }}
                     </div>
@@ -165,8 +170,7 @@ const shellStyle = computed(() => {
           <!-- Caption -->
           <div
             v-if="slide.caption"
-            class="absolute bottom-0 left-0 right-0 text-white text-xs text-center py-2 px-4"
-            style="background: rgba(0, 0, 0, 0.45)"
+            class="absolute inset-x-0 bottom-0 bg-black/70 px-4 py-2 text-center text-[13px] text-white"
           >
             {{ slide.caption }}
           </div>
@@ -175,3 +179,24 @@ const shellStyle = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The dots have a row of their own under the picture, so that they never lie
+   over a caption. The height the author chose is that of both together. */
+.with-dots :deep(.v-window__container) {
+  height: calc(100% - 40px);
+}
+.with-dots :deep(.v-window-item) {
+  height: 100%;
+}
+.with-dots :deep(.v-carousel__controls) {
+  height: 40px;
+  color: var(--b-subtle);
+}
+.with-dots :deep(.v-carousel__controls__item .v-icon) {
+  opacity: 1;
+}
+.with-dots :deep(.v-carousel__controls__item.v-btn--active .v-icon) {
+  color: var(--brand-primary);
+}
+</style>

@@ -14,7 +14,7 @@
 ## Worth knowing
 
 - The text comes from the block props listed in `TEXT_BEARING_PROPS` (`kafka/extract.py`). **A new block type that holds text must be added there**, or its text can't be found (PRD READ-4; roadmap P2-17).
-- Search uses MongoDB's text index on `tutorials`, created by user-svc. Published series come from the `series_text` index on `series`, created by tutorial-svc: up to six, on the first page only, none when a tag is chosen.
+- Search uses MongoDB's text index on `tutorials`, created by tutorial-svc. Published series come from the `series_text` index on `series`, created by tutorial-svc: up to six, on the first page only, none when a tag is chosen.
 
 ## Run and test
 

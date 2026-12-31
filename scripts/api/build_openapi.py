@@ -49,7 +49,7 @@ SERVICES = [
     "shop-svc",
 ]
 METHODS = ("get", "post", "put", "patch", "delete")
-ROLES = {"anyone", "signed-in", "admin", "editor", "author", "viewer", "student"}
+ROLES = {"anyone", "signed-in", "admin", "editor", "author", "viewer"}
 AUTH = {"bearer", "optional", "none", "refresh-cookie"}
 OP_KEYS = {
     "summary",

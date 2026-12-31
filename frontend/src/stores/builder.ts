@@ -6,6 +6,8 @@ import { useBuilderUIStore } from '@/stores/builderUI'
 import { idbPersist, idbLoad, idbClear } from '@/composables/useBuilderIDB'
 import type { IDBSession } from '@/composables/useBuilderIDB'
 import type { PageTree, AnyBlock, BlockStyle } from '@/types/tutorial'
+import { copyBlock } from '@/utils/blockCopy'
+import { withLook, type BlockLook } from '@/utils/blockLook'
 import { migratePageTree } from '@/utils/blockMigrations'
 import { objectId } from '@/utils/objectId'
 import { SIM_BLOCK_TYPES } from '@/utils/simulation'
@@ -199,7 +201,12 @@ export const useBuilderStore = defineStore('builder', () => {
     _changed()
   }
 
-  function addBlock(type: string, props: Record<string, unknown> = {}) {
+  /** At the end of the page, or right after the block `after`. */
+  function addBlock(
+    type: string,
+    props: Record<string, unknown> = {},
+    after: string | null = null,
+  ): string {
     if (inputBlocked.value) return ''
     _snapshot()
     const block = {
@@ -211,9 +218,37 @@ export const useBuilderStore = defineStore('builder', () => {
       props: deepClone(props), // the palette passes the same object each time
       children: [],
     } as AnyBlock
-    pageTree.value.layout.push(block)
+    const layout = pageTree.value.layout
+    const place = after ? layout.findIndex(b => b.id === after) : -1
+    if (place === -1) layout.push(block)
+    else {
+      layout.splice(place + 1, 0, block)
+      layout.forEach((b, i) => (b.display_order = i))
+    }
     _changed()
     return block.id
+  }
+
+  /** Puts a copy right after a block of the page or of a container. */
+  function duplicateBlock(id: string): string {
+    if (inputBlocked.value) return ''
+    const parent = findParent(pageTree.value.layout, id)
+    const blocks = parent ? parent.children! : pageTree.value.layout
+    const place = blocks.findIndex(b => b.id === id)
+    if (place === -1) return ''
+    _snapshot()
+    const copy = copyBlock(blocks[place])
+    blocks.splice(place + 1, 0, copy)
+    blocks.forEach((b, i) => (b.display_order = i))
+    const slots: Array<{ blockIds?: string[] }> =
+      (parent?.props as any)?.tabs ?? (parent?.props as any)?.items ?? []
+    for (const { blockIds } of slots) {
+      const at = blockIds?.indexOf(id) ?? -1
+      if (at !== -1) blockIds!.splice(at + 1, 0, copy.id)
+    }
+    _changed()
+    useBuilderUIStore().notifyBlockCopied(copy)
+    return copy.id
   }
 
   /** Removes a block of the page, or one inside a container: the settings
@@ -222,11 +257,13 @@ export const useBuilderStore = defineStore('builder', () => {
     if (inputBlocked.value) return
     const parent = findParent(pageTree.value.layout, id)
     if (parent) return removeChildBlock(parent.id, id)
-    if (!pageTree.value.layout.some(b => b.id === id)) return
+    const place = pageTree.value.layout.findIndex(b => b.id === id)
+    if (place === -1) return
     _snapshot()
-    pageTree.value.layout = pageTree.value.layout.filter(b => b.id !== id)
+    const left = pageTree.value.layout.filter(b => b.id !== id)
+    pageTree.value.layout = left
     _changed()
-    useBuilderUIStore().notifyBlockRemoved(id)
+    useBuilderUIStore().notifyBlockRemoved(id, (left[place] ?? left[place - 1])?.id)
   }
 
   function addChildBlock(
@@ -275,7 +312,7 @@ export const useBuilderStore = defineStore('builder', () => {
         t.blockIds = t.blockIds.filter(id => id !== childId)
       })
     _changed()
-    useBuilderUIStore().notifyBlockRemoved(childId)
+    useBuilderUIStore().notifyBlockRemoved(childId, parentId)
   }
 
   function moveBlock(fromIndex: number, toIndex: number) {
@@ -306,6 +343,16 @@ export const useBuilderStore = defineStore('builder', () => {
     if (!block) return
     _snapshotDebounced()
     block.style = { ...(block.style ?? {}), [key]: value !== '' ? value : undefined }
+    _changed()
+  }
+
+  /** Gives a block another look, in one step for Undo. */
+  function setLook(id: string, look: BlockLook) {
+    if (inputBlocked.value) return
+    const block = findBlock(pageTree.value.layout, id)
+    if (!block) return
+    _snapshot()
+    Object.assign(block, withLook(block, look))
     _changed()
   }
 
@@ -664,7 +711,11 @@ export const useBuilderStore = defineStore('builder', () => {
     useBuilderUIStore().reset()
   }
 
+  /** A block of the open page, nested ones too. */
+  const blockById = (id: string) => findBlock(pageTree.value.layout, id)
+
   return {
+    blockById,
     tutorialId,
     pageTree,
     undoStack,
@@ -685,12 +736,14 @@ export const useBuilderStore = defineStore('builder', () => {
     undo,
     redo,
     addBlock,
+    duplicateBlock,
     removeBlock,
     addChildBlock,
     removeChildBlock,
     moveBlock,
     updateProp,
     updateStyle,
+    setLook,
     updateGrid,
     setCanvasMaxWidth,
     setSimulationType,

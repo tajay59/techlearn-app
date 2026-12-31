@@ -1,9 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { expect, it, vi } from 'vitest'
 import { useBuilderStore } from '@/stores/builder'
+import { useBuilderUIStore } from '@/stores/builderUI'
 import BuilderPalette from './BuilderPalette.vue'
+
+const mobile = ref(false)
+vi.mock('vuetify', () => ({ useDisplay: () => ({ mobile }) }))
 
 // The block contract (Test Strategy section 4.3), the frontend's half: a page
 // with one block of every type the palette offers, added the way the builder
@@ -17,9 +21,8 @@ import BuilderPalette from './BuilderPalette.vue'
 const CONTRACT = '../../../../tests/contracts/palette-page-tree.json'
 
 const slots = defineComponent({
-  template: '<div><slot name="activator" :props="{}" /><slot /></div>',
+  template: '<div><slot /></div>',
 })
-const item = defineComponent({ template: '<button />' })
 
 it('writes the page tree of every block type in the palette', async () => {
   setActivePinia(createPinia())
@@ -32,11 +35,9 @@ it('writes the page tree of every block type in the palette', async () => {
   )
 
   const palette = mount(BuilderPalette, {
-    global: {
-      stubs: { VNavigationDrawer: slots, VList: slots, VListGroup: slots, VListItem: item },
-    },
+    global: { stubs: { VNavigationDrawer: slots, AppIcon: true } },
   })
-  for (const button of palette.findAll('button')) await button.trigger('click')
+  for (const button of palette.findAll('li button')) await button.trigger('click')
 
   const store = useBuilderStore()
   for (const [type, props] of palette.emitted<[string, Record<string, unknown>]>('add-block') ??
@@ -47,4 +48,19 @@ it('writes the page tree of every block type in the palette', async () => {
   expect(types.length).toBeGreaterThanOrEqual(30)
   expect(new Set(types).size).toBe(types.length)
   await expect(JSON.stringify(store.pageTree, null, 2) + '\n').toMatchFileSnapshot(CONTRACT)
+})
+
+it('shuts after a block is added only where it lies over the page', async () => {
+  setActivePinia(createPinia())
+  const ui = useBuilderUIStore()
+  const palette = mount(BuilderPalette, {
+    global: { stubs: { AppIcon: true, VNavigationDrawer: slots } },
+  })
+  const add = () => palette.get('li button').trigger('click')
+  await add()
+  expect(ui.componentDrawer).toBe(true)
+  mobile.value = true
+  await add()
+  expect(ui.componentDrawer).toBe(false)
+  expect(palette.emitted('add-block')).toHaveLength(2)
 })

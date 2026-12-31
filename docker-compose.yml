@@ -10,7 +10,8 @@
 #   redis-cache  can be lost: caches, Kong rate limits, pub/sub, MQTT values.
 #
 # Each service signs in to MongoDB as its own user (mongo/init/), with
-# readWrite on the TechLearn database only.
+# readWrite on the TechLearn database only; to Redis as its own user, with the
+# keys and commands it needs (redis/); and to Kafka as its own user (kafka/).
 #
 # Upstream images (Kong, MongoDB, Redis, Kafka, Mosquitto) are
 # pinned by digest. Development, CI and production then run the same bytes,
@@ -18,6 +19,26 @@
 # other projects there use. Dependabot proposes new digests (major versions
 # are planned work: TRD DEP-8); see docs/deployment.md.
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# What every container gets: a root file system it can't write to, no Linux
+# capabilities, and no way to gain new ones. A container that writes files says
+# where:
+#   tmpfs     small files that may vanish with the container. They use memory,
+#             and count towards the container's limit.
+#   a volume  data, and the passing copies of uploads: nginx, Kong and asset-svc
+#             each write a large request to a file first, up to 2 GB.
+# A capability that a container needs is named with it, under cap_add.
+# ---------------------------------------------------------------------------
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m"]
+
+# asset-svc's image starts as root to give the media volumes to the app user,
+# then becomes that user, which holds none of these (docker-entrypoint.sh).
+x-asset-caps: &asset-caps [CHOWN, SETUID, SETGID]
 
 x-common-env: &common-env
   # Built-in /docs, /redoc and /openapi.json pages (API reference GR-3); the
@@ -29,7 +50,9 @@ x-common-env: &common-env
 x-asset-env: &asset-env
   <<: *common-env
   MONGO_URI: mongodb://asset_svc:${MONGO_PASSWORD_ASSET_SVC:?set MONGO_PASSWORD_ASSET_SVC in .env}@mongodb:27017/?authSource=admin
-  REDIS_URL: redis://redis:6379
+  KAFKA_USERNAME: asset_svc
+  KAFKA_PASSWORD: ${KAFKA_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+  REDIS_URL: redis://asset_svc:${REDIS_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
   # Checks access tokens; can't sign them (ADR-0029). The Celery worker
   # shares these settings, so it holds no signing key either.
   TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
@@ -46,6 +69,18 @@ x-asset-env: &asset-env
   STORAGE_QUOTA_GB: ${STORAGE_QUOTA_GB:-100}
   STORAGE_QUOTA_PER_USER_GB: ${STORAGE_QUOTA_PER_USER_GB:-20}
 
+# The worker and the beat have a Redis user of their own: they run the queue.
+x-celery-env: &celery-env
+  <<: *asset-env
+  REDIS_URL: redis://asset_celery:${REDIS_PASSWORD_ASSET_CELERY:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
+
+# Each service signs in to Redis as its own user (redis/start.sh)
+x-redis-health: &redis-health
+  test: ["CMD-SHELL", "redis-cli --no-auth-warning --user health --pass none ping | grep -q PONG"]
+  interval: 10s
+  timeout: 5s
+  retries: 5
+
 networks:
   techlearn:
     driver: bridge
@@ -57,6 +92,10 @@ volumes:
   techlearn_videos:
   mosquitto_data:
   kafka_data:          # Kafka's log and KRaft metadata (events in flight)
+  # Uploads on their way through; nothing here has to be kept or backed up.
+  nginx_cache:
+  kong_tmp:
+  asset_tmp:
 
 services:
 
@@ -64,6 +103,10 @@ services:
   # nginx — static file server only (Vue SPA dist)
   # ---------------------------------------------------------------------------
   nginx:
+    <<: *hardened
+    # The master process opens port 80 and starts workers as another user.
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    tmpfs: ["/run:size=1m", "/tmp:size=64m"]
     image: nginx:1.31-alpine
     container_name: techlearn-nginx
     # Host ports listen on this computer only: DEV_BIND, 127.0.0.1 unless
@@ -73,6 +116,7 @@ services:
       - "${DEV_BIND:-127.0.0.1}:80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_cache:/var/cache/nginx
       - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       - kong
@@ -84,11 +128,17 @@ services:
   # Kong — API gateway (DB-less, declarative config)
   # ---------------------------------------------------------------------------
   kong:
+    <<: *hardened
+    tmpfs: ["/var/run/kong:uid=1001,gid=1001,size=64m"]   # its settings; /tmp is a volume
     image: kong:3.9@sha256:f39e2df1b00f104c8c430f423e6753b669a901da7bb420803524dafdf6594683
     container_name: techlearn-kong
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PREFIX: /var/run/kong
+      # Large requests and answers wait on the volume, not in memory
+      KONG_NGINX_PROXY_CLIENT_BODY_TEMP_PATH: /tmp/client_body
+      KONG_NGINX_PROXY_PROXY_TEMP_PATH: /tmp/proxy
       KONG_PROXY_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_PROXY_ERROR_LOG: /dev/stderr
@@ -106,10 +156,14 @@ services:
       # as nginx does, and don't use the old one meanwhile.
       KONG_DNS_VALID_TTL: "10"
       KONG_DNS_STALE_TTL: "0"
-      # No usage statistics (request counts, versions) to Kong's makers
+      # No usage statistics to Kong's makers; for these it also asks Redis for
+      # its version, which its user there may not
       KONG_ANONYMOUS_REPORTS: "off"
+      # kong.yml reads it from here, for the rate limits
+      REDIS_PASSWORD_KONG: ${REDIS_PASSWORD_KONG:?run scripts/ops/gen-service-passwords.sh .env}
     volumes:
       - ./kong/kong.yml:/kong/kong.yml:ro
+      - kong_tmp:/tmp
     depends_on:
       redis-cache:
         condition: service_healthy
@@ -130,6 +184,7 @@ services:
   # auth-svc — login, refresh, logout, /me
   # ---------------------------------------------------------------------------
   auth-svc:
+    <<: *hardened
     build:
       context: ./services/auth-svc
       dockerfile: Dockerfile
@@ -142,7 +197,9 @@ services:
       <<: *common-env
       SERVICE_PORT: "8001"
       MONGO_URI: mongodb://auth_svc:${MONGO_PASSWORD_AUTH_SVC:?set MONGO_PASSWORD_AUTH_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis:6379
+      KAFKA_USERNAME: auth_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_URL: redis://auth_svc:${REDIS_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
       # Only auth-svc gets the private key that signs access tokens (ADR-0029).
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?run scripts/ops/gen-token-keys.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
@@ -166,6 +223,7 @@ services:
   # user-svc — user CRUD, role management
   # ---------------------------------------------------------------------------
   user-svc:
+    <<: *hardened
     build:
       context: ./services/user-svc
       dockerfile: Dockerfile
@@ -178,6 +236,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8002"
       MONGO_URI: mongodb://user_svc:${MONGO_PASSWORD_USER_SVC:?set MONGO_PASSWORD_USER_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: user_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_USER_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       PASSWORD_HASH: ${PASSWORD_HASH:-argon2id}   # bcrypt: keep writing bcrypt hashes
       INVITE_VALID_DAYS: ${INVITE_VALID_DAYS:-7}
@@ -194,6 +254,7 @@ services:
   # tutorial-svc — tutorial CRUD, page tree, versions, locks, publishing
   # ---------------------------------------------------------------------------
   tutorial-svc:
+    <<: *hardened
     build:
       context: ./services/tutorial-svc
       dockerfile: Dockerfile
@@ -208,8 +269,10 @@ services:
       <<: *common-env
       SERVICE_PORT: "8003"
       MONGO_URI: mongodb://tutorial_svc:${MONGO_PASSWORD_TUTORIAL_SVC:?set MONGO_PASSWORD_TUTORIAL_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis:6379
-      REDIS_CACHE_URL: redis://redis-cache:6379
+      KAFKA_USERNAME: tutorial_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis:6379
+      REDIS_CACHE_URL: redis://tutorial_svc:${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
     depends_on:
@@ -238,6 +301,9 @@ services:
   #   CDN_BASE_URL=https://cdn.yourdomain.com
   # ---------------------------------------------------------------------------
   asset-svc:
+    <<: *hardened
+    cap_add: *asset-caps
+    tmpfs: []          # /tmp is a volume here
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -250,6 +316,7 @@ services:
       <<: *asset-env
       SERVICE_PORT: "8004"
     volumes:
+      - asset_tmp:/tmp
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
     depends_on:
@@ -267,6 +334,8 @@ services:
   # asset-celery-worker — Celery video transcoding workers
   # ---------------------------------------------------------------------------
   asset-celery-worker:
+    <<: *hardened
+    cap_add: *asset-caps
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -281,7 +350,7 @@ services:
       timeout: 15s
       retries: 3
       start_period: 30s
-    environment: *asset-env
+    environment: *celery-env
     volumes:
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
@@ -300,6 +369,8 @@ services:
   # asset-celery-beat — Celery beat scheduler (trash purge, etc.)
   # ---------------------------------------------------------------------------
   asset-celery-beat:
+    <<: *hardened
+    cap_add: *asset-caps
     build:
       context: ./services/asset-svc
       dockerfile: Dockerfile
@@ -309,7 +380,7 @@ services:
     command: celery --quiet -A celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
     healthcheck:
       disable: true   # no cheap liveness probe for beat; the image's HTTP check doesn't apply
-    environment: *asset-env
+    environment: *celery-env
     volumes:
       - techlearn_assets:/var/techlearn/assets
       - techlearn_videos:/var/techlearn/videos
@@ -324,6 +395,7 @@ services:
   # settings-svc — platform settings, global theme
   # ---------------------------------------------------------------------------
   settings-svc:
+    <<: *hardened
     build:
       context: ./services/settings-svc
       dockerfile: Dockerfile
@@ -336,7 +408,9 @@ services:
       <<: *common-env
       SERVICE_PORT: "8005"
       MONGO_URI: mongodb://settings_svc:${MONGO_PASSWORD_SETTINGS_SVC:?set MONGO_PASSWORD_SETTINGS_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      KAFKA_USERNAME: settings_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_URL: redis://settings_svc:${REDIS_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       SITE_NAME: ${SITE_NAME:-TechLearn}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-Interactive Engineering Tutorials}
@@ -357,6 +431,7 @@ services:
   # search-svc — full-text search, consumes tutorial.saved from Kafka
   # ---------------------------------------------------------------------------
   search-svc:
+    <<: *hardened
     build:
       context: ./services/search-svc
       dockerfile: Dockerfile
@@ -369,6 +444,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8006"
       MONGO_URI: mongodb://search_svc:${MONGO_PASSWORD_SEARCH_SVC:?set MONGO_PASSWORD_SEARCH_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: search_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_SEARCH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -382,6 +459,7 @@ services:
   # mqtt-svc — broker management, aiomqtt subscriber, Redis pub/sub fan-out
   # ---------------------------------------------------------------------------
   mqtt-svc:
+    <<: *hardened
     build:
       context: ./services/mqtt-svc
       dockerfile: Dockerfile
@@ -394,7 +472,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8007"
       MONGO_URI: mongodb://mqtt_svc:${MONGO_PASSWORD_MQTT_SVC:?set MONGO_PASSWORD_MQTT_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      REDIS_URL: redis://mqtt_svc:${REDIS_PASSWORD_MQTT_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
       FERNET_KEY: ${FERNET_KEY:?set FERNET_KEY in .env}
       MQTT_INTERNAL_URL: mqtt://mosquitto:1883
@@ -416,6 +494,7 @@ services:
   # shop-svc — internal hardware catalog (products CRUD + warehouse stats)
   # ---------------------------------------------------------------------------
   shop-svc:
+    <<: *hardened
     build:
       context: ./services/shop-svc
       dockerfile: Dockerfile
@@ -428,7 +507,7 @@ services:
       <<: *common-env
       SERVICE_PORT: "8010"
       MONGO_URI: mongodb://shop_svc:${MONGO_PASSWORD_SHOP_SVC:?set MONGO_PASSWORD_SHOP_SVC in .env}@mongodb:27017/?authSource=admin
-      REDIS_URL: redis://redis-cache:6379
+      REDIS_URL: redis://shop_svc:${REDIS_PASSWORD_SHOP_SVC:?run scripts/ops/gen-service-passwords.sh .env}@redis-cache:6379
       TOKEN_PUBLIC_KEYS: ${TOKEN_PUBLIC_KEYS:?run scripts/ops/gen-token-keys.sh .env}
     depends_on:
       mongodb:
@@ -443,6 +522,7 @@ services:
   # notif-svc — Kafka email consumer (FastMail)
   # ---------------------------------------------------------------------------
   notif-svc:
+    <<: *hardened
     build:
       context: ./services/notif-svc
       dockerfile: Dockerfile
@@ -455,6 +535,8 @@ services:
       <<: *common-env
       SERVICE_PORT: "8008"
       MONGO_URI: mongodb://notif_svc:${MONGO_PASSWORD_NOTIF_SVC:?set MONGO_PASSWORD_NOTIF_SVC in .env}@mongodb:27017/?authSource=admin
+      KAFKA_USERNAME: notif_svc
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD_NOTIF_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       MAIL_SERVER: ${MAIL_SERVER:-localhost}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -497,6 +579,8 @@ services:
   # MongoDB
   # ---------------------------------------------------------------------------
   mongodb:
+    <<: *hardened
+    user: mongodb   # the owner of the files on its volume
     # One major version per release, 7.0 -> 8.0 -> 9.0 (TRD DEP-8): MongoDB
     # can't skip one, and a data volume must be at feature compatibility
     # version 8.0 before 9.0 starts on it. deploy.sh checks this on the server;
@@ -511,6 +595,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
       MONGO_DB_NAME: ${MONGO_DB_NAME:-techlearn}
+      HOME: /tmp   # mongosh keeps its logs there, not among the data
       # One user per service (mongo/init/10-service-users.js)
       MONGO_PASSWORD_AUTH_SVC: ${MONGO_PASSWORD_AUTH_SVC}
       MONGO_PASSWORD_USER_SVC: ${MONGO_PASSWORD_USER_SVC}
@@ -539,42 +624,58 @@ services:
   # instance refuses writes instead. Append-only file, fsync every second.
   # ---------------------------------------------------------------------------
   redis:
+    <<: *hardened
+    user: redis     # the owner of the files on its volume
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: techlearn-redis
     expose:
       - "6379"
     ports:
       - "${DEV_BIND:-127.0.0.1}:6379:6379"
+    entrypoint: ["sh", "/etc/techlearn/start.sh", "/etc/techlearn/redis.users"]
     command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
     volumes:
       - redis_data:/data
+      - ./redis/start.sh:/etc/techlearn/start.sh:ro
+      - ./redis/redis.users:/etc/techlearn/redis.users:ro
+    environment:
+      REDIS_PASSWORD_ADMIN: ${REDIS_PASSWORD_ADMIN:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_AUTH_SVC: ${REDIS_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_TUTORIAL_SVC: ${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_ASSET_SVC: ${REDIS_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_ASSET_CELERY: ${REDIS_PASSWORD_ASSET_CELERY:?run scripts/ops/gen-service-passwords.sh .env}
     networks:
       - techlearn
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    healthcheck: *redis-health
 
   # ---------------------------------------------------------------------------
   # Redis, cache (ADR-0027): anything here can be lost. Evicts least recently
   # used keys when full; no persistence.
   # ---------------------------------------------------------------------------
   redis-cache:
+    <<: *hardened
+    user: redis
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: techlearn-redis-cache
     expose:
       - "6379"
+    entrypoint: ["sh", "/etc/techlearn/start.sh", "/etc/techlearn/redis-cache.users"]
     command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    volumes:
+      - ./redis/start.sh:/etc/techlearn/start.sh:ro
+      - ./redis/redis-cache.users:/etc/techlearn/redis-cache.users:ro
+    environment:
+      REDIS_PASSWORD_ADMIN: ${REDIS_PASSWORD_ADMIN:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_KONG: ${REDIS_PASSWORD_KONG:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_TUTORIAL_SVC: ${REDIS_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_SETTINGS_SVC: ${REDIS_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_MQTT_SVC: ${REDIS_PASSWORD_MQTT_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      REDIS_PASSWORD_SHOP_SVC: ${REDIS_PASSWORD_SHOP_SVC:?run scripts/ops/gen-service-passwords.sh .env}
     networks:
       - techlearn
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    healthcheck: *redis-health
 
   # ---------------------------------------------------------------------------
   # Kafka, in KRaft mode (ADR-0023): one node is broker and controller, with
@@ -583,6 +684,9 @@ services:
   # formatted with another ID refuses to start (kafka-storage random-uuid).
   # ---------------------------------------------------------------------------
   kafka:
+    <<: *hardened
+    # Its start script writes the settings below to /etc/kafka.
+    tmpfs: ["/tmp:size=64m", "/etc/kafka:uid=1000,gid=1000,size=1m", "/var/log/kafka:uid=1000,gid=1000,size=1m"]
     image: confluentinc/cp-kafka:7.9.11@sha256:f7a89f291c0e151783240d3a87f1469b0cdbffd32a18330d5a0ecd3efb120305
     container_name: techlearn-kafka
     expose:
@@ -591,27 +695,47 @@ services:
       CLUSTER_ID: hDFZOFmXTZ6U5q0UvdYjUw
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # SERVICES asks for a user and a password. The other two have none, and
+      # listen inside this container only: LOCAL for its own tools.
+      KAFKA_LISTENERS: SERVICES://:9092,LOCAL://127.0.0.1:9094,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: SERVICES://kafka:9092,LOCAL://127.0.0.1:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SERVICES:SASL_PLAINTEXT,LOCAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: LOCAL
+      # The image's names: _ is a dot, ___ a dash
+      KAFKA_LISTENER_NAME_SERVICES_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_SERVICES_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      # The users that kafka/start.sh makes
+      USER_PASSWORD_AUTH_SVC: ${KAFKA_PASSWORD_AUTH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_USER_SVC: ${KAFKA_PASSWORD_USER_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_TUTORIAL_SVC: ${KAFKA_PASSWORD_TUTORIAL_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_ASSET_SVC: ${KAFKA_PASSWORD_ASSET_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_SETTINGS_SVC: ${KAFKA_PASSWORD_SETTINGS_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_SEARCH_SVC: ${KAFKA_PASSWORD_SEARCH_SVC:?run scripts/ops/gen-service-passwords.sh .env}
+      USER_PASSWORD_NOTIF_SVC: ${KAFKA_PASSWORD_NOTIF_SVC:?run scripts/ops/gen-service-passwords.sh .env}
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # No log of Java's memory clean-ups: up to 1 GB in a folder that is memory now
+      KAFKA_GC_LOG_OPTS: " "
     volumes:
       - kafka_data:/var/lib/kafka/data
+      - ./kafka/start.sh:/etc/techlearn/start.sh:ro
+    entrypoint: ["bash", "/etc/techlearn/start.sh"]
+    init: true   # ends what start.sh leaves in the background
     networks:
       - techlearn
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      # Kafka answers, and the services' users are there (kafka/start.sh)
+      test: ["CMD-SHELL", "[ -f /tmp/users-ready ] && KAFKA_HEAP_OPTS=-Xmx64m kafka-broker-api-versions --bootstrap-server 127.0.0.1:9094"]
       interval: 15s
       timeout: 10s
       retries: 5
+      start_period: 120s
 
 
   # ---------------------------------------------------------------------------
@@ -619,6 +743,8 @@ services:
   # it accepts no clients until device credentials are built.
   # ---------------------------------------------------------------------------
   mosquitto:
+    <<: *hardened
+    user: mosquitto # the owner of the files on its volume
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     container_name: techlearn-mosquitto
     expose:

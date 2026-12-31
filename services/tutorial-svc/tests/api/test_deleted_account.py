@@ -23,6 +23,21 @@ async def account(db, user, role="student"):
     return user
 
 
+async def erased(db, user) -> None:
+    """What user-svc leaves of an account (its utils/erasure.py)."""
+    await db.users.replace_one(
+        {"_id": ObjectId(user.id)},
+        {
+            "username": f"deleted-{user.id}",
+            "email": f"deleted-{user.id}@deleted.invalid",
+            "full_name": "Ann Example",
+            "role": "viewer",
+            "is_active": False,
+            "deleted_at": datetime.now(UTC),
+        },
+    )
+
+
 async def tutorial(db, author_id: str, status: str) -> str:
     result = await db.tutorials.insert_one(
         {
@@ -74,7 +89,7 @@ async def test_only_the_persons_own_records_go(api, db, tokens, dispatch):
         )
     assert await left(db, gone) == {"progress": 1, "notifications": 1}
 
-    await db.users.delete_one({"_id": ObjectId(gone.id)})
+    await erased(db, gone)
     for _ in range(2):  # Kafka may deliver it twice
         await dispatch("user.deleted", {"user_id": gone.id, "email": "x@x.test"})
 
@@ -106,7 +121,7 @@ async def test_an_open_page_brings_no_progress_back(
     r = await api.request(method, url, json=body, headers=reader.headers)
     assert r.status_code == 200, r.text
 
-    await db.users.delete_one({"_id": ObjectId(reader.id)})
+    await erased(db, reader)
     await dispatch("user.deleted", {"user_id": reader.id, "email": "x@x.test"})
     # The access token still works for up to 15 minutes.
     r = await api.request(method, url, json=body, headers=reader.headers)
@@ -119,12 +134,43 @@ async def test_a_tutorial_whose_author_is_gone_notifies_nobody(
     api, db, tokens, dispatch, topic
 ):
     here = await account(db, tokens.user("author"), "author")
-    gone = tokens.user("author")  # no account
-    for author in (here, gone):
+    gone = await account(db, tokens.user("author"), "author")
+    await erased(db, gone)
+    never = tokens.user("author")  # deleted before a record was kept
+    for author in (here, gone, never):
         about = {"tutorial_id": await tutorial(db, author.id, "approved")}
         await dispatch(topic, about)
     assert (await left(db, here))["notifications"] == 1
     assert (await left(db, gone))["notifications"] == 0
+    assert (await left(db, never))["notifications"] == 0
+
+
+async def test_a_byline_keeps_the_name(api, db, tokens):
+    """PRD PLT-7, on what readers and editors see."""
+    author = await account(db, tokens.user("author"), "author")
+    await tutorial(db, author.id, "published")
+    await erased(db, author)
+    published = (await api.get("/api/v1/tutorials/published")).json()["data"]
+    assert [t["author_name"] for t in published] == ["Ann Example"]
+
+
+async def test_the_persons_editing_locks_are_released(api, db, tokens, dispatch):
+    """Twice, as Kafka may deliver it; nobody else's lock goes."""
+    locks = {}
+    for user in (
+        goes := await account(db, tokens.user("author"), "author"),
+        await account(db, tokens.user("author"), "author"),
+    ):
+        locks[user.id] = await tutorial(db, user.id, "draft")
+        url = f"/api/v1/tutorials/{locks[user.id]}/lock/acquire"
+        assert (await api.post(url, headers=user.headers)).status_code == 200
+    for _ in range(2):
+        await dispatch("user.deleted", {"user_id": goes.id, "email": "x@x.test"})
+    r = await api.get(
+        "/api/v1/tutorials/admin/locks", headers=tokens.user("admin").headers
+    )
+    del locks[goes.id]
+    assert [k["tutorial_id"] for k in r.json()] == list(locks.values())
 
 
 async def test_a_reviewer_deleted_while_being_notified_keeps_nothing(
@@ -140,7 +186,7 @@ async def test_a_reviewer_deleted_while_being_notified_keeps_nothing(
     real = consumer._take_back_if_tutorial_gone
 
     async def delete_first(*args):
-        await db.users.delete_one({"_id": ObjectId(goes.id)})
+        await erased(db, goes)
         await real(*args)
 
     monkeypatch.setattr(consumer, "_take_back_if_tutorial_gone", delete_first)

@@ -28,6 +28,7 @@ import type {
 } from '@/types/series'
 import SeriesPartsEditor from '@/components/series/SeriesPartsEditor.vue'
 import SeriesView from '@/components/series/SeriesView.vue'
+import SiteNav from '@/components/SiteNav.vue'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 
 const route = useRoute('/series/edit/[id]')
@@ -365,34 +366,27 @@ onBeforeRouteLeave(() =>
 
 <template>
   <div class="min-h-screen bg-b-surface font-sans text-b-ink">
-    <nav class="bg-b-card border-b border-b-border" aria-label="Series editor">
-      <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
-        <RouterLink
-          to="/dashboard"
-          class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink"
-          >← Dashboard</RouterLink
-        >
-        <span class="flex-1" />
-        <RouterLink
-          v-if="data?.status === 'published'"
-          :to="`/series/${data.slug}`"
-          class="text-[13px] text-b-ink2 underline underline-offset-2 decoration-1 hover:text-b-ink"
-          >View the series page</RouterLink
-        >
-      </div>
-    </nav>
+    <SiteNav />
 
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <h1 class="display text-[28px] font-semibold text-b-ink mb-1">
-        {{ isNew ? 'New series' : 'Edit series' }}
-      </h1>
+      <div class="mb-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h1 class="display text-2xl font-semibold leading-8 sm:text-[28px]">
+          {{ isNew ? 'New series' : 'Edit series' }}
+        </h1>
+        <div class="flex gap-5 text-[14px]">
+          <RouterLink to="/dashboard" class="link">← Dashboard</RouterLink>
+          <RouterLink v-if="data?.status === 'published'" :to="`/series/${data.slug}`" class="link"
+            >View the series page</RouterLink
+          >
+        </div>
+      </div>
       <p class="text-[14px] text-b-muted mb-6 max-w-[640px]">
         A project in several tutorials, with its own page. Each tutorial is still reviewed and
         published on its own; the ones not published yet show on the series page as “coming soon”.
       </p>
 
       <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Loading the series">
-        <div v-for="n in 4" :key="n" class="h-12 rounded-brand bg-b-surface2 animate-pulse" />
+        <div v-for="n in 4" :key="n" class="skeleton h-12" />
       </div>
 
       <div
@@ -401,7 +395,7 @@ onBeforeRouteLeave(() =>
         class="border border-b-border rounded-brand bg-b-card p-6"
       >
         <p class="text-[14px] text-b-ink mb-3">{{ loadError }}</p>
-        <button type="button" class="btn-secondary h-10 px-4" @click="load">Try again</button>
+        <button type="button" class="btn" @click="load">Try again</button>
       </div>
 
       <template v-else>
@@ -413,10 +407,10 @@ onBeforeRouteLeave(() =>
         >
           <h2 id="series-status-heading" class="sr-only">Status</h2>
           <p class="text-[14px] text-b-ink mb-1">
-            <span class="font-mono text-[11px] text-b-muted mr-2">v{{ data.version_number }}</span
+            <span class="font-mono text-[12px] text-b-muted mr-2">v{{ data.version_number }}</span
             >{{ STATUS_TEXT[data.status] }}
           </p>
-          <p class="font-mono text-[11px] text-b-muted mb-3">/series/{{ data.slug }}</p>
+          <p class="font-mono text-[12px] text-b-muted mb-3">/series/{{ data.slug }}</p>
           <p v-if="newerThanReviewed" class="text-[13px] text-b-ink mb-3 max-w-[640px]">
             The form below was saved after the version
             {{ status === 'approved' ? 'that was approved' : 'under review' }}. To read that
@@ -427,8 +421,8 @@ onBeforeRouteLeave(() =>
               v-for="a in actions"
               :key="a.action"
               type="button"
-              :class="a.primary ? 'btn-primary' : 'btn-secondary'"
-              class="h-10 px-4 text-[13.5px]"
+              class="btn"
+              :class="a.primary && 'btn-primary'"
               :disabled="!!acting || saving"
               @click="act(a.action)"
             >
@@ -449,26 +443,30 @@ onBeforeRouteLeave(() =>
           <fieldset
             class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 grid gap-4 content-start"
           >
-            <legend class="px-1 text-[13px] font-semibold text-b-ink">The series page</legend>
+            <legend class="display float-left mb-1 w-full text-[17px] font-semibold">
+              The series page
+            </legend>
             <div>
-              <label for="s-title" class="lbl">Title <span aria-hidden="true">*</span></label>
+              <label for="s-title" class="field-label"
+                >Title <span aria-hidden="true">*</span></label
+              >
               <input
                 id="s-title"
                 v-model="title"
-                class="field w-full"
+                class="field"
                 maxlength="200"
                 required
                 aria-required="true"
               />
             </div>
             <div>
-              <label for="s-slug" class="lbl">Web address</label>
+              <label for="s-slug" class="field-label">Web address</label>
               <div class="flex items-center gap-1">
                 <span class="font-mono text-[12px] text-b-muted">/series/</span>
                 <input
                   id="s-slug"
                   v-model="slug"
-                  class="field w-full font-mono"
+                  class="field font-mono"
                   maxlength="100"
                   :disabled="!isNew"
                   aria-describedby="s-slug-hint"
@@ -485,11 +483,11 @@ onBeforeRouteLeave(() =>
               </p>
             </div>
             <div>
-              <label for="s-summary" class="lbl">Summary</label>
+              <label for="s-summary" class="field-label">Summary</label>
               <textarea
                 id="s-summary"
                 v-model="summary"
-                class="field area w-full"
+                class="field resize-y"
                 rows="4"
                 maxlength="2000"
                 aria-describedby="s-summary-hint"
@@ -499,19 +497,19 @@ onBeforeRouteLeave(() =>
               </p>
             </div>
             <div>
-              <label for="s-build" class="lbl">What readers will build</label>
+              <label for="s-build" class="field-label">What readers will build</label>
               <textarea
                 id="s-build"
                 v-model="whatYouBuild"
-                class="field area w-full"
+                class="field resize-y"
                 rows="3"
                 maxlength="2000"
               />
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
-                <label for="s-diff" class="lbl">Difficulty</label>
-                <select id="s-diff" v-model="difficulty" class="field w-full">
+                <label for="s-diff" class="field-label">Difficulty</label>
+                <select id="s-diff" v-model="difficulty" class="field">
                   <option value="">Not set</option>
                   <option value="beginner">Beginner</option>
                   <option value="intermediate">Intermediate</option>
@@ -519,15 +517,15 @@ onBeforeRouteLeave(() =>
                 </select>
               </div>
               <div>
-                <label for="s-track" class="lbl">Track</label>
-                <select id="s-track" v-model="trackId" class="field w-full">
+                <label for="s-track" class="field-label">Track</label>
+                <select id="s-track" v-model="trackId" class="field">
                   <option value="">No track</option>
                   <option v-for="t in tracks" :key="t.id" :value="t.id">{{ t.name }}</option>
                 </select>
               </div>
             </div>
             <div>
-              <span id="s-cover-label" class="lbl">Cover image</span>
+              <span id="s-cover-label" class="field-label">Cover image</span>
               <div class="flex items-center gap-3">
                 <img
                   v-if="coverId"
@@ -540,18 +538,13 @@ onBeforeRouteLeave(() =>
                 >
                 <button
                   type="button"
-                  class="btn-secondary h-9 px-3 text-[13px]"
+                  class="btn"
                   aria-describedby="s-cover-label"
                   @click="pickerOpen = true"
                 >
                   {{ coverId ? 'Change' : 'Choose' }}
                 </button>
-                <button
-                  v-if="coverId"
-                  type="button"
-                  class="btn-secondary h-9 px-3 text-[13px]"
-                  @click="coverId = null"
-                >
+                <button v-if="coverId" type="button" class="btn" @click="coverId = null">
                   Remove
                 </button>
               </div>
@@ -562,7 +555,9 @@ onBeforeRouteLeave(() =>
           <fieldset
             class="min-w-0 border border-b-border rounded-brand bg-b-card p-4 sm:p-5 content-start"
           >
-            <legend class="px-1 text-[13px] font-semibold text-b-ink">Tutorials, in order</legend>
+            <legend class="display float-left mb-3 w-full text-[17px] font-semibold">
+              Tutorials, in order
+            </legend>
             <SeriesPartsEditor
               v-model="items"
               :series-id="data?.id ?? null"
@@ -573,7 +568,7 @@ onBeforeRouteLeave(() =>
           <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              class="btn-primary h-10 px-5 text-[13.5px]"
+              class="btn btn-primary"
               :disabled="saving || (!dirty && !isNew) || data?.status === 'archived'"
             >
               {{ saving ? 'Saving…' : isNew ? 'Create the series' : 'Save a new version' }}
@@ -585,7 +580,7 @@ onBeforeRouteLeave(() =>
               v-if="message"
               :role="message.kind === 'err' ? 'alert' : 'status'"
               class="text-[13.5px]"
-              :class="message.kind === 'err' ? 'text-b-ink font-semibold' : 'text-b-ink2'"
+              :class="message.kind === 'err' ? 'font-medium text-st-danger' : 'text-b-ink2'"
             >
               <AppIcon
                 :icon="message.kind === 'err' ? 'error' : 'check_circle'"
@@ -627,7 +622,7 @@ onBeforeRouteLeave(() =>
               v-for="c in previewChoices"
               :key="c.which"
               type="button"
-              class="btn-secondary h-9 px-3 text-[13px]"
+              class="pick"
               :aria-pressed="previewWhich === c.which"
               @click="showPreview(c.which)"
             >
@@ -642,7 +637,7 @@ onBeforeRouteLeave(() =>
             class="border border-b-border2 rounded-brand overflow-hidden bg-b-surface"
           >
             <p
-              class="font-mono text-[11px] text-b-muted px-4 py-2 border-b border-b-border bg-b-card"
+              class="font-mono text-[12px] text-b-muted px-4 py-2 border-b border-b-border bg-b-card"
             >
               Preview of version {{ preview.preview_version_number }}
             </p>
@@ -662,85 +657,14 @@ onBeforeRouteLeave(() =>
 </template>
 
 <style scoped>
-.lbl {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--b-ink);
-  margin-bottom: 4px;
-}
 .hint {
-  font-size: 12px;
-  color: var(--b-muted);
   margin-top: 4px;
+  color: var(--b-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
-.field {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--b-border-2);
-  border-radius: var(--brand-radius);
-  background: var(--b-card);
-  color: var(--b-ink);
-  font-size: 14px;
-}
-.field.area {
-  height: auto;
-  padding: 8px 12px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.field:disabled {
-  background: var(--b-surface);
-  color: var(--b-ink-2);
-}
-.btn-primary {
-  background: var(--brand-primary);
-  color: var(--b-card);
-  border-radius: var(--brand-radius);
-  font-weight: 600;
-}
-.btn-primary:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.btn-secondary {
-  border: 1px solid var(--b-border-2);
-  border-radius: var(--brand-radius);
-  background: var(--b-card);
-  color: var(--b-ink);
-  font-weight: 600;
-}
-.btn-secondary:hover:not(:disabled) {
-  background: var(--b-surface);
-}
-.btn-secondary[aria-pressed='true'] {
-  background: var(--b-sky);
-  border-color: var(--b-ink-2);
-  color: var(--b-ink);
-}
-.btn-primary:focus-visible,
-.btn-secondary:focus-visible,
-.field:focus-visible,
-a:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--b-ink);
-  outline-offset: 2px;
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-.animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .animate-pulse {
-    animation: none;
-  }
+/* After a legend that sits inside its box */
+legend + * {
+  clear: both;
 }
 </style>

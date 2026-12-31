@@ -5,6 +5,9 @@ import type { ProcedureStep } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -53,13 +56,8 @@ function removeStep(idx: number) {
   pushSteps()
 }
 
-function moveStep(idx: number, dir: -1 | 1) {
-  const target = idx + dir
-  if (target < 0 || target >= localSteps.value.length) return
-  ;[localSteps.value[idx], localSteps.value[target]] = [
-    localSteps.value[target],
-    localSteps.value[idx],
-  ]
+function move(i: number, by: -1 | 1) {
+  localSteps.value = moved(localSteps.value, i, by)
   pushSteps()
 }
 
@@ -93,7 +91,7 @@ const DENSITIES = [
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -108,18 +106,16 @@ const DENSITIES = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <!-- Title -->
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Procedure title</div>
+                  <div class="insp-label">Procedure title</div>
                   <VTextField
+                    aria-label="Procedure title"
                     :model-value="p.title ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="e.g. Soldering the headers"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('title', v || undefined)"
                   />
                 </div>
@@ -127,44 +123,28 @@ const DENSITIES = [
                 <VDivider />
 
                 <!-- Display -->
-                <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wide">
-                  Display
-                </div>
+                <div class="insp-group">Display</div>
 
-                <div class="flex items-center justify-between py-0.5">
-                  <span class="text-[13px] text-gray-700">Show step numbers</span>
-                  <VSwitch
-                    :model-value="p.numbered !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('numbered', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show step numbers"
+                  :on="p.numbered !== false"
+                  @change="v => update('numbered', v ? undefined : false)"
+                />
 
-                <div class="flex items-center justify-between py-0.5">
-                  <span class="text-[13px] text-gray-700">Show connector line</span>
-                  <VSwitch
-                    :model-value="p.connector !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('connector', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show connector line"
+                  :on="p.connector !== false"
+                  @change="v => update('connector', v ? undefined : false)"
+                />
 
                 <div v-if="p.connector !== false">
-                  <div class="text-[11px] text-gray-500 mb-1">Connector colour</div>
+                  <div class="insp-label">Connector colour</div>
                   <VTextField
+                    aria-label="Connector colour"
                     :model-value="p.connector_color ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="grey-lighten-2"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('connector_color', v || undefined)"
                   >
                     <template v-if="p.connector_color" #append-inner>
@@ -181,15 +161,13 @@ const DENSITIES = [
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Step dot colour</div>
+                  <div class="insp-label">Step dot colour</div>
                   <VTextField
+                    aria-label="Step dot colour"
                     :model-value="p.step_color ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="primary"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('step_color', v || undefined)"
                   >
                     <template v-if="p.step_color" #append-inner>
@@ -206,17 +184,13 @@ const DENSITIES = [
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Dot size</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Dot size</div>
+                  <div class="insp-toggle" role="group" aria-label="Dot size">
                     <button
+                      type="button"
                       v-for="sz in SIZES"
                       :key="sz.value"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.step_size ?? 'default') === sz.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.step_size ?? 'default') === sz.value"
                       @click="update('step_size', sz.value === 'default' ? undefined : sz.value)"
                     >
                       {{ sz.label }}
@@ -225,17 +199,13 @@ const DENSITIES = [
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1.5">Density</div>
-                  <div class="flex gap-1">
+                  <div class="insp-label">Density</div>
+                  <div class="insp-toggle" role="group" aria-label="Density">
                     <button
+                      type="button"
                       v-for="d in DENSITIES"
                       :key="d.value"
-                      class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-                      :class="
-                        (p.density ?? 'default') === d.value
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      "
+                      :aria-pressed="(p.density ?? 'default') === d.value"
                       @click="update('density', d.value === 'default' ? undefined : d.value)"
                     >
                       {{ d.label }}
@@ -246,72 +216,36 @@ const DENSITIES = [
                 <VDivider />
 
                 <!-- Behaviour -->
-                <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wide">
-                  Behaviour
-                </div>
+                <div class="insp-group">Behaviour</div>
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Allow check-off</span>
-                    <p class="text-[10px] text-gray-400">Learners can mark steps as done</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.allow_check_off !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('allow_check_off', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Allow check-off"
+                  hint="Learners can mark steps as done"
+                  :on="p.allow_check_off !== false"
+                  @change="v => update('allow_check_off', v ? undefined : false)"
+                />
 
                 <template v-if="p.allow_check_off !== false">
-                  <div class="flex items-center justify-between py-0.5">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Require in order</span>
-                      <p class="text-[10px] text-gray-400">
-                        Lock each step until the previous is done
-                      </p>
-                    </div>
-                    <VSwitch
-                      :model-value="!!p.require_in_order"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('require_in_order', v || undefined)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Require in order"
+                    hint="Lock each step until the previous is done"
+                    :on="!!p.require_in_order"
+                    @change="v => update('require_in_order', v || undefined)"
+                  />
 
-                  <div class="flex items-center justify-between py-0.5">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Show progress bar</span>
-                      <p class="text-[10px] text-gray-400">X of Y steps complete</p>
-                    </div>
-                    <VSwitch
-                      :model-value="p.show_progress !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('show_progress', v ? undefined : false)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Show progress bar"
+                    hint="X of Y steps complete"
+                    :on="p.show_progress !== false"
+                    @change="v => update('show_progress', v ? undefined : false)"
+                  />
 
-                  <div class="flex items-center justify-between py-0.5">
-                    <div>
-                      <span class="text-[13px] text-gray-700">Persist progress</span>
-                      <p class="text-[10px] text-gray-400">Save to backend for logged-in users</p>
-                    </div>
-                    <VSwitch
-                      :model-value="p.persist_progress !== false"
-                      density="compact"
-                      hide-details
-                      color="primary"
-                      @update:model-value="v => update('persist_progress', v ? undefined : false)"
-                      inset
-                    />
-                  </div>
+                  <SwitchRow
+                    label="Persist progress"
+                    hint="Save to backend for logged-in users"
+                    :on="p.persist_progress !== false"
+                    @change="v => update('persist_progress', v ? undefined : false)"
+                  />
                 </template>
               </div>
             </VExpansionPanelText>
@@ -320,78 +254,67 @@ const DENSITIES = [
           <!-- ── Steps ── -->
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
-              Steps
-              <VChip size="x-small" class="ml-2" color="primary" variant="tonal">{{
-                localSteps.length
-              }}</VChip>
+              Steps<span class="insp-count">{{ localSteps.length }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2">
+              <div class="space-y-2">
                 <VExpansionPanels v-model="expandedSteps" multiple variant="accordion">
                   <VExpansionPanel
                     v-for="(step, idx) in localSteps"
                     :key="step.id"
                     :value="idx"
                     elevation="0"
-                    class="border border-gray-200 rounded-xl mb-1 overflow-hidden"
+                    class="border border-b-border rounded-brand mb-1 overflow-hidden"
                   >
                     <VExpansionPanelTitle class="py-2 px-3 min-h-0">
                       <div class="flex items-center gap-2 flex-1 min-w-0">
-                        <span class="text-[11px] font-bold text-gray-400 shrink-0">{{
+                        <span class="text-[12px] font-bold text-b-muted shrink-0">{{
                           idx + 1
                         }}</span>
-                        <span class="text-[12px] text-gray-700 truncate">{{
+                        <span class="text-[12px] text-b-ink2 truncate">{{
                           step.title || 'Untitled step'
                         }}</span>
                       </div>
                     </VExpansionPanelTitle>
                     <VExpansionPanelText>
-                      <div class="space-y-2.5 pb-1">
+                      <div class="space-y-2.5">
                         <!-- Title -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Title</div>
+                          <div class="insp-label">Title</div>
                           <VTextField
+                            aria-label="Title"
                             :model-value="step.title"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="Step title…"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateStepField(idx, 'title', v)"
                           />
                         </div>
 
                         <!-- Body -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Description</div>
+                          <div class="insp-label">Description</div>
                           <VTextarea
+                            aria-label="Description"
                             :model-value="step.body ?? ''"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             auto-grow
                             placeholder="Describe this step…"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateStepField(idx, 'body', v)"
                           />
                         </div>
 
                         <!-- Callout type -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1.5">Callout type</div>
-                          <div class="flex gap-1">
+                          <div class="insp-label">Callout type</div>
+                          <div class="insp-toggle" role="group" aria-label="Callout type">
                             <button
+                              type="button"
                               v-for="ct in CALLOUT_TYPES"
                               :key="ct.value"
-                              class="flex-1 py-1 rounded-lg border text-[11px] font-medium transition-colors"
-                              :class="
-                                (step.callout_type ?? 'none') === ct.value
-                                  ? 'border-blue-500 bg-blue-50 text-blue-700'
-                                  : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                              "
+                              :aria-pressed="(step.callout_type ?? 'none') === ct.value"
                               @click="updateStepField(idx, 'callout_type', ct.value)"
                             >
                               {{ ct.label }}
@@ -401,44 +324,42 @@ const DENSITIES = [
 
                         <!-- Callout text -->
                         <div v-if="step.callout_type && step.callout_type !== 'none'">
-                          <div class="text-[11px] text-gray-500 mb-1">Callout text</div>
+                          <div class="insp-label">Callout text</div>
                           <VTextarea
+                            aria-label="Callout text"
                             :model-value="step.callout_text ?? ''"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             auto-grow
                             placeholder="Callout message…"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateStepField(idx, 'callout_text', v)"
                           />
                         </div>
 
                         <!-- Image -->
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Image</div>
+                          <div class="insp-label">Image</div>
                           <div v-if="step.image_asset_id" class="mb-2">
                             <img
                               :src="`/media/${step.image_asset_id}`"
-                              class="w-full rounded-lg object-cover border border-gray-100"
+                              class="w-full rounded-brand object-cover border border-b-border"
                               style="max-height: 120px"
                             />
                           </div>
-                          <VBtn
-                            variant="tonal"
-                            color="primary"
-                            size="small"
-                            block
+                          <button
+                            type="button"
+                            class="btn btn-sm w-full"
                             @click="assetPickerStepIdx = idx"
                           >
-                            <AppIcon icon="image" class="text-[15px] mr-1" />
-                            {{ step.image_asset_id ? 'Change image…' : 'Choose image…' }}
-                          </VBtn>
+                            <AppIcon icon="image" size="16" />{{
+                              step.image_asset_id ? 'Change image…' : 'Choose image…'
+                            }}
+                          </button>
                           <button
+                            type="button"
+                            class="insp-action"
                             v-if="step.image_asset_id"
-                            class="w-full mt-1 text-[11px] text-red-400 hover:text-red-600 text-center"
                             @click="updateStepField(idx, 'image_asset_id', '')"
                           >
                             Remove image
@@ -447,15 +368,13 @@ const DENSITIES = [
 
                         <!-- Image caption -->
                         <div v-if="step.image_asset_id">
-                          <div class="text-[11px] text-gray-500 mb-1">Image caption</div>
+                          <div class="insp-label">Image caption</div>
                           <VTextField
+                            aria-label="Image caption"
                             :model-value="step.image_caption ?? ''"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             placeholder="Optional caption…"
-                            class="border rounded-lg border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateStepField(idx, 'image_caption', v)"
                           />
                         </div>
@@ -463,38 +382,19 @@ const DENSITIES = [
                         <!-- Step actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === 0"
-                              title="Move up"
-                              @click="moveStep(idx, -1)"
-                            >
-                              <AppIcon icon="arrow_upward" class="text-[14px]" />
-                            </VBtn>
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === localSteps.length - 1"
-                              title="Move down"
-                              @click="moveStep(idx, 1)"
-                            >
-                              <AppIcon icon="arrow_downward" class="text-[14px]" />
-                            </VBtn>
+                            <MoveButtons
+                              :index="idx"
+                              :count="localSteps.length"
+                              @move="by => move(idx, by)"
+                            />
                           </div>
-                          <VBtn
-                            size="x-small"
-                            variant="text"
-                            color="error"
+                          <button
+                            type="button"
+                            class="insp-action insp-danger"
                             @click="removeStep(idx)"
                           >
-                            <AppIcon icon="delete" class="text-[14px] mr-0.5" />
                             Remove
-                          </VBtn>
+                          </button>
                         </div>
                       </div>
                     </VExpansionPanelText>
@@ -502,12 +402,8 @@ const DENSITIES = [
                 </VExpansionPanels>
 
                 <!-- Add step -->
-                <button
-                  class="w-full py-2 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-1"
-                  @click="addStep"
-                >
-                  <AppIcon icon="add" class="text-[14px]" />
-                  Add step
+                <button type="button" class="add-row" @click="addStep">
+                  <AppIcon icon="add" size="16" />Add step
                 </button>
               </div>
             </VExpansionPanelText>

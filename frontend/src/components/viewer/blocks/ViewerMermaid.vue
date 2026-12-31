@@ -91,9 +91,9 @@ const outerStyle = computed(() => {
 const shellStyle = computed(() => {
   const s: Record<string, string> = {
     padding: '1rem',
-    borderRadius: '0.75rem',
-    border: '1px solid #e5e7eb',
-    background: '#f9fafb',
+    borderRadius: 'var(--brand-radius)',
+    border: '1px solid var(--b-border)',
+    background: 'var(--b-card)',
   }
   if (props.bgOverride) s.background = props.bgOverride
   if (props.borderWidth) {
@@ -115,8 +115,8 @@ const shellStyle = computed(() => {
   <div :style="outerStyle">
     <div :style="shellStyle">
       <!-- Empty state -->
-      <div v-if="!source?.trim()" class="text-center py-8 text-gray-600">
-        <AppIcon icon="schema" class="text-4xl block mb-2 text-gray-300" />
+      <div v-if="!source?.trim()" class="text-center py-8 text-b-muted">
+        <AppIcon icon="schema" class="text-4xl block mb-2 text-b-faint" />
         <span class="text-xs">No diagram source</span>
       </div>
 
@@ -125,27 +125,29 @@ const shellStyle = computed(() => {
         <div v-if="svgHtml" class="text-center" v-html="svgHtml" />
 
         <!-- Error -->
-        <div v-else-if="errMsg" class="text-center text-gray-600">
-          <AppIcon icon="schema" class="text-xl text-gray-300 block mb-1" />
-          <p class="text-xs text-red-400 mb-2">{{ errMsg }}</p>
-          <pre class="text-xs text-gray-500 text-left overflow-x-auto">{{ source }}</pre>
+        <div v-else-if="errMsg" class="text-center text-b-muted">
+          <AppIcon icon="schema" class="text-xl text-b-faint block mb-1" />
+          <p class="text-xs text-st-danger mb-2">{{ errMsg }}</p>
+          <pre class="text-xs text-b-muted text-left overflow-x-auto">{{ source }}</pre>
         </div>
 
         <!-- Loading / pending -->
-        <div v-else class="text-center text-gray-600">
-          <AppIcon icon="schema" class="text-2xl text-gray-300 block mb-2" />
-          <pre class="text-xs text-gray-500 text-left overflow-x-auto">{{ source }}</pre>
+        <div v-else class="text-center text-b-muted">
+          <AppIcon icon="schema" class="text-2xl text-b-faint block mb-2" />
+          <pre class="text-xs text-b-muted text-left overflow-x-auto">{{ source }}</pre>
         </div>
       </template>
 
       <!-- Caption -->
-      <p v-if="caption" class="text-xs text-gray-500 italic mt-3 text-center px-1">{{ caption }}</p>
+      <p v-if="caption" class="mt-3 text-center text-[13px] text-b-muted">{{ caption }}</p>
     </div>
   </div>
 </template>
 
 <style scoped>
 :deep(svg) {
+  display: block;
+  margin-inline: auto;
   max-width: 100%;
   height: auto;
 }

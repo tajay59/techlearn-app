@@ -29,6 +29,7 @@ export default defineConfig({
       thresholds: {
         'src/utils/blockMigrations.ts': { branches: 90 },
         'src/utils/wcagContrast.ts': { branches: 90 },
+        'src/utils/accessibilityChecks.ts': { branches: 90 },
         'src/composables/useApi.ts': { branches: 90 },
         'src/stores/builder.ts': { branches: 90 },
       },

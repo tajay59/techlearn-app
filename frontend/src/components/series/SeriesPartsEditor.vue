@@ -21,6 +21,8 @@ const STATUS_LABEL: Record<string, string> = {
 
 const live = ref('') // what a screen reader is told after a move
 const listEl = ref<HTMLOListElement | null>(null)
+const addListEl = ref<HTMLUListElement | null>(null)
+const searchEl = ref<HTMLInputElement | null>(null)
 
 async function focusRow(index: number, action: string) {
   await nextTick()
@@ -46,9 +48,12 @@ function move(index: number, by: -1 | 1) {
 
 function remove(index: number) {
   const it = items.value[index]
-  items.value = items.value.filter((_, i) => i !== index)
+  // `items` itself has the new list only after the next render
+  const left = items.value.filter((_, i) => i !== index)
+  items.value = left
   live.value = `${titleOf(it)} taken out of the series`
-  focusRow(Math.min(index, items.value.length - 1), 'remove')
+  if (left.length) focusRow(Math.min(index, left.length - 1), 'remove')
+  else searchEl.value?.focus()
 }
 
 const titleOf = (it: SeriesItemState) => it.current_title ?? it.title
@@ -90,7 +95,9 @@ const inSeries = computed(() => new Set(items.value.map(i => i.tutorial_id)))
 const offered = computed(() => addable.value.filter(t => !inSeries.value.has(t.id)))
 const elsewhere = (t: AddableTutorial) => !!t.series_id && t.series_id !== props.seriesId
 
-function add(t: AddableTutorial) {
+async function add(t: AddableTutorial) {
+  const at = offered.value.indexOf(t)
+  const part = items.value.length + 1
   items.value = [
     ...items.value,
     {
@@ -104,7 +111,13 @@ function add(t: AddableTutorial) {
       read_time_minutes: null,
     },
   ]
-  live.value = `${t.title} added as part ${items.value.length}`
+  live.value = `${t.title} added as part ${part}`
+  // The pressed button goes away: on to the next one that can be added, the
+  // one before it, or the search
+  await nextTick()
+  const rows = [...(addListEl.value?.children ?? [])].map(row => row.querySelector('button'))
+  const next = [...rows.slice(at), ...rows.slice(0, at).reverse()].find(b => b && !b.disabled)
+  ;(next ?? searchEl.value)?.focus()
 }
 
 defineExpose({ loadAddable })
@@ -192,6 +205,7 @@ defineExpose({ loadAddable })
       </p>
       <input
         id="series-add-search"
+        ref="searchEl"
         v-model="query"
         type="search"
         maxlength="100"
@@ -208,6 +222,7 @@ defineExpose({ loadAddable })
       </p>
       <ul
         v-else-if="offered.length"
+        ref="addListEl"
         class="mt-2 max-h-72 overflow-y-auto border border-b-border rounded-brand bg-b-card divide-y divide-b-border"
         aria-label="Tutorials you can add"
       >

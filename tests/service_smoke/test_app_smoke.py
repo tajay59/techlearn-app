@@ -90,3 +90,15 @@ def test_api_pages_follow_api_docs_enabled():
             out.stdout,
             out.stderr[-500:],
         )
+
+
+@pytest.mark.parametrize("name", ["kafka.producer", "kafka.consumer"])
+def test_kafka_clients_sign_in_with_the_services_settings(name: str):
+    if not Path(*name.split(".")).with_suffix(".py").is_file():
+        pytest.skip(f"no {name} here")
+    settings = importlib.import_module("config").settings
+    options = importlib.import_module(name).events._connection
+    assert (options["sasl_plain_username"], options["sasl_plain_password"]) == (
+        settings.kafka_username,
+        settings.kafka_password,
+    )

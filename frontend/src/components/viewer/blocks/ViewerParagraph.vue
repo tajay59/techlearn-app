@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { renderMarkdown } from '@/utils/markdown'
 import type { TextComponentConfig } from '@/types/blocks/textConfig'
 import { resolveResponsive } from '@/types/blocks/textConfig'
+import { usePageView } from '@/composables/usePageView'
+import { textStyle } from '@/utils/textStyle'
 
 const props = defineProps<{
   text?: string
@@ -25,55 +27,20 @@ const props = defineProps<{
   bgOverride?: string
 }>()
 
+const { screen, hides } = usePageView()
+
 // Sanitised, and escaped if sanitising isn't possible (Security model TH-13).
 const html = computed(() => renderMarkdown(props.textConfig?.content?.text ?? props.text ?? ''))
 
-function buildTextStyle(config: TextComponentConfig | undefined): Record<string, string> {
-  if (!config) return {}
-  const out: Record<string, string | undefined> = {}
-  const { typography: t, layout: l, appearance: a } = config
-  if (t) {
-    if (t.fontFamily) out.fontFamily = t.fontFamily
-    if (t.fontWeight) out.fontWeight = t.fontWeight
-    if (t.color) out.color = t.color
-    if (t.fontStyle) out.fontStyle = t.fontStyle
-    if (t.textDecoration) out.textDecoration = t.textDecoration
-    const fontSize = resolveResponsive(t.fontSize, 'desktop')
-    const lineHeight = resolveResponsive(t.lineHeight, 'desktop')
-    const letterSpacing = resolveResponsive(t.letterSpacing, 'desktop')
-    const alignment = resolveResponsive(t.alignment, 'desktop')
-    if (fontSize) out.fontSize = fontSize
-    if (lineHeight) out.lineHeight = lineHeight
-    if (letterSpacing) out.letterSpacing = letterSpacing
-    if (alignment) out.textAlign = alignment
-  }
-  if (l) {
-    const margin = resolveResponsive(l.margin, 'desktop')
-    const padding = resolveResponsive(l.padding, 'desktop')
-    const width = resolveResponsive(l.width, 'desktop')
-    if (margin) out.margin = margin
-    if (padding) out.padding = padding
-    // The author's width replaces the reading measure.
-    if (width) {
-      out.width = width
-      out['--prose-measure'] = 'none'
-    }
-  }
-  if (a) {
-    if (a.opacity !== undefined) out.opacity = String(a.opacity)
-    if (a.blendMode) out.mixBlendMode = a.blendMode
-  }
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Record<
-    string,
-    string
-  >
-}
-
 const effectiveAlignment = computed(
-  () => resolveResponsive(props.textConfig?.typography?.alignment, 'desktop') ?? props.alignment,
+  () => resolveResponsive(props.textConfig?.typography?.alignment, screen.value) ?? props.alignment,
 )
 
-const proseStyle = computed(() => buildTextStyle(props.textConfig))
+const proseStyle = computed(() => {
+  const style = textStyle(props.textConfig, screen.value)
+  // The author's width replaces the reading measure.
+  return style.width || style.maxWidth ? { ...style, '--prose-measure': 'none' } : style
+})
 
 const outerStyle = computed(() => ({
   margin:
@@ -104,13 +71,13 @@ const innerStyle = computed(() => {
     borderRadius: props.borderRadius || undefined,
     borderWidth: props.borderWidth || undefined,
     borderStyle: props.borderWidth ? (props.borderStyle ?? 'solid') : undefined,
-    borderColor: props.borderWidth ? (props.borderColor ?? '#000000') : undefined,
+    borderColor: props.borderWidth ? (props.borderColor ?? 'var(--b-ink)') : undefined,
   }
 })
 </script>
 
 <template>
-  <div :style="outerStyle">
+  <div v-if="!hides(textConfig?.responsive)" :style="outerStyle">
     <div :style="innerStyle">
       <div
         class="prose-content"
@@ -127,9 +94,15 @@ const innerStyle = computed(() => {
 
 <style scoped>
 .prose-content {
-  color: #374151;
-  line-height: 1.75;
-  font-size: 1rem;
+  color: var(--b-ink);
+  line-height: 1.7;
+  /* body-lg; a callout asks for less */
+  font-size: var(--prose-size, 1.125rem);
+}
+@media (max-width: 599.98px) {
+  .prose-content {
+    font-size: var(--prose-size, 1.0625rem);
+  }
 }
 .prose-content :deep(p) {
   margin: 0 0 1em;
@@ -139,25 +112,24 @@ const innerStyle = computed(() => {
 }
 .prose-content :deep(strong) {
   font-weight: 600;
-  color: #111827;
 }
 .prose-content :deep(em) {
   font-style: italic;
 }
 .prose-content :deep(a) {
-  color: #2563eb;
+  color: var(--brand-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .prose-content :deep(a:hover) {
-  color: #1d4ed8;
+  text-decoration-thickness: 2px;
 }
 .prose-content :deep(code) {
-  background: #f3f4f6;
+  background: var(--b-surface-2);
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--chip-radius);
   font-size: 0.875em;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 .prose-content :deep(ul),
 .prose-content :deep(ol) {
@@ -174,23 +146,22 @@ const innerStyle = computed(() => {
   margin: 0.25em 0;
 }
 .prose-content :deep(blockquote) {
-  border-left: 3px solid #e5e7eb;
+  border-left: 1px solid var(--b-border-2);
   margin: 1em 0;
   padding: 0.25em 1em;
-  color: #6b7280;
+  color: var(--b-muted);
   font-style: italic;
 }
 .prose-content :deep(h1),
 .prose-content :deep(h2),
 .prose-content :deep(h3),
 .prose-content :deep(h4) {
-  font-weight: 700;
-  color: #111827;
+  font-weight: 600;
   margin: 1.25em 0 0.5em;
 }
 .prose-content :deep(hr) {
   border: none;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--b-border);
   margin: 1.5em 0;
 }
 /* A readable measure: about 75 characters a line, however wide the canvas.

@@ -39,7 +39,7 @@ Each journey is drawn **as built**. Where a decision of 2026-12-16 changes a flo
 | Role | Who | In the app |
 |---|---|---|
 | Anonymous | Anyone without an account, most readers | Reads published tutorials, searches, browses the shop. Progress is kept on the device |
-| Learner (`student` or `viewer`) | Someone who signed up (`student`) or was invited as a reader (`viewer`) | As anonymous, plus polls, saved quiz scores and saved progress. The app treats both roles the same; PRD ACC-9 will merge them into `viewer` |
+| Learner (`viewer`) | Someone who signed up, or was invited as a reader | As anonymous, plus polls, saved quiz scores and saved progress |
 | Author | Writes tutorials, often an invited instructor | Creates and edits their own tutorials, submits them for review |
 | Editor | Reviews content | Edits any tutorial, approves or sends back, pushes fixes live, manages files and tracks |
 | Admin | Runs the platform | Everything: publishing, people, settings, theme, brokers, shop, analytics |
@@ -174,7 +174,7 @@ flowchart TD
   code -->|"8th digit typed or code pasted"| verify{"POST /auth/register/verify"}
   verify -->|"wrong or expired"| wrong["Toast; boxes cleared"] --> code
   code -->|"Resend (after 60 s)"| pre
-  verify -->|"201: signed in as student"| done["Step 3: Account created"]
+  verify -->|"201: signed in as viewer"| done["Step 3: Account created"]
   done -->|"Go to dashboard"| home["/ Home (FLOW-19)"]
   done -.-> copy["Copy this device's reading progress into the account (D-12)"]
   class home broken
@@ -210,7 +210,7 @@ flowchart TD
   inv -->|"link invalid or expired"| invbad["Ask an administrator for a new one; Log in link"]
   inv -->|"name and password; POST /auth/invite/accept"| invok{"Role?"}
   invok -->|"editor or admin: set up two-step sign-in first"| setup
-  invok -->|"student or viewer"| learn["/learn"]
+  invok -->|"viewer"| learn["/learn"]
   invok -->|"author, editor or admin"| dash["/dashboard"]
   class invalid broken
   classDef broken stroke:#c62828,stroke-width:3px
@@ -277,7 +277,7 @@ flowchart TD
 
 - **Two ways to create.** The Dashboard's dialog creates the tutorial and opens the builder properly. The "New tutorial" links elsewhere open `/builder/new`, whose dialog creates the tutorial and then opens it in the same way (FLOW-3, fixed in PR #60).
 - **The toolbar** shows the status, a save indicator, Undo and Redo, Preview (desktop and mobile), Details, Versions, Assets, Fonts, Save, **Submit for review** (draft) and **Push live** (published). Submit is shown to editors and admins, and Push live to authors, although the server refuses them (FLOW-11).
-- **The save indicator** shows "Saving…" and "Saved", but nothing once the author changes something after the last save, so unsaved changes aren't visible (FLOW-9).
+- **The save indicator** shows "Saving…", "Saved", "Unsaved" while changes are only on this device, and "Save failed: try again" until a save succeeds. Nothing warns of leaving the builder with unsaved changes (FLOW-9).
 - **Details** sets the title, web address, track, difficulty, tags and description. Authors change them, and the fonts, only while the tutorial is a draft; editors and admins can at any time, live at once on a published tutorial. The address is fixed from the first publication on.
 - **Versions** lists saved versions, compares two, and restores one as a new version.
 - **Leaving** releases the lock, also when the tab is closed. There is no warning about unsaved changes; they stay in the browser and come back through recovery (5.7).
@@ -313,7 +313,7 @@ flowchart TD
 
 - **Who does what** (PRD PUB-1 to PUB-5): the author submits, whatever their role (an admin, once the author's account is deleted); another editor or admin approves or requests changes; only an admin publishes, unpublishes, archives or brings back from the archive; an editor or admin pushes fixes to a published tutorial live.
 - **Where the actions are.** Approve and Request changes: the review page, the Dashboard and Admin › Tutorials. Publish: the review page, the Dashboard and Admin › Tutorials. Unpublish, Archive and Delete: the Dashboard (Delete only) and Admin › Tutorials, for admins.
-- **Delete** is offered for a tutorial in any status (DATA-8). It removes the tutorial with its versions, readers' progress, the notifications about it and its editing lock (Data Schema 13.4); asset references stay. Data Schema D-5 allows deleting archived tutorials only, with everything linked to them.
+- **Delete** is offered for an archived tutorial only: archive it first. It removes the tutorial for good with everything linked to it, all its versions included, and can't be undone (Data Schema 13.4, D-5). A series is the same.
 - **A wrong state** (for example approving a tutorial someone else already sent back) shows the server's message in a toast.
 
 **Decided:**
@@ -385,7 +385,7 @@ flowchart TD
 |---|---|---|
 | Invite someone | Admin › Users › Invite | Name, e-mail, role → invitation e-mail with a 7-day link (5.2) |
 | Change a role | Admin › Users | Pick the role → confirm. Signs the person out everywhere; the new role applies when they sign in again, and the old one stops within 15 minutes |
-| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting removes the person's account, progress, notifications and e-mail records; their tutorials stay (Data Schema 13.3) |
+| Deactivate, delete | Admin › Users | Confirm dialog. Deactivated people can't renew their session. Deleting erases the person's data, progress, notifications and e-mail records; their tutorials and files stay, with their name (Data Schema 13.3) |
 | Release a lock | Admin › Overview, or Admin › Tutorials › Locks | Force-release. If the author's builder is still open, it takes the lock back at its next renewal, within 5 minutes, unless someone else took it first (FLOW-20). The author isn't notified (PRD NTF-5) |
 | Publish, unpublish, archive, delete | Admin › Tutorials, Dashboard, Review | 5.5 |
 | Tracks | Admin › Tutorials › Tracks | Add, edit, delete, order |
@@ -394,7 +394,7 @@ flowchart TD
 | Site settings | Admin › Settings | Site name and description, sign-up on or off, home-page banners |
 | Theme | Admin › Theme | Colours and fonts for the whole site |
 | Usage | Admin › Analytics | Readers, completions and time per tutorial (signed-in learners only) |
-| History | Admin › Audit log | Workflow notifications, read as a history (DATA-11) |
+| History | Admin › Audit log | Who did what, and when, from the audit log (Data Schema 5.18) |
 
 ### 5.10 Series (#83)
 
@@ -451,7 +451,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 - **Who:** everyone; only published tutorials. **Header:** its own bar: back to Learn, progress bar, Edit (authors and up).
 - **From:** Home, Learn, Search, Shop, Dashboard, Admin › Tutorials and Analytics, shared links.
 - **Series bar** (#83): when the tutorial is a part of a published series, a bar at the top ("Part n of m", the series link, a note when an earlier part isn't finished) and previous and next links at the end (5.10).
-- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (meant for signed-in readers, PRD LRN-5); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
+- **Actions:** read; quizzes (anyone; signed out, "Sign in to save your score" → Log in and back); polls (signed out, "Log in to participate"; one final vote, and the results as the author set them, PRD LRN-6); live blocks; Edit → Builder (FLOW-11); at the end, back to Learn.
 - **States:** loading; not found → "Page not found" (F-3); other errors → "This tutorial couldn’t be loaded" over an empty page; "Resuming at n%"; "complete".
 
 #### 6.6 Log in `/login`
@@ -481,7 +481,7 @@ For each screen: who can open it, how people get there, what they can do and whe
 #### 6.11 Dashboard `/dashboard`
 - **Who:** authors, editors, admins. **From:** site header; after accepting an invitation; the builder's exits.
 - **Shows:** the tutorials the person may work on, with status.
-- **Actions:** New tutorial (dialog) → Builder; Edit → Builder; Submit (drafts; shown to editors and admins too, FLOW-11); Review → Review page; Approve, Request changes (editors, admins); Publish, Unpublish (admins); View → the tutorial; Delete (admins, any status: DATA-8).
+- **Actions:** New tutorial (dialog) → Builder; Edit → Builder; Submit (drafts; shown to editors and admins too, FLOW-11); Review → Review page; Approve, Request changes (editors, admins); Publish, Unpublish (admins); View → the tutorial; Delete (admins, archived ones only).
 - **Series** (#83): a Series section above the tutorials, with New series and, per series, Edit (or Review, for editors and admins when it is in review) and View when published → the series editor or page.
 - **States:** loading; "No tutorials yet"; action results and errors as toasts.
 
@@ -580,7 +580,7 @@ Found while mapping the flows, against `07cb12e`. Severity: **High** breaks a ma
 | FLOW-6 | Medium | Decided (F-8) | The MQTT admin page never shows a broker's ID, and the block settings ask for it | Authors can't connect a live block without help from the browser's developer tools | A broker picker in the block settings |
 | FLOW-7 | Medium | Decided (F-5) | Request changes takes no reason and sends no notification | The author finds the tutorial back in draft with no idea why | Required reason, notification, banner in the builder |
 | FLOW-8 | Medium | Decided (F-6) | Submit for review submits the last saved version; changes made since aren't saved or mentioned | The reviewer sees an older version than the author thinks | Save, then submit, in one step |
-| FLOW-9 | Medium | Partly fixed: save errors are shown ([PR #60](https://github.com/tajay59/techlearn/pull/60)); the rest decided (F-7) | Save failures show nothing, and the indicator shows nothing once there are unsaved changes after a save | Authors believe work is saved when it isn't | Show "Unsaved changes" and save errors; warn before leaving |
+| FLOW-9 | Medium | Partly fixed: save errors are shown ([PR #60](https://github.com/tajay59/techlearn/pull/60)), and the indicator shows unsaved changes and failed saves; the warning before leaving is decided (F-7) | Save failures show nothing, and the indicator shows nothing once there are unsaved changes after a save | Authors believe work is saved when it isn't | Show "Unsaved changes" and save errors; warn before leaving |
 | FLOW-10 | Low | Open | After the lock is lost, the banner says to save and then refresh, but saving without the lock fails | Confusing; the work is safe in the browser and comes back after refreshing | Say "Refresh to continue; your changes are kept on this device" |
 | FLOW-11 | Medium | Open | Buttons for actions the server refuses: Submit for editors and admins (builder, Dashboard; an admin may use it only when the author's account is deleted), Push live for authors (builder), Edit for authors on others' tutorials | "Submit failed" or "Push to live failed" after a save, or "Could not open builder" | Show actions only to roles that may take them (C-3) |
 | FLOW-12 | Low | Partly fixed | Every sign-in failure says "Invalid email or password". Kong's rate limit now says how long to wait, on every page | A locked or deactivated person, or someone offline, retries in vain and may lock the account | Say when the account is locked (and for how long), deactivated, or the network is down |
@@ -617,7 +617,7 @@ Made by the product owner on 2026-12-16 while this document was written.
 | C-1 | Journeys are drawn as built; decided changes are listed under each journey and marked with dashed borders in the diagrams |
 | C-2 | Diagrams are Mermaid flowcharts in the Markdown, so they live and change with the text |
 | C-3 | A button appears only for roles the server allows to take the action (FLOW-11) |
-| C-4 | A learner (`student` or `viewer`) is one role in every flow, ahead of PRD ACC-9 |
+| C-4 | A learner is one role, `viewer`, in every flow (PRD ACC-9) |
 | C-5 | While offline, a banner says so, and the builder says changes are kept on this device |
 | C-6 | When the session ends, the app says so and offers Log in, returning to the same page |
 

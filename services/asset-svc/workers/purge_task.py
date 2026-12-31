@@ -6,6 +6,7 @@ import structlog
 
 from celery_app import celery_app
 from config import settings
+from techlearn_common.audit import record_sync
 from utils.storage_refs import delete_asset_files_sync
 
 logger = structlog.get_logger()
@@ -25,7 +26,8 @@ def purge_trash():
     for asset in assets:
         asset_id = asset["_id"]
         # Document first, then the files no other asset holds (DATA-1).
-        db.assets.delete_one({"_id": asset_id})
+        if db.assets.delete_one({"_id": asset_id}).deleted_count:
+            record_sync(db, None, "asset.purge", asset_id)
         db.asset_refs.delete_many({"asset_id": asset_id})
         delete_asset_files_sync(db, asset)
 
@@ -72,8 +74,9 @@ def recover_stuck_pending():
     for asset in stuck:
         from workers.transcode_task import transcode_video
 
+        uploader = asset.get("uploaded_by")
         transcode_video.delay(
-            asset["_id"], asset["storage_path"], asset.get("uploaded_by")
+            asset["_id"], asset["storage_path"], str(uploader) if uploader else None
         )
     if stuck:
         logger.info("recover_stuck_pending: re-queued %d videos", len(stuck))

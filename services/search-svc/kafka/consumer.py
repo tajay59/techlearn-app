@@ -43,7 +43,13 @@ async def _update_search_text(tutorial_id: str):
 
 
 events = EventConsumer(
-    settings.kafka_bootstrap_servers, get_db, "search-svc", TOPICS, _handle
+    settings.kafka_bootstrap_servers,
+    get_db,
+    "search-svc",
+    TOPICS,
+    _handle,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
 )
 start = events.start
 stop = events.stop

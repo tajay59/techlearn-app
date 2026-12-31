@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { computed } from 'vue'
-import { safeLink } from '@/utils/safeUrl'
+import { safeFile, safeLink } from '@/utils/safeUrl'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
 import { textOn } from '@/utils/cssColour'
@@ -16,6 +17,38 @@ const textStyle = computed(() => {
   if (variant !== 'elevated' && variant !== 'flat') return undefined
   return { color: textOn(colour(p.value.color), 'var(--b-surface)') }
 })
+
+/** The corners an author chose; without a choice, the theme's (plugins/vuetifyTheme.ts). */
+const CORNERS: Record<string, string> = {
+  '0': '0px',
+  xs: '2px',
+  sm: '4px',
+  md: '6px',
+  lg: '8px',
+  xl: '12px',
+  pill: '9999px',
+}
+const corners = computed(() => CORNERS[String(p.value.rounded)] ?? undefined)
+
+const action = computed(() => p.value.action_type ?? 'url')
+const href = computed(() => {
+  if (action.value === 'url') return safeLink(p.value.url)
+  if (action.value === 'download') return safeFile(p.value.url)
+  return undefined
+})
+
+/** To another block of the page; the keyboard goes on from there. */
+function onClick() {
+  if (action.value !== 'scroll' || !p.value.url) return
+  const target = [...document.querySelectorAll<HTMLElement>('[data-block-id]')].find(
+    el => el.dataset.blockId === p.value.url,
+  )
+  if (!target) return
+  const calm = calmMotion()
+  target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+  target.tabIndex = -1
+  target.focus({ preventScroll: true })
+}
 
 const wrapperClass = computed(() => {
   if (p.value.block) return 'w-full'
@@ -33,11 +66,13 @@ const wrapperClass = computed(() => {
       :color="colour(p.color)"
       :style="textStyle"
       :size="p.size || 'default'"
-      :rounded="p.rounded || undefined"
+      :rounded="corners"
       :elevation="p.elevation ?? undefined"
       :block="p.block || false"
-      :href="p.action_type === 'url' ? safeLink(p.url) : undefined"
-      :target="p.action_type === 'url' && p.new_tab ? '_blank' : undefined"
+      :href="href"
+      :target="action === 'url' && p.new_tab ? '_blank' : undefined"
+      :download="action === 'download' && href ? '' : undefined"
+      @click="onClick"
     >
       <template v-if="p.icon_start" #prepend>
         <AppIcon :icon="p.icon_start" class="text-[18px]" />

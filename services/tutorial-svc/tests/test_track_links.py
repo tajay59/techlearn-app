@@ -11,11 +11,6 @@ from routers import tracks as routes
 TRACK_ID = ObjectId()
 
 
-class Result:
-    def __init__(self, deleted=1):
-        self.deleted_count = deleted
-
-
 class FakeTracks:
     def __init__(self, track):
         self.track = track
@@ -26,8 +21,8 @@ class FakeTracks:
         self.track.update(update["$set"])
         return before if return_document is False else dict(self.track)
 
-    async def delete_one(self, query):
-        return Result(1 if query == {"_id": TRACK_ID} else 0)
+    async def find_one_and_delete(self, query):
+        return self.track if query == {"_id": TRACK_ID} else None
 
 
 class FakeTutorials:

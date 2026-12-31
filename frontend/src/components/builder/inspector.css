@@ -1,0 +1,298 @@
+/* The settings of a block (BlockDrawer.vue). Dense on purpose: an author sees
+   as many settings as fit, in one set of sizes. */
+.inspector {
+  font-size: 13.5px;
+}
+
+/* The name above a field, the note below it, a group of settings */
+.insp-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--b-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+/* The name of a few fields together */
+.insp-group {
+  margin-bottom: 8px;
+  color: var(--b-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.insp-name {
+  color: var(--b-ink-2);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.insp-hint {
+  margin-top: 4px;
+  color: var(--b-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.insp-value {
+  flex: none;
+  color: var(--b-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+.insp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+.insp-part {
+  padding-top: 16px;
+  border-top: 1px solid var(--b-border);
+}
+/* A small action beside a name */
+.insp-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--b-ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.insp-action:hover {
+  color: var(--b-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.insp-action[aria-disabled='true'] {
+  color: var(--b-faint);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* A colour, as the browser's own picker shows it */
+.insp-swatch {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--b-subtle);
+  border-radius: var(--chip-radius);
+  background: var(--b-card);
+  cursor: pointer;
+}
+.insp-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.insp-swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 2px;
+}
+
+/* One of a few: buttons in a grid, or joined in one bar. aria-pressed says which. */
+.insp-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--b-border-2);
+  border-radius: var(--chip-radius);
+  background: var(--b-card);
+  color: var(--b-ink-2);
+  cursor: pointer;
+}
+.insp-cell:hover {
+  background: var(--b-surface-2);
+}
+.insp-cell[aria-pressed='true'] {
+  border-color: var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary) 8%, var(--b-card));
+  color: var(--b-ink);
+}
+.insp-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--brand-radius);
+  background: var(--b-surface-2);
+}
+.insp-toggle > button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--chip-radius);
+  color: var(--b-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.insp-toggle > button[aria-pressed='true'] {
+  border-color: var(--b-border-2);
+  background: var(--b-card);
+  color: var(--b-ink);
+}
+
+/* Nothing chosen from the library yet */
+.insp-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 1px dashed var(--b-subtle);
+  border-radius: var(--brand-radius);
+  background: var(--b-surface);
+  color: var(--b-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.insp-pick:hover {
+  background: var(--b-surface-2);
+}
+
+/* An item of a list the author edits: a question, a slide, a row */
+.insp-item {
+  border: 1px solid var(--b-border-2);
+  border-radius: var(--brand-radius);
+  background: var(--b-card);
+}
+
+/* Vuetify's parts, at the drawer's size */
+.inspector .v-tabs {
+  border-bottom: 1px solid var(--b-border);
+}
+.inspector .v-tab {
+  font-size: 13.5px;
+}
+.inspector .v-expansion-panel {
+  background: transparent;
+}
+.inspector .v-expansion-panel + .v-expansion-panel {
+  border-top: 1px solid var(--b-border);
+}
+.inspector .v-expansion-panel::after,
+.inspector .v-expansion-panel__shadow {
+  display: none;
+}
+.inspector .v-expansion-panels:not(.insp-nested) {
+  border-bottom: 1px solid var(--b-border);
+}
+.inspector .v-expansion-panel-title {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.inspector .v-expansion-panel-title__overlay {
+  background: transparent;
+}
+.inspector .v-expansion-panel-text__wrapper {
+  padding: 4px 16px 20px;
+}
+.inspector .insp-flush > .v-expansion-panel-text__wrapper {
+  padding: 0;
+}
+.inspector .v-field {
+  font-size: 13.5px;
+}
+.inspector .v-field__input {
+  min-height: 34px;
+  padding-block: 6px;
+}
+.inspector .v-slider,
+.inspector .v-switch {
+  flex: none;
+}
+.inspector .v-slider {
+  flex: 1;
+}
+
+/* "Add block" and "Add item" on the canvas */
+.add-row {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--b-subtle);
+  border-radius: var(--brand-radius);
+  color: var(--b-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.add-row:hover {
+  border-style: solid;
+  background: var(--b-surface-2);
+  color: var(--b-ink);
+}
+
+/* Four short values in one line */
+.inspector .insp-tight .v-field__input {
+  padding-inline: 8px;
+}
+
+/* An icon that acts on one item of a list */
+.insp-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--chip-radius);
+  color: var(--b-muted);
+  cursor: pointer;
+}
+.insp-icon:hover:not(:disabled) {
+  background: var(--b-surface-2);
+  color: var(--b-ink);
+}
+.insp-icon.insp-remove:hover:not(:disabled) {
+  background: var(--st-danger-tint);
+  color: var(--st-danger);
+}
+.insp-icon:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+/* The number of items, beside a group's name */
+.insp-count {
+  margin-right: auto;
+  margin-left: 6px;
+  color: var(--b-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+/* Buttons in the line of a group's title: beside its button, not inside it */
+.inspector .v-expansion-panel {
+  position: relative;
+}
+.insp-actions {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 44px;
+  display: flex;
+  height: 44px;
+  align-items: center;
+}
+.inspector .v-expansion-panel-title:has(+ .insp-actions) {
+  padding-right: 160px;
+}
+.inspector .v-expansion-panel-title:has(+ .insp-actions) .v-expansion-panel-title__icon {
+  position: absolute;
+  right: 16px;
+}
+.insp-action.insp-danger {
+  color: var(--st-danger);
+}

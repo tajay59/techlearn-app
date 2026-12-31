@@ -4,8 +4,13 @@
 # stack-smoke-test.sh left running with KEEP_STACK=1.
 #
 #   scripts/ci/browser-tests.sh chromium             # and the phone (pull requests)
-#   scripts/ci/browser-tests.sh all                  # and Firefox and WebKit (main)
+#   scripts/ci/browser-tests.sh all                  # and Firefox and WebKit (main),
+#                                                    # with the slow tests (@main)
 #   scripts/ci/browser-tests.sh chromium -g TC-PUB   # the rest goes to Playwright
+#
+# With `all`, it then runs the fault test, by itself: one part of the stack stops at a
+# time, and readers must be able to go on reading (e2e/tests/faults.spec.ts).
+# With arguments of your own, only what they choose runs.
 #
 # It adds the test layer (docker-compose.test.yml: mail catcher, test broker,
 # HTTPS) to the running stack, loads the seed (tests/seed/) and runs e2e/. The
@@ -21,9 +26,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 browsers=(--project=chromium --project=phone)
+faults=
 case "${1:-}" in
-  chromium) ;;
-  all) browsers+=(--project=firefox --project=webkit) ;;
+  chromium) browsers+=(--grep-invert=@main) ;;
+  all) browsers+=(--project=firefox --project=webkit); faults=1 ;;
   *) echo "usage: $0 chromium|all [Playwright arguments]" >&2; exit 2 ;;
 esac
 shift
@@ -62,4 +68,17 @@ log "Loading the seed"
 
 log "Browser tests at $https"
 cd e2e
-BASE_URL="$https" npx playwright test "${browsers[@]}" "$@"
+export BASE_URL="$https"
+npx playwright test "${browsers[@]}" "$@"
+
+if [[ $faults && $# -eq 0 ]]; then
+  log "Fault test: readers go on reading while a part is down"
+  # Its report goes beside the others', which a second run would delete.
+  PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/faults npx playwright test \
+    --project=faults --workers=1 --output=test-results/faults
+fi
+cd ..
+
+# The seed's documents, and all that the tests made (DATA_SCHEMA D-8).
+log "Checking the stored documents against their schemas"
+docker compose exec -T tutorial-svc python - < scripts/data/check_documents.py

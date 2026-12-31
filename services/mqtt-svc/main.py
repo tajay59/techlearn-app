@@ -4,10 +4,12 @@ from fastapi import FastAPI
 
 from config import settings
 from db import mongodb, redis
+from db.indexes import INDEXES
 from routers import brokers
 from services import subscriber
 from services.crypto import validate_fernet_key
 from techlearn_common.bodies import LargeBodiesNeedSignIn
+from techlearn_common.indexes import ensure_indexes
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
@@ -20,6 +22,7 @@ configure_logging()
 async def lifespan(app: FastAPI):
     validate_fernet_key()
     await mongodb.connect()
+    await ensure_indexes(mongodb.get_db(), INDEXES)
     await redis.connect()
     await subscriber.start()
     yield

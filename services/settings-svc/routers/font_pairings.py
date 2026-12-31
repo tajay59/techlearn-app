@@ -3,6 +3,7 @@ from pydantic import BaseModel, field_validator
 from pymongo.errors import DuplicateKeyError
 
 from db.mongodb import get_db
+from techlearn_common.audit import record
 from techlearn_common.mongo import object_id
 from techlearn_common.problems import Problem
 from utils.auth import get_current_user
@@ -32,6 +33,10 @@ class FontPairUpdate(BaseModel):
         if not 0 <= v <= 100:
             raise ValueError("score must be 0–100")
         return v
+
+
+def _name(pair: dict) -> str:
+    return f"{pair['font_a']} + {pair['font_b']}"
 
 
 def _out(doc: dict) -> dict:
@@ -69,6 +74,13 @@ async def create_pairing(
     except DuplicateKeyError as exc:  # added by another request since the check
         raise Problem("already-exists", "Pairing already exists") from exc
     doc = await db.font_pairings.find_one({"_id": result.inserted_id})
+    await record(
+        db,
+        current_user,
+        "font_pairing.create",
+        result.inserted_id,
+        name=_name({"font_a": a, "font_b": b}),
+    )
     return _out(doc)
 
 
@@ -83,13 +95,21 @@ async def update_pairing(
     if role != "admin":
         raise HTTPException(status_code=403)
     oid = object_id(pairing_id, "Pairing not found")
-    result = await db.font_pairings.update_one(
+    before = await db.font_pairings.find_one_and_update(
         {"_id": oid}, {"$set": {"score": body.score}}
     )
-    if result.matched_count == 0:
+    if before is None:
         raise HTTPException(status_code=404, detail="Pairing not found")
-    doc = await db.font_pairings.find_one({"_id": oid})
-    return _out(doc)
+    if before.get("score") != body.score:
+        await record(
+            db,
+            current_user,
+            "font_pairing.update",
+            oid,
+            name=_name(before),
+            changed_fields=["score"],
+        )
+    return _out({**before, "score": body.score})
 
 
 @router.delete("/{pairing_id}", status_code=204)
@@ -102,6 +122,7 @@ async def delete_pairing(
     if role != "admin":
         raise HTTPException(status_code=403)
     oid = object_id(pairing_id, "Pairing not found")
-    result = await db.font_pairings.delete_one({"_id": oid})
-    if result.deleted_count == 0:
+    deleted = await db.font_pairings.find_one_and_delete({"_id": oid})
+    if deleted is None:
         raise HTTPException(status_code=404, detail="Pairing not found")
+    await record(db, current_user, "font_pairing.delete", oid, name=_name(deleted))

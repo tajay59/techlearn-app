@@ -53,7 +53,7 @@ Make it easy to learn electronics, IoT and software engineering by building real
 | Publishing | A published tutorial must be unpublished before it can change | Full review for first publication; editors and admins can push later fixes live without another review |
 | Styling | Global theme only; no per-block colour or font overrides (AC-10) | Per-block styling is a feature; the theme sets the defaults |
 | Polls | Login required to take part | Kept; in addition, votes are counted, and the author chooses for each poll who sees the results |
-| Roles | Admin, author, editor, viewer / student | One reader role, `viewer`; the `student` role is removed |
+| Roles | Admin, author, editor, viewer / student | One reader role, `viewer`; `student` is gone |
 | Search engines | Not stated | Public pages are delivered fully built by the server, so search engines and link previews read the whole page |
 | Licence | Not stated | Text and images under CC BY-NC-SA 4.0, code under MIT; invited instructors keep copyright and license their tutorials to TechLearn |
 | Notifications | In-app only, no e-mail | Workflow notifications stay in-app; e-mail is used only for account events (sign-up code, password reset, invitation) |
@@ -92,7 +92,7 @@ Speed and availability targets (page load, search time, live-data delay, uptime)
 | **Editor** | A trusted reviewer | Review submissions, send them back with feedback or approve them, and fix published tutorials quickly |
 | **Admin** | Runs the platform | Publish, manage people and roles, set the look of the site, connect MQTT brokers, run the shop catalogue, and see how tutorials are used |
 
-Account roles today are `student` (everyone who signs up), `viewer`, `author`, `editor` and `admin`; `student` and `viewer` give the same access. The product owner decided on 2026-12-15 to keep one reader role, `viewer`, and to remove `student` (ACC-9).
+Account roles are `viewer` (everyone who signs up), `author`, `editor` and `admin`. A second reader role, `student`, gave the same access; the product owner decided on 2026-12-15 to keep `viewer` alone (ACC-9).
 
 ---
 
@@ -129,9 +129,9 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | LRN-2 | signed-in learner | have my progress saved to my account and resume where I left off on any device | Must | Live | |
 | LRN-3 | signed-in learner | see the tutorials I have started and finished, and resume one from my profile | Should | Live | |
 | LRN-4 | reader | answer quizzes and see my result, and have the score saved when I'm signed in | Must | Live | Until 2026-12-21 only signed-in learners could answer |
-| LRN-5 | reader without an account | answer a quiz and be told that signing in saves the score; see "Log in to participate" on a poll, not an error | Must | Partial | Quizzes do. Polls don't ask anyone to sign in: anyone can vote (LRN-6) |
-| LRN-6 | signed-in learner | vote in a poll and, where the author allows it, see how everyone voted | Should | Partial | A vote isn't saved anywhere, not even in the reader's browser: it is gone when the page reloads, the results show only the reader's own choice, and "Vote again" lets anyone vote as often as they like. Decision of 2026-12-15: in each poll's settings, the author chooses whether results are shown to everyone, to voters only, or to nobody |
-| LRN-7 | signed-in learner | have my flashcard and step-by-step procedure progress saved | Should | Partial | Saving works, but tutorials that use the flashcard deck block can't be saved at the moment (BLK-1) |
+| LRN-5 | reader without an account | answer a quiz and be told that signing in saves the score; see "Log in to participate" on a poll, not an error | Must | Partial | Quizzes do. Polls do on `main`, Live once deployed |
+| LRN-6 | signed-in learner | vote in a poll and, where the author allows it, see how everyone voted | Should | Planned | Built on `main`, Live once deployed: one vote per person, which is final. Decision of 2026-12-15: in each poll's settings, the author chooses whether results are shown to everyone, to voters only, or to nobody |
+| LRN-7 | signed-in learner | have my flashcard and step-by-step procedure progress saved | Should | Partial | Saving works. On `main`, Live once deployed: starting a deck over is saved too, and the page says when a change couldn't be saved |
 
 ### 6.3 Accounts and access
 
@@ -145,7 +145,7 @@ Account roles today are `student` (everyone who signs up), `viewer`, `author`, `
 | ACC-6 | user | edit my profile | Should | Partial | The profile page shows reading progress but can't change anything; only an admin can change a user's details |
 | ACC-7 | user | delete my account and its data myself | Should | Planned | Only an admin can delete an account today |
 | ACC-8 | admin | invite people by e-mail with a role, including outside instructors as authors | Must | Live | Since 2026-12-16 the invitation e-mail has a link, valid for 7 days, where the invited person sets a password. Before, the account had no password and an admin had to step in (TAD RISK-24) |
-| ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Sign-up gives `student` today; `student` is removed and existing student accounts become viewers |
+| ACC-9 | admin | have one reader role, `viewer`, that everyone who signs up gets | Should | Planned | Decision of 2026-12-15. Built on `main`, Live once deployed: accounts that hold `student` count as viewers, and `scripts/migrations/0010-reader-role.py` changes them |
 | ACC-10 | admin or editor | confirm every sign-in with a code from an authenticator app, and have recovery codes in case I lose my phone | Must | Live | Decision of 2026-12-15; editors too, and anyone may turn it on. How it works: [TRD](TRD.md) SEC-9, [ADR-0031](adr/0031-second-factor-for-admins-and-editors.md) |
 
 ### 6.4 Authoring
@@ -202,7 +202,7 @@ A series is one project split into several tutorials, for example "Build a weath
 |---|---|---|---|---|---|
 | MED-1 | author | upload images that are optimised for the web automatically | Must | Live | |
 | MED-2 | author | upload a video, have it converted for web playback in the background, be told when it is ready or has failed, and retry a failure | Must | Live | |
-| MED-3 | admin | set the largest video file authors may upload | Must | Partial | The setting can be saved on the admin Settings page but isn't applied; uploads are checked against a server setting instead (500 MB by default) |
+| MED-3 | admin | set the largest video file authors may upload | Must | Partial | The setting can be saved on the admin Settings page. On `main`, Live once deployed: it is applied to every upload, up to 590 MB. Up to 0.14.0, uploads are checked against a server setting instead (500 MB by default) |
 | MED-4 | author | embed a YouTube or Vimeo video | Must | Live | Only embed addresses play (`youtube.com/embed/…`, `player.vimeo.com/…`), as the field's hint says; an ordinary watch link or a `youtu.be` link shows the video site's error instead. The video frame takes any address and isn't sandboxed (PLT-2, TAD RISK-38). On `main` ([PR #60](https://github.com/tajay59/techlearn/pull/60)), not yet deployed: watch, share and Vimeo page links work, only YouTube and Vimeo are framed, and the frame is sandboxed |
 | MED-5 | author | add PDFs and files for readers to download | Should | Live | |
 | MED-6 | author or admin | manage uploads in a library: tag, search, see where each file is used, move to trash, restore, delete for good | Should | Live | |
@@ -217,7 +217,7 @@ A series is one project split into several tutorials, for example "Build a weath
 | PUB-4 | reader | never see a tutorial, or a change, that hasn't been through review or been pushed live by an editor or admin | Must | Partial | Since 2026-12-16, readers and search get only the version an editor approved or pushed live, even if the author saved again during review ([ADR-0009](adr/0009-publish-the-reviewed-version.md)). The gap: a published tutorial's title, description, tags and theme still change as soon as they are edited (TAD RISK-6, question TQ-4). With PR #60, merged and not yet deployed, only editors and admins can make such a change after submission, so nothing an author does reaches readers without review |
 | PUB-5 | editor or admin | push fixes to a published tutorial live without sending it through review again | Must | Live | Decision of 2026-12-15 |
 | PUB-6 | author | edit only my own tutorials, while editors and admins can edit any | Must | Live | |
-| PUB-7 | admin | see a record of who did what in the workflow | Should | Partial | Each tutorial keeps who last did each step, but not earlier rounds. The admin audit page lists notifications instead, which don't say who acted and leave out requesting changes, archiving and pushing live. An audit log is decided ([Data Schema](DATA_SCHEMA.md) DATA-11, D-3) |
+| PUB-7 | admin | see a record of who did what in the workflow | Should | Partial | Built in P2-10, Live once deployed: every step of every tutorial and series is kept for 2 years with who did it, and admins read it on the audit page, with what admins changed elsewhere ([Data Schema](DATA_SCHEMA.md) 5.18, D-3) |
 
 ### 6.9 Notifications
 

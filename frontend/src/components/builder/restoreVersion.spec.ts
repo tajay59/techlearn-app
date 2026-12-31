@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import api from '@/composables/useApi'
 import { openQuestion } from '@/composables/useConfirm'
+import { toastQueue } from '@/composables/useToast'
 import { useBuilderStore } from '@/stores/builder'
 import BuilderVersionPanel from './BuilderVersionPanel.vue'
 
@@ -54,7 +55,7 @@ it('restores at once when everything is saved', async () => {
   await restore()
   expect(openQuestion.value).toBeNull()
   expect(calls).toEqual(['post restore'])
-  expect(page.text()).toContain('Restored to v3')
+  expect(toastQueue.value[toastQueue.value.length - 1]?.summary).toBe('Restored to v3')
 })
 
 it('asks about unsaved changes, and saves them as a version first', async () => {

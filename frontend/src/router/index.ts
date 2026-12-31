@@ -1,8 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
-import { useAuthStore } from '@/stores/auth'
-import type { Role } from '@/types/user'
 import { setPageMeta } from '@/utils/pageMeta'
+import { guard } from './guard'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -13,22 +12,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to, _from, next) => {
-  const auth = useAuthStore()
-  await auth.init()
-
-  const meta = to.meta as { requiresAuth?: boolean; roles?: Role[] }
-
-  if (meta.requiresAuth && !auth.isAuthenticated) {
-    return next({ path: '/login', query: { redirect: to.fullPath } })
-  }
-
-  if (meta.roles && (!auth.role || !meta.roles.includes(auth.role))) {
-    return next('/')
-  }
-
-  next()
-})
+router.beforeEach(guard)
 
 // A page that sets no title of its own must not keep the previous page's
 router.afterEach((to, from) => {

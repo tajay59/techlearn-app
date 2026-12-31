@@ -26,6 +26,7 @@ def worker_status() -> dict[str, Any]:
                 jobs.append({"asset_id": asset_id, "progress": None})
         return {"total": 4, "active": len(jobs), "jobs": jobs}
     except Exception:
+        logger.warning("worker_status_failed", exc_info=True)
         return {"total": 4, "active": 0, "jobs": []}
 
 

@@ -82,7 +82,7 @@ const comingSoon = computed(() => props.series.parts.filter(p => !p.available).l
             <RouterLink
               v-if="next"
               :to="`/tutorial/${next.slug}`"
-              class="series-primary text-white inline-flex items-center gap-2 px-[18px] h-10 rounded-brand text-[13.5px] font-semibold no-underline"
+              class="series-primary bg-brand text-brand-on inline-flex items-center gap-2 px-[18px] h-10 rounded-brand text-[13.5px] font-semibold no-underline"
             >
               {{ doneCount ? 'Continue' : 'Start' }} with part {{ next.number }}
               <span aria-hidden="true">→</span>
@@ -177,9 +177,6 @@ const comingSoon = computed(() => props.series.parts.filter(p => !p.available).l
     grid-template-columns: minmax(0, 1fr) 360px;
     align-items: start;
   }
-}
-.series-primary {
-  background: var(--brand-primary);
 }
 .series-primary:focus-visible {
   outline: 2px solid var(--b-ink);

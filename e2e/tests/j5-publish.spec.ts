@@ -5,6 +5,7 @@ import { expectAccessible } from '../helpers/a11y.ts'
 import type { Api } from '../helpers/api.ts'
 import { Builder } from '../helpers/builder.ts'
 import { unique } from '../helpers/env.ts'
+import { about, expectBell, listen, noticesOf } from '../helpers/notices.ts'
 import { expect, test, type Page } from '../helpers/test.ts'
 import {
   dashboardRow,
@@ -252,7 +253,7 @@ test('TC-PUB-16 An author edits only their own tutorials', async ({
   await expect(page.getByTitle('Open in builder')).toHaveCount(1)
 
   // On a slow connection too: a message sent before what shows it was there got lost.
-  await page.route(/\/assets\/toast-[^/]*\.js/, async route => {
+  await page.route(/\/assets\/ToastHost-[^/]*\.js/, async route => {
     await new Promise(resolve => setTimeout(resolve, 1_000))
     await route.continue()
   })
@@ -283,45 +284,6 @@ test('TC-PUB-17 Editors and admins edit any tutorial', async ({
 })
 
 // ── Notifications ─────────────────────────────────────────────────────────────
-// No screen shows them yet (APD FLOW-1), so these cases go through the API and
-// the notification socket, as docs/testing/cases/notifications.md says.
-
-interface Notice {
-  id: string
-  message: string
-  event: string
-  tutorial_id: string
-  read: boolean
-}
-const noticesOf = async (api: Api) => (await api.get<{ data: Notice[] }>('/notifications')).data
-const about = (notices: Notice[], title: string) =>
-  notices.filter(n => n.message.includes(title)).map(n => n.message)
-
-/** Listen on the notification socket, in a browser of this person's. Returns
- *  what has arrived about the title so far. */
-async function listen(page: Page, api: Api) {
-  await page.goto('/privacy')
-  const { ticket } = await api.post('/notifications/ws-ticket')
-  await page.evaluate(async t => {
-    const heard: string[] = ((window as any).heard = [])
-    const ws = new WebSocket(`wss://${location.host}/ws/notifications?ticket=${t}`)
-    ws.onmessage = e => heard.push(JSON.parse(e.data).message)
-    await new Promise((resolve, reject) => {
-      ws.onopen = resolve
-      ws.onerror = reject
-    })
-  }, ticket)
-  return (title: string) =>
-    page.evaluate(t => (window as any).heard.filter((m: string) => m.includes(t)), title)
-}
-
-/** The last step of these cases: the person sees it under the bell. */
-async function expectBell(page: Page) {
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  test.fail(true, 'FLOW-1: no page shows the notifications')
-  await expect(page.getByRole('button', { name: /notifications/i })).toBeVisible({ timeout: 3_000 })
-}
 
 test('TC-NTF-01 Editors and admins hear of a submission', async ({
   newPerson,

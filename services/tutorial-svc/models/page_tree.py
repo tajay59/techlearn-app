@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from models.addresses import check_block_addresses
 from models.block_props import check_block_id, check_block_props
+from models.block_style import own_style
 from techlearn_common.narrow import is_dict, is_list
+from utils.polls import MAX_OPTIONS
 
 KNOWN_BLOCK_TYPES = {
     "hero",
@@ -77,6 +79,11 @@ class BlockIn(BaseModel):
             raise ValueError(f"Unknown block type: {v!r}")
         return v
 
+    @field_validator("style", mode="before")
+    @classmethod
+    def style_must_be_the_builders(cls, v: Any) -> Any:
+        return own_style(v)
+
     @field_validator("id")
     @classmethod
     def id_must_be_plain(cls, v: str) -> str:
@@ -94,6 +101,15 @@ class BlockIn(BaseModel):
         # Prop names and element names that would put the author's markup in
         # the page (TH-63, TH-64).
         check_block_props(self.type, self.props)
+        return self
+
+    @model_validator(mode="after")
+    def poll_must_be_bounded(self) -> BlockIn:
+        if self.type == "poll":
+            for name in ("options", "choices"):
+                options: Any | list[Any] = self.props.get(name)
+                if is_list(options) and len(options) > MAX_OPTIONS:
+                    raise ValueError(f"Poll: at most {MAX_OPTIONS} options")
         return self
 
 

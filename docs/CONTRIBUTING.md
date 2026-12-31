@@ -77,7 +77,7 @@ The product owner made these decisions on 2026-12-16, in answer to questions ask
 | `mongo/init/` | Scripts MongoDB runs on an empty volume: one database user per service | |
 | `mosquitto/` | The development MQTT broker | |
 | `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.shared-host.yml` | The development stack, the production images, the shared server's limits | Selected by `COMPOSE_FILE` on the server (Infrastructure Plan section 6) |
-| `scripts/` | `seed-admin.py`, `create-indexes.js`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
+| `scripts/` | `seed-admin.py`, `ci/` (the stack smoke test), `api/` (builds the OpenAPI files), `backup/`, and checking scripts | `scripts/api/` is on the `docs/prd` branch until it merges |
 | `tests/` | Tests shared by every service (`service_smoke/`), files that two sides must agree on (`contracts/`), the API tests' MongoDB and Redis (`compose.test.yml`), the coverage floors (`coverage-critical.toml`) | Later `service_common/` and the end-to-end suite (Test Strategy section 4) |
 | `docs/` | The documentation set, listed in DOCUMENTATION_INDEX.md | `adr/` holds the architecture decisions, `api/` the API and event specification |
 | `designpages/` | The Mainline design prototypes the Design Brief is based on | Reference only; excluded from ruff |
@@ -183,6 +183,8 @@ cd services/tutorial-svc && uv run --frozen python -m pytest tests/api -q
 docker compose -f tests/compose.test.yml down        # from the repository root
 ```
 
+A test's app signs in to Redis as the service's own user, with the rights in `redis/*.users`. `NoPermissionError` means that the code uses a key or a command that isn't there yet: add it. What only a test does (look at all keys, let time pass) goes through `any_redis()` from `techlearn_common.testing`.
+
 In PowerShell, set them with `$env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018"` and the same for `TEST_REDIS_URL`. Never point them at a database you want to keep: each test drops its own database and empties Redis. Without them the API tests are skipped. Run one service at a time, because they share Redis. To see what CI's coverage check sees, add `--cov --cov-report=` to the service's whole test run, then run `uv run --frozen python ../../scripts/ci/coverage_gate.py tutorial-svc`.
 
 To give a service its first API tests, copy `tests/conftest.py` and the shape of `tests/api/` from user-svc. The fixtures are described at the top of `libs/techlearn-common/src/techlearn_common/testing.py`.
@@ -271,7 +273,9 @@ An S1 (data loss, a security hole, the site down) goes through the same flow, bu
 
 - One database, `techlearn`. Each collection has one owning service ([Data Schema](DATA_SCHEMA.md)). Writing to another service's collection needs a Data Schema entry and an ADR-0003 reason.
 - **Schema changes are additive**, so that the previous release still runs after a rollback (CLAUDE.md, "Deployment"). A rename or removal takes two releases: first stop using the field, then remove it. A new collection, field, index or retention rule goes into the Data Schema in the same pull request (CD-8).
-- Indexes are created at startup by idempotent code; today most are in `user-svc/db/indexes.py`. Validators come with roadmap P2-14 (Data Schema D-8).
+- Each service lists the indexes of its own collections in `db/indexes.py`, and creates them at startup with `techlearn_common.indexes`. A changed index gets a new name; a migration removes the old one.
+- A reference to a user or tutorial is stored with `reference()` and looked up with `either_form()` (`techlearn_common.mongo`), except those Data Schema 3.2 lists as still text. An e-mail address from a request has the type `EmailAddress`, and an account is found with `find_by_email()` (`techlearn_common.emails`).
+- A new or changed field also goes into its collection's schema, `techlearn_common/schemas.py` (Data Schema 3.5). Every API test ends by checking that what the service stored fits. A new collection also goes into its owner's list in `mongo/init/10-service-users.js`.
 - **Startup code runs in every uvicorn worker.** Seeding and index creation must be safe when two workers race: `insert_many(ordered=False)`, ignoring only duplicate-key errors (code 11000), and a fixed `_id` for singletons, as the shop-svc and settings-svc seeders do.
 - Every query that returns a list has a limit and, where it can, a projection. No unbounded `find()`.
 - Personal data follows the Data Schema's retention and erasure rules (D-2, D-4). Don't copy personal data into a new collection without a Data Schema entry.
@@ -348,7 +352,7 @@ The Security and Threat Model holds the threats; these are the rules that keep c
 
 ### 6.4 Components and styling
 
-- **Vuetify is the only component library** ([ADR-0025](adr/0025-vuetify-only-component-library.md)). No new PrimeVue or PrimeIcons imports; they are being removed (roadmap P2-3). Tailwind is for layout utilities.
+- **Vuetify is the only component library** ([ADR-0025](adr/0025-vuetify-only-component-library.md)). PrimeVue and PrimeIcons are gone (P2-3), and `src/test/libraries.spec.ts` keeps them out. Short messages go through `useToast`, questions before something that can't be undone through `useConfirm`. Tailwind is for layout utilities.
 - **Colours, radius, fonts and spacing come from the Mainline tokens** ([Design Brief](DESIGN_BRIEF.md)). New and changed code has no hex or `rgb()` values and no Tailwind stock colour classes such as `text-gray-400`. A screen moves to the tokens when it is next changed, and new screens start on them (DD-7). With tokens, dark mode works without extra code (DD-5).
 - Icons come from the bundled Material Symbols set; fonts are self-hosted (DD-4). **Nothing is loaded at runtime from a CDN**: scripts, fonts and icons are bundled (Security TH-13 to TH-16).
 - Keep components small. A component over about 500 lines, or with several jobs, is split as it is changed (roadmap P2-4).
@@ -429,6 +433,7 @@ Each document says what it describes. A pull request that changes one of these t
 | A PRD or TRD requirement, a test case, a test that carries a case ID, or where a requirement is built or which roadmap item changes it | [RTM.md](RTM.md): run `python scripts/docs/rtm.py`, and update the row's Built in and Work cells by hand |
 | How to install, run or check the stack, or a port | The [root README](../README.md) and [CLAUDE.md](../CLAUDE.md) |
 | A service's purpose, routes, collections, Redis keys, events or special needs | That service's `README.md` |
+| A Redis key, channel or command that a service didn't use | `redis/redis.users` or `redis/redis-cache.users`, and [DATA_SCHEMA.md](DATA_SCHEMA.md), section 7 |
 | The frontend's structure, stores, routing or builder | [frontend/README.md](../frontend/README.md) |
 | Commands, architecture or rules that every session needs | [CLAUDE.md](../CLAUDE.md), and this guide |
 | A finding in any document | That finding's status: "Fixed YYYY-MM-DD by #PR" |
@@ -487,7 +492,7 @@ Each service lists its direct dependencies in `pyproject.toml`, and `uv.lock` pi
 ### 11.4 Updates
 
 - Dependabot opens weekly pull requests for `uv`, `npm`, the Docker base images and GitHub Actions. Minor and patch updates are grouped; they merge once CI is green and the changelog has been read.
-- A major update is handled like a feature: read the migration notes, change the code and test it. PrimeVue majors are ignored on purpose.
+- A major update is handled like a feature: read the migration notes, change the code and test it.
 - GitHub Actions are pinned by commit SHA, with the version in a comment. Base images are pinned (roadmap P1-17).
 - osv-scanner and Trivy fail a build on a Critical or High finding that has a fix (Security SC-9; roadmap P1-12).
 

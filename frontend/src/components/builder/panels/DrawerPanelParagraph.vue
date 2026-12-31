@@ -1,9 +1,10 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import TitleConfigPanel from './TitleConfigPanel.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -58,9 +59,9 @@ const TOOLBAR = [
 ]
 
 const ALIGNMENT_OPTIONS = [
-  { value: 'left', icon: 'format_align_left' },
-  { value: 'center', icon: 'format_align_center' },
-  { value: 'right', icon: 'format_align_right' },
+  { value: 'left', label: 'Left', icon: 'format_align_left' },
+  { value: 'center', label: 'Centre', icon: 'format_align_center' },
+  { value: 'right', label: 'Right', icon: 'format_align_right' },
 ]
 </script>
 
@@ -78,19 +79,18 @@ const ALIGNMENT_OPTIONS = [
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component" class="flex flex-col">
         <!-- Markdown toolbar -->
-        <div class="px-4 pt-3 pb-2 flex items-center gap-0.5 flex-wrap border-b border-gray-100">
-          <VBtn
+        <div class="px-4 pt-3 pb-2 flex items-center gap-0.5 flex-wrap border-b border-b-border">
+          <button
+            type="button"
+            class="insp-icon"
+            :aria-label="btn.title"
             v-for="btn in TOOLBAR"
             :key="btn.title"
             :title="btn.title"
-            icon
-            variant="text"
-            size="x-small"
-            class="text-gray-500"
             @click="btn.action()"
           >
-            <AppIcon :icon="btn.icon" class="text-[16px]!" />
-          </VBtn>
+            <AppIcon :icon="btn.icon" size="18" />
+          </button>
         </div>
 
         <!-- Markdown textarea -->
@@ -100,12 +100,10 @@ const ALIGNMENT_OPTIONS = [
             :model-value="p.text ?? ''"
             rows="8"
             density="compact"
-            variant="solo-inverted"
-            flat
             hide-details
             auto-grow
             placeholder="Write your content here…"
-            class="font-mono text-xs border rounded-xl border-neutral-300 overflow-hidden"
+            class="font-mono text-xs"
             @update:model-value="update('text', $event)"
             @vue:mounted="
               (vnode: any) => {
@@ -117,21 +115,14 @@ const ALIGNMENT_OPTIONS = [
 
         <!-- Alignment -->
         <div class="px-4 pt-3 pb-2">
-          <div class="text-[11px] text-gray-500 mb-1.5">Alignment</div>
-          <VBtnToggle
+          <div class="insp-label">Alignment</div>
+          <ChoiceBar
+            label="Alignment"
             :model-value="p.alignment ?? 'left'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            rounded="lg"
-            class="w-full"
+            :options="ALIGNMENT_OPTIONS"
+            icons-only
             @update:model-value="v => update('alignment', v)"
-          >
-            <VBtn v-for="a in ALIGNMENT_OPTIONS" :key="a.value" :value="a.value" class="flex-1">
-              <AppIcon :icon="a.icon" class="text-[16px]!" />
-            </VBtn>
-          </VBtnToggle>
+          />
         </div>
 
         <VDivider />

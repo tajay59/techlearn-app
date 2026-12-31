@@ -8,6 +8,10 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### Added
 
+- `brand_primary_dark` in the theme (`PUT /api/v1/settings`, `GET /api/v1/settings`, `GET /api/v1/settings/theme`): the brand colour of dark mode, only when an admin chose one. A client that doesn't know it needs no change. Sending `brand_primary` without it removes the stored one.
+- `GET /api/v1/audit-log` (admins): who did what, and when, paged like every list, with the filters `action`, `target_type`, `target_id` and `actor_id`. Every workflow step of a tutorial or series, and admins' changes to accounts, settings, tracks, products, brokers, locks and files.
+- `GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}`: a published poll's results, if its author shows them to the caller, and the caller's own vote. `POST …/votes` with `{"option_ids": [...]}` votes, once: a second vote answers `409`.
+- `PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress` with `{"known": [...], "learning": [...]}` replaces what is stored about a deck, for starting it over.
 - `POST /api/v1/tutorials/{tutorial_id}/unarchive` and `POST /api/v1/series/{series_id}/unarchive`: an admin brings an archived tutorial or series back as a draft. `allowed_actions` of an archived one names it.
 - `POST /api/v1/tutorials/{tutorial_id}/withdraw` and `POST /api/v1/series/{series_id}/withdraw`: the author takes back what they submitted, until it is approved. `allowed_actions` can name `withdraw`.
 - `force` in `POST /api/v1/assets/bulk-delete`.
@@ -15,6 +19,17 @@ Each entry says what changed for a client, and what a client must do about it.
 
 ### Changed
 
+- `q` in `GET /api/v1/assets` finds parts of words, also in a file's alternative text and tags; each word must be found. `sort=name` no longer puts capitals first.
+- The first message on `/ws/mqtt`, the cached value (`cached: true`), has the time the value came in `ts`, which was always `null`.
+- `PUT /api/v1/settings` answers `422` for a theme that can't be read or isn't offered: a `brand_primary` that isn't `#rrggbb` or has less than 4.5:1 contrast with white and with the page, a `border_radius` other than `0px`, `3px`, `6px`, `10px`, `16px` or `24px`, or a `font_family` that isn't one of the five offered. What is stored already is still served.
+- The theme's `brand_secondary`, `brand_accent`, `background`, `surface`, `text_primary`, `text_secondary`, `hero_bg` and `code_theme` are still accepted, stored and served, but the site no longer uses them.
+- `DELETE /api/v1/tutorials/{id}` and `DELETE /api/v1/series/{id}` delete only what is archived. Any other status answers `409` with type `invalid-transition`: archive it first (`POST …/archive`). (D-5)
+- `DELETE /api/v1/users/{id}` keeps the person's name for the bylines of what they wrote. To a client the account is gone, as before: it isn't listed, and reading it answers `404`. (D-2)
+- E-mail addresses ignore capitals: signing in, signing up, resetting a password and inviting take `Ann@Example.org` and `ann@example.org` for one address. Accounts answer with it in small letters.
+- There is one reader role, `viewer`: signing up gives it, and accounts that were `student` answer with it. `student` is still accepted wherever a role is sent, and means `viewer`. A client that looks for `student` should look for `viewer`.
+- `PUT` and `POST` under `/api/v1/progress/{tutorial_id}` take progress in published tutorials only, and answer `404` for any other. A quiz score above `max_score`, and an ID longer than 128 characters, answer `422`.
+- The size limit for a video that an admin saves (`video_max_upload_mb` in `PUT /api/v1/settings`) counts at once for `POST /api/v1/assets`: a larger video answers `413`. It can be at most 590, what the site lets through in one request; more answers `422`.
+- `public_url` of a file is worked out for each answer, so it follows a change of CDN.
 - `POST /api/v1/assets/bulk-delete` answers `409` (`file-in-use`) and moves nothing when one of the files is in use, with `asset_ids`, `tutorials` and `places`. Send `force: true` to move them all the same.
 - `POST /api/v1/tutorials/{tutorial_id}/submit` accepts an editor or an admin for a tutorial they wrote.
 - `POST /api/v1/tutorials/{tutorial_id}/approve` and `POST /api/v1/series/{series_id}/approve` answer `403` to the author and to whoever submitted it. The exception is an admin when no other admin is active.
@@ -28,6 +43,14 @@ Each entry says what changed for a client, and what a client must do about it.
 - `POST /api/v1/assets` answers `413` for a picture over 20 MB and a PDF over 50 MB, with `max_bytes`; an upload over 600 MB is refused before it is read (it was 2 GB).
 - `POST /api/v1/assets/{asset_id}/ref` answers `404` when the file or the tutorial doesn't exist, `403` to someone who may not edit the tutorial, and `422` for a `block_id`, `tutorial_id` or `field` over 64 characters.
 - `POST /api/v1/tutorials/{tutorial_id}/versions/{version_id}/restore` counts with page saves: 60 a minute per client IP.
+
+### Removed
+
+- Fields that never held anything of use: `embed_url` of files, `diff_summary` of versions (a restored version's `label` says it), and `bridge_enabled` of brokers. Sending `bridge_enabled` is still allowed and does nothing.
+
+### Deprecated
+
+- `GET /api/v1/notifications/admin/audit`. Use `GET /api/v1/audit-log`: it says who acted, and has every step.
 
 ### 1.0.0 (planned)
 

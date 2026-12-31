@@ -64,10 +64,14 @@ function submitCode() {
   />
 
   <div v-else-if="step.second_step === 'setup'">
-    <h1 ref="heading" tabindex="-1" class="text-2xl font-bold text-gray-900 focus:outline-none">
+    <h1
+      ref="heading"
+      tabindex="-1"
+      class="display text-[24px] font-semibold leading-[1.2] text-b-ink sm:text-[28px]"
+    >
       Set up two-step sign-in
     </h1>
-    <p class="mb-5 mt-1 text-sm text-gray-700">
+    <p class="mb-6 mt-2 text-[14px] leading-[1.55] text-b-muted">
       Admins and editors sign in with a password and a code from an app. Set it up now to continue.
     </p>
     <AppSetup
@@ -82,28 +86,27 @@ function submitCode() {
   </div>
 
   <form v-else novalidate @submit.prevent="submitCode">
-    <h1 class="text-2xl font-bold text-gray-900">Enter your code</h1>
-    <p class="mb-5 mt-1 text-sm text-gray-700">
+    <h1 class="display text-[24px] font-semibold leading-[1.2] text-b-ink sm:text-[28px]">
+      Enter your code
+    </h1>
+    <p class="mb-6 mt-2 text-[14px] leading-[1.55] text-b-muted">
       Your password is right. Now open your authenticator app.
     </p>
     <CodeField ref="field" v-model="code" :error="error" />
-    <button
-      type="submit"
-      :aria-disabled="busy"
-      class="mt-5 w-full rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white hover:bg-gray-700"
-      :class="busy ? 'opacity-60' : ''"
-    >
+    <VBtn type="submit" color="primary" size="large" block class="mt-5" :aria-disabled="busy">
       {{ busy ? 'Checking…' : 'Sign in' }}
-    </button>
-    <button
-      type="button"
-      class="mt-2 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+    </VBtn>
+    <VBtn
+      variant="text"
+      size="large"
+      block
+      class="mt-2"
       :disabled="busy"
       @click="emit('restart', '')"
     >
       Back
-    </button>
-    <p class="mt-4 text-sm text-gray-600">
+    </VBtn>
+    <p class="mt-4 border-t border-b-border pt-4 text-[13px] leading-[1.5] text-b-muted">
       Lost your phone and your recovery codes? Ask an admin to reset your two-step sign-in.
     </p>
   </form>

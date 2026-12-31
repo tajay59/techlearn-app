@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { ResponsiveValue } from '@/types/blocks/textConfig'
 import type { Breakpoint } from '@/types/blocks/textConfig'
+import ChoiceBar from '../parts/ChoiceBar.vue'
 
 const props = defineProps<{
   modelValue: ResponsiveValue<string> | undefined
@@ -14,10 +15,10 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: ResponsiveValue<string>): void
 }>()
 
-const BREAKPOINTS: { key: Breakpoint; icon: string; title: string }[] = [
-  { key: 'desktop', icon: 'desktop_windows', title: 'Desktop' },
-  { key: 'tablet', icon: 'tablet', title: 'Tablet' },
-  { key: 'mobile', icon: 'smartphone', title: 'Mobile' },
+const BREAKPOINTS: { value: Breakpoint; icon: string; label: string }[] = [
+  { value: 'desktop', icon: 'desktop_windows', label: 'Desktop' },
+  { value: 'tablet', icon: 'tablet', label: 'Tablet' },
+  { value: 'mobile', icon: 'smartphone', label: 'Mobile' },
 ]
 
 const active = ref<Breakpoint>('desktop')
@@ -44,43 +45,23 @@ function update(bp: Breakpoint, raw: string) {
 </script>
 
 <template>
-  <div class="space-y-1">
-    <label v-if="label" class="text-[10px] text-gray-500 truncate leading-none shrink min-w-0">{{
-      label
-    }}</label>
-    <div class="flex items-center justify-between gap-3 min-w-0">
+  <div>
+    <div v-if="label" class="insp-label">{{ label }}</div>
+    <div class="flex items-center gap-2">
       <VTextField
         :model-value="val(active)"
         :placeholder="inherited(active) || placeholder || '—'"
-        density="compact"
-        variant="solo-inverted"
-        hide-details
-        flat
-        class="border rounded-xl border-neutral-300 overflow-hidden"
+        :aria-label="`${label ?? 'Value'}, ${active}`"
         @update:model-value="update(active, $event ?? '')"
       />
-      <VBtnToggle
+      <ChoiceBar
         v-model="active"
-        mandatory
-        density="compact"
-        variant="outlined"
-        divided
-        rounded="sm"
-        :class="!label && 'ml-auto'"
-      >
-        <VBtn
-          v-for="bp in BREAKPOINTS"
-          :key="bp.key"
-          :value="bp.key"
-          :title="bp.title"
-          size="x-small"
-          variant="text"
-          class="px-1!"
-        >
-          <AppIcon :icon="bp.icon" class="text-[13px]!" />
-        </VBtn>
-      </VBtnToggle>
+        class="w-28 shrink-0"
+        :label="`${label ?? 'Value'}: screen size`"
+        :options="BREAKPOINTS"
+        icons-only
+      />
     </div>
-    <p v-if="hint" class="text-[10px] text-gray-400">{{ hint }}</p>
+    <p v-if="hint" class="insp-hint">{{ hint }}</p>
   </div>
 </template>

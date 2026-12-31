@@ -9,7 +9,7 @@ import { codeIn, mailsTo, mailTo } from '../helpers/mail.ts'
 import { expireNow } from '../helpers/stack.ts'
 import { expect, test, type Page } from '../helpers/test.ts'
 
-const RESET = 'Your TechLearn password reset code'
+const RESET = 'Your TechLearn password-reset code'
 const NEW_PASSWORD = 'Another-Passw0rd!'
 
 async function askForCode(page: Page, email: string) {

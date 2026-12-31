@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useTheme } from 'vuetify'
 import type { AnyBlock } from '@/types/tutorial'
 import { useThemeColour } from '@/composables/useThemeColour'
-import { LIGHT_TEXT, readableOn, textOn } from '@/utils/cssColour'
+import { readableOn, textOn } from '@/utils/cssColour'
 
 const props = defineProps<{ block: AnyBlock }>()
 
@@ -27,9 +27,9 @@ function filled(name: string | undefined) {
 function tinted(name: string | undefined) {
   return name ? { color: readableOn(colour(name), PAGE) } : undefined
 }
-/** The icon on a filled dot: light on Vuetify's dark default dot, else whichever reads. */
+/** The icon on a filled dot: light or ink, whichever reads. */
 function onDot(name: string | undefined) {
-  return { color: name ? textOn(colour(name), PAGE) : LIGHT_TEXT }
+  return { color: textOn(colour(name), PAGE) }
 }
 const events = computed(() => p.value.events ?? [])
 const cardStyle = computed(() => p.value.card_style ?? 'plain')
@@ -39,7 +39,7 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
   <div>
     <div
       v-if="!events.length"
-      class="rounded-2xl border border-dashed border-b-border py-8 text-center text-b-muted"
+      class="rounded-brand border border-dashed border-b-border py-8 text-center text-b-muted"
     >
       <AppIcon icon="timeline" class="text-3xl block mb-1 text-b-faint" />
       <span class="text-xs">No timeline events configured</span>
@@ -53,12 +53,12 @@ const cardStyle = computed(() => p.value.card_style ?? 'plain')
       :density="p.density || undefined"
       :truncate-line="p.truncate_line || undefined"
       :line-inset="p.line_inset || undefined"
-      :line-color="p.line_color ? colour(p.line_color, 'var(--b-border-2)') : undefined"
+      :line-color="colour(p.line_color, 'var(--b-border-2)')"
     >
       <VTimelineItem
         v-for="event in events"
         :key="event.id"
-        :dot-color="event.dot_color ? colour(event.dot_color) : undefined"
+        :dot-color="colour(event.dot_color)"
         :size="event.dot_size || 'small'"
         :fill-dot="event.fill_dot || false"
         :icon="event.icon || undefined"

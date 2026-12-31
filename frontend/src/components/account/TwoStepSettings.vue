@@ -3,6 +3,7 @@
 // another app, make new recovery codes, turn it off.
 import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import api from '@/composables/useApi'
+import AccountField from './AccountField.vue'
 import AppSetup from './AppSetup.vue'
 import CodeField from './CodeField.vue'
 import RecoveryCodes from './RecoveryCodes.vue'
@@ -26,7 +27,7 @@ const said = ref('')
 
 const id = useId()
 const title = ref<HTMLElement | null>(null)
-const passField = ref<HTMLInputElement | null>(null)
+const passField = ref<InstanceType<typeof AccountField> | null>(null)
 const codeField = ref<InstanceType<typeof CodeField> | null>(null)
 const setup = ref<InstanceType<typeof AppSetup> | null>(null)
 
@@ -160,11 +161,11 @@ async function confirm(typed: string) {
       :id="`${id}-title`"
       ref="title"
       tabindex="-1"
-      class="font-semibold text-gray-900 focus:outline-none"
+      class="display text-[20px] font-semibold leading-[1.3] text-b-ink"
     >
       Two-step sign-in
     </h2>
-    <p class="text-sm text-gray-700" role="status">{{ said }}</p>
+    <p class="text-[14px] text-b-ink2" :class="{ 'mt-1': said }" role="status">{{ said }}</p>
 
     <RecoveryCodes
       v-if="codes.length"
@@ -187,53 +188,39 @@ async function confirm(typed: string) {
     />
 
     <form v-else-if="action" class="mt-3 max-w-md space-y-4" novalidate @submit.prevent="prove">
-      <p class="text-sm text-gray-700">{{ explain }}</p>
-      <div>
-        <label :for="`${id}-password`" class="block text-sm font-medium text-gray-700"
-          >Your password</label
-        >
-        <input
-          :id="`${id}-password`"
-          ref="passField"
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          :aria-describedby="error ? `${id}-error` : undefined"
-          class="mt-1 w-full rounded-lg border border-gray-500 bg-white px-3 py-2.5 text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-      </div>
+      <p class="text-[14px] leading-[1.55] text-b-ink2">{{ explain }}</p>
+      <AccountField
+        ref="passField"
+        v-model="password"
+        label="Your password"
+        type="password"
+        autocomplete="current-password"
+      />
       <CodeField v-if="status?.enabled" ref="codeField" v-model="code" />
-      <p :id="`${id}-error`" class="text-sm text-red-700" role="alert">{{ error }}</p>
+      <p class="flex items-start gap-1.5 text-[13px] leading-[1.45] text-st-danger" role="alert">
+        <template v-if="error"
+          ><AppIcon icon="error" size="16" class="mt-px" />{{ error }}</template
+        >
+      </p>
       <div class="flex flex-wrap gap-2">
-        <button
+        <VBtn
           type="submit"
+          :color="action === 'disable' ? 'error' : 'primary'"
           :aria-disabled="busy"
-          class="rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
-          :class="[
-            action === 'disable' ? 'bg-red-700 hover:bg-red-800' : 'bg-gray-900 hover:bg-gray-700',
-            busy ? 'opacity-60' : '',
-          ]"
         >
           {{ busy ? 'Checking…' : SUBMIT[action] }}
-        </button>
-        <button
-          type="button"
-          class="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
-          :disabled="busy"
-          @click="close()"
-        >
-          Cancel
-        </button>
+        </VBtn>
+        <VBtn variant="text" :disabled="busy" @click="close()">Cancel</VBtn>
       </div>
     </form>
 
-    <p v-else-if="failed" class="mt-1 text-sm text-red-700" role="alert">
+    <p v-else-if="failed" class="mt-1 text-[14px] text-st-danger" role="alert">
       Couldn’t load this part.
-      <button type="button" class="font-medium underline" @click="load">Try again</button>
+      <button type="button" class="link" @click="load">Try again</button>
     </p>
 
     <template v-else-if="status">
-      <p class="mt-1 max-w-prose text-sm text-gray-600">
+      <p class="mt-1.5 max-w-prose text-[14px] leading-[1.55] text-b-muted">
         <template v-if="status.enabled">
           On since {{ since }}. You sign in with your password and a code from your authenticator
           app.
@@ -246,22 +233,22 @@ async function confirm(typed: string) {
       </p>
       <p
         v-if="few"
-        class="mt-3 max-w-prose rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        class="mt-3 max-w-prose rounded-brand border border-st-warning bg-st-warning-tint px-3.5 py-2.5 text-[14px] leading-[1.5] text-b-ink"
       >
         {{ left }} Make new ones now, so that you can still sign in if you lose your phone.
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
-        <button
+        <VBtn
           v-for="b in actions"
           :key="b.on"
-          type="button"
-          class="rounded-lg border border-gray-400 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+          variant="outlined"
+          class="!border-b-border2"
           @click="begin(b.on)"
         >
           {{ b.text }}
-        </button>
+        </VBtn>
       </div>
-      <p v-if="status.enabled && status.required" class="mt-3 text-sm text-gray-600">
+      <p v-if="status.enabled && status.required" class="mt-3 text-[13px] text-b-muted">
         Admins and editors can’t turn it off.
       </p>
     </template>

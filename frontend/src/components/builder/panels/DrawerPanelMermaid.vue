@@ -48,7 +48,7 @@ const THEME_OPTIONS = [
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
     <!-- Tabs -->
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -63,11 +63,12 @@ const THEME_OPTIONS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Quick Starters</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="grid grid-cols-3 gap-1.5 pb-2">
+              <div class="grid grid-cols-3 gap-1.5">
                 <button
+                  type="button"
+                  class="btn btn-sm"
                   v-for="s in DIAGRAM_STARTERS"
                   :key="s.label"
-                  class="py-1.5 rounded-lg border text-xs font-medium text-gray-600 border-gray-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
                   @click="update('diagram_source', s.snippet)"
                 >
                   {{ s.label }}
@@ -80,21 +81,19 @@ const THEME_OPTIONS = [
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Diagram Source</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <VTextarea
                   :model-value="(p.diagram_source as string) ?? ''"
                   density="compact"
-                  variant="solo-inverted"
-                  flat
                   hide-details
                   rows="10"
                   placeholder="flowchart TD&#10;  A[Start] --> B[End]"
-                  class="border rounded-xl border-neutral-300 overflow-hidden font-mono text-xs"
-                  style="font-family: monospace"
+                  class="font-mono text-xs"
+                  style="font-family: var(--font-mono)"
                   spellcheck="false"
                   @update:model-value="v => update('diagram_source', v)"
                 />
-                <div class="text-[10px] text-gray-400">
+                <div class="insp-label">
                   Supports Flowchart, Sequence, Class, State, Gantt, Pie, and more.
                 </div>
               </div>
@@ -105,35 +104,29 @@ const THEME_OPTIONS = [
           <VExpansionPanel :value="2">
             <VExpansionPanelTitle>Appearance</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Theme</div>
+                  <div class="insp-label">Theme</div>
                   <VSelect
+                    aria-label="Theme"
                     :model-value="(p.theme as string) || 'neutral'"
                     :items="THEME_OPTIONS"
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('theme', v)"
                   />
                 </div>
 
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">
-                    Caption <span class="text-gray-400">(optional)</span>
-                  </div>
+                  <div class="insp-label">Caption <span class="text-b-muted">(optional)</span></div>
                   <VTextField
+                    aria-label="Caption"
                     :model-value="(p.caption as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Diagram caption…"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('caption', v)"
                   />
                 </div>

@@ -3,6 +3,7 @@ import json
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from config import settings
@@ -13,6 +14,7 @@ from models.product import (
     ProductResponse,
     ProductUpdate,
 )
+from techlearn_common.audit import changed_fields, record
 from techlearn_common.mongo import object_id
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
@@ -318,6 +320,9 @@ async def create_product(
         ) from exc
 
     doc["_id"] = result.inserted_id
+    await record(
+        db, current_user, "product.create", result.inserted_id, name=doc["name"]
+    )
     await _invalidate_list_caches(redis)
     return _serialize(doc)
 
@@ -340,17 +345,29 @@ async def update_product(
 
     oid = object_id(product_id, "Product not found")
     try:
-        result = await db.shop_products.find_one_and_update(
-            {"_id": oid, "is_active": True}, {"$set": updates}, return_document=True
+        before = await db.shop_products.find_one_and_update(
+            {"_id": oid, "is_active": True},
+            {"$set": updates},
+            return_document=ReturnDocument.BEFORE,
         )
     except DuplicateKeyError as exc:
         raise Problem(
             "already-exists", "Another product already has that SKU", field="sku"
         ) from exc
 
-    if not result:
+    if not before:
         raise HTTPException(status_code=404, detail="Product not found")
 
+    result = {**before, **updates}
+    if changed := changed_fields(before, updates):
+        await record(
+            db,
+            current_user,
+            "product.update",
+            oid,
+            name=result["name"],
+            changed_fields=changed,
+        )
     await _invalidate_list_caches(redis)
     return _serialize(result)
 
@@ -373,4 +390,5 @@ async def delete_product(
     if not result:
         raise HTTPException(status_code=404, detail="Product not found")
 
+    await record(db, current_user, "product.delete", oid, name=result["name"])
     await _invalidate_list_caches(redis)

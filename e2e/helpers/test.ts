@@ -72,6 +72,8 @@ interface WorkerFixtures {
   admin: Api
 }
 
+export type Fixtures = TestFixtures & WorkerFixtures
+
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   extraHTTPHeaders: async ({}, use) => use({ 'X-Forwarded-For': clientAddress() }),
 
@@ -115,7 +117,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   deleteLater: async ({ admin }, use) => {
     const ids: string[] = []
     await use(id => void ids.push(id))
-    for (const id of ids) await admin.delete(`/tutorials/${id}`)
+    for (const id of ids) {
+      // Only an archived tutorial can be deleted, and it can be archived once.
+      const { status } = await admin.get(`/tutorials/${id}`)
+      if (status !== 'archived') await admin.post(`/tutorials/${id}/archive`)
+      await admin.delete(`/tutorials/${id}`)
+    }
   },
 
   newTutorial: async ({ admin, deleteLater }, use) => {

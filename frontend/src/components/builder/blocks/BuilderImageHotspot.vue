@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { calmMotion } from '@/utils/calmMotion'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { gsap } from 'gsap'
+import { textOn } from '@/utils/cssColour'
 import type { AnyBlock } from '@/types/tutorial'
 import type { HotspotPin } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
@@ -90,6 +92,7 @@ function setPulseRef(el: HTMLElement | null, pinId: string) {
 function startPulses() {
   tweens.forEach(t => t.kill())
   tweens.length = 0
+  if (calmMotion()) return
   pins.value.forEach((pin, i) => {
     const el = pulseRefs.value[pin.id]
     if (!el) return
@@ -168,33 +171,30 @@ function deletePin(e: MouseEvent, pinId: string) {
   <!-- Edit mode -->
   <div v-else class="w-full">
     <!-- Instruction banner -->
-    <div class="flex items-center gap-1.5 mb-2 px-1 text-[11px] text-gray-400">
-      <AppIcon icon="info" class="text-[14px]" />
+    <p class="mb-2 px-1 font-sans text-[12.5px] text-b-muted">
       Click image to add pin · Drag pins to reposition
-    </div>
+    </p>
 
     <!-- Empty state -->
     <div
       v-if="!resolvedSrc"
-      class="flex flex-col items-center justify-center gap-2 bg-gray-100 rounded-xl border-2 border-dashed border-gray-200"
-      style="height: 200px"
+      class="grid h-[200px] place-items-center rounded-brand border border-dashed border-b-subtle font-sans text-[13.5px] text-b-muted"
     >
-      <AppIcon icon="touch_app" class="text-4xl text-gray-300" />
-      <span class="text-xs text-gray-400">Choose an image in the panel →</span>
+      Choose an image in the panel →
     </div>
 
     <!-- Image + interactive pins -->
     <div
       v-else
       ref="containerRef"
-      class="relative w-full select-none rounded-xl overflow-visible"
+      class="relative w-full select-none rounded-brand overflow-visible"
       :class="draggingId ? 'cursor-grabbing' : 'cursor-crosshair'"
       @click="onImageClick"
     >
       <img
         :src="resolvedSrc"
         :alt="p.alt || ''"
-        class="w-full block rounded-xl pointer-events-none"
+        class="w-full block rounded-brand pointer-events-none"
         draggable="false"
       />
 
@@ -219,7 +219,7 @@ function deletePin(e: MouseEvent, pinId: string) {
           style="left: 50%; transform: translateX(-50%); min-width: 120px; max-width: 200px"
         >
           <div
-            class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden text-left"
+            class="bg-b-card rounded-brand shadow-lg border border-b-border overflow-hidden text-left"
             style="max-width: 200px"
           >
             <img
@@ -229,8 +229,8 @@ function deletePin(e: MouseEvent, pinId: string) {
               style="width: 200px; max-height: 120px; object-fit: cover; display: block"
             />
             <div class="px-3 py-2">
-              <p class="text-[12px] font-semibold text-gray-800 leading-tight">{{ pin.label }}</p>
-              <p v-if="pin.description" class="text-[11px] text-gray-500 mt-0.5 leading-snug">
+              <p class="text-[12px] font-semibold text-b-ink leading-tight">{{ pin.label }}</p>
+              <p v-if="pin.description" class="text-[12px] text-b-muted mt-0.5 leading-snug">
                 {{ pin.description }}
               </p>
             </div>
@@ -247,7 +247,7 @@ function deletePin(e: MouseEvent, pinId: string) {
 
         <!-- Pin button -->
         <div
-          class="relative flex items-center justify-center rounded-full text-white text-[11px] font-bold shadow-md ring-2 ring-white transition-transform"
+          class="relative flex items-center justify-center rounded-full text-[12px] font-bold shadow-md ring-2 ring-b-card transition-transform"
           :class="[
             draggingId === pin.id ? 'scale-110' : 'hover:scale-110',
             'cursor-grab active:cursor-grabbing',
@@ -255,32 +255,33 @@ function deletePin(e: MouseEvent, pinId: string) {
           :style="{
             width: '26px',
             height: '26px',
-            backgroundColor: pin.color || '#3b82f6',
+            backgroundColor: pin.color || 'var(--brand-primary)',
+            color: textOn(pin.color || 'var(--brand-primary)', 'white'),
           }"
           :title="pin.label"
           @mousedown="onPinMousedown($event, pin)"
           @click="onPinClick($event, pin)"
         >
           <span v-if="pinStyle === 'numbered'">{{ idx + 1 }}</span>
-          <span v-else class="w-2 h-2 rounded-full bg-white block" />
+          <span v-else class="w-2 h-2 rounded-full bg-b-card block" />
           <span
             :ref="el => setPulseRef(el as HTMLElement | null, pin.id)"
             class="absolute inset-0 rounded-full pointer-events-none"
             style="will-change: transform, opacity"
-            :style="{ backgroundColor: pin.color || '#3b82f6' }"
+            :style="{ backgroundColor: pin.color || 'var(--brand-primary)' }"
           />
         </div>
 
         <!-- Delete badge (shown on group hover, hidden while dragging) -->
         <button
           v-if="!draggingId"
-          class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center transition-opacity shadow-sm z-20"
+          class="absolute -top-3 -right-3 focus-visible:opacity-100 size-6 rounded-full bg-st-danger text-b-card flex items-center justify-center transition-opacity z-20"
           :class="hoveredPinId === pin.id ? 'opacity-100' : 'opacity-0'"
           title="Remove pin"
           @click="deletePin($event, pin.id)"
           @mousedown.stop
         >
-          <AppIcon icon="close" class="text-[10px] leading-none" />
+          <AppIcon icon="close" class="text-[12px] leading-none" />
         </button>
       </div>
     </div>

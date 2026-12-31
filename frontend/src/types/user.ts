@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'author' | 'editor' | 'viewer' | 'student'
+export type Role = 'admin' | 'author' | 'editor' | 'viewer'
 
 export interface User {
   id: string

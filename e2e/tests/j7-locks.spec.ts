@@ -25,7 +25,8 @@ test('TC-BLD-21 A second editor sees who holds the lock', async ({
   await expect(page.getByText(`Currently being edited by ${author.person.fullName}`)).toBeVisible()
   await expect(page.getByText(/Since\s+\d{1,2}:\d{2}/)).toBeVisible()
   await expectAccessible(page, 'builder locked')
-  await page.getByRole('button', { name: 'Back to Dashboard' }).click()
+  // By its text: the bar has a button of the same name, with only an icon.
+  await page.getByText('Back to Dashboard', { exact: true }).click()
   await expect(page).toHaveURL('/dashboard')
 })
 
@@ -71,7 +72,7 @@ test('TC-BLD-23 Leaving the builder releases the lock', async ({
   }
 
   const builder = await Builder.open(mine, made.id)
-  await builder.bar.getByRole('button').first().click() // the arrow, which has no name (DES-17)
+  await builder.bar.getByRole('button', { name: 'Back to Dashboard' }).click()
   await expect(mine).toHaveURL('/dashboard')
   await editorGetsIt()
 

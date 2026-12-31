@@ -4,7 +4,10 @@ import { createPinia, setActivePinia } from 'pinia'
 
 const get = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useApi', () => ({ default: { get } }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ path: '/profile' }),
+}))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAuthenticated: true }) }))
 
 const { default: Profile } = await import('./profile.vue')
@@ -12,6 +15,7 @@ const { default: Profile } = await import('./profile.vue')
 const slot = { template: '<div><slot /><slot name="append" /></div>' }
 const stubs = {
   AppIcon: true,
+  SiteNav: true,
   TwoStepSettings: true,
   VDialog: true,
   VAlert: slot,

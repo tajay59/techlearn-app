@@ -1,8 +1,9 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -77,17 +78,16 @@ function removeThreshold(i: number) {
   )
 }
 
-const QOS_OPTIONS = [
-  { value: 0, label: 'QoS 0 — At most once' },
-  { value: 1, label: 'QoS 1 — At least once' },
-  { value: 2, label: 'QoS 2 — Exactly once' },
-]
-
 const CHART_TYPES = [
   { value: 'line', icon: 'show_chart', label: 'Line' },
   { value: 'bar', icon: 'bar_chart', label: 'Bar' },
   { value: 'area', icon: 'area_chart', label: 'Area' },
 ]
+
+const TOPIC_MODE_OPTIONS = [
+  { value: 'single', label: 'Single topic' },
+  { value: 'multi', label: 'Multi-series' },
+] as const
 </script>
 
 <template>
@@ -107,34 +107,17 @@ const CHART_TYPES = [
             <VExpansionPanel value="connection">
               <VExpansionPanelTitle class="text-sm font-medium">Connection</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-4 px-1 pb-3 pt-1">
+                <div class="space-y-4">
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Broker ID</div>
+                    <div class="insp-label">Broker ID</div>
                     <VTextField
+                      aria-label="Broker ID"
                       :model-value="p.brokerId ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden font-mono"
+                      class="font-mono"
                       placeholder="broker-uuid"
                       @update:model-value="v => update('brokerId', v)"
-                    />
-                  </div>
-
-                  <div>
-                    <div class="text-[11px] text-gray-500 mb-1">QoS</div>
-                    <VSelect
-                      :model-value="p.qos ?? 0"
-                      :items="QOS_OPTIONS"
-                      item-title="label"
-                      item-value="value"
-                      density="compact"
-                      variant="solo-inverted"
-                      flat
-                      hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
-                      @update:model-value="v => update('qos', Number(v))"
                     />
                   </div>
                 </div>
@@ -145,35 +128,27 @@ const CHART_TYPES = [
             <VExpansionPanel value="data">
               <VExpansionPanelTitle class="text-sm font-medium">Data</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-4 px-1 pb-3 pt-1">
+                <div class="space-y-4">
                   <!-- Topic mode toggle -->
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Topic mode</div>
-                    <VBtnToggle
+                    <div class="insp-label">Topic mode</div>
+                    <ChoiceBar
+                      label="Topic mode"
                       :model-value="multiMode ? 'multi' : 'single'"
-                      mandatory
-                      density="compact"
-                      variant="outlined"
-                      divided
-                      rounded="lg"
-                      class="w-full"
+                      :options="TOPIC_MODE_OPTIONS"
                       @update:model-value="v => setMultiMode(v === 'multi')"
-                    >
-                      <VBtn value="single" class="flex-1">Single topic</VBtn>
-                      <VBtn value="multi" class="flex-1">Multi-series</VBtn>
-                    </VBtnToggle>
+                    />
                   </div>
 
                   <!-- Single topic -->
                   <div v-if="!multiMode">
-                    <div class="text-[11px] text-gray-500 mb-1">Topic</div>
+                    <div class="insp-label">Topic</div>
                     <VTextField
+                      aria-label="Topic"
                       :model-value="p.topic ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden font-mono"
+                      class="font-mono"
                       placeholder="sensors/temperature"
                       @update:model-value="v => update('topic', v)"
                     />
@@ -181,85 +156,73 @@ const CHART_TYPES = [
 
                   <!-- Multi-series list -->
                   <div v-else class="space-y-2">
-                    <div class="text-[11px] text-gray-500">Series</div>
+                    <div class="insp-label">Series</div>
                     <div
                       v-for="(s, i) in topics()"
                       :key="i"
-                      class="flex items-center gap-1.5 bg-gray-50 rounded-xl p-2"
+                      class="flex items-center gap-1.5 bg-b-surface rounded-brand p-2"
                     >
                       <input
+                        aria-label="Series"
                         type="color"
                         :value="s.color"
-                        class="w-6 h-6 rounded cursor-pointer border border-gray-200 p-0 shrink-0"
+                        class="w-6 h-6 rounded-chip cursor-pointer border border-b-border p-0 shrink-0"
                         @input="updateSeries(i, 'color', ($event.target as HTMLInputElement).value)"
                       />
                       <VTextField
+                        aria-label="Series"
                         :model-value="s.topic"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-lg border-neutral-300 overflow-hidden font-mono flex-1"
+                        class="font-mono flex-1"
                         placeholder="sensors/temp"
                         @update:model-value="v => updateSeries(i, 'topic', v ?? '')"
                       />
                       <VTextField
                         :model-value="s.label"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-lg border-neutral-300 overflow-hidden w-20"
+                        class="w-20"
                         placeholder="Label"
                         @update:model-value="v => updateSeries(i, 'label', v ?? '')"
                       />
-                      <VBtn
-                        icon
-                        variant="plain"
-                        size="x-small"
-                        color="error"
+                      <button
+                        type="button"
+                        class="insp-icon insp-remove"
+                        title="Remove series"
+                        aria-label="Remove series"
                         @click="removeSeries(i)"
                       >
-                        <AppIcon icon="close" class="text-[13px]" />
-                      </VBtn>
+                        <AppIcon icon="close" size="16" />
+                      </button>
                     </div>
-                    <VBtn
-                      variant="tonal"
-                      size="small"
-                      color="primary"
-                      class="w-full"
-                      @click="addSeries"
-                    >
-                      <AppIcon icon="add" class="text-[14px] mr-1" /> Add series
-                    </VBtn>
+                    <button type="button" class="btn btn-sm w-full" @click="addSeries">
+                      <AppIcon icon="add" size="16" />Add series
+                    </button>
                   </div>
 
                   <!-- Window -->
                   <div class="grid grid-cols-2 gap-3">
                     <div>
-                      <div class="text-[11px] text-gray-500 mb-1">Window (seconds)</div>
+                      <div class="insp-label">Window (seconds)</div>
                       <VTextField
+                        aria-label="Window (seconds)"
                         :model-value="p.windowSeconds ?? 60"
                         type="number"
                         min="5"
                         max="3600"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden"
                         @update:model-value="v => update('windowSeconds', Number(v))"
                       />
                     </div>
                     <div>
-                      <div class="text-[11px] text-gray-500 mb-1">Y-axis label</div>
+                      <div class="insp-label">Y-axis label</div>
                       <VTextField
+                        aria-label="Y-axis label"
                         :model-value="p.yLabel ?? ''"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden"
                         placeholder="Value"
                         @update:model-value="v => update('yLabel', v)"
                       />
@@ -267,57 +230,50 @@ const CHART_TYPES = [
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Tooltip value suffix</div>
+                    <div class="insp-label">Tooltip value suffix</div>
                     <VTextField
+                      aria-label="Tooltip value suffix"
                       :model-value="p.tooltipSuffix ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="°C, kPa, …"
                       @update:model-value="v => update('tooltipSuffix', v)"
                     />
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">
-                      JSON value key <span class="text-gray-400">(optional)</span>
+                    <div class="insp-label">
+                      JSON value key <span class="text-b-muted">(optional)</span>
                     </div>
                     <VTextField
+                      aria-label="JSON value key"
                       :model-value="p.valueKey ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden font-mono"
+                      class="font-mono"
                       placeholder="temperature"
                       @update:model-value="v => update('valueKey', v || undefined)"
                     />
-                    <p class="text-[10px] text-gray-400 mt-1">
+                    <p class="insp-hint">
                       If the broker sends JSON, enter the key to extract e.g.
                       <code>temperature</code>
                     </p>
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Max buffer points</div>
+                    <div class="insp-label">Max buffer points</div>
                     <VTextField
+                      aria-label="Max buffer points"
                       :model-value="p.maxPoints ?? 1000"
                       type="number"
                       min="100"
                       max="2000"
                       step="100"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       @update:model-value="v => update('maxPoints', Number(v))"
                     />
-                    <p class="text-[10px] text-gray-400 mt-1">
-                      Limits memory use on high-frequency topics (100–2,000)
-                    </p>
+                    <p class="insp-hint">Limits memory use on high-frequency topics (100–2,000)</p>
                   </div>
                 </div>
               </VExpansionPanelText>
@@ -327,42 +283,26 @@ const CHART_TYPES = [
             <VExpansionPanel value="display">
               <VExpansionPanelTitle class="text-sm font-medium">Display</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-4 px-1 pb-3 pt-1">
+                <div class="space-y-4">
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">Chart type</div>
-                    <VBtnToggle
+                    <div class="insp-label">Chart type</div>
+                    <ChoiceBar
+                      label="Chart type"
                       :model-value="p.chartType ?? 'line'"
-                      mandatory
-                      density="compact"
-                      variant="outlined"
-                      divided
-                      rounded="lg"
-                      class="w-full"
+                      :options="CHART_TYPES"
                       @update:model-value="v => update('chartType', v)"
-                    >
-                      <VBtn
-                        v-for="ct in CHART_TYPES"
-                        :key="ct.value"
-                        :value="ct.value"
-                        class="flex-1"
-                      >
-                        <AppIcon :icon="ct.icon" class="text-[14px] mr-1" />
-                        {{ ct.label }}
-                      </VBtn>
-                    </VBtnToggle>
+                    />
                   </div>
 
                   <div>
-                    <div class="text-[11px] text-gray-500 mb-1">
-                      Chart title <span class="text-gray-400">(optional)</span>
+                    <div class="insp-label">
+                      Chart title <span class="text-b-muted">(optional)</span>
                     </div>
                     <VTextField
+                      aria-label="Chart title"
                       :model-value="p.title ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="Sensor readings"
                       @update:model-value="v => update('title', v)"
                     />
@@ -370,21 +310,21 @@ const CHART_TYPES = [
 
                   <!-- Series color — only shown in single-topic mode -->
                   <div v-if="!multiMode">
-                    <div class="text-[11px] text-gray-500 mb-1">Series color</div>
+                    <div class="insp-label">Series color</div>
                     <div class="flex items-center gap-2">
                       <input
+                        aria-label="Series color"
                         type="color"
                         :value="p.seriesColor ?? '#1a73e8'"
-                        class="w-8 h-8 rounded-lg cursor-pointer border border-gray-200 p-0.5"
+                        class="w-8 h-8 rounded-brand cursor-pointer border border-b-border p-0.5"
                         @input="update('seriesColor', ($event.target as HTMLInputElement).value)"
                       />
                       <VTextField
+                        aria-label="Series color"
                         :model-value="p.seriesColor ?? '#1a73e8'"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-xl border-neutral-300 overflow-hidden font-mono flex-1"
+                        class="font-mono flex-1"
                         placeholder="#1a73e8"
                         @update:model-value="v => update('seriesColor', v)"
                       />
@@ -398,74 +338,76 @@ const CHART_TYPES = [
             <VExpansionPanel value="thresholds">
               <VExpansionPanelTitle class="text-sm font-medium">Thresholds</VExpansionPanelTitle>
               <VExpansionPanelText>
-                <div class="space-y-3 px-1 pb-3 pt-1">
+                <div class="space-y-3">
                   <div class="space-y-1.5">
                     <div
                       v-for="(t, i) in thresholds()"
                       :key="i"
-                      class="flex items-center gap-1.5 bg-gray-50 rounded-lg px-2 py-1.5"
+                      class="flex items-center gap-1.5 bg-b-surface rounded-brand px-2 py-1.5"
                     >
                       <span
                         class="w-3 h-3 rounded-full shrink-0"
                         :style="{ background: t.color }"
                       />
-                      <span class="text-xs font-mono text-gray-700">{{ t.value }}</span>
-                      <span class="text-xs text-gray-400 truncate flex-1">{{ t.label }}</span>
-                      <button class="text-red-400 hover:text-red-600" @click="removeThreshold(i)">
-                        <AppIcon icon="close" class="text-[13px]" />
+                      <span class="text-xs font-mono text-b-ink2">{{ t.value }}</span>
+                      <span class="text-xs text-b-muted truncate flex-1">{{ t.label }}</span>
+                      <button
+                        type="button"
+                        class="insp-icon insp-remove"
+                        title="Remove threshold"
+                        aria-label="Remove threshold"
+                        @click="removeThreshold(i)"
+                      >
+                        <AppIcon icon="close" size="16" />
                       </button>
                     </div>
                   </div>
 
                   <div class="grid grid-cols-3 gap-1 items-end">
                     <div>
-                      <div class="text-[10px] text-gray-500 mb-0.5">Value</div>
+                      <div class="insp-label">Value</div>
                       <VTextField
+                        aria-label="Value"
                         v-model="newThreshold.value"
                         type="number"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-lg border-neutral-300 overflow-hidden"
                         placeholder="50"
                       />
                     </div>
                     <div>
-                      <div class="text-[10px] text-gray-500 mb-0.5">Label</div>
+                      <div class="insp-label">Label</div>
                       <VTextField
+                        aria-label="Label"
                         v-model="newThreshold.label"
                         density="compact"
-                        variant="solo-inverted"
-                        flat
                         hide-details
-                        class="border rounded-lg border-neutral-300 overflow-hidden"
                         placeholder="High"
                       />
                     </div>
                     <div class="flex gap-1 items-center">
                       <div class="flex-1">
-                        <div class="text-[10px] text-gray-500 mb-0.5">Color</div>
+                        <div class="insp-label">Color</div>
                         <input
+                          aria-label="Color"
                           v-model="newThreshold.color"
                           type="color"
-                          class="w-full h-7.5 rounded-lg border border-gray-200 p-0.5 cursor-pointer"
+                          class="w-full h-7.5 rounded-brand border border-b-border p-0.5 cursor-pointer"
                         />
                       </div>
-                      <VBtn
-                        class="mb-0.5"
-                        color="primary"
-                        size="small"
-                        variant="tonal"
-                        icon
+                      <button
+                        type="button"
+                        class="insp-icon"
+                        title="Add threshold"
+                        aria-label="Add threshold"
                         @click="addThreshold"
                       >
-                        <AppIcon icon="add" class="text-[14px]" />
-                      </VBtn>
+                        <AppIcon icon="add" size="16" />
+                      </button>
                     </div>
                   </div>
 
-                  <p v-if="!thresholds().length" class="text-[11px] text-gray-400 text-center py-1">
+                  <p v-if="!thresholds().length" class="text-[12px] text-b-muted text-center py-1">
                     No thresholds yet — add one above.
                   </p>
                 </div>

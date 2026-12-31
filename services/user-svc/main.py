@@ -11,6 +11,7 @@ from techlearn_common.bodies import LargeBodiesNeedSignIn
 from techlearn_common.logs import configure_logging
 from techlearn_common.problems import add_problem_details
 from techlearn_common.web import SecurityHeadersMiddleware, add_health
+from utils import erasure
 from utils.auth import decode_access_token
 
 configure_logging()
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
     await mongodb.connect()
     await create_indexes()
     await producer.start()
+    await erasure.finish_interrupted(mongodb.get_db(), producer.publish)
     yield
     await producer.stop()
     await mongodb.disconnect()

@@ -7,7 +7,6 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, ExecutionTimeout
-from redis.asyncio import Redis
 
 from db.mongodb import get_db
 from db.redis import get_cache, get_redis
@@ -15,11 +14,14 @@ from kafka.producer import publish
 from models.details import TutorialCreate, TutorialUpdate
 from models.tutorial import TutorialResponse, TutorialTheme
 from routers.locks import LOCK_PREFIX
+from routers.publishing import refused_transition
+from techlearn_common.audit import record
+from techlearn_common.mongo import either_form, reference
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import json_default
 from utils import home_counts, mqtt_access
-from utils.access import get_editable_tutorial, oid, own_id
+from utils.access import get_editable_tutorial, oid
 from utils.auth import get_current_user
 from utils.details import (
     check_may_change_details,
@@ -27,6 +29,7 @@ from utils.details import (
     field_error,
     resolve_track,
 )
+from utils.published_cache import invalidate_published_cache
 from utils.slug import generate_slug
 
 PUBLISHED_LIST_CACHE_TTL = 60  # seconds
@@ -46,28 +49,6 @@ def _published_cache_key(
     fingerprint = json.dumps([category, tags, page, per_page], sort_keys=True)
     digest = hashlib.md5(fingerprint.encode(), usedforsecurity=False).hexdigest()
     return f"tutorials:published:{digest}"
-
-
-async def invalidate_published_cache(cache: Redis) -> None:
-    """Wipe all published-list and category caches, and the home page's track
-    counts and stats. Called by publish/unpublish transitions.
-
-    (It used to loop on SCAN until the cursor equalled b"0", but redis-py returns
-    an int, so publishing never finished.)"""
-    try:
-        keys = [
-            key
-            async for key in cache.scan_iter(match="tutorials:published:*", count=100)
-        ]
-        keys += [
-            home_counts.TRACKS_CACHE_KEY,
-            home_counts.PUBLIC_STATS_CACHE_KEY,
-        ]
-        keys.append(mqtt_access.PUBLIC_KEY)  # the live topics readers may see (SD-2)
-        await cache.delete(*keys)
-    except Exception:
-        pass
-    await mqtt_access.topics_changed(cache)  # and the ones mqtt-svc subscribes to
 
 
 async def _cache_get(cache, key: str):
@@ -134,7 +115,7 @@ async def list_tutorials(
         raise HTTPException(status_code=403)
     query: dict = {"status": status_filter} if status_filter else {}
     if role == "author":
-        query["author_id"] = own_id(user_id)  # for their Dashboard (PRD PUB-6)
+        query["author_id"] = either_form(user_id)  # for their Dashboard (PRD PUB-6)
     tutorials, total = await paging.find(db.tutorials, query, [("_id", -1)])
     return paging.answer([_serialize(t) for t in tutorials], total)
 
@@ -158,9 +139,8 @@ async def create_tutorial(
         "category": category,
         "track_id": track_id,
         "tags": body.tags,
-        "author_id": user_id,
+        "author_id": reference(user_id),
         "status": "draft",
-        "current_version_id": None,
         "published_version_id": None,
         "search_text": "",
         "created_at": datetime.now(UTC),
@@ -214,34 +194,14 @@ async def list_published(
     if tags:
         match["tags"] = {"$in": tags.split(",")}
 
-    # $facet buffers its input (up to 100 MB), so the large fields are dropped
-    # before it: with whole tutorials, a few cache misses at once pushed
-    # MongoDB past its memory limit (roadmap P1-25).
-    pipeline = [
-        {"$match": match},
-        {"$project": _LIST_PROJECTION},
-        {
-            "$facet": {
-                "items": [
-                    # _id settles ties: tutorials published in the same instant (a
-                    # bulk import) otherwise change order between pages, and the
-                    # pages repeat some and never show others.
-                    {"$sort": {"published_at": -1, "_id": -1}},
-                    {"$skip": paging.skip},
-                    {"$limit": paging.per_page},
-                ],
-                "meta": [{"$count": "total"}],
-            }
-        },
-    ]
-
-    cursor = await db.tutorials.aggregate(pipeline)
-    result = await cursor.to_list(length=1)
-    facet = result[0] if result else {"items": [], "meta": []}
-
-    total = facet["meta"][0]["total"] if facet["meta"] else 0
-    serialized = [_serialize(t) for t in facet["items"]]
-    serialized = await _enrich_with_authors(serialized, db)
+    # Read in the order of the index {status, published_at}, so a page reads its
+    # own tutorials only, without the large fields (roadmap P1-25). _id settles
+    # ties: tutorials published in the same instant (a bulk import) otherwise
+    # change order between pages, and the pages repeat some and never show others.
+    tutorials, total = await paging.find(
+        db.tutorials, match, [("published_at", -1), ("_id", -1)], _LIST_PROJECTION
+    )
+    serialized = await _enrich_with_authors([_serialize(t) for t in tutorials], db)
     payload = paging.answer(serialized, total)
 
     try:
@@ -484,21 +444,15 @@ async def update_tutorial(
 
 async def _delete_what_belongs_to(db, redis, tutorial_id: ObjectId) -> None:
     """What goes with a deleted tutorial (DATA_SCHEMA 13.4, D-5): its versions,
-    readers' progress, the notifications about it and its editing lock.
-
-    The tutorial goes first, so a failure here leaves only documents that
-    nothing reaches; scripts/migrations/0002-tutorial-orphans.py, which can be
-    run at any time, removes them. A lock left behind expires by itself
-    (LOCK_TTL in routers/locks.py). A save that was under way writes its
-    version, finds the tutorial gone and takes the version back
-    (routers/pages.py, routers/versions.py); progress and notifications
-    written meanwhile are taken back the same way (routers/progress.py,
-    kafka/consumer.py). Older documents may hold the ID as a string, so both
-    forms are matched."""
-    either = {"tutorial_id": {"$in": [tutorial_id, str(tutorial_id)]}}
+    readers' progress and poll votes, the notifications about it, the list of files picked for
+    it (`asset_refs`, asset-svc's, until that is retired) and its editing lock.
+    Older documents may hold the ID as a string, so both forms are matched."""
+    either = {"tutorial_id": either_form(str(tutorial_id))}
     await db.versions.delete_many(either)
     await db.progress.delete_many(either)
+    await db.poll_votes.delete_many(either)
     await db.notifications.delete_many(either)
+    await db.asset_refs.delete_many(either)
     await redis.delete(f"{LOCK_PREFIX}{tutorial_id}")
 
 
@@ -510,26 +464,45 @@ async def delete_tutorial(
     cache=Depends(get_cache),
     redis=Depends(get_redis),
 ):
-    _, role = current_user
+    """Admins only, and only an archived tutorial: for good, with everything
+    that belongs to it.
+
+    What belongs to it goes first. If that stops part way, the tutorial is still
+    there, archived, and deleting it again finishes the work. What was written
+    meanwhile goes in a second pass, or is taken back by whoever wrote it, who
+    finds the tutorial gone (routers/pages.py, versions.py and progress.py,
+    kafka/consumer.py)."""
+    user_id, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    deleted = await db.tutorials.find_one_and_delete(
-        {"_id": oid(tutorial_id)}, projection={"status": 1}
+    tutorial = await db.tutorials.find_one(
+        {"_id": oid(tutorial_id)}, {"status": 1, "title": 1, "author_id": 1}
     )
-    if deleted is None:
+    if tutorial is None:
         raise HTTPException(status_code=404)
-    if deleted.get("status") == "published":
-        await invalidate_published_cache(cache)
-    else:
-        await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
+    if tutorial["status"] != "archived":
+        raise refused_transition("Tutorial", "delete", tutorial, user_id, role)
+    await _delete_what_belongs_to(db, redis, tutorial["_id"])
+    result = await db.tutorials.delete_one({"_id": tutorial["_id"]})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404)  # by another request, a moment ago
+    await record(
+        db,
+        current_user,
+        "tutorial.delete",
+        tutorial["_id"],
+        name=tutorial.get("title") or "",
+        from_status="archived",
+    )
+    await mqtt_access.topics_changed(cache)  # its draft's live topics (SD-2)
     try:
-        await _delete_what_belongs_to(db, redis, deleted["_id"])
+        await _delete_what_belongs_to(db, redis, tutorial["_id"])
     except Exception:
-        # The tutorial is gone either way, so the request succeeds. Nothing
-        # reaches what is left, and running the 0002 migration removes it.
+        # The tutorial is gone, so the request succeeds. Nothing reaches what
+        # is left, if anything, and running the 0002 migration removes it.
         log.exception(
             "tutorial_cleanup_failed",
-            tutorial_id=str(deleted["_id"]),
+            tutorial_id=str(tutorial["_id"]),
             fix="scripts/migrations/0002-tutorial-orphans.py",
         )
 

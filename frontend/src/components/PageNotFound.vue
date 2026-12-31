@@ -31,8 +31,7 @@ onMounted(() => {
       <div class="mt-8 flex flex-wrap gap-3">
         <RouterLink
           to="/learn"
-          class="px-[18px] py-2.5 rounded-brand text-white text-[13.5px] font-semibold no-underline border border-transparent"
-          :style="{ background: 'var(--brand-primary)' }"
+          class="px-[18px] py-2.5 rounded-brand bg-brand text-brand-on text-[13.5px] font-semibold no-underline border border-transparent"
           >Browse tutorials</RouterLink
         >
         <RouterLink

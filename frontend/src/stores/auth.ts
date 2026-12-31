@@ -48,6 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
   const initialized = ref(false)
   let expiresAt = 0 // by this device's clock
   let refreshing: Promise<void> | null = null // one refresh at a time
+  let starting: Promise<void> | null = null // the first check for a session
 
   const isAuthenticated = computed(() => accessToken.value !== null)
   const role = computed<Role | null>(() => user.value?.role ?? null)
@@ -169,8 +170,13 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = res.data
   }
 
-  async function init(): Promise<void> {
-    if (initialized.value) return
+  /** Restores the session, once: every caller waits for the same answer. */
+  function init(): Promise<void> {
+    starting ??= restore()
+    return starting
+  }
+
+  async function restore(): Promise<void> {
     initialized.value = true
     if (!mayHaveSession()) return
     try {

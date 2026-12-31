@@ -1,6 +1,6 @@
 # settings-svc
 
-Platform settings (site name and description, open registration, video upload limit), the global theme, home-page banners and font pairings. Part of [TechLearn](../../README.md).
+Platform settings (site name and description, open registration, video upload limit), the global theme, home-page banners and font pairings. What a theme may be (contrast, radii, fonts) is in `models/theme.py`. Part of [TechLearn](../../README.md).
 
 | | |
 |---|---|

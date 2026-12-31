@@ -9,6 +9,7 @@ from config import settings
 from db.mongodb import get_db
 from db.redis import get_redis
 from kafka.producer import publish
+from techlearn_common.emails import find_by_email, normalise
 from utils.passwords import hash_password
 from utils.sessions import end_all_sessions
 
@@ -61,14 +62,14 @@ async def forgot_password(
     redis=Depends(get_redis),
 ):
     """Send an 8-digit OTP to the user's email. Always returns 202 — never leaks registration status."""
-    user = await db.users.find_one({"email": body.email, "is_active": True})
+    user = await find_by_email(db.users, body.email, {"is_active": True})
     if not user:
         return {"detail": "If that email is registered you will receive a code shortly"}
 
     otp = _gen_otp()
-    await redis.setex(f"{OTP_PREFIX}{body.email}", OTP_EXPIRE_SEC, otp)
+    await redis.setex(f"{OTP_PREFIX}{normalise(body.email)}", OTP_EXPIRE_SEC, otp)
 
-    await publish("email.otp", {"email": body.email, "otp": otp})
+    await publish("email.otp", {"email": user["email"], "otp": otp})
 
     return {"detail": "If that email is registered you will receive a code shortly"}
 
@@ -79,9 +80,10 @@ async def verify_otp(
     redis=Depends(get_redis),
 ):
     """Verify the OTP. On success returns a short-lived reset_token the client uses for /reset-password."""
-    await _check_otp_attempts(body.email, redis)
+    address = normalise(body.email)
+    await _check_otp_attempts(address, redis)
 
-    stored = await redis.get(f"{OTP_PREFIX}{body.email}")
+    stored = await redis.get(f"{OTP_PREFIX}{address}")
     if not stored or stored != body.otp:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -89,9 +91,7 @@ async def verify_otp(
         )
 
     # Consume OTP and attempt counter immediately — one-time use
-    await redis.delete(
-        f"{OTP_PREFIX}{body.email}", f"{_OTP_ATTEMPT_PREFIX}{body.email}"
-    )
+    await redis.delete(f"{OTP_PREFIX}{address}", f"{_OTP_ATTEMPT_PREFIX}{address}")
 
     reset_token = secrets.token_urlsafe(32)
     await redis.setex(f"{RESET_TKN_PREFIX}{reset_token}", RESET_TKN_EXPIRE, body.email)
@@ -117,11 +117,13 @@ async def reset_password(
         )
 
     hashed = await hash_password(body.new_password)
-    user = await db.users.find_one_and_update(
-        {"email": email, "is_active": True},
-        {"$set": {"hashed_password": hashed, "updated_at": datetime.now(UTC)}},
-        projection={"_id": 1},
-    )
+    user = await find_by_email(db.users, email, {"is_active": True})
+    if user:
+        user = await db.users.find_one_and_update(
+            {"_id": user["_id"], "is_active": True},
+            {"$set": {"hashed_password": hashed, "updated_at": datetime.now(UTC)}},
+            projection={"_id": 1},
+        )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"

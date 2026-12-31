@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 import pytest
+from bson import ObjectId
 from fastapi import HTTPException
 from pymongo.errors import ExecutionTimeout
 
@@ -51,9 +52,6 @@ class FakeCollection:
     def find(self, *a, **k):
         self.calls.append(("find", a, k))
         return FakeFind(self.find_rows)
-
-    async def delete_many(self, *a, **k):
-        self.calls.append(("delete_many", a, k))
 
 
 class FakeDb:
@@ -195,7 +193,7 @@ def test_public_stats_counts_in_the_database_with_a_time_limit():
         group = pipeline[1]["$group"]
         return (
             [{"n": 7}]
-            if group["_id"] == "$user_id"
+            if group["_id"] == {"$toString": "$user_id"}
             else [{"_id": None, "total": 3 * 3600 + 1000}]
         )
 
@@ -291,8 +289,8 @@ class FakeWrites(FakeCollection):
         self.calls.append(("find_one_and_update", a, k))
         return dict(self.doc) if self.doc else None
 
-    async def find_one_and_delete(self, *a, **k):
-        self.calls.append(("find_one_and_delete", a, k))
+    async def find_one(self, *a, **k):
+        self.calls.append(("find_one", a, k))
         return dict(self.doc) if self.doc else None
 
 
@@ -327,72 +325,24 @@ def test_a_track_update_clears_the_list_even_if_counting_times_out():
 
 
 @pytest.mark.parametrize("status,cleared", [("published", True), ("draft", False)])
-def test_deleting_a_published_tutorial_clears_the_home_page_caches(status, cleared):
-    from routers.tutorials import delete_tutorial
+def test_archiving_a_published_tutorial_clears_the_home_page_caches(status, cleared):
+    """Only an archived tutorial can be deleted, so by then readers' lists are
+    clear of it (the delete itself: tests/api/test_delete_tutorial.py)."""
+    from routers.publishing import archive
 
-    cache = FakeCache()
+    cache: Any = FakeCache()
     cache.store = {
         home_counts.TRACKS_CACHE_KEY: "[]",
         home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
     }
-    db = FakeDb(
-        tutorials=FakeWrites(doc={"_id": "b" * 24, "status": status}),
-        versions=FakeCollection(),
-        progress=FakeCollection(),
-        notifications=FakeCollection(),
-    )
+    doc = {"_id": ObjectId("b" * 24), "status": status}
+    db: Any = FakeDb(tutorials=FakeWrites(doc=doc))
     run(
-        delete_tutorial(
+        archive(
             tutorial_id="b" * 24,
             current_user=("u1", "admin"),
             db=db,
             cache=cache,
-            redis=FakeCache(),
         )
     )
     assert (cache.store == {}) is cleared
-
-
-def test_a_failed_cleanup_still_clears_the_home_page_caches():
-    from routers.tutorials import delete_tutorial
-
-    class Failing(FakeCollection):
-        async def delete_many(self, *a, **k):
-            raise ConnectionError
-
-    cache = FakeCache()
-    cache.store = {
-        home_counts.TRACKS_CACHE_KEY: "[]",
-        home_counts.PUBLIC_STATS_CACHE_KEY: "{}",
-    }
-    db = FakeDb(
-        tutorials=FakeWrites(doc={"_id": "b" * 24, "status": "published"}),
-        versions=Failing(),
-        progress=FakeCollection(),
-        notifications=FakeCollection(),
-    )
-    run(
-        delete_tutorial(
-            tutorial_id="b" * 24,
-            current_user=("u1", "admin"),
-            db=db,
-            cache=cache,
-            redis=FakeCache(),
-        )
-    )
-    assert cache.store == {}
-
-
-def test_deleting_a_missing_tutorial_is_404():
-    from routers.tutorials import delete_tutorial
-
-    with pytest.raises(HTTPException) as e:
-        run(
-            delete_tutorial(
-                tutorial_id="b" * 24,
-                current_user=("u1", "admin"),
-                db=FakeDb(tutorials=FakeWrites(doc=None)),
-                cache=FakeCache(),
-            )
-        )
-    assert e.value.status_code == 404

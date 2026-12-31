@@ -4,6 +4,9 @@ import type { AnyBlock } from '@/types/tutorial'
 import type { FlashCard } from '@/types/blocks'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -41,13 +44,8 @@ function removeCard(idx: number) {
   pushCards()
 }
 
-function moveCard(idx: number, dir: -1 | 1) {
-  const target = idx + dir
-  if (target < 0 || target >= localCards.value.length) return
-  ;[localCards.value[idx], localCards.value[target]] = [
-    localCards.value[target],
-    localCards.value[idx],
-  ]
+function move(i: number, by: -1 | 1) {
+  localCards.value = moved(localCards.value, i, by)
   pushCards()
 }
 
@@ -61,7 +59,7 @@ const cardCount = computed(() => localCards.value.length)
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -76,65 +74,39 @@ const cardCount = computed(() => localCards.value.length)
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-gray-500 mb-1">Deck title</div>
+                  <div class="insp-label">Deck title</div>
                   <VTextField
+                    aria-label="Deck title"
                     :model-value="p.title ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
                     placeholder="Flashcards"
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     @update:model-value="v => update('title', v || undefined)"
                   />
                 </div>
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Shuffle cards</span>
-                    <p class="text-[10px] text-gray-400">Randomise order on each load</p>
-                  </div>
-                  <VSwitch
-                    :model-value="!!p.shuffle"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('shuffle', v || undefined)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Shuffle cards"
+                  hint="Randomise order on each load"
+                  :on="!!p.shuffle"
+                  @change="v => update('shuffle', v || undefined)"
+                />
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Show progress bar</span>
-                    <p class="text-[10px] text-gray-400">Known / total card count</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.show_progress !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('show_progress', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show progress bar"
+                  hint="Known / total card count"
+                  :on="p.show_progress !== false"
+                  @change="v => update('show_progress', v ? undefined : false)"
+                />
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Show tags</span>
-                    <p class="text-[10px] text-gray-400">Display tag chip on each card</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.show_tags !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('show_tags', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show tags"
+                  hint="Display tag chip on each card"
+                  :on="p.show_tags !== false"
+                  @change="v => update('show_tags', v ? undefined : false)"
+                />
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -142,13 +114,10 @@ const cardCount = computed(() => localCards.value.length)
           <!-- Cards -->
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>
-              Cards
-              <VChip size="x-small" class="ml-2" color="primary" variant="tonal">{{
-                cardCount
-              }}</VChip>
+              Cards<span class="insp-count">{{ cardCount }}</span>
             </VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-2 pb-2">
+              <div class="space-y-2">
                 <!-- Per-card editors -->
                 <VExpansionPanels v-model="expandedCards" multiple variant="accordion">
                   <VExpansionPanel
@@ -156,76 +125,68 @@ const cardCount = computed(() => localCards.value.length)
                     :key="card.id"
                     :value="idx"
                     elevation="0"
-                    class="border border-gray-200 rounded-xl mb-1 overflow-hidden"
+                    class="border border-b-border rounded-brand mb-1 overflow-hidden"
                   >
                     <VExpansionPanelTitle class="py-2 px-3 min-h-0">
                       <div class="flex items-center gap-2 flex-1 min-w-0">
-                        <span class="text-[11px] font-semibold text-gray-500 shrink-0">{{
+                        <span class="text-[12px] font-semibold text-b-muted shrink-0">{{
                           idx + 1
                         }}</span>
-                        <span class="text-[12px] text-gray-700 truncate">{{
+                        <span class="text-[12px] text-b-ink2 truncate">{{
                           card.front || 'Untitled card'
                         }}</span>
                       </div>
                     </VExpansionPanelTitle>
                     <VExpansionPanelText>
-                      <div class="space-y-2 pb-1">
+                      <div class="space-y-2">
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Front (question)</div>
+                          <div class="insp-label">Front (question)</div>
                           <VTextarea
+                            aria-label="Front (question)"
                             :model-value="card.front"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             auto-grow
                             placeholder="What is...?"
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateCardField(idx, 'front', v)"
                           />
                         </div>
 
                         <div>
-                          <div class="text-[11px] text-gray-500 mb-1">Back (answer)</div>
+                          <div class="insp-label">Back (answer)</div>
                           <VTextarea
+                            aria-label="Back (answer)"
                             :model-value="card.back"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
                             rows="2"
                             auto-grow
                             placeholder="The answer is..."
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             @update:model-value="v => updateCardField(idx, 'back', v)"
                           />
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
                           <div>
-                            <div class="text-[11px] text-gray-500 mb-1">Hint (optional)</div>
+                            <div class="insp-label">Hint (optional)</div>
                             <VTextField
+                              aria-label="Hint (optional)"
                               :model-value="card.hint ?? ''"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
                               placeholder="Think about..."
-                              class="border rounded-lg border-neutral-300 overflow-hidden"
                               @update:model-value="v => updateCardField(idx, 'hint', v)"
                             />
                           </div>
                           <div>
-                            <div class="text-[11px] text-gray-500 mb-1">Tag (optional)</div>
+                            <div class="insp-label">Tag (optional)</div>
                             <VTextField
+                              aria-label="Tag (optional)"
                               :model-value="card.tag ?? ''"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
                               placeholder="e.g. GPIO"
-                              class="border rounded-lg border-neutral-300 overflow-hidden"
                               @update:model-value="v => updateCardField(idx, 'tag', v)"
                             />
                           </div>
@@ -234,38 +195,19 @@ const cardCount = computed(() => localCards.value.length)
                         <!-- Card actions -->
                         <div class="flex items-center justify-between pt-1">
                           <div class="flex gap-1">
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === 0"
-                              title="Move up"
-                              @click="moveCard(idx, -1)"
-                            >
-                              <AppIcon icon="arrow_upward" class="text-[14px]" />
-                            </VBtn>
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="text"
-                              color="gray"
-                              :disabled="idx === localCards.length - 1"
-                              title="Move down"
-                              @click="moveCard(idx, 1)"
-                            >
-                              <AppIcon icon="arrow_downward" class="text-[14px]" />
-                            </VBtn>
+                            <MoveButtons
+                              :index="idx"
+                              :count="localCards.length"
+                              @move="by => move(idx, by)"
+                            />
                           </div>
-                          <VBtn
-                            size="x-small"
-                            variant="text"
-                            color="error"
+                          <button
+                            type="button"
+                            class="insp-action insp-danger"
                             @click="removeCard(idx)"
                           >
-                            <AppIcon icon="delete" class="text-[14px] mr-0.5" />
                             Remove
-                          </VBtn>
+                          </button>
                         </div>
                       </div>
                     </VExpansionPanelText>
@@ -273,12 +215,8 @@ const cardCount = computed(() => localCards.value.length)
                 </VExpansionPanels>
 
                 <!-- Add card -->
-                <button
-                  class="w-full py-2 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-1"
-                  @click="addCard"
-                >
-                  <AppIcon icon="add" class="text-[14px]" />
-                  Add card
+                <button type="button" class="add-row" @click="addCard">
+                  <AppIcon icon="add" size="16" />Add card
                 </button>
               </div>
             </VExpansionPanelText>

@@ -107,11 +107,11 @@ Cases for PRD section 6.9 (NTF-1 to NTF-7). The format, the seed and the meaning
 
 ### TC-NTF-11 Each account e-mail arrives with what it needs
 
-*Proves* NTF-7, ACC-1, ACC-4, ACC-8 · *Run* auto, J-2, J-3, J-15 (Mailpit) · *As* anonymous, admin · *Today* pass, with DES-14
+*Proves* NTF-7, ACC-1, ACC-4, ACC-8 · *Run* auto, J-2, J-3, J-15 (Mailpit) · *As* anonymous, admin · *Today* pass
 
 1. Sign up (TC-ACC-01), ask for a password reset (TC-ACC-13), and invite someone (TC-ACC-20).
 
-**Expected:** Three e-mails arrive at the right addresses: "Verify your TechLearn email" with an 8-digit code; "Your TechLearn password reset code" with an 8-digit code; and an invitation naming the role, with the `/accept-invite` link. Each has a plain-text part as well as HTML. No e-mail contains a password. Their look and wording have known gaps (Design Brief DES-14).
+**Expected:** Three e-mails arrive at the right addresses: "Your TechLearn sign-up code" with an 8-digit code; "Your TechLearn password-reset code" with an 8-digit code; and "You're invited to TechLearn", which names the role in words, with the `/accept-invite` link. Each has a plain-text part as well as HTML. No e-mail contains a password, and none loads anything from the web. They look as Design Brief 11.4 says, with the button in the site's brand colour.
 
 ### TC-NTF-12 E-mails reach a real inbox
 

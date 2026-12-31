@@ -113,3 +113,43 @@ async def test_an_id_that_isnt_well_formed_names_no_broker(api, admin):
         await api.post(f"{bad}/test", headers=admin),
     ]
     assert [r.status_code for r in answers] == [404, 404, 404]
+
+
+async def test_changes_to_brokers_are_recorded_without_their_passwords(api, db, tokens):
+    """The audit log (Data Schema 5.18)."""
+    admin = tokens.user("admin")
+    secret = {"username": "lab", "password": "pa55"}
+    r = await api.post(BROKERS, json=LAB | secret, headers=admin.headers)
+    url = f"{BROKERS}/{r.json()['id']}"
+    for change in (LAB, LAB | {"name": "Lab 2", "password": "new-pa55"}):
+        r = await api.put(url, json=change, headers=admin.headers)
+        assert r.status_code == 200, r.text
+    assert (await api.delete(url, headers=admin.headers)).status_code == 204
+    # Refused, or nothing there: nothing to record.
+    await api.delete(url, headers=admin.headers)
+    await api.post(BROKERS, json=LAB, headers=tokens.user("editor").headers)
+
+    entries = await db.audit_log.find().sort("_id").to_list()
+    assert [(e["action"], e["details"]) for e in entries] == [
+        ("broker.create", {"name": "Lab"}),
+        ("broker.update", {"name": "Lab 2", "changed_fields": ["name", "password"]}),
+        ("broker.delete", {"name": "Lab 2"}),
+    ]
+    assert {e["actor_id"] for e in entries} == {ObjectId(admin.id)}
+    assert {e["target_id"] for e in entries} == {url.rpartition("/")[2]}
+    assert "pa55" not in str(entries)
+
+
+async def test_the_form_gets_how_a_bridge_connects_and_can_clear_its_user(
+    api, db, admin
+):
+    connects = {"username": "lab", "qos_default": 2, "reconnect_delay_ms": 9000}
+    broker = (await api.post(BROKERS, json=LAB | connects, headers=admin)).json()
+    [state] = (await api.get(f"{BROKERS}/bridges/state", headers=admin)).json()
+    assert {k: state[k] for k in connects} == connects
+    assert "password" not in str(state)
+
+    r = await api.put(f"{BROKERS}/{broker['id']}", json={"username": ""}, headers=admin)
+    assert (r.status_code, r.json()["username"]) == (200, None)
+    stored = await db.mqtt_brokers.find_one({"_id": ObjectId(broker["id"])})
+    assert stored["username"] is None

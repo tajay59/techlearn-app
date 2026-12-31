@@ -36,9 +36,14 @@ import copy
 import importlib
 import os
 import secrets
+import sys
 import uuid
+from collections import defaultdict
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 import pytest_asyncio
@@ -218,10 +223,58 @@ def _required_url(env: str) -> str:
     return url
 
 
+# As in the stack: the instance, and the user file with its rules (redis/)
+REDIS_RULES = {"redis_url": "redis", "redis_cache_url": "redis-cache"}
+REDIS_TEST_PASSWORD = "for-tests-only"  # noqa: S105 (the throwaway test Redis)
+
+
+def redis_rules(service: str) -> dict[str, list[str]]:
+    """By instance, what the service's user may do there."""
+    folder = _repository() / "redis"
+    rules: dict[str, list[str]] = {}
+    for instance in REDIS_RULES.values():
+        for line in (folder / f"{instance}.users").read_text("utf-8").splitlines():
+            name, *words = line.split() or [""]
+            if name == service.replace("-", "_"):
+                rules[instance] = words
+    return rules
+
+
+def _repository() -> Path:
+    here = Path.cwd().resolve()
+    for folder in (here, *here.parents):
+        if (folder / "redis" / "redis.users").is_file():
+            return folder
+    raise RuntimeError(f"no redis/redis.users above {here}")
+
+
+def _redis_users(url: str) -> dict[str, str]:
+    """Make the service's users in the test Redis, with the rights they have in
+    the stack, and give the address for each instance. So a test fails when the
+    service uses a key or a command that its user may not."""
+    redis = importlib.import_module("redis")
+    service = Path.cwd().name
+    parts = urlsplit(url)
+    addresses: dict[str, str] = {}
+    with redis.Redis.from_url(url) as client:
+        for instance, rules in redis_rules(service).items():
+            user = f"{instance}.{service}"
+            client.execute_command(
+                "ACL", "SETUSER", user, "reset", "on", f">{REDIS_TEST_PASSWORD}",
+                "+ping", "+client|setinfo",  # as redis/start.sh gives everyone
+                "+select",  # TEST_REDIS_URL names a database
+                *rules,
+            )  # fmt: skip
+            netloc = f"{user}:{REDIS_TEST_PASSWORD}@{parts.netloc}"
+            addresses[instance] = urlunsplit(parts._replace(netloc=netloc))
+    return addresses
+
+
 @pytest.fixture
 def test_database(monkeypatch) -> str:
     """Point the service's settings and MongoDB connection at a database of
-    this test's own, and its Redis settings at the test Redis."""
+    this test's own, and its Redis settings at the test Redis, signed in as the
+    service's own user."""
     mongo_uri = _required_url(MONGO_ENV)
     redis_url = _required_url(REDIS_ENV)
     name = f"test_{uuid.uuid4().hex[:16]}"
@@ -230,9 +283,13 @@ def test_database(monkeypatch) -> str:
 
     monkeypatch.setattr(settings, "mongo_uri", mongo_uri)
     monkeypatch.setattr(settings, "mongo_db_name", name)
-    for attr in ("redis_url", "redis_cache_url"):
-        if hasattr(settings, attr):
-            monkeypatch.setattr(settings, attr, redis_url)
+    if hasattr(settings, "redis_url"):
+        addresses = _redis_users(redis_url)
+        for attr, instance in REDIS_RULES.items():
+            if hasattr(settings, attr):
+                # A service that only uses the cache has it as its redis_url.
+                address = addresses.get(instance) or addresses["redis-cache"]
+                monkeypatch.setattr(settings, attr, address)
     mongodb = importlib.import_module("db.mongodb")
     connection = getattr(
         mongodb, "mongo", None
@@ -244,17 +301,24 @@ def test_database(monkeypatch) -> str:
     return name
 
 
-async def _flush_redis() -> None:
-    url = os.environ.get(REDIS_ENV, "")
+@asynccontextmanager
+async def any_redis():
+    """The test Redis with every right, for what only a test does: look at all
+    keys, let time pass for one, or empty it."""
+    import redis.asyncio as aioredis
+
+    client = aioredis.from_url(_required_url(REDIS_ENV), decode_responses=True)
     try:
-        import redis.asyncio as aioredis
-    except ModuleNotFoundError:
-        return  # the service doesn't use Redis
-    client = aioredis.from_url(url)
-    try:
-        await client.flushdb()
+        yield client
     finally:
         await client.aclose()
+
+
+async def empty_redis() -> None:
+    if _optional_module("redis") is None:
+        return  # the service doesn't use Redis
+    async with any_redis() as client:
+        await client.flushdb()
 
 
 async def _drop_database(name: str) -> None:
@@ -267,14 +331,79 @@ async def _drop_database(name: str) -> None:
         await client.close()
 
 
+TEST_WRITES = (
+    "insert_one",
+    "insert_many",
+    "update_one",
+    "update_many",
+    "replace_one",
+    "find_one_and_update",
+)
+
+
+@pytest.fixture
+def made_by_tests(monkeypatch) -> dict[str, list]:
+    """By collection, the documents that a test itself wrote or changed. They
+    often have only the fields that the test is about."""
+    ids: dict[str, list] = defaultdict(list)
+    if _optional_module("pymongo") is None:
+        return ids
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    def noting(name, original):
+        async def write(self, first, *args, **kwargs):
+            mine = ids[self.name]
+            if not name.startswith("insert"):
+                mine += await self.distinct("_id", first)
+            result = await original(self, first, *args, **kwargs)
+            for one in ("inserted_id", "upserted_id"):
+                mine.append(getattr(result, one, None))
+            mine += getattr(result, "inserted_ids", [])
+            return result
+
+        def call(self, *args, **kwargs):
+            caller = sys._getframe(1)
+            while caller.f_back and caller.f_code.co_filename == __file__:
+                caller = caller.f_back  # `overtake` below calls it for a test
+            path = caller.f_code.co_filename.replace(os.sep, "/")
+            doing = write if "/tests/" in path else original
+            return doing(self, *args, **kwargs)
+
+        return call
+
+    for name in TEST_WRITES:
+        original = getattr(AsyncCollection, name)
+        monkeypatch.setattr(AsyncCollection, name, noting(name, original))
+    return ids
+
+
+async def _check_documents(database: str, made_by_tests: dict[str, list]) -> None:
+    """Fail the test if the service left a document that doesn't fit its
+    collection's schema (techlearn_common.schemas, DATA_SCHEMA D-8)."""
+    from pymongo import AsyncMongoClient
+
+    from techlearn_common.schemas import COLLECTIONS, misfits
+
+    async with AsyncMongoClient(os.environ[MONGO_ENV]) as client:
+        db = client[database]
+        wrong = {
+            name: found
+            for name in COLLECTIONS
+            if (found := await misfits(db, name, but_not=made_by_tests[name]))
+        }
+    if wrong:
+        pytest.fail(f"documents that don't fit their schema: {wrong}", pytrace=False)
+
+
 @pytest_asyncio.fixture
-async def api(test_database, kafka_events):
-    """The service's app, started, behind an httpx client."""
+async def api(test_database, kafka_events, made_by_tests):
+    """The service's app, started, behind an httpx client. What the service
+    stored during the test must fit the collections' schemas."""
     import httpx
 
     main = importlib.import_module("main")  # the service in the current folder
     app = main.app
-    await _flush_redis()
+    await empty_redis()
     try:
         async with app.router.lifespan_context(app):
             transport = httpx.ASGITransport(app=app)
@@ -282,9 +411,10 @@ async def api(test_database, kafka_events):
                 transport=transport, base_url="http://test"
             ) as client:
                 yield client
+        await _check_documents(test_database, made_by_tests)
     finally:
         await _drop_database(test_database)
-        await _flush_redis()
+        await empty_redis()
 
 
 @pytest_asyncio.fixture

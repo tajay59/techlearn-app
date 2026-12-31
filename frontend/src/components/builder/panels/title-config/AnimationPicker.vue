@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type {
   EntranceAnimation,
   EntranceAnimationType,
@@ -7,6 +7,7 @@ import type {
   AnimationEasing,
   AnimationTrigger,
 } from '@/types/blocks/textConfig'
+import ChoiceBar from '../parts/ChoiceBar.vue'
 
 const props = defineProps<{
   modelValue: EntranceAnimation | undefined
@@ -51,116 +52,76 @@ const EASING_OPTIONS: { value: AnimationEasing; label: string }[] = [
 const activeType = computed(() => anim.value.type ?? 'none')
 const showDirection = computed(() => ['slide', 'zoom', 'blur'].includes(activeType.value))
 const isNone = computed(() => activeType.value === 'none')
+
+const TRIGGER_OPTIONS: { value: AnimationTrigger; label: string }[] = [
+  { value: 'onLoad', label: 'On load' },
+  { value: 'onScroll', label: 'On scroll' },
+]
+const id = useId()
 </script>
 
 <template>
-  <div class="space-y-3">
-    <!-- Type grid -->
-    <div class="grid grid-cols-3 gap-1.5">
-      <button
-        v-for="t in TYPE_OPTIONS"
-        :key="t.value"
-        class="h-[52px] flex flex-col items-center justify-center gap-1 rounded-lg border text-[10px] font-medium transition-all"
-        :class="
-          activeType === t.value
-            ? 'bg-blue-50 border-blue-400 text-blue-600 border-2'
-            : 'bg-white border-gray-200 text-gray-500 hover:border-gray-300'
-        "
-        @click="patch({ type: t.value })"
-      >
-        <AppIcon :icon="t.icon" class="!text-[18px]" />
-        {{ t.label }}
-      </button>
-    </div>
-
+  <div class="space-y-4">
+    <ChoiceBar
+      :model-value="activeType"
+      label="Entrance animation"
+      :options="TYPE_OPTIONS"
+      :columns="3"
+      @update:model-value="patch({ type: $event })"
+    />
     <template v-if="!isNone">
-      <!-- Direction arrows -->
-      <div v-if="showDirection" class="space-y-1">
-        <label class="corner-label uppercase tracking-wide">Direction</label>
-        <div class="flex gap-1">
-          <button
-            v-for="d in DIRECTION_OPTIONS"
-            :key="d.value"
-            :title="d.label"
-            class="w-8 h-8 flex items-center justify-center rounded-lg border transition-all"
-            :class="
-              (anim.direction ?? 'up') === d.value
-                ? 'border-blue-400 bg-blue-50 text-blue-600'
-                : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
-            "
-            @click="patch({ direction: d.value })"
-          >
-            <AppIcon :icon="d.icon" class="!text-[18px]" />
-          </button>
-        </div>
+      <div v-if="showDirection">
+        <div class="insp-label">Direction</div>
+        <ChoiceBar
+          :model-value="anim.direction ?? 'up'"
+          label="Direction"
+          :options="DIRECTION_OPTIONS"
+          icons-only
+          @update:model-value="patch({ direction: $event })"
+        />
       </div>
-
-      <!-- Trigger segmented control -->
-      <div class="space-y-1">
-        <label class="corner-label uppercase tracking-wide">Trigger</label>
-        <div class="flex p-1 bg-gray-100 rounded-lg">
-          <button
-            class="flex-1 py-1 text-[10px] rounded-md transition-all"
-            :class="
-              (anim.trigger ?? 'onLoad') === 'onLoad'
-                ? 'bg-white shadow-sm font-semibold text-gray-700'
-                : 'text-gray-400'
-            "
-            @click="patch({ trigger: 'onLoad' as AnimationTrigger })"
-          >
-            On load
-          </button>
-          <button
-            class="flex-1 py-1 text-[10px] rounded-md transition-all"
-            :class="
-              anim.trigger === 'onScroll'
-                ? 'bg-white shadow-sm font-semibold text-gray-700'
-                : 'text-gray-400'
-            "
-            @click="patch({ trigger: 'onScroll' as AnimationTrigger })"
-          >
-            On scroll
-          </button>
-        </div>
+      <div>
+        <div class="insp-label">Trigger</div>
+        <ChoiceBar
+          :model-value="anim.trigger ?? 'onLoad'"
+          label="Trigger"
+          :options="TRIGGER_OPTIONS"
+          @update:model-value="patch({ trigger: $event })"
+        />
       </div>
-
-      <!-- Delay / Duration / Easing -->
-      <div class="grid grid-cols-3 gap-1.5">
-        <div class="space-y-1">
-          <label class="corner-label">Delay</label>
-          <div class="relative">
-            <input
-              :value="anim.delay ?? 0"
-              type="number"
-              step="0.1"
-              min="0"
-              max="5"
-              class="sid-input pr-5"
-              @input="patch({ delay: parseFloat(($event.target as HTMLInputElement).value) })"
-            />
-            <span class="unit-label">s</span>
-          </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="insp-label" :for="`${id}-delay`">Delay (s)</label>
+          <input
+            :id="`${id}-delay`"
+            :value="anim.delay ?? 0"
+            type="number"
+            step="0.1"
+            min="0"
+            max="5"
+            class="field field-sm"
+            @input="patch({ delay: parseFloat(($event.target as HTMLInputElement).value) })"
+          />
         </div>
-        <div class="space-y-1">
-          <label class="corner-label">Duration</label>
-          <div class="relative">
-            <input
-              :value="anim.duration ?? 0.6"
-              type="number"
-              step="0.1"
-              min="0.1"
-              max="5"
-              class="sid-input pr-5"
-              @input="patch({ duration: parseFloat(($event.target as HTMLInputElement).value) })"
-            />
-            <span class="unit-label">s</span>
-          </div>
+        <div>
+          <label class="insp-label" :for="`${id}-duration`">Duration (s)</label>
+          <input
+            :id="`${id}-duration`"
+            :value="anim.duration ?? 0.6"
+            type="number"
+            step="0.1"
+            min="0.1"
+            max="5"
+            class="field field-sm"
+            @input="patch({ duration: parseFloat(($event.target as HTMLInputElement).value) })"
+          />
         </div>
-        <div class="space-y-1">
-          <label class="corner-label">Easing</label>
+        <div>
+          <label class="insp-label" :for="`${id}-easing`">Easing</label>
           <select
+            :id="`${id}-easing`"
             :value="anim.easing ?? 'ease'"
-            class="sid-input bg-gray-50"
+            class="field field-sm"
             @change="
               patch({ easing: ($event.target as HTMLSelectElement).value as AnimationEasing })
             "
@@ -174,34 +135,3 @@ const isNone = computed(() => activeType.value === 'none')
     </template>
   </div>
 </template>
-
-<style scoped>
-.sid-input {
-  width: 100%;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
-  font-size: 0.75rem;
-  outline: none;
-  transition: border-color 0.15s;
-}
-.sid-input:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 2px #dbeafe;
-}
-.corner-label {
-  display: block;
-  font-size: 0.625rem;
-  color: #6b7280;
-  margin-bottom: 0.125rem;
-}
-.unit-label {
-  position: absolute;
-  right: 0.375rem;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.625rem;
-  color: #9ca3af;
-  pointer-events: none;
-}
-</style>

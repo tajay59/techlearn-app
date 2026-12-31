@@ -13,6 +13,7 @@ from celery_app import TIME_LIMIT, celery_app
 from config import settings
 from storage import storage
 from techlearn_common.event_fields import event_key, with_event_fields
+from techlearn_common.kafka import connection
 from workers.ffmpeg_worker import extract_thumbnail, run_ffmpeg
 
 logger = structlog.get_logger()
@@ -51,7 +52,13 @@ def _publish(topic: str, payload: dict) -> None:
     async def _inner():
         from aiokafka import AIOKafkaProducer
 
-        producer = AIOKafkaProducer(bootstrap_servers=settings.kafka_bootstrap_servers)
+        producer = AIOKafkaProducer(
+            **connection(
+                settings.kafka_bootstrap_servers,
+                settings.kafka_username,
+                settings.kafka_password,
+            )
+        )
         await producer.start()
         try:
             await producer.send_and_wait(

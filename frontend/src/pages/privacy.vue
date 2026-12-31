@@ -51,7 +51,7 @@ const UPDATED = '22 December 2026'
       </li>
       <li>
         <strong>Your learning:</strong> the tutorials you open, how far you get, the time you spend,
-        and your quiz, flashcard and step-by-step results.
+        your quiz, flashcard and step-by-step results, and your votes in polls.
       </li>
       <li>
         <strong>Your sign-ins:</strong> when each one started and was last used, and the kind of
@@ -133,8 +133,8 @@ const UPDATED = '22 December 2026'
     <h2>7. How long we keep it</h2>
     <ul>
       <li>
-        <strong>Your account and learning progress:</strong> until your account is deleted. Progress
-        in a tutorial also goes if we delete that tutorial.
+        <strong>Your account, learning progress and votes:</strong> until your account is deleted.
+        Progress and votes in a tutorial also go if we delete that tutorial.
       </li>
       <li><strong>Sign-in records:</strong> 30 days after the sign-in.</li>
       <li>
@@ -156,8 +156,8 @@ const UPDATED = '22 December 2026'
     <h2>8. Deleting your account</h2>
     <p>
       Write to us from the e-mail address of your account. Within one month we delete your account
-      and your progress, sign-in records, notifications and the record of e-mails sent to you.
-      Tutorials you wrote for TechLearn can stay, as the
+      and your progress, votes, sign-in records, notifications and the record of e-mails sent to
+      you. Tutorials you wrote for TechLearn can stay, as the
       <RouterLink to="/terms">Terms of Use</RouterLink> say.
     </p>
 

@@ -47,8 +47,9 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. In the builder, click a paragraph in the palette, then a callout.
 2. Open the callout's settings with its Edit block button.
+3. Close them. Select the paragraph and click a note in the palette.
 
-**Expected:** Each block appears at the end of the page, at full width, with its default text. Step 2 opens the settings of the callout.
+**Expected:** Each block appears after the selected one, or at the end of the page, at full width, with its default text; it is selected and in view. Step 2 opens the settings of the callout. The note comes between the two.
 
 ### TC-BLD-06 Resize and move blocks
 
@@ -56,8 +57,11 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Drag the second paragraph above the first. Save with Ctrl+S (⌘S on a Mac) while the cursor is in a text field, then preview. While dragging down, the line is under the block that the dragged one will follow.
 2. Resize the first block to half the width (6 of 12 columns).
+3. Without the mouse: Tab to a block's bar and use Move up and Move down, then Alt+Up and Alt+Down.
+4. Press Enter on Edit block, Tab through the settings, then Escape.
+5. Remove a block with its button.
 
-**Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12).
+**Expected:** The grid shows the new sizes and order; the preview and the reader page show the same layout on a wide screen, and one column on a phone (TC-READ-12). In step 3 the focus stays on the block, and a screen reader is told its new place. In step 4 the focus goes into the settings, stays there, and comes back to Edit block. After step 5 it is on the next block.
 
 ### TC-BLD-07 Remove and hide blocks
 
@@ -66,6 +70,16 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 1. Delete one block. Hide another (switch off its visibility), and one inside a tab. Save and preview.
 
 **Expected:** The deleted block is gone. The hidden blocks stay in the builder, marked hidden, and aren't shown in the preview or to readers. Neither the reader's page nor its page tree has their text, and once the tutorial is published a search for a word that only they have doesn't find it.
+
+### TC-BLD-29 Duplicate a block
+
+*Proves* BLD-2 · *Run* auto, `keyboard.spec.ts`, `blockCopy.spec.ts` · *As* author · *Today* pass
+
+1. Duplicate a paragraph with the button in its bar, then change the copy's text.
+2. Duplicate a block inside a tab, then the tabs block itself.
+3. Undo each step.
+
+**Expected:** The copy stands right after the first block, is selected and has the keyboard focus; changing it leaves the first one alone. Inside a tab the copy goes into the same tab. A copy of the tabs block has its own copies of what is inside. Undo takes each away.
 
 ## BLD-3 Settings without code
 
@@ -83,10 +97,12 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 *Proves* BLD-4 · *Run* auto, J-10 · *As* author · *Today* pass
 
-1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. In the Component tab, set the text colour and font.
+1. Select a callout. In the drawer's Container tab, set a background colour, a border, a corner radius and padding. Select a heading and set its text colour and font in the Component tab (a callout has neither).
 2. Save, preview, and view it as a reader after publishing.
+3. Give a quiz a background colour, and a paragraph a background picture with an overlay.
+4. Give a heading one size for the desktop and another for the mobile, and hide a paragraph on mobile. Preview both views.
 
-**Expected:** The block shows each change in the builder, the preview and the reader page alike. Other blocks are unchanged.
+**Expected:** Each block shows its changes in the builder, the preview and the reader page alike. Other blocks are unchanged. In step 4 the paragraph stays on the page while it is edited, and is gone in the mobile preview.
 
 ### TC-BLD-10 The site theme is the default
 
@@ -98,6 +114,17 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 4. Clear the overrides set in TC-BLD-09.
 
 **Expected:** The unstyled block follows the theme and shows the new brand colour after step 3. A block with its own colour keeps it. After step 4 the block follows the theme again.
+
+### TC-BLD-30 Take a look to other blocks
+
+*Proves* BLD-4 · *Run* auto, `blockLook.spec.ts`, `LookRow.spec.ts` · *As* author · *Today* pass
+
+1. Give a callout a background, a border and an accent at the top. In its settings, choose Copy beside Look.
+2. Open another callout, of another variant, and choose Paste. Do the same on a picture.
+3. Choose Reset on the second callout, then undo.
+4. Press each of the three buttons with the keyboard.
+
+**Expected:** The second callout looks like the first and keeps its variant, label and text. The picture takes the background, border and space only, and the row says so. Reset gives the look of a new block, and one Undo brings the look back. The focus stays on the button that was pressed.
 
 ## BLD-5 A tutorial's own theme
 
@@ -149,7 +176,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 1. Save, then change a block.
 2. Try to leave the builder.
 
-**Expected:** After step 1 the indicator says "Unsaved changes". Step 2 warns that there are unsaved changes kept only on this device. Today the indicator shows nothing and there is no warning (FLOW-9; decided by APD F-7).
+**Expected:** After step 1 the indicator says "Unsaved". Step 2 warns that there are unsaved changes kept only on this device. Today there is no warning (FLOW-9; decided by APD F-7).
 
 ### TC-BLD-16 A failed save is reported
 
@@ -157,17 +184,17 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 
 1. Change a block, take the browser offline, and choose Save.
 
-**Expected:** An error says the save failed and the changes are still on this device; going back online and saving works. Today nothing is shown (FLOW-9, FLOW-15).
+**Expected:** An error says the save failed and the changes are still on this device, and the indicator says "Save failed: try again" until a save succeeds; going back online and saving works. Today the message says "Not saved" and the reason, but not that the changes are still on this device (FLOW-9).
 
 ### TC-BLD-17 Get unsaved work back after a crash
 
 *Proves* BLD-7 · *Run* auto, J-9 · *As* author · *Today* pass
 
 1. Change a block and don't save. Close the tab (in the test, close the page without unload handlers).
-2. Open the same tutorial in the builder in the same browser. Choose Recover.
-3. Repeat, choosing Discard.
+2. Open the same tutorial in the builder in the same browser. Choose "Resume local edits".
+3. Repeat, choosing "Discard & load server version".
 
-**Expected:** Step 2 shows "Unsaved local changes found" with when they were made; Recover brings back the change, marked unsaved; Save sends it to the server. Discard loads the last saved version and the local copy is gone.
+**Expected:** Step 2 shows "Unsaved local changes found" with when they were made; resuming brings back the change, marked unsaved; Save sends it to the server. Discarding loads the last saved version and the local copy is gone.
 
 ### TC-BLD-18 Recovery is per browser and person
 
@@ -255,7 +282,7 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-10 · *Run* auto, J-4 · *As* author · *Today* pass
 
 1. In the builder, choose Preview, then switch to the mobile preview.
-2. Go back to editing, and make the window 1,280, 1,366 and 1,536 px wide.
+2. Go back to editing, and make the window 1,280, 1,366, 1,536, 768, 390 and 320 px wide.
 
 **Expected:** The preview matches what readers will see on a computer and on a phone, with the builder's handles and outlines gone; hidden blocks aren't shown. Closing the preview returns to editing with nothing changed. At every width the top bar fits the window, and shows the title and the whole of "Submit for Review".
 
@@ -266,9 +293,10 @@ Cases for PRD section 6.4 (BLD-1 to BLD-11). Cases for each block type are in [b
 *Proves* BLD-11 · *Run* auto, J-10 · *As* author · *Today* pass, for title blocks only
 
 1. On a heading, set light grey text on a white background.
-2. Do the same on a callout.
+2. On a hero, set a dark blue background, then black text, then white. Then set a picture without and with an overlay.
+3. Set light grey text on a callout.
 
-**Expected:** Each panel warns that the contrast fails WCAG AA and shows the ratio; choosing a darker colour clears the warning. Today only the hero, section heading, heading and paragraph panels check contrast (Design Brief DES-10; decided by DD-6).
+**Expected:** Each panel warns under the colour that the text is hard to read, with the ratio; a colour that can be read clears the warning. The hero's black text fails and its white text passes. For a picture alone the Accessibility section says that nobody can tell; with an overlay it gives the ratio at the worst place. Today only the hero, section heading, heading and paragraph panels check contrast (Design Brief DES-10; decided by DD-6).
 
 ### TC-BLD-27 Missing alt text and skipped heading levels are flagged
 

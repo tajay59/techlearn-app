@@ -5,32 +5,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import api from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
+import AdminDialog from '@/components/admin/AdminDialog.vue'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
+import DataTable from '@/components/admin/DataTable.vue'
+import StatRow from '@/components/admin/StatRow.vue'
+import StatusDot from '@/components/shared/StatusDot.vue'
 import { apiErrorMessage } from '@/utils/apiError'
-
-const SVG: Record<string, string> = {
-  dashboard: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  bar_chart: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`,
-  article: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  perm_media: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="m2 15 6-6 4 4 4-4 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>`,
-  inventory_2: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="8" y="10" width="8" height="4"/></svg>`,
-  group: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  manage_history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
-  sensors: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.636 5.636a9 9 0 1 0 12.728 0"/><path d="M8.464 8.464a5 5 0 1 0 7.072 0"/><circle cx="12" cy="12" r="1"/></svg>`,
-  palette: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-  settings: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-  lock: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
-  add: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-  check_circle: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  error: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  device_hub: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M8.5 17.5 12 11M15.5 17.5 12 11"/></svg>`,
-  topic: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-  close: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  wifi_tethering: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M5 5a10 10 0 0 0 0 14"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`,
-  progress_activity: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
-}
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -52,7 +34,9 @@ interface BridgeState {
   id: string
   name: string
   url: string
-  bridge_enabled: boolean
+  username: string | null
+  qos_default: number
+  reconnect_delay_ms: number
   active: boolean
   state: 'connected' | 'reconnecting' | 'disconnected' | 'invalid_url' | 'refused_address' | 'idle'
   tls_version: string | null
@@ -86,8 +70,8 @@ const editingId = ref<string | null>(null)
 const saving = ref(false)
 const testing = ref<string | null>(null)
 const testResult = ref<{ status: string; message: string } | null>(null)
-const deleteConfirm = ref<string | null>(null)
-const toast = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
+const toast = useToast()
+const confirm = useConfirm()
 
 const form = ref({
   name: '',
@@ -96,7 +80,6 @@ const form = ref({
   password: '',
   qos_default: 1,
   reconnect_delay_ms: 3000,
-  bridge_enabled: false,
   active: true,
 })
 
@@ -105,10 +88,7 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function showToast(msg: string, type: 'ok' | 'err') {
-  toast.value = { msg, type }
-  setTimeout(() => {
-    toast.value = null
-  }, 3500)
+  toast.add({ severity: type === 'ok' ? 'success' : 'error', summary: msg, life: 3500 })
 }
 
 function fmtUptime(secs: number): string {
@@ -126,19 +106,6 @@ function fmtTs(iso: string): string {
   } catch {
     return iso
   }
-}
-
-function sparklinePath(data: number[]): string {
-  if (!data.length) return ''
-  const w = 80,
-    h = 28
-  const max = Math.max(...data, 1)
-  const pts = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * w
-    const y = h - (v / max) * h
-    return `${x},${y}`
-  })
-  return `M ${pts.join(' L ')}`
 }
 
 const filteredTail = computed(() =>
@@ -189,7 +156,6 @@ function openCreate() {
     password: '',
     qos_default: 1,
     reconnect_delay_ms: 3000,
-    bridge_enabled: false,
     active: true,
   }
   showModal.value = true
@@ -201,11 +167,10 @@ function openEdit(b: BridgeState) {
   form.value = {
     name: b.name,
     url: b.url,
-    username: '',
+    username: b.username ?? '',
     password: '',
-    qos_default: 1,
-    reconnect_delay_ms: 3000,
-    bridge_enabled: b.bridge_enabled,
+    qos_default: b.qos_default,
+    reconnect_delay_ms: b.reconnect_delay_ms,
     active: b.active,
   }
   showModal.value = true
@@ -217,24 +182,21 @@ async function saveBroker() {
     const payload: Record<string, any> = {
       name: form.value.name,
       url: form.value.url,
-      username: form.value.username || null,
+      username: form.value.username, // empty takes the name away
       qos_default: form.value.qos_default,
       reconnect_delay_ms: form.value.reconnect_delay_ms,
-      bridge_enabled: form.value.bridge_enabled,
       active: form.value.active,
       type: 'external',
     }
     if (form.value.password) payload.password = form.value.password
 
-    if (editingId.value) {
-      await api.put(`/mqtt/brokers/${editingId.value}`, payload)
-      showToast('Bridge updated', 'ok')
-    } else {
-      await api.post('/mqtt/brokers', payload)
-      showToast('Bridge added', 'ok')
-    }
-    showModal.value = false
+    const editing = editingId.value
+    if (editing) await api.put(`/mqtt/brokers/${editing}`, payload)
+    else await api.post('/mqtt/brokers', payload)
+    // The list first: Edit, pressed at once, would open the values from before
     await fetchAll()
+    showModal.value = false
+    showToast(editing ? 'Bridge updated' : 'Bridge added', 'ok')
   } catch (err: any) {
     showToast(apiErrorMessage(err) ?? 'Save failed', 'err')
   } finally {
@@ -257,10 +219,17 @@ async function testBroker() {
 }
 
 async function deleteBroker(id: string) {
+  const yes = await confirm({
+    title: 'Remove bridge?',
+    message:
+      'This will permanently remove the bridge configuration. The subscriber task will stop within 30 seconds.',
+    accept: 'Remove',
+    danger: true,
+  })
+  if (!yes) return
   try {
     await api.delete(`/mqtt/brokers/${id}`)
     showToast('Bridge removed', 'ok')
-    deleteConfirm.value = null
     await fetchAll()
   } catch (err: any) {
     showToast(apiErrorMessage(err) ?? 'Delete failed', 'err')
@@ -269,18 +238,11 @@ async function deleteBroker(id: string) {
 
 // ── UI helpers ─────────────────────────────────────────────────────────────────
 
-function stateClasses(state: string) {
-  if (state === 'connected') return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-  if (state === 'reconnecting') return 'bg-amber-50 text-amber-700 border-amber-200'
-  if (state === 'refused_address') return 'bg-red-50 text-red-700 border-red-200'
-  return 'bg-gray-100 text-gray-500 border-gray-200'
-}
-
-function stateDot(state: string) {
-  if (state === 'connected') return 'bg-emerald-500'
-  if (state === 'reconnecting') return 'bg-amber-400'
-  if (state === 'refused_address') return 'bg-red-500'
-  return 'bg-gray-400'
+function stateTone(state: string) {
+  if (state === 'connected') return 'ok'
+  if (state === 'reconnecting') return 'warn'
+  if (state === 'refused_address') return 'bad'
+  return 'off'
 }
 
 // mqtt-svc connects only to brokers at public internet addresses, and only
@@ -298,616 +260,323 @@ function stateHint(state: string): string | undefined {
     return "No tutorial uses a topic of this broker, so TechLearn isn't connected to it. It connects when a live-data block does."
 }
 
-function topicColor(topic: string): string {
-  const colors = [
-    'bg-blue-100 text-blue-700',
-    'bg-purple-100 text-purple-700',
-    'bg-teal-100 text-teal-700',
-    'bg-orange-100 text-orange-700',
-    'bg-pink-100 text-pink-700',
+/** Our own broker's state. */
+const internalState = computed(() => {
+  if (internalStats.value?.status === 'closed') return { text: 'CLOSED', tone: 'off' as const }
+  if (internalStats.value?.healthy) return { text: 'HEALTHY', tone: 'ok' as const }
+  return { text: 'DEGRADED', tone: 'bad' as const }
+})
+
+const internalNumbers = computed(() => {
+  const s = internalStats.value
+  return [
+    { label: 'Active clients', value: s?.active_clients, spark: s?.sparkline },
+    { label: 'Topics active', value: s?.topic_count, note: 'subscribed' },
+    { label: 'Throughput', value: s?.throughput_pm?.toFixed(0), note: 'msg/min' },
+    {
+      label: 'Uptime',
+      value: s?.uptime_pct != null ? `${s.uptime_pct}%` : null,
+      note: s?.uptime_secs != null ? `${fmtUptime(s.uptime_secs)} running` : 'Not measured yet',
+    },
   ]
-  let h = 0
-  for (let i = 0; i < topic.length; i++) h = (h * 31 + topic.charCodeAt(i)) & 0xffff
-  return colors[h % colors.length]
-}
+})
+
+const bridgeColumns = [
+  { key: 'name', label: 'Bridge' },
+  { key: 'url', label: 'Host', class: 'w-full' },
+  { key: 'tls', label: 'TLS', wide: true },
+  { key: 'state', label: 'State' },
+  { key: 'topics', label: 'Topics', class: 'sm:text-right', wide: true },
+  { key: 'rate', label: 'msg/min', class: 'sm:text-right', wide: true },
+  { key: 'actions', label: 'Actions', quiet: true },
+]
 </script>
 
 <template>
-  <AdminLayout>
-    <!-- ── Main ───────────────────────────────────────────────────────────────── -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <!-- Header -->
-      <header class="h-14 bg-white border-b border-gray-200 flex items-center px-8 gap-3">
-        <div>
-          <p class="text-[10px] font-semibold text-gray-400 tracking-wider">PLATFORM / MQTT</p>
-          <h1 class="text-sm font-bold text-gray-900 leading-tight">MQTT brokers &amp; bridges</h1>
-        </div>
-        <div class="flex items-center gap-1.5 ml-4">
-          <span class="w-3.5 h-3.5 flex items-center text-gray-400" v-html="SVG.lock"></span>
-          <span class="text-[11px] text-gray-400">AES-256-GCM at rest · key rotated 12d ago</span>
-        </div>
-        <div class="ml-auto flex items-center gap-2">
-          <button
-            class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-            @click="openCreate"
-          >
-            <span class="w-4 h-4 flex items-center" v-html="SVG.add"></span>
-            Add bridge
-          </button>
-        </div>
-      </header>
+  <AdminLayout title="MQTT brokers &amp; bridges">
+    <template #meta>
+      <p class="mt-1 flex items-center gap-1.5 text-[13px] text-b-muted">
+        <AppIcon icon="lock-outline" size="15" /> Broker passwords are stored encrypted
+      </p>
+    </template>
+    <template #actions>
+      <button type="button" class="btn btn-primary" @click="openCreate">
+        <AppIcon icon="add-outline" size="17" /> Add bridge
+      </button>
+    </template>
 
-      <!-- Toast -->
-      <Transition name="fade">
-        <div
-          v-if="toast"
-          class="mx-8 mt-4 flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium border"
-          :class="
-            toast.type === 'ok'
-              ? 'bg-green-50 text-green-800 border-green-200'
-              : 'bg-red-50 text-red-800 border-red-200'
-          "
-        >
-          <span
-            class="w-4 h-4 flex items-center"
-            v-html="toast.type === 'ok' ? SVG.check_circle : SVG.error"
-          ></span>
-          {{ toast.msg }}
-        </div>
-      </Transition>
-
-      <main class="flex-1 p-8 space-y-6 overflow-y-auto">
-        <!-- Skeleton -->
-        <template v-if="loading">
-          <div class="h-40 bg-white rounded-xl border border-gray-200 animate-pulse" />
-          <div class="h-48 bg-white rounded-xl border border-gray-200 animate-pulse" />
-          <div class="h-64 bg-white rounded-xl border border-gray-200 animate-pulse" />
-        </template>
-
-        <template v-else>
-          <!-- ── Internal broker card ──────────────────────────────────────────── -->
-          <div class="bg-white rounded-xl border border-gray-200 p-6">
-            <div class="flex items-start justify-between mb-5">
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"
-                >
-                  <span class="w-5 h-5 flex items-center text-blue-600" v-html="SVG.sensors"></span>
-                </div>
-                <div>
-                  <p class="text-sm font-bold text-gray-900">Internal Mosquitto</p>
-                  <p class="text-[11px] text-gray-400 font-mono">mqtt://mosquitto:1883</p>
-                  <p v-if="internalStats?.message" class="text-[11px] text-gray-500 mt-0.5">
-                    {{ internalStats.message }}
-                  </p>
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span
-                  v-if="internalStats?.status === 'closed'"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border bg-gray-50 text-gray-600 border-gray-200"
-                  :title="internalStats.message"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-gray-400 inline-block"></span>
-                  CLOSED
-                </span>
-                <span
-                  v-else-if="internalStats?.healthy"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-                  HEALTHY
-                </span>
-                <span
-                  v-else
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border bg-red-50 text-red-700 border-red-200"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-red-500 inline-block"></span>
-                  DEGRADED
-                </span>
-                <span class="text-[11px] text-gray-400">{{
-                  internalStats?.broker_version ?? '—'
-                }}</span>
-              </div>
-            </div>
-
-            <!-- KPI row -->
-            <div class="grid grid-cols-4 gap-4">
-              <!-- Active clients -->
-              <div class="bg-gray-50 rounded-xl p-4">
-                <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                  Active clients
-                </p>
-                <p class="text-2xl font-bold text-gray-900">
-                  {{ internalStats?.active_clients ?? 0 }}
-                </p>
-                <svg
-                  class="mt-2 w-20 h-7 overflow-visible"
-                  viewBox="0 0 80 28"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    :d="sparklinePath(internalStats?.sparkline ?? [])"
-                    fill="none"
-                    stroke="#3b82f6"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-              <!-- Topics active -->
-              <div class="bg-gray-50 rounded-xl p-4">
-                <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                  Topics active
-                </p>
-                <p class="text-2xl font-bold text-gray-900">
-                  {{ internalStats?.topic_count ?? 0 }}
-                </p>
-                <p class="text-[11px] text-gray-400 mt-2">subscribed</p>
-              </div>
-              <!-- Throughput -->
-              <div class="bg-gray-50 rounded-xl p-4">
-                <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                  Throughput
-                </p>
-                <p class="text-2xl font-bold text-gray-900">
-                  {{ (internalStats?.throughput_pm ?? 0).toFixed(0) }}
-                </p>
-                <p class="text-[11px] text-gray-400 mt-2">msg/min</p>
-              </div>
-              <!-- Uptime -->
-              <div class="bg-gray-50 rounded-xl p-4">
-                <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                  Uptime
-                </p>
-                <p class="text-2xl font-bold text-gray-900">
-                  {{ internalStats?.uptime_pct != null ? `${internalStats.uptime_pct}%` : '—' }}
-                </p>
-                <p class="text-[11px] text-gray-400 mt-2">
-                  {{
-                    internalStats?.uptime_secs != null
-                      ? `${fmtUptime(internalStats.uptime_secs)} running`
-                      : 'Not measured yet'
-                  }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- ── External bridges table ─────────────────────────────────────────── -->
-          <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-              <span class="w-4 h-4 flex items-center text-gray-400" v-html="SVG.device_hub"></span>
-              <h2 class="text-sm font-semibold text-gray-900">External bridges</h2>
-              <span class="ml-1 text-[11px] text-gray-400">{{ bridges.length }}</span>
-            </div>
-
-            <div
-              v-if="bridges.length === 0"
-              class="flex flex-col items-center justify-center py-14 text-center"
-            >
-              <span
-                class="w-10 h-10 flex items-center text-gray-200 mb-3"
-                v-html="SVG.device_hub"
-              ></span>
-              <p class="text-sm text-gray-400">No external bridges configured</p>
-              <button class="mt-3 text-xs text-blue-600 hover:underline" @click="openCreate">
-                Add your first bridge
-              </button>
-            </div>
-
-            <table v-else class="w-full text-left text-sm">
-              <thead>
-                <tr class="border-b border-gray-100 bg-gray-50">
-                  <th
-                    class="px-6 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Bridge
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    Host
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    TLS
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  >
-                    State
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider text-right"
-                  >
-                    Topics
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider text-right"
-                  >
-                    msg/min
-                  </th>
-                  <th
-                    class="px-4 py-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider"
-                  ></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="b in bridges"
-                  :key="b.id"
-                  class="border-b border-gray-50 hover:bg-gray-50 transition-colors"
-                >
-                  <td class="px-6 py-3">
-                    <p class="font-medium text-gray-900 text-xs">{{ b.name }}</p>
-                  </td>
-                  <td class="px-4 py-3">
-                    <p class="font-mono text-[11px] text-gray-500">{{ b.url }}</p>
-                  </td>
-                  <td class="px-4 py-3">
-                    <span v-if="b.tls_version" class="text-[11px] text-emerald-600 font-medium">{{
-                      b.tls_version
-                    }}</span>
-                    <span v-else class="text-[11px] text-gray-400">none</span>
-                  </td>
-                  <td class="px-4 py-3">
-                    <span
-                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                      :class="stateClasses(b.state)"
-                      :title="stateHint(b.state)"
-                    >
-                      <span
-                        class="w-1.5 h-1.5 rounded-full inline-block"
-                        :class="stateDot(b.state)"
-                      ></span>
-                      {{ stateLabel(b.state) }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-right font-mono text-xs text-gray-600">
-                    {{ b.topics }}
-                  </td>
-                  <td class="px-4 py-3 text-right font-mono text-xs text-gray-600">
-                    {{ b.throughput_pm.toFixed(1) }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <div class="flex items-center justify-end gap-1">
-                      <button
-                        class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-                        title="Edit"
-                        @click="openEdit(b)"
-                      >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.edit"></span>
-                      </button>
-                      <button
-                        class="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                        title="Delete"
-                        @click="deleteConfirm = b.id"
-                      >
-                        <span class="w-4 h-4 flex items-center" v-html="SVG.delete"></span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- ── Topic browser + Payload tail ──────────────────────────────────── -->
-          <div class="grid grid-cols-2 gap-4">
-            <!-- Topic browser -->
-            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
-              <div class="px-5 py-3.5 border-b border-gray-100 flex items-center gap-2">
-                <span class="w-4 h-4 flex items-center text-gray-400" v-html="SVG.topic"></span>
-                <h3 class="text-xs font-semibold text-gray-900">Topic browser</h3>
-                <span class="ml-1 text-[11px] text-gray-400">{{ topics.length }}</span>
-                <button
-                  v-if="selectedTopic"
-                  class="ml-auto text-[10px] text-blue-600 hover:underline"
-                  @click="selectedTopic = null"
-                >
-                  Clear filter
-                </button>
-              </div>
-              <div class="overflow-y-auto max-h-72">
-                <div
-                  v-if="topics.length === 0"
-                  class="flex flex-col items-center justify-center py-10 text-center"
-                >
-                  <span
-                    class="w-8 h-8 flex items-center text-gray-200 mb-2"
-                    v-html="SVG.topic"
-                  ></span>
-                  <p class="text-xs text-gray-400">
-                    No topics seen yet. Only topics that tutorials use are shown.
-                  </p>
-                </div>
-                <button
-                  v-for="t in topics"
-                  :key="t.topic"
-                  class="w-full flex items-center gap-3 px-5 py-2.5 border-b border-gray-50 hover:bg-gray-50 transition-colors text-left"
-                  :class="selectedTopic === t.topic ? 'bg-blue-50' : ''"
-                  @click="selectedTopic = selectedTopic === t.topic ? null : t.topic"
-                >
-                  <span
-                    class="text-[10px] font-semibold px-1.5 py-0.5 rounded"
-                    :class="topicColor(t.topic.split('/')[0])"
-                  >
-                    {{ t.topic.split('/')[0] }}
-                  </span>
-                  <span class="flex-1 font-mono text-[11px] text-gray-700 truncate">{{
-                    t.topic
-                  }}</span>
-                  <span class="text-[10px] text-gray-400 shrink-0">{{ t.count }}×</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Payload tail -->
-            <div class="bg-gray-900 rounded-xl overflow-hidden flex flex-col">
-              <div class="px-5 py-3.5 border-b border-gray-800 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                <h3 class="text-xs font-semibold text-gray-100">Payload tail</h3>
-                <span class="ml-1 text-[11px] text-gray-500">{{ filteredTail.length }} msgs</span>
-                <span
-                  v-if="selectedTopic"
-                  class="ml-auto text-[10px] font-mono text-blue-400 truncate max-w-32"
-                  >{{ selectedTopic }}</span
-                >
-                <span v-else class="ml-auto text-[10px] text-gray-500">LIVE</span>
-              </div>
-              <div class="overflow-y-auto max-h-72 p-2 font-mono text-[11px] space-y-0.5">
-                <div
-                  v-if="filteredTail.length === 0"
-                  class="flex items-center justify-center py-10"
-                >
-                  <p class="text-gray-600 text-[11px]">No messages yet…</p>
-                </div>
-                <div
-                  v-for="(msg, i) in filteredTail"
-                  :key="i"
-                  class="flex gap-2 px-2 py-1 rounded hover:bg-gray-800 transition-colors"
-                >
-                  <span class="text-gray-600 shrink-0 w-20">{{ fmtTs(msg.ts) }}</span>
-                  <span class="text-blue-400 shrink-0 truncate max-w-28">{{ msg.topic }}</span>
-                  <span class="text-emerald-400 flex-1 truncate">{{ msg.value }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
-      </main>
+    <div v-if="loading" role="status" aria-label="Loading" class="space-y-6">
+      <div class="skeleton h-40" />
+      <div class="skeleton h-48" />
+      <div class="skeleton h-64" />
     </div>
 
-    <!-- ── Add/Edit Bridge Modal ──────────────────────────────────────────────── -->
-    <Transition name="modal">
-      <div v-if="showModal" class="fixed inset-0 z-40 flex items-center justify-center">
-        <div class="absolute inset-0 bg-black/40" @click="showModal = false" />
-        <div
-          class="relative z-10 bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden"
-        >
-          <div class="h-14 flex items-center px-6 border-b border-gray-200">
-            <h2 class="font-semibold text-gray-900 text-sm">
-              {{ editingId ? 'Edit bridge' : 'Add bridge' }}
-            </h2>
-            <button
-              class="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100"
-              @click="showModal = false"
-            >
-              <span class="w-[18px] h-[18px] flex items-center" v-html="SVG.close"></span>
-            </button>
-          </div>
-          <form class="p-6 space-y-4" @submit.prevent="saveBroker">
-            <div>
-              <label class="block text-xs font-medium text-gray-700 mb-1">Bridge name</label>
-              <input v-model="form.name" required class="input-field" placeholder="Lab sensors" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-gray-700 mb-1">Broker URL</label>
-              <input
-                v-model="form.url"
-                required
-                class="input-field font-mono text-xs"
-                placeholder="mqtt://192.168.1.100:1883"
-              />
-              <p class="text-[11px] text-gray-400 mt-1">
-                Supports <code class="font-mono">mqtt://</code> and
-                <code class="font-mono">mqtts://</code>
-              </p>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1"
-                  >Username (optional)</label
-                >
-                <input v-model="form.username" class="input-field" placeholder="myuser" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">
-                  {{ editingId ? 'New password (leave blank to keep)' : 'Password (optional)' }}
-                </label>
-                <input
-                  v-model="form.password"
-                  type="password"
-                  class="input-field"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Default QoS</label>
-                <select v-model.number="form.qos_default" class="input-field">
-                  <option :value="0">0 — At most once</option>
-                  <option :value="1">1 — At least once</option>
-                  <option :value="2">2 — Exactly once</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1"
-                  >Reconnect delay (ms)</label
-                >
-                <input
-                  v-model.number="form.reconnect_delay_ms"
-                  type="number"
-                  min="500"
-                  class="input-field"
-                />
-              </div>
-            </div>
-            <div class="flex items-center gap-6">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="form.active" type="checkbox" class="rounded" />
-                <span class="text-xs font-medium text-gray-700">Active</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="form.bridge_enabled" type="checkbox" class="rounded" />
-                <span class="text-xs font-medium text-gray-700">Mosquitto bridge</span>
-              </label>
-            </div>
-
-            <!-- Test result -->
-            <div
-              v-if="testResult"
-              class="flex items-center gap-2 py-2 px-3 rounded-lg text-xs border"
-              :class="
-                testResult.status === 'ok'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-red-50 text-red-700 border-red-200'
-              "
-            >
-              <span
-                class="w-3.5 h-3.5 flex items-center"
-                v-html="testResult.status === 'ok' ? SVG.check_circle : SVG.error"
-              ></span>
-              {{ testResult.message }}
-            </div>
-
-            <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
-              <button
-                v-if="editingId"
-                type="button"
-                :disabled="!!testing"
-                class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
-                @click="testBroker"
-              >
-                <span
-                  class="w-3.5 h-3.5 flex items-center"
-                  :class="testing ? 'animate-spin' : ''"
-                  v-html="testing ? SVG.progress_activity : SVG.wifi_tethering"
-                ></span>
-                {{ testing ? 'Testing…' : 'Test connection' }}
-              </button>
-              <div class="flex-1" />
-              <button
-                type="button"
-                class="px-4 py-2 rounded-lg text-xs text-gray-600 hover:bg-gray-100 transition-colors"
-                @click="showModal = false"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="saving"
-                class="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
-              >
-                <span
-                  v-if="saving"
-                  class="w-3.5 h-3.5 flex items-center animate-spin"
-                  v-html="SVG.progress_activity"
-                ></span>
-                {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Add bridge' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </Transition>
-
-    <!-- ── Delete Confirm ─────────────────────────────────────────────────────── -->
-    <Transition name="modal">
-      <div v-if="deleteConfirm" class="fixed inset-0 z-50 flex items-center justify-center">
-        <div class="absolute inset-0 bg-black/40" @click="deleteConfirm = null" />
-        <div class="relative z-10 bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
-          <h3 class="font-semibold text-gray-900 mb-2 text-sm">Remove bridge?</h3>
-          <p class="text-xs text-gray-500 mb-6">
-            This will permanently remove the bridge configuration. The subscriber task will stop
-            within 30 seconds.
+    <div v-else class="space-y-9">
+      <!-- Our own broker -->
+      <section aria-labelledby="internal">
+        <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="internal" class="display text-[17px] font-semibold">Internal Mosquitto</h2>
+          <p class="font-mono text-[12px] text-b-muted">
+            mqtt://mosquitto:1883 · {{ internalStats?.broker_version ?? '—' }}
           </p>
-          <div class="flex justify-end gap-3">
-            <button
-              class="px-4 py-2 rounded-lg text-xs text-gray-600 hover:bg-gray-100 transition-colors"
-              @click="deleteConfirm = null"
-            >
-              Cancel
+          <StatusDot class="text-[13px] lowercase sm:ml-auto" v-bind="internalState" />
+          <p v-if="internalStats?.message" class="w-full text-[13px] text-b-muted">
+            {{ internalStats.message }}
+          </p>
+        </div>
+        <StatRow :items="internalNumbers" />
+      </section>
+
+      <!-- Brokers of others -->
+      <section aria-labelledby="bridges">
+        <h2 id="bridges" class="display mb-3 text-[17px] font-semibold">
+          External bridges <span class="count ml-1">{{ bridges.length }}</span>
+        </h2>
+        <DataTable label="External bridges" :columns="bridgeColumns" :rows="bridges" row-key="id">
+          <template #empty>
+            <p>No external bridges configured</p>
+            <button type="button" class="link mt-3" @click="openCreate">
+              Add your first bridge
             </button>
+          </template>
+          <template #cell-name="{ row }">
+            <span class="font-medium">{{ row.name }}</span>
+          </template>
+          <template #cell-url="{ row }">
+            <span class="font-mono text-[12px] text-b-ink2 break-all">{{ row.url }}</span>
+          </template>
+          <template #cell-tls="{ row }">
+            <span class="whitespace-nowrap text-b-ink2">{{ row.tls_version ?? 'none' }}</span>
+          </template>
+          <template #cell-state="{ row }">
+            <StatusDot
+              class="lowercase"
+              :tone="stateTone(row.state)"
+              :text="stateLabel(row.state)"
+              :title="stateHint(row.state)"
+            />
+          </template>
+          <template #cell-topics="{ row }">
+            <span class="count">{{ row.topics }}</span>
+          </template>
+          <template #cell-rate="{ row }">
+            <span class="count">{{ row.throughput_pm.toFixed(1) }}</span>
+          </template>
+          <template #cell-actions="{ row }">
+            <div class="flex justify-end gap-1 max-sm:-ml-2 max-sm:justify-start">
+              <button
+                type="button"
+                class="btn-icon"
+                title="Edit"
+                :aria-label="`Edit ${row.name}`"
+                @click="openEdit(row)"
+              >
+                <AppIcon icon="edit-outline" size="17" />
+              </button>
+              <button
+                type="button"
+                class="btn-icon hover:!text-st-danger"
+                title="Delete"
+                :aria-label="`Delete ${row.name}`"
+                @click="deleteBroker(row.id)"
+              >
+                <AppIcon icon="delete-outline" size="17" />
+              </button>
+            </div>
+          </template>
+        </DataTable>
+      </section>
+
+      <!-- A topic on the left filters the messages on the right -->
+      <div class="grid gap-x-5 gap-y-9 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section aria-labelledby="topics" class="flex flex-col">
+          <div class="mb-3 flex min-h-8 items-center gap-2">
+            <h2 id="topics" class="display text-[17px] font-semibold">Topic browser</h2>
+            <span class="count">{{ topics.length }}</span>
             <button
-              class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
-              @click="deleteBroker(deleteConfirm!)"
+              v-if="selectedTopic"
+              type="button"
+              class="link ml-auto text-[13px]"
+              @click="selectedTopic = null"
             >
-              Remove
+              Clear filter
             </button>
           </div>
-        </div>
+          <div class="panel max-h-80 flex-1 overflow-y-auto p-1.5">
+            <p v-if="topics.length === 0" class="px-4 py-10 text-center text-[13.5px] text-b-muted">
+              No topics seen yet. Only topics that tutorials use are shown.
+            </p>
+            <button
+              v-for="t in topics"
+              :key="t.topic"
+              type="button"
+              class="flex w-full items-baseline gap-3 rounded-chip px-2.5 py-2 text-left transition-colors hover:bg-b-surface2 aria-pressed:bg-brand/8 aria-pressed:text-brand"
+              :aria-pressed="selectedTopic === t.topic"
+              @click="selectedTopic = selectedTopic === t.topic ? null : t.topic"
+            >
+              <span class="min-w-0 flex-1 font-mono text-[12px] break-all">{{ t.topic }}</span>
+              <span class="count shrink-0">{{ t.count }}×</span>
+            </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="tail" class="flex min-w-0 flex-col">
+          <div class="mb-3 flex min-h-8 items-center gap-2">
+            <h2 id="tail" class="display text-[17px] font-semibold">Payload tail</h2>
+            <span class="count">{{ filteredTail.length }} msgs</span>
+            <StatusDot
+              v-if="!selectedTopic"
+              class="ml-auto text-[13px] lowercase"
+              tone="ok"
+              text="LIVE"
+            />
+          </div>
+          <div
+            class="panel max-h-80 flex-1 overflow-y-auto p-1.5"
+            tabindex="0"
+            role="region"
+            aria-labelledby="tail"
+          >
+            <p
+              v-if="filteredTail.length === 0"
+              class="px-4 py-10 text-center text-[13.5px] text-b-muted"
+            >
+              No messages yet…
+            </p>
+            <ul v-else class="font-mono text-[12px] leading-5">
+              <li
+                v-for="(msg, i) in filteredTail"
+                :key="i"
+                class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-chip px-2.5 py-1 hover:bg-b-surface2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]"
+              >
+                <span class="text-b-muted">{{ fmtTs(msg.ts) }}</span>
+                <span class="min-w-0"
+                  ><span class="block truncate text-b-ink2" :title="msg.topic">{{
+                    msg.topic
+                  }}</span></span
+                >
+                <span class="min-w-0 max-sm:col-start-2"
+                  ><span class="block truncate font-medium" :title="msg.value">{{
+                    msg.value
+                  }}</span></span
+                >
+              </li>
+            </ul>
+          </div>
+        </section>
       </div>
-    </Transition>
+    </div>
+
+    <AdminDialog v-model="showModal" :title="editingId ? 'Edit bridge' : 'Add bridge'" width="540">
+      <form id="bridge" class="space-y-4" @submit.prevent="saveBroker">
+        <div>
+          <label class="field-label" for="bridge-name">Bridge name</label>
+          <input
+            id="bridge-name"
+            v-model="form.name"
+            required
+            class="field"
+            placeholder="Lab sensors"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="bridge-url">Broker URL</label>
+          <input
+            id="bridge-url"
+            v-model="form.url"
+            required
+            class="field font-mono"
+            placeholder="mqtt://192.168.1.100:1883"
+            aria-describedby="bridge-url-note"
+          />
+          <p id="bridge-url-note" class="mt-1.5 text-[12.5px] text-b-muted">
+            Supports <code class="font-mono">mqtt://</code> and
+            <code class="font-mono">mqtts://</code>
+          </p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 sm:items-end">
+          <div>
+            <label class="field-label" for="bridge-user">Username (optional)</label>
+            <input
+              id="bridge-user"
+              v-model="form.username"
+              autocomplete="off"
+              class="field"
+              placeholder="myuser"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="bridge-password">{{
+              editingId ? 'New password (leave blank to keep)' : 'Password (optional)'
+            }}</label>
+            <input
+              id="bridge-password"
+              v-model="form.password"
+              type="password"
+              autocomplete="new-password"
+              class="field"
+              placeholder="••••••••"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="bridge-qos">Default QoS</label>
+            <select id="bridge-qos" v-model.number="form.qos_default" class="field">
+              <option :value="0">0 — At most once</option>
+              <option :value="1">1 — At least once</option>
+              <option :value="2">2 — Exactly once</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="bridge-delay">Reconnect delay (ms)</label>
+            <input
+              id="bridge-delay"
+              v-model.number="form.reconnect_delay_ms"
+              type="number"
+              min="500"
+              class="field"
+            />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input v-model="form.active" type="checkbox" class="size-4 accent-brand" /> Active
+          </label>
+        </div>
+        <div aria-live="polite">
+          <p
+            v-if="testResult"
+            class="flex items-start gap-2 rounded-brand px-3 py-2.5 text-[13.5px] leading-5"
+            :class="
+              testResult.status === 'ok'
+                ? 'bg-st-success-tint text-st-success'
+                : 'bg-st-danger-tint text-st-danger'
+            "
+          >
+            <AppIcon
+              :icon="testResult.status === 'ok' ? 'check-circle-outline' : 'error-outline'"
+              size="17"
+              class="mt-0.5 shrink-0"
+            />
+            {{ testResult.message }}
+          </p>
+        </div>
+      </form>
+      <template #actions>
+        <button
+          v-if="editingId"
+          type="button"
+          class="btn mr-auto"
+          :disabled="!!testing"
+          @click="testBroker"
+        >
+          <AppIcon icon="wifi-tethering-outline" size="17" />
+          {{ testing ? 'Testing…' : 'Test connection' }}
+        </button>
+        <button type="button" class="btn" @click="showModal = false">Cancel</button>
+        <button type="submit" form="bridge" class="btn btn-primary" :disabled="saving">
+          {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Add bridge' }}
+        </button>
+      </template>
+    </AdminDialog>
   </AdminLayout>
 </template>
-
-<style scoped>
-.input-field {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  color: #111827;
-  background: white;
-  outline: none;
-  transition: border-color 0.15s;
-}
-.input-field:focus {
-  border-color: #2563eb;
-}
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.animate-spin {
-  animation: spin 0.8s linear infinite;
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-.animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s;
-}
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-</style>

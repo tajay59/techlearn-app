@@ -1,37 +1,59 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { CAPTION_LANGUAGES } from '@/utils/captions'
 import { videoEmbed } from '@/utils/safeUrl'
 
-const props = defineProps<{
-  sourceType?: string
-  embedUrl?: string
-  assetId?: string
-  posterAssetId?: string
-  controls?: boolean
-  autoplay?: boolean
-  loop?: boolean
-  muted?: boolean
-  aspectRatio?: string
-  videoHeight?: string
-  videoBorderRadius?: string
-  caption?: string
-  credits?: string
-  bgOverride?: string
-  wrapperPadding?: string
-  wrapperPaddingTop?: string
-  wrapperPaddingRight?: string
-  wrapperPaddingBottom?: string
-  wrapperPaddingLeft?: string
-  wrapperMargin?: string
-  wrapperMarginTop?: string
-  wrapperMarginRight?: string
-  wrapperMarginBottom?: string
-  wrapperMarginLeft?: string
-  borderWidth?: string
-  borderStyle?: string
-  borderColor?: string
-  borderRadius?: string
-}>()
+// Vue turns an absent switch into "off"; a video has controls unless told otherwise.
+const props = withDefaults(
+  defineProps<{
+    sourceType?: string
+    embedUrl?: string
+    assetId?: string
+    posterAssetId?: string
+    controls?: boolean
+    autoplay?: boolean
+    loop?: boolean
+    muted?: boolean
+    aspectRatio?: string
+    videoHeight?: string
+    videoBorderRadius?: string
+    caption?: string
+    captions?: string
+    captionsLanguage?: string
+    credits?: string
+    bgOverride?: string
+    wrapperPadding?: string
+    wrapperPaddingTop?: string
+    wrapperPaddingRight?: string
+    wrapperPaddingBottom?: string
+    wrapperPaddingLeft?: string
+    wrapperMargin?: string
+    wrapperMarginTop?: string
+    wrapperMarginRight?: string
+    wrapperMarginBottom?: string
+    wrapperMarginLeft?: string
+    borderWidth?: string
+    borderStyle?: string
+    borderColor?: string
+    borderRadius?: string
+  }>(),
+  { sourceType: 'external', controls: true },
+)
+
+// The captions are text in the page; <track> wants an address
+const captionsUrl = ref<string>()
+watch(
+  () => props.captions,
+  vtt => {
+    if (captionsUrl.value) URL.revokeObjectURL(captionsUrl.value)
+    captionsUrl.value = vtt ? URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })) : undefined
+  },
+  { immediate: true },
+)
+onUnmounted(() => captionsUrl.value && URL.revokeObjectURL(captionsUrl.value))
+const language = computed(
+  () => CAPTION_LANGUAGES.find(l => l.value === props.captionsLanguage) ?? CAPTION_LANGUAGES[0],
+)
 
 const isEmbed = computed(() => props.sourceType === 'embed' || props.sourceType === 'external')
 const isAsset = computed(() => props.sourceType === 'asset' || props.sourceType === 'local')
@@ -62,7 +84,7 @@ const ASPECT_MAP: Record<string, string> = {
 }
 
 const videoWrapperStyle = computed(() => {
-  const s: Record<string, string> = { width: '100%', overflow: 'hidden', backgroundColor: '#000' }
+  const s: Record<string, string> = { width: '100%', overflow: 'hidden', backgroundColor: 'black' }
   if (props.videoBorderRadius) s.borderRadius = props.videoBorderRadius
   const ar = props.aspectRatio ?? '16:9'
   if (ar === 'custom') {
@@ -111,6 +133,7 @@ const shellStyle = computed(() => {
         <!-- prettier-ignore-attribute allow -->
         <iframe
           v-if="isYoutube"
+          :title="caption || 'Video'"
           :src="playerUrl"
           :sandbox="PLAYER_SANDBOX"
           referrerpolicy="strict-origin-when-cross-origin"
@@ -123,6 +146,7 @@ const shellStyle = computed(() => {
         <!-- Vimeo iframe -->
         <iframe
           v-else-if="isVimeo"
+          :title="caption || 'Video'"
           :src="playerUrl"
           :sandbox="PLAYER_SANDBOX"
           referrerpolicy="strict-origin-when-cross-origin"
@@ -135,10 +159,10 @@ const shellStyle = computed(() => {
         <!-- Any other address isn't framed -->
         <div
           v-else-if="isUnsupported"
-          class="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
+          class="w-full h-full flex flex-col items-center justify-center gap-2 text-white px-4 text-center"
         >
-          <AppIcon icon="videocam_off" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-300"
+          <AppIcon icon="videocam_off" class="text-4xl opacity-60" />
+          <span class="text-[13px]"
             >This video can't be shown: only YouTube and Vimeo videos can be embedded.</span
           >
         </div>
@@ -161,26 +185,40 @@ const shellStyle = computed(() => {
           v-else-if="isAsset && assetId"
           :src="`/media/${assetId}`"
           :poster="posterAssetId ? `/media/${posterAssetId}` : undefined"
-          :controls="controls !== false"
+          :controls="controls"
           :autoplay="autoplay"
           :loop="loop"
           :muted="autoplay || muted"
           class="w-full h-full object-contain"
           @error="failed = true"
-        />
+        >
+          <!-- Keyed: a browser keeps the old captions when only the address changes -->
+          <track
+            v-if="captionsUrl"
+            :key="captionsUrl"
+            kind="captions"
+            :src="captionsUrl"
+            :srclang="language.value"
+            :label="language.label"
+            default
+          />
+        </video>
 
         <!-- Empty state -->
-        <div v-else class="w-full h-full flex flex-col items-center justify-center gap-2">
-          <AppIcon icon="play_circle" class="text-5xl text-gray-600" />
-          <span class="text-xs text-gray-300">No video source set</span>
+        <div
+          v-else
+          class="w-full h-full flex flex-col items-center justify-center gap-2 text-white"
+        >
+          <AppIcon icon="play_circle" class="text-4xl opacity-60" />
+          <span class="text-[13px]">No video source set</span>
         </div>
       </div>
 
       <!-- Caption -->
-      <p v-if="caption" class="text-center text-sm text-gray-600 mt-2 px-2">{{ caption }}</p>
+      <p v-if="caption" class="mt-2.5 text-center text-[13px] text-b-muted">{{ caption }}</p>
 
       <!-- Credits -->
-      <p v-if="credits" class="text-[11px] text-gray-600 italic mt-1 px-2 text-right">
+      <p v-if="credits" class="mt-1 text-right text-[12px] text-b-muted">
         {{ credits }}
       </p>
     </div>

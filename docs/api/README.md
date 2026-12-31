@@ -252,7 +252,7 @@ A status without a type of its own has the type `about:blank`, as RFC 9457 says.
 - **Two-step sign-in** ([ADR-0031](../adr/0031-second-factor-for-admins-and-editors.md)): for admins, editors and whoever has turned it on, sign-in returns `{"second_step": "code" | "setup", "challenge": "...", ...}` instead, with no cookie. `POST /api/v1/auth/login/code` (or `login/setup`, after setting up an app) with the challenge and a code signs in. The challenge works once and lasts 5 minutes (15 for a setup).
 - **Refresh:** `POST /api/v1/auth/refresh` with the cookie returns a new access token and a new cookie, if the account is still active. The old refresh token gets the same new one for 30 seconds; sent later, it ends the session ([ADR-0030](../adr/0030-session-records-and-short-access-tokens.md)). A refused refresh deletes the cookies. The SPA refreshes shortly before the access token expires, once more on a `401`, and silently on the first page load.
 - **Sign out:** `POST /api/v1/auth/logout` ends the session and clears the cookies. `POST /api/v1/auth/logout-all` ends all of the person's sessions.
-- **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `student` account and signs in.
+- **Sign up:** `POST /api/v1/auth/register/pre` e-mails an 8-digit code; `POST /api/v1/auth/register/verify` checks it, creates a `viewer` account and signs in.
 - Each service checks the access token itself, with auth-svc's public key (`utils/auth.py`); Kong doesn't.
 - A password reset, a role change, a deactivation and a deletion end all of the person's sessions, which also closes their WebSockets. An access token already issued works until it expires, at most 15 minutes.
 
@@ -270,8 +270,7 @@ A status without a type of its own has the type `about:blank`, as RFC 9457 says.
 | `admin` | Runs the platform | Everything, including users, settings, brokers, publishing |
 | `editor` | Reviews content | Reviews and approves tutorials, manages files and tracks |
 | `author` | Writes tutorials | Creates and edits their own tutorials and submits them |
-| `viewer` | Reads, signed in | Reads published tutorials and keeps progress |
-| `student` | Learner (the sign-up role) | As `viewer` |
+| `viewer` | Reads, signed in (the sign-up role) | Reads published tutorials, keeps progress and votes in polls |
 
 Each operation's entry says who may use it, and any rule beyond the role (the author only, the uploader only, the tutorial's status). The per-route table is [ENDPOINTS.md](ENDPOINTS.md). Where these disagree with the PRD, the Data Schema's access rules (DATA-20) and this folder describe the code.
 
@@ -337,7 +336,7 @@ Events tell other services what happened. The value is a flat JSON object withou
 | `user.created` | auth-svc | Nobody | 7 days |
 | `user.invited` | user-svc | Nobody | 7 days |
 | `user.updated` | user-svc | Nobody | 7 days |
-| `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications), notif-svc (deletes the records of e-mails to their address) | 7 days |
+| `user.deleted` | user-svc | tutorial-svc (deletes the person's progress and notifications, and releases their editing locks), notif-svc (deletes the records of e-mails to their address, and those still queued) | 7 days |
 | `session.ended` | auth-svc, user-svc | tutorial-svc (closes the session's WebSockets) | 7 days |
 | `email.otp` | auth-svc | notif-svc | 1 hour |
 | `email.account_notice` | auth-svc | notif-svc | 1 day |
@@ -418,12 +417,13 @@ The release in which the services and the SPA switch together, before the public
 | `POST .../events/token` and `GET /api/v1/assets/{asset_id}/events` | Kept | The SPA should use the stream instead of polling, once API-20 is fixed |
 | `GET /api/v1/mqtt/latest` | Removed | `/ws/mqtt` sends the latest value first |
 | `GET /api/v1/shop/products/{product_id}` | Kept | Product pages and parts lists (Data Schema D-9) need it |
-| `user.created`, `user.invited`, `user.updated` | Kept, without e-mail addresses (API-22) | The audit log (Data Schema D-3) records these changes |
-| `settings.theme_updated`, `settings.banners_updated` | Kept | The audit log records settings and theme changes |
+| `user.created`, `user.invited`, `user.updated` | Kept, without e-mail addresses (API-22) | Kept for the audit log, which the services now write themselves; to be reviewed again |
+| `settings.theme_updated`, `settings.banners_updated` | Kept | The same |
+| `GET /api/v1/notifications/admin/audit` | Deprecated | `GET /api/v1/audit-log` says who acted, and covers every step |
 | `asset.uploaded` | Removed | Nothing needs it |
 | `shop.product_created`, `shop.product_updated`, `shop.product_deleted` | Removed | Nothing needs them |
 
-If the audit log is fed from these events, the kept events gain an `actor_id` field (additive). If it is written directly by the services instead, the kept topics are reviewed again.
+The audit log is written directly by the services (Data Schema C-7), not from these events, so the kept topics are to be reviewed again.
 
 ## 12. Findings
 
@@ -462,7 +462,7 @@ Conventional choices made without asking; any of them can be changed.
 | C-6 | Problem types are URIs under `https://tutorials.yanacreations.com/problems/` |
 | C-7 | Rate limits in the files are read from `kong/kong.yml` by the build, never typed by hand |
 | C-8 | A parameter gets an enum only where the server enforces one; otherwise its description lists the useful values |
-| C-9 | The files describe what is built. Planned features (series, the audit log, poll votes, the store, device credentials) are specified in the pull requests that build them |
+| C-9 | The files describe what is built. Planned features (poll votes, the store, device credentials) are specified in the pull requests that build them |
 | C-10 | Unused routes and topics stay documented, marked, until they are removed |
 | C-11 | The WebSockets and the progress stream are described in the event file, not in OpenAPI, which can't describe them |
 | C-12 | A security fix may restrict access without the 6-month deprecation |

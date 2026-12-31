@@ -1,5 +1,5 @@
 """Turns workflow and video events into in-app notifications, and removes a
-deleted person's progress and notifications. Runs through the shared consumer
+deleted person's progress, notifications and editing locks. Runs through the shared consumer
 (retries, dead letters, starts without waiting for Kafka).
 
 The shared consumer drops an event that comes again. If the service stops just
@@ -18,7 +18,10 @@ from bson import ObjectId
 
 from config import settings
 from db.mongodb import get_db
+from db.redis import get_redis
+from routers.locks import release_locks_of
 from techlearn_common.consumer import EventConsumer
+from techlearn_common.mongo import either_form
 from websockets.hub import close_sessions, send_to_role, send_to_user
 
 TOPICS = [
@@ -54,11 +57,10 @@ async def _handle_user_deleted(payload: dict):
     tutorials, versions and series stay as they are: readers keep them, and
     PRD PLT-7 promises it. Safe to repeat."""
     db, user_id = get_db(), payload["user_id"]
-    either: list = [user_id]
-    if ObjectId.is_valid(user_id):
-        either.append(ObjectId(user_id))
-    await db.progress.delete_many({"user_id": {"$in": either}})
-    await db.notifications.delete_many({"user_id": {"$in": either}})
+    await db.progress.delete_many({"user_id": either_form(user_id)})
+    await db.poll_votes.delete_many({"user_id": either_form(user_id)})
+    await db.notifications.delete_many({"user_id": either_form(user_id)})
+    await release_locks_of(get_redis(), user_id)
 
 
 async def _handle_session_ended(payload: dict):
@@ -200,9 +202,9 @@ async def _take_back_if_people_gone(inserted: dict) -> None:
     db = get_db()
     there = {
         str(user["_id"])
-        for user in await db.users.find({"_id": {"$in": ids}}, {"_id": 1}).to_list(
-            length=None
-        )
+        for user in await db.users.find(
+            {"_id": {"$in": ids}, "deleted_at": None}, {"_id": 1}
+        ).to_list(length=None)
     }
     gone = [_id for _id, user_id in inserted.items() if user_id not in there]
     if gone:
@@ -267,7 +269,13 @@ _HANDLERS = {
 
 
 events = EventConsumer(
-    settings.kafka_bootstrap_servers, get_db, "tutorial-svc", TOPICS, _dispatch
+    settings.kafka_bootstrap_servers,
+    get_db,
+    "tutorial-svc",
+    TOPICS,
+    _dispatch,
+    username=settings.kafka_username,
+    password=settings.kafka_password,
 )
 start = events.start
 stop = events.stop

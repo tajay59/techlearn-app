@@ -2,9 +2,10 @@
 title: TechLearn Tutorial Service API
 description: |
   Tutorials and their metadata, page trees and versions, the editing lock, the
-  review and publishing workflow, tracks, learners' progress and in-app
-  notifications. Prefixes `/api/v1/tutorials`, `/api/v1/progress`,
-  `/api/v1/notifications`, `/api/v1/tracks` and `/api/v1/series`. It also serves both WebSockets,
+  review and publishing workflow, tracks, learners' progress, in-app
+  notifications and the audit log. Prefixes `/api/v1/tutorials`,
+  `/api/v1/progress`, `/api/v1/notifications`, `/api/v1/tracks`,
+  `/api/v1/series` and `/api/v1/audit-log`. It also serves both WebSockets,
   `/ws/notifications` and `/ws/mqtt`, described in
   [events.asyncapi.yaml](events.asyncapi.yaml), and the only health check routed
   by Kong.
@@ -101,10 +102,11 @@ operations:
   DELETE /api/v1/tutorials/{tutorial_id}:
     summary: Delete a tutorial
     description: |
-      Deletes the tutorial in any status, with its versions, readers' progress, the
-      notifications about it and its editing lock; asset references stay.
+      Only an archived tutorial (else 409, `invalid-transition`). Deletes it for
+      good, with its versions, readers' progress, the notifications about it, its
+      asset references and its editing lock. If it stops part way, send it again.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PATCH /api/v1/tutorials/{tutorial_id}/theme:
     summary: Set a tutorial's fonts
@@ -385,6 +387,28 @@ operations:
           items: {$ref: '#/components/schemas/LockEntry'}
 
   # ── Progress ─────────────────────────────────────────────────────────────
+  GET /api/v1/tutorials/{tutorial_id}/polls/{block_id}:
+    summary: A poll's results, and the caller's vote
+    description: |
+      Of a poll in a published tutorial; 404 for any other. `my_vote` is null
+      until the caller has voted, and an empty list when the author has removed the
+      option since. `results` is null when the author doesn't show them to this
+      reader: a poll shows its results to everyone, to those who have voted, or to
+      nobody. Counted at most every 30 seconds. An option's ID is in the block's
+      `choices`; one without has `o1`, `o2` and so on by its place.
+    roles: [anyone]
+    auth: optional
+    errors: [401, 404]
+
+  POST /api/v1/tutorials/{tutorial_id}/polls/{block_id}/votes:
+    summary: Vote in a poll
+    description: |
+      A reader's first vote is final (D-7): a second one answers 409. One option,
+      or several where the poll allows it; 422 for an option the poll doesn't have.
+      The answer is the same as the poll's own, with this vote in it.
+    roles: [signed-in]
+    errors: [404, 409]
+
   GET /api/v1/progress:
     summary: The caller's progress in every tutorial
     description: Latest reading first.
@@ -426,11 +450,9 @@ operations:
     description: |
       Creates the record if needed. 100 % marks the tutorial completed; a lower
       value later marks it not completed again. `time_spent_seconds` replaces the
-      stored value. Any tutorial's ID is accepted, published or not (DATA-17). No
-      record is created for a tutorial that doesn't exist, or that was deleted
-      while the reader had it open: 404 instead (DATA_SCHEMA 13.4). A record that
-      a failed clean-up left behind is still updated until migration 0002 removes
-      it.
+      stored value. Only a published tutorial takes progress: 404 for any other,
+      and for one that was unpublished or deleted while the reader had it open
+      (DATA_SCHEMA 13.4).
     roles: [signed-in]
     errors: [404]
     responses:
@@ -440,10 +462,9 @@ operations:
   POST /api/v1/progress/{tutorial_id}/quiz:
     summary: Record a quiz result
     description: |
-      The browser marks the quiz and sends the score; the server stores it as sent
-      (DATA-17). Each attempt replaces the last and adds one to `attempts`. As
-      with reading progress, no record is created for a tutorial that doesn't
-      exist: 404 instead.
+      The browser marks the quiz and sends the score; the server refuses only a
+      score above `max_score` (DATA-17). Each attempt replaces the last and adds
+      one to `attempts`. Only in a published tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:
@@ -460,7 +481,18 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
     summary: Mark a flashcard known or still being learned
-    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
+    description: Only in a published tutorial, as reading progress.
+    roles: [signed-in]
+    errors: [404]
+    responses:
+      "200":
+        schema: {$ref: '#/components/schemas/Recorded'}
+
+  PUT /api/v1/progress/{tutorial_id}/flashcards/{block_id}/progress:
+    summary: Replace what is stored about a flashcard deck
+    description: |
+      For starting a deck over, which empties a list or both. Only in a published
+      tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:
@@ -477,7 +509,7 @@ operations:
 
   POST /api/v1/progress/{tutorial_id}/procedure/{block_id}/progress:
     summary: Tick or untick a procedure step
-    description: As with reading progress, no record is created for a tutorial that doesn't exist; 404 instead.
+    description: Only in a published tutorial, as reading progress.
     roles: [signed-in]
     errors: [404]
     responses:
@@ -523,6 +555,8 @@ operations:
     description: |
       The newest stored notifications of all users, optionally of one event. Not
       an audit log: no actor, one record per recipient, and only some events.
+      Deprecated: use `GET /api/v1/audit-log`.
+    deprecated: true
     roles: [admin]
     parameters:
       event:
@@ -537,6 +571,25 @@ operations:
               type: array
               items: {$ref: '#/components/schemas/Notification'}
             meta: {$ref: '#/components/schemas/PageMeta'}
+
+  # ── Audit log ────────────────────────────────────────────────────────────
+  GET /api/v1/audit-log:
+    summary: Who did what, and when
+    description: |
+      Every workflow step of a tutorial or series, and what admins changed:
+      accounts, settings, tracks, products and brokers, locks released by force
+      and files deleted for good. Newest first; entries are kept for 2 years and
+      can't be changed. The filters are combined.
+
+      `actor.id` is `null` for the system's own work, such as the nightly purge.
+      A person's name is the present one, and `null` when nothing is left of the
+      account. `details` holds only the fields that fit the action.
+    roles: [admin]
+    parameters:
+      action: {description: 'Only these actions; may be given several times.'}
+      target_type: {description: 'Only actions on these kinds of things; may be given several times.'}
+      target_id: {description: 'Only actions on this one thing.'}
+      actor_id: {description: 'Only what this person did.'}
 
   POST /api/v1/notifications/ws-ticket:
     summary: Get a ticket for a WebSocket
@@ -657,9 +710,11 @@ operations:
 
   DELETE /api/v1/series/{series_id}:
     summary: Delete a series
-    description: Its versions go too; its tutorials stay, out of any series.
+    description: |
+      Only an archived series (else 409, `invalid-transition`). Its versions go
+      too; its tutorials stay, out of any series.
     roles: [admin]
-    errors: [404]
+    errors: [404, 409]
 
   PUT /api/v1/series/{series_id}/content:
     summary: Save a new version
@@ -849,7 +904,6 @@ schemas:
       created_by: {type: string, description: User ID.}
       label: {type: [string, 'null']}
       type: {type: string, enum: [manual, autosave]}
-      diff_summary: {type: string}
   Version:
     allOf:
       - {$ref: '#/components/schemas/VersionSummary'}

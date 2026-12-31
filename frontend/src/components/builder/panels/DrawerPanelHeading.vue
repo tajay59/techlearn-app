@@ -1,9 +1,10 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import TitleConfigPanel from './TitleConfigPanel.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import LevelField from './parts/LevelField.vue'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -31,24 +32,7 @@ const LEVELS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
             COMPONENT TAB
       ══════════════════════════════════════════════ -->
       <VTabsWindowItem value="component" class="flex flex-col">
-        <!-- Level selector -->
-        <div class="px-4 pt-4 pb-3">
-          <div class="text-[11px] text-gray-500 mb-1.5">Heading level</div>
-          <VBtnToggle
-            :model-value="p.level ?? 'h2'"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            rounded="lg"
-            class="w-full"
-            @update:model-value="v => update('level', v)"
-          >
-            <VBtn v-for="l in LEVELS" :key="l" :value="l" class="flex-1 text-[11px]!">
-              {{ l.toUpperCase() }}
-            </VBtn>
-          </VBtnToggle>
-        </div>
+        <LevelField :block="block" :levels="LEVELS" />
 
         <VDivider />
 

@@ -1,51 +1,76 @@
-﻿<template>
+<template>
   <div
-    class="gs-block relative rounded-xl border-2 transition-all cursor-pointer group"
+    :data-block-id="block.id"
+    class="gs-block block-box group relative cursor-pointer rounded-brand border-2 transition-[border-color]"
     :class="{
-      'border-blue-500 shadow-lg shadow-blue-100': selected && !preview,
-      'border-transparent hover:border-gray-300': !selected && !preview,
+      'border-brand': selected && !preview,
+      'border-transparent hover:border-b-border2': !selected && !preview,
       'border-transparent': preview,
       'opacity-50': !block.visible && !preview,
     }"
     :style="blockWrapperStyle"
     @click.stop="emit('select')"
   >
-    <!-- Drag handle (edit mode only) -->
+    <!-- Drag handle (edit mode only): shown on hover, for the selected block, and
+         when the keyboard reaches its buttons -->
     <div
       v-if="!preview"
-      class="absolute top-0 left-0 right-0 h-8 flex items-center justify-between px-3 rounded-t-lg cursor-grab opacity-0 group-hover:opacity-100 transition-opacity z-10"
-      :class="selected ? 'bg-blue-500 opacity-100' : 'bg-gray-800/70'"
+      class="absolute inset-x-0 top-0 z-10 flex h-8 cursor-grab items-center gap-1.5 bg-brand pl-2 pr-1 font-sans text-brand-on opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+      :class="selected && '!opacity-100'"
     >
-      <div class="flex items-center gap-1.5">
-        <AppIcon icon="drag_indicator" class="text-[14px] text-white/70" />
-        <AppIcon :icon="icon(block.type)" class="text-[14px] text-white/80" />
-        <span class="text-xs text-white/90 font-medium truncate max-w-[140px]">{{
-          label(block)
-        }}</span>
-      </div>
-      <div class="flex items-center gap-0.5">
-        <VBtn
-          icon
-          size="x-small"
-          variant="text"
-          class="text-white/70 hover:text-white hover:bg-white/20!"
-          title="Edit block"
-          @click.stop="ui.showDrawer(block)"
-        >
-          <AppIcon icon="edit" class="text-[14px]" />
-        </VBtn>
-        <VBtn
-          icon
-          size="x-small"
-          variant="text"
-          class="text-white/70 hover:text-white hover:bg-white/20!"
-          title="Remove block"
-          @click.stop="emit('remove')"
-        >
-          <AppIcon icon="close" class="text-[14px]" />
-        </VBtn>
-      </div>
+      <AppIcon icon="drag_indicator" size="16" />
+      <AppIcon :icon="icon(block.type)" size="16" />
+      <span class="mr-auto truncate text-[12.5px] font-medium">{{ blockTitle(block) }}</span>
+      <button
+        v-for="way in MOVES"
+        :key="way.by"
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on disabled:cursor-default disabled:opacity-40"
+        :title="way.title"
+        :aria-label="`Move ${blockTitle(block)} ${way.by < 0 ? 'up' : 'down'}`"
+        :data-move="way.by"
+        :disabled="way.by < 0 ? first : last"
+        @click.stop="emit('move', way.by)"
+      >
+        <AppIcon :icon="way.icon" size="16" />
+      </button>
+      <button
+        type="button"
+        data-edit
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+        title="Edit block"
+        :aria-label="`Edit ${blockTitle(block)}`"
+        @click.stop="ui.showDrawer(block)"
+      >
+        <AppIcon icon="edit" size="16" />
+      </button>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+        title="Duplicate block"
+        :aria-label="`Duplicate ${blockTitle(block)}`"
+        @click.stop="emit('duplicate')"
+      >
+        <AppIcon icon="content_copy" size="16" />
+      </button>
+      <button
+        type="button"
+        class="grid size-7 cursor-pointer place-items-center rounded-chip hover:bg-brand-on/15 focus-visible:!outline-offset-[-3px] focus-visible:!outline-brand-on"
+        title="Remove block"
+        :aria-label="`Remove ${blockTitle(block)}`"
+        @click.stop="emit('remove')"
+      >
+        <AppIcon icon="close" size="16" />
+      </button>
     </div>
+
+    <p
+      v-if="!preview && droppedFonts.length"
+      class="absolute bottom-1 right-1 z-10 flex items-center gap-1 rounded-chip px-2 py-1 bg-st-warning-tint text-st-warning font-sans text-xs font-medium"
+    >
+      <AppIcon icon="warning_outline" size="16" class="flex-none" />
+      No longer offered: {{ droppedFonts.join(', ') }}
+    </p>
 
     <!-- Block content -->
     <div
@@ -82,6 +107,12 @@
       <BuilderTabs v-else-if="block.type === 'tabs'" :block="block" :preview="preview" />
       <BuilderAccordion v-else-if="block.type === 'accordion'" :block="block" :preview="preview" />
       <BuilderTimeline v-else-if="block.type === 'timeline'" :block="block" :preview="preview" />
+      <!-- Live values in the preview, from the same blocks readers get -->
+      <ViewerBlock
+        v-else-if="preview && LIVE_TYPES.has(block.type)"
+        :block="block"
+        :tutorial-id="builder.tutorialId ?? ''"
+      />
       <BuilderMqttChart v-else-if="block.type === 'mqtt_chart'" :block="block" :preview="preview" />
       <BuilderMqttValue v-else-if="block.type === 'mqtt_value'" :block="block" :preview="preview" />
       <BuilderMqttGauge v-else-if="block.type === 'mqtt_gauge'" :block="block" :preview="preview" />
@@ -126,19 +157,16 @@
       <!-- Unknown / fallback -->
       <div
         v-else
-        class="flex flex-col items-center justify-center gap-2 text-gray-400 h-full py-4 px-3"
+        class="flex h-full flex-col items-center justify-center gap-1.5 px-3 py-4 font-sans text-b-muted"
       >
-        <AppIcon :icon="icon(block.type)" class="text-3xl text-gray-300" />
-        <span class="text-xs font-medium text-gray-500 capitalize">{{
+        <AppIcon :icon="icon(block.type)" size="24" />
+        <span class="text-[13px] font-medium capitalize text-b-ink2">{{
           block.type.replace(/_/g, ' ')
         }}</span>
-        <span v-if="(block.props as any).topic" class="text-[10px] text-gray-300 font-mono">{{
-          (block.props as any).topic
-        }}</span>
         <span
-          v-else-if="(block.props as any).embed_url"
-          class="text-[10px] text-gray-300 truncate max-w-[200px]"
-          >{{ (block.props as any).embed_url }}</span
+          v-if="(block.props as any).topic || (block.props as any).embed_url"
+          class="max-w-[240px] truncate font-mono text-[12px]"
+          >{{ (block.props as any).topic || (block.props as any).embed_url }}</span
         >
       </div>
     </div>
@@ -147,7 +175,10 @@
 
 <script setup lang="ts">
 import type { AnyBlock } from '@/types/tutorial'
+import { blockTitle } from '@/utils/blockTitle'
+import { useBuilderStore } from '@/stores/builder'
 import { useBuilderUIStore } from '@/stores/builderUI'
+import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
 import BuilderHero from './blocks/BuilderHero.vue'
 import BuilderSectionHeading from './blocks/BuilderSectionHeading.vue'
 import BuilderHeading from './blocks/BuilderHeading.vue'
@@ -183,13 +214,23 @@ import BuilderAnnotatedCode from './blocks/BuilderAnnotatedCode.vue'
 import BuilderSerialMonitor from './blocks/BuilderSerialMonitor.vue'
 
 import { computed } from 'vue'
+import { blockBox } from '@/utils/blockBox'
+import { blockStyle } from '@/utils/blockStyle'
+import { droppedFontsIn } from '@/utils/tutorialFonts'
 const ui = useBuilderUIStore()
+const builder = useBuilderStore()
+
+const LIVE_TYPES = new Set<string>(['mqtt_chart', 'mqtt_value', 'mqtt_gauge', 'sensor_feed'])
 
 const props = defineProps<{
   block: AnyBlock
   selected: boolean
   preview: boolean
+  first?: boolean
+  last?: boolean
 }>()
+
+const droppedFonts = computed(() => droppedFontsIn([props.block.style, props.block.props]))
 
 const HERO_STRIP_KEYS = new Set([
   'backgroundColor',
@@ -204,20 +245,23 @@ const HERO_STRIP_KEYS = new Set([
 ])
 
 const blockWrapperStyle = computed(() => {
-  if (!props.block.style) return {}
-  const entries = Object.entries(props.block.style).filter(([, v]) => v)
-  if (props.block.type !== 'hero') {
-    // backgroundColor is handled by each block component via bgOverride — keep wrapper transparent
-    return Object.fromEntries(entries.filter(([k]) => k !== 'backgroundColor'))
-  }
+  if (props.block.type !== 'hero') return blockBox(props.block)
+  const entries = Object.entries(blockStyle(props.block.style))
   // Hero always manages its own background and padding — strip all from wrapper
   return Object.fromEntries(entries.filter(([k]) => !HERO_STRIP_KEYS.has(k)))
 })
 
 const emit = defineEmits<{
   (e: 'select'): void
+  (e: 'duplicate'): void
   (e: 'remove'): void
+  (e: 'move', by: -1 | 1): void
 }>()
+
+const MOVES = [
+  { by: -1, title: 'Move up (Alt+Up)', icon: 'arrow_upward' },
+  { by: 1, title: 'Move down (Alt+Down)', icon: 'arrow_downward' },
+] as const
 
 const TYPE_ICON: Record<string, string> = {
   hero: 'web_asset',
@@ -236,7 +280,7 @@ const TYPE_ICON: Record<string, string> = {
   math_equation: 'functions',
   html_embed: 'html',
   quiz: 'quiz',
-  poll: 'poll',
+  poll: 'ballot',
   tabs: 'tab',
   accordion: 'expand_circle_down',
   timeline: 'timeline',
@@ -250,8 +294,8 @@ const TYPE_ICON: Record<string, string> = {
   serial_monitor: 'terminal',
   animation: 'animation',
   mqtt_chart: 'show_chart',
-  mqtt_value: 'speed',
-  mqtt_gauge: 'gauge',
+  mqtt_value: 'numbers',
+  mqtt_gauge: 'speed',
   sensor_feed: 'sensors',
   sim_electronics: 'electric_bolt',
   sim_physics: 'science',
@@ -270,11 +314,6 @@ function icon(type: string) {
   return TYPE_ICON[type] ?? 'widgets'
 }
 
-function label(block: AnyBlock) {
-  const bp = block.props as Record<string, unknown>
-  return (bp.title || bp.text || bp.label || bp.topic || block.type) as string
-}
-
 const SIM_TYPES = [
   'sim_electronics',
   'sim_physics',
@@ -287,7 +326,6 @@ const SIM_TYPES = [
 
 <style scoped>
 .gs-block {
-  background: rgba(255, 255, 255, 0); /* background: white;  */
   min-height: 60px;
 }
 </style>

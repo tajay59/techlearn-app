@@ -21,7 +21,7 @@ info:
 
     | Transport | Where | Who uses it |
     |---|---|---|
-    | Kafka | `kafka:9092`, internal network only | Services tell each other what happened (17 topics) |
+    | Kafka | `kafka:9092`, internal network only; each service signs in as its own user (ADR-0033) | Services tell each other what happened (17 topics) |
     | Redis pub/sub | `redis-cache` and `redis`, internal | Live messages on their way to browsers |
     | WebSocket | `/ws/notifications`, `/ws/mqtt` | Browsers: in-app notifications and live MQTT values |
     | Server-sent events | `/api/v1/assets/{asset_id}/events` | Browsers: video transcoding progress |
@@ -99,7 +99,8 @@ servers:
     protocolVersion: '3.9'
     description: |
       Confluent Platform 7.9 (Kafka 3.9) in KRaft mode: one node, broker and
-      controller, without ZooKeeper (ADR-0023). Plain text on the internal Docker
+      controller, without ZooKeeper (ADR-0023). Each service signs in with
+      SCRAM-SHA-512 as its own user (ADR-0033). Plain text on the internal Docker
       network. Not reachable from outside.
     tags:
       - name: kafka
@@ -638,7 +639,7 @@ channels:
       socket; MQTT wildcards (`+`, `#`) are not supported.
 
       The first message is the latest cached value, if mqtt-svc has one from the
-      last hour (`cached: true`, `ts: null`); after that every new value as it
+      last hour (`cached: true`, with the time it came); after that every new value as it
       arrives. The same origin check, queue of 100 and close code `4000` as
       `/ws/notifications` apply. The client sends nothing.
     servers:
@@ -834,7 +835,7 @@ operations:
     title: user-svc sends user.deleted
     tags:
       - name: kafka
-    x-source: services/user-svc/routers/users.py:delete_user
+    x-source: services/user-svc/utils/erasure.py:finish
   sendSessionEnded:
     action: send
     channel:
@@ -966,6 +967,7 @@ operations:
       $ref: '#/channels/userDeleted'
     title: tutorial-svc deletes the person's progress and notifications
     description: |
+      Releases the editing locks they hold, too.
       Their tutorials, versions and series stay as they are (Data Schema 13.3, D-2).
     tags:
       - name: kafka
@@ -1106,9 +1108,9 @@ operations:
       $ref: '#/channels/userDeleted'
     title: notif-svc forgets the person's address
     description: |
-      Deletes the `email_logs` entries sent to the address, and the
-      `event_dead_letters` entries whose payload holds it or the person's ID,
-      except a failed `user.deleted`. E-mails that still wait for the account are
+      Deletes the `email_logs` entries sent to the address, the `event_outbox`
+      entries that hold it, and the `event_dead_letters` entries whose payload
+      holds it or the person's ID, except a queued or failed `user.deleted`. E-mails that still wait for the account are
       not sent.
     tags:
       - name: kafka
@@ -1896,7 +1898,9 @@ components:
                 description: |
                   The theme fields the admin sent, without empty ones: the `ThemeUpdate`
                   schema in [settings-svc.openapi.yaml](settings-svc.openapi.yaml). Only
-                  these fields changed; the rest of the stored theme is unchanged.
+                  these fields changed; the rest of the stored theme is unchanged,
+                  except that `brand_primary` without `brand_primary_dark` removes a
+                  stored dark colour.
       bindings:
         kafka:
           key:
@@ -2044,8 +2048,9 @@ components:
           value:
             type: string
           ts:
-            type: 'null'
-            description: Not kept with the cached value.
+            type: [string, 'null']
+            format: date-time
+            description: When the value came, to the second.
           cached:
             type: boolean
             const: true
@@ -2055,7 +2060,7 @@ components:
             broker_id: 675fc2002b3e4d5f6a7b8f01
             topic: lab/bench1/temperature
             value: '23.5'
-            ts: null
+            ts: '2026-12-25T18:04:11+00:00'
             cached: true
     AssetProgress:
       name: assetProgress

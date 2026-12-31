@@ -1,6 +1,7 @@
 # pyright: strict
 import asyncio
 import hashlib
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field, StringConstraints
+from pymongo.collation import Collation
 from redis.asyncio import Redis
 
 from config import settings
@@ -36,7 +38,8 @@ from services.asset_service import (
 )
 from services.usage import find_uses, find_uses_of_any
 from storage import storage
-from techlearn_common.mongo import Database, Document
+from techlearn_common.audit import record
+from techlearn_common.mongo import Database, Document, either_form
 from techlearn_common.paging import DEFAULT_PER_PAGE, MAX_PER_PAGE, Paging
 from techlearn_common.problems import Problem
 from techlearn_common.times import rfc3339
@@ -75,7 +78,7 @@ async def _get_used_bytes(
         return int(cached)
     match: Document = {"deleted_at": None}
     if user_id:
-        match["uploaded_by"] = user_id
+        match["uploaded_by"] = either_form(user_id)
     cursor = await db.assets.aggregate(
         [
             {"$match": match},
@@ -86,6 +89,13 @@ async def _get_used_bytes(
     used = result[0]["total"] if result else 0
     await redis.setex(key, QUOTA_CACHE_TTL, str(used))
     return used
+
+
+async def _max_video_mb(db: Database) -> int:
+    """The largest video, in MB, that admins allow (PRD MED-3). Without settings
+    in the database, the server's own."""
+    site = await db.platform_settings.find_one({}, {"video_max_upload_mb": 1})
+    return int((site or {}).get("video_max_upload_mb") or settings.video_max_upload_mb)
 
 
 async def _forget_usage(redis: Redis, user_id: str) -> None:
@@ -113,6 +123,25 @@ ALLOWED_PDF_TYPES = {"application/pdf"}
 ACCEPTED_TYPES = sorted(ALLOWED_IMAGE_TYPES | ALLOWED_VIDEO_TYPES | ALLOWED_PDF_TYPES)
 
 router = APIRouter()
+
+
+def _uploader(asset: Document) -> str | None:
+    """Who uploaded it, however that is stored (Data Schema 3.2)."""
+    return str(asset["uploaded_by"]) if asset.get("uploaded_by") else None
+
+
+def _is_own(asset: Document, user_id: str) -> bool:
+    return _uploader(asset) == user_id
+
+
+def _shown(asset: Document) -> None:
+    """Turn the record into what the API answers. The address is worked out
+    each time: one stored at the upload went stale when the CDN changed."""
+    asset["id"] = str(asset.pop("_id"))
+    asset["public_url"] = _public_url(asset["id"])
+    for field in ("uploaded_by", "deleted_by"):
+        if asset.get(field) is not None:
+            asset[field] = str(asset[field])
 
 
 def _public_url(asset_id: str) -> str:
@@ -167,9 +196,17 @@ async def list_trash(
         db.assets, {"deleted_at": {"$ne": None}}, [("deleted_at", -1), ("_id", -1)]
     )
     for a in items:
-        a["id"] = str(a.pop("_id"))
-        a.setdefault("public_url", _public_url(a["id"]))
+        _shown(a)
     return paging.answer(items, total)
+
+
+MAX_WORDS = 10  # of a search; the rest are ignored
+
+
+def _has(word: str) -> Document:
+    """The word, or a part of one, in a file's name, description or tags."""
+    found = {"$regex": re.escape(word), "$options": "i"}
+    return {"$or": [{f: found} for f in ("original_name", "alt_text", "tags")]}
 
 
 _SORT_MAP = {
@@ -217,12 +254,12 @@ async def list_assets(
     base_query: Document = (
         {"deleted_at": None}
         if role in ("admin", "editor")
-        else {"uploaded_by": user_id, "deleted_at": None}
+        else {"uploaded_by": either_form(user_id), "deleted_at": None}
     )
     if type and type in ("image", "video", "pdf"):
         base_query["asset_type"] = type
     if q and q.strip():
-        base_query["$text"] = {"$search": q.strip()}
+        base_query["$and"] = [_has(word) for word in q[:200].split()[:MAX_WORDS]]
     if tag and tag.strip():
         base_query["tags"] = tag.strip()
     if purpose and purpose.strip():
@@ -267,9 +304,12 @@ async def list_assets(
         {"$unset": "_refs"},
     ]
 
-    # Two queries rather than one $facet: MongoDB refuses a text search inside
-    # a $facet, and the total is of every page, not of those from here on.
-    items = await (await db.assets.aggregate(items_pipeline)).to_list()
+    # Two queries rather than one $facet: the total is of every page, not of
+    # those from here on. Names in the order of the alphabet, not capitals first.
+    collation = Collation("en") if sort_key == "original_name" else None
+    items = await (
+        await db.assets.aggregate(items_pipeline, collation=collation)
+    ).to_list()
     total = await db.assets.count_documents(base_query)
 
     has_more = len(items) > per_page
@@ -286,8 +326,7 @@ async def list_assets(
             next_cursor = str(skip + per_page)
 
     for a in items:
-        a["id"] = str(a.pop("_id"))
-        a.setdefault("public_url", _public_url(a["id"]))
+        _shown(a)
 
     # By cursor, so without page numbers: files arrive while someone scrolls.
     return {"data": items, "meta": {"total": total, "next_cursor": next_cursor}}
@@ -334,7 +373,7 @@ async def upload_asset(
         )
 
     if mime in ALLOWED_VIDEO_TYPES:
-        max_mb = settings.video_max_upload_mb
+        max_mb = await _max_video_mb(db)
     elif mime in ALLOWED_IMAGE_TYPES:
         max_mb = settings.image_max_upload_mb
     else:
@@ -396,8 +435,6 @@ async def upload_asset(
             else existing.get("transcode_progress"),
             "transcode_codec": None if convert else existing.get("transcode_codec"),
             "error_message": None,
-            "embed_url": None,
-            "public_url": public_url,
             "uploaded_by": user_id,
             "uploaded_at": datetime.now(UTC),
             "deleted_at": None,
@@ -497,8 +534,6 @@ async def upload_asset(
         "transcode_progress": None,
         "transcode_codec": None,
         "error_message": None,
-        "embed_url": None,
-        "public_url": public_url,
         "uploaded_by": user_id,
         "uploaded_at": datetime.now(UTC),
         "deleted_at": None,
@@ -665,7 +700,7 @@ async def serve_asset(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
     return await _serve(asset_id, variant, request, db)
 
@@ -701,7 +736,7 @@ async def retry_transcode(
             }
         },
     )
-    _queue_conversion(asset_id, asset["storage_path"], asset.get("uploaded_by"))
+    _queue_conversion(asset_id, asset["storage_path"], _uploader(asset))
     return {"ok": True}
 
 
@@ -721,7 +756,7 @@ async def get_events_token(
     asset = await db.assets.find_one({"_id": asset_id}, {"uploaded_by": 1})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
     token = str(uuid.uuid4())
     redis = _get_redis()
@@ -951,7 +986,9 @@ async def purge_asset(
             status_code=400, detail="Asset must be trashed before permanent deletion"
         )
     # Document first, then the files no other asset holds (DATA-1).
-    await db.assets.delete_one({"_id": asset_id})
+    result = await db.assets.delete_one({"_id": asset_id})
+    if result.deleted_count:  # and not by a second request a moment ago
+        await record(db, current_user, "asset.purge", asset_id)
     await db.asset_refs.delete_many({"asset_id": asset_id})
     await delete_asset_files(db, asset)
 
@@ -980,7 +1017,7 @@ async def patch_asset(
     asset = await db.assets.find_one({"_id": asset_id})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
     update: Document = {}
     if body.alt_text is not None:
@@ -1025,7 +1062,7 @@ async def add_tag(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
     await db.assets.update_one(
         {"_id": asset_id}, {"$addToSet": {"tags": body.tag.lower()}}
@@ -1044,7 +1081,7 @@ async def remove_tag(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
     await db.assets.update_one(
         {"_id": asset_id}, {"$pull": {"tags": tag.strip().lower()}}
@@ -1062,10 +1099,9 @@ async def get_asset(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    if role not in ("admin", "editor") and asset.get("uploaded_by") != user_id:
+    if role not in ("admin", "editor") and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
-    asset["id"] = asset.pop("_id")
-    asset.setdefault("public_url", _public_url(asset["id"]))
+    _shown(asset)
     asset["ref_count"] = await db.asset_refs.count_documents({"asset_id": asset["id"]})
     return asset
 
@@ -1088,7 +1124,7 @@ async def delete_asset(
     asset = await db.assets.find_one({"_id": asset_id, "deleted_at": None})
     if not asset:
         raise HTTPException(status_code=404)
-    if not any_file and asset.get("uploaded_by") != user_id:
+    if not any_file and not _is_own(asset, user_id):
         raise HTTPException(status_code=403)
 
     # A file in the trash is gone from every page at once, so an author, who may
@@ -1128,7 +1164,7 @@ async def delete_asset(
         {"$set": {"deleted_at": datetime.now(UTC), "deleted_by": user_id}},
     )
     # The room it took is free at once.
-    await _forget_usage(_get_redis(), asset.get("uploaded_by") or "")
+    await _forget_usage(_get_redis(), _uploader(asset) or "")
 
 
 # ── Bulk soft-delete ──────────────────────────────────────────────────────────

@@ -366,7 +366,7 @@ paths:
       - auth
       summary: Finish signing up
       description: |
-        Checks the code, creates a `student` account, publishes `user.created`,
+        Checks the code, creates a `viewer` account, publishes `user.created`,
         returns an access token and sets the `refresh_token` cookie.
       operationId: verify_register_api_v1_auth_register_verify_post
       x-source: services/auth-svc/routers/register.py:verify_register
@@ -1353,7 +1353,6 @@ components:
       - author
       - editor
       - viewer
-      - student
     SecondFactorStatus:
       properties:
         enabled:

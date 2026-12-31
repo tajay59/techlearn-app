@@ -11,17 +11,18 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 *Proves* LIVE-1 · *Run* auto, J-14 · *As* admin · *Today* pass
 
 1. As an admin, open Admin › MQTT and choose Add bridge.
-2. Enter a name, the test broker's `mqtt://` address, its username and password, and a default QoS. Choose Test connection, then Add bridge.
+2. Enter a name, the test broker's `mqtt://` address, its username and password, and a default QoS. Choose Add bridge.
+3. Open the bridge again with Edit and choose Test connection.
 
-**Expected:** Test connection reports success. "Bridge added"; the bridge is listed as active, and its connection state shows connected within a few seconds.
+**Expected:** "Bridge added"; the bridge is listed as active, and its connection state shows connected within a few seconds. Test connection reports success.
 
 ### TC-LIVE-02 A wrong password or address
 
 *Proves* LIVE-1 · *Run* auto, J-14 · *As* admin · *Today* pass
 
-1. Test a bridge with a wrong password, then with an address where no broker listens.
+1. Edit a bridge and test it with a wrong password, then with an address where no broker listens.
 
-**Expected:** Each test reports a failure with a readable reason, within about 5 seconds. Nothing is added until Add bridge is chosen.
+**Expected:** Each test reports a failure with a readable reason, within about 5 seconds. Nothing is changed until Save changes is chosen.
 
 ### TC-LIVE-03 Broker passwords are never shown again
 
@@ -31,7 +32,7 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 2. List brokers through the API as an admin, an author and a student.
 3. Read the broker document in MongoDB.
 
-**Expected:** Step 1 shows an empty password field labelled "New password (leave blank to keep)". No API response contains the password or its encrypted form. In MongoDB the password is stored only encrypted (a Fernet token), never in plain text. Today any signed-in user can list brokers with their addresses and usernames (API-7; closed by APD F-8).
+**Expected:** Step 1 shows an empty password field labelled "New password (leave blank to keep)", and the user name, QoS and reconnect delay as they were saved. No API response contains the password or its encrypted form. In MongoDB the password is stored only encrypted (a Fernet token), never in plain text. Today any signed-in user can list brokers with their addresses and usernames (API-7; closed by APD F-8).
 
 ### TC-LIVE-04 Change a broker's settings
 
@@ -80,7 +81,7 @@ The admin page calls an external broker a "bridge" (Admin › MQTT, External bri
 
 1. With the tutorial open, cut the network for 20 seconds; publish a value meanwhile; restore the network.
 
-**Expected:** The status bar shows the connection lost, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
+**Expected:** The status bar says that the connection is lost and when the last value came, with Reconnect; it reconnects by itself (or with Reconnect) and shows the latest value.
 
 ## LIVE-4 No account needed
 

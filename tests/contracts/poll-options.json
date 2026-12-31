@@ -1,0 +1,69 @@
+{
+  "about": "What a poll's stored settings mean, for tutorial-svc (utils/polls.py) and for the page (frontend/src/utils/poll.ts). The two must agree, or votes go to the wrong option.",
+  "max_options": 50,
+  "cases": [
+    {
+      "name": "from before options had IDs",
+      "props": { "options": ["Yes", "No"], "show_results_after": true },
+      "ids": ["o1", "o2"],
+      "visibility": "voters"
+    },
+    {
+      "name": "IDs beside the texts, and an option moved",
+      "props": {
+        "options": ["No", "Yes"],
+        "choices": [
+          { "id": "a1", "text": "No" },
+          { "id": "o1", "text": "Yes" }
+        ],
+        "results_visibility": "everyone",
+        "show_results_after": true
+      },
+      "ids": ["a1", "o1"],
+      "visibility": "everyone"
+    },
+    {
+      "name": "changed by the previous release, which knows only the texts",
+      "props": {
+        "options": ["Maybe", "No"],
+        "choices": [
+          { "id": "o1", "text": "Yes" },
+          { "id": "o2", "text": "No" }
+        ],
+        "show_results_after": false
+      },
+      "ids": ["o3", "o2"],
+      "visibility": "nobody"
+    },
+    {
+      "name": "the same text twice",
+      "props": {
+        "options": ["Same", "Same", "Same"],
+        "choices": [
+          { "id": "x", "text": "Same" },
+          { "id": "y", "text": "Same" }
+        ]
+      },
+      "ids": ["x", "y", "o3"],
+      "visibility": "voters"
+    },
+    {
+      "name": "options with an ID and a text, which a later release stores",
+      "props": {
+        "options": [
+          { "id": "a", "text": "Yes" },
+          { "id": "b", "text": "No" }
+        ],
+        "results_visibility": "nobody"
+      },
+      "ids": ["a", "b"],
+      "visibility": "nobody"
+    },
+    {
+      "name": "a setting nobody knows",
+      "props": { "options": "none", "results_visibility": "friends" },
+      "ids": [],
+      "visibility": "voters"
+    }
+  ]
+}

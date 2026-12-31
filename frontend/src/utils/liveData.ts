@@ -1,5 +1,11 @@
 // Reading and showing the numbers in MQTT messages, for the live-data blocks.
 
+/** When a message was sent, in milliseconds; null without one. */
+export function sentAt(msg?: { ts: string | null }): number | null {
+  const at = msg?.ts ? new Date(msg.ts).getTime() : NaN
+  return Number.isFinite(at) ? at : null
+}
+
 /** The number in a message: the whole payload, or one key of a JSON payload. */
 export function readNumber(raw: string, valueKey?: string): number | null {
   let value: unknown = raw

@@ -63,7 +63,7 @@ operations:
       cursor: {description: '`meta.next_cursor` from the previous page.'}
       type:
         description: 'Only this kind of file: `image`, `video`, `pdf`.'
-      q: {description: "Whole words of the file's name, in any case."}
+      q: {description: "Words or parts of words, in any case. Each must be in the file's name, its alternative text or a tag. The first 10 count."}
       sort:
         description: 'Default `newest`: `newest`, `oldest`, `largest`, `smallest`, `name`.'
       tag: {description: Only files with this tag.}
@@ -81,8 +81,9 @@ operations:
       PDF. Images are optimised to WebP with a thumbnail before the answer, and
       one that can't be read is refused with 415, as an unsupported type is;
       videos are queued for processing (`status: pending`, then `asset.ready` or
-      `asset.failed`). Videos over `VIDEO_MAX_UPLOAD_MB`,
-      pictures over 20 MB and PDFs over 50 MB are refused with 413. An
+      `asset.failed`). Videos over the size that admins set
+      (`video_max_upload_mb` in the settings), pictures over 20 MB and PDFs
+      over 50 MB are refused with 413. An
       upload identical to a stored file isn't stored again
       (`deduplicated: true`); a video that isn't converted yet, or whose
       conversion failed, is queued again for the new ID.
@@ -401,7 +402,6 @@ schemas:
       transcode_progress: {type: [number, 'null']}
       transcode_codec: {type: [string, 'null']}
       error_message: {type: [string, 'null']}
-      embed_url: {type: 'null', description: Unused (DATA-16).}
       public_url: {type: string, description: '`/media/{id}`, or the CDN address.'}
       uploaded_by: {type: string}
       uploaded_at: {type: string, format: date-time}

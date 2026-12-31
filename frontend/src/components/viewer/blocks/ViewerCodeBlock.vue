@@ -12,6 +12,7 @@ const props = defineProps<{
   theme?: string
   highlightLines?: number[]
   lineHeight?: number
+  wrap?: boolean
 }>()
 
 const activeTheme = ref<BundledTheme>((props.theme as BundledTheme) || DEFAULT_THEME)
@@ -43,7 +44,7 @@ async function render() {
   html.value = coloured
 
   const match = html.value.match(/background-color:(#[0-9a-fA-F]{3,8}|[a-z]+)/)
-  codeBg.value = match ? match[1] : isDark.value ? '#1e1e1e' : '#ffffff'
+  codeBg.value = match ? match[1] : ''
 
   ready.value = true
 }
@@ -100,55 +101,35 @@ const showCopyButton = computed(() => props.copyButton !== false)
 
 <template>
   <div
-    class="rounded-xl overflow-hidden not-prose shiki-block"
-    :style="{ border: isDark ? '1px solid #374151' : '1px solid #e5e7eb' }"
+    class="not-prose shiki-block overflow-hidden rounded-brand border border-(--code-line)"
+    :class="isDark ? 'code-dark' : 'code-light'"
+    :style="codeBg ? { '--code-panel': codeBg } : undefined"
   >
     <!-- ── Header bar ─────────────────────────────────────────────────────── -->
     <div
-      class="flex items-center justify-between px-4 py-2 border-b gap-3"
-      :style="{
-        backgroundColor: codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-        borderBottomColor: isDark ? '#374151' : '#e5e7eb',
-      }"
+      class="flex min-h-10 items-center justify-between gap-3 border-b border-(--code-line) bg-(--code-panel) py-1 pr-2 pl-4 font-mono text-[12px]"
     >
-      <!-- Left: bullet + filename/language + badge -->
-      <div class="flex items-center gap-2 min-w-0">
-        <span
-          class="text-sm shrink-0 select-none"
-          :style="{ color: isDark ? '#6b7280' : '#9ca3af' }"
-          >•</span
-        >
-        <span
-          class="text-xs font-mono min-w-0 wrap-anywhere"
-          :style="{ color: isDark ? '#d1d5db' : '#4b5563' }"
-          >{{ filename || language || 'code' }}</span
-        >
+      <!-- Left: filename or language, and a badge -->
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="min-w-0 text-(--code-ink) wrap-anywhere">{{
+          filename || language || 'code'
+        }}</span>
         <span
           v-if="langBadge"
-          class="text-[11px] font-bold tracking-wide px-1.5 py-0.5 rounded shrink-0"
-          :style="
-            isDark
-              ? { backgroundColor: '#374151', color: '#e5e7eb' }
-              : { backgroundColor: '#e5e7eb', color: '#4b5563' }
-          "
+          class="shrink-0 rounded-chip bg-(--code-chip) px-1.5 py-0.5 text-(--code-muted)"
           >{{ langBadge }}</span
         >
       </div>
 
       <!-- Right: copy button only (theme selector is builder-only) -->
-      <div v-if="showCopyButton" class="flex items-center shrink-0">
+      <div v-if="showCopyButton" class="flex shrink-0 items-center font-sans">
         <button
           type="button"
-          class="copy-btn text-xs flex items-center gap-1 transition-colors"
-          :class="isDark ? 'copy-btn--dark' : 'copy-btn--light'"
+          class="copy-btn"
           :aria-label="copied ? 'Code copied' : `Copy ${filename || 'code'}`"
           @click="copyCode"
         >
-          <AppIcon
-            :icon="copied ? 'check' : 'content_copy'"
-            class="text-[14px]"
-            aria-hidden="true"
-          />
+          <AppIcon :icon="copied ? 'check' : 'content_copy'" size="14" aria-hidden="true" />
           <span aria-hidden="true">{{ copied ? 'Copied!' : 'Copy' }}</span>
         </button>
         <span class="sr-only" role="status">{{ copied ? 'Code copied' : '' }}</span>
@@ -157,21 +138,19 @@ const showCopyButton = computed(() => props.copyButton !== false)
 
     <!-- ── Code area ──────────────────────────────────────────────────────── -->
     <div
-      class="overflow-x-auto shiki-wrapper"
-      :class="showLineNumbers ? 'show-line-numbers' : ''"
-      :style="{
-        backgroundColor: codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-        '--code-bg': codeBg || (isDark ? '#1e1e1e' : '#ffffff'),
-        '--line-height': lineHeight ?? 1.65,
-      }"
+      class="shiki-wrapper overflow-x-auto bg-(--code-panel)"
+      :class="{ 'show-line-numbers': showLineNumbers, 'wrap-lines': wrap }"
+      :style="{ '--line-height': lineHeight ?? 1.6 }"
+      tabindex="0"
+      role="region"
+      :aria-label="`Code: ${filename || language || 'code'}`"
     >
       <!-- Loading skeleton -->
-      <div v-if="!ready" class="px-4 py-3 space-y-1.5">
+      <div v-if="!ready" class="space-y-1.5 px-4 py-3">
         <div
           v-for="i in 5"
           :key="i"
-          class="h-3 rounded animate-pulse"
-          :class="isDark ? 'bg-gray-700' : 'bg-gray-200'"
+          class="h-3 animate-pulse rounded-chip bg-(--code-chip)"
           :style="`width: ${60 + ((i * 13) % 35)}%`"
         />
       </div>
@@ -183,136 +162,4 @@ const showCopyButton = computed(() => props.copyButton !== false)
   </div>
 </template>
 
-<style>
-/* ── Shiki container resets ──────────────────────────────────────────────────── */
-.shiki-output pre {
-  margin: 0;
-  padding: 0.75rem 0;
-  font-size: 0.8125rem;
-  line-height: var(--line-height, 1.65);
-  font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
-  overflow-x: auto;
-  background: transparent !important;
-}
-
-.shiki-output pre code {
-  display: AnyBlock;
-  width: max-content;
-  min-width: 100%;
-}
-
-/* ── Line wrapper ────────────────────────────────────────────────────────────── */
-.shiki-output .line {
-  display: AnyBlock;
-  padding: 0 1rem;
-}
-
-.shiki-output .line:empty::after {
-  content: '\200B';
-  line-height: var(--line-height, 1.65);
-}
-
-/* ── Line highlight ──────────────────────────────────────────────────────────── */
-.shiki-output .line[data-highlighted] {
-  background-color: rgba(255, 255, 100, 0.1);
-  border-left: 3px solid #f0d060;
-  padding-left: calc(1rem - 3px);
-}
-
-.show-line-numbers .shiki-output .line[data-highlighted] {
-  padding-left: calc(4.5rem - 3px);
-}
-
-/* ── Line numbers via CSS counter ────────────────────────────────────────────── */
-.show-line-numbers .shiki-output pre code {
-  counter-reset: shiki-line;
-}
-
-.show-line-numbers .shiki-output .line {
-  counter-increment: shiki-line;
-  padding-left: 4.5rem;
-  position: relative;
-}
-
-.show-line-numbers .shiki-output .line::before {
-  content: counter(shiki-line);
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3rem;
-  text-align: right;
-  padding-right: 0.75rem;
-  line-height: var(--line-height, 1.65);
-  color: #4a5568;
-  user-select: none;
-  pointer-events: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  font-variant-numeric: tabular-nums;
-  box-sizing: border-box;
-}
-
-.shiki-block:not([style*='#1e1e1e']) .show-line-numbers .shiki-output .line::before {
-  color: #9ca3af;
-  border-right-color: rgba(0, 0, 0, 0.08);
-}
-
-/* ── Scrollbar — track matches code background ───────────────────────────────── */
-.shiki-wrapper::-webkit-scrollbar {
-  height: 6px;
-}
-.shiki-wrapper::-webkit-scrollbar-track {
-  background: var(--code-bg, #1e1e1e);
-}
-.shiki-wrapper::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.35);
-  border-radius: 3px;
-}
-.shiki-wrapper::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.55);
-}
-.shiki-wrapper {
-  scrollbar-color: rgba(128, 128, 128, 0.35) var(--code-bg, #1e1e1e);
-  scrollbar-width: thin;
-}
-
-/* ── Copy button ─────────────────────────────────────────────────────────────── */
-/* At least 24x24 to tap (WCAG 2.5.8); colours pass 4.5:1 on both code backgrounds. */
-.copy-btn {
-  min-height: 28px;
-  min-width: 44px;
-  padding: 4px 8px;
-  margin-right: -8px;
-  border-radius: 6px;
-  justify-content: center;
-}
-.copy-btn:focus-visible {
-  outline: 2px solid #60a5fa;
-  outline-offset: 1px;
-}
-.copy-btn--dark {
-  color: #d1d5db;
-}
-.copy-btn--dark:hover {
-  color: #f9fafb;
-}
-.copy-btn--light {
-  color: #4b5563;
-}
-.copy-btn--light:hover {
-  color: #111827;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-.animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-</style>
+<style src="./code.css"></style>

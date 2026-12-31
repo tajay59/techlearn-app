@@ -1,0 +1,67 @@
+{
+  "about": "What the site theme accepts (Design Brief 3.2 and 3.3). settings-svc (models/theme.py) and the web app (frontend/src/utils/brandTheme.ts, assets/main.css) are both tested against this file. tutorial_fonts: what authors can choose for a tutorial (3.5; frontend/src/utils/tutorialFonts.ts), and what the seeded font pairs may name.",
+  "text_on_light": "#ffffff",
+  "surface_light": "#f8f9fb",
+  "surfaces_dark": ["#0f1217", "#161a21", "#1b2028"],
+  "text_on_dark": "#0e1116",
+  "radii": ["0px", "3px", "6px", "10px", "16px", "24px"],
+  "fonts": {
+    "Geist": "Geist, system-ui, sans-serif",
+    "Inter": "\"Inter\", system-ui, sans-serif",
+    "IBM Plex Sans": "\"IBM Plex Sans\", system-ui, sans-serif",
+    "Source Sans 3": "\"Source Sans 3\", system-ui, sans-serif",
+    "Public Sans": "\"Public Sans\", system-ui, sans-serif"
+  },
+  "tutorial_fonts": [
+    "Geist",
+    "Inter",
+    "IBM Plex Sans",
+    "Source Sans 3",
+    "DM Sans",
+    "Public Sans",
+    "Open Sans",
+    "Lato",
+    "Roboto",
+    "Nunito",
+    "Montserrat",
+    "Poppins",
+    "Space Grotesk",
+    "Source Serif 4",
+    "Merriweather",
+    "Lora",
+    "Crimson Pro",
+    "Libre Baskerville",
+    "Roboto Slab",
+    "Zilla Slab",
+    "JetBrains Mono",
+    "Fira Code",
+    "Source Code Pro",
+    "Ubuntu Mono",
+    "Georgia",
+    "Courier New"
+  ],
+  "presets": [
+    { "name": "Navy", "light": "#133250", "dark": "#4e93d5" },
+    { "name": "Green", "light": "#1b8254", "dark": "#22a268" },
+    { "name": "Blue", "light": "#1469f4", "dark": "#4c8df7" },
+    { "name": "Terracotta", "light": "#b15a26", "dark": "#d5753b" },
+    { "name": "Purple", "light": "#8250f5", "dark": "#9e77f7" },
+    { "name": "Near-black", "light": "#111111", "dark": "#8f8f8f" }
+  ],
+  "light_refused": [
+    "#1f8a5b",
+    "#3b82f6",
+    "#c2622a",
+    "#8b5cf6",
+    "#80b5d7",
+    "#ffff00",
+    "#ffffff"
+  ],
+  "dark_refused": ["#133250", "#1b8254", "#1469f4", "#111111", "#000000"],
+  "nearest_light": {
+    "#1f8a5b": "#1d8256",
+    "#3b82f6": "#166af4",
+    "#80b5d7": "#3479a5",
+    "#ffff00": "#777700"
+  }
+}

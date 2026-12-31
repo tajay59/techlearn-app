@@ -297,9 +297,8 @@ def tut(
             "description": description,
             "category": category,
             "tags": tags,
-            "author_id": author_id,
+            "author_id": ObjectId(author_id),
             "status": "published",
-            "current_version_id": ver_id,
             "published_version_id": ver_id,
             "search_text": f"{title} {subtitle} {description} {' '.join(tags)}",
             "metadata": {
@@ -3274,16 +3273,16 @@ def submit_for_review(db, now, username, apply):
             {
                 "status": "in_review",
                 "published_version_id": None,
+                "published_at": None,
                 "track_id": tracks.get(t["category"].strip().lower()),
                 "workflow": {
                     "submitted_at": now,
-                    "submitted_by": aid,
+                    "submitted_by": author["_id"],
                     "review_version_id": ver["_id"],
                     "review_version_number": 1,
                 },
             }
         )
-        t.pop("published_at", None)
         db.versions.insert_one(ver)
         db.tutorials.insert_one(t)
     print(

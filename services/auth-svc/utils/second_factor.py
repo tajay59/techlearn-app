@@ -238,7 +238,8 @@ async def enable(
     codes, stored = await in_hash_slot(_new_recovery_codes)
     unchanged = {"mfa.totp_secret_enc": replaces} if replaces else {"mfa": None}
     result = await db.users.update_one(
-        {"_id": user["_id"], **unchanged},
+        # Active: not deleted meanwhile, when only a minimal record is left.
+        {"_id": user["_id"], "is_active": True, **unchanged},
         {
             "$set": {
                 "mfa": {

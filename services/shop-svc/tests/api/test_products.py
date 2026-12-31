@@ -4,7 +4,7 @@ shows at once although the lists and counts are cached."""
 import pytest
 from bson import ObjectId
 
-from db.redis import get_redis
+from techlearn_common.testing import any_redis
 
 pytestmark = pytest.mark.asyncio
 
@@ -111,10 +111,11 @@ async def test_one_product_is_read_by_its_id(api, db):
 
 async def test_a_damaged_cache_entry_is_read_again_from_the_database(api):
     fresh = await seen(api)
-    keys = await get_redis().keys("shop:*")
-    assert len(keys) == 3
-    for key in keys:
-        await get_redis().set(key, "{")
+    async with any_redis() as redis:
+        keys = await redis.keys("shop:*")
+        assert len(keys) == 3
+        for key in keys:
+            await redis.set(key, "{")
     assert await seen(api) == fresh
 
 
@@ -272,3 +273,25 @@ async def test_an_id_that_isnt_well_formed_names_no_product(api, admin):
     assert [(r.status_code, r.json()["detail"]) for r in answers] == [
         (404, "Product not found")
     ] * 3
+
+
+async def test_changes_to_products_are_recorded(api, db, tokens):
+    """The audit log (Data Schema 5.18): what changed, by name, and who did it."""
+    admin = tokens.user("admin")
+    created = (await api.post(PRODUCTS, json=NEW, headers=admin.headers)).json()
+    url = f"{PRODUCTS}/{created['id']}"
+    for change in (NEW, NEW | {"name": "Scope", "price": 80}):  # the first is no change
+        assert (await api.put(url, json=change, headers=admin.headers)).is_success
+    for _ in range(2):  # the second time it is gone
+        await api.delete(url, headers=admin.headers)
+    await api.post(PRODUCTS, json=NEW, headers=tokens.user("editor").headers)
+
+    entries = await db.audit_log.find().sort("_id").to_list()
+    assert [(e["action"], e["details"]) for e in entries] == [
+        ("product.create", {"name": "Oscilloscope"}),
+        ("product.update", {"name": "Scope", "changed_fields": ["name", "price"]}),
+        ("product.delete", {"name": "Scope"}),
+    ]
+    assert {(e["actor_id"], e["target_id"]) for e in entries} == {
+        (ObjectId(admin.id), created["id"])
+    }

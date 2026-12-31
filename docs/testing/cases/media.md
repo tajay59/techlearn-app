@@ -13,7 +13,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 1. In the builder's Assets panel, upload a large JPEG photo (several MB), taken with a phone held upright, and the seed PNG.
 2. Place the photo in an image block, save and preview; open the reader page and look at the image request.
 
-**Expected:** Both upload and show a thumbnail. The library shows each one's dimensions and marks them optimised. Readers receive a WebP version, smaller than the original, upright, at the original's proportions and no larger than 1920 × 1920.
+**Expected:** Both upload and show a thumbnail. The panel marks them "Optimized"; Admin › Asset library shows each one's dimensions. Readers receive a WebP version, smaller than the original, upright, at the original's proportions and no larger than 1920 × 1920.
 
 ### TC-MED-02 A file of a type that isn't allowed
 
@@ -37,7 +37,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 ### TC-MED-04 A video that fails, and its retry
 
-*Proves* MED-2, NTF-6 · *Run* auto, J-11 · *As* author, admin · *Today* pass, with FLOW-1
+*Proves* MED-2, NTF-6 · *Run* auto, J-11; the stopped worker: auto, API tests · *As* author, admin · *Today* pass, with FLOW-1
 
 1. Upload a damaged video (a few random bytes renamed `.mp4`).
 2. When it shows as failed, choose Retry in Admin › Asset library. As the author who uploaded it, do so in the builder's file picker.
@@ -48,7 +48,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 *Proves* MED-2, MED-3 · *Run* auto, API tests · *As* author · *Today* pass
 
-1. Upload a video just over the limit (500 MB by default; the test lowers the server setting to keep the file small).
+1. Upload a video just over the limit (500 MB unless an admin changed it; the test lowers it to keep the file small).
 2. Do the same with a picture (20 MB) and a PDF (50 MB).
 
 **Expected:** Refused with "File exceeds *n*MB limit" (`413`); nothing is stored.
@@ -61,17 +61,27 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 
 **Expected:** Each plays with sound, inline on phones, and seeking works.
 
+### TC-MED-16 Captions on an uploaded video
+
+*Proves* MED-2, TRD CMP-3 · *Run* auto, `ViewerVideo.captions.spec.ts`, `CaptionsField.spec.ts` · *As* author · *Today* pass
+
+1. Place an uploaded video and open its settings. Under Captions, choose a text file without captions, then a SubRip (`.srt`) file.
+2. Set the language, save, and play the video as a reader.
+3. Remove the captions.
+
+**Expected:** The first file is refused with the reason. With the second, the settings say how many captions there are, and the player shows them from the start, with a button to turn them off. Without captions the player has no such button.
+
 ## MED-3 Video size limit
 
 ### TC-MED-07 An admin changes the largest video size
 
-*Proves* MED-3 · *Run* auto, J-11 · *As* admin, author · *Today* fail (MED-3 partial)
+*Proves* MED-3 · *Run* auto, J-11 · *As* admin, author · *Today* pass
 
 1. As an admin, set the maximum video upload to 1 MB in Admin › Settings and save.
 2. As an author, upload a 2 MB video, then a 500 KB one.
 3. Set the limit back.
 
-**Expected:** The 2 MB video is refused with the new limit in the message; the 500 KB one is accepted. Today the setting is saved but not applied: uploads are checked against the server setting (500 MB).
+**Expected:** The 2 MB video is refused with the new limit in the message; the 500 KB one is accepted.
 
 ## MED-4 YouTube and Vimeo
 
@@ -110,7 +120,7 @@ Authors upload through the builder's Assets panel; editors and admins also use A
 *Proves* MED-6 · *Run* auto, J-11 · *As* admin · *Today* pass
 
 1. In Admin › Asset library, add the tag `wiring` to two files.
-2. Filter by the tag; search for part of a file name; sort by Newest first, Oldest first and Largest first.
+2. Filter by the tag; search for a word of a file name; sort by Newest first, Oldest first and Largest first.
 
 **Expected:** The filter shows exactly the two files; the search shows matching files; each sort orders the list as named.
 

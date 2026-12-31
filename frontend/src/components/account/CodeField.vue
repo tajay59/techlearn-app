@@ -49,7 +49,7 @@ defineExpose({ focus, check })
 
 <template>
   <div>
-    <label :for="id" class="block text-sm font-medium text-gray-700">{{
+    <label :for="id" class="mb-1.5 block text-[13px] font-medium text-b-ink2">{{
       recovery ? 'Recovery code' : label
     }}</label>
     <!-- The key gives each kind its own element: browsers keep offering the
@@ -68,21 +68,23 @@ defineExpose({ focus, check })
       spellcheck="false"
       :aria-invalid="!!message"
       :aria-describedby="message ? `${id}-error` : undefined"
-      class="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-mono text-base tracking-widest text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      :class="message ? 'border-red-600' : 'border-gray-500'"
+      class="h-12 w-full rounded-brand border bg-b-card px-4 font-mono text-[18px] tracking-[0.15em] text-b-ink"
+      :class="message ? 'border-st-danger' : 'border-b-subtle'"
     />
     <p
       :id="`${id}-error`"
-      class="text-sm text-red-700"
-      :class="message ? 'mt-1.5' : ''"
+      class="flex items-start gap-1.5 text-[13px] leading-[1.45] text-st-danger"
+      :class="{ 'mt-1.5': message }"
       role="alert"
     >
-      {{ message }}
+      <template v-if="message"
+        ><AppIcon icon="error" size="16" class="mt-px" />{{ message }}</template
+      >
     </p>
     <button
       v-if="allowRecovery"
       type="button"
-      class="mt-1 py-1 text-left text-sm font-medium text-blue-700 underline-offset-2 hover:underline"
+      class="link mt-2 py-1 text-left text-[13px]"
       @click="swap"
     >
       {{ recovery ? 'Use a code from your app' : 'Use a recovery code instead' }}

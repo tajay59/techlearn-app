@@ -21,3 +21,9 @@ export function blockProgressUrl(
   if (typeof blockId !== 'string' || !BLOCK_ID.test(blockId)) return undefined
   return `/progress/${encodeURIComponent(tutorialId)}/${kind}/${blockId}/progress`
 }
+
+/** Where a poll's votes are; undefined as above. */
+export function pollUrl(tutorialId: string, blockId: unknown): string | undefined {
+  if (typeof blockId !== 'string' || !BLOCK_ID.test(blockId)) return undefined
+  return `/tutorials/${encodeURIComponent(tutorialId)}/polls/${blockId}`
+}

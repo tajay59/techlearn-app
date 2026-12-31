@@ -14,7 +14,6 @@ vi.mock('vue-router', async original => ({
   useRoute: () => ({ path: `/builder/${ID}`, params: { tutorialId: ID }, query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('@/utils/tutorialFonts', async original => ({
   ...(await original<object>()),
   loadAllFonts: vi.fn(),

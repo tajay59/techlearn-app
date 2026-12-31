@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import bcrypt
 import pytest
-from fakes import Collection, request
+from fakes import Collection, find_by_address, request
 from fastapi import BackgroundTasks, HTTPException, Response
 
 import routers.register as register
@@ -29,6 +29,9 @@ class Users:
             return all(doc.get(k) == v for k, v in f.items())
 
         return next((d for d in self.docs if match(d, filter)), None)
+
+    def find(self, filter, projection=None, collation=None):
+        return find_by_address(self.docs, filter)
 
     async def insert_one(self, doc):
         doc = {"_id": f"u{len(self.docs) + 1}", **doc}

@@ -31,12 +31,21 @@ from models.series import (
     SeriesVersionOut,
     SeriesWorkflowOut,
 )
-from routers.publishing import VALID_TRANSITIONS, approves_own, refused_transition
+from routers.publishing import (
+    VALID_TRANSITIONS,
+    approves_own,
+    refused_transition,
+    version_details,
+    version_gone,
+)
+from techlearn_common.audit import Action, Version, record
+from techlearn_common.mongo import either_form, reference
 from techlearn_common.paging import Page, Paging
 from techlearn_common.problems import Problem
 from utils import series as rules
-from utils.access import EDITOR_ROLES, author_gone, oid, own_id
+from utils.access import EDITOR_ROLES, author_gone, oid
 from utils.auth import get_current_user
+from utils.retention import new_pins, pin
 from utils.slug import MAX_SLUG_LENGTH
 
 log = structlog.get_logger()
@@ -416,7 +425,7 @@ async def addable_tutorials(
         raise HTTPException(status_code=403)
     query: dict = {"status": {"$ne": "archived"}}
     if role not in EDITOR_ROLES:
-        query["author_id"] = own_id(user_id)
+        query["author_id"] = either_form(user_id)
     if q.strip():
         query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
     docs = await (
@@ -455,9 +464,7 @@ async def list_series(
         raise HTTPException(status_code=403)
     query: dict = {}
     if role not in EDITOR_ROLES:
-        query["author_id"] = (
-            ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id
-        )
+        query["author_id"] = reference(user_id)
     if status_filter:
         query["status"] = status_filter
     docs, total = await paging.find(db.series, query, [("updated_at", -1), ("_id", -1)])
@@ -504,7 +511,7 @@ async def create_series(
     doc = {
         "_id": series_id,
         "slug": body.slug or await _new_slug(db, body.content.title),
-        "author_id": ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id,
+        "author_id": reference(user_id),
         "status": "draft",
         "published_version_id": None,
         "published_at": None,
@@ -534,8 +541,8 @@ async def create_series(
                 "created_at": now,
                 "created_by": doc["author_id"],
                 "label": None,
-                "pinned_by": [],
                 "content": content,
+                **new_pins(None),
             }
         )
     except Exception:
@@ -617,12 +624,10 @@ async def save_series(
                 "series_id": series["_id"],
                 "version_number": latest_number + 1,
                 "created_at": _now(),
-                "created_by": ObjectId(user_id)
-                if ObjectId.is_valid(user_id)
-                else user_id,
+                "created_by": reference(user_id),
                 "label": body.label,
-                "pinned_by": [],
                 "content": content,
+                **new_pins(body.label),
             }
         )
     except DuplicateKeyError as exc:
@@ -697,14 +702,35 @@ async def preview(
 # ── Workflow (SER-8, SER-10) ─────────────────────────────────────────────────
 
 
+_RECORDED_AS: dict[str, Action] = {
+    "submit": "series.submit",
+    "withdraw": "series.withdraw",
+    "request-changes": "series.request_changes",
+    "approve": "series.approve",
+    "publish": "series.publish",
+    "unpublish": "series.unpublish",
+    "archive": "series.archive",
+    "unarchive": "series.unarchive",
+}
+
+
+async def _title(db, series: dict) -> str:
+    """For the audit log: a series' title is in its versions."""
+    latest = await _latest(db, series["_id"])
+    return (latest["content"].get("title") if latest else None) or ""
+
+
 async def _apply(
     db,
     series: dict,
     action: str,
+    current_user: tuple[str, str],
+    version: Version,
     set_fields: dict | None = None,
     unset_fields: list[str] | None = None,
 ) -> dict:
-    """Move to the action's status, only if nobody moved the series first."""
+    """Move to the action's status, only if nobody moved the series first, and
+    record who did it, to which version (Data Schema 5.18)."""
     _, to_status = VALID_TRANSITIONS[action]
     update: dict = {
         "$set": {"status": to_status, "updated_at": _now(), **(set_fields or {})}
@@ -720,6 +746,16 @@ async def _apply(
         raise Problem(
             "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        _RECORDED_AS[action],
+        series["_id"],
+        name=await _title(db, series),
+        from_status=series["status"],
+        to_status=to_status,
+        **version,
+    )
     return result
 
 
@@ -755,13 +791,17 @@ async def submit(
             "conflict",
             f"In another series by now: {names}. Take it out and save, then submit.",
         )
+    if not await pin(db, "series_versions", latest["_id"], "review"):
+        raise version_gone("series")
     result = await _apply(
         db,
         series,
         "submit",
+        current_user,
+        version_details(latest["_id"], latest["version_number"]),
         {
             "workflow.submitted_at": _now(),
-            "workflow.submitted_by": user_id,
+            "workflow.submitted_by": reference(user_id),
             "workflow.review_version_id": latest["_id"],
             "workflow.review_version_number": latest["version_number"],
         },
@@ -782,8 +822,15 @@ async def withdraw(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("withdraw", series, user_id, role)
+    wf = series.get("workflow") or {}
     result = await _apply(
-        db, series, "withdraw", {"workflow.withdrawn_at": _now()}, _PINS
+        db,
+        series,
+        "withdraw",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
+        {"workflow.withdrawn_at": _now()},
+        _PINS,
     )
     await _release_unlisted(db, result)
     return _workflow_out(result)
@@ -796,13 +843,16 @@ async def request_changes(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("request-changes", series, user_id, role)
+    wf = series.get("workflow") or {}
     result = await _apply(
         db,
         series,
         "request-changes",
+        current_user,
+        version_details(wf.get("review_version_id"), wf.get("review_version_number")),
         {
             "workflow.changes_requested_at": _now(),
-            "workflow.changes_requested_by": user_id,
+            "workflow.changes_requested_by": reference(user_id),
         },
         _PINS,
     )
@@ -819,7 +869,9 @@ async def approve(
     series = await _load(db, series_id)
     rules.check_transition("approve", series, user_id, role)
     wf = series.get("workflow") or {}
-    if not wf.get("review_version_id"):
+    if not wf.get("review_version_id") or not await pin(
+        db, "series_versions", wf["review_version_id"], "approved"
+    ):
         raise Problem(
             "invalid-transition",
             "No version is pinned for review; request changes and submit again",
@@ -829,9 +881,11 @@ async def approve(
         db,
         series,
         "approve",
+        current_user,
+        version_details(wf["review_version_id"], wf.get("review_version_number")),
         {
             "workflow.approved_own": own,
-            "workflow.approved_by": user_id,
+            "workflow.approved_by": reference(user_id),
             "workflow.approved_at": _now(),
             "workflow.approved_version_id": wf["review_version_id"],
             "workflow.approved_version_number": wf.get("review_version_number"),
@@ -854,7 +908,7 @@ async def publish(
     version = await _version(
         db, series["_id"], (series.get("workflow") or {}).get("approved_version_id")
     )
-    if not version:
+    if not version or not await pin(db, "series_versions", version["_id"], "published"):
         raise Problem(
             "invalid-transition",
             "No approved version to publish; request changes and submit again",
@@ -863,10 +917,12 @@ async def publish(
         db,
         series,
         "publish",
+        current_user,
+        version_details(version["_id"], version["version_number"]),
         {
             "published_version_id": version["_id"],
             "published_at": _now(),
-            "workflow.published_by": user_id,
+            "workflow.published_by": reference(user_id),
             "listing": await _listing_for(db, version),
         },
     )
@@ -881,7 +937,18 @@ async def unpublish(
     user_id, role = current_user
     series = await _load(db, series_id)
     rules.check_transition("unpublish", series, user_id, role)
-    result = await _apply(db, series, "unpublish", None, _PINS)
+    published = await _version(db, series["_id"], series.get("published_version_id"))
+    result = await _apply(
+        db,
+        series,
+        "unpublish",
+        current_user,
+        version_details(published["_id"], published["version_number"])
+        if published
+        else {},
+        None,
+        _PINS,
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
@@ -916,6 +983,8 @@ async def push_live(
             "Only the latest saved version can be pushed live; reload and preview it first",
         )
     rules.check_ready_for_review(version["content"])
+    if not await pin(db, "series_versions", version["_id"], "published"):
+        raise version_gone("series")
     result = await db.series.find_one_and_update(
         {"_id": series["_id"], "status": "published"},
         {
@@ -923,7 +992,7 @@ async def push_live(
                 "published_version_id": version["_id"],
                 "updated_at": _now(),
                 "listing": await _listing_for(db, version),
-                "workflow.pushed_live_by": user_id,
+                "workflow.pushed_live_by": reference(user_id),
                 "workflow.pushed_live_at": _now(),
             }
         },
@@ -933,6 +1002,16 @@ async def push_live(
         raise Problem(
             "edited-meanwhile", "The series changed meanwhile; reload and try again"
         )
+    await record(
+        db,
+        current_user,
+        "series.push_live",
+        series["_id"],
+        name=version["content"].get("title") or "",
+        from_status="published",
+        to_status="published",
+        **version_details(version["_id"], version["version_number"]),
+    )
     await _release_unlisted(db, result)
     return _workflow_out(result)
 
@@ -948,7 +1027,9 @@ async def archive(
         db,
         series,
         "archive",
-        {"workflow.archived_by": user_id, "workflow.archived_at": _now()},
+        current_user,
+        {},
+        {"workflow.archived_by": reference(user_id), "workflow.archived_at": _now()},
     )
     # The tutorials are free to join another series meanwhile.
     await db.tutorials.update_many(
@@ -970,7 +1051,12 @@ async def unarchive(
         db,
         series,
         "unarchive",
-        {"workflow.unarchived_by": user_id, "workflow.unarchived_at": _now()},
+        current_user,
+        {},
+        {
+            "workflow.unarchived_by": reference(user_id),
+            "workflow.unarchived_at": _now(),
+        },
         _PINS,
     )
     if latest := await _latest(db, series["_id"]):
@@ -982,16 +1068,31 @@ async def unarchive(
 async def delete_series(
     series_id: str, current_user: tuple = Depends(get_current_user), db=Depends(get_db)
 ):
-    """Admins only. Its tutorials stay, out of any series; they aren't changed otherwise."""
-    _, role = current_user
+    """Admins only, and only an archived series. Its tutorials stay, out of any
+    series; they aren't changed otherwise."""
+    user_id, role = current_user
     if role != "admin":
         raise HTTPException(status_code=403)
-    series = await db.series.find_one_and_delete(
-        {"_id": oid(series_id)}, projection={"_id": 1}
-    )
-    if series is None:
-        raise HTTPException(status_code=404)
+    series = await _load(db, series_id)
+    if series["status"] != "archived":
+        raise refused_transition("Series", "delete", series, user_id, role)
+    title = await _title(db, series)
+    # What belongs to it first: if this stops part way, deleting it again
+    # finishes the work.
     await db.tutorials.update_many(
         {"series_id": series["_id"]}, {"$set": {"series_id": None}}
     )
+    await db.series_versions.delete_many({"series_id": series["_id"]})
+    result = await db.series.delete_one({"_id": series["_id"]})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404)  # by another request, a moment ago
+    await record(
+        db,
+        current_user,
+        "series.delete",
+        series["_id"],
+        name=title,
+        from_status="archived",
+    )
+    # A save that was under way when it went
     await db.series_versions.delete_many({"series_id": series["_id"]})

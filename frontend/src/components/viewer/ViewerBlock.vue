@@ -34,8 +34,10 @@ import ViewerComparisonTable from './blocks/ViewerComparisonTable.vue'
 import ViewerAnnotatedCode from './blocks/ViewerAnnotatedCode.vue'
 import ViewerSerialMonitor from './blocks/ViewerSerialMonitor.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
+import { blockBox } from '@/utils/blockBox'
 import { declaredProps } from '@/utils/blockProps'
 import { highlightLines } from '@/utils/highlightLines'
+import { blockStyle } from '@/utils/blockStyle'
 import { simHeight } from '@/utils/simulation'
 
 const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
@@ -44,15 +46,9 @@ const props = defineProps<{ block: AnyBlock; tutorialId: string }>()
 // (declaredProps), never the rest as HTML attributes (Security model TH-63).
 const p = computed(() => props.block.props as Record<string, any>)
 
-const blockStyle = computed(() =>
-  props.block.style
-    ? Object.fromEntries(Object.entries(props.block.style).filter(([, v]) => v != null && v !== ''))
-    : {},
-)
+const ownStyle = computed(() => blockStyle(props.block.style))
 
-const bgOverride = computed(
-  () => (blockStyle.value.backgroundColor as string | undefined) || undefined,
-)
+const bgOverride = computed(() => ownStyle.value.backgroundColor as string | undefined)
 
 const heroManagesOwnBg = computed(() => {
   if (props.block.type !== 'hero') return false
@@ -83,21 +79,15 @@ const HERO_PADDING_KEYS = new Set([
 ])
 
 const wrapperStyle = computed(() => {
-  if (props.block.type !== 'hero') {
-    return bgOverride.value
-      ? Object.fromEntries(
-          Object.entries(blockStyle.value).filter(([k]) => k !== 'backgroundColor'),
-        )
-      : blockStyle.value
-  }
+  if (props.block.type !== 'hero') return blockBox(props.block)
   if (heroManagesOwnBg.value) {
     return Object.fromEntries(
-      Object.entries(blockStyle.value).filter(([k]) => !HERO_STRIP_KEYS.has(k)),
+      Object.entries(ownStyle.value).filter(([k]) => !HERO_STRIP_KEYS.has(k)),
     )
   }
   // solid: strip padding, keep backgroundColor as bgOverride
   return Object.fromEntries(
-    Object.entries(blockStyle.value).filter(([k]) => !HERO_PADDING_KEYS.has(k)),
+    Object.entries(ownStyle.value).filter(([k]) => !HERO_PADDING_KEYS.has(k)),
   )
 })
 
@@ -125,7 +115,7 @@ function simSrc(src: unknown): string {
 
 <template>
   <ErrorBoundary>
-    <div :style="wrapperStyle" :class="wrapperStyle.width ? '' : 'w-full'">
+    <div class="block-box" :style="wrapperStyle" :class="wrapperStyle.width ? '' : 'w-full'">
       <ViewerHero
         v-if="block.type === 'hero'"
         v-bind="declaredProps(ViewerHero, p)"
@@ -188,6 +178,7 @@ function simSrc(src: unknown): string {
         :theme="p.theme"
         :highlight-lines="highlightLines(p.highlight_lines ?? p.highlightLines, p.code)"
         :line-height="p.line_height ?? p.lineHeight"
+        :wrap="!!p.wrap"
       />
 
       <ViewerTable
@@ -256,10 +247,8 @@ function simSrc(src: unknown): string {
 
       <ViewerPoll
         v-else-if="block.type === 'poll'"
-        :question="p.question"
-        :options="p.options"
-        :multiple="p.multiple"
-        :show-results-after="p.show_results_after"
+        :block="block"
+        :tutorial-id="tutorialId"
         :bg-override="bgOverride"
       />
 
@@ -277,7 +266,7 @@ function simSrc(src: unknown): string {
       <!-- ── Simulation iframes ─────────────────────────────────────────────── -->
       <div
         v-else-if="SIM_TYPES.includes(block.type)"
-        class="w-full rounded-xl overflow-hidden border border-gray-200"
+        class="w-full rounded-brand overflow-hidden border border-b-border"
         :style="{ height: `${simHeight(p.height)}px` }"
       >
         <iframe
@@ -386,10 +375,9 @@ function simSrc(src: unknown): string {
       <!-- ── Unknown / fallback ───────────────────────────────────────────────── -->
       <div
         v-else
-        class="p-6 rounded-xl border border-dashed border-gray-200 text-center text-gray-600"
+        class="p-6 rounded-brand border border-dashed border-b-border text-center text-b-muted"
       >
-        <AppIcon icon="widgets" class="text-2xl block mb-1 text-gray-300" />
-        <p class="text-sm">{{ block.type }}</p>
+        <p class="font-mono text-[12px]">{{ block.type }}</p>
       </div>
     </div>
   </ErrorBoundary>

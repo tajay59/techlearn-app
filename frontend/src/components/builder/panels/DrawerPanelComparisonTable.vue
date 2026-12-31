@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import draggable from 'vuedraggable'
 import type { AnyBlock } from '@/types/tutorial'
@@ -6,6 +6,10 @@ import type { ComparisonColumn, ComparisonRow, ComparisonCell } from '@/types/bl
 import { useBuilderStore } from '@/stores/builder'
 import AssetPickerDialog from '@/components/shared/AssetPickerDialog.vue'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import ChoiceBar from './parts/ChoiceBar.vue'
+import SwitchRow from './parts/SwitchRow.vue'
+import MoveButtons from './parts/MoveButtons.vue'
+import { moved } from '@/utils/moved'
 
 const props = defineProps<{ block: AnyBlock }>()
 const builder = useBuilderStore()
@@ -162,7 +166,7 @@ const BADGE_COLOR_OPTIONS = [
 
 <template>
   <VSheet class="flex flex-col h-full" color="transparent">
-    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-gray-100">
+    <VTabs v-model="tab" density="compact" class="shrink-0 border-b border-b-border">
       <VTab value="component">Component</VTab>
       <VTab value="container">Container</VTab>
     </VTabs>
@@ -177,45 +181,36 @@ const BADGE_COLOR_OPTIONS = [
           <VExpansionPanel :value="0">
             <VExpansionPanelTitle>Settings</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-1">Title</div>
+                  <div class="insp-label">Title</div>
                   <VTextField
+                    aria-label="Title"
                     :model-value="(p.title as string) ?? ''"
                     density="compact"
-                    variant="solo-inverted"
-                    flat
                     hide-details
-                    class="border rounded-xl border-neutral-300 overflow-hidden"
                     placeholder="e.g. Microcontroller Comparison"
                     @update:model-value="v => update('title', v || undefined)"
                   />
                 </div>
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Show highlighting</span>
-                    <p class="text-[10px] text-gray-400">Colour best/worst cells</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.show_highlight !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('show_highlight', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show highlighting"
+                  hint="Colour best/worst cells"
+                  :on="p.show_highlight !== false"
+                  @change="v => update('show_highlight', v ? undefined : false)"
+                />
 
                 <template v-if="p.show_highlight !== false">
                   <div class="grid grid-cols-2 gap-2">
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-1">Best color</div>
+                      <div class="insp-label">Best color</div>
                       <div class="flex items-center gap-1.5">
                         <input
+                          aria-label="Best color"
                           type="color"
                           :value="p.highlight_best_color || '#dcfce7'"
-                          class="w-7 h-7 rounded cursor-pointer border border-gray-200 p-0.5 shrink-0"
+                          class="w-7 h-7 rounded-chip cursor-pointer border border-b-border p-0.5 shrink-0"
                           @input="
                             update(
                               'highlight_best_color',
@@ -224,24 +219,23 @@ const BADGE_COLOR_OPTIONS = [
                           "
                         />
                         <VTextField
+                          aria-label="Best color"
                           :model-value="(p.highlight_best_color as string) ?? '#dcfce7'"
                           density="compact"
-                          variant="solo-inverted"
-                          flat
                           hide-details
-                          class="border rounded-xl border-neutral-300 overflow-hidden"
                           placeholder="#dcfce7"
                           @update:model-value="v => update('highlight_best_color', v)"
                         />
                       </div>
                     </div>
                     <div>
-                      <div class="text-[10px] text-gray-400 mb-1">Worst color</div>
+                      <div class="insp-label">Worst color</div>
                       <div class="flex items-center gap-1.5">
                         <input
+                          aria-label="Worst color"
                           type="color"
                           :value="p.highlight_worst_color || '#fee2e2'"
-                          class="w-7 h-7 rounded cursor-pointer border border-gray-200 p-0.5 shrink-0"
+                          class="w-7 h-7 rounded-chip cursor-pointer border border-b-border p-0.5 shrink-0"
                           @input="
                             update(
                               'highlight_worst_color',
@@ -250,12 +244,10 @@ const BADGE_COLOR_OPTIONS = [
                           "
                         />
                         <VTextField
+                          aria-label="Worst color"
                           :model-value="(p.highlight_worst_color as string) ?? '#fee2e2'"
                           density="compact"
-                          variant="solo-inverted"
-                          flat
                           hide-details
-                          class="border rounded-xl border-neutral-300 overflow-hidden"
                           placeholder="#fee2e2"
                           @update:model-value="v => update('highlight_worst_color', v)"
                         />
@@ -264,49 +256,25 @@ const BADGE_COLOR_OPTIONS = [
                   </div>
                 </template>
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Sticky label column</span>
-                    <p class="text-[10px] text-gray-400">Freeze first column on scroll</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.sticky_label_col !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('sticky_label_col', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Sticky label column"
+                  hint="Freeze first column on scroll"
+                  :on="p.sticky_label_col !== false"
+                  @change="v => update('sticky_label_col', v ? undefined : false)"
+                />
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Striped rows</span>
-                  </div>
-                  <VSwitch
-                    :model-value="!!p.striped"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('striped', v || undefined)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Striped rows"
+                  :on="!!p.striped"
+                  @change="v => update('striped', v || undefined)"
+                />
 
-                <div class="flex items-center justify-between py-0.5">
-                  <div>
-                    <span class="text-[13px] text-gray-700">Show units</span>
-                    <p class="text-[10px] text-gray-400">Display unit next to row label</p>
-                  </div>
-                  <VSwitch
-                    :model-value="p.show_units !== false"
-                    density="compact"
-                    hide-details
-                    color="primary"
-                    @update:model-value="v => update('show_units', v ? undefined : false)"
-                    inset
-                  />
-                </div>
+                <SwitchRow
+                  label="Show units"
+                  hint="Display unit next to row label"
+                  :on="p.show_units !== false"
+                  @change="v => update('show_units', v ? undefined : false)"
+                />
               </div>
             </VExpansionPanelText>
           </VExpansionPanel>
@@ -315,61 +283,51 @@ const BADGE_COLOR_OPTIONS = [
           <VExpansionPanel :value="1">
             <VExpansionPanelTitle>Header style</VExpansionPanelTitle>
             <VExpansionPanelText>
-              <div class="space-y-3 pb-2">
+              <div class="space-y-3">
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-1">Background</div>
+                  <div class="insp-label">Background</div>
                   <div class="flex items-center gap-1.5">
                     <input
+                      aria-label="Background"
                       type="color"
                       :value="p.header_bg || '#f9fafb'"
-                      class="w-7 h-7 rounded cursor-pointer border border-gray-200 p-0.5 shrink-0"
+                      class="w-7 h-7 rounded-chip cursor-pointer border border-b-border p-0.5 shrink-0"
                       @input="update('header_bg', ($event.target as HTMLInputElement).value)"
                     />
                     <VTextField
+                      aria-label="Background"
                       :model-value="(p.header_bg as string) ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="#f9fafb"
                       @update:model-value="v => update('header_bg', v)"
                     />
-                    <VBtn
-                      variant="plain"
-                      size="x-small"
-                      class="text-gray-400 shrink-0"
-                      @click="update('header_bg', '')"
-                      >Reset</VBtn
-                    >
+                    <button type="button" class="insp-action" @click="update('header_bg', '')">
+                      Reset
+                    </button>
                   </div>
                 </div>
                 <div>
-                  <div class="text-[10px] text-gray-400 mb-1">Text color</div>
+                  <div class="insp-label">Text color</div>
                   <div class="flex items-center gap-1.5">
                     <input
+                      aria-label="Text color"
                       type="color"
                       :value="p.header_color || '#374151'"
-                      class="w-7 h-7 rounded cursor-pointer border border-gray-200 p-0.5 shrink-0"
+                      class="w-7 h-7 rounded-chip cursor-pointer border border-b-border p-0.5 shrink-0"
                       @input="update('header_color', ($event.target as HTMLInputElement).value)"
                     />
                     <VTextField
+                      aria-label="Text color"
                       :model-value="(p.header_color as string) ?? ''"
                       density="compact"
-                      variant="solo-inverted"
-                      flat
                       hide-details
-                      class="border rounded-xl border-neutral-300 overflow-hidden"
                       placeholder="#374151"
                       @update:model-value="v => update('header_color', v)"
                     />
-                    <VBtn
-                      variant="plain"
-                      size="x-small"
-                      class="text-gray-400 shrink-0"
-                      @click="update('header_color', '')"
-                      >Reset</VBtn
-                    >
+                    <button type="button" class="insp-action" @click="update('header_color', '')">
+                      Reset
+                    </button>
                   </div>
                 </div>
               </div>
@@ -378,24 +336,17 @@ const BADGE_COLOR_OPTIONS = [
 
           <!-- ── Columns ───────────────────────────────────────────────────── -->
           <VExpansionPanel :value="2">
-            <VExpansionPanelTitle>
-              <div class="flex items-center justify-between w-full pr-2">
-                <span>
-                  Columns
-                  <VChip size="x-small" class="ml-1.5" color="primary" variant="tonal">{{
-                    columns.length
-                  }}</VChip>
-                </span>
-                <VBtn size="x-small" variant="tonal" color="primary" @click.stop="addColumn">
-                  <AppIcon icon="add" class="text-[13px] mr-0.5" />Add
-                </VBtn>
-              </div>
-            </VExpansionPanelTitle>
+            <VExpansionPanelTitle
+              >Columns<span class="insp-count">{{ columns.length }}</span></VExpansionPanelTitle
+            >
+            <div class="insp-actions">
+              <button type="button" class="btn btn-sm" @click="addColumn">Add</button>
+            </div>
             <VExpansionPanelText>
               <div class="pb-2">
                 <div
                   v-if="columns.length === 0"
-                  class="text-[11px] text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-xl"
+                  class="text-[12px] text-b-muted text-center py-4 border border-dashed border-b-border rounded-brand"
                 >
                   No columns yet — click Add to start.
                 </div>
@@ -409,63 +360,67 @@ const BADGE_COLOR_OPTIONS = [
                   class="space-y-1.5"
                 >
                   <template #item="{ element: col, index: ci }">
-                    <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <div class="border border-b-border rounded-brand overflow-hidden">
                       <!-- Card header -->
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 bg-gray-50">
+                      <div class="flex items-center gap-1.5 px-2 py-1.5 bg-b-surface">
                         <AppIcon
                           icon="drag_indicator"
                           size="16"
-                          class="col-drag-handle cursor-grab text-gray-300 select-none"
+                          class="col-drag-handle cursor-grab text-b-muted select-none"
                         />
-                        <span class="flex-1 text-xs text-gray-700 truncate font-medium">{{
+                        <span class="flex-1 text-xs text-b-ink2 truncate font-medium">{{
                           col.label || 'Untitled'
                         }}</span>
+                        <MoveButtons
+                          :index="ci"
+                          :count="columns.length"
+                          @move="by => (columns = moved(columns, ci, by))"
+                        />
                         <button
-                          class="p-0.5 rounded text-gray-400 hover:text-gray-600 transition-colors"
+                          type="button"
+                          class="insp-icon"
+                          title="Column settings"
+                          aria-label="Column settings"
+                          :aria-expanded="expandedCols.has(col.id)"
                           @click="toggleCol(col.id)"
                         >
-                          <AppIcon
-                            icon="expand_more"
-                            size="16"
-                            class="transition-transform block"
-                          />
+                          <AppIcon icon="expand_more" size="16" />
                         </button>
                         <button
-                          class="p-0.5 rounded text-gray-300 hover:text-red-400 transition-colors"
+                          type="button"
+                          class="insp-icon insp-remove"
+                          title="Remove column"
+                          aria-label="Remove column"
                           @click="removeColumn(ci)"
                         >
-                          <AppIcon icon="delete" size="15" />
+                          <AppIcon icon="delete" size="16" />
                         </button>
                       </div>
 
                       <!-- Expanded fields -->
                       <div
                         v-if="expandedCols.has(col.id)"
-                        class="px-3 pt-2 pb-3 space-y-2 border-t border-gray-100"
+                        class="px-3 pt-2 pb-3 space-y-2 border-t border-b-border"
                       >
                         <div>
-                          <div class="text-[10px] text-gray-400 mb-0.5">Label</div>
+                          <div class="insp-label">Label</div>
                           <VTextField
+                            aria-label="Label"
                             :model-value="col.label"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             placeholder="e.g. ATmega328P"
                             @update:model-value="v => updateColumn(col.id, 'label', v)"
                           />
                         </div>
 
                         <div>
-                          <div class="text-[10px] text-gray-400 mb-0.5">Subtitle</div>
+                          <div class="insp-label">Subtitle</div>
                           <VTextField
+                            aria-label="Subtitle"
                             :model-value="col.subtitle ?? ''"
                             density="compact"
-                            variant="solo-inverted"
-                            flat
                             hide-details
-                            class="border rounded-xl border-neutral-300 overflow-hidden"
                             placeholder="e.g. 8-bit AVR"
                             @update:model-value="
                               v => updateColumn(col.id, 'subtitle', v || undefined)
@@ -475,14 +430,12 @@ const BADGE_COLOR_OPTIONS = [
 
                         <div class="grid grid-cols-2 gap-2">
                           <div>
-                            <div class="text-[10px] text-gray-400 mb-0.5">Badge text</div>
+                            <div class="insp-label">Badge text</div>
                             <VTextField
+                              aria-label="Badge text"
                               :model-value="col.badge ?? ''"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               placeholder="e.g. Recommended"
                               @update:model-value="
                                 v => updateColumn(col.id, 'badge', v || undefined)
@@ -490,17 +443,15 @@ const BADGE_COLOR_OPTIONS = [
                             />
                           </div>
                           <div>
-                            <div class="text-[10px] text-gray-400 mb-0.5">Badge color</div>
+                            <div class="insp-label">Badge color</div>
                             <VSelect
+                              aria-label="Badge color"
                               :model-value="col.badge_color ?? ''"
                               :items="BADGE_COLOR_OPTIONS"
                               item-title="label"
                               item-value="value"
                               density="compact"
-                              variant="solo-inverted"
-                              flat
                               hide-details
-                              class="border rounded-xl border-neutral-300 overflow-hidden"
                               @update:model-value="
                                 v => updateColumn(col.id, 'badge_color', v || undefined)
                               "
@@ -510,12 +461,12 @@ const BADGE_COLOR_OPTIONS = [
 
                         <!-- Column image -->
                         <div>
-                          <div class="text-[10px] text-gray-400 mb-1">
-                            Header image <span class="text-gray-300">(full-width banner)</span>
+                          <div class="insp-label">
+                            Header image <span class="text-b-muted">(full-width banner)</span>
                           </div>
                           <div
                             v-if="col.image_asset_id"
-                            class="relative rounded-lg overflow-hidden border border-gray-200 mb-1.5"
+                            class="relative rounded-brand overflow-hidden border border-b-border mb-1.5"
                           >
                             <img
                               :src="`/media/${col.image_asset_id}`"
@@ -523,25 +474,25 @@ const BADGE_COLOR_OPTIONS = [
                               style="height: 60px"
                               alt=""
                             />
-                            <VBtn
-                              icon
-                              size="x-small"
-                              variant="elevated"
-                              class="absolute top-1 right-1 bg-white! text-gray-500"
+                            <button
+                              type="button"
+                              class="insp-icon insp-remove absolute top-1 right-1 bg-b-card"
+                              title="Clear image"
+                              aria-label="Clear image"
                               @click="updateColumn(col.id, 'image_asset_id', undefined)"
                             >
-                              <AppIcon icon="close" class="text-[12px]" />
-                            </VBtn>
+                              <AppIcon icon="close" size="16" />
+                            </button>
                           </div>
-                          <VBtn
-                            variant="outlined"
-                            size="x-small"
-                            class="w-full border-neutral-300 text-gray-600 justify-start"
+                          <button
+                            type="button"
+                            class="btn btn-sm w-full"
                             @click="colImagePickerIdx = ci"
                           >
-                            <AppIcon icon="image" class="text-[14px] mr-1.5" />
-                            {{ col.image_asset_id ? 'Change image…' : 'Add banner image…' }}
-                          </VBtn>
+                            <AppIcon icon="image" size="16" />{{
+                              col.image_asset_id ? 'Change image…' : 'Add banner image…'
+                            }}
+                          </button>
                           <AssetPickerDialog
                             :model-value="colImagePickerIdx === ci"
                             :types="['image']"
@@ -571,30 +522,24 @@ const BADGE_COLOR_OPTIONS = [
 
           <!-- ── Rows ──────────────────────────────────────────────────────── -->
           <VExpansionPanel :value="3">
-            <VExpansionPanelTitle>
-              <div class="flex items-center justify-between w-full pr-2">
-                <span>
-                  Rows
-                  <VChip size="x-small" class="ml-1.5" color="primary" variant="tonal">{{
-                    rows.length
-                  }}</VChip>
-                </span>
-                <VBtn
-                  size="x-small"
-                  variant="tonal"
-                  color="primary"
-                  :disabled="columns.length === 0"
-                  @click.stop="addRow"
-                >
-                  <AppIcon icon="add" class="text-[13px] mr-0.5" />Add
-                </VBtn>
-              </div>
-            </VExpansionPanelTitle>
+            <VExpansionPanelTitle
+              >Rows<span class="insp-count">{{ rows.length }}</span></VExpansionPanelTitle
+            >
+            <div class="insp-actions">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="columns.length === 0"
+                @click="addRow"
+              >
+                Add
+              </button>
+            </div>
             <VExpansionPanelText>
               <div class="pb-2">
                 <div
                   v-if="columns.length === 0"
-                  class="text-[11px] text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-xl"
+                  class="text-[12px] text-b-muted text-center py-4 border border-dashed border-b-border rounded-brand"
                 >
                   Add columns first.
                 </div>
@@ -602,7 +547,7 @@ const BADGE_COLOR_OPTIONS = [
                 <template v-else>
                   <div
                     v-if="rows.length === 0"
-                    class="text-[11px] text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-xl"
+                    class="text-[12px] text-b-muted text-center py-4 border border-dashed border-b-border rounded-brand"
                   >
                     No rows yet — click Add to start.
                   </div>
@@ -616,66 +561,70 @@ const BADGE_COLOR_OPTIONS = [
                     class="space-y-1.5"
                   >
                     <template #item="{ element: row, index: ri }">
-                      <div class="border border-gray-200 rounded-xl overflow-hidden">
+                      <div class="border border-b-border rounded-brand overflow-hidden">
                         <!-- Row card header -->
-                        <div class="flex items-center gap-1.5 px-2 py-1.5 bg-gray-50">
+                        <div class="flex items-center gap-1.5 px-2 py-1.5 bg-b-surface">
                           <AppIcon
                             icon="drag_indicator"
                             size="16"
-                            class="row-drag-handle cursor-grab text-gray-300 select-none"
+                            class="row-drag-handle cursor-grab text-b-muted select-none"
                           />
-                          <span class="flex-1 text-xs text-gray-700 truncate font-medium">
+                          <span class="flex-1 text-xs text-b-ink2 truncate font-medium">
                             {{ row.label || 'Untitled row' }}
-                            <span v-if="row.unit" class="text-gray-400 font-normal ml-1"
+                            <span v-if="row.unit" class="text-b-muted font-normal ml-1"
                               >({{ row.unit }})</span
                             >
                           </span>
+                          <MoveButtons
+                            :index="ri"
+                            :count="rows.length"
+                            @move="by => (rows = moved(rows, ri, by))"
+                          />
                           <button
-                            class="p-0.5 rounded text-gray-400 hover:text-gray-600 transition-colors"
+                            type="button"
+                            class="insp-icon"
+                            title="Row settings"
+                            aria-label="Row settings"
+                            :aria-expanded="expandedRows.has(row.id)"
                             @click="toggleRow(row.id)"
                           >
-                            <AppIcon
-                              icon="expand_more"
-                              size="16"
-                              class="transition-transform block"
-                            />
+                            <AppIcon icon="expand_more" size="16" />
                           </button>
                           <button
-                            class="p-0.5 rounded text-gray-300 hover:text-red-400 transition-colors"
+                            type="button"
+                            class="insp-icon insp-remove"
+                            title="Remove row"
+                            aria-label="Remove row"
                             @click="removeRow(ri)"
                           >
-                            <AppIcon icon="delete" size="15" />
+                            <AppIcon icon="delete" size="16" />
                           </button>
                         </div>
 
                         <!-- Expanded row editor -->
                         <div
                           v-if="expandedRows.has(row.id)"
-                          class="px-3 pt-2 pb-3 space-y-2 border-t border-gray-100"
+                          class="px-3 pt-2 pb-3 space-y-2 border-t border-b-border"
                         >
                           <div class="grid grid-cols-2 gap-2">
                             <div>
-                              <div class="text-[10px] text-gray-400 mb-0.5">Row label</div>
+                              <div class="insp-label">Row label</div>
                               <VTextField
+                                aria-label="Row label"
                                 :model-value="row.label"
                                 density="compact"
-                                variant="solo-inverted"
-                                flat
                                 hide-details
-                                class="border rounded-xl border-neutral-300 overflow-hidden"
                                 placeholder="e.g. Clock Speed"
                                 @update:model-value="v => updateRow(row.id, 'label', v)"
                               />
                             </div>
                             <div>
-                              <div class="text-[10px] text-gray-400 mb-0.5">Unit</div>
+                              <div class="insp-label">Unit</div>
                               <VTextField
+                                aria-label="Unit"
                                 :model-value="row.unit ?? ''"
                                 density="compact"
-                                variant="solo-inverted"
-                                flat
                                 hide-details
-                                class="border rounded-xl border-neutral-300 overflow-hidden"
                                 placeholder="e.g. MHz"
                                 @update:model-value="v => updateRow(row.id, 'unit', v || undefined)"
                               />
@@ -684,52 +633,30 @@ const BADGE_COLOR_OPTIONS = [
 
                           <!-- Cells -->
                           <div class="pt-1 space-y-2">
-                            <div class="text-[10px] text-gray-400 uppercase tracking-wide">
-                              Cell values
-                            </div>
+                            <div class="insp-label">Cell values</div>
                             <div
                               v-for="(col, ci) in columns"
                               :key="col.id"
-                              class="rounded-lg border border-gray-100 bg-gray-50 px-2.5 py-2 space-y-1.5"
+                              class="rounded-brand border border-b-border bg-b-surface px-2.5 py-2 space-y-1.5"
                             >
-                              <div class="text-[10px] font-semibold text-gray-500 truncate">
+                              <div class="text-[12px] font-semibold text-b-muted truncate">
                                 {{ col.label }}
                               </div>
                               <VTextField
                                 :model-value="row.cells?.[ci]?.value ?? ''"
                                 density="compact"
-                                variant="solo-inverted"
-                                flat
                                 hide-details
-                                class="border rounded-lg border-neutral-300 overflow-hidden bg-white"
+                                class="bg-b-card"
                                 placeholder="Value (markdown supported)"
                                 @update:model-value="v => updateCell(row.id, ci, 'value', v)"
                               />
-                              <VBtnToggle
+                              <ChoiceBar
+                                label="Highlight"
                                 :model-value="row.cells?.[ci]?.highlight ?? null"
-                                density="compact"
-                                variant="outlined"
-                                divided
-                                rounded="lg"
-                                class="w-full"
+                                :options="HIGHLIGHT_OPTIONS"
+                                optional
                                 @update:model-value="v => updateCell(row.id, ci, 'highlight', v)"
-                              >
-                                <VBtn
-                                  v-for="opt in HIGHLIGHT_OPTIONS"
-                                  :key="String(opt.value)"
-                                  :value="opt.value"
-                                  class="flex-1 text-[11px]"
-                                  :color="
-                                    opt.value === 'best'
-                                      ? 'success'
-                                      : opt.value === 'worst'
-                                        ? 'error'
-                                        : undefined
-                                  "
-                                >
-                                  {{ opt.label }}
-                                </VBtn>
-                              </VBtnToggle>
+                              />
                             </div>
                           </div>
                         </div>

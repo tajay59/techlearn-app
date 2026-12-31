@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { AnyBlock } from '@/types/tutorial'
 import { useBuilderStore } from '@/stores/builder'
 import PanelContainerStyle from './PanelContainerStyle.vue'
+import SwitchRow from './parts/SwitchRow.vue'
 import AddressWarning from './AddressWarning.vue'
 import { simHeight, SIM_HEIGHT, simHost, simSiteAllowed } from '@/utils/simulation'
 import { isHttps } from '@/utils/safeUrl'
@@ -60,11 +61,11 @@ const SIM_TYPES = [
                 <button
                   v-for="st in SIM_TYPES"
                   :key="st.value"
-                  class="px-3 py-2 rounded-lg border text-xs font-medium transition-colors text-left"
+                  class="px-3 py-2 rounded-brand border text-xs font-medium transition-colors text-left"
                   :class="
                     block.type === st.value
-                      ? 'border-blue-400 bg-blue-50 text-blue-700'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                      ? 'border-brand bg-brand/8 text-brand'
+                      : 'border-b-border text-b-muted hover:bg-b-surface'
                   "
                   :aria-pressed="block.type === st.value"
                   @click="builder.setSimulationType(block.id, st.value)"
@@ -87,7 +88,7 @@ const SIM_TYPES = [
               <p
                 v-if="siteRefused"
                 role="alert"
-                class="text-st-danger text-[11px] leading-snug mt-1"
+                class="text-st-danger text-[12px] leading-snug mt-1"
               >
                 {{ siteRefused }} isn't on the list of simulation sites. The tutorial won't save
                 with it; an admin can add the site under Settings, Simulation sites.
@@ -99,7 +100,7 @@ const SIM_TYPES = [
 
             <div>
               <label class="field-label"
-                >Title / caption <span class="text-gray-400">(optional)</span></label
+                >Title / caption <span class="text-b-muted">(optional)</span></label
               >
               <input
                 :value="p.title ?? ''"
@@ -126,23 +127,11 @@ const SIM_TYPES = [
               <p class="field-hint">{{ SIM_HEIGHT.min }} to {{ SIM_HEIGHT.max }}.</p>
             </div>
 
-            <div class="flex items-center justify-between">
-              <span id="sim-fullscreen" class="field-label mb-0">Allow fullscreen</span>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="p.allowFullscreen ?? true"
-                aria-labelledby="sim-fullscreen"
-                class="w-9 h-5 rounded-full transition-colors relative"
-                :class="(p.allowFullscreen ?? true) ? 'bg-blue-500' : 'bg-gray-200'"
-                @click="update('allowFullscreen', !(p.allowFullscreen ?? true))"
-              >
-                <span
-                  class="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                  :class="(p.allowFullscreen ?? true) ? 'translate-x-4' : 'translate-x-0.5'"
-                />
-              </button>
-            </div>
+            <SwitchRow
+              label="Allow fullscreen"
+              :on="p.allowFullscreen ?? true"
+              @change="v => update('allowFullscreen', v)"
+            />
           </div>
         </div>
       </VTabsWindowItem>
@@ -157,7 +146,7 @@ const SIM_TYPES = [
 .sid-input {
   width: 100%;
   padding: 0.375rem 0.625rem;
-  border-radius: 0.5rem;
+  border-radius: var(--brand-radius);
   border: 1px solid #e5e7eb;
   font-size: 0.75rem;
   outline: none;

@@ -10,23 +10,25 @@ import { useTutorialStore } from '@/stores/tutorial'
 import api from '@/composables/useApi'
 import { allPages } from '@/utils/paging'
 import { apiErrorMessage } from '@/utils/apiError'
-import type { Track, TutorialStatus } from '@/types/tutorial'
+import { useConfirm } from '@/composables/useConfirm'
+import { useFocusReturn } from '@/composables/useFocusReturn'
+import { useToast } from '@/composables/useToast'
+import SiteNav from '@/components/SiteNav.vue'
+import StatusChip from '@/components/shared/StatusChip.vue'
+import type { Track, Tutorial } from '@/types/tutorial'
 import type { SeriesSummary } from '@/types/series'
 
 const router = useRouter()
 const auth = useAuthStore()
 const tutorialStore = useTutorialStore()
 
-const toast = ref<{ msg: string; type: 'ok' | 'err' } | null>(null)
-function showToast(msg: string, type: 'ok' | 'err' = 'ok') {
-  toast.value = { msg, type }
-  setTimeout(() => {
-    toast.value = null
-  }, 3000)
-}
+const toast = useToast()
+const confirm = useConfirm()
 
 // ── New tutorial dialog ──────────────────────────────────────────────────────
 const showNew = ref(false)
+useFocusReturn(showNew)
+const titleField = ref<HTMLInputElement | null>(null)
 const newTitle = ref('')
 const newDesc = ref('')
 const newCategory = ref('')
@@ -41,9 +43,6 @@ async function openNew() {
     /* the track can be set later, in the builder's Details */
   }
 }
-
-// ── Delete confirm ───────────────────────────────────────────────────────────
-const confirmDeleteId = ref<string | null>(null)
 
 // ── Workflow action ──────────────────────────────────────────────────────────
 const actioning = ref<string | null>(null)
@@ -73,26 +72,33 @@ async function createTutorial() {
       description: newDesc.value.trim(),
       category: newCategory.value || undefined,
     })
-    showToast(`Created: ${t.title}`, 'ok')
+    toast.add({ severity: 'success', summary: `Created: ${t.title}`, life: 3000 })
     showNew.value = false
     newTitle.value = ''
     newDesc.value = ''
     newCategory.value = ''
     router.push(`/builder/${t.id}`)
   } catch (err) {
-    showToast(apiErrorMessage(err) ?? 'Create failed', 'err')
+    toast.add({ severity: 'error', summary: apiErrorMessage(err) ?? 'Create failed' })
   } finally {
     creating.value = false
   }
 }
 
-async function deleteTutorial(id: string) {
+async function deleteTutorial(t: Tutorial) {
+  const yes = await confirm({
+    title: 'Delete tutorial?',
+    message:
+      'The tutorial goes for good, with all its versions, readers’ progress and the notifications about it.',
+    accept: 'Delete',
+    danger: true,
+  })
+  if (!yes) return
   try {
-    await tutorialStore.remove(id)
-    showToast('Deleted', 'ok')
-    confirmDeleteId.value = null
+    await tutorialStore.remove(t.id)
+    toast.add({ severity: 'success', summary: 'Deleted', detail: t.title, life: 3000 })
   } catch {
-    showToast('Delete failed', 'err')
+    toast.add({ severity: 'error', summary: 'Delete failed' })
   }
 }
 
@@ -100,23 +106,16 @@ async function doTransition(id: string, action: string, label: string) {
   actioning.value = id + action
   try {
     const status = await tutorialStore.transition(id, action)
-    showToast(`${label} — ${status.replace('_', ' ')}`, 'ok')
+    toast.add({
+      severity: 'success',
+      summary: `${label} — ${status.replace('_', ' ')}`,
+      life: 3000,
+    })
   } catch (err: any) {
-    showToast(`Action failed: ${apiErrorMessage(err) ?? ''}`, 'err')
+    toast.add({ severity: 'error', summary: `Action failed: ${apiErrorMessage(err) ?? ''}` })
   } finally {
     actioning.value = null
   }
-}
-
-function statusBadge(status: TutorialStatus) {
-  const map: Record<TutorialStatus, string> = {
-    draft: 'bg-gray-100 text-gray-600',
-    in_review: 'bg-yellow-100 text-yellow-700',
-    approved: 'bg-blue-100 text-blue-700',
-    published: 'bg-green-100 text-green-700',
-    archived: 'bg-red-100 text-red-600',
-  }
-  return map[status] ?? 'bg-gray-100 text-gray-500'
 }
 
 function formatDate(iso?: string | null) {
@@ -130,396 +129,287 @@ function formatDate(iso?: string | null) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50">
-    <!-- Toast -->
-    <Transition name="fade">
-      <div
-        v-if="toast"
-        class="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium"
-        :class="toast.type === 'ok' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'"
-      >
-        <AppIcon :icon="toast.type === 'ok' ? 'check_circle' : 'error'" class="text-[16px]" />
-        {{ toast.msg }}
-      </div>
-    </Transition>
+  <div class="min-h-screen bg-b-surface font-sans text-b-ink">
+    <SiteNav />
 
-    <!-- Nav -->
-    <nav class="sticky top-0 z-20 bg-white border-b border-gray-200">
-      <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <RouterLink
-            to="/"
-            class="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-              />
-            </svg>
-          </RouterLink>
-          <span class="text-sm font-semibold text-gray-900">Dashboard</span>
-        </div>
-        <div class="flex items-center gap-3">
-          <RouterLink
-            v-if="auth.hasRole('admin')"
-            to="/admin"
-            class="text-sm text-gray-500 hover:text-gray-900 transition-colors"
-            >Admin</RouterLink
-          >
-          <RouterLink
-            to="/profile"
-            class="text-sm text-gray-500 hover:text-gray-900 transition-colors"
-            >Profile</RouterLink
-          >
-          <button
-            class="px-4 py-1.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors flex items-center gap-1.5"
-            @click="openNew()"
-          >
-            <AppIcon icon="add" class="text-[16px]" />
-            New Tutorial
+    <header class="border-b border-b-border bg-b-card">
+      <div
+        class="mx-auto flex max-w-content flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-6 sm:px-5 md:px-7 md:py-8"
+      >
+        <h1 class="display text-[24px] font-semibold leading-[1.2] sm:text-[28px]">Dashboard</h1>
+        <div class="flex items-center gap-2">
+          <RouterLink to="/profile" class="btn btn-quiet">Profile</RouterLink>
+          <button type="button" class="btn btn-primary" @click="openNew()">
+            <AppIcon icon="add" size="16" />New Tutorial
           </button>
         </div>
       </div>
-    </nav>
+    </header>
 
-    <main class="max-w-6xl mx-auto px-6 py-10">
-      <!-- Series (PRD SER-6, SER-10): authors see their own, editors and admins all -->
-      <section class="mb-10" aria-labelledby="dash-series-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <h2 id="dash-series-heading" class="display text-[20px] font-semibold text-b-ink">
-            Series
-          </h2>
-          <RouterLink
-            to="/series/edit/new"
-            class="dash-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-brand border border-b-border2 bg-b-card text-[13px] font-semibold text-b-ink no-underline hover:bg-b-surface"
+    <div class="mx-auto max-w-content px-4 pt-8 pb-16 sm:px-5 md:px-7">
+      <!-- Tutorials: what most people come here for -->
+      <section aria-labelledby="dash-tutorials-heading">
+        <h2 id="dash-tutorials-heading" class="display mb-3 text-[20px] font-semibold">
+          Tutorials
+        </h2>
+
+        <div
+          v-if="tutorialStore.loading"
+          class="divide-y divide-b-border rounded-brand border border-b-border bg-b-card"
+          aria-hidden="true"
+        >
+          <div v-for="n in 4" :key="n" class="flex items-center gap-4 px-4 py-4">
+            <div class="skeleton h-[22px] w-20 animate-pulse" />
+            <div class="skeleton h-4 w-2/5 animate-pulse" />
+          </div>
+        </div>
+
+        <div
+          v-else-if="tutorialStore.tutorials.length === 0"
+          class="rounded-brand border border-b-border bg-b-card px-5 py-8"
+        >
+          <p class="text-[14px] font-semibold">No tutorials yet</p>
+          <p class="mt-1 text-[14px] text-b-muted">Create your first tutorial to get started.</p>
+          <button type="button" class="btn mt-5" @click="openNew()">Create Tutorial</button>
+        </div>
+
+        <div v-else class="divide-y divide-b-border rounded-brand border border-b-border bg-b-card">
+          <!-- On a phone the actions get a line of their own -->
+          <div
+            v-for="t in tutorialStore.tutorials"
+            :key="t.id"
+            class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:flex-nowrap"
           >
-            <AppIcon icon="add" class="text-[16px]" aria-hidden="true" />New series
+            <div class="shrink-0 md:w-[92px]"><StatusChip :status="t.status" /></div>
+            <div class="min-w-0 max-md:order-first max-md:basis-full md:flex-1">
+              <p class="text-[14px] font-semibold leading-snug md:truncate">{{ t.title }}</p>
+              <p class="mt-1 font-mono text-[12px] text-b-muted">
+                <template v-if="t.category">{{ t.category }} · </template>updated
+                {{ formatDate(t.updated_at) }}
+              </p>
+            </div>
+
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+              <!-- Submit for review (author, draft) -->
+              <button
+                v-if="auth.hasRole('author', 'editor', 'admin') && t.status === 'draft'"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'submit'"
+                @click="doTransition(t.id, 'submit', 'Submitted for review')"
+              >
+                Submit
+              </button>
+
+              <!-- Take it back before anyone approves it (its author, in_review) -->
+              <button
+                v-if="t.status === 'in_review' && t.author_id === auth.user?.id"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'withdraw'"
+                @click="doTransition(t.id, 'withdraw', 'Taken back')"
+              >
+                Take back
+              </button>
+
+              <!-- Request changes (editor/admin, in_review or approved) -->
+              <button
+                v-if="
+                  auth.hasRole('editor', 'admin') &&
+                  (t.status === 'in_review' || t.status === 'approved')
+                "
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'request-changes'"
+                @click="doTransition(t.id, 'request-changes', 'Changes requested')"
+              >
+                Request Changes
+              </button>
+
+              <!-- Approve (editor/admin, in_review) -->
+              <button
+                v-if="auth.hasRole('editor', 'admin') && t.status === 'in_review'"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'approve'"
+                @click="doTransition(t.id, 'approve', 'Approved')"
+              >
+                Approve
+              </button>
+
+              <!-- Publish (admin, approved) -->
+              <button
+                v-if="auth.hasRole('admin') && t.status === 'approved'"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'publish'"
+                @click="doTransition(t.id, 'publish', 'Published')"
+              >
+                Publish
+              </button>
+
+              <!-- Review the pinned version (editor/admin; ADR-0009): the step before the others -->
+              <RouterLink
+                v-if="
+                  auth.hasRole('editor', 'admin') &&
+                  (t.status === 'in_review' || t.status === 'approved')
+                "
+                :to="`/review/${t.id}`"
+                class="btn btn-sm btn-primary"
+                >Review</RouterLink
+              >
+
+              <!-- Unpublish (admin, published) -->
+              <button
+                v-if="auth.hasRole('admin') && t.status === 'published'"
+                type="button"
+                class="btn btn-sm"
+                :disabled="actioning === t.id + 'unpublish'"
+                @click="doTransition(t.id, 'unpublish', 'Unpublished')"
+              >
+                Unpublish
+              </button>
+
+              <button
+                type="button"
+                class="btn-icon"
+                title="Open in builder"
+                :aria-label="`Open in builder: ${t.title}`"
+                @click="router.push(`/builder/${t.id}`)"
+              >
+                <AppIcon icon="edit" size="18" />
+              </button>
+
+              <!-- View (published only) -->
+              <RouterLink
+                v-if="t.status === 'published'"
+                :to="`/tutorial/${t.slug}`"
+                class="btn-icon"
+                title="View tutorial"
+                :aria-label="`View tutorial: ${t.title}`"
+              >
+                <AppIcon icon="open_in_new" size="18" />
+              </RouterLink>
+
+              <!-- Delete (admin only, and only what is archived) -->
+              <button
+                v-if="auth.hasRole('admin') && t.status === 'archived'"
+                type="button"
+                class="btn-icon hover:!text-st-danger"
+                title="Delete tutorial"
+                :aria-label="`Delete tutorial: ${t.title}`"
+                @click="deleteTutorial(t)"
+              >
+                <AppIcon icon="delete" size="18" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Series (PRD SER-6, SER-10): authors see their own, editors and admins all -->
+      <section class="mt-12" aria-labelledby="dash-series-heading">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="dash-series-heading" class="display text-[20px] font-semibold">Series</h2>
+          <RouterLink to="/series/edit/new" class="btn">
+            <AppIcon icon="add" size="16" />New series
           </RouterLink>
         </div>
-        <p v-if="seriesError" class="text-[13.5px] text-b-muted">The series couldn’t be loaded.</p>
-        <p v-else-if="seriesList && !seriesList.length" class="text-[13.5px] text-b-muted">
+        <p v-if="seriesError" class="text-[14px] text-b-muted">The series couldn’t be loaded.</p>
+        <p v-else-if="seriesList && !seriesList.length" class="text-[14px] text-b-muted">
           No series yet. A series puts several tutorials of one project on a page of their own.
         </p>
         <ul
           v-else-if="seriesList"
-          class="border border-b-border rounded-brand bg-b-card divide-y divide-b-border"
+          class="divide-y divide-b-border rounded-brand border border-b-border bg-b-card"
         >
           <li
             v-for="s in seriesList"
             :key="s.id"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:flex-nowrap"
           >
-            <span class="font-mono text-[11px] text-b-ink2 w-20 shrink-0">{{
-              s.status.replace('_', ' ')
-            }}</span>
-            <span class="flex-1 min-w-0 text-[14px] font-semibold text-b-ink truncate">{{
-              s.title || s.slug
-            }}</span>
-            <span class="font-mono text-[11px] text-b-muted"
-              >{{ s.tutorial_count }} {{ s.tutorial_count === 1 ? 'tutorial' : 'tutorials' }} · v{{
-                s.latest_version_number
-              }}</span
-            >
-            <RouterLink
-              :to="`/series/edit/${s.id}`"
-              class="dash-btn text-[13px] font-semibold text-b-ink underline underline-offset-2 decoration-1"
-            >
-              {{ s.status === 'in_review' && auth.hasRole('editor', 'admin') ? 'Review' : 'Edit'
-              }}<span class="sr-only"> {{ s.title }}</span>
-            </RouterLink>
-            <RouterLink
-              v-if="s.status === 'published'"
-              :to="`/series/${s.slug}`"
-              class="dash-btn text-[13px] text-b-ink2 underline underline-offset-2 decoration-1"
-            >
-              View<span class="sr-only"> {{ s.title }}</span>
-            </RouterLink>
+            <span class="shrink-0 md:w-[92px]"><StatusChip :status="s.status" /></span>
+            <div class="min-w-0 max-md:order-first max-md:basis-full md:flex-1">
+              <p class="text-[14px] font-semibold leading-snug md:truncate">
+                {{ s.title || s.slug }}
+              </p>
+              <p class="mt-1 font-mono text-[12px] text-b-muted">
+                {{ s.tutorial_count }} {{ s.tutorial_count === 1 ? 'tutorial' : 'tutorials' }} · v{{
+                  s.latest_version_number
+                }}
+              </p>
+            </div>
+            <div class="ml-auto flex items-center gap-1.5">
+              <RouterLink :to="`/series/edit/${s.id}`" class="btn btn-sm">
+                {{ s.status === 'in_review' && auth.hasRole('editor', 'admin') ? 'Review' : 'Edit'
+                }}<span class="sr-only"> {{ s.title }}</span>
+              </RouterLink>
+              <RouterLink
+                v-if="s.status === 'published'"
+                :to="`/series/${s.slug}`"
+                class="btn btn-sm btn-quiet"
+              >
+                View<span class="sr-only"> {{ s.title }}</span>
+              </RouterLink>
+            </div>
           </li>
         </ul>
       </section>
+    </div>
 
-      <h2 class="display text-[20px] font-semibold text-b-ink mb-3">Tutorials</h2>
-
-      <!-- Loading -->
-      <div v-if="tutorialStore.loading" class="space-y-4">
-        <div
-          v-for="n in 4"
-          :key="n"
-          class="h-24 bg-white rounded-2xl border border-gray-100 animate-pulse"
-        />
-      </div>
-
-      <!-- Empty -->
-      <div v-else-if="tutorialStore.tutorials.length === 0" class="text-center py-24">
-        <AppIcon icon="article" class="text-5xl text-gray-200 block mb-4" />
-        <p class="text-gray-500 font-medium">No tutorials yet</p>
-        <p class="text-gray-400 text-sm mt-1 mb-6">Create your first tutorial to get started.</p>
-        <button
-          class="px-6 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors"
-          @click="openNew()"
-        >
-          Create Tutorial
-        </button>
-      </div>
-
-      <!-- Tutorial list -->
-      <div v-else class="space-y-3">
-        <div
-          v-for="t in tutorialStore.tutorials"
-          :key="t.id"
-          class="bg-white rounded-2xl border border-gray-200 px-6 py-4 flex items-center gap-4 hover:border-gray-300 transition-colors"
-        >
-          <!-- Status dot -->
-          <div class="shrink-0">
-            <span
-              class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full"
-              :class="statusBadge(t.status)"
-              >{{ t.status.replace('_', ' ') }}</span
-            >
-          </div>
-
-          <!-- Info -->
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-semibold text-gray-900 truncate">{{ t.title }}</p>
-            <p class="text-xs text-gray-400 mt-0.5">
-              <span v-if="t.category" class="mr-2">{{ t.category }}</span>
-              Updated {{ formatDate(t.updated_at) }}
-            </p>
-          </div>
-
-          <!-- Workflow actions -->
-          <div class="flex items-center gap-2 shrink-0">
-            <!-- Submit for review (author, draft) -->
-            <button
-              v-if="auth.hasRole('author', 'editor', 'admin') && t.status === 'draft'"
-              :disabled="actioning === t.id + 'submit'"
-              class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-600 text-xs font-medium hover:bg-blue-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'submit', 'Submitted for review')"
-            >
-              Submit
-            </button>
-
-            <!-- Take it back before anyone approves it (its author, in_review) -->
-            <button
-              v-if="t.status === 'in_review' && t.author_id === auth.user?.id"
-              :disabled="actioning === t.id + 'withdraw'"
-              class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'withdraw', 'Taken back')"
-            >
-              Take back
-            </button>
-
-            <!-- Review the pinned version (editor/admin; ADR-0009) -->
-            <RouterLink
-              v-if="
-                auth.hasRole('editor', 'admin') &&
-                (t.status === 'in_review' || t.status === 'approved')
-              "
-              :to="`/review/${t.id}`"
-              class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 text-xs font-medium hover:bg-gray-50 transition-colors"
-              >Review</RouterLink
-            >
-
-            <!-- Request changes (editor/admin, in_review or approved) -->
-            <button
-              v-if="
-                auth.hasRole('editor', 'admin') &&
-                (t.status === 'in_review' || t.status === 'approved')
-              "
-              :disabled="actioning === t.id + 'request-changes'"
-              class="px-3 py-1.5 rounded-lg border border-yellow-200 text-yellow-700 text-xs font-medium hover:bg-yellow-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'request-changes', 'Changes requested')"
-            >
-              Request Changes
-            </button>
-
-            <!-- Approve (editor/admin, in_review) -->
-            <button
-              v-if="auth.hasRole('editor', 'admin') && t.status === 'in_review'"
-              :disabled="actioning === t.id + 'approve'"
-              class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-600 text-xs font-medium hover:bg-blue-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'approve', 'Approved')"
-            >
-              Approve
-            </button>
-
-            <!-- Publish (admin, approved) -->
-            <button
-              v-if="auth.hasRole('admin') && t.status === 'approved'"
-              :disabled="actioning === t.id + 'publish'"
-              class="px-3 py-1.5 rounded-lg border border-green-200 text-green-700 text-xs font-medium hover:bg-green-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'publish', 'Published')"
-            >
-              Publish
-            </button>
-
-            <!-- Unpublish (admin, published) -->
-            <button
-              v-if="auth.hasRole('admin') && t.status === 'published'"
-              :disabled="actioning === t.id + 'unpublish'"
-              class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 transition-colors"
-              @click="doTransition(t.id, 'unpublish', 'Unpublished')"
-            >
-              Unpublish
-            </button>
-
-            <!-- Edit (open builder) -->
-            <button
-              class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-              title="Open in builder"
-              @click="router.push(`/builder/${t.id}`)"
-            >
-              <AppIcon icon="edit" class="text-[18px]" />
-            </button>
-
-            <!-- View (published only) -->
-            <RouterLink
-              v-if="t.status === 'published'"
-              :to="`/tutorial/${t.slug}`"
-              class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-              title="View tutorial"
-            >
-              <AppIcon icon="open_in_new" class="text-[18px]" />
-            </RouterLink>
-
-            <!-- Delete (admin only) -->
-            <button
-              v-if="auth.hasRole('admin')"
-              class="w-8 h-8 rounded-lg flex items-center justify-center text-red-400 hover:bg-red-50 transition-colors"
-              title="Delete tutorial"
-              @click="confirmDeleteId = t.id"
-            >
-              <AppIcon icon="delete" class="text-[18px]" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <!-- ── New tutorial modal ──────────────────────────────────────────────── -->
-    <div
-      v-if="showNew"
-      class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+    <!-- ── New tutorial ─────────────────────────────────────────────────────── -->
+    <VDialog
+      v-model="showNew"
+      max-width="460"
+      persistent
+      aria-labelledby="new-tutorial-title"
+      @after-enter="titleField?.focus()"
     >
-      <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
-        <h2 class="text-xl font-bold text-gray-900 mb-6">New Tutorial</h2>
-        <div class="space-y-4">
+      <VCard class="p-5 sm:p-6" @keydown.esc="showNew = false">
+        <h2 id="new-tutorial-title" class="display text-[20px] font-semibold text-b-ink">
+          New Tutorial
+        </h2>
+        <form class="mt-5 flex flex-col gap-4" @submit.prevent="createTutorial">
           <div>
-            <label class="block text-xs font-medium text-gray-600 mb-1.5"
-              >Title <span class="text-red-500">*</span></label
-            >
+            <label for="new-title" class="field-label">Title</label>
             <input
+              id="new-title"
+              ref="titleField"
               v-model="newTitle"
               maxlength="200"
               type="text"
+              required
               placeholder="e.g. Weather Station Calibration"
-              class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-              @keyup.enter="createTutorial"
+              class="field"
             />
           </div>
           <div>
-            <label for="new-track" class="block text-xs font-medium text-gray-600 mb-1.5"
-              >Track</label
-            >
-            <select
-              id="new-track"
-              v-model="newCategory"
-              class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-            >
+            <label for="new-track" class="field-label">Track</label>
+            <select id="new-track" v-model="newCategory" class="field">
               <option value="">No track yet</option>
               <option v-for="t in tracks" :key="t.id" :value="t.name">{{ t.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-600 mb-1.5">Description</label>
+            <label for="new-description" class="field-label">Description</label>
             <textarea
+              id="new-description"
               v-model="newDesc"
               maxlength="2000"
               rows="3"
               placeholder="Brief description…"
-              class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm resize-none focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+              class="field resize-none"
             />
           </div>
-        </div>
-        <div class="flex gap-3 mt-6">
-          <button
-            class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
-            @click="showNew = false"
-          >
-            Cancel
-          </button>
-          <button
-            :disabled="!newTitle.trim() || creating"
-            class="flex-1 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            @click="createTutorial"
-          >
-            <AppIcon
-              icon="progress_activity"
-              class="text-[15px] animate-spin mr-1 align-middle"
-              v-if="creating"
-            />
-            {{ creating ? 'Creating…' : 'Create & Open Builder' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Delete confirm modal ───────────────────────────────────────────── -->
-    <div
-      v-if="confirmDeleteId"
-      class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 px-4"
-    >
-      <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm text-center">
-        <AppIcon icon="delete_forever" class="text-4xl text-red-400 block mb-4" />
-        <h2 class="text-lg font-bold text-gray-900 mb-2">Delete tutorial?</h2>
-        <p class="text-sm text-gray-500 mb-6">
-          This action cannot be undone. Its versions and readers' progress are permanently deleted
-          too.
-        </p>
-        <div class="flex gap-3">
-          <button
-            class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
-            @click="confirmDeleteId = null"
-          >
-            Cancel
-          </button>
-          <button
-            class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
-            @click="deleteTutorial(confirmDeleteId!)"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
+          <div class="mt-1 flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-quiet" @click="showNew = false">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="!newTitle.trim() || creating">
+              <AppIcon v-if="creating" icon="progress_activity" size="16" class="animate-spin" />
+              {{ creating ? 'Creating…' : 'Create & Open Builder' }}
+            </button>
+          </div>
+        </form>
+      </VCard>
+    </VDialog>
   </div>
 </template>
-
-<style scoped>
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.animate-spin {
-  animation: spin 0.8s linear infinite;
-}
-.dash-btn:focus-visible {
-  outline: 2px solid var(--b-ink);
-  outline-offset: 2px;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>

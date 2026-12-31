@@ -12,8 +12,10 @@ import api from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { loadFontsIn } from '@/utils/tutorialFonts'
 import { useAuthStore } from '@/stores/auth'
-import type { Tutorial, Block, PageTree } from '@/types/tutorial'
-import ViewerBlock from '@/components/viewer/ViewerBlock.vue'
+import type { Tutorial, PageTree } from '@/types/tutorial'
+import SiteNav from '@/components/SiteNav.vue'
+import StatusChip from '@/components/shared/StatusChip.vue'
+import PageBlocks from '@/components/viewer/PageBlocks.vue'
 import { apiErrorMessage } from '@/utils/apiError'
 
 const route = useRoute()
@@ -37,12 +39,6 @@ const pinnedVersionId = computed(() => {
   if (t.status === 'published') return t.published_version_id ?? null
   return null
 })
-
-const blocks = computed<Block[]>(() =>
-  (pageTree.value?.layout ?? [])
-    .filter(b => b.visible)
-    .sort((a, b) => a.display_order - b.display_order),
-)
 
 const actions = computed(() => {
   const s = tutorial.value?.status
@@ -78,24 +74,6 @@ const QUESTION: Record<string, { title: string; message: string; accept: string 
     message: 'Readers see this version at once.',
     accept: 'Publish',
   },
-}
-
-const COL_SPAN: Record<number, string> = {
-  1: 'col-span-12 md:col-span-1',
-  2: 'col-span-12 md:col-span-2',
-  3: 'col-span-12 md:col-span-3',
-  4: 'col-span-12 md:col-span-4',
-  5: 'col-span-12 md:col-span-5',
-  6: 'col-span-12 md:col-span-6',
-  7: 'col-span-12 md:col-span-7',
-  8: 'col-span-12 md:col-span-8',
-  9: 'col-span-12 md:col-span-9',
-  10: 'col-span-12 md:col-span-10',
-  11: 'col-span-12 md:col-span-11',
-  12: 'col-span-12 md:col-span-12',
-}
-function colSpan(w: number) {
-  return COL_SPAN[Math.max(1, Math.min(12, w))] ?? 'col-span-12'
 }
 
 async function load() {
@@ -146,51 +124,55 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-white">
-    <header class="sticky top-0 z-10 border-b border-gray-200 bg-white/95 backdrop-blur">
-      <div class="mx-auto max-w-5xl px-6 py-3 flex flex-wrap items-center gap-3">
-        <RouterLink to="/admin/tutorials" class="text-sm text-gray-500 hover:text-gray-800"
-          >← Tutorials</RouterLink
-        >
-        <div class="min-w-0 flex-1">
-          <p class="truncate font-semibold text-gray-900">{{ tutorial?.title ?? 'Review' }}</p>
-          <p v-if="tutorial && pinnedVersionId" class="text-xs text-gray-500">
+  <div class="min-h-screen bg-b-surface text-b-ink">
+    <SiteNav />
+    <!-- Stays in view, so the reviewer can decide at any point of the page -->
+    <div class="sticky top-14 z-30 border-b border-b-border bg-b-card">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+        <div class="min-w-0 flex-1 basis-60">
+          <RouterLink to="/admin/tutorials" class="link text-[13px]">← Tutorials</RouterLink>
+          <div class="mt-1 flex items-center gap-2.5">
+            <h1 class="display max-sm:line-clamp-2 sm:truncate text-[20px] font-semibold leading-6">
+              {{ tutorial?.title ?? 'Review' }}
+            </h1>
+            <StatusChip v-if="tutorial" :status="tutorial.status" />
+          </div>
+          <p v-if="tutorial && pinnedVersionId" class="mt-0.5 text-[13px] text-b-muted">
             Version {{ versionNumber ?? '…' }}, as submitted for review. Later drafts aren't shown.
           </p>
         </div>
-        <button
-          v-for="a in actions"
-          :key="a.action"
-          :disabled="!!acting || (a.primary && !pageTree)"
-          class="rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50"
-          :class="
-            a.primary
-              ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
-          "
-          @click="act(a.action)"
-        >
-          {{ acting === a.action ? '…' : a.label }}
-        </button>
-      </div>
-      <p v-if="message" class="mx-auto max-w-5xl px-6 pb-3 text-sm text-gray-700" role="status">
-        {{ message }}
-      </p>
-    </header>
-
-    <p v-if="loading" class="p-10 text-center text-sm text-gray-500" role="status">Loading…</p>
-    <p v-else-if="error" class="p-10 text-center text-sm text-gray-600">{{ error }}</p>
-
-    <main
-      v-else-if="pageTree && tutorial"
-      class="mx-auto px-6 py-10 page-content"
-      :style="{ maxWidth: pageTree.canvas_max_width ?? '56rem' }"
-    >
-      <div class="grid grid-cols-12 gap-x-4 gap-y-8">
-        <div v-for="block in blocks" :key="block.id" :class="colSpan(block.grid.w)">
-          <ViewerBlock :block="block" :tutorial-id="tutorial.id" />
+        <div v-if="actions.length" class="flex flex-row-reverse gap-2">
+          <button
+            v-for="a in actions"
+            :key="a.action"
+            type="button"
+            class="btn"
+            :class="a.primary && 'btn-primary'"
+            :disabled="!!acting || (a.primary && !pageTree)"
+            @click="act(a.action)"
+          >
+            {{ acting === a.action ? '…' : a.label }}
+          </button>
         </div>
+        <p v-if="message" class="w-full text-[14px] font-medium" role="status">{{ message }}</p>
       </div>
-    </main>
+    </div>
+
+    <div v-if="loading" class="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+      <p class="sr-only" role="status">Loading…</p>
+      <div class="skeleton h-9 w-3/5" />
+      <div class="skeleton h-28" />
+      <div class="skeleton h-64" />
+    </div>
+    <p v-else-if="error" class="px-4 py-20 text-center text-[15px] text-b-ink2">{{ error }}</p>
+
+    <!-- The page as readers will see it (pages/tutorial/[slug].vue) -->
+    <PageBlocks
+      v-else-if="pageTree && tutorial"
+      class="px-4 py-10 sm:px-6"
+      :page-tree="pageTree"
+      :theme="tutorial.theme"
+      :tutorial-id="tutorial.id"
+    />
   </div>
 </template>

@@ -6,10 +6,6 @@ defineProps<{ block: AnyBlock; preview: boolean }>()
 </script>
 
 <template>
-  <ViewerPoll
-    :question="((block.props as any).question as string) || undefined"
-    :options="((block.props as any).options as string[]) || []"
-    :multiple="!!(block.props as any).multiple"
-    :show-results-after="(block.props as any).show_results_after !== false"
-  />
+  <!-- Without a tutorial ID nothing is loaded or saved -->
+  <ViewerPoll :block="block" tutorial-id="" />
 </template>
