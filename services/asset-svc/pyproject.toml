@@ -19,7 +19,7 @@ dependencies = [
     "aiofiles",
     "celery[redis]",
     "structlog",
-    "boto3>=1.45.7",
+    "boto3>=1.45.10",
 ]
 
 [dependency-groups]
